@@ -18,9 +18,20 @@ import {
   getSeatUsage,
   listClients,
   sendBulkMessage,
+  setClientStatus,
 } from '../../services/coach';
+import type { CoachClient } from '../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
-import { Checkbox, CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
+import {
+  Checkbox,
+  CoachPage,
+  ListRow,
+  ListSkeleton,
+  Section,
+  SectionError,
+  formatDate,
+  useAsyncData,
+} from './_shared';
 import { RosterRow, useRosterSignals } from './rosterPrimitives';
 
 type SortMode = 'attention' | 'name' | 'activity';
@@ -36,7 +47,38 @@ export default function CoachClients() {
     () => listClients('active').then((clients) => getClientsOverview(clients)),
     []
   );
-  const { data: seats } = useAsyncData(() => getSeatUsage(), { used: 0, limit: 0, full: false });
+  const { data: seats, reload: reloadSeats } = useAsyncData(() => getSeatUsage(), {
+    used: 0,
+    limit: 0,
+    full: false,
+  });
+  // Paused clients drop out of every 'active' list. Without this section a
+  // paused trainee vanished for good, although the pause dialog promises the
+  // coach can bring them back at any time.
+  const { data: paused, reload: reloadPaused } = useAsyncData<CoachClient[]>(
+    () => listClients('paused'),
+    []
+  );
+  const [resumingId, setResumingId] = useState<string | null>(null);
+
+  const resume = async (link: CoachClient) => {
+    setResumingId(link.id);
+    const { error: resumeError } = await setClientStatus(link.id, 'active');
+    setResumingId(null);
+    if (resumeError) {
+      showToast(
+        resumeError.includes('seat_limit_reached')
+          ? 'כל המקומות תפוסים. השהו מתאמן אחר כדי לחדש.'
+          : 'החידוש נכשל. נסו שוב.',
+        'error'
+      );
+      return;
+    }
+    showToast('המתאמן חזר לפעיל', 'success');
+    reload();
+    reloadPaused();
+    reloadSeats();
+  };
   const [search, setSearch] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>('attention');
@@ -92,11 +134,21 @@ export default function CoachClients() {
         )
       );
     } else if (sort === 'activity') {
-      sorted.sort(
-        (a, b) =>
-          new Date(b.client.consentAt ?? b.client.createdAt ?? 0).getTime() -
-          new Date(a.client.consentAt ?? a.client.createdAt ?? 0).getTime()
-      );
+      // Most recent WORKOUT first; clients who never trained go last, newest
+      // link first among them. (This used to sort by the join date, so the
+      // "פעילות אחרונה" button did not sort by activity at all.)
+      const lastWorkout = (r: ClientOverviewRow) =>
+        r.analytics.lastActivity ? new Date(r.analytics.lastActivity).getTime() : null;
+      const joined = (r: ClientOverviewRow) =>
+        new Date(r.client.consentAt ?? r.client.createdAt ?? 0).getTime();
+      sorted.sort((a, b) => {
+        const la = lastWorkout(a);
+        const lb = lastWorkout(b);
+        if (la !== null && lb !== null) return lb - la;
+        if (la !== null) return -1;
+        if (lb !== null) return 1;
+        return joined(b) - joined(a);
+      });
     } else {
       // "attention" sort: clients waiting on a reply (unread > 0) float to the
       // very top — answering a message is the highest-frequency triage action.
@@ -253,7 +305,7 @@ export default function CoachClients() {
           <EmptyState
             illustration="generic"
             title="עדיין אין מתאמנים מחוברים"
-            description="הזמן מתאמן דרך כפתור ההזמנה למעלה."
+            description="הזמינו מתאמן דרך כפתור ההזמנה למעלה."
             action={{ label: 'הזמנת מתאמן', onClick: () => navigate('/coach/invites') }}
           />
         ) : filtered.length === 0 ? (
@@ -283,11 +335,49 @@ export default function CoachClients() {
                   !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
                 }
                 today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
+                missed={signalsLoading ? 0 : (signals.missedThisWeek[row.client.clientId] ?? 0)}
               />
             )
           )
         )}
       </Section>
+      {!selectMode && paused.length > 0 && (
+        <Section title="מושהים">
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: 'var(--fs-muted)',
+              margin: '0 0 8px',
+            }}
+          >
+            מתאמנים מושהים לא תופסים מקום, והנתונים שלהם סגורים בפניכם עד שתחדשו.
+          </p>
+          {paused.map((link) => {
+            const name = link.clientProfile?.displayName ?? 'מתאמן';
+            return (
+              <ListRow
+                key={link.id}
+                label={name}
+                meta={`מושהה · מחובר מאז ${formatDate(link.consentAt ?? link.createdAt)}`}
+                trailing={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={resumingId === link.id}
+                    disabled={resumingId !== null && resumingId !== link.id}
+                    aria-label={`חידוש ${name}`}
+                    onClick={() => void resume(link)}
+                  >
+                    חידוש
+                  </Button>
+                }
+              />
+            );
+          })}
+        </Section>
+      )}
       {selectMode && (
         <BulkNudgeBar
           count={selected.size}

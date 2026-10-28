@@ -16,6 +16,7 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>
@@ -34,6 +35,27 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.sparkos.fitness" android:host="auth" />
+            </intent-filter>
+
+            <!--
+              Android App Links: a coach's invite link
+              (https://fitness-app-amit.netlify.app/join?code=...) opens this app
+              when it is installed, and src/platform/nativeLifecycle.ts routes it
+              to /join. The host must equal PUBLIC_SITE_ORIGIN
+              (src/utils/publicSite.ts). Android verifies the claim against
+              https://<host>/.well-known/assetlinks.json (public/.well-known/),
+              which needs the release key's SHA-256 fingerprint filled in. Until
+              then verification fails and the link simply opens in the browser,
+              as it does today. If the site moves to its own domain, change the
+              host here, in publicSite.ts and in ios/App/App/App.entitlements.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="fitness-app-amit.netlify.app" />
+                <data android:path="/join" />
             </intent-filter>
 
         </activity>

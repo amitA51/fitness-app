@@ -5,7 +5,7 @@
  */
 
 import type { PersonalExercise } from '../types';
-import { MODULAR_EXERCISE_GROUPS } from './exercises';
+import { LIBRARY_EXPANSION_2026_10, MODULAR_EXERCISE_GROUPS } from './exercises';
 
 /**
  * Static exercise definitions without timestamps.
@@ -254,7 +254,7 @@ const STATIC_BUILT_IN_EXERCISES: Omit<
     notes: 'חזה עליון (חלק פנימי) + כתף קדמית.',
     tutorialText: 'החזק קצה המוט בכתף, דחוף למעלה באלכסון.',
     secondaryMuscles: ['Shoulders', 'Triceps'],
-    equipment: 'barbell',
+    equipment: 'landmine',
   },
   {
     name: 'שכיבות סמיכה | Push Up',
@@ -1130,7 +1130,8 @@ const STATIC_BUILT_IN_EXERCISES: Omit<
     notes: 'ראש ארוך וראש מדיאלי.',
     tutorialText: 'שכב על ספסל, הורד מוט למצח, הארך למעלה.',
     secondaryMuscles: ['Forearms', 'Shoulders'],
-    equipment: 'barbell',
+    // Done with an EZ-bar in practice (and that is what the demo image shows).
+    equipment: 'ez_bar',
   },
   {
     name: 'פשיטת מרפקים מעל הראש | Overhead Tricep Extension',
@@ -1343,6 +1344,7 @@ const STATIC_BUILT_IN_EXERCISES: Omit<
     tutorialText: 'מרפקים מתחת לכתפיים, גוף בקו ישר.',
     secondaryMuscles: ['Shoulders', 'Back', 'Glutes'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
   {
     name: 'כפיפות בטן | Crunch',
@@ -1471,6 +1473,7 @@ const STATIC_BUILT_IN_EXERCISES: Omit<
     tutorialText: 'נשוף לגמרי, משוך טבור לעמוד השדרה, החזק.',
     secondaryMuscles: ['Diaphragm', 'Obliques'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
 ];
 
@@ -1479,12 +1482,72 @@ const STATIC_BUILT_IN_EXERCISES: Omit<
  *
  * The catalog is the original single-file list plus the modular groups under
  * `data/exercises/` (upper/lower/core strength additions, power, conditioning,
- * mobility). New material goes in a module rather than this file so each domain
- * stays reviewable and a missing area is visible from the directory listing.
+ * mobility, and the 2026-10 expansion). New material goes in a module rather
+ * than this file so each domain stays reviewable and a missing area is visible
+ * from the directory listing.
  */
 export const getBUILT_IN_EXERCISES = (now: string): Omit<PersonalExercise, 'id' | 'createdAt'>[] =>
-  [...STATIC_BUILT_IN_EXERCISES, ...MODULAR_EXERCISE_GROUPS].map((ex) => ({
-    ...ex,
-    lastUsed: now,
-    useCount: 0,
+  getBuiltInReleases(now).flatMap((release) => release.exercises);
+
+// ============================================================================
+// Releases
+// ============================================================================
+// The seeder (services/exerciseDb) used to insert every built-in whose NAME was
+// missing from the library, on every load. That is how new built-ins reached
+// existing users, but it also meant a built-in the user deleted or renamed came
+// straight back the next time the library opened.
+//
+// Grouping the catalog by the release that shipped each entry fixes both: a
+// release counts as delivered to a library once ANY of its names is there, and
+// only a release with no name present is inserted. Anything missing from a
+// delivered release is a deliberate user choice. The grouping is derived from
+// git history (f30d4c8 / 319befd / 2b17483 / 2026-10-28) and must only ever be
+// appended to: re-filing a shipped entry under a newer release would re-offer it
+// to users who deleted it.
+
+/** English half of a bilingual `'עברית | English'` catalog name. */
+const englishOf = (name: string | undefined): string =>
+  (name ?? '').slice((name ?? '').lastIndexOf('|') + 1).trim();
+
+/** The cardio activities added on 2026-10-12, a release of their own. */
+const CARDIO_RELEASE_2026_10 = new Set([
+  'Running',
+  'Walking',
+  'Hiking',
+  'Cycling',
+  'Swimming',
+  'HIIT Workout',
+  'Other Cardio',
+]);
+
+type CatalogEntry = Omit<PersonalExercise, 'id' | 'createdAt' | 'lastUsed' | 'useCount'>;
+
+const RELEASES: readonly { id: string; exercises: readonly CatalogEntry[] }[] = [
+  { id: '2026-04-original', exercises: STATIC_BUILT_IN_EXERCISES },
+  {
+    id: '2026-07-modular',
+    exercises: MODULAR_EXERCISE_GROUPS.filter(
+      (ex) => !CARDIO_RELEASE_2026_10.has(englishOf(ex.name))
+    ),
+  },
+  {
+    id: '2026-10-cardio',
+    exercises: MODULAR_EXERCISE_GROUPS.filter((ex) =>
+      CARDIO_RELEASE_2026_10.has(englishOf(ex.name))
+    ),
+  },
+  { id: '2026-10-library', exercises: LIBRARY_EXPANSION_2026_10 },
+];
+
+export interface BuiltInRelease {
+  /** Stable release id, oldest first. */
+  id: string;
+  exercises: Omit<PersonalExercise, 'id' | 'createdAt'>[];
+}
+
+/** The built-in catalog grouped by the release that shipped each entry, oldest first. */
+export const getBuiltInReleases = (now: string): BuiltInRelease[] =>
+  RELEASES.map((release) => ({
+    id: release.id,
+    exercises: release.exercises.map((ex) => ({ ...ex, lastUsed: now, useCount: 0 })),
   }));

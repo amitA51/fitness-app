@@ -7,17 +7,32 @@
 // through here — the single source of truth (mirrors constants/muscleNames).
 // ============================================================================
 
-/** Canonical equipment keys used by the exercise catalog, in display order. */
+/**
+ * Canonical equipment keys used by the exercise catalog, in display order.
+ *
+ * Order is the filter's chip order, so the gear most gyms have comes first and
+ * the specialty gear (sled, ropes, sandbag) last. The catalog test fails both a
+ * key no exercise uses and an exercise whose key is missing here, so adding a
+ * value means adding at least one exercise that uses it.
+ */
 export const EQUIPMENT_KEYS = [
   'barbell',
   'dumbbell',
   'cable',
   'machine',
+  'smith',
   'bodyweight',
-  'plate',
   'kettlebell',
   'band',
+  'ez_bar',
+  'trap_bar',
+  'landmine',
+  'suspension',
+  'plate',
   'ball',
+  'sled',
+  'battle_rope',
+  'sandbag',
 ] as const;
 
 export type EquipmentKey = (typeof EQUIPMENT_KEYS)[number];
@@ -29,11 +44,19 @@ const EQUIPMENT_LABELS_HE: Record<string, string> = {
   dumbbell: 'משקולת יד',
   cable: 'כבל',
   machine: 'מכונה',
+  smith: 'מכונת סמית׳',
   bodyweight: 'משקל גוף',
-  plate: 'פלטה',
   kettlebell: 'קטלבל',
   band: 'גומייה',
-  ball: 'כדור',
+  ez_bar: 'מוט EZ',
+  trap_bar: 'מוט משושה',
+  landmine: 'לנדמיין',
+  suspension: 'רצועות TRX',
+  plate: 'פלטה',
+  ball: 'כדור כוח',
+  sled: 'מזחלת',
+  battle_rope: 'חבלים',
+  sandbag: 'שק חול',
 };
 
 /**

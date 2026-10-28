@@ -30,10 +30,9 @@ export interface AthleteProfile {
   /** Direction of the bodyweight goal (drives goal-aware nutrition adherence). */
   weightDirection: WeightDirection | null;
   /**
-   * Read from a legacy stored `onboarding_data` only — onboarding no longer asks
-   * where the user trains, because nothing filtered on the answer. Kept so
-   * existing users do not lose it and so re-introducing the question is a UI
-   * change rather than a re-design.
+   * Where the user trains, asked again by onboarding since T-141 (the
+   * first-workout matcher reads it). Older `onboarding_data` payloads may carry
+   * a legacy value, which is read the same way.
    */
   equipment: EquipmentAccess | null;
   /** Fraction of the six tracked fields that are populated (0..1). */
@@ -91,10 +90,9 @@ export function normalizeProfile(
 
   const equipment = (onboarding?.equipment || null) as EquipmentAccess | null;
 
-  // `equipment` is deliberately NOT counted. It is no longer collected, so
-  // leaving it in the denominator would cap every new user at 5/6 and quietly
-  // redefine what "complete" means. It is still read above for the users who
-  // already have one stored.
+  // `equipment` is deliberately NOT counted. It is optional and was absent for
+  // every user onboarded before T-141, so counting it would cap all of them at
+  // 5/6 and quietly redefine what "complete" means.
   const fields = [age, weightKg, heightCm, gender, experienceLevel, primaryGoal];
   const present = fields.filter((f) => f !== null).length;
 

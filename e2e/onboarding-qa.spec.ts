@@ -1,79 +1,107 @@
 /**
- * VISUAL QA — ONBOARDING WIZARD (post-D3/D4 trim)
- * Captures every step of the trimmed 5-step trainee wizard (welcome → profile →
- * goals → האימון שלכם → complete) plus the D4 auto-opened start-workout sheet on
- * the first-run dashboard. Output: ./visual-qa/ob-*.png
+ * VISUAL QA — ONBOARDING WIZARD (T-141)
+ * Walks the trainee flow (who → goal → what you train → schedule → where → about
+ * → first workout) and the two short branches (invite code → /join, coach →
+ * home), in light and dark, at 390×844. Output: ./visual-qa/b47/T-141/*.png
  * Run: npx playwright test e2e/onboarding-qa.spec.ts --project="Mobile Chrome (Pixel 5)"
  */
-import { test, expect } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
-async function shoot(page: import('@playwright/test').Page, name: string) {
-  await page.screenshot({ path: `visual-qa/${name}.png`, fullPage: false });
-}
+type Theme = 'light' | 'dark';
+const OUT = 'visual-qa/b47/T-141';
 
-/** Flip to Obsidian (dark) before capturing — the onboarding steps have never
- *  been reviewed in dark mode. */
-async function goDark(page: import('@playwright/test').Page) {
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
+async function setTheme(page: Page, theme: Theme) {
+  await page.evaluate(
+    (t) => document.documentElement.classList.toggle('dark', t === 'dark'),
+    theme
+  );
   await page.waitForTimeout(250);
 }
 
-test('capture the trimmed onboarding flow + D4 auto-sheet', async ({ page }) => {
-  test.setTimeout(120_000);
+async function shoot(page: Page, screen: string, theme: Theme) {
+  await page.screenshot({ path: `${OUT}/${screen}-${theme}-390.png`, fullPage: false });
+}
 
-  // Enter the wizard as a guest: skip consent, choose "המשיכו כאורח".
+/** Guest with onboarding NOT completed: the wizard is the first screen. */
+async function enterWizard(page: Page, theme: Theme) {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.waitForTimeout(1500);
-  await goDark(page);
-  for (const label of ['רק הכרחי', 'אישור הכל']) {
-    const btn = page.getByRole('button', { name: label }).first();
-    if (await btn.isVisible().catch(() => false)) {
-      await btn.click({ force: true, timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(300);
-    }
-  }
-  const guest = page.getByText('המשיכו כאורח').first();
-  if (await guest.isVisible().catch(() => false)) {
-    await guest.click({ force: true, timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(900);
-  }
-  await shoot(page, 'ob-01-welcome');
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('skip_auth', 'true');
+  });
+  await page.reload();
+  await setTheme(page, theme);
+  await expect(page.getByRole('button', { name: /מתאמן\/ת לבד/ })).toBeVisible();
+}
 
-  const next = async (): Promise<void> => {
-    // The wizard footer's forward control is the start-workout-btn / a
-    // "המשך" button; tap whichever is present.
-    const primary = page.locator('.start-workout-btn').first();
-    if (await primary.isVisible().catch(() => false)) {
-      await primary.click().catch(() => {});
-      await page.waitForTimeout(700);
-      return;
-    }
-    const cont = page.locator('button:has-text("המשך")').first();
-    if (await cont.isVisible().catch(() => false)) {
-      await cont.click().catch(() => {});
-      await page.waitForTimeout(700);
-    }
-  };
+const next = (page: Page) => page.getByRole('button', { name: /^הבא/ }).click();
 
-  // profile — fill the minimum then continue
-  await next();
-  await page.waitForTimeout(500);
-  await shoot(page, 'ob-02-profile');
+for (const theme of ['light', 'dark'] as const) {
+  test(`trainee flow ends on a first workout (${theme})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await enterWizard(page, theme);
+    await shoot(page, '01-who', theme);
 
-  // goals — pick the first goal card
-  await page.locator('button').nth(4).click({ force: true }).catch(() => {});
-  await next();
-  await shoot(page, 'ob-03-goals');
+    await page.getByRole('button', { name: /מתאמן\/ת לבד/ }).click();
+    await next(page);
+    await shoot(page, '02-goal', theme);
 
-  // האימון שלכם (merged experience+equipment+days)
-  await next();
-  await page.waitForTimeout(500);
-  await shoot(page, 'ob-04-training-context');
+    await page.getByRole('button', { name: /בניית שריר/ }).click();
+    await page.getByRole('button', { name: 'כוח / חדר כושר' }).click();
+    await page.getByRole('button', { name: 'ריצה' }).click();
+    await shoot(page, '03-interests', theme);
+    await next(page);
 
-  // complete
-  await next();
-  await page.waitForTimeout(600);
-  await shoot(page, 'ob-05-complete');
+    await page.getByRole('button', { name: 'בינוני' }).click();
+    await page.getByRole('button', { name: '4', exact: true }).click();
+    await page.getByRole('button', { name: '45', exact: true }).click();
+    await shoot(page, '04-schedule', theme);
+    await next(page);
 
-  void expect;
-});
+    await page.getByRole('button', { name: /^חדר כושר/ }).click();
+    await shoot(page, '05-equipment', theme);
+    await next(page);
+
+    await page.getByLabel('שם').fill('דנה');
+    await page.getByLabel('משקל').fill('68');
+    await shoot(page, '06-about', theme);
+    await next(page);
+
+    await expect(page.getByText('האימון הראשון שלכם')).toBeVisible();
+    await shoot(page, '07-first-workout', theme);
+
+    await page.getByRole('button', { name: /התחילו עכשיו/ }).click();
+    await expect(page).toHaveURL(/\/workout\/[^/]+$/);
+    await page.waitForTimeout(1500);
+    await shoot(page, '08-after-start', theme);
+  });
+
+  test(`invite code ends on /join (${theme})`, async ({ page }) => {
+    await enterWizard(page, theme);
+    await page.getByRole('button', { name: /יש לי מאמן/ }).click();
+    await page.getByLabel('קוד ההזמנה').fill('AB12CD');
+    await shoot(page, '11-who-invite', theme);
+    await next(page);
+    for (let i = 0; i < 4; i++) await next(page);
+    await page.getByLabel('שם').fill('מאיה');
+    await page.getByRole('button', { name: /^סיום/ }).click();
+    await expect(page).toHaveURL(/\/join\?code=AB12CD$/);
+    await page.waitForTimeout(1500);
+    await shoot(page, '12-after-invite', theme);
+  });
+
+  test(`coach answers the name only (${theme})`, async ({ page }) => {
+    await enterWizard(page, theme);
+    await page.getByRole('button', { name: /אני מאמן\/ת/ }).click();
+    await shoot(page, '21-who-coach', theme);
+    await next(page);
+    await page.getByLabel('שם').fill('רון');
+    await shoot(page, '22-coach-about', theme);
+    await page.getByRole('button', { name: /^סיום/ }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('coach_intent'))).toBe('true');
+    await page.waitForTimeout(1500);
+    await shoot(page, '23-after-coach', theme);
+  });
+}

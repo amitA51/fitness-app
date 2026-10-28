@@ -14,36 +14,37 @@ import { useData } from '../../contexts/DataContext';
 import { readLastActivity, rememberLastActivity } from '../../services/running/cardioPrefs';
 import type { CardioActivity } from '../../types';
 import {
-  CARDIO_ACTIVITIES,
-  type CardioGroup,
   UNIT_KM,
   cardioActivityConfig,
   formatKm,
+  loggedActivities,
+  mostUsedActivities,
   weeklyCardio,
 } from '../../utils/cardio';
 import { CoachHubCard } from './coach/CoachHubCard';
+import { ActivityPicker } from './components/ActivityPicker';
 import { pendingLiveActivity } from './live/useLiveTracker';
 import './cardio.css';
 
-const GROUPS: readonly { id: CardioGroup; title: string }[] = [
-  { id: 'outdoor', title: 'בחוץ' },
-  { id: 'gym', title: 'בחדר הכושר' },
-  { id: 'other', title: 'עוד' },
-];
-
-/** Cardio done this week (completed sessions only): distance + number of efforts. */
-function useWeekCardio(): { distanceKm: number; count: number } {
+/** Cardio done this week (completed sessions only): distance, time + number of efforts. */
+function useWeekCardio(): { distanceKm: number; minutes: number; count: number } {
   const { sessions } = useData();
   return useMemo(() => {
     const [week] = weeklyCardio(sessions, 1, new Date());
-    return { distanceKm: week?.distanceKm ?? 0, count: week?.count ?? 0 };
+    return {
+      distanceKm: week?.distanceKm ?? 0,
+      minutes: Math.round((week?.durationSec ?? 0) / 60),
+      count: week?.count ?? 0,
+    };
   }, [sessions]);
 }
 
 export default function CardioPage() {
   const navigate = useNavigate();
+  const { sessions } = useData();
   const [activity, setActivity] = useState<CardioActivity>(readLastActivity);
   const week = useWeekCardio();
+  const top = useMemo(() => mostUsedActivities(loggedActivities(sessions)), [sessions]);
   const [pending] = useState(pendingLiveActivity);
 
   const choose = useCallback((id: CardioActivity) => {
@@ -57,11 +58,19 @@ export default function CardioPage() {
     else navigate('/');
   }, [navigate]);
 
+  // Time for everything; kilometres only when a distance sport added some
+  // (a week of yoga and padel is not "0 ק״מ").
   const eyebrow =
     week.count > 0 ? (
       <span>
-        השבוע: <span className="kinetic-number">{formatKm(week.distanceKm)}</span> {UNIT_KM} ·{' '}
-        <span className="kinetic-number">{week.count}</span>{' '}
+        השבוע: <span className="kinetic-number">{week.minutes}</span> דק׳
+        {week.distanceKm > 0 && (
+          <>
+            {' · '}
+            <span className="kinetic-number">{formatKm(week.distanceKm)}</span> {UNIT_KM}
+          </>
+        )}{' '}
+        · <span className="kinetic-number">{week.count}</span>{' '}
         {week.count === 1 ? 'פעילות' : 'פעילויות'}
       </span>
     ) : (
@@ -94,33 +103,13 @@ export default function CardioPage() {
             </button>
           )}
           <CoachHubCard />
-          {GROUPS.map((group) => (
-            <section
-              key={group.id}
-              className="cardio-group"
-              aria-labelledby={`cardio-g-${group.id}`}
-            >
-              <h2 id={`cardio-g-${group.id}`} className="cardio-group-title">
-                {group.title}
-              </h2>
-              <div className="cardio-grid">
-                {CARDIO_ACTIVITIES.filter((a) => a.group === group.id).map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="cardio-tile focus-ring"
-                    aria-pressed={activity === a.id}
-                    onClick={() => choose(a.id)}
-                  >
-                    <span className="cardio-tile-icon">
-                      <ActivityIcon activity={a.id} />
-                    </span>
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
+          <ActivityPicker
+            value={activity}
+            onChange={choose}
+            top={top}
+            variant="tiles"
+            label="הפעילויות שלכם"
+          />
         </div>
 
         <div className="cardio-actions" style={{ marginTop: 20 }}>

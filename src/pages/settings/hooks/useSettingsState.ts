@@ -175,6 +175,7 @@ export function useSettingsState() {
       denied: 'ההתראות חסומות בדפדפן — אפשר לאפשר בהגדרות האתר',
       no_vapid_key: 'התראות לא מוגדרות בסביבה זו',
       offline: 'אין חיבור — נסו שוב מאוחר יותר',
+      unauthenticated: 'התחברו לחשבון כדי לקבל התראות מהמאמן',
     };
     const message = (result.error && errorMessages[result.error]) ?? 'הפעלת ההתראות נכשלה';
     showToast(message, 'error');

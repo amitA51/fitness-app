@@ -1,4 +1,5 @@
 import type { OnboardingData } from './pages/OnboardingFlow';
+import { markWelcomeSeen } from './services/guidanceService';
 import { safeJsonParse } from './utils/safeJson';
 
 // ============================================================================
@@ -7,17 +8,40 @@ import { safeJsonParse } from './utils/safeJson';
 
 // First-action deep link chosen from the data just collected.
 // Everyone lands on home (FirstRunHero) — a guided "what to do next" surface —
-// instead of a blank /workout which many users found confusing.
+// instead of a blank /workout which many users found confusing. The onboarding
+// end screen overrides this with the matched first workout when the user taps
+// "התחילו עכשיו".
 const TRAINEE_FIRST_ACTION = '/';
 
 /**
- * The route a freshly-onboarded user should land on so onboarding ends in a
- * real first action instead of a static recap: the home FirstRunHero, with its
- * clear next-step guidance. Coach surfaces are reached via the server-assigned
- * role, never from onboarding.
+ * localStorage flag set when the user answered "אני מאמן/ת". It records an
+ * INTENT only — coach status is assigned by the app owner on the server
+ * (supabase/migrations/20260828000000_admin_coach_assignment.sql) — and is read
+ * by the request-a-coach-account funnel.
  */
-export function postOnboardingDestination(_data: OnboardingData): string {
+export const COACH_INTENT_KEY = 'coach_intent';
+
+/**
+ * The route a freshly-onboarded user should land on so onboarding ends in a
+ * real first action instead of a static recap. A trainee who typed a coach's
+ * invite code goes to `/join?code=` (JoinPage reads `code`) to accept it; every
+ * other user lands on the home FirstRunHero. Coach surfaces are reached via the
+ * server-assigned role, never from onboarding.
+ */
+export function postOnboardingDestination(data: OnboardingData): string {
+  const code = data.persona === 'invited' ? data.inviteCode.trim() : '';
+  if (code) return `/join?code=${encodeURIComponent(code)}`;
   return TRAINEE_FIRST_ACTION;
+}
+
+/**
+ * Record (or clear) the coach intent from the who-are-you answer. An
+ * unanswered question leaves any earlier answer alone; picking a trainee
+ * persona on a re-run clears it.
+ */
+function writeCoachIntent(persona: OnboardingData['persona']): void {
+  if (persona === 'coach') localStorage.setItem(COACH_INTENT_KEY, 'true');
+  else if (persona !== '') localStorage.removeItem(COACH_INTENT_KEY);
 }
 
 /**
@@ -61,6 +85,12 @@ export function getWeightGoalFromOnboarding(goal: string): string {
 export function saveOnboardingData(data: OnboardingData) {
   localStorage.setItem('onboarding_data', JSON.stringify(data));
   localStorage.setItem('onboarding_completed', 'true');
+  writeCoachIntent(data.persona);
+  // The finished flow already ends on its own first action (the first workout,
+  // or /join for an invited trainee). The four-page welcome guide auto-opened on
+  // top of that screen and told the user to go home and pick a template, so a
+  // completed onboarding counts as having seen it. Settings can still re-open it.
+  markWelcomeSeen();
   // Spread-merge onto any existing profile/prefs so re-running onboarding never
   // clobbers fields the user edited in Settings that onboarding doesn't cover.
   const existingProfile =
@@ -103,7 +133,14 @@ function isFilled(value: unknown): boolean {
 // user can finish in Settings later (the skip dialog's promise).
 export function savePartialOnboardingData(data: OnboardingData) {
   // Keep the raw draft so re-entering onboarding / hydration can resume it.
+  // It also carries the training answers (interests, days, length, equipment)
+  // that services/trainingProfile and normalizeProfile read.
   localStorage.setItem('onboarding_data', JSON.stringify(data));
+  writeCoachIntent(data.persona);
+  // A skip that still lands on /join (invite code typed) must not open the
+  // welcome guide over the invite screen either. A plain skip lands on home,
+  // where the guide is still the help this user has not had.
+  if (postOnboardingDestination(data) !== TRAINEE_FIRST_ACTION) markWelcomeSeen();
 
   const profile: Record<string, unknown> = {};
   if (isFilled(data.name)) profile.name = data.name;

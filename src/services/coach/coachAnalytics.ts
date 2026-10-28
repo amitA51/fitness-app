@@ -205,10 +205,19 @@ export async function getClientWeekAdherence(clientId: string): Promise<DayAdher
 
 const DAY = 86_400_000;
 
+/**
+ * Days without a workout after which a client reads "לא פעיל" (inactive).
+ * Between one week and this, they read "בסיכון" (at risk). It must stay above
+ * 7: the at_risk tier is "no workout in the last 7 days but not yet inactive",
+ * and with a threshold of 7 that window is empty, so the roster could only
+ * ever say "פעיל" or jump straight to "לא פעיל".
+ */
+export const INACTIVE_AFTER_DAYS = 14;
+
 /** Derive activity/adherence signals from a client's sessions. */
 export function computeClientAnalytics(
   sessions: SessionActivity[],
-  inactiveDays = 7,
+  inactiveDays = INACTIVE_AFTER_DAYS,
   now: number = Date.now()
 ): ClientAnalytics {
   // Parse each session's startTime once and reuse for both the times list and
@@ -250,7 +259,7 @@ export function computeClientAnalytics(
 /** Fetch a client's recent sessions and compute their analytics. */
 export async function getClientAnalytics(
   clientId: string,
-  inactiveDays = 7
+  inactiveDays = INACTIVE_AFTER_DAYS
 ): Promise<ClientAnalytics> {
   const sessions = await getClientSessions(clientId, 100);
   const now = Date.now();
@@ -313,7 +322,7 @@ export interface RosterSummary {
  */
 export async function getClientsOverview(
   clients: CoachClient[],
-  inactiveDays = 7,
+  inactiveDays = INACTIVE_AFTER_DAYS,
   now: number = Date.now()
 ): Promise<ClientOverviewRow[]> {
   const ids = clients.map((c) => c.clientId);

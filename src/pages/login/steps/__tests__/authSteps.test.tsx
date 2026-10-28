@@ -27,7 +27,16 @@ const { signUp, signIn, resendSignUpConfirmation } = vi.hoisted(() => {
   return { signUp: vi.fn(), signIn: vi.fn(), resendSignUpConfirmation: vi.fn() };
 });
 
-vi.mock('../../../../services/supabaseAuth', () => ({ signUp, signIn, resendSignUpConfirmation }));
+vi.mock('../../../../services/supabaseAuth', async (importOriginal) => {
+  // The password rule is pure and shared with the reset page; keep it real.
+  const actual = await importOriginal<typeof import('../../../../services/supabaseAuth')>();
+  return {
+    signUp,
+    signIn,
+    resendSignUpConfirmation,
+    passwordRuleError: actual.passwordRuleError,
+  };
+});
 vi.mock('../../../../utils/logger', () => ({
   logger: { auth: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
 }));
@@ -35,13 +44,13 @@ vi.mock('../../../../utils/logger', () => ({
 import { SignInStep } from '../SignInStep';
 import { SignUpStep } from '../SignUpStep';
 
-const fillSignUp = async () => {
+const fillSignUp = async (password = 'Strong1234') => {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('שם מלא'), 'דנה כהן');
   await user.type(screen.getByLabelText('דוא"ל'), 'dana@example.com');
-  await user.type(screen.getByLabelText('סיסמה'), 'Strong1234');
-  await user.type(screen.getByLabelText('אישור סיסמה'), 'Strong1234');
-  await user.click(screen.getByRole('button', { name: 'צור חשבון' }));
+  await user.type(screen.getByLabelText('סיסמה'), password);
+  await user.type(screen.getByLabelText('אישור סיסמה'), password);
+  await user.click(screen.getByRole('button', { name: 'יצירת חשבון' }));
 };
 
 beforeEach(() => {
@@ -62,7 +71,7 @@ describe('SignUpStep', () => {
     await fillSignUp();
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('בדוק את הדוא"ל שלך')).not.toBeInTheDocument();
+    expect(screen.queryByText('בדקו את המייל')).not.toBeInTheDocument();
   });
 
   it('asks to check the inbox only when the account still needs confirming', async () => {
@@ -72,8 +81,17 @@ describe('SignUpStep', () => {
 
     await fillSignUp();
 
-    expect(await screen.findByText('בדוק את הדוא"ל שלך')).toBeInTheDocument();
+    expect(await screen.findByText('בדקו את המייל')).toBeInTheDocument();
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('asks for a letter and a digit, as the reset page does, before calling the server', async () => {
+    render(<SignUpStep onBack={vi.fn()} onSuccess={vi.fn()} isSupabaseConfigured />);
+
+    await fillSignUp('onlyletters');
+
+    expect(await screen.findByText('הסיסמה חייבת להכיל לפחות ספרה אחת')).toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it('says the address is taken instead of promising an email', async () => {
@@ -126,5 +144,64 @@ describe('SignInStep', () => {
     await signInWith();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('אימייל או סיסמה שגויים');
+    expect(screen.queryByRole('button', { name: 'שלחו לי קישור אימות חדש' })).toBeNull();
+  });
+
+  it('offers a new confirmation link when the address was never confirmed', async () => {
+    signIn.mockResolvedValue({
+      user: null,
+      error: 'Email not confirmed',
+      errorKind: 'email_not_confirmed',
+    });
+    resendSignUpConfirmation.mockResolvedValue({ error: null, errorKind: null });
+
+    await signInWith();
+    const resend = await screen.findByRole('button', { name: 'שלחו לי קישור אימות חדש' });
+    await userEvent.setup().click(resend);
+
+    expect(resendSignUpConfirmation).toHaveBeenCalledWith('dana@example.com');
+    expect(await screen.findByText(/שלחנו קישור אימות חדש/)).toBeInTheDocument();
+    expect(resend).toBeDisabled();
+  });
+
+  it('names the email rate limit when the resend is refused', async () => {
+    signIn.mockResolvedValue({
+      user: null,
+      error: 'Email not confirmed',
+      errorKind: 'email_not_confirmed',
+    });
+    resendSignUpConfirmation.mockResolvedValue({
+      error: 'email rate limit exceeded',
+      errorKind: 'email_rate_limited',
+    });
+
+    await signInWith();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'שלחו לי קישור אימות חדש' }));
+
+    expect(await screen.findByText(/נשלחו יותר מדי מיילים/)).toBeInTheDocument();
+  });
+
+  it('sends one request however many times the button is tapped', async () => {
+    signIn.mockReturnValue(new Promise(() => {})); // the server is slow
+
+    const user = userEvent.setup();
+    render(
+      <SignInStep
+        onBack={vi.fn()}
+        onForgotPassword={vi.fn()}
+        onSuccess={vi.fn()}
+        isSupabaseConfigured
+      />
+    );
+    await user.type(screen.getByLabelText('דוא"ל'), 'dana@example.com');
+    await user.type(screen.getByLabelText('סיסמה'), 'whatever1');
+    const submit = screen.getByRole('button', { name: 'התחברות' });
+    await user.click(submit);
+    await user.click(submit);
+    await user.keyboard('{Enter}');
+
+    expect(signIn).toHaveBeenCalledTimes(1);
   });
 });

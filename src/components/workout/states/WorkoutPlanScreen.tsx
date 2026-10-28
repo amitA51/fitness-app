@@ -33,6 +33,7 @@ import {
 import { triggerHaptic } from '../../../utils/haptics';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import PlanSetRow from '../components/PlanSetRow';
+import { isTimedHoldExercise } from '../core/exerciseModes';
 import { usePlanPreviousData } from '../hooks/usePlanPreviousData';
 
 const ExerciseSelector = React.lazy(() => import('../ExerciseSelector'));
@@ -55,7 +56,7 @@ const buildEmptySets = (count: number, isTimed?: boolean): WorkoutSet[] =>
 /** Normalize a picked exercise into a plan row with `count` empty sets. */
 const seedExercise = (ex: ActiveExercise, count: number): ActiveExercise => ({
   ...ex,
-  sets: buildEmptySets(count, ex.isTimed),
+  sets: buildEmptySets(count, isTimedHoldExercise(ex)),
 });
 
 export interface WorkoutPlanScreenProps {
@@ -118,7 +119,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
           reps: last?.reps ?? 0,
           weight: last?.weight ?? 0,
           setNumber: sets.length + 1,
-          ...(ex.isTimed ? { duration: last?.duration ?? 0 } : {}),
+          ...(isTimedHoldExercise(ex) ? { duration: last?.duration ?? 0 } : {}),
         });
         return { ...ex, sets: [...sets, newSet] };
       })

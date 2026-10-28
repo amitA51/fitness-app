@@ -5,14 +5,20 @@
 // calendar, streak, week count, history, sync and the coach all see it at once,
 // then opens the session's detail screen as the "done" moment.
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import { useData } from '../../contexts/DataContext';
 import { readLastActivity, rememberLastActivity } from '../../services/running/cardioPrefs';
 import { saveWorkoutSession } from '../../services/sessionDb';
 import type { CardioActivity } from '../../types';
-import { buildCardioSession, cardioActivityConfig, isCardioActivity } from '../../utils/cardio';
+import {
+  buildCardioSession,
+  cardioActivityConfig,
+  isCardioActivity,
+  loggedActivities,
+  mostUsedActivities,
+} from '../../utils/cardio';
 import { logger } from '../../utils/logger';
 import { CardioEntryForm, type CardioFormValues } from './components/CardioEntryForm';
 import { useBodyWeightKg } from './useBodyWeightKg';
@@ -21,8 +27,9 @@ import './cardio.css';
 export default function CardioLogPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { refreshData } = useData();
+  const { refreshData, sessions } = useData();
   const weightKg = useBodyWeightKg();
+  const top = useMemo(() => mostUsedActivities(loggedActivities(sessions)), [sessions]);
 
   const fromQuery = params.get('activity');
   const [activity, setActivity] = useState<CardioActivity>(() =>
@@ -87,6 +94,7 @@ export default function CardioLogPage() {
         <CardioEntryForm
           activity={activity}
           onActivityChange={changeActivity}
+          topActivities={top}
           showWhen
           weightKg={weightKg}
           submitLabel="שמירה"

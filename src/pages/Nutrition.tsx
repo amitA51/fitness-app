@@ -3,7 +3,6 @@ import { BookOpen, Clock, CloudOff, Plus, Search } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { CoachMark } from '../components/guidance/CoachMark';
-import { FadeIn } from '../components/motion/FadeIn';
 import { Stagger, StaggerItem } from '../components/motion/Stagger';
 import { WaterTracker } from '../components/nutrition/WaterTracker';
 import { Card } from '../components/ui/Card';
@@ -22,6 +21,7 @@ import { MealPresetCard } from './nutrition/components/MealPresetCard';
 import { NutritionTrendChart } from './nutrition/components/NutritionTrendChart';
 import { WaterHistoryChart } from './nutrition/components/WaterHistoryChart';
 import { useNutritionData } from './nutrition/hooks/useNutritionData';
+import { AdvancedSection } from './progress/components/SectionCard';
 import { arrowKeyTargetIndex } from './progress/components/SegmentedControl';
 
 type MealTab = 'log' | 'library' | 'presets';
@@ -301,13 +301,13 @@ export default function NutritionPage() {
           </AnimatePresence>
         </div>
 
-        <FadeIn>
+        {/* The last 7 days are history, not today: one closed disclosure keeps
+            both charts one tap away without two full-size cards under the log.
+            Children unmount while closed. */}
+        <AdvancedSection id="nutrition-history" label="7 הימים האחרונים">
           <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
-        </FadeIn>
-
-        <FadeIn>
           <WaterHistoryChart waterHistory={waterHistory} />
-        </FadeIn>
+        </AdvancedSection>
 
         {/* FAB */}
         <m.button

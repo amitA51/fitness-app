@@ -85,7 +85,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
             marginBottom: '12px',
           }}
         >
-          קישור נשלח!
+          הקישור נשלח
         </m.h2>
 
         <m.p
@@ -104,6 +104,21 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--fs-ink)', fontWeight: 600 }}>
             {form.email}
           </span>
+        </m.p>
+
+        <m.p
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: '14px',
+            color: 'var(--fs-muted)',
+            lineHeight: 1.5,
+            marginTop: '12px',
+          }}
+        >
+          הקישור תקף לשעה. לא מוצאים אותו? הציצו בתיקיית הספאם.
         </m.p>
 
         <m.div
@@ -147,7 +162,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
                 lineHeight: 1.1,
               }}
             >
-              שכחת סיסמה?
+              שכחתם את הסיסמה?
             </h2>
             <p
               style={{
@@ -158,7 +173,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
                 lineHeight: 1.5,
               }}
             >
-              נשלח קישור לאיפוס לדוא"ל שלך
+              נשלח לכם קישור לאיפוס הסיסמה במייל
             </p>
           </m.div>
 
@@ -210,7 +225,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
             disabled={loading}
             fullWidth
           >
-            שלח קישור איפוס
+            שליחת קישור לאיפוס
           </Button>
         </div>
       </form>

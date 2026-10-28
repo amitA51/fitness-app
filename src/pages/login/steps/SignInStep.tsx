@@ -8,12 +8,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
 import { Button } from '../../../components/ui/Button';
-import { authErrorMessage } from '../../../services/authErrors';
-import { signIn } from '../../../services/supabaseAuth';
+import { type AuthErrorKind, authErrorMessage } from '../../../services/authErrors';
+import { resendSignUpConfirmation, signIn } from '../../../services/supabaseAuth';
 import { logger } from '../../../utils/logger';
 import { slideFromRight, staggerContainer, staggerItem } from '../animations';
 import { GhostLink } from '../components/GhostLink';
 import type { SignInFormData, ValidationErrors } from '../types';
+
+const RESEND_SENT_TEXT = 'שלחנו קישור אימות חדש. פתחו את המייל ולחצו על הקישור.';
+const RESEND_FAILED_TEXT = 'השליחה נכשלה. נסו שוב בעוד רגע.';
 
 interface SignInStepProps {
   onBack: () => void;
@@ -36,6 +39,12 @@ export function SignInStep({
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState('');
+  // Signed up, never confirmed: the sign-in screen is where such a user comes
+  // back, often after the first email expired or got lost. It was a dead end —
+  // "the email is not confirmed yet" with no way to get a new link.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [resendErrorKind, setResendErrorKind] = useState<AuthErrorKind | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -62,19 +71,23 @@ export function SignInStep({
       if (!validate()) return;
 
       if (!isSupabaseConfigured) {
-        setGeneralError('כניסה לא זמינה — Supabase לא מוגדר');
+        setGeneralError('ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך כאורח.');
         return;
       }
 
       setLoading(true);
       setGeneralError('');
+      setUnconfirmedEmail(null);
+      setResendStatus('idle');
 
       // finally: whatever happens below, the button must not keep spinning.
       try {
-        const { error, errorKind } = await signIn(form.email.trim(), form.password);
+        const email = form.email.trim();
+        const { error, errorKind } = await signIn(email, form.password);
         if (error) {
           if (errorKind === 'unknown') logger.auth.warn('Unrecognized sign-in error', error);
           setGeneralError(authErrorMessage(errorKind));
+          if (errorKind === 'email_not_confirmed') setUnconfirmedEmail(email);
           return;
         }
         onSuccess();
@@ -84,6 +97,20 @@ export function SignInStep({
     },
     [form, validate, isSupabaseConfigured, onSuccess]
   );
+
+  const handleResend = useCallback(async () => {
+    if (!unconfirmedEmail || resendStatus === 'sending' || resendStatus === 'sent') return;
+    setResendStatus('sending');
+    setResendErrorKind(null);
+    const { error, errorKind } = await resendSignUpConfirmation(unconfirmedEmail);
+    if (error) {
+      logger.auth.warn('Resend confirmation from sign-in failed', error);
+      setResendErrorKind(errorKind);
+      setResendStatus('error');
+      return;
+    }
+    setResendStatus('sent');
+  }, [unconfirmedEmail, resendStatus]);
 
   return (
     <m.div key="signin" {...slideFromRight} className="flex flex-col">
@@ -207,16 +234,63 @@ export function SignInStep({
                 style={{ color: 'var(--color-error)', flexShrink: 0, marginTop: '1px' }}
                 aria-hidden="true"
               />
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '14px',
-                  color: 'var(--color-error-fg)',
-                  lineHeight: 1.5,
-                }}
-              >
-                {generalError}
-              </p>
+              <div className="flex-1 flex flex-col gap-1">
+                <p
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: '14px',
+                    color: 'var(--color-error-fg)',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {generalError}
+                </p>
+                {unconfirmedEmail && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleResend()}
+                      disabled={resendStatus === 'sending' || resendStatus === 'sent'}
+                      className="self-start transition-opacity hover:opacity-80 disabled:hover:opacity-100"
+                      style={{
+                        minHeight: '44px',
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontFamily: 'var(--font-body)',
+                        fontSize: '14px',
+                        fontWeight: 600,
+                        color: resendStatus === 'sent' ? 'var(--fs-muted)' : 'var(--fs-accent)',
+                        cursor:
+                          resendStatus === 'sending' || resendStatus === 'sent'
+                            ? 'default'
+                            : 'pointer',
+                      }}
+                    >
+                      {resendStatus === 'sending' ? 'שולחים…' : 'שלחו לי קישור אימות חדש'}
+                    </button>
+                    {/* The outcome of the resend, announced without moving focus. */}
+                    <p
+                      aria-live="polite"
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: '13px',
+                        color: resendStatus === 'error' ? 'var(--color-error)' : 'var(--fs-muted)',
+                        lineHeight: 1.5,
+                        margin: 0,
+                      }}
+                    >
+                      {resendStatus === 'sent'
+                        ? RESEND_SENT_TEXT
+                        : resendStatus === 'error'
+                          ? resendErrorKind && resendErrorKind !== 'unknown'
+                            ? authErrorMessage(resendErrorKind)
+                            : RESEND_FAILED_TEXT
+                          : ''}
+                    </p>
+                  </>
+                )}
+              </div>
             </m.div>
           )}
 
@@ -242,7 +316,7 @@ export function SignInStep({
                 }}
               >
                 ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך כאורח ולהתחבר מאוחר יותר, או לפנות
-                לתמיכה אם החוזר נמשך.
+                לתמיכה אם זה נמשך.
               </p>
             </m.div>
           )}

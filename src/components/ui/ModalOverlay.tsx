@@ -9,6 +9,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 // <html class="reduce-motion">). Framer's own hook reads only the OS query, so
 // sheets kept sliding for users who had switched the in-app toggle on.
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useDismissible } from '../../platform/useDismissible';
 import { triggerHapticEffect } from '../../utils/haptics';
 
 type ZLevel = 'default' | 'high' | 'ultra' | 'extreme';
@@ -260,6 +261,13 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
     initialFocus: initialFocusSelector,
   });
 
+  // Android back closes this overlay, and only this one, exactly when Escape
+  // would. Without it a back press fell through to a simulated Escape, which
+  // closed every stacked overlay at once (numpad over the exercise picker).
+  // The marker is rendered AFTER the children, so a Sheet / ConfirmDialog that
+  // registers its own (more specific) handler inside wins.
+  const dismissKey = useDismissible(isOpen && closeOnEscape, onClose);
+
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (closeOnBackdropClick && e.target === e.currentTarget && onClose) {
       onClose();
@@ -408,6 +416,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
             ) : (
               children
             )}
+            {closeOnEscape && onClose && <span hidden data-dismiss-key={dismissKey} />}
           </m.div>
         </m.div>
       )}

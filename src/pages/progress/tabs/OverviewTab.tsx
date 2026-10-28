@@ -9,6 +9,7 @@ import { HeroStat } from '../../../components/ui/HeroStat';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { useWorkoutStreak } from '../../../hooks/useWorkoutStreak';
 import { TRAINING_DAYS, getProgress } from '../../../services/programProgressService';
+import { getDeclaredDaysPerWeek } from '../../../services/trainingProfile';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { formatVolume } from '../../../utils/dateUtils';
 import { weeklyTarget } from '../../../utils/trainingWeek';
@@ -18,15 +19,88 @@ import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { StrengthSnapshotCard } from '../components/StrengthSnapshotCard';
 import { WeeklyRhythmCard } from '../components/WeeklyRhythmCard';
 import {
+  type ProgressAnswer,
   type StatDelta,
   isRecentPR,
+  progressAnswer,
   recentPRs,
+  strengthSnapshot,
   summarizeWeeklyVolume,
   weekVerdict,
   weeklyCountDelta,
   weeklyTimeDelta,
   weeklyVolumeDelta,
 } from '../progressMetrics';
+import { exerciseLabel } from '../strengthFormat';
+
+// The answer Progress opens on: one headline ("אתם מתקדמים" / "נתקעתם ב...")
+// and one line of evidence. Plain text on the page, no card: the strength
+// snapshot directly under it is the detail. The headline stays ink in both
+// cases; only the evidence number carries a zone colour.
+function ProgressAnswerLine({ answer }: { answer: ProgressAnswer }) {
+  const label = exerciseLabel(answer.exerciseName);
+  // Hebrew attaches the preposition; a Latin name gets a maqaf ("ב-Squat").
+  const inLabel = `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
+  const othersUp =
+    answer.kind === 'stalled' && answer.othersUp > 0
+      ? answer.othersUp === 1
+        ? ' · תרגיל אחר עולה'
+        : ` · ${answer.othersUp} תרגילים אחרים עולים`
+      : '';
+
+  return (
+    <section aria-labelledby="progress-answer" style={{ display: 'grid', gap: 6, paddingTop: 4 }}>
+      <span
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 10,
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+        }}
+      >
+        כוח · 4 השבועות האחרונים
+      </span>
+      <h2
+        id="progress-answer"
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-display)',
+          fontWeight: 600,
+          fontSize: 26,
+          lineHeight: 1.15,
+          letterSpacing: '-0.022em',
+          color: 'var(--fs-ink)',
+        }}
+      >
+        {answer.kind === 'progressing' ? 'אתם מתקדמים' : `נתקעתם ${inLabel}`}
+      </h2>
+      <p
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-body)',
+          fontSize: 14,
+          lineHeight: 1.45,
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+        }}
+      >
+        {answer.kind === 'progressing' ? (
+          <>
+            {label} <VerdictNumber value={`+${answer.deltaKg}`} zone="good" /> ק״ג מול 4 השבועות
+            הקודמים
+          </>
+        ) : answer.deltaKg < 0 ? (
+          <>
+            ירידה של <VerdictNumber value={Math.abs(answer.deltaKg)} zone="attention" /> ק״ג מול 4
+            השבועות הקודמים{othersUp}
+          </>
+        ) : (
+          <>אותו משקל כמו ב-4 השבועות הקודמים{othersUp}</>
+        )}
+      </p>
+    </section>
+  );
+}
 
 // First-reveal count-up tween whose tweened text is written to its own node.
 // Style-less so it inherits the surrounding HeroStat number treatment; the hook
@@ -97,13 +171,14 @@ export const OverviewTab = memo(function OverviewTab({
   const weekly = useMemo(() => summarizeWeeklyVolume(sessions), [sessions]);
 
   // Same target rule the home screen uses: a running program's stated
-  // sessions/week beats the inferred median, and `null` means "unknown" so the
-  // card prints a bare count instead of a made-up denominator. Synchronous
-  // localStorage read, exactly as Dashboard does it — no fetch.
+  // sessions/week beats the days/week the user declared in onboarding, which
+  // beats the inferred median; `null` means "unknown" so the card prints a bare
+  // count instead of a made-up denominator. Synchronous localStorage reads,
+  // exactly as Dashboard does them — no fetch.
   const target = useMemo(() => {
     const progress = getProgress();
-    const declared = progress && progress.status !== 'completed' ? TRAINING_DAYS.length : null;
-    return weeklyTarget(sessions, declared);
+    const program = progress && progress.status !== 'completed' ? TRAINING_DAYS.length : null;
+    return weeklyTarget(sessions, program ?? getDeclaredDaysPerWeek());
   }, [sessions]);
 
   // Unified streak math — same hook the Dashboard chip uses, so the two surfaces
@@ -112,6 +187,8 @@ export const OverviewTab = memo(function OverviewTab({
   const streak = useWorkoutStreak(sessions);
 
   const latestPRs = useMemo(() => recentPRs(prs, 2), [prs]);
+  // "Am I progressing?" — from the same snapshot the strength card draws.
+  const answer = useMemo(() => progressAnswer(strengthSnapshot(sessions, 3)), [sessions]);
 
   const verdict = useMemo(() => weekVerdict(weekly, streak.current), [weekly, streak.current]);
   const countDelta = useMemo(() => weeklyCountDelta(weekly), [weekly]);
@@ -229,12 +306,21 @@ export const OverviewTab = memo(function OverviewTab({
 
   return (
     <div className="space-y-4">
-      {/* Verdict line — the week's takeaway leads, with the driving number tinted. */}
-      <VerdictLine kicker="סיכום השבוע">
-        {verdict.lead}
-        <VerdictNumber value={verdict.count} zone={verdict.zone} />
-        {verdict.tail}
-      </VerdictLine>
+      {answer ? (
+        <>
+          {/* The one answer, then its evidence: the lifts and how they moved. */}
+          <ProgressAnswerLine answer={answer} />
+          <StrengthSnapshotCard sessions={sessions} />
+        </>
+      ) : (
+        // No lift with two comparable windows yet (a runner, a new lifter):
+        // the week's attendance verdict is the honest opening line.
+        <VerdictLine kicker="סיכום השבוע">
+          {verdict.lead}
+          <VerdictNumber value={verdict.count} zone={verdict.zone} />
+          {verdict.tail}
+        </VerdictLine>
+      )}
 
       {/* Weekly-review card: three numbers that answer "what did this week
           actually contain" — sessions against the target, volume, and time on
@@ -318,8 +404,9 @@ export const OverviewTab = memo(function OverviewTab({
       <WeeklyRhythmCard sessions={sessions} target={target} />
 
       {/* The lifts being trained, with their e1RM move — self-hides when no
-          exercise has two training days in the window. */}
-      <StrengthSnapshotCard sessions={sessions} />
+          exercise has two training days in the window. Rendered at the top
+          instead when it backs the opening answer. */}
+      {!answer && <StrengthSnapshotCard sessions={sessions} />}
 
       {/* Recent PRs — pulled from the same prService source as the Strength board */}
       {latestPRs.length > 0 && (

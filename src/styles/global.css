@@ -24,6 +24,24 @@ html {
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
+  /* Native feel on phones (T-148): no grey flash on every tap, and iOS does not
+     inflate text sizes when the phone turns sideways. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* A long press on a control selects its label or opens the iOS callout in a
+   web page; in an app it should just press the control. Text fields are not
+   matched, so text stays selectable where it is typed. */
+button,
+[role="button"],
+[role="tab"],
+[role="switch"],
+summary {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 body {

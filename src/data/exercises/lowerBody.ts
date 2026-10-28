@@ -90,6 +90,7 @@ export const LOWER_BODY_EXERCISES: CatalogExercise[] = [
     tutorialText: 'הישענו על קיר וירדו עד שהירכיים מקבילות לרצפה. החזיקו את המנח ונשמו רגוע.',
     secondaryMuscles: ['Glutes'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
   {
     name: 'הרמת עקבים עם משקולות | Standing Dumbbell Calf Raise',

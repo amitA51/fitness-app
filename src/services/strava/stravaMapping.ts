@@ -55,9 +55,10 @@ export interface StravaActivityDetail {
 // ---------------------------------------------------------------------------
 
 /**
- * Strava `sport_type` → the app's activity. Strength, yoga and the generic
+ * Strava `sport_type` → the app's activity. Strength training and the generic
  * "Workout" are left out on purpose: lifting is logged in the app itself, and a
- * watch "workout" says nothing about distance or pace.
+ * watch "workout" says nothing about what was done. Sports the app has no own
+ * activity for go to their nearest kin (squash and badminton play like padel).
  */
 const SPORT_TO_ACTIVITY: Readonly<Record<string, CardioActivity>> = {
   Run: 'run',
@@ -77,6 +78,31 @@ const SPORT_TO_ACTIVITY: Readonly<Record<string, CardioActivity>> = {
   Elliptical: 'elliptical',
   StairStepper: 'stairs',
   HighIntensityIntervalTraining: 'hiit',
+  Yoga: 'yoga',
+  Pilates: 'pilates',
+  Crossfit: 'crossfit',
+  Dance: 'dance',
+  Tennis: 'tennis',
+  Padel: 'padel',
+  Badminton: 'padel',
+  Pickleball: 'padel',
+  Squash: 'padel',
+  Racquetball: 'padel',
+  TableTennis: 'tennis',
+  Soccer: 'soccer',
+  Basketball: 'basketball',
+  Volleyball: 'basketball',
+  RockClimbing: 'climbing',
+  StandUpPaddling: 'sup',
+  Surfing: 'surf',
+  Windsurf: 'surf',
+  Kitesurf: 'surf',
+  Kayaking: 'kayak',
+  Canoeing: 'kayak',
+  AlpineSki: 'ski',
+  BackcountrySki: 'ski',
+  NordicSki: 'ski',
+  Snowboard: 'ski',
 };
 
 /** The activity an imported effort is logged as, or null to skip it. */

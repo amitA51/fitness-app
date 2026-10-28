@@ -1,0 +1,136 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClientOverviewRow } from '../../../services/coach';
+import type { CoachClient } from '../../../types/coach';
+
+// CoachClients (T-146): paused trainees are listed and can be resumed, the
+// "missed this week" chip shows on the roster row, and the "פעילות אחרונה"
+// sort orders by the last WORKOUT, not by the join date.
+
+const listClients = vi.fn();
+const getClientsOverview = vi.fn();
+const setClientStatus = vi.fn();
+const getWeekScheduleByClient = vi.fn();
+
+vi.mock('../../../services/coach', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/coach')>();
+  return {
+    ...actual,
+    listClients: (status: string) => listClients(status),
+    getClientsOverview: (clients: CoachClient[]) => getClientsOverview(clients),
+    getSeatUsage: async () => ({ used: 2, limit: 5, full: false }),
+    setClientStatus: (id: string, status: string) => setClientStatus(id, status),
+    sendBulkMessage: vi.fn(),
+    getUnreadCountByClient: async () => ({}),
+    getRecentCheckInFlags: async () => new Set<string>(),
+    getScheduledTodayByClient: async () => ({}),
+    getWeekScheduleByClient: (ids: string[]) => getWeekScheduleByClient(ids),
+  };
+});
+
+const showToast = vi.fn();
+vi.mock('../../../components/ui/GlobalToast', () => ({
+  showToast: (...args: unknown[]) => showToast(...args),
+}));
+
+import CoachClients from '../CoachClients';
+
+const link = (id: string, name: string, status: CoachClient['status'] = 'active'): CoachClient =>
+  ({
+    id: `link-${id}`,
+    coachId: 'coach-1',
+    clientId: id,
+    status,
+    consentAt: '2026-09-01T10:00:00Z',
+    createdAt: '2026-09-01T10:00:00Z',
+    tags: [],
+    clientProfile: { displayName: name },
+  }) as unknown as CoachClient;
+
+const row = (client: CoachClient, lastActivity: string | null): ClientOverviewRow => ({
+  client,
+  analytics: {
+    lastActivity,
+    daysSinceActivity: lastActivity ? 1 : null,
+    sessionsLast7: lastActivity ? 1 : 0,
+    sessionsPrev7: 0,
+    volumeByWeek: [0, 0, 0, 0],
+    level: lastActivity ? 'active' : 'new',
+  },
+});
+
+const dana = link('dana', 'דנה');
+const yossi = link('yossi', 'יוסי');
+const paused = link('rina', 'רינה', 'paused');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listClients.mockImplementation(async (status: string) =>
+    status === 'paused' ? [paused] : [dana, yossi]
+  );
+  // Dana joined first but trained longer ago; Yossi trained yesterday.
+  getClientsOverview.mockResolvedValue([
+    row(dana, '2026-10-10T10:00:00Z'),
+    row(yossi, '2026-10-27T10:00:00Z'),
+  ]);
+  getWeekScheduleByClient.mockResolvedValue({ dana: { planned: 3, done: 1, missed: 2 } });
+  setClientStatus.mockResolvedValue({ error: null });
+});
+
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <CoachClients />
+    </MemoryRouter>
+  );
+
+describe('CoachClients', () => {
+  it('lists paused trainees and resumes one back to active', async () => {
+    renderPage();
+
+    const section = (await screen.findByText('מושהים')).closest('section') ?? document.body;
+    expect(within(section as HTMLElement).getByText('רינה')).toBeInTheDocument();
+
+    listClients.mockImplementation(async (status: string) =>
+      status === 'paused' ? [] : [dana, yossi]
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'חידוש רינה' }));
+
+    await waitFor(() => expect(setClientStatus).toHaveBeenCalledWith('link-rina', 'active'));
+    expect(showToast).toHaveBeenCalledWith('המתאמן חזר לפעיל', 'success');
+    await waitFor(() => expect(screen.queryByText('רינה')).not.toBeInTheDocument());
+  });
+
+  it('explains a full plan when the resume hits the seat limit', async () => {
+    setClientStatus.mockResolvedValue({ error: 'seat_limit_reached' });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'חידוש רינה' }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith('כל המקומות תפוסים. השהו מתאמן אחר כדי לחדש.', 'error')
+    );
+  });
+
+  it('shows how many planned workouts a trainee missed this week', async () => {
+    renderPage();
+
+    expect(await screen.findByText(/אימונים מתוכננים לא בוצעו/)).toBeInTheDocument();
+    expect(getWeekScheduleByClient).toHaveBeenCalledWith(['dana', 'yossi']);
+  });
+
+  it('sorts "פעילות אחרונה" by the last workout', async () => {
+    renderPage();
+    await screen.findByText('יוסי');
+
+    await userEvent.click(screen.getByRole('button', { name: 'פעילות אחרונה' }));
+
+    const profileButtons = screen.getAllByRole('button', { name: /^פתח פרופיל של/ });
+    expect(profileButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'פתח פרופיל של יוסי',
+      'פתח פרופיל של דנה',
+    ]);
+  });
+});

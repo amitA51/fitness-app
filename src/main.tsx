@@ -9,6 +9,8 @@ import App from './App';
 import { PWAUpdatePrompt } from './components/pwa/PWAUpdatePrompt';
 import { RootErrorBoundary } from './errors/RootErrorBoundary';
 import { loadSentry } from './lib/sentryLazy';
+import { preventIosFocusZoom } from './platform/iosViewport';
+import { installNativeLifecycle, restoreLastRoute } from './platform/nativeLifecycle';
 import { initAI } from './services/ai/bootstrap';
 import { checkMissedWorkouts } from './services/notificationService';
 import { initOfflineSync } from './services/offlineQueue';
@@ -129,11 +131,21 @@ window.addEventListener('error', (event) => {
 
 initAI();
 
+// iOS zooms into any focused field under 16px; turn that off (iOS only).
+preventIosFocusZoom();
+
 // Native shells only: finish a Google sign-in that returns from the system
 // browser, and keep the status bar readable in both themes.
 if (isNativePlatform()) {
+  // Back on the screen the user left if Android ended the app in the
+  // background. Synchronous: it must rewrite the URL before the router reads it.
+  restoreLastRoute();
   void import('./services/nativeOAuth').then((m) => m.installNativeAuthCallback());
   void import('./services/nativeChrome').then((m) => m.installNativeChrome());
+  // Android back button (close the top sheet first, never leave a live
+  // workout unconfirmed), deep links, and saving the route for the above.
+  void import('./platform/backButton').then((m) => m.installBackButton());
+  void installNativeLifecycle();
   // Earlier test builds of the Android app registered the web service worker;
   // left in place it would keep serving that build's cached files over the
   // ones shipped inside this one. The app itself uses no Cache Storage.

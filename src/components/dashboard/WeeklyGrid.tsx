@@ -10,6 +10,11 @@ interface WeeklyGridProps {
   weekOffset: number;
   onPrevWeek: () => void;
   onNextWeek: () => void;
+  /**
+   * Day cells only — no week navigation row, no rest-day hint. The home week
+   * hero embeds the current week this way; older weeks live in the history.
+   */
+  compact?: boolean;
 }
 
 export const WeeklyGrid = memo(function WeeklyGrid({
@@ -17,6 +22,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
   weekOffset,
   onPrevWeek,
   onNextWeek,
+  compact = false,
 }: WeeklyGridProps) {
   const isRTL = useIsRTL();
   // Temporal direction → visual arrow. "Back/past" points toward the reading
@@ -86,70 +92,18 @@ export const WeeklyGrid = memo(function WeeklyGrid({
   return (
     <div>
       {/* Week navigation */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 14,
-        }}
-      >
-        <button
-          type="button"
-          onClick={onPrevWeek}
-          className="active:scale-[0.96] transition-transform"
+      {!compact && (
+        <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            border: '1px solid var(--fs-surface-2)',
-            background: 'var(--fs-surface)',
-            cursor: 'pointer',
-            color: 'var(--fs-ink)',
+            justifyContent: 'space-between',
+            marginBottom: 14,
           }}
-          aria-label="שבוע קודם"
         >
-          <PrevIcon size={18} aria-hidden="true" />
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 15,
-              color: 'var(--fs-ink)',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {weekLabel}
-          </span>
-          {isCurrentWeek && (
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 9,
-                letterSpacing: '-0.01em',
-                background: 'var(--fs-accent)',
-                color: 'var(--color-ink-on-accent)',
-                padding: '2px 7px',
-                fontWeight: 600,
-                borderRadius: 2,
-              }}
-            >
-              היום
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
-            onClick={onNextWeek}
-            disabled={weekOffset >= 0}
+            onClick={onPrevWeek}
             className="active:scale-[0.96] transition-transform"
             style={{
               display: 'flex',
@@ -160,16 +114,70 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               borderRadius: 14,
               border: '1px solid var(--fs-surface-2)',
               background: 'var(--fs-surface)',
-              cursor: weekOffset >= 0 ? 'not-allowed' : 'pointer',
+              cursor: 'pointer',
               color: 'var(--fs-ink)',
-              opacity: weekOffset >= 0 ? 0.3 : 1,
             }}
-            aria-label="שבוע הבא"
+            aria-label="שבוע קודם"
           >
-            <NextIcon size={18} aria-hidden="true" />
+            <PrevIcon size={18} aria-hidden="true" />
           </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 15,
+                color: 'var(--fs-ink)',
+                letterSpacing: '-0.01em',
+              }}
+            >
+              {weekLabel}
+            </span>
+            {isCurrentWeek && (
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 9,
+                  letterSpacing: '-0.01em',
+                  background: 'var(--fs-accent)',
+                  color: 'var(--color-ink-on-accent)',
+                  padding: '2px 7px',
+                  fontWeight: 600,
+                  borderRadius: 2,
+                }}
+              >
+                היום
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              onClick={onNextWeek}
+              disabled={weekOffset >= 0}
+              className="active:scale-[0.96] transition-transform"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 44,
+                borderRadius: 14,
+                border: '1px solid var(--fs-surface-2)',
+                background: 'var(--fs-surface)',
+                cursor: weekOffset >= 0 ? 'not-allowed' : 'pointer',
+                color: 'var(--fs-ink)',
+                opacity: weekOffset >= 0 ? 0.3 : 1,
+              }}
+              aria-label="שבוע הבא"
+            >
+              <NextIcon size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Day grid */}
       <div
@@ -233,17 +241,19 @@ export const WeeklyGrid = memo(function WeeklyGrid({
       </div>
 
       {/* Discovery hint — rest-day affordance is invisible until needed. */}
-      <p
-        style={{
-          margin: '10px 2px 0',
-          color: 'var(--fs-muted)',
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          lineHeight: 1.5,
-        }}
-      >
-        יום מנוחה מתוכנן שומר על הרצף — הקישו על יום פנוי בשבוע כדי לסמן אותו.
-      </p>
+      {!compact && (
+        <p
+          style={{
+            margin: '10px 2px 0',
+            color: 'var(--fs-muted)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            lineHeight: 1.5,
+          }}
+        >
+          יום מנוחה מתוכנן שומר על הרצף — הקישו על יום פנוי בשבוע כדי לסמן אותו.
+        </p>
+      )}
     </div>
   );
 });

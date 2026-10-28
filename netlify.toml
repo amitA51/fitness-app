@@ -46,3 +46,10 @@
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# iOS fetches this file (no extension) to learn which links open the app, and it
+# must be served as JSON. assetlinks.json gets the right type from its name.
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"

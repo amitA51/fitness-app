@@ -1,11 +1,39 @@
 import { useEffect, useRef } from 'react';
 import { showToast } from '../../../components/ui/GlobalToast';
-import { getWorkoutTemplate } from '../../../services/dataService';
+import { getPersonalExercises, getWorkoutTemplate } from '../../../services/dataService';
+import { normalizeExerciseName } from '../../../services/prService';
 import type { Exercise, WorkoutSettings } from '../../../types';
 import { createWorkoutSet } from '../../../types';
 import { cardioSnapshot } from '../../../utils/cardio';
 import { triggerHaptic } from '../../../utils/haptics';
+import { type ExerciseModeLike, isTimedHoldExercise } from '../core/exerciseModes';
 import type { WorkoutAction } from '../core/workoutTypes';
+
+/**
+ * How each library exercise is performed (hold / bodyweight), keyed by its
+ * normalized name. Template exercises carry only a name, so a plank in a
+ * template would otherwise open as "60 reps". Never blocks the load: any read
+ * failure just means no hold detection for this template.
+ */
+const loadLibraryModes = async (): Promise<Map<string, ExerciseModeLike>> => {
+  const modes = new Map<string, ExerciseModeLike>();
+  try {
+    const library = await getPersonalExercises();
+    for (const pe of library ?? []) {
+      const key = normalizeExerciseName(pe.name);
+      if (!key || modes.has(key)) continue;
+      modes.set(key, {
+        isTimed: pe.isTimed,
+        force: pe.force,
+        tempo: pe.tempo,
+        equipment: pe.equipment,
+      });
+    }
+  } catch {
+    // Library unavailable — templates load exactly as before.
+  }
+  return modes;
+};
 
 interface UseWorkoutEffectsOptions {
   dispatch: React.Dispatch<WorkoutAction>;
@@ -106,6 +134,7 @@ export function useWorkoutEffects({
         const template = await getWorkoutTemplate(initialTemplateId);
         if (template?.exercises && template.exercises.length > 0) {
           triggerHaptic('success');
+          const libraryModes = await loadLibraryModes();
           const loaded: Exercise[] = [];
           for (const ex of template.exercises) {
             // Structured-program exercises carry programExtras (RPE target,
@@ -129,7 +158,20 @@ export function useWorkoutEffects({
             const setCount = Math.max(1, ex.targetSets ?? ex.sets?.length ?? 1);
             // A cardio exercise is logged as time + distance: no rep target.
             const cardio = cardioSnapshot({ name: ex.name, exerciseName: ex.exerciseName });
-            const reps = cardio.trackingType ? 0 : (ex.targetReps ?? 0);
+            // A hold (plank, wall sit) is logged in seconds, not reps. Template
+            // rows carry only a name (and maybe a tempo), so the library entry of
+            // the same name says how the movement is performed. A hold's rep
+            // target is its seconds (the built-in templates write a plank 3 × 60).
+            const libMode = libraryModes.get(normalizeExerciseName(ex.name || ex.exerciseName));
+            const mode: ExerciseModeLike = {
+              isTimed: libMode?.isTimed,
+              force: libMode?.force,
+              tempo: ex.tempo ?? libMode?.tempo,
+              equipment: libMode?.equipment,
+            };
+            const timed = !cardio.trackingType && isTimedHoldExercise(mode);
+            const reps = cardio.trackingType || timed ? 0 : (ex.targetReps ?? 0);
+            const holdSec = timed ? (ex.targetDurationSec ?? ex.targetReps ?? 0) : 0;
             // Structured-program exercises prepend the PDF's prescribed warmup
             // set(s) before the working sets: [ ...warmups (isWarmup), ...working ].
             // Warmups carry no target reps/weight (they're ramp-ups) and are
@@ -137,7 +179,7 @@ export function useWorkoutEffects({
             // templates keep their original single working-set-only behavior.
             const warmupCount = isProgram ? (ex.programExtras?.warmupSets ?? 0) : 0;
             const workingSets = Array.from({ length: setCount }, () =>
-              createWorkoutSet({ reps, weight: 0 })
+              createWorkoutSet({ reps, weight: 0, ...(timed ? { duration: holdSec } : {}) })
             );
             const warmupSets = Array.from({ length: warmupCount }, () =>
               createWorkoutSet({ reps: 0, weight: 0, isWarmup: true })
@@ -156,6 +198,8 @@ export function useWorkoutEffects({
               programExtras: ex.programExtras,
               sets: [...warmupSets, ...workingSets],
               ...cardio,
+              ...(timed ? { isTimed: true } : {}),
+              ...(mode.equipment ? { equipment: mode.equipment } : {}),
               ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
               ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
             };

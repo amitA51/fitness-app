@@ -17,6 +17,7 @@ import {
   resolveMuscleKey,
   translateMuscle,
 } from '../../constants/muscleNames';
+import { searchAliasesFor } from '../../data/exercises/searchAliases';
 import * as dataService from '../../services/dataService';
 import type { CreatePersonalExerciseInput, PersonalExercise } from '../../types';
 import { logger } from '../../utils/logger';
@@ -203,6 +204,8 @@ const ExerciseLibraryTab: React.FC<ExerciseLibraryTabProps> = ({
         const searchableText = normalizeSearch(
           [
             exercise.name,
+            // Gym slang ("בנץ׳", "לג פרס", "דיפס") resolves to the catalogue name.
+            ...searchAliasesFor(exercise.name),
             muscleKey,
             translateMuscle(muscleKey),
             exercise.equipment,

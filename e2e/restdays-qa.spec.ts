@@ -148,10 +148,15 @@ test('rest day bridges the streak', async ({ page }) => {
   const before = await streakChip.getAttribute('aria-label');
   await both(page, 'restdays-01-home-before');
 
-  // Mark "4 days ago" as a planned rest day. The cell lives in the current
-  // week when today is Thu..Sat; otherwise page back one week first.
+  // Mark "4 days ago" as a planned rest day. Home shows the current week only
+  // (batch 47 merged the week strip into the week card and dropped week
+  // paging), so the cell is reachable from Home only on Thu..Sat.
   const gapCellIndex = (new Date().getDay() + 7 - 4) % 7;
   const gapIsThisWeek = new Date().getDay() >= 4; // Thu(4)..Sat(6) → 4-days-ago is this week
+  test.skip(
+    !gapIsThisWeek,
+    'the 4-days-ago gap falls in last week, which Home no longer pages to'
+  );
   const prevBtn = page.getByRole('button', { name: 'שבוע קודם' });
   if (!gapIsThisWeek) {
     await prevBtn.click();

@@ -1,11 +1,12 @@
 // ============================================================================
 // ADMIN — USERS (route /admin, deliberately hidden: no nav link anywhere).
 //
-// The ONLY coach-creation surface in the app. Search a user, set them as coach
-// with an optional business name. Nothing else lives here on purpose: no stats,
-// no charts, no bulk actions. The real gate is the database
-// (admin_list_users / admin_set_coach both refuse a non-admin); this screen and
-// the route guard are UX only.
+// The ONLY coach-creation surface in the app. Pending coach requests (filed by
+// trainees through CoachRequestCard) sit on top with approve / reject; below,
+// search a user and set them as coach with an optional business name. No
+// stats, no charts, no bulk actions. The real gate is the database
+// (admin_list_users / admin_set_coach / admin_decide_coach_request all refuse
+// a non-admin); this screen and the route guard are UX only.
 // ============================================================================
 
 import { ShieldCheck } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   listAdminUsers,
   setUserAsCoach,
 } from '../../services/admin/adminService';
+import CoachRequestsPanel from './CoachRequestsPanel';
 
 /** Service failure code to the user-facing Hebrew message. */
 export function adminErrorMessage(error: AdminErrorCode): string {
@@ -146,6 +148,8 @@ export default function AdminUsers() {
         </header>
 
         <div className="px-5 py-5">
+          <CoachRequestsPanel onApproved={reload} />
+
           <Input
             label="חיפוש משתמש"
             type="text"

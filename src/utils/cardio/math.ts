@@ -154,8 +154,64 @@ export function cardioMet(activity: CardioActivity, input: MetInput = {}): numbe
       return byEffort(input.effort, 8.8, 11.8, 12.3, 12.3);
     case 'hiit':
       return byEffort(input.effort, 7.0, 8.0, 11.0, 11.0);
-    default:
+    // Sports and classes: Compendium of Physical Activities, 2024 edition
+    // (pacompendium.com, checked 2026-10-28). The code of every value is noted;
+    // the "moderate" value is the default when no effort was picked.
+    case 'yoga':
+      // 02170 Nadisodhana 2.0 · 02175 general 2.3 · 02160 power 4.0 · 02153 Hatha high intensity 8.0
+      return byEffort(input.effort, 2.0, 2.3, 4.0, 8.0);
+    case 'pilates':
+      // 02103 traditional mat 1.8 · 02105 general 2.8
+      return byEffort(input.effort, 1.8, 2.8, 2.8, 2.8);
+    case 'stretching':
+      // 02101 stretching, mild 2.3
+      return 2.3;
+    case 'dance':
+      // 02005 aerobic dance low impact 4.8 · 02310 Zumba group class 6.5 · 02006 high impact 8.0
+      return byEffort(input.effort, 4.8, 6.5, 8.0, 8.0);
+    case 'crossfit':
+      // 02034 circuit light 3.5 · 02032 circuit body weight 6.0 · 02040 circuit with
+      // kettlebells, vigorous 7.5 · 02214 HIIT (burpees, Tabata), vigorous 11.0
+      return byEffort(input.effort, 3.5, 6.0, 7.5, 11.0);
+    case 'combat':
+      // 15425 martial arts, slower pace 5.3 · 15457 kickboxing 7.3 · 15430 martial arts,
+      // moderate pace 10.3 · 15100 boxing in ring 12.3
+      return byEffort(input.effort, 5.3, 7.3, 10.3, 12.3);
+    case 'padel':
+      // No padel code in the Compendium; its nearest kin: 15685 tennis doubles 4.5 ·
+      // 15500 paddleball casual 6.0 · 15676 tennis competitive 8.0 · 15490 paddleball competitive 10.0
+      return byEffort(input.effort, 4.5, 6.0, 8.0, 10.0);
+    case 'tennis':
+      // 15695 hitting balls 5.0 · 15675 general, moderate 6.8 · 15676 competitive 8.0
+      return byEffort(input.effort, 5.0, 6.8, 8.0, 8.0);
+    case 'soccer':
+      // 15610 casual 7.0 · 15605 competitive 9.5
+      return byEffort(input.effort, 7.0, 7.0, 9.5, 9.5);
+    case 'basketball':
+      // 15070 shooting baskets 5.0 · 15055 general 7.5 · 15040 game 8.0 · 15072 drills 9.3
+      return byEffort(input.effort, 5.0, 7.5, 8.0, 9.3);
+    case 'climbing':
+      // 15537 low-to-moderate difficulty 5.8 · 15535 high difficulty 7.3 · 15534 boulder 8.8
+      return byEffort(input.effort, 5.8, 5.8, 7.3, 8.8);
+    case 'sup':
+      // 18224 stand up paddle boarding, general 6.5
+      return 6.5;
+    case 'kayak':
+      // 18100 moderate 5.0 · 18106 slalom, flat water 9.0 · 18104 competition 13.5
+      return byEffort(input.effort, 5.0, 5.0, 9.0, 13.5);
+    case 'surf':
+      // 18220 general 3.0 · 18222 competitive 5.0 · 18221 paddling 6.8
+      return byEffort(input.effort, 3.0, 3.0, 5.0, 6.8);
+    case 'ski':
+      // Downhill / snowboard, active time: 19150 light 4.3 · 19160 moderate 6.3 · 19170 vigorous 8.0
+      return byEffort(input.effort, 4.3, 6.3, 8.0, 8.0);
+    case 'other':
       return byEffort(input.effort, 3.5, 5.5, 7.5, 10.0);
+    default: {
+      // Every activity needs a MET value; a new one fails to compile here.
+      const unhandled: never = activity;
+      return unhandled;
+    }
   }
 }
 

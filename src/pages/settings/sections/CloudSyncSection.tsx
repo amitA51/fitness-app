@@ -8,10 +8,10 @@ import { IconBox } from '../components/IconBox';
 // ============================================================================
 // SETTINGS · CLOUD SYNC — connection status + the ONE sync everyone needs.
 // ============================================================================
-// The directional `העלה לענן` / `הורד מענן` pair moved to
-// `CloudSyncDirectional`, rendered behind the group's `מתקדם` expander: a user
-// who knows which direction they need is not the user complaining about
-// clutter, and `סנכרון מלא` alone serves everyone else.
+// The directional `העלה לענן` / `הורד מענן` pair lives in
+// `CloudSyncDirectional`, right under this card. Since T-142 both sit behind
+// the "נתונים ופרטיות" group's disclosure and render for a signed-in account
+// only: a guest has no cloud to sync with.
 //
 // `busy` is true while ANY sync (full, up or down) is in flight, so the two
 // cards cannot fire concurrent syncs even though they now live apart.

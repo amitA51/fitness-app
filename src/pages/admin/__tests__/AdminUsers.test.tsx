@@ -20,6 +20,9 @@ vi.mock('../../../services/admin/adminService', () => ({
     setUserAsCoach(userId, businessName),
 }));
 
+// The coach-request queue on top of the screen has its own suite.
+vi.mock('../CoachRequestsPanel', () => ({ default: () => null }));
+
 import AdminUsers from '../AdminUsers';
 
 const trainee: AdminUser = {

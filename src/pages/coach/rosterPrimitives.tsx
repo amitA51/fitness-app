@@ -16,7 +16,9 @@ import {
   getRecentCheckInFlags,
   getScheduledTodayByClient,
   getUnreadCountByClient,
+  getWeekScheduleByClient,
 } from '../../services/coach';
+import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import { ListRow, formatDate } from './_shared';
 
 // ── Roster signals ────────────────────────────────────────────────────────────
@@ -28,12 +30,15 @@ export interface RosterSignals {
   unreadByClient: Record<string, number>;
   recentCheckIns: Set<string>;
   scheduledToday: Record<string, TodayScheduleCount>;
+  /** Planned workouts of the last 7 days (today excluded) not marked done. */
+  missedThisWeek: Record<string, number>;
 }
 
 const EMPTY_SIGNALS: RosterSignals = {
   unreadByClient: {},
   recentCheckIns: new Set(),
   scheduledToday: {},
+  missedThisWeek: {},
 };
 
 /**
@@ -65,12 +70,20 @@ export function useRosterSignals(clientIds: string[]): {
       getUnreadCountByClient(),
       getRecentCheckInFlags(ids),
       getScheduledTodayByClient(ids),
-    ]).then(([unreadRes, checkInRes, scheduleRes]) => {
+      getWeekScheduleByClient(ids),
+    ]).then(([unreadRes, checkInRes, scheduleRes, weekRes]) => {
       if (cancelled) return;
+      const missedThisWeek: Record<string, number> = {};
+      if (weekRes.status === 'fulfilled') {
+        for (const [id, week] of Object.entries(weekRes.value)) {
+          if (week.missed > 0) missedThisWeek[id] = week.missed;
+        }
+      }
       setSignals({
         unreadByClient: unreadRes.status === 'fulfilled' ? unreadRes.value : {},
         recentCheckIns: checkInRes.status === 'fulfilled' ? checkInRes.value : new Set(),
         scheduledToday: scheduleRes.status === 'fulfilled' ? scheduleRes.value : {},
+        missedThisWeek,
       });
       setSignalsLoading(false);
     });
@@ -443,18 +456,62 @@ function WinChip({ label }: { label: string }) {
   );
 }
 
+/**
+ * Planned workouts of the last 7 days that did not happen — the "who missed
+ * this week" signal. Warn tone (not error): it asks for a check-in, it is not
+ * a failure state. Hebrew agrees with the count; the number stays LTR.
+ */
+export function missedLabel(count: number): string {
+  return count === 1 ? 'אימון מתוכנן אחד לא בוצע' : `${count} אימונים מתוכננים לא בוצעו`;
+}
+
+function MissedChip({ count }: { count: number }) {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        fontFamily: 'var(--font-mono)',
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: '-0.01em',
+        color: 'var(--fs-warn)',
+        background: 'var(--fs-surface)',
+        border: '1px solid var(--fs-warn)',
+        borderRadius: 999,
+        padding: '2px 8px',
+        lineHeight: 1.4,
+      }}
+    >
+      {count === 1 ? (
+        missedLabel(1)
+      ) : (
+        <>
+          <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {count}
+          </span>
+          &nbsp;אימונים מתוכננים לא בוצעו
+        </>
+      )}
+    </span>
+  );
+}
+
 export function RowSignalChips({
   unread,
   hasRecentCheckIn,
   today,
+  missed = 0,
 }: {
   unread: number;
   hasRecentCheckIn: boolean;
   today?: TodayScheduleCount;
+  /** Planned workouts of the last 7 days that were not done. */
+  missed?: number;
 }) {
   const trainedToday = (today?.done ?? 0) > 0;
   const dueToday = (today?.planned ?? 0) > 0;
-  const hasAny = hasRecentCheckIn || unread > 0 || trainedToday || dueToday;
+  const hasAny = hasRecentCheckIn || unread > 0 || trainedToday || dueToday || missed > 0;
   if (!hasAny) return null;
 
   return (
@@ -462,6 +519,7 @@ export function RowSignalChips({
       className="flex flex-wrap items-center gap-1.5"
       style={{ padding: '0 16px', marginBottom: 6 }}
     >
+      {missed > 0 && <MissedChip count={missed} />}
       {hasRecentCheckIn && (
         <SignalChip label="צ׳ק-אין חדש" color="var(--fs-accent)" background="var(--fs-surface)" />
       )}
@@ -513,6 +571,7 @@ export function RosterRow({
   unread = 0,
   hasRecentCheckIn = false,
   today,
+  missed = 0,
 }: {
   row: ClientOverviewRow;
   onOpen: () => void;
@@ -520,11 +579,12 @@ export function RosterRow({
   unread?: number;
   hasRecentCheckIn?: boolean;
   today?: TodayScheduleCount;
+  missed?: number;
 }) {
   const { client, analytics } = row;
   const name = client.clientProfile?.displayName ?? 'מתאמן';
   const meta = analytics.lastActivity
-    ? `פעילות אחרונה ${formatDate(analytics.lastActivity)} · ${analytics.sessionsLast7} אימונים השבוע`
+    ? `פעילות אחרונה ${formatDate(analytics.lastActivity)} · ${pluralizeHe(analytics.sessionsLast7, HE_NOUNS.workout)} השבוע`
     : `מחובר מאז ${formatDate(client.consentAt ?? client.createdAt)}`;
 
   const listRow = (
@@ -561,10 +621,15 @@ export function RosterRow({
     />
   );
 
-  if (unread === 0 && !hasRecentCheckIn && !today) return listRow;
+  if (unread === 0 && !hasRecentCheckIn && !today && missed === 0) return listRow;
   return (
     <div>
-      <RowSignalChips unread={unread} hasRecentCheckIn={hasRecentCheckIn} today={today} />
+      <RowSignalChips
+        unread={unread}
+        hasRecentCheckIn={hasRecentCheckIn}
+        today={today}
+        missed={missed}
+      />
       {listRow}
     </div>
   );

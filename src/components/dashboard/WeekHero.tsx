@@ -12,8 +12,8 @@
 // Lime --fs-signal is NOT used here — it belongs to PRs. No entrance motion: a
 // number should be readable the instant the screen paints.
 
-import { TrendingDown, TrendingUp } from 'lucide-react';
-import { memo } from 'react';
+import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react';
+import { type ReactNode, memo } from 'react';
 import { UNIT_KM, formatKm } from '../../utils/cardio';
 
 interface WeekHeroProps {
@@ -25,6 +25,13 @@ interface WeekHeroProps {
   volumeDeltaPct: number | null;
   /** Cardio kilometres this week; the line is omitted at 0. */
   distanceKm?: number;
+  /**
+   * The week's seven day cells. When given they replace the target bar: the
+   * strip carries the same count AND which days, so the bar would repeat it.
+   */
+  strip?: ReactNode;
+  /** One quiet link to the full history, in the kicker row. */
+  historyAction?: { label: string; onClick: () => void };
 }
 
 export const WeekHero = memo(function WeekHero({
@@ -32,6 +39,8 @@ export const WeekHero = memo(function WeekHero({
   target,
   volumeDeltaPct,
   distanceKm = 0,
+  strip,
+  historyAction,
 }: WeekHeroProps) {
   const pct = target && target > 0 ? Math.min(100, Math.round((sessions / target) * 100)) : null;
   const up = (volumeDeltaPct ?? 0) >= 0;
@@ -45,48 +54,62 @@ export const WeekHero = memo(function WeekHero({
       <div
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
       >
-        <span
-          id="week-hero-kicker"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
-            color: 'var(--fs-muted)',
-          }}
-        >
-          השבוע
-        </span>
-
-        {volumeDeltaPct !== null && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <span
+            id="week-hero-kicker"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              flexShrink: 0,
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-pill)',
-              background: up
-                ? 'color-mix(in srgb, var(--fs-accent) 14%, transparent)'
-                : 'var(--fs-surface-2)',
-              color: up ? 'var(--fs-accent-2)' : 'var(--fs-muted)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 600,
+              fontFamily: 'var(--font-mono)',
+              fontSize: 10,
               letterSpacing: '-0.01em',
+              color: 'var(--fs-muted)',
             }}
           >
-            {up ? (
-              <TrendingUp size={14} aria-hidden="true" />
-            ) : (
-              <TrendingDown size={14} aria-hidden="true" />
-            )}
-            <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {up ? '+' : ''}
-              {volumeDeltaPct}%
-            </span>
-            <span className="sr-only">נפח לעומת אותה נקודה בשבוע שעבר</span>
+            השבוע
           </span>
+
+          {volumeDeltaPct !== null && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                flexShrink: 0,
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-pill)',
+                background: up
+                  ? 'color-mix(in srgb, var(--fs-accent) 14%, transparent)'
+                  : 'var(--fs-surface-2)',
+                color: up ? 'var(--fs-accent-2)' : 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 600,
+                letterSpacing: '-0.01em',
+              }}
+            >
+              {up ? (
+                <TrendingUp size={14} aria-hidden="true" />
+              ) : (
+                <TrendingDown size={14} aria-hidden="true" />
+              )}
+              <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {up ? '+' : ''}
+                {volumeDeltaPct}%
+              </span>
+              <span className="sr-only">נפח לעומת אותה נקודה בשבוע שעבר</span>
+            </span>
+          )}
+        </span>
+
+        {historyAction && (
+          <button
+            type="button"
+            onClick={historyAction.onClick}
+            className="section-heading-action focus-ring"
+            style={{ flexShrink: 0 }}
+          >
+            {historyAction.label}
+            <ChevronLeft size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+          </button>
         )}
       </div>
 
@@ -156,27 +179,29 @@ export const WeekHero = memo(function WeekHero({
       </p>
 
       {/* Target bar — fills from the reading start (right in RTL) because the
-          track is a flex row, so direction mirrors it without a physical rule. */}
-      {pct !== null && (
-        <span
-          aria-hidden="true"
-          style={{
-            display: 'flex',
-            height: 6,
-            borderRadius: 'var(--radius-pill)',
-            background: 'var(--fs-surface-2)',
-            overflow: 'hidden',
-          }}
-        >
+          track is a flex row, so direction mirrors it without a physical rule.
+          The day strip, when the caller passes one, takes its place. */}
+      {strip ??
+        (pct !== null && (
           <span
+            aria-hidden="true"
             style={{
-              width: `${pct}%`,
-              background: 'var(--fs-accent)',
+              display: 'flex',
+              height: 6,
               borderRadius: 'var(--radius-pill)',
+              background: 'var(--fs-surface-2)',
+              overflow: 'hidden',
             }}
-          />
-        </span>
-      )}
+          >
+            <span
+              style={{
+                width: `${pct}%`,
+                background: 'var(--fs-accent)',
+                borderRadius: 'var(--radius-pill)',
+              }}
+            />
+          </span>
+        ))}
     </section>
   );
 });

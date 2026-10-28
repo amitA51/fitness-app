@@ -15,6 +15,8 @@ export interface ExerciseSummaryItemData {
   isPR?: boolean;
   /** Cardio exercise: "20:00 · 3.2 ק״מ" replaces the sets / best-set line. */
   cardioLine?: string;
+  /** Hold or bodyweight exercise: its best set ("1:30", "15 חזרות") when there is no weight × reps. */
+  modeLine?: string;
 }
 
 interface ExerciseSummaryItemProps {
@@ -24,11 +26,21 @@ interface ExerciseSummaryItemProps {
   bestSet?: { weight: number; reps: number };
   isPR?: boolean;
   cardioLine?: string;
+  modeLine?: string;
   delay?: number;
 }
 
 const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
-  ({ name, setsCompleted, totalVolume: _totalVolume, bestSet, isPR, cardioLine, delay = 0 }) => {
+  ({
+    name,
+    setsCompleted,
+    totalVolume: _totalVolume,
+    bestSet,
+    isPR,
+    cardioLine,
+    modeLine,
+    delay = 0,
+  }) => {
     const reduced = useReducedMotion();
     return (
       <m.div
@@ -145,6 +157,22 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
                 {bestSet.weight} ק״ג × {bestSet.reps}
               </span>
             )}
+            {!bestSet && modeLine && (
+              <span
+                data-testid="summary-mode-line"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-ink)',
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  unicodeBidi: 'isolate',
+                }}
+              >
+                {modeLine}
+              </span>
+            )}
           </div>
         )}
       </m.div>
@@ -187,6 +215,7 @@ export const SummaryExerciseList: React.FC<SummaryExerciseListProps> = memo(
             totalVolume={ex.totalVolume}
             bestSet={ex.bestSet}
             cardioLine={ex.cardioLine}
+            modeLine={ex.modeLine}
             isPR={prExercises.has(ex.name ?? '')}
             delay={startDelay + i * 0.06}
           />

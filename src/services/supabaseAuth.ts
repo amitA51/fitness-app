@@ -11,6 +11,8 @@ import {
   supabase,
 } from '../lib/supabase';
 import { logger } from '../utils/logger';
+import { isNativePlatform } from '../utils/platform';
+import { PUBLIC_SITE_ORIGIN } from '../utils/publicSite';
 import { isTimeoutError, withTimeout } from '../utils/withTimeout';
 import { getInviteConfirmationRedirectUrl } from './authContinuation';
 import {
@@ -455,6 +457,13 @@ const signInWithProvider = async (provider: 'google' | 'apple'): Promise<AuthUse
     return { user: null, ...NOT_CONFIGURED };
   }
 
+  // On the web the redirect would trade the app for the browser's own "no
+  // internet" page; in the apps the system browser would open on one. Say so
+  // here instead, while the user is still on the sign-in screen.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { user: null, error: 'offline', errorKind: 'unreachable' };
+  }
+
   try {
     // In the Android / iOS apps Google refuses the in-app WebView, so the
     // sign-in runs in the system browser and returns on the app's own scheme.
@@ -519,7 +528,27 @@ const flushMutationQueue = async (): Promise<void> => {
   }
 };
 
+/**
+ * When this device last asked to end its own session. The SDK announces every
+ * end of a session the same way (SIGNED_OUT), whether the user tapped
+ * "התנתקות" or the server refused the refresh token because the account was
+ * signed out everywhere, deleted, or its token reused. AuthContext reads this
+ * to tell the two apart: the first needs no explanation, the second does.
+ */
+const REQUESTED_SIGN_OUT_WINDOW_MS = 60_000;
+let signOutRequestedAt: number | null = null;
+
+/** Record that the coming SIGNED_OUT was asked for on this device. */
+export const noteSignOutRequested = (): void => {
+  signOutRequestedAt = Date.now();
+};
+
+/** True when this device asked for a sign-out within the last minute. */
+export const wasSignOutRequested = (): boolean =>
+  signOutRequestedAt !== null && Date.now() - signOutRequestedAt < REQUESTED_SIGN_OUT_WINDOW_MS;
+
 export const signOut = async (): Promise<void> => {
+  noteSignOutRequested();
   // Flush BEFORE wiping local stores: signing out must not silently discard
   // changes that never reached the cloud. Bounded, because an overloaded server
   // used to hold this await — and the whole sign-out — for minutes. What did not
@@ -541,6 +570,17 @@ export const signOut = async (): Promise<void> => {
   await dropStoredSession('Sign out');
 };
 
+/**
+ * Where a link sent by email must land. Inside the Android / iOS apps the page
+ * origin is the shell's own (https://localhost, capacitor://localhost): a mail
+ * client cannot open it, and Supabase, refusing an address outside its list,
+ * falls back to the site root — where the recovery link simply signed the user
+ * in on the web without ever asking for a new password. The public site has
+ * the /reset-password page, and it is where every device can open the link.
+ */
+const emailLinkOrigin = (): string =>
+  isNativePlatform() ? PUBLIC_SITE_ORIGIN : window.location.origin;
+
 export const resetPassword = async (email: string): Promise<AuthActionResult> => {
   if (!isSupabaseConfigured() || !supabase) {
     return NOT_CONFIGURED;
@@ -548,7 +588,7 @@ export const resetPassword = async (email: string): Promise<AuthActionResult> =>
 
   try {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${emailLinkOrigin()}/reset-password`,
     });
 
     if (error) {

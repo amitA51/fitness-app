@@ -12,6 +12,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { SettingsToggle } from '../../components/ui/SettingsToggle';
 import { useData } from '../../contexts/DataContext';
+import { useBackHandler } from '../../platform/useDismissible';
 import { requestReminderPermission } from '../../services/localRemindersSync';
 import { readLastActivity, rememberLastActivity } from '../../services/running/cardioPrefs';
 import { saveWorkoutSession } from '../../services/sessionDb';
@@ -107,6 +108,13 @@ export default function CardioLivePage() {
     setConfirmExit(false);
     leave();
   };
+
+  // Android back: before the start it leaves like the X; on the summary it
+  // steps back to the session, like "חזרה לאימון". While running or paused no
+  // handler is registered, so back minimizes and tracking keeps going.
+  const backAction =
+    t.phase === 'ready' ? leave : t.phase === 'finished' && !saving ? t.reopen : undefined;
+  useBackHandler(backAction);
 
   const toggleVoice = () => {
     setVoice((v) => {

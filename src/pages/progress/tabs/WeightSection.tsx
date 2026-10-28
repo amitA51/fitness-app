@@ -194,21 +194,35 @@ export const WeightSection = memo(function WeightSection({
           )}
         </SectionCard>
       ) : (
-        <SectionCard rail={false} style={{ padding: 20 }}>
-          <div className="flex flex-col items-center py-8 text-center gap-3">
-            <Scale size={32} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+        // Never weighed in: one row and one action — no hero, no empty chart.
+        <SectionCard rail={false} style={{ padding: 16 }}>
+          <div className="flex items-center gap-3">
+            <Scale
+              size={22}
+              style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+              aria-hidden="true"
+            />
             <p
               style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 18,
+                flex: 1,
+                minWidth: 0,
+                margin: 0,
+                fontFamily: 'var(--font-body)',
+                fontSize: 15,
                 fontWeight: 600,
                 color: 'var(--fs-ink)',
               }}
             >
               עדיין לא תועד משקל
             </p>
-            <button type="button" onClick={onAdd} className="btn-primary" style={{ minHeight: 44 }}>
-              הוסף משקל
+            <button
+              type="button"
+              onClick={onAdd}
+              className="btn-primary flex items-center gap-1.5"
+              style={{ minHeight: 44, flexShrink: 0 }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              הוסיפו משקל
             </button>
           </div>
         </SectionCard>
@@ -292,7 +306,7 @@ export const WeightSection = memo(function WeightSection({
           style={{ minHeight: 44 }}
         >
           <Plus size={18} aria-hidden="true" />
-          הוסף משקל
+          הוסיפו משקל
         </button>
       )}
     </div>

@@ -295,7 +295,10 @@ export const CONDITIONING_EXERCISES: CatalogExercise[] = [
     notes: 'עומס כבד על הרגליים בלי שלב תנועה אקסצנטרי - קשה לנשימה, קל להתאוששות.',
     tutorialText: 'הישענו קדימה בגו ישר, ידיים נעולות, ודחפו בצעדים קצרים ותכופים דרך כף הרגל.',
     secondaryMuscles: ['Quads', 'Glutes', 'Calves'],
-    equipment: 'machine',
+    // `sled`, not `machine`: filed as a machine, the push was invisible to anyone
+    // filtering for the sled they were standing next to.
+    equipment: 'sled',
+    isTimed: true,
   },
 
   // ------------------------------------------------------------ plyometrics

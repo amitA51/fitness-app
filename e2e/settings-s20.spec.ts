@@ -412,7 +412,12 @@ test('s20 — settings screen with all three advanced expanders open', async ({ 
         expanderCount: n,
         expandedStates: audit?.expanders,
       });
-      expect(n, 'settings must expose exactly three progressive-disclosure triggers').toBe(3);
+      // T-142: a guest (this fixture) sees two disclosures — display מתקדם and
+      // the data disclosure "גיבוי, פרטיות ומחיקה". The public-profile expander
+      // is signed-in only: for a guest it opened onto "available after sign-in".
+      expect(n, 'a guest settings screen exposes exactly two progressive-disclosure triggers').toBe(
+        2
+      );
       expect(audit?.expanders.every((e) => e.expanded === 'true')).toBe(true);
 
       await shootEl(page, settingsRoot(page), `s20-settings-expanded-${combo.id}-${vp.tag}`, {

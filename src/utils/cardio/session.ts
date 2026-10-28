@@ -123,7 +123,9 @@ export function cardioEffortOf(ex: WorkoutExercise): CardioEffort | null {
     exerciseName: ex.exerciseName || ex.name || '',
     activity,
     discipline: cardioDiscipline(activity, speedKmh(distanceKm, durationSec)),
-    distanceKm,
+    // A padel game or a yoga class has no distance that means anything (a watch
+    // may still report one); keeping it would leak into the weekly kilometres.
+    distanceKm: cardioActivityConfig(activity).distance === 'none' ? 0 : distanceKm,
     durationSec,
     avgHr: hrWeight > 0 ? Math.round(hrWeighted / hrWeight) : null,
     maxHr,
@@ -265,7 +267,7 @@ export function buildCardioSession(
     notes: '',
     completedAt: endISO,
     duration: durationSec,
-    distanceKm: positive(input.distanceKm),
+    distanceKm: config.distance === 'none' ? undefined : positive(input.distanceKm),
     avgHr: positive(input.avgHr),
     maxHr: positive(input.maxHr),
     inclinePct: positive(input.inclinePct),

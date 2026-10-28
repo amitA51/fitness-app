@@ -41,6 +41,7 @@ import { showToast } from '../ui/GlobalToast';
 import { ModalOverlay } from '../ui/ModalOverlay';
 import { type ComparisonData, StatsGrid } from './components/StatsGrid';
 import { SummaryExerciseList } from './components/SummaryExerciseList';
+import { holdOrBodyweightLine } from './core/exerciseModes';
 
 interface WorkoutSummaryProps {
   isOpen: boolean;
@@ -83,6 +84,7 @@ interface ComputedStats {
     totalVolume: number;
     bestSet?: { weight: number; reps: number };
     cardioLine?: string;
+    modeLine?: string;
   }[];
   /** "הליכון 20:00 · 3.2 ק״מ" for the share receipt; empty without cardio. */
   cardioReceipt: string;
@@ -108,6 +110,13 @@ const computeStats = (session: Partial<WorkoutSession>): ComputedStats => {
   // Cardio exercises read "20:00 · 3.2 ק״מ", not "1 סט · 0 ק״ג × 0".
   const cardio = cardioEffortsOf({ exercises: session.exercises ?? [] });
   const cardioByName = new Map(cardio.map((e) => [e.exerciseName, cardioEffortText(e)]));
+  // A plank reads "1:30", push-ups "15 חזרות" — not a bare set count.
+  const modeByName = new Map<string, string>();
+  for (const ex of session.exercises ?? []) {
+    const line = holdOrBodyweightLine(ex.sets ?? []);
+    if (!line) continue;
+    for (const key of [ex.exerciseName, ex.name]) if (key) modeByName.set(key, line);
+  }
   const cardioReceipt = cardio
     .map((e) => `${cardioActivityConfig(e.activity).label} ${cardioEffortText(e)}`)
     .join(' · ');
@@ -129,7 +138,11 @@ const computeStats = (session: Partial<WorkoutSession>): ComputedStats => {
     duration,
     durationSec,
     exerciseCount,
-    exerciseStats: exerciseStats.map((e) => ({ ...e, cardioLine: cardioByName.get(e.name ?? '') })),
+    exerciseStats: exerciseStats.map((e) => ({
+      ...e,
+      cardioLine: cardioByName.get(e.name ?? ''),
+      modeLine: cardioByName.has(e.name ?? '') ? undefined : modeByName.get(e.name ?? ''),
+    })),
     cardioReceipt,
     cardioHero,
   };
@@ -1114,6 +1127,20 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                           }}
                         >
                           {ex.bestSet.weight} ק״ג × {ex.bestSet.reps}
+                        </span>
+                      )}
+                      {!ex.bestSet && ex.modeLine && (
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 12,
+                            letterSpacing: '-0.01em',
+                            color: 'var(--fs-ink)',
+                            fontVariantNumeric: 'tabular-nums',
+                            unicodeBidi: 'isolate',
+                          }}
+                        >
+                          {ex.modeLine}
                         </span>
                       )}
                     </div>

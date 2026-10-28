@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { COACH_INTENT_KEY } from '../appOnboarding';
+import { CoachRequestCard } from '../components/coach/CoachRequestCard';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
 import { InsightCard } from '../components/dashboard/InsightCard';
 import { LastWorkoutCard } from '../components/dashboard/LastWorkoutCard';
@@ -31,8 +33,10 @@ import { computeHomeStats, headerSubtitle } from '../components/dashboard/homeSt
 import { pickDashboardInsight } from '../components/dashboard/insightPicker';
 import { CoachMark } from '../components/guidance/CoachMark';
 import { FadeIn } from '../components/motion/FadeIn';
+import { Button } from '../components/ui/Button';
 import { SkeletonBox } from '../components/ui/SkeletonLoader';
 import { Z_INDEX } from '../constants/zIndex';
+import { useAuth } from '../contexts/AuthContext';
 import { useCoach } from '../contexts/CoachContext';
 import { useData } from '../contexts/DataContext';
 import { useFitnessInsights } from '../hooks/fitness/useFitnessInsights';
@@ -41,14 +45,21 @@ import { listMyCoaches } from '../services/coach/relationshipService';
 import { onWorkoutSaved } from '../services/dataEvents';
 import { TRAINING_DAYS, getProgress } from '../services/programProgressService';
 import { getCurrentUser } from '../services/supabaseAuth';
+import {
+  getDeclaredDaysPerWeek,
+  getTrainingInterests,
+  leadsWithCardio,
+} from '../services/trainingProfile';
 import { getWorkoutTemplates } from '../services/workoutDb';
 import type { WorkoutTemplate } from '../types';
 import { logger } from '../utils/logger';
 
+// The embedded week strip shows the current week only — no week paging.
+const noop = () => {};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
-  const [selectedWeekOffset, setSelectedWeekOffset] = useState(0);
   const [isStartSheetOpen, setIsStartSheetOpen] = useState(false);
   // First-load skeleton gate: only show the page skeleton on the very first
   // mount-load, never on pull-to-refresh (which keeps the populated page).
@@ -158,13 +169,10 @@ export default function Dashboard() {
     navigate('/cardio');
   }, [navigate]);
 
-  const goToPrevWeek = useCallback(() => {
-    setSelectedWeekOffset((prev) => prev - 1);
-  }, []);
-
-  const goToNextWeek = useCallback(() => {
-    setSelectedWeekOffset((prev) => Math.min(prev + 1, 0));
-  }, []);
+  const goToHistory = useCallback(
+    () => navigate('/progress', { state: { tab: 'workouts', subTab: 'history' } }),
+    [navigate]
+  );
 
   // Completed only: an abandoned/in-progress session started today must not
   // light up the "פעיל היום" chip or relabel the CTA to "אימון נוסף".
@@ -194,6 +202,25 @@ export default function Dashboard() {
     const progress = getProgress();
     return progress && progress.status !== 'completed' ? TRAINING_DAYS.length : null;
   }, []);
+  // A running program is today's plan; a not-started one is only an invitation.
+  const programActive = programSessionsPerWeek !== null;
+  // The weekly target: the program's own sessions/week, else the days/week the
+  // user declared in onboarding, else (inside computeHomeStats) their habit.
+  const declaredSessionsPerWeek = useMemo(
+    () => programSessionsPerWeek ?? getDeclaredDaysPerWeek(),
+    [programSessionsPerWeek]
+  );
+  // A user who said they train for cardio and not strength sees the next run
+  // before the strength program card.
+  const cardioFirst = useMemo(() => leadsWithCardio(getTrainingInterests()), []);
+  // Written by onboarding's "אני מאמן/ת" answer (appOnboarding COACH_INTENT_KEY).
+  const hasCoachIntent = useMemo(() => {
+    try {
+      return localStorage.getItem(COACH_INTENT_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }, []);
 
   const homeStats = useMemo(
     () =>
@@ -201,9 +228,9 @@ export default function Dashboard() {
         sessions: completedSessions,
         templates,
         records: allPRs,
-        programSessionsPerWeek,
+        programSessionsPerWeek: declaredSessionsPerWeek,
       }),
-    [completedSessions, templates, allPRs, programSessionsPerWeek]
+    [completedSessions, templates, allPRs, declaredSessionsPerWeek]
   );
 
   // A returning trainee reads a fact in the masthead ("אימון אחרון אתמול · 3
@@ -295,6 +322,11 @@ export default function Dashboard() {
 
       <div className="page-shell" style={{ paddingTop: 8 }}>
         <div className="page-stack-loose">
+          {/* 0. The coach's workout for today, when one is scheduled — the most
+              specific answer to "what do I do today", so it leads. Renders
+              nothing for guests, self-guided users and on any load error. */}
+          <TodaysWorkoutCard onHasScheduleChange={handleScheduleChange} />
+
           {/* 1. Primary CTA — opens the start-workout choice sheet. Suppressed on
               first-run (FirstRunHero owns the start action). */}
           {!showFirstRunHero && (
@@ -361,18 +393,21 @@ export default function Dashboard() {
             </CoachMark>
           )}
 
-          <TodaysWorkoutCard onHasScheduleChange={handleScheduleChange} />
-
           {showSkeleton ? (
             <DashboardSkeleton hasTemplatesSection={templatesError || sortedTemplates.length > 0} />
           ) : insightsError && !hasAnySession ? (
             <InsightErrorChip message={insightsError} onRetry={refreshData} />
           ) : !hasAnySession ? (
-            <FirstRunHero
-              onStartTemplate={goToTemplates}
-              onStartEmpty={handleEmptyWorkout}
-              onCardio={handleCardio}
-            />
+            <>
+              {/* A coach-to-be has just finished onboarding with zero workouts:
+                  this is exactly when the coach-account path matters most. */}
+              {hasCoachIntent && <CoachIntentEntry />}
+              <FirstRunHero
+                onStartTemplate={goToTemplates}
+                onStartEmpty={handleEmptyWorkout}
+                onCardio={handleCardio}
+              />
+            </>
           ) : (
             renderPopulatedBody()
           )}
@@ -391,29 +426,46 @@ export default function Dashboard() {
     </div>
   );
 
-  // The full populated body (program + streak + templates + calendar + insight
-  // + discovery). Extracted so the zero-session / loading branches above stay
-  // readable. Closes over the component's memos/handlers.
+  // The full populated body, in the order the brief asks of this screen:
+  //   TODAY  — the week (count + which days) and today's plan, in the first
+  //            screenful together with the start CTA above.
+  //   LATER  — recap, streak, templates, insight, discovery: below the fold.
+  // Insertion points for other workers are the two marked groups below; add a
+  // block to TODAY only if it changes what the trainee does in the next hour.
   function renderPopulatedBody() {
     return (
       <>
         {insightsError && <InsightErrorChip message={insightsError} onRetry={refreshData} />}
 
-        {/* 1. HOW IS MY WEEK — the largest numbers on the page. */}
+        {/* ── TODAY ─────────────────────────────────────────────────────────── */}
+        {/* The week: sessions vs target as the largest number, and the seven
+            day cells in place of a progress bar. Older weeks are history, one
+            tap away (Progress → אימונים → היסטוריה). */}
         <WeekHero
           sessions={homeStats.thisWeek}
           target={homeStats.target}
           volumeDeltaPct={homeStats.volumeDeltaPct}
           distanceKm={homeStats.weekDistanceKm}
+          strip={
+            <WeeklyGrid
+              compact
+              sessions={workoutSessions}
+              weekOffset={0}
+              onPrevWeek={noop}
+              onNextWeek={noop}
+            />
+          }
+          historyAction={{ label: 'כל ההיסטוריה', onClick: goToHistory }}
         />
 
-        {/* 2. WHAT IS NEXT — one block only. The coach's schedule (rendered
-            above, outside this branch so a coached first-run user still sees it)
-            takes precedence over the self-guided program. */}
-        {!hasCoachSchedule && <ProgramCard />}
-        <RunningNextRow />
+        {/* Today's plan — exactly ONE next-workout block. The coach's schedule
+            (top of the page) wins over a running self-guided program. Someone
+            who trains for cardio and not strength sees the next run first. */}
+        {cardioFirst && <RunningNextRow />}
+        {programActive && !hasCoachSchedule && <ProgramCard />}
+        {!cardioFirst && <RunningNextRow />}
 
-        {/* 3. AM I PROGRESSING — the last session, one tap from its detail. */}
+        {/* ── LATER ─────────────────────────────────────────────────────────── */}
         {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}
 
         <WorkoutStreak sessions={workoutSessions} />
@@ -430,33 +482,17 @@ export default function Dashboard() {
           </section>
         ) : null}
 
-        <section className="section-block">
-          {/* Full history is 3 levels deep (Progress → אימונים → היסטוריה) — the
-              Strava "You tab" lesson: everything of MINE gets a short path.
-              The calendar header links straight there. */}
-          <SectionTitle
-            text="יומן אימונים"
-            action={{
-              label: 'כל ההיסטוריה',
-              onClick: () =>
-                navigate('/progress', { state: { tab: 'workouts', subTab: 'history' } }),
-            }}
-          />
-          <div className="fs-surface-card" style={{ padding: 16 }}>
-            <WeeklyGrid
-              sessions={workoutSessions}
-              weekOffset={selectedWeekOffset}
-              onPrevWeek={goToPrevWeek}
-              onNextWeek={goToNextWeek}
-            />
-          </div>
-        </section>
-
         {/* Insight last: analytics inform, they don't gate the path to action
             (Strong/Hevy order — actions before insights). */}
         <InsightCard insight={dashboardInsight} />
 
-        <FindCoachCard />
+        {/* No program running: the program card is an invitation, not today's
+            plan, so it waits down here instead of sitting above the fold. */}
+        {!programActive && !hasCoachSchedule && <ProgramCard />}
+
+        {/* Someone who answered "אני מאמן/ת" in onboarding is not looking for a
+            coach: they get the coach-account request instead. */}
+        {hasCoachIntent ? <CoachIntentEntry /> : <FindCoachCard />}
       </>
     );
   }
@@ -715,11 +751,10 @@ const FirstRunHero = memo(function FirstRunHero({
 });
 
 // ── DashboardSkeleton — first-load placeholder matching the page shape ────────
-// Mirrors renderPopulatedBody() block-for-block: week hero → program card →
-// last-workout recap → streak card → templates (heading + strip, only when a
-// templates section will actually render) → workout calendar (heading + action,
-// week card). Heights are the measured heights of the real blocks so the page
-// doesn't jump on hand-off.
+// Mirrors renderPopulatedBody() block-for-block: week hero (with its day strip)
+// → last-workout recap → streak card → templates (heading + strip, only when a
+// templates section will actually render). The program card is not mirrored:
+// it renders under the hero only while a program runs, and low otherwise.
 // The old rings circle is gone because the weekly-rings card it stood in for was
 // deleted from this screen. Header + CTA + TodaysWorkoutCard stay visible above
 // this. Built only from SkeletonBox (premium-shimmer); reduced-motion is handled
@@ -738,11 +773,8 @@ const DashboardSkeleton = memo(function DashboardSkeleton({
       aria-label="טוען את מסך הבית"
       style={{ margin: 0, display: 'grid', gap: 28 }}
     >
-      {/* WeekHero — kicker + big numeral + caption + target bar */}
-      <SkeletonBox height={172} borderRadius="var(--radius-2xl)" />
-
-      {/* ProgramCard */}
-      <SkeletonBox height={117} borderRadius="var(--radius-2xl)" />
+      {/* WeekHero — kicker row + big numeral + caption + seven day cells */}
+      <SkeletonBox height={236} borderRadius="var(--radius-2xl)" />
 
       {/* LastWorkoutCard */}
       <SkeletonBox height={90} borderRadius="var(--radius-2xl)" />
@@ -757,17 +789,47 @@ const DashboardSkeleton = memo(function DashboardSkeleton({
           <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
         </div>
       )}
-
-      {/* Workout calendar: section heading + "כל ההיסטוריה" action, then the
-          week card (nav row + 7 day cells + rest-day hint). */}
-      <div style={{ display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <SkeletonBox height={22} width="34%" />
-          <SkeletonBox height={22} width="26%" />
-        </div>
-        <SkeletonBox height={242} borderRadius="var(--radius-2xl)" />
-      </div>
     </div>
+  );
+});
+
+// ── CoachIntentEntry — the coach-account path for an "אני מאמן/ת" answer ──────
+// Coach status is granted by the operator, never self-served. A signed-in user
+// files a request (CoachRequestCard hides itself for a coach, offline, or while
+// the coach_requests migration is not applied). A guest has no account to
+// attach a request to, so they get the one step that unblocks it: sign up.
+const CoachIntentEntry = memo(function CoachIntentEntry() {
+  const { isCoach } = useCoach();
+  const { isGuest, clearGuest } = useAuth();
+  if (isCoach) return null;
+  if (!isGuest) return <CoachRequestCard />;
+  return (
+    <section className="fs-surface-card" style={{ padding: 16 }}>
+      <p
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-hebrew)',
+          fontSize: 15,
+          fontWeight: 600,
+          color: 'var(--fs-ink)',
+        }}
+      >
+        מאמנים? פותחים חשבון ומבקשים חשבון מאמן
+      </p>
+      <p
+        style={{
+          margin: '4px 0 12px',
+          fontFamily: 'var(--font-hebrew)',
+          fontSize: 13,
+          color: 'var(--fs-muted)',
+        }}
+      >
+        חשבון מאמן מאפשר להזמין מתאמנים ולעקוב אחרי האימונים שלהם.
+      </p>
+      <Button variant="secondary" fullWidth onClick={clearGuest}>
+        הרשמה או התחברות
+      </Button>
+    </section>
   );
 });
 

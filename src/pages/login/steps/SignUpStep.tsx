@@ -9,7 +9,11 @@ import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
 import { Button } from '../../../components/ui/Button';
 import { type AuthErrorKind, authErrorMessage } from '../../../services/authErrors';
-import { resendSignUpConfirmation, signUp } from '../../../services/supabaseAuth';
+import {
+  passwordRuleError,
+  resendSignUpConfirmation,
+  signUp,
+} from '../../../services/supabaseAuth';
 import { logger } from '../../../utils/logger';
 import { pageVariants, slideFromRight, staggerContainer, staggerItem } from '../animations';
 import { GhostLink } from '../components/GhostLink';
@@ -61,8 +65,11 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
     }
     if (!form.password) {
       newErrors.password = 'סיסמה היא שדה חובה';
-    } else if (form.password.length < 8) {
-      newErrors.password = 'סיסמה חייבת להכיל לפחות 8 תווים';
+    } else {
+      // The same rule the password-reset page applies, so an account is never
+      // created with a password it could not be reset to.
+      const ruleError = passwordRuleError(form.password);
+      if (ruleError) newErrors.password = ruleError;
     }
     if (!form.confirmPassword) {
       newErrors.confirmPassword = 'נא לאמת את הסיסמה';
@@ -79,7 +86,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
       if (!validate()) return;
 
       if (!isSupabaseConfigured) {
-        setGeneralError('הרשמה אינה זמינה כרגע — השירות אינו מוגדר');
+        setGeneralError('ההרשמה אינה זמינה כרגע. אפשר להמשיך כאורח ולהירשם מאוחר יותר.');
         return;
       }
 
@@ -173,7 +180,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
             marginBottom: '12px',
           }}
         >
-          בדוק את הדוא"ל שלך
+          בדקו את המייל
         </m.h2>
 
         <m.p
@@ -218,7 +225,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
             lineHeight: 1.5,
           }}
         >
-          יש ללחוץ על הקישור בדוא"ל כדי להפעיל את החשבון
+          לחצו על הקישור במייל כדי להפעיל את החשבון. לא מוצאים אותו? הציצו בתיקיית הספאם.
         </m.p>
 
         {/* Resend recovery — for an email that never arrived. aria-live so the
@@ -334,7 +341,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
                 marginTop: '6px',
               }}
             >
-              צור את החשבון שלך
+              כמה פרטים ומתחילים
             </p>
           </m.div>
 
@@ -403,7 +410,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
               label="סיסמה"
               value={form.password}
               onChange={(val) => setForm((f) => ({ ...f, password: val }))}
-              placeholder="לפחות 8 תווים"
+              placeholder="לפחות 8 תווים, אות וספרה"
               error={errors.password}
               autoComplete="new-password"
               enterKeyHint="next"
@@ -416,7 +423,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
               label="אישור סיסמה"
               value={form.confirmPassword}
               onChange={(val) => setForm((f) => ({ ...f, confirmPassword: val }))}
-              placeholder="הזן שוב את הסיסמה"
+              placeholder="הקלידו שוב את הסיסמה"
               error={errors.confirmPassword}
               autoComplete="new-password"
               enterKeyHint="go"
@@ -466,7 +473,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
             disabled={loading}
             fullWidth
           >
-            צור חשבון
+            יצירת חשבון
           </Button>
         </div>
       </form>

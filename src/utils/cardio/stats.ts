@@ -8,7 +8,7 @@
 // pace (a 5.2 km run in 26:00 counts as a 25:00 5K). GPS splits give the real
 // best window — the fastest 5 consecutive kilometres inside a 12 km run.
 
-import type { WorkoutSession } from '../../types';
+import type { CardioActivity, WorkoutSession } from '../../types';
 import { getWeekStart, toLocalDateStr } from '../dateUtils';
 import { CARDIO_DISCIPLINE_ORDER, type CardioDiscipline } from './activities';
 import { type CardioEffort, cardioEffortsOf } from './session';
@@ -84,6 +84,42 @@ export function totalsByDiscipline(
     });
   }
   return order.flatMap((d) => totals.get(d) ?? []);
+}
+
+/** Cardio of one activity, summed over a set of efforts. */
+export interface ActivityTotal {
+  activity: CardioActivity;
+  count: number;
+  /** Zero for a sport without distance (yoga, padel) — show its time instead. */
+  distanceKm: number;
+  durationSec: number;
+}
+
+/** Sums `efforts` per activity, the most time first. Pure. */
+export function totalsByActivity(
+  efforts: readonly Pick<CardioEffort, 'activity' | 'distanceKm' | 'durationSec'>[]
+): ActivityTotal[] {
+  const totals = new Map<CardioActivity, ActivityTotal>();
+  for (const e of efforts) {
+    const t = totals.get(e.activity) ?? {
+      activity: e.activity,
+      count: 0,
+      distanceKm: 0,
+      durationSec: 0,
+    };
+    totals.set(e.activity, {
+      ...t,
+      count: t.count + 1,
+      distanceKm: t.distanceKm + e.distanceKm,
+      durationSec: t.durationSec + e.durationSec,
+    });
+  }
+  return [...totals.values()].sort((a, b) => b.durationSec - a.durationSec);
+}
+
+/** The activity of every completed effort, oldest first — the input of mostUsedActivities. */
+export function loggedActivities(sessions: readonly WorkoutSession[]): CardioActivity[] {
+  return datedEfforts(sessions).map((e) => e.activity);
 }
 
 /** Fastest seconds over `km` inside one effort, or null if it cannot say. */

@@ -13,6 +13,7 @@ import { type MotionValue, m, useScroll, useTransform } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import { type CSSProperties, type ReactNode, memo, useEffect, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useBackHandler } from '../../platform/useDismissible';
 
 interface PageHeaderProps {
   /** Page title (Hebrew). Rendered as the h1. */
@@ -133,6 +134,8 @@ const PageHeader = memo<PageHeaderProps>(
     const reduced = useReducedMotion();
     const collapse = useCollapse(size === 'large', reduced);
     const edgeScrolled = useEdgeScrolled(sticky);
+    // The Android back button does what this header's back chevron does.
+    useBackHandler(onBack);
 
     const titleStyle: CSSProperties = {
       fontFamily: 'var(--font-display)',

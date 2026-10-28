@@ -245,7 +245,7 @@ export default function MyCoach() {
           />
         </div>
         <Button variant="primary" isLoading={busy} disabled={!code.trim()} onClick={connect}>
-          התחבר
+          חיבור
         </Button>
       </div>
     </Section>
@@ -287,8 +287,8 @@ export default function MyCoach() {
           ) : coaches.length === 0 ? (
             <EmptyState
               illustration="generic"
-              title="עדיין לא התחברת למאמן"
-              description="הזן קוד הזמנה למעלה כדי להתחבר למאמן."
+              title="עדיין אין לכם מאמן"
+              description="הזינו למעלה את קוד ההזמנה שקיבלתם מהמאמן."
             />
           ) : (
             coaches.map((c) => (
@@ -450,7 +450,7 @@ export default function MyCoach() {
         variant="danger"
         title="ניתוק המאמן"
         description="המאמן יאבד גישה לנתונים שלך. ניתן להתחבר שוב בעזרת קוד הזמנה חדש."
-        confirmLabel="נתק"
+        confirmLabel="ניתוק"
         cancelLabel="חזרה"
         onConfirm={confirmDisconnect}
         onCancel={() => setDisconnectId(null)}

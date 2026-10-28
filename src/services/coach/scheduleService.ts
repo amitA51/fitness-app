@@ -350,6 +350,62 @@ export const getScheduledTodayByClient = async (
   return result;
 };
 
+/** Per-client planned workouts of the trailing week that were not done. */
+export interface WeekScheduleCount {
+  /** Workouts the coach planned for the last 7 days, today excluded. */
+  planned: number;
+  /** Of those, how many are marked done. */
+  done: number;
+  /** planned − done: still 'planned' or 'skipped' after their day passed. */
+  missed: number;
+}
+
+/**
+ * Coach read: how each client did against the plan over the last 7 days, in
+ * ONE query (workout_schedule where user_id IN clientIds and scheduled_date in
+ * [today − 7, yesterday]). Today is left out on purpose: a workout planned for
+ * today is not missed yet (today's plan has its own chip). Same trailing
+ * window as `sessionsLast7`, so "השבוע" means the same thing on every chip.
+ * Best-effort like the other roster signals: a failure reads as no data.
+ */
+export const getWeekScheduleByClient = async (
+  clientIds: string[],
+  now: Date = new Date()
+): Promise<Record<string, WeekScheduleCount>> => {
+  const result: Record<string, WeekScheduleCount> = {};
+  if (clientIds.length === 0) return result;
+
+  let db: ReturnType<typeof requireClient>;
+  try {
+    db = requireClient();
+  } catch {
+    return result;
+  }
+
+  const today = todayLocal(now);
+  const { data, error } = await db
+    .from(TABLE)
+    .select('user_id, status')
+    .in('user_id', clientIds)
+    .gte('scheduled_date', addDays(today, -7))
+    .lte('scheduled_date', addDays(today, -1));
+
+  if (error) {
+    logger.db.error('getWeekScheduleByClient failed', error);
+    return result;
+  }
+
+  for (const r of data ?? []) {
+    const row = r as { user_id: string; status: ScheduleStatus };
+    const bucket = result[row.user_id] ?? { planned: 0, done: 0, missed: 0 };
+    bucket.planned += 1;
+    if (row.status === 'done') bucket.done += 1;
+    else bucket.missed += 1;
+    result[row.user_id] = bucket;
+  }
+  return result;
+};
+
 // ============================================================================
 // TRAINEE FUNCTIONS (RLS scopes user_id to self)
 // ============================================================================

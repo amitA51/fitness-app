@@ -29,12 +29,7 @@ import { SkeletonBox } from '../ui/SkeletonLoader';
 
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
-    <Card
-      asymmetric
-      role="region"
-      aria-labelledby="todays-workout-title"
-      style={{ marginTop: 20, padding: 20 }}
-    >
+    <Card asymmetric role="region" aria-labelledby="todays-workout-title" style={{ padding: 20 }}>
       <h2
         id="todays-workout-title"
         style={{

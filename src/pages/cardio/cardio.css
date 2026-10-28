@@ -207,6 +207,18 @@
   color: var(--nav-pill-text);
 }
 
+/* Activity picker: the quick row, then every activity behind a toggle. */
+.cardio-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.cardio-activity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Live preview line under distance/time: "קצב 5:31 דק׳/ק״מ · 320 קלוריות". */
 .cardio-preview {
   display: flex;

@@ -28,18 +28,34 @@ import { syncWithRetry } from './syncEngine';
  */
 let seedingPass: Promise<PersonalExercise[]> | null = null;
 
-/** Read the store and insert any built-ins missing by name. Returns the full list. */
+/**
+ * Read the store and insert the built-ins this library has not been offered yet.
+ * Returns the full list.
+ *
+ * Delivery is decided per catalog RELEASE (data/builtInExercises), not per name:
+ *   - a release with NONE of its names in the store has never reached this
+ *     library, so every one of its exercises is inserted (an empty store, a new
+ *     device, or an existing user receiving a new release);
+ *   - a release with ANY of its names present was already delivered, so the
+ *     names missing from it are ones the user deleted or renamed, and they stay
+ *     gone.
+ * The old rule — insert any built-in whose name is missing — put a deleted or
+ * renamed built-in back on every load. Keying on names already in the store
+ * (rather than a separate "seeded" flag) means the decision survives sign-out
+ * wipes and cloud pulls with no extra state to keep in step.
+ */
 const loadAndSeedBuiltIns = async (): Promise<PersonalExercise[]> => {
   const exercises = await dbGetAll<PersonalExercise>(STORES.PERSONAL_EXERCISES);
 
   const now = new Date().toISOString();
-  // Lazy-load the ~38KB built-in catalog: it's only needed when seeding the
+  // Lazy-load the built-in catalog: it's only needed when seeding the
   // personal-exercise store, so it stays out of the initial bundle and ships as
   // its own chunk fetched on first exercise-DB read.
-  const { getBUILT_IN_EXERCISES } = await import('../data/builtInExercises');
-  const builtIn = getBUILT_IN_EXERCISES(now);
+  const { getBuiltInReleases } = await import('../data/builtInExercises');
   const existingNames = new Set(exercises.map((e) => e.name));
-  const missingBuiltIns = builtIn.filter((b) => !existingNames.has(b.name));
+  const missingBuiltIns = getBuiltInReleases(now).flatMap((release) =>
+    release.exercises.some((b) => existingNames.has(b.name)) ? [] : release.exercises
+  );
 
   if (missingBuiltIns.length === 0) return exercises;
 

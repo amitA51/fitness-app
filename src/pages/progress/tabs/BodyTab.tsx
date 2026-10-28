@@ -414,7 +414,7 @@ export const BodyTab = memo(function BodyTab({
               className="btn-primary"
               style={{ minHeight: 44 }}
             >
-              הוסף משקל
+              הוסיפו משקל
             </button>
           </div>
         </SectionCard>

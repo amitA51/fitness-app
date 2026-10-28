@@ -17,6 +17,7 @@ import { showToast } from '../ui/GlobalToast';
 import { useWorkoutDerived, useWorkoutDispatch, useWorkoutState } from './core/WorkoutContext';
 // Core
 import { WorkoutProvider } from './core/WorkoutProvider';
+import { type IntervalResult, intervalResultEntry } from './core/intervalTimer';
 import type { SwapLibraryMeta } from './core/workoutTypes';
 
 // Components
@@ -336,6 +337,15 @@ export const WorkoutContent: React.FC<{
 
   // PR tracking
   const { getPRForExercise } = usePersonalRecords(state.exercises, state.currentExerciseIndex);
+
+  // Interval-timer result → a finished HIIT entry in this workout.
+  const handleLogInterval = useCallback(
+    (result: IntervalResult) => {
+      dispatch({ type: 'LOG_INTERVAL_RESULT', payload: intervalResultEntry(result) });
+      showToast('הטיימר נשמר באימון', { variant: 'success' });
+    },
+    [dispatch]
+  );
 
   // Celebration System
 
@@ -796,6 +806,7 @@ export const WorkoutContent: React.FC<{
             onSwapExercise={handleSwapExercise}
             onOpenAICoach={handleOpenTutorial}
             equipment={currentEquipment}
+            onLogInterval={handleLogInterval}
           />
         </div>
 

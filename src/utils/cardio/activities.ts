@@ -18,7 +18,22 @@ export type DistanceUnit = 'km' | 'm';
 export type CardioDiscipline = 'running' | 'walking' | 'cycling' | 'rowing' | 'swimming' | 'other';
 
 /** Where the activity sits in the picker. */
-export type CardioGroup = 'outdoor' | 'gym' | 'other';
+export type CardioGroup = 'run_walk' | 'ride_water' | 'studio' | 'games';
+
+/** The picker's groups, in order, with their Hebrew headings. */
+export const CARDIO_GROUPS: readonly { id: CardioGroup; title: string }[] = [
+  { id: 'run_walk', title: 'ריצה והליכה' },
+  { id: 'ride_water', title: 'אופניים ומים' },
+  { id: 'studio', title: 'סטודיו וכוח' },
+  { id: 'games', title: 'משחקים וספורט' },
+];
+
+/**
+ * Whether the log form asks for a distance: up front ('main', a run), tucked
+ * under "פרטים נוספים" ('optional', an elliptical or a SUP outing), or never
+ * ('none' — a yoga class or a padel game has no distance worth typing).
+ */
+export type DistanceMode = 'main' | 'optional' | 'none';
 
 export interface CardioActivityConfig {
   id: CardioActivity;
@@ -33,6 +48,8 @@ export interface CardioActivityConfig {
   distanceUnit: DistanceUnit;
   /** Distance is a headline field (a run) rather than optional (elliptical). */
   distanceMatters: boolean;
+  /** Where the log form asks for distance; `distanceMatters` is `distance === 'main'`. */
+  distance: DistanceMode;
   /** Live GPS tracking makes sense (moving outdoors). */
   gps: boolean;
   /** Ask for treadmill incline. */
@@ -44,6 +61,18 @@ export interface CardioActivityConfig {
   group: CardioGroup;
 }
 
+/** The fields of a sport logged by time and effort alone (yoga, padel, boxing). */
+const NO_DISTANCE = {
+  paceStyle: 'none',
+  distanceUnit: 'km',
+  distanceMatters: false,
+  distance: 'none',
+  gps: false,
+  incline: false,
+  elevation: false,
+  runTypes: false,
+} as const;
+
 export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
   {
     id: 'run',
@@ -52,11 +81,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_km',
     distanceUnit: 'km',
     distanceMatters: true,
+    distance: 'main',
     gps: true,
     incline: false,
     elevation: true,
     runTypes: true,
-    group: 'outdoor',
+    group: 'run_walk',
   },
   {
     id: 'walk',
@@ -65,11 +95,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_km',
     distanceUnit: 'km',
     distanceMatters: true,
+    distance: 'main',
     gps: true,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'outdoor',
+    group: 'run_walk',
   },
   {
     id: 'hike',
@@ -78,11 +109,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_km',
     distanceUnit: 'km',
     distanceMatters: true,
+    distance: 'main',
     gps: true,
     incline: false,
     elevation: true,
     runTypes: false,
-    group: 'outdoor',
+    group: 'run_walk',
   },
   {
     id: 'cycle',
@@ -91,11 +123,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'speed',
     distanceUnit: 'km',
     distanceMatters: true,
+    distance: 'main',
     gps: true,
     incline: false,
     elevation: true,
     runTypes: false,
-    group: 'outdoor',
+    group: 'ride_water',
   },
   {
     id: 'swim',
@@ -104,11 +137,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_100m',
     distanceUnit: 'm',
     distanceMatters: true,
+    distance: 'main',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'outdoor',
+    group: 'ride_water',
   },
   {
     id: 'treadmill',
@@ -117,11 +151,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_km',
     distanceUnit: 'km',
     distanceMatters: true,
+    distance: 'main',
     gps: false,
     incline: true,
     elevation: false,
     runTypes: true,
-    group: 'gym',
+    group: 'run_walk',
   },
   {
     id: 'indoor_cycle',
@@ -130,11 +165,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'speed',
     distanceUnit: 'km',
     distanceMatters: false,
+    distance: 'optional',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'gym',
+    group: 'ride_water',
   },
   {
     id: 'row',
@@ -143,11 +179,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'per_500m',
     distanceUnit: 'm',
     distanceMatters: true,
+    distance: 'main',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'gym',
+    group: 'ride_water',
   },
   {
     id: 'elliptical',
@@ -156,11 +193,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'none',
     distanceUnit: 'km',
     distanceMatters: false,
+    distance: 'optional',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'gym',
+    group: 'run_walk',
   },
   {
     id: 'stairs',
@@ -169,24 +207,78 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'none',
     distanceUnit: 'km',
     distanceMatters: false,
+    distance: 'none',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'gym',
+    group: 'run_walk',
   },
+  // Paddling: the distance is worth keeping when the watch has it, never required.
   {
-    id: 'jump_rope',
-    label: 'קפיצה בחבל',
-    catalogName: 'קפיצה בחבל | Jump Rope',
-    paceStyle: 'none',
+    id: 'sup',
+    label: 'סאפ',
+    catalogName: 'גלישת סאפ | Stand Up Paddling',
+    paceStyle: 'speed',
     distanceUnit: 'km',
     distanceMatters: false,
-    gps: false,
+    distance: 'optional',
+    gps: true,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'other',
+    group: 'ride_water',
+  },
+  {
+    id: 'kayak',
+    label: 'קיאק',
+    catalogName: 'קיאק | Kayaking',
+    paceStyle: 'speed',
+    distanceUnit: 'km',
+    distanceMatters: false,
+    distance: 'optional',
+    gps: true,
+    incline: false,
+    elevation: false,
+    runTypes: false,
+    group: 'ride_water',
+  },
+  {
+    id: 'surf',
+    label: 'גלישה',
+    catalogName: 'גלישת גלים | Surfing',
+    group: 'ride_water',
+    ...NO_DISTANCE,
+  },
+  // Studio classes and gym circuits: time and effort are the whole story.
+  { id: 'yoga', label: 'יוגה', catalogName: 'יוגה | Yoga', group: 'studio', ...NO_DISTANCE },
+  {
+    id: 'pilates',
+    label: 'פילאטיס',
+    catalogName: 'פילאטיס | Pilates',
+    group: 'studio',
+    ...NO_DISTANCE,
+  },
+  {
+    id: 'stretching',
+    label: 'מתיחות ומוביליטי',
+    catalogName: 'מתיחות ומוביליטי | Stretching & Mobility',
+    group: 'studio',
+    ...NO_DISTANCE,
+  },
+  {
+    id: 'dance',
+    label: 'ריקוד וזומבה',
+    catalogName: 'ריקוד וזומבה | Dance & Zumba',
+    group: 'studio',
+    ...NO_DISTANCE,
+  },
+  {
+    id: 'crossfit',
+    label: 'קרוספיט ופונקציונלי',
+    catalogName: 'קרוספיט ופונקציונלי | CrossFit & Functional',
+    group: 'studio',
+    ...NO_DISTANCE,
   },
   {
     id: 'hiit',
@@ -195,11 +287,66 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'none',
     distanceUnit: 'km',
     distanceMatters: false,
+    distance: 'none',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'other',
+    group: 'studio',
+  },
+  {
+    id: 'combat',
+    label: 'אגרוף ולחימה',
+    catalogName: 'אגרוף ואומנויות לחימה | Boxing & Martial Arts',
+    group: 'studio',
+    ...NO_DISTANCE,
+  },
+  {
+    id: 'jump_rope',
+    label: 'קפיצה בחבל',
+    catalogName: 'קפיצה בחבל | Jump Rope',
+    paceStyle: 'none',
+    distanceUnit: 'km',
+    distanceMatters: false,
+    distance: 'none',
+    gps: false,
+    incline: false,
+    elevation: false,
+    runTypes: false,
+    group: 'studio',
+  },
+  // Games and sports: a court has no distance worth typing.
+  { id: 'padel', label: 'פאדל', catalogName: 'פאדל | Padel', group: 'games', ...NO_DISTANCE },
+  { id: 'tennis', label: 'טניס', catalogName: 'טניס | Tennis', group: 'games', ...NO_DISTANCE },
+  { id: 'soccer', label: 'כדורגל', catalogName: 'כדורגל | Soccer', group: 'games', ...NO_DISTANCE },
+  {
+    id: 'basketball',
+    label: 'כדורסל',
+    catalogName: 'כדורסל | Basketball',
+    group: 'games',
+    ...NO_DISTANCE,
+  },
+  {
+    id: 'climbing',
+    label: 'טיפוס',
+    catalogName: 'טיפוס | Climbing',
+    group: 'games',
+    ...NO_DISTANCE,
+  },
+  // A ski day's distance includes the lifts, so it is optional and has no pace.
+  {
+    id: 'ski',
+    label: 'סקי וסנובורד',
+    catalogName: 'סקי וסנובורד | Ski & Snowboard',
+    paceStyle: 'none',
+    distanceUnit: 'km',
+    distanceMatters: false,
+    distance: 'optional',
+    gps: false,
+    incline: false,
+    elevation: false,
+    runTypes: false,
+    group: 'games',
   },
   {
     id: 'other',
@@ -208,11 +355,12 @@ export const CARDIO_ACTIVITIES: readonly CardioActivityConfig[] = [
     paceStyle: 'none',
     distanceUnit: 'km',
     distanceMatters: false,
+    distance: 'optional',
     gps: false,
     incline: false,
     elevation: false,
     runTypes: false,
-    group: 'other',
+    group: 'games',
   },
 ];
 
@@ -227,6 +375,40 @@ export function cardioActivityConfig(id: CardioActivity): CardioActivityConfig {
 
 export function isCardioActivity(value: unknown): value is CardioActivity {
   return typeof value === 'string' && BY_ID.has(value as CardioActivity);
+}
+
+/** What a new user sees first, before they have a history of their own. */
+export const DEFAULT_TOP_ACTIVITIES: readonly CardioActivity[] = [
+  'run',
+  'walk',
+  'treadmill',
+  'indoor_cycle',
+  'swim',
+  'yoga',
+];
+
+/**
+ * The `n` activities to show first: the user's own, most logged first (ties
+ * keep the more recent one first), padded with the defaults. `logged` is the
+ * activity of every past effort, oldest first.
+ */
+export function mostUsedActivities(
+  logged: readonly CardioActivity[],
+  n = DEFAULT_TOP_ACTIVITIES.length
+): CardioActivity[] {
+  const counts = new Map<CardioActivity, { count: number; last: number }>();
+  logged.forEach((a, i) => {
+    counts.set(a, { count: (counts.get(a)?.count ?? 0) + 1, last: i });
+  });
+  const mine = [...counts.entries()]
+    .sort(([, x], [, y]) => y.count - x.count || y.last - x.last)
+    .map(([a]) => a);
+  const out: CardioActivity[] = [];
+  for (const a of [...mine, ...DEFAULT_TOP_ACTIVITIES]) {
+    if (out.length >= n) break;
+    if (!out.includes(a) && BY_ID.has(a)) out.push(a);
+  }
+  return out;
 }
 
 /**

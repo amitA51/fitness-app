@@ -23,7 +23,7 @@ const { auth, device, pullAllData } = vi.hoisted(() => ({
     listener: null as Listener | null,
   },
   // What src/lib/supabase reads from localStorage without the network.
-  device: { stored: null as unknown, callbackInUrl: false },
+  device: { stored: null as unknown, callbackInUrl: false, signOutRequested: false },
   pullAllData: vi.fn(async () => ({ success: true })),
 }));
 
@@ -35,11 +35,15 @@ vi.mock('../../lib/supabase', () => ({
   clearStoredAuthSession: vi.fn(),
 }));
 vi.mock('../../services/authSessionTransition', () => ({
-  transitionAuthSession: vi.fn(async () => ({
-    previousUserId: null,
-    nextUserId: null,
+  // The same person, or a first sign-in with nothing to adopt: nothing wiped.
+  transitionAuthSession: vi.fn(async (nextUserId: string | null) => ({
+    previousUserId: nextUserId,
+    nextUserId,
     localDataCleared: false,
   })),
+}));
+vi.mock('../../services/supabaseAuth', () => ({
+  wasSignOutRequested: () => device.signOutRequested,
 }));
 vi.mock('../../services/authContinuation', () => ({
   getInviteContinuationCleanupOptions: () => null,
@@ -49,6 +53,7 @@ vi.mock('../../utils/logger', () => ({
   logger: { auth: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
 }));
 
+import { transitionAuthSession } from '../../services/authSessionTransition';
 import { AuthProvider, useAuth } from '../AuthContext';
 
 const session = (userId: string): Session =>
@@ -89,6 +94,7 @@ beforeEach(() => {
   localStorage.clear();
   device.stored = null;
   device.callbackInUrl = false;
+  device.signOutRequested = false;
   auth.listener = null;
   auth.onAuthStateChange.mockImplementation((cb: Listener) => {
     auth.listener = cb;
@@ -222,5 +228,93 @@ describe('AuthContext auto-pull', () => {
     await emit('SIGNED_OUT', null);
     await emit('SIGNED_IN', session('user-2'));
     await waitFor(() => expect(pullAllData).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe('AuthContext notices', () => {
+  const SESSION_ENDED = 'החיבור לחשבון הסתיים. התחברו שוב כדי להמשיך.';
+  const GUEST_KEPT = 'הנתונים ששמרתם כאורח עברו לחשבון שלכם.';
+
+  const signedIn = async () => {
+    device.stored = session('user-1');
+    auth.getSession.mockReturnValue(new Promise(() => {}));
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+  };
+
+  it('explains a sign-out the server made (signed out everywhere, account deleted)', async () => {
+    await signedIn();
+
+    device.stored = null;
+    await emit('SIGNED_OUT', null);
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    expect(screen.getByText(SESSION_ENDED)).toBeInTheDocument();
+  });
+
+  it('says nothing when the user signed out on this device', async () => {
+    await signedIn();
+
+    device.signOutRequested = true;
+    device.stored = null;
+    await emit('SIGNED_OUT', null);
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    expect(screen.queryByText(SESSION_ENDED)).toBeNull();
+  });
+
+  it('shows the expiry notice where the old toast could never render', async () => {
+    await signedIn();
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('auth:session-expired'));
+    });
+
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    expect(screen.getByText(SESSION_ENDED)).toBeInTheDocument();
+  });
+
+  it('clears the notice on the next sign-in, and closes from its button', async () => {
+    await signedIn();
+    device.stored = null;
+    await emit('SIGNED_OUT', null);
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+
+    await emit('SIGNED_IN', session('user-1'));
+    await waitFor(() => expect(screen.queryByText(SESSION_ENDED)).toBeNull());
+
+    device.stored = null;
+    await emit('SIGNED_OUT', null);
+    expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument();
+    await act(async () => {
+      screen.getByRole('button', { name: 'סגירת ההודעה' }).click();
+    });
+    expect(screen.queryByText(SESSION_ENDED)).toBeNull();
+  });
+
+  it('confirms in one line that a guest kept their data on the first sign-in', async () => {
+    localStorage.setItem('skip_auth', 'true');
+    vi.mocked(transitionAuthSession).mockImplementationOnce(async (nextUserId) => ({
+      previousUserId: null, // a guest never wrote an owner marker
+      nextUserId,
+      localDataCleared: false,
+    }));
+    auth.getSession.mockResolvedValue({ data: { session: session('user-1') }, error: null });
+
+    renderProvider();
+
+    expect(await screen.findByText(GUEST_KEPT)).toBeInTheDocument();
+    expect(vi.mocked(transitionAuthSession)).toHaveBeenCalledWith('user-1', {
+      claimGuestData: true,
+    });
+  });
+
+  it('does not claim a guest adoption for an ordinary sign-in', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: session('user-1') }, error: null });
+
+    renderProvider();
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+    expect(screen.queryByText(GUEST_KEPT)).toBeNull();
   });
 });

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TEMPLATE, not yet wired into the Xcode project on purpose: an Associated
+  Domains entitlement that the App ID does not have makes the signed build fail.
+  Owner steps (see plans/briefs/batch-47/T-148-REPORT.md, "Deep links"):
+  1. developer.apple.com -> Identifiers -> com.sparkos.fitness -> enable
+     Associated Domains; regenerate the provisioning profile.
+  2. Xcode -> App target -> Signing & Capabilities -> + Associated Domains, or set
+     CODE_SIGN_ENTITLEMENTS = App/App.entitlements in both build configurations.
+  3. Put the Team ID into public/.well-known/apple-app-site-association.
+  The domain must equal PUBLIC_SITE_ORIGIN (src/utils/publicSite.ts).
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:fitness-app-amit.netlify.app</string>
+	</array>
+</dict>
+</plist>

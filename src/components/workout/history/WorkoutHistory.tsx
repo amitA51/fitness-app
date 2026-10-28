@@ -33,6 +33,7 @@ import { setVolume } from '../../../utils/workoutMath';
 import { CardioEffortLine } from '../../cardio/CardioEffortLine';
 import { Card } from '../../ui/Card';
 import { SkeletonBox } from '../../ui/SkeletonLoader';
+import { formatHold, isTimedSet } from '../core/exerciseModes';
 
 // ============================================================================
 // PUBLIC PROPS
@@ -269,6 +270,9 @@ const ExerciseLine = memo(function ExerciseLine({
     workingSets[0]!
   );
   const totalVol = workingSets.reduce((sum, set) => sum + setVolume(set), 0);
+  // A hold reads "3 × 1:30", push-ups "3×12" — never a "0 ק"ג" volume.
+  const holdSets = workingSets.filter((s) => isTimedSet(s));
+  const bestHold = holdSets.reduce((b, s) => Math.max(b, s.duration ?? 0), 0);
 
   return (
     <div
@@ -313,11 +317,21 @@ const ExerciseLine = memo(function ExerciseLine({
             <span style={{ color: 'var(--fs-surface-2)' }}>×</span>
           </>
         )}
-        <span>
-          {workingSets.length}×{bestSet.reps}
-        </span>
-        <span style={{ color: 'var(--fs-surface-2)' }}>·</span>
-        <span>{formatVolume(totalVol)} ק"ג</span>
+        {bestHold > 0 ? (
+          <span dir="ltr">
+            {workingSets.length} × {formatHold(bestHold)}
+          </span>
+        ) : (
+          <span>
+            {workingSets.length}×{bestSet.reps}
+          </span>
+        )}
+        {totalVol > 0 && (
+          <>
+            <span style={{ color: 'var(--fs-surface-2)' }}>·</span>
+            <span>{formatVolume(totalVol)} ק"ג</span>
+          </>
+        )}
       </span>
     </div>
   );

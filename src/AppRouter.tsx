@@ -260,7 +260,9 @@ export function AppRouter() {
     // (profiles.role) — so the role is a literal, not a read of a field nobody
     // sets. The old `data.role ?? 'trainee'` emitted "" for every user, because
     // `??` does not catch the empty-string sentinel the field defaulted to.
-    trackFunnel('onboarding_completed', { role: 'trainee' });
+    // `persona` is the who-are-you answer (solo / invited / coach): an intent,
+    // never a role, and the number the coach-marketing funnel needs.
+    trackFunnel('onboarding_completed', { role: 'trainee', persona: data.persona || 'solo' });
     setOnboardingDone(true);
   }, []);
 

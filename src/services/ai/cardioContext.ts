@@ -9,7 +9,7 @@
 // see utils/cardio/math.ts for the source). Every number is computed here; the
 // model only phrases them. Pure: `now` is a parameter.
 
-import type { WorkoutSession } from '../../types';
+import type { CardioActivity, WorkoutSession } from '../../types';
 import {
   CARDIO_DISCIPLINE_LABELS,
   type CardioDiscipline,
@@ -17,6 +17,7 @@ import {
   UNIT_KM,
   UNIT_M,
   UNIT_PACE_KM,
+  cardioActivityConfig,
   datedEfforts,
   formatKm,
   formatMeters,
@@ -83,6 +84,8 @@ export interface LongRunSpikeWarning extends RunMark {
 export interface RecentEffort {
   daysAgo: number;
   discipline: CardioDiscipline;
+  /** The sport itself — "יוגה" or "פאדל" reads better than "אירובי אחר". */
+  activity: CardioActivity;
   distanceKm: number;
   durationSec: number;
   avgHr: number | null;
@@ -195,6 +198,7 @@ function recentEffortOf(effort: DatedEffort, now: Date): RecentEffort {
   return {
     daysAgo: daysAgoOf(effort, now),
     discipline: effort.discipline,
+    activity: effort.activity,
     distanceKm: effort.distanceKm,
     durationSec: effort.durationSec,
     avgHr: effort.avgHr,
@@ -299,7 +303,11 @@ function paceLine(pace: RunPace): string {
 function recentEffortLine(e: RecentEffort): string {
   // Compact on purpose: the whole context rides in one ai-chat message, capped
   // at 4,000 characters. The legend in the heading explains the short forms.
-  let line = `${daysAgoText(e.daysAgo)}: ${CARDIO_DISCIPLINE_LABELS[e.discipline]}`;
+  const name =
+    e.discipline === 'other'
+      ? cardioActivityConfig(e.activity).label
+      : CARDIO_DISCIPLINE_LABELS[e.discipline];
+  let line = `${daysAgoText(e.daysAgo)}: ${name}`;
   if (e.distanceKm > 0) line += ` ${distanceText(e.discipline, e.distanceKm)}`;
   const parts = [`${line} ב-${minutesText(e.durationSec)}`];
   if (e.discipline === 'running' && e.distanceKm >= MIN_PACE_RUN_KM) {

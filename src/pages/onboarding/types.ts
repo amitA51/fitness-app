@@ -1,21 +1,37 @@
+import type { EquipmentAccess } from '../../services/intelligence/profile';
+import type { TrainingInterest } from '../../services/trainingProfile';
+
 /**
- * The four things onboarding asks, plus the three it still carries for the
- * screens that already own them (Settings › פרטים אישיים, Nutrition).
+ * Everything onboarding asks, and — the rule for this file — what in the app
+ * READS each answer. A previous round deleted eleven fields here because
+ * nothing read them (equipment, preferredWorkoutDays, restBetweenSets, role,
+ * workoutDuration, preferredTime, preferCompound, includeCardio,
+ * trackNutrition, dailyCalorieGoal, unitSystem). A field earns its place only
+ * with a consumer, so each one below names it:
  *
- * Eleven fields were removed here: equipment, preferredWorkoutDays,
- * restBetweenSets, role, workoutDuration, preferredTime, preferCompound,
- * includeCardio, trackNutrition, dailyCalorieGoal, unitSystem. Seven of those
- * were never asked and never read; two were asked with the flow's largest
- * controls and read by nothing but a recap card that is also gone; one wrote to
- * a key the rest timer does not read; and `unitSystem` shadowed the real
- * setting on `appSettings`. Removing a field nothing reads is dead-code
- * removal, not a product decision.
- *
- * Re-introducing equipment later is a UI change plus one field: the
- * `EquipmentAccess` union still lives at services/intelligence/profile.ts, and
- * `normalizeProfile` still READS a legacy stored `equipment` for back-compat.
+ * - `persona`         who-are-you. 'invited' + `inviteCode` routes the finish to
+ *                     `/join?code=`; 'coach' writes localStorage `coach_intent`
+ *                     (read by the request-a-coach-account funnel) and skips the
+ *                     trainee questions. Coach STATUS stays server-assigned.
+ * - `primaryGoal`     weightGoal in Settings, the AI profile line, the
+ *                     first-workout matcher.
+ * - `trainingInterests` home row order (`leadsWithCardio`) and the matcher
+ *                     (cardio-only users start with a cardio session).
+ * - `experienceLevel` the AI "ניסיון" line, the matcher (beginner = full body).
+ * - `daysPerWeek`     the declared weekly target (`getDeclaredDaysPerWeek`) and
+ *                     the matcher (2–3 days = full body, 4+ = split day).
+ * - `sessionMinutes`  the matcher (template length vs the time the user has).
+ * - `equipment`       the matcher (gym templates are not offered to a home or
+ *                     bodyweight trainee); `normalizeProfile` reads it.
+ * - `name` / `weight` / `height`  the profile; weight feeds every workout's
+ *                     calorie estimate. Age is NOT asked: the age gate collects
+ *                     a date of birth right after onboarding.
+ * - `gender` / `age`  not asked here; carried so an older draft or a Settings
+ *                     value round-trips through the same payload.
  */
 export interface OnboardingData {
+  persona: 'solo' | 'invited' | 'coach' | '';
+  inviteCode: string;
   name: string;
   gender: 'male' | 'female' | 'other' | '';
   age: number | '';
@@ -23,9 +39,15 @@ export interface OnboardingData {
   weight: number | '';
   primaryGoal: 'strength' | 'muscle' | 'endurance' | 'weight_loss' | 'general' | '';
   experienceLevel: 'beginner' | 'intermediate' | 'advanced' | '';
+  trainingInterests: TrainingInterest[];
+  daysPerWeek: number | '';
+  sessionMinutes: number | '';
+  equipment: EquipmentAccess | '';
 }
 
 export const DEFAULT_ONBOARDING: OnboardingData = {
+  persona: '',
+  inviteCode: '',
   name: '',
   gender: '',
   age: '',
@@ -33,6 +55,10 @@ export const DEFAULT_ONBOARDING: OnboardingData = {
   weight: '',
   primaryGoal: '',
   experienceLevel: '',
+  trainingInterests: [],
+  daysPerWeek: '',
+  sessionMinutes: '',
+  equipment: '',
 };
 
 export interface OnboardingProps {
@@ -45,24 +71,50 @@ export interface OnboardingProps {
   onSkip: (data: OnboardingData) => void;
 }
 
-/**
- * A wizard step is just its id. `title`/`subtitle` used to live here too and
- * were never rendered — only `.id` is ever read, and each step component
- * hardcodes its own header — so they were dead strings carrying the wrong
- * (singular) register for the next author to copy.
- */
+export type OnboardingStepId =
+  | 'who'
+  | 'goals'
+  | 'interests'
+  | 'schedule'
+  | 'equipment'
+  | 'about'
+  | 'first-workout';
+
+/** A wizard step is just its id — each step component owns its own header. */
 export interface OnboardingStep {
-  id: string;
+  id: OnboardingStepId;
 }
 
 /**
- * The wizard steps, in order. One flat list — every user onboards as a trainee
- * (coach status is granted server-side, never chosen here).
- *
- * `equipment` is gone with the fields it collected. `complete` is gone because
- * its two CTAs both routed to `'/'` while promising different things, and two of
- * its three recap cards displayed values nobody chose (workoutDuration 60,
- * preferredWorkoutDays 3). The greeting and the "what to do next" surface it
- * duplicated already exist on the home screen it landed on.
+ * The trainee flow: six questions, then the first workout. The last screen is a
+ * real workout to start, not a recap — the old recap displayed values nobody
+ * chose and both its buttons went to `'/'`.
  */
-export const STEPS: OnboardingStep[] = [{ id: 'welcome' }, { id: 'profile' }, { id: 'goals' }];
+export const STEPS: OnboardingStep[] = [
+  { id: 'who' },
+  { id: 'goals' },
+  { id: 'interests' },
+  { id: 'schedule' },
+  { id: 'equipment' },
+  { id: 'about' },
+  { id: 'first-workout' },
+];
+
+/**
+ * A coach-to-be answers who-are-you and their name, then lands on home. The
+ * trainee questions would feed a first workout a coach did not come for.
+ */
+export const COACH_STEPS: OnboardingStep[] = [{ id: 'who' }, { id: 'about' }];
+
+/**
+ * A trainee with an invite code answers the questions, then goes to /join to
+ * accept the invite — their coach sets the program, so there is no
+ * first-workout screen to compete with joining.
+ */
+export const INVITED_STEPS: OnboardingStep[] = STEPS.filter((s) => s.id !== 'first-workout');
+
+export function stepsFor(data: Pick<OnboardingData, 'persona' | 'inviteCode'>): OnboardingStep[] {
+  if (data.persona === 'coach') return COACH_STEPS;
+  if (data.persona === 'invited' && data.inviteCode.trim() !== '') return INVITED_STEPS;
+  return STEPS;
+}

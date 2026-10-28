@@ -27,8 +27,9 @@ vi.mock('../../../../services/localRemindersSync', () => ({
 }));
 
 // The real push service reaches for a service worker and a VAPID key.
+const push = vi.hoisted(() => ({ supported: false }));
 vi.mock('../../../../services/coach/pushService', () => ({
-  isPushSupported: () => false,
+  isPushSupported: () => push.supported,
 }));
 
 const config = (overrides: Partial<NotificationConfig> = {}): NotificationConfig => ({
@@ -43,7 +44,7 @@ const config = (overrides: Partial<NotificationConfig> = {}): NotificationConfig
   ...overrides,
 });
 
-const renderSection = (overrides: Partial<NotificationConfig> = {}) => {
+const renderSection = (overrides: Partial<NotificationConfig> = {}, signedIn = false) => {
   const toggleNotification = vi.fn();
   render(
     <NotificationsSection
@@ -52,6 +53,7 @@ const renderSection = (overrides: Partial<NotificationConfig> = {}) => {
       notificationsSaved={false}
       pushEnabled={false}
       togglePush={async () => {}}
+      signedIn={signedIn}
     />
   );
   return { toggleNotification };
@@ -59,9 +61,50 @@ const renderSection = (overrides: Partial<NotificationConfig> = {}) => {
 
 beforeEach(() => {
   localStorage.clear();
+  push.supported = false;
   requestReminderPermission.mockReset();
   requestReminderPermission.mockResolvedValue('granted');
   syncReminders.mockClear();
+});
+
+// T-142: the coach-push row used to render for everyone. A guest's tap could
+// only fail (push_subscriptions is per account), and in the Android / iOS
+// shells — no PushManager in the WebView — it was a permanently disabled
+// switch blaming "the browser". It now renders only where it can work.
+describe('NotificationsSection · coach push row', () => {
+  it('is absent for a guest even where Web Push exists', () => {
+    push.supported = true;
+    renderSection({}, false);
+
+    expect(screen.queryByRole('switch', { name: 'התראות בזמן אמת' })).toBeNull();
+  });
+
+  it('is absent, not disabled, where Web Push does not exist', () => {
+    push.supported = false;
+    renderSection({}, true);
+
+    expect(screen.queryByRole('switch', { name: 'התראות בזמן אמת' })).toBeNull();
+    expect(screen.queryByText('הדפדפן לא תומך בהתראות')).toBeNull();
+  });
+
+  it('renders an enabled switch for a signed-in account with Web Push', () => {
+    push.supported = true;
+    renderSection({}, true);
+
+    const sw = screen.getByRole('switch', { name: 'התראות בזמן אמת' });
+    expect(sw).not.toBeDisabled();
+  });
+});
+
+describe('NotificationsSection · PR toggle', () => {
+  it('has a Hebrew-only label and toggles prNotificationEnabled', async () => {
+    const { toggleNotification } = renderSection();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'התראה על שיא אישי' }));
+
+    expect(toggleNotification).toHaveBeenCalledWith('prNotificationEnabled');
+    expect(screen.queryByText(/PR/)).toBeNull();
+  });
 });
 
 describe('NotificationsSection · reminder schedule', () => {

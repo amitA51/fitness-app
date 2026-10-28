@@ -5,6 +5,7 @@
 // ============================================================================
 
 import type { Session, User } from '@supabase/supabase-js';
+import { X } from 'lucide-react';
 import {
   type ReactNode,
   createContext,
@@ -15,6 +16,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Z_INDEX } from '../constants/zIndex';
 import {
   clearStoredAuthSession,
   hasPendingAuthCallback,
@@ -30,6 +32,7 @@ import {
   isGuestClaimPending,
   markGuestClaimPending,
 } from '../services/guestClaim';
+import { wasSignOutRequested } from '../services/supabaseAuth';
 import { logger } from '../utils/logger';
 
 // ----------------------------------------------------------------------------
@@ -38,16 +41,39 @@ import { logger } from '../utils/logger';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'guest' | 'unauthenticated';
 
+/**
+ * A one-line explanation of an auth change the user did not ask for, or could
+ * not see happen. Rendered by the provider itself: the app's toast container
+ * lives inside the signed-in shell, which unmounts at exactly these moments.
+ *   session_ended   — the session ended without a sign-out on this device
+ *                     (expired, signed out everywhere, account deleted).
+ *   guest_data_kept — a guest signed in for the first time and what they had
+ *                     saved here now belongs to the account.
+ */
+export type AuthNotice = 'session_ended' | 'guest_data_kept';
+
+export const AUTH_NOTICE_TEXT: Readonly<Record<AuthNotice, string>> = {
+  session_ended: 'החיבור לחשבון הסתיים. התחברו שוב כדי להמשיך.',
+  guest_data_kept: 'הנתונים ששמרתם כאורח עברו לחשבון שלכם.',
+};
+
+/** The confirmation goes away on its own; the session notice waits for the user. */
+const GUEST_DATA_NOTICE_MS = 6_000;
+
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   status: AuthStatus;
   /** True when the user has explicitly chosen to use the app without auth. */
   isGuest: boolean;
+  /** The auth notice on screen, if any. */
+  notice: AuthNotice | null;
   /** Skip auth for this device — enables local-only mode. */
   skipAuth: () => void;
   /** Clear guest mode (used before sending user back to login). */
   clearGuest: () => void;
+  /** Close the auth notice. */
+  dismissNotice: () => void;
 }
 
 const SKIP_AUTH_STORAGE_KEY = 'skip_auth';
@@ -108,6 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // in, so the next sign-in always counts as new and pulls.
   const lastPullRef = useRef<{ userId: string; at: number } | null>(null);
 
+  const [notice, setNotice] = useState<AuthNotice | null>(null);
+  // Who is painted as signed in right now. A SIGNED_OUT only needs explaining
+  // when somebody was.
+  const appliedUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     // Offline / unconfigured: resolve immediately without any network call.
     if (!isSupabaseConfigured() || !supabase) {
@@ -153,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const applySession = async (event: string, nextSession: Session | null): Promise<void> => {
       const nextUserId = nextSession?.user.id ?? null;
+      let adoptedGuestData = false;
       try {
         // Preserve an explicitly requested invite continuation only while the
         // authentication round-trip is in progress. All other account state is
@@ -166,10 +198,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // left it a moment ago to reach the Login screen (services/guestClaim).
         const baseCleanupOptions = nextUserId ? (getInviteContinuationCleanupOptions() ?? {}) : {};
         const claimGuestData = Boolean(nextUserId && (isGuestRef.current || isGuestClaimPending()));
-        await transitionAuthSession(nextUserId, {
+        const transition = await transitionAuthSession(nextUserId, {
           ...baseCleanupOptions,
           ...(claimGuestData ? { claimGuestData: true } : {}),
         });
+        // Adopted, not merely the same person again: the owner changed and
+        // nothing was wiped (authSessionTransition's guest branch).
+        adoptedGuestData =
+          claimGuestData &&
+          !transition.localDataCleared &&
+          transition.previousUserId !== transition.nextUserId;
       } catch (err) {
         logger.auth.error('Auth transition cleanup failed; refusing to load the session', err);
         if (cancelled) return;
@@ -208,6 +246,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearGuestClaimPending();
         setIsGuest(false);
         setStatus('authenticated');
+        appliedUserIdRef.current = nextSession.user.id;
+        // Signed in again: the "session ended" note has done its job.
+        setNotice(adoptedGuestData ? 'guest_data_kept' : null);
 
         // Auto-pull only after transitionAuthSession has fully wiped a prior
         // account. pullAllData merges rows, so this ordering is security-critical.
@@ -216,6 +257,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
         lastPullRef.current = null;
+        // The server ended a session this device did not ask to end: signed
+        // out everywhere, the account deleted, or its refresh token refused.
+        // Without a word the user just found themselves on Login.
+        if (event === 'SIGNED_OUT' && appliedUserIdRef.current && !wasSignOutRequested()) {
+          setNotice('session_ended');
+        }
+        appliedUserIdRef.current = null;
         setStatus(isGuestRef.current ? 'guest' : 'unauthenticated');
       }
     };
@@ -319,26 +367,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Listen for auth:session-expired events dispatched by API layers or token
   // refresh failures. Resets auth state to unauthenticated so the login screen
-  // is shown, and surfaces a Hebrew message via the global toast system.
+  // is shown, with a notice saying why. (It used to be a toast, but the toast
+  // container lives in the signed-in shell, which unmounts right here — so the
+  // message was never seen.)
   useEffect(() => {
     const handler = () => {
       logger.auth.info('Session expired — signing out');
       lastPullRef.current = null;
+      appliedUserIdRef.current = null;
       setSession(null);
       setIsGuest(false);
       setStatus('unauthenticated');
-      // Fire the toast via the global singleton (no-op when ToastContainer is unmounted)
-      import('../components/ui/GlobalToast')
-        .then(({ showToast }) => {
-          showToast('החיבור פג. התחבר מחדש.', 'error');
-        })
-        .catch(() => {
-          // ignore — toast is best-effort
-        });
+      setNotice('session_ended');
     };
     window.addEventListener('auth:session-expired', handler);
     return () => window.removeEventListener('auth:session-expired', handler);
   }, []);
+
+  // The guest-data confirmation is a one-liner; it leaves on its own.
+  useEffect(() => {
+    if (notice !== 'guest_data_kept') return;
+    const timer = setTimeout(() => setNotice(null), GUEST_DATA_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   const skipAuth = useCallback(() => {
     try {
@@ -347,6 +400,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ignore storage errors
     }
     setIsGuest(true);
+    setNotice(null);
     if (!session) setStatus('guest');
   }, [session]);
 
@@ -369,13 +423,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       status,
       isGuest,
+      notice,
       skipAuth,
       clearGuest,
+      dismissNotice,
     }),
-    [session, status, isGuest, skipAuth, clearGuest]
+    [session, status, isGuest, notice, skipAuth, clearGuest, dismissNotice]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {notice && <AuthNoticeBar notice={notice} onDismiss={dismissNotice} />}
+    </AuthContext.Provider>
+  );
+}
+
+/**
+ * The auth notice, pinned to the top of whatever screen is showing (Login,
+ * onboarding or the app). Same surface as the app's toasts: mint edge for the
+ * good news, ink edge for the information.
+ */
+function AuthNoticeBar({ notice, onDismiss }: { notice: AuthNotice; onDismiss: () => void }) {
+  const edge = notice === 'guest_data_kept' ? 'var(--fs-accent)' : 'var(--fs-ink)';
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      dir="rtl"
+      lang="he"
+      className="fixed inset-x-4 flex justify-center pointer-events-none"
+      style={{ top: 'max(12px, env(safe-area-inset-top, 12px))', zIndex: Z_INDEX.toast }}
+    >
+      <div
+        className="pointer-events-auto w-full max-w-sm flex items-center gap-2 ps-4"
+        style={{
+          background: 'var(--fs-surface)',
+          border: `1px solid ${edge}`,
+          borderInlineStartWidth: '4px',
+          borderRadius: 'var(--radius-card)',
+          boxShadow: '0 8px 24px rgba(11,26,43,0.12)',
+        }}
+      >
+        <p
+          className="flex-1 py-3"
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: '14px',
+            fontWeight: 600,
+            color: 'var(--fs-ink)',
+            lineHeight: 1.4,
+            margin: 0,
+          }}
+        >
+          {AUTH_NOTICE_TEXT[notice]}
+        </p>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="סגירת ההודעה"
+          className="flex items-center justify-center shrink-0"
+          style={{
+            minWidth: 44,
+            minHeight: 44,
+            background: 'none',
+            border: 'none',
+            color: 'var(--fs-muted)',
+            cursor: 'pointer',
+          }}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // ----------------------------------------------------------------------------

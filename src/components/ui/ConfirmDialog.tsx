@@ -7,6 +7,7 @@
 import { AlertTriangle, Info, type LucideIcon, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useId } from 'react';
+import { useDismissible } from '../../platform/useDismissible';
 import { Button } from './Button';
 import { ModalOverlay } from './ModalOverlay';
 
@@ -71,6 +72,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const descId = useId();
   const meta = VARIANT_META[variant];
   const Icon = meta.icon;
+  // Android back = cancel, exactly like Esc / the backdrop (locked while pending).
+  const dismissKey = useDismissible(isOpen, isPending ? () => {} : onCancel);
 
   return (
     <ModalOverlay
@@ -80,7 +83,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       ariaLabelledBy={titleId}
       ariaDescribedBy={descId}
     >
-      <div className="w-full max-w-sm p-6 flex flex-col gap-4" style={{ textAlign: 'start' }}>
+      <div
+        data-dismiss-key={dismissKey}
+        className="w-full max-w-sm p-6 flex flex-col gap-4"
+        style={{ textAlign: 'start' }}
+      >
         <div className="flex items-start gap-3">
           <div
             className="inline-flex items-center justify-center shrink-0"

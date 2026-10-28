@@ -1,9 +1,11 @@
 /**
  * Onboarding Flow - Mobile-optimized multi-step wizard for new users
  *
- * Three screens: a welcome that collects nothing, one screen that asks for a
- * name plus an optional bodyweight and experience level, and the goal picker,
- * which finishes the wizard on a single tap.
+ * Who are you → goal → what you train → experience/days/length → where you
+ * train → about you → the first workout. Every question is optional except the
+ * name; "הבא" with nothing picked skips a screen. A coach-to-be answers only
+ * who-are-you and the name; a trainee with an invite code ends at /join.
+ * Every answer has a consumer — see the comment block in onboarding/types.ts.
  *
  * Mobile-First Design Principles Applied:
  * - Minimum touch targets: 48px (iOS) / 48dp (Android)
@@ -18,16 +20,23 @@ import { AnimatePresence, MotionConfig, m } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 // RTL direction note: in Hebrew, "forward/next" points LEFT and "back" points
 // RIGHT. Back button uses ChevronRight; the next/finish CTA uses ChevronLeft.
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 
 import { postOnboardingDestination, setPostOnboardingPath } from '../appOnboarding';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { getBuiltInWorkoutTemplates } from '../data/builtInWorkoutTemplates';
 import { useMotionConfigMode } from '../hooks/useReducedMotion';
+import { pickFirstWorkout } from '../services/trainingProfile';
 import { ProgressDots } from './onboarding/components/ProgressDots';
+import { answersFrom, routeForPick } from './onboarding/firstWorkout';
+import { EquipmentStep } from './onboarding/steps/EquipmentStep';
+import { FirstWorkoutStep } from './onboarding/steps/FirstWorkoutStep';
 import { GoalsStep } from './onboarding/steps/GoalsStep';
+import { InterestsStep } from './onboarding/steps/InterestsStep';
 import { ProfileStep } from './onboarding/steps/ProfileStep';
-import { WelcomeStep } from './onboarding/steps/WelcomeStep';
+import { ScheduleStep } from './onboarding/steps/ScheduleStep';
+import { WhoStep } from './onboarding/steps/WhoStep';
 import type { OnboardingData, OnboardingProps } from './onboarding/types';
 import { useOnboardingWizard } from './onboarding/useOnboardingWizard';
 
@@ -48,34 +57,77 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
     validationHint,
   } = useOnboardingWizard(onComplete);
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
+  // True while "התחילו עכשיו" resolves the template's stored id (IndexedDB).
+  const [starting, setStarting] = useState(false);
   const hintId = useId();
   // Onboarding mounts its own MotionConfig, so it needs the combined
   // OS + in-app reduced-motion signal explicitly.
   const motionConfigMode = useMotionConfigMode();
 
   const hint = validationHint();
-  // Goals answers and advances on a single card tap, so it shows a back chevron
-  // but no forward CTA. Every other collecting step gets the normal nav row.
-  const autoAdvances = stepId === 'goals';
-  const isCollectingStep = currentStep > 0;
+  const isEndScreen = stepId === 'first-workout';
+  const isLastStep = currentStep === activeSteps.length - 1;
+  // The end screen is not a question: the dots count questions only.
+  const questionCount = activeSteps.filter((s) => s.id !== 'first-workout').length;
 
-  // The goal tap is the end of the wizard. Pre-seed the landing route exactly as
-  // the removed completion screen's primary CTA did (it resolved to the constant
-  // '/', the home FirstRunHero) so finishing behaviour is unchanged.
+  const pick = useMemo(
+    () => (isEndScreen ? pickFirstWorkout(answersFrom(data), getBuiltInWorkoutTemplates()) : null),
+    [isEndScreen, data]
+  );
+
+  // Where a finish lands: /join?code= for an invite code, home otherwise.
+  // Pre-seeded BEFORE the finish so the BrowserRouter that mounts right after
+  // reads it (setPostOnboardingPath).
+  const finish = (updates?: Partial<OnboardingData>) => {
+    setPostOnboardingPath(postOnboardingDestination({ ...data, ...updates }));
+    goNext(updates);
+  };
+
+  // A goal-card tap answers and advances in one action (single-tap kept).
   const handleGoalSelected = (primaryGoal: OnboardingData['primaryGoal']) => {
-    setPostOnboardingPath(postOnboardingDestination({ ...data, primaryGoal }));
     goNext({ primaryGoal });
   };
 
-  // Steps render by id — one flat list, identical for every user.
+  const handleStart = async () => {
+    if (!pick || starting) return;
+    setStarting(true);
+    const route = await routeForPick(pick);
+    setPostOnboardingPath(route);
+    goNext();
+  };
+
+  const handleNext = () => {
+    if (isLastStep) finish();
+    else goNext();
+  };
+
+  // Steps render by id. The list itself comes from the wizard (types.ts).
   const renderStep = () => {
     switch (stepId) {
-      case 'welcome':
-        return <WelcomeStep onNext={goNext} />;
-      case 'profile':
-        return <ProfileStep data={data} onChange={updateData} direction={direction} />;
+      case 'who':
+        return <WhoStep data={data} onChange={updateData} direction={direction} />;
       case 'goals':
         return <GoalsStep data={data} onSelect={handleGoalSelected} direction={direction} />;
+      case 'interests':
+        return <InterestsStep data={data} onChange={updateData} direction={direction} />;
+      case 'schedule':
+        return <ScheduleStep data={data} onChange={updateData} direction={direction} />;
+      case 'equipment':
+        return <EquipmentStep data={data} onChange={updateData} direction={direction} />;
+      case 'about':
+        return <ProfileStep data={data} onChange={updateData} direction={direction} />;
+      case 'first-workout':
+        return (
+          <FirstWorkoutStep
+            pick={pick}
+            name={data.name}
+            busy={starting}
+            onStart={handleStart}
+            onLater={() => finish()}
+            onBack={goBack}
+            direction={direction}
+          />
+        );
       default:
         return null;
     }
@@ -90,13 +142,9 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
         }}
         dir="rtl"
       >
-        {/* Progress is shown once — the labeled step dots at the bottom (which
-            carry the role=progressbar a11y + a clearer "step N of M" read). A
-            redundant top fill-bar used to duplicate the same value here. */}
-
-        {/* Skip Button - safe area aware */}
-        {isCollectingStep && (
-          <div className="absolute top-0 left-0 right-0 p-4 z-10 pt-[calc(1rem+env(safe-area-inset-top))]">
+        {/* Skip — every question screen. The end screen has its own "אחר כך". */}
+        {!isEndScreen && (
+          <div className="absolute top-0 inset-x-0 p-4 z-10 pt-[calc(1rem+env(safe-area-inset-top))]">
             <button
               type="button"
               onClick={() => setShowSkipConfirm(true)}
@@ -120,19 +168,17 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
           </div>
         )}
 
-        {/* Content */}
-        <div className="flex-1 overflow-hidden pt-8">
+        {/* Content — clears the absolute skip row (16px + 44px target). */}
+        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))]">
           <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
         </div>
 
-        {/* Compact dots at bottom — welcome collects nothing, so it is excluded
-            from both the numerator and the denominator. */}
-        {isCollectingStep && (
-          <ProgressDots currentStep={currentStep - 1} totalSteps={activeSteps.length - 1} />
-        )}
+        {/* Progress is shown once — the labeled step dots, which carry the
+            role=progressbar a11y and the "step N of M" read. */}
+        {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
 
-        {/* Navigation - thumb zone optimized. */}
-        {isCollectingStep && (
+        {/* Navigation - thumb zone optimized. The end screen renders its own. */}
+        {!isEndScreen && (
           <div
             className="px-4 pb-4 pt-2"
             style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
@@ -159,34 +205,34 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
               )}
             </div>
             <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                onClick={goBack}
-                aria-label="חזרה לשלב הקודם"
-                className={autoAdvances ? '!px-0' : 'shrink-0 !px-0'}
-                style={{
-                  width: 64,
-                  height: 64,
-                  minHeight: 64,
-                  borderRadius: 'var(--radius-asymmetric)',
-                }}
-              >
-                <ChevronRight size={28} aria-hidden="true" />
-              </Button>
-              {!autoAdvances && (
+              {currentStep > 0 && (
                 <Button
-                  variant="editorial"
-                  onClick={() => goNext()}
-                  disabled={!canProceed()}
-                  aria-describedby={hint ? hintId : undefined}
-                  fullWidth
-                  className="flex-1"
-                  style={{ minHeight: '56px' }}
+                  variant="secondary"
+                  onClick={goBack}
+                  aria-label="חזרה לשלב הקודם"
+                  className="shrink-0 !px-0"
+                  style={{
+                    width: 64,
+                    height: 64,
+                    minHeight: 64,
+                    borderRadius: 'var(--radius-asymmetric)',
+                  }}
                 >
-                  הבא
-                  <ChevronLeft size={24} aria-hidden="true" />
+                  <ChevronRight size={28} aria-hidden="true" />
                 </Button>
               )}
+              <Button
+                variant="editorial"
+                onClick={handleNext}
+                disabled={!canProceed()}
+                aria-describedby={hint ? hintId : undefined}
+                fullWidth
+                className="flex-1"
+                style={{ minHeight: '56px' }}
+              >
+                {isLastStep ? 'סיום' : 'הבא'}
+                <ChevronLeft size={24} aria-hidden="true" />
+              </Button>
             </div>
           </div>
         )}
@@ -201,6 +247,8 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
         cancelLabel="נמשיך"
         onConfirm={() => {
           setShowSkipConfirm(false);
+          // An invite code typed before skipping still reaches /join.
+          setPostOnboardingPath(postOnboardingDestination(data));
           // Thread the partial wizard data through so whatever the user already
           // typed is preserved (the dialog promises they can finish later).
           onSkip(data);

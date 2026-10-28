@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { logger } from '../../utils/logger';
-import { DEFAULT_ONBOARDING, type OnboardingData, type OnboardingStep, STEPS } from './types';
+import { DEFAULT_ONBOARDING, type OnboardingData, type OnboardingStep, stepsFor } from './types';
 
 /**
  * Is `value` a plain data object, i.e. something that may legitimately be
@@ -47,14 +47,18 @@ export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) 
     }
   });
 
-  // One flat step list for everybody — there is no role branch in onboarding.
-  // All indexing below runs against this list.
-  const activeSteps: OnboardingStep[] = useMemo(() => STEPS, []);
+  // The step list depends on the who-are-you answer only (types.ts stepsFor):
+  // a coach-to-be skips the trainee questions, an invite code skips the first
+  // workout. All indexing below runs against it.
+  const activeSteps: OnboardingStep[] = useMemo(
+    () => stepsFor({ persona: data.persona, inviteCode: data.inviteCode }),
+    [data.persona, data.inviteCode]
+  );
 
   // A draft persisted by an older (longer) step list can hold an index past the
   // end of this one; clamp it so it can never point outside the list.
   const safeStep = Math.min(currentStep, activeSteps.length - 1);
-  const stepId = activeSteps[safeStep]?.id ?? 'welcome';
+  const stepId = activeSteps[safeStep]?.id ?? 'who';
 
   useEffect(() => {
     try {
@@ -102,13 +106,16 @@ export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) 
       }
       const next = merge ? { ...data, ...merge } : data;
       if (merge) setData(next);
-      if (safeStep < activeSteps.length - 1) {
+      // Read the list for the data AFTER the merge: a who-are-you answer passed
+      // through here can change which list the next index points into.
+      const steps = stepsFor(next);
+      if (safeStep < steps.length - 1) {
         setCurrentStep(safeStep + 1);
       } else {
         onComplete(next);
       }
     },
-    [safeStep, activeSteps.length, data, onComplete]
+    [safeStep, data, onComplete]
   );
 
   const goBack = useCallback(() => {
@@ -122,15 +129,15 @@ export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) 
   // Surfaced near the disabled "הבא" button so the block is explained, not silent.
   // Keyed by step id (not index) so it survives any reordering of the list.
   //
-  // The name is the ONLY gate in the flow. gender and age used to gate the
-  // profile step; neither is collected here any more (both have their own row in
-  // Settings › פרטים אישיים, and age is asked again seconds later as a date of
-  // birth by the age gate). Goals has no gate either — it auto-advances on a
-  // card tap, so there is no disabled button to explain. Weight and height stay
-  // optional but, when entered, must be sane: a decorative min/max used to let
-  // weight 999 through and poison every downstream calculation.
+  // The name is the ONLY gate in the flow, and it sits on the about step.
+  // gender and age are not collected here (both have their own row in
+  // Settings › פרטים אישיים, and age is asked seconds later as a date of birth
+  // by the age gate). Every other question is optional — "הבא" with nothing
+  // picked is how a screen is skipped. Weight and height stay optional but,
+  // when entered, must be sane: a decorative min/max used to let weight 999
+  // through and poison every downstream calculation.
   const validationHint = useCallback((): string | null => {
-    if (stepId !== 'profile') return null;
+    if (stepId !== 'about') return null;
     if (data.name.trim().length === 0) return 'הזינו שם כדי להמשיך';
     if (data.height !== '' && (data.height < 100 || data.height > 250))
       return 'הזינו גובה בין 100 ל-250 ס״מ';

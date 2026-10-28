@@ -42,6 +42,9 @@ import type {
   WorkoutSet,
 } from '../../../types';
 import { resolveCardioActivity } from '../../../utils/cardio';
+import { ModalOverlay } from '../../ui/ModalOverlay';
+import { formatHold, isBodyweightExercise, isTimedHoldExercise } from '../core/exerciseModes';
+import type { IntervalResult } from '../core/intervalTimer';
 import type { SupersetGroup, SwapLibraryMeta } from '../core/workoutTypes';
 import { usePreviousSetData } from '../hooks/usePreviousSetData';
 import {
@@ -53,10 +56,12 @@ import ActionChip from './ActionChip';
 import AlternativesSheet from './AlternativesSheet';
 import CardioSetInputs from './CardioSetInputs';
 import DropSetSheet from './DropSetSheet';
+import IntervalTimer from './IntervalTimer';
 import RPEPicker from './RPEPicker';
 import SetEditBottomSheet from './SetEditBottomSheet';
 import SetInputCard from './SetInputCard';
 import { SetProgress } from './SetProgress';
+import TimedHoldInput from './TimedHoldInput';
 import WorkoutToolsSheet, { type WorkoutTool } from './WorkoutToolsSheet';
 
 // ============================================================
@@ -110,6 +115,8 @@ interface ExerciseDisplayProps {
    * exercises do not). Sets the progression chip's step and loadable grid.
    */
   equipment?: string;
+  /** Log a finished interval-timer block into the workout. Enables the timer tool. */
+  onLogInterval?: (result: IntervalResult) => void;
 }
 
 // The per-set action chip row is a horizontal scroller (the row itself carries
@@ -356,6 +363,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     onSwapExercise,
     onOpenAICoach,
     equipment,
+    onLogInterval,
   }) => {
     const [showSetEditor, setShowSetEditor] = useState(false);
     const [showRPEPicker, setShowRPEPicker] = useState(false);
@@ -374,6 +382,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     const rpePickerMounted = useMountWhileOpen(showRPEPicker);
     const dropSetSheetMounted = useMountWhileOpen(showDropSetSheet);
     const alternativesMounted = useMountWhileOpen(showAlternatives);
+    const [showIntervalTimer, setShowIntervalTimer] = useState(false);
+    const intervalTimerMounted = useMountWhileOpen(showIntervalTimer);
     const haptics = useHapticFeedback();
 
     const { previousSet, showGhostWeight, showGhostReps } = usePreviousSetData(
@@ -429,6 +439,18 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     // A cardio exercise (treadmill, rower, a run) is logged as time + distance;
     // every weight-only aid below steps aside for it.
     const cardioActivity = resolveCardioActivity(exercise);
+    // A hold (plank) is logged in seconds; a bodyweight movement in reps, with
+    // added load (a dip belt) one tap away instead of a "0 ק״ג" card every set.
+    const timedHold = !cardioActivity && isTimedHoldExercise(exercise);
+    const resolvedEquipment = equipment ?? exercise.equipment;
+    const loadOptional =
+      isBodyweightExercise({ equipment: resolvedEquipment }) || (timedHold && !resolvedEquipment);
+    const [loadOpenFor, setLoadOpenFor] = useState<string | null>(null);
+    const showLoadCard =
+      !loadOptional ||
+      loadOpenFor === exercise.id ||
+      (currentSet.weight ?? 0) > 0 ||
+      (previousSet?.weight ?? 0) > 0;
 
     // The progression engine's target for today's working sets. Warmups are a
     // ramp, not the target, so the chip steps aside while one is open.
@@ -438,7 +460,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       repRange: exercise.programExtras?.repRange,
       workingSets: workingTotal,
     });
-    const showSuggestion = suggestion !== null && !activeIsWarmup && !cardioActivity;
+    const showSuggestion = suggestion !== null && !activeIsWarmup && !cardioActivity && !timedHold;
     const suggestionApplied =
       suggestion !== null &&
       (suggestion.weight == null || currentSet.weight === suggestion.weight) &&
@@ -452,7 +474,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
 
     // A strip of zeros (a skipped warmup saved as 0 × 0) has nothing to say.
     const hasPreviousValue =
-      !cardioActivity && !!previousSet && !!(previousSet.weight || previousSet.reps);
+      !cardioActivity &&
+      !!previousSet &&
+      !!(previousSet.weight || previousSet.reps || (timedHold && previousSet.duration));
 
     // Exercise is "done" when it has planned sets and every one is completed.
     // In this state there is no real active set (displaySetIndex points at the
@@ -577,7 +601,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         dot: !!(currentSet.segments && currentSet.segments.length > 0),
       });
     }
-    if (completedSetsCount > 0 && onEditSet && !cardioActivity) {
+    if (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) {
       tools.push({
         id: 'edit-sets',
         group: 'רישום הסט',
@@ -605,7 +629,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         onSelect: () => onAddWarmupRamp(currentSet.weight ?? 0),
       });
     }
-    if (onOpenPlateCalc && !cardioActivity) {
+    if (onOpenPlateCalc && !cardioActivity && !loadOptional) {
       tools.push({
         id: 'plates',
         group: 'התרגיל',
@@ -635,12 +659,22 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         id: 'superset-create',
         group: 'התרגיל',
         icon: <Link2 size={18} strokeWidth={2.2} />,
-        label: 'צור סופרסט',
-        caption: 'שילוב עם התרגיל הבא ללא מנוחה',
+        label: 'סופרסט או מעגל',
+        caption: 'שני תרגילים ומעלה ברצף, מנוחה רק בסוף הסבב',
         onSelect: () => {
           haptics.impact('medium');
           onCreateSuperset(exercise.id);
         },
+      });
+    }
+    if (onLogInterval) {
+      tools.push({
+        id: 'interval-timer',
+        group: 'שעון',
+        icon: <Timer size={18} strokeWidth={2.2} />,
+        label: 'טיימר אינטרוולים',
+        caption: 'טבטה, EMOM, AMRAP, על זמן — התוצאה נשמרת באימון',
+        onSelect: () => setShowIntervalTimer(true),
       });
     }
 
@@ -957,7 +991,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   sits above them; otherwise the scroll padding already spaces it. */}
               {activeIsWarmup && onSkipSet && <div style={{ height: 12, flexShrink: 0 }} />}
 
-              {/* Input cards — time + distance for cardio, weight × reps otherwise */}
+              {/* Input cards — time + distance for cardio, seconds for a hold,
+                  reps (load optional) for bodyweight, weight × reps otherwise */}
               {cardioActivity ? (
                 <CardioSetInputs
                   key={currentSet.id}
@@ -971,33 +1006,81 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   onChange={(updates) => onEditSet?.(displaySetIndex, updates)}
                 />
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <SetInputCard
-                    label="משקל"
-                    value={currentSet.weight || 0}
-                    ghostValue={previousSet?.weight}
-                    showGhost={showGhostWeight}
-                    unit="ק״ג"
-                    incrementAmount={weightIncrement}
-                    onTap={handleWeightTap}
-                    onIncrement={handleIncrementWeight}
-                    onDecrement={handleDecrementWeight}
-                    onCommitGhost={handleCommitGhostWeight}
-                    showButtons={enableQuickWeightButtons}
-                  />
-                  <SetInputCard
-                    label="חזרות"
-                    value={currentSet.reps || 0}
-                    ghostValue={previousSet?.reps}
-                    showGhost={showGhostReps}
-                    incrementAmount={1}
-                    onTap={handleRepsTap}
-                    onIncrement={handleIncrementReps}
-                    onDecrement={handleDecrementReps}
-                    onCommitGhost={handleCommitGhostReps}
-                    showButtons={enableQuickRepsButtons}
-                  />
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: showLoadCard ? '1fr 1fr' : '1fr',
+                    gap: 10,
+                  }}
+                >
+                  {showLoadCard && (
+                    <SetInputCard
+                      label={loadOptional ? 'משקל נוסף' : 'משקל'}
+                      value={currentSet.weight || 0}
+                      ghostValue={previousSet?.weight}
+                      showGhost={showGhostWeight}
+                      unit="ק״ג"
+                      incrementAmount={weightIncrement}
+                      onTap={handleWeightTap}
+                      onIncrement={handleIncrementWeight}
+                      onDecrement={handleDecrementWeight}
+                      onCommitGhost={handleCommitGhostWeight}
+                      showButtons={enableQuickWeightButtons}
+                    />
+                  )}
+                  {timedHold ? (
+                    <TimedHoldInput
+                      key={currentSet.id}
+                      set={currentSet}
+                      previousSet={previousSet}
+                      onChange={(updates) => onEditSet?.(displaySetIndex, updates)}
+                      showButtons={enableQuickRepsButtons}
+                    />
+                  ) : (
+                    <SetInputCard
+                      label="חזרות"
+                      value={currentSet.reps || 0}
+                      ghostValue={previousSet?.reps}
+                      showGhost={showGhostReps}
+                      incrementAmount={1}
+                      onTap={handleRepsTap}
+                      onIncrement={handleIncrementReps}
+                      onDecrement={handleDecrementReps}
+                      onCommitGhost={handleCommitGhostReps}
+                      showButtons={enableQuickRepsButtons}
+                    />
+                  )}
                 </div>
+              )}
+              {!cardioActivity && loadOptional && !showLoadCard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.impact('light');
+                    setLoadOpenFor(exercise.id);
+                  }}
+                  data-testid="add-load"
+                  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                  style={{
+                    alignSelf: 'center',
+                    marginTop: 6,
+                    minHeight: 44,
+                    padding: '0 14px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--fs-link)',
+                    fontFamily: 'var(--font-body)',
+                    fontWeight: 600,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Plus size={14} strokeWidth={2.5} aria-hidden />
+                  הוספת משקל (חגורה, אפוד)
+                </button>
               )}
 
               {/* Gap */}
@@ -1058,9 +1141,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
+                        {timedHold && previousSet.duration ? formatHold(previousSet.duration) : ''}
+                        {timedHold && previousSet.duration && previousSet.weight ? ' · ' : ''}
                         {previousSet.weight ? `${previousSet.weight} ק״ג` : ''}
-                        {previousSet.weight && previousSet.reps ? ' × ' : ''}
-                        {previousSet.reps ? `${previousSet.reps}` : ''}
+                        {!timedHold && previousSet.weight && previousSet.reps ? ' × ' : ''}
+                        {!timedHold && previousSet.reps ? `${previousSet.reps}` : ''}
                       </span>
                       {previousSet.rpe != null && previousSet.rpe > 0 && (
                         <span
@@ -1197,6 +1282,27 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             exerciseName={exercise.name || ''}
             tools={tools}
           />
+        )}
+
+        {onLogInterval && intervalTimerMounted && (
+          <ModalOverlay
+            isOpen={showIntervalTimer}
+            onClose={() => setShowIntervalTimer(false)}
+            variant="fullscreen"
+            zLevel="extreme"
+            closeOnBackdropClick={false}
+            ariaLabel="טיימר אינטרוולים"
+          >
+            <div style={{ width: '100%', height: '100dvh' }}>
+              <IntervalTimer
+                onClose={() => setShowIntervalTimer(false)}
+                onSave={(result) => {
+                  onLogInterval(result);
+                  setShowIntervalTimer(false);
+                }}
+              />
+            </div>
+          </ModalOverlay>
         )}
 
         {onEditSet && setEditorMounted && (

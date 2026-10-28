@@ -8,6 +8,8 @@
 
 import type { CoachInvite } from '../../types/coach';
 import { logger } from '../../utils/logger';
+import { isNativePlatform } from '../../utils/platform';
+import { PUBLIC_SITE_ORIGIN } from '../../utils/publicSite';
 import { getCurrentUser } from '../supabaseAuth';
 import { notifyCoachLinksChanged } from './coachLinkEvents';
 import { requireClient, toInvite } from './mappers';
@@ -100,6 +102,29 @@ export interface AcceptResult {
   coachId?: string;
 }
 
+/** HTTP status of a failed edge-function call (FunctionsHttpError.context is the Response). */
+export function httpStatusOf(error: unknown): number | null {
+  if (!error || typeof error !== 'object' || !('context' in error)) return null;
+  const context = (error as { context: unknown }).context;
+  if (!context || typeof context !== 'object' || !('status' in context)) return null;
+  const status = (context as { status: unknown }).status;
+  return typeof status === 'number' ? status : null;
+}
+
+/** Map coach-invite-accept's non-2xx statuses to the typed accept error. */
+export function acceptErrorFromStatus(status: number | null): NonNullable<AcceptResult['error']> {
+  switch (status) {
+    case 429:
+      return 'rate_limited';
+    case 401:
+      return 'unauthenticated';
+    case 400:
+      return 'invalid';
+    default:
+      return 'server';
+  }
+}
+
 /**
  * Trainee accepts an invite by code, granting the coach access (consent).
  * Delegates to the edge function which validates + records consent atomically.
@@ -120,10 +145,13 @@ export const acceptInvite = async (code: string): Promise<AcceptResult> => {
   });
   if (error) {
     logger.db.error('acceptInvite failed', error);
-    // A transport-level failure (network drop / non-2xx) is NOT an invalid code:
-    // map it to 'offline' when the connection is gone, otherwise 'server'.
+    // A transport-level failure (network drop) is NOT an invalid code: map it
+    // to 'offline' when the connection is gone. The edge function answers its
+    // own refusals with a status code (429 rate limited, 401 signed out, 400
+    // malformed); those keep their own message instead of "server error".
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    return { ok: false, error: isOffline ? 'offline' : 'server' };
+    if (isOffline) return { ok: false, error: 'offline' };
+    return { ok: false, error: acceptErrorFromStatus(httpStatusOf(error)) };
   }
   const res = data as AcceptResult;
   if (!res?.ok) return { ok: false, error: res?.error ?? 'unknown' };
@@ -133,6 +161,16 @@ export const acceptInvite = async (code: string): Promise<AcceptResult> => {
   return { ok: true, coachId: res.coachId };
 };
 
-/** Build a shareable invite link for the given code. */
-export const inviteLink = (code: string): string =>
-  `${window.location.origin}/join?code=${encodeURIComponent(code)}`;
+/**
+ * Build a shareable invite link for the given code.
+ *
+ * Inside the Android / iPhone apps the page origin is the shell's own
+ * (https://localhost, capacitor://localhost) — a link built from it opens
+ * nothing on the trainee's phone. The apps share the public site instead,
+ * which serves the same /join screen (same reason as Strava's return page,
+ * see utils/publicSite.ts).
+ */
+export const inviteLink = (code: string): string => {
+  const origin = isNativePlatform() ? PUBLIC_SITE_ORIGIN : window.location.origin;
+  return `${origin}/join?code=${encodeURIComponent(code)}`;
+};

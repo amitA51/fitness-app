@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { type CSSProperties, memo, useCallback, useEffect } from 'react';
 import type { Exercise } from '../../../types';
+import { circuitProgress } from '../core/exerciseModes';
 import type { SupersetGroup } from '../core/workoutTypes';
 
 interface ExerciseNavProps {
@@ -47,6 +48,10 @@ const ExerciseNav = memo<ExerciseNavProps>(
     const supersetPosition = supersetGroup
       ? supersetGroup.exercises.indexOf(currentExercise!.id) + 1
       : 0;
+    // In a superset / circuit the set number IS the round, so the pill says
+    // "סבב 2 מתוך 3" instead of the current exercise's own set count.
+    const circuit = circuitProgress(supersetGroup, exercises, currentExercise?.id);
+    const groupNoun = (supersetGroup?.exercises.length ?? 0) >= 3 ? 'מעגל' : 'סופרסט';
 
     const handlePrev = useCallback(() => {
       if (canGoPrev) onChangeExercise(currentIndex - 1);
@@ -126,24 +131,42 @@ const ExerciseNav = memo<ExerciseNavProps>(
                 color: 'var(--fs-accent-2)',
                 fontWeight: 600,
               }}
-              aria-label={`סופרסט, תרגיל ${supersetPosition} מתוך ${supersetGroup.exercises.length}`}
+              aria-label={`${groupNoun}, תרגיל ${supersetPosition} מתוך ${supersetGroup.exercises.length}`}
             >
               <Link2 size={12} strokeWidth={2.5} />
-              {supersetPosition}/{supersetGroup.exercises.length}
+              <span dir="ltr">
+                {supersetPosition}/{supersetGroup.exercises.length}
+              </span>
             </span>
           )}
-          {totalSets > 0 && (
+          {circuit ? (
             <span
+              data-testid="circuit-round"
               style={{
                 fontFamily: 'var(--font-body)',
                 fontSize: 13,
                 letterSpacing: '-0.01em',
                 color: 'var(--fs-ink)',
                 fontWeight: 600,
+                whiteSpace: 'nowrap',
               }}
             >
-              סט {completedSets}/{totalSets}
+              סבב {circuit.round} מתוך {circuit.totalRounds}
             </span>
+          ) : (
+            totalSets > 0 && (
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-ink)',
+                  fontWeight: 600,
+                }}
+              >
+                סט {completedSets}/{totalSets}
+              </span>
+            )
           )}
           <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>·</span>
           <span
@@ -233,6 +256,8 @@ const ExerciseNav = memo<ExerciseNavProps>(
       const prevCompleted = prev.exercises[i]?.sets?.filter((s) => s.completedAt).length || 0;
       const nextCompleted = next.exercises[i]?.sets?.filter((s) => s.completedAt).length || 0;
       if (prevCompleted !== nextCompleted) return false;
+      // Set count drives the "סבב N מתוך M" total (and "סט x/y").
+      if (prev.exercises[i]?.sets?.length !== next.exercises[i]?.sets?.length) return false;
     }
     return true;
   }

@@ -1,3 +1,5 @@
+import { isNativePlatform } from '../utils/platform';
+import { PUBLIC_SITE_ORIGIN } from '../utils/publicSite';
 import type { UserScopedDataCleanupOptions } from './userScopedLocalData';
 import { PENDING_AUTH_REDIRECT_KEY, PENDING_INVITE_CODE_KEY } from './userScopedLocalData';
 
@@ -80,11 +82,20 @@ export const getInviteRedirectFromSearch = (search: string): string | null => {
   return validateInviteRedirect(requested) ?? getPendingInviteRedirect();
 };
 
-/** Use the invite URL for email-confirmation and OAuth callbacks when one exists. */
+/**
+ * Use the invite URL for email-confirmation and OAuth callbacks when one exists.
+ *
+ * Inside the Android / iOS apps `window.location.origin` is `https://localhost`
+ * (or `capacitor://localhost`), which no mail client can open, so an invited
+ * trainee who signed up in the app got a confirmation link that went nowhere.
+ * There the link points at the public site instead; its /join page finishes
+ * the invite, and the App Links filter hands /join back to the installed app.
+ */
 export const getInviteConfirmationRedirectUrl = (): string | undefined => {
   const redirect = getPendingInviteRedirect();
   if (!redirect || typeof window === 'undefined') return undefined;
-  return new URL(redirect, window.location.origin).toString();
+  const origin = isNativePlatform() ? PUBLIC_SITE_ORIGIN : window.location.origin;
+  return new URL(redirect, origin).toString();
 };
 
 export const clearInviteContinuation = (): void => {

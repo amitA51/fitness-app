@@ -16,6 +16,11 @@ interface Props {
   notificationsSaved: boolean;
   pushEnabled: boolean;
   togglePush: () => Promise<void>;
+  /**
+   * Signed in to a real account. Coach push is stored server-side per user
+   * (`push_subscriptions`), so for a guest `subscribeToPush` can only fail.
+   */
+  signedIn?: boolean;
 }
 
 /** Sunday first — the Israeli week. `value` is the NotificationConfig day index. */
@@ -35,11 +40,14 @@ export function NotificationsSection({
   notificationsSaved,
   pushEnabled,
   togglePush,
+  signedIn = false,
 }: Props) {
-  const pushSupported = isPushSupported();
-  const pushMeta = pushSupported
-    ? 'הודעות ושיוכים מהמאמן גם כשהאפליקציה סגורה'
-    : 'הדפדפן לא תומך בהתראות';
+  // The coach-push row renders only where it can work: a signed-in account on
+  // a runtime with Web Push. It used to render everywhere — for a guest the tap
+  // failed with a generic toast, and in the Android / iOS shells (no
+  // PushManager in the WebView) it was a permanently disabled switch telling a
+  // phone user their "browser" was the problem.
+  const showPush = signedIn && isPushSupported();
 
   const schedule = useWorkoutReminderSchedule(notificationConfig);
   const remindersOn = notificationConfig.workoutReminderEnabled;
@@ -165,56 +173,57 @@ export function NotificationsSection({
           </>
         )}
 
-        <SettingsRow icon={<Bell size={15} />} label="התראת שיא אישי (PR)" divider={true}>
+        <SettingsRow icon={<Bell size={15} />} label="התראה על שיא אישי" divider={showPush}>
           <SettingsToggle
             checked={notificationConfig.prNotificationEnabled}
             onChange={() => toggleNotification('prNotificationEnabled')}
-            label="התראת PR"
+            label="התראה על שיא אישי"
           />
         </SettingsRow>
 
-        <div className="flex flex-col">
-          <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
-            <div
-              className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
-              style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
-            >
-              <Bell size={15} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '15px',
-                  fontWeight: 500,
-                  color: 'var(--fs-ink)',
-                  display: 'block',
-                }}
+        {showPush && (
+          <div className="flex flex-col">
+            <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
+              <div
+                className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
+                style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
               >
-                התראות בזמן אמת
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '13px',
-                  color: 'var(--fs-muted)',
-                  display: 'block',
-                  marginTop: '2px',
-                }}
-              >
-                {pushMeta}
-              </span>
-            </div>
-            <div className="shrink-0 self-center">
-              <SettingsToggle
-                checked={pushEnabled}
-                onChange={togglePush}
-                label="התראות בזמן אמת"
-                disabled={!pushSupported}
-              />
+                <Bell size={15} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <span
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: '15px',
+                    fontWeight: 500,
+                    color: 'var(--fs-ink)',
+                    display: 'block',
+                  }}
+                >
+                  התראות בזמן אמת
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: '13px',
+                    color: 'var(--fs-muted)',
+                    display: 'block',
+                    marginTop: '2px',
+                  }}
+                >
+                  הודעות ושיוכים מהמאמן גם כשהאפליקציה סגורה
+                </span>
+              </div>
+              <div className="shrink-0 self-center">
+                <SettingsToggle
+                  checked={pushEnabled}
+                  onChange={togglePush}
+                  label="התראות בזמן אמת"
+                />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </SettingsCard>
     </div>
   );

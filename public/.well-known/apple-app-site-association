@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_TEAM_ID.com.sparkos.fitness"],
+        "components": [{ "/": "/join", "comment": "Coach invite links open the app" }]
+      }
+    ]
+  }
+}

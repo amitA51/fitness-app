@@ -11,6 +11,7 @@ import { AnimatePresence } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useBackHandler } from '../platform/useDismissible';
 import { initSupabaseAuth } from '../services/supabaseAuth';
 import { Masthead } from './login/components/Masthead';
 import { ChoiceStep } from './login/steps/ChoiceStep';
@@ -56,6 +57,11 @@ export default function LoginPage() {
   const handleBack = useCallback(() => {
     setStep('choice');
   }, []);
+
+  // Android back on a sub-step (sign in, sign up, forgot password) returns to
+  // the first step, like the on-screen back link; on the first step it falls
+  // through to the app-level rule (send the app to the background).
+  useBackHandler(handleBack, step !== 'choice');
 
   const handleForgotPassword = useCallback(() => {
     setStep('forgot-password');

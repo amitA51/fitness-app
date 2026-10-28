@@ -44,6 +44,7 @@ const EXERCISE_ACTIONS = new Set([
   'CREATE_SUPERSET',
   'REMOVE_SUPERSET',
   'SWAP_EXERCISE',
+  'LOG_INTERVAL_RESULT',
 ]);
 
 const SET_ACTIONS = new Set([

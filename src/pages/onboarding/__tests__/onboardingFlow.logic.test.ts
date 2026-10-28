@@ -1,45 +1,140 @@
-import { describe, expect, it } from 'vitest';
-import { postOnboardingDestination } from '../../../appOnboarding';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  COACH_INTENT_KEY,
+  postOnboardingDestination,
+  saveOnboardingData,
+  savePartialOnboardingData,
+} from '../../../appOnboarding';
+import { hasSeenWelcome } from '../../../services/guidanceService';
+import { readAthleteProfile } from '../../../services/intelligence/profile';
+import { getTrainingInterests, leadsWithCardio } from '../../../services/trainingProfile';
 import type { OnboardingData } from '../types';
-import { DEFAULT_ONBOARDING, STEPS } from '../types';
+import { COACH_STEPS, DEFAULT_ONBOARDING, INVITED_STEPS, STEPS, stepsFor } from '../types';
 
-// These cover the onboarding logic touched by the "first-action CTA" and the
-// flow-shortening task: where a finished wizard should deep-link, and the one
-// flat step list every user sees (there is no role branch — coach status is
-// server-assigned).
+// The onboarding logic: which steps each who-are-you answer walks, where a
+// finished wizard lands, and — the rule from types.ts — that every answer is
+// READ by something. Each "effect" test below names the consumer.
 
 const base = (overrides: Partial<OnboardingData>): OnboardingData => ({
   ...DEFAULT_ONBOARDING,
   ...overrides,
 });
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 describe('postOnboardingDestination', () => {
-  it('always lands on home FirstRunHero (guided next step)', () => {
+  it('lands on home for a solo trainee, a coach-to-be, or an unanswered persona', () => {
     expect(postOnboardingDestination(base({}))).toBe('/');
-    expect(postOnboardingDestination(base({ primaryGoal: 'strength' }))).toBe('/');
-    expect(postOnboardingDestination(base({ primaryGoal: '' }))).toBe('/');
+    expect(postOnboardingDestination(base({ persona: 'solo' }))).toBe('/');
+    expect(postOnboardingDestination(base({ persona: 'coach' }))).toBe('/');
+  });
+
+  it('sends an invite code to /join?code= (the param JoinPage reads)', () => {
+    expect(postOnboardingDestination(base({ persona: 'invited', inviteCode: ' AB12CD ' }))).toBe(
+      '/join?code=AB12CD'
+    );
+  });
+
+  it('continues as a trainee when "יש לי מאמן" has no code yet', () => {
+    expect(postOnboardingDestination(base({ persona: 'invited', inviteCode: '  ' }))).toBe('/');
+  });
+
+  it('ignores a code left behind after switching back to solo', () => {
+    expect(postOnboardingDestination(base({ persona: 'solo', inviteCode: 'AB12CD' }))).toBe('/');
   });
 });
 
-describe('STEPS', () => {
-  it('is three steps: a welcome that collects nothing, then two questions', () => {
-    expect(STEPS.map((s) => s.id)).toEqual(['welcome', 'profile', 'goals']);
+describe('the step lists', () => {
+  it('trainee: six questions, then the first workout', () => {
+    expect(STEPS.map((s) => s.id)).toEqual([
+      'who',
+      'goals',
+      'interests',
+      'schedule',
+      'equipment',
+      'about',
+      'first-workout',
+    ]);
+    expect(stepsFor(base({}))).toBe(STEPS);
+    expect(stepsFor(base({ persona: 'invited', inviteCode: '' }))).toBe(STEPS);
   });
 
-  it('ends on goals, which finishes the wizard on a single card tap', () => {
-    const ids = STEPS.map((s) => s.id);
-    expect(ids[ids.length - 1]).toBe('goals');
+  it('coach-to-be: who-are-you and the name only', () => {
+    expect(COACH_STEPS.map((s) => s.id)).toEqual(['who', 'about']);
+    expect(stepsFor(base({ persona: 'coach' }))).toBe(COACH_STEPS);
   });
 
-  it('offers no equipment step — nothing in the app filters on the answer', () => {
-    expect(STEPS.map((s) => s.id)).not.toContain('equipment');
+  it('invite code: the questions, no first-workout screen (the coach sets the program)', () => {
+    expect(stepsFor(base({ persona: 'invited', inviteCode: 'X1' }))).toBe(INVITED_STEPS);
+    expect(INVITED_STEPS.map((s) => s.id)).not.toContain('first-workout');
   });
 
-  it('offers no completion recap step — it displayed values nobody chose', () => {
-    expect(STEPS.map((s) => s.id)).not.toContain('complete');
+  it('has no welcome screen that collects nothing, no recap and no role step', () => {
+    const ids: string[] = STEPS.map((s) => s.id);
+    expect(ids).not.toContain('welcome');
+    expect(ids).not.toContain('complete');
+    expect(ids).not.toContain('role');
+  });
+});
+
+describe('each answer changes something', () => {
+  it('coach persona writes coach_intent=true and never a role', () => {
+    saveOnboardingData(base({ persona: 'coach', name: 'רון' }));
+    expect(localStorage.getItem(COACH_INTENT_KEY)).toBe('true');
+    const profile = JSON.parse(localStorage.getItem('user_profile') ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(profile).not.toHaveProperty('role');
+    expect(COACH_INTENT_KEY).toBe('coach_intent');
   });
 
-  it('offers no role step — nobody can pick coach here', () => {
-    expect(STEPS.map((s) => s.id)).not.toContain('role');
+  it('coach_intent is written on the skip path too', () => {
+    savePartialOnboardingData(base({ persona: 'coach' }));
+    expect(localStorage.getItem('coach_intent')).toBe('true');
+  });
+
+  it('a trainee answer on a re-run clears an earlier coach_intent; unanswered leaves it', () => {
+    localStorage.setItem('coach_intent', 'true');
+    saveOnboardingData(base({ persona: '' }));
+    expect(localStorage.getItem('coach_intent')).toBe('true');
+    saveOnboardingData(base({ persona: 'solo' }));
+    expect(localStorage.getItem('coach_intent')).toBeNull();
+  });
+
+  it('what-you-train reaches the home row order', () => {
+    saveOnboardingData(base({ trainingInterests: ['running'] }));
+    expect(leadsWithCardio(getTrainingInterests())).toBe(true);
+    saveOnboardingData(base({ trainingInterests: ['strength', 'running'] }));
+    expect(leadsWithCardio(getTrainingInterests())).toBe(false);
+  });
+
+  it('where-you-train reaches normalizeProfile as EquipmentAccess', () => {
+    saveOnboardingData(base({ equipment: 'bodyweight' }));
+    expect(readAthleteProfile().equipment).toBe('bodyweight');
+  });
+
+  it('experience and goal reach the athlete profile', () => {
+    saveOnboardingData(base({ experienceLevel: 'beginner', primaryGoal: 'muscle' }));
+    const p = readAthleteProfile();
+    expect(p.experienceLevel).toBe('beginner');
+    expect(p.primaryGoal).toBe('muscle');
+  });
+});
+
+describe('the welcome guide after onboarding', () => {
+  it('a finished onboarding counts as having seen it (it covered the first workout)', () => {
+    expect(hasSeenWelcome()).toBe(false);
+    saveOnboardingData(base({ persona: 'solo', name: 'רון' }));
+    expect(hasSeenWelcome()).toBe(true);
+  });
+
+  it('a skip that lands on /join suppresses it; a plain skip to home keeps it', () => {
+    savePartialOnboardingData(base({ persona: 'solo' }));
+    expect(hasSeenWelcome()).toBe(false);
+    savePartialOnboardingData(base({ persona: 'invited', inviteCode: 'AB12CD' }));
+    expect(hasSeenWelcome()).toBe(true);
   });
 });

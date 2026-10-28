@@ -93,3 +93,97 @@ describe('exerciseDb seeding (fresh / empty storage)', () => {
     }
   });
 });
+
+// ----------------------------------------------------------------------------
+// Top-up of EXISTING libraries
+// ----------------------------------------------------------------------------
+// Seeding runs on every library load, so a new catalog release reaches users
+// who already have a library. It is decided per release: a release with none of
+// its names in the store is inserted whole; a release with any name present was
+// already delivered, so whatever is missing from it was deleted or renamed by the
+// user and must stay gone.
+
+const catalogNames = async () => {
+  const { getBuiltInReleases } = await import('../../data/builtInExercises');
+  return getBuiltInReleases('2026-01-01T00:00:00.000Z');
+};
+
+describe('exerciseDb seeding (top-up of an existing library)', () => {
+  it('seeds the whole catalogue into an empty library', async () => {
+    const releases = await catalogNames();
+    const total = releases.reduce((sum, r) => sum + r.exercises.length, 0);
+
+    const exercises = await getPersonalExercises();
+    expect(exercises.length).toBe(total);
+  });
+
+  it('delivers a new release to a library that predates it, exactly once', async () => {
+    const releases = await catalogNames();
+    const latest = releases[releases.length - 1];
+    if (!latest) throw new Error('expected at least one release');
+    const latestNames = new Set(latest.exercises.map((ex) => ex.name));
+
+    // Build a library as it looked before the newest release shipped: seed,
+    // then remove every exercise of that release, plus add one custom exercise.
+    const { dbDelete, dbPut, STORES } = await import('../indexedDBCore');
+    const seeded = await getPersonalExercises();
+    await Promise.all(
+      seeded
+        .filter((ex) => latestNames.has(ex.name))
+        .map((ex) => dbDelete(STORES.PERSONAL_EXERCISES, ex.id))
+    );
+    await dbPut(STORES.PERSONAL_EXERCISES, {
+      id: 'custom-1',
+      name: 'התרגיל שלי',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      useCount: 3,
+    });
+    const legacyCount = seeded.length - latest.exercises.length + 1;
+
+    const toppedUp = await getPersonalExercises();
+    expect(toppedUp.length).toBe(legacyCount + latest.exercises.length);
+    expect(latest.exercises.every((ex) => toppedUp.some((e) => e.name === ex.name))).toBe(true);
+    expect(toppedUp.some((e) => e.id === 'custom-1')).toBe(true);
+
+    // Second run: the release is now present, so nothing is inserted again.
+    const again = await getPersonalExercises();
+    expect(again.length).toBe(toppedUp.length);
+    const names = again.map((e) => e.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('does not resurrect a built-in the user deleted', async () => {
+    const releases = await catalogNames();
+    const seeded = await getPersonalExercises();
+    // One victim from the oldest release and one from the newest, so both the
+    // legacy rule and the new release are covered.
+    const oldest = releases[0]?.exercises[0]?.name;
+    const newest = releases[releases.length - 1]?.exercises[0]?.name;
+    const victims = seeded.filter((ex) => ex.name === oldest || ex.name === newest);
+    expect(victims).toHaveLength(2);
+
+    // Local effect of deletePersonalExercise: a hard delete of the row.
+    const { dbDelete, STORES } = await import('../indexedDBCore');
+    await Promise.all(victims.map((ex) => dbDelete(STORES.PERSONAL_EXERCISES, ex.id)));
+
+    const reloaded = await getPersonalExercises();
+    expect(reloaded.length).toBe(seeded.length - 2);
+    expect(reloaded.some((ex) => ex.name === oldest || ex.name === newest)).toBe(false);
+  });
+
+  it('does not re-seed a built-in the user renamed', async () => {
+    const seeded = await getPersonalExercises();
+    const victim = seeded[0];
+    if (!victim) throw new Error('expected seeded exercises');
+    const originalName = victim.name;
+
+    // Local effect of updatePersonalExercise: the same row, new name.
+    const { dbPut, STORES } = await import('../indexedDBCore');
+    await dbPut(STORES.PERSONAL_EXERCISES, { ...victim, name: 'השם שבחרתי' });
+
+    const reloaded = await getPersonalExercises();
+    expect(reloaded.length).toBe(seeded.length);
+    expect(reloaded.some((ex) => ex.name === originalName)).toBe(false);
+    expect(reloaded.find((ex) => ex.id === victim.id)?.name).toBe('השם שבחרתי');
+  });
+});

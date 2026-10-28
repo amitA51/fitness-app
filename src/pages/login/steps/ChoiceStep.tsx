@@ -373,9 +373,11 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
             border: '1px solid var(--color-error)',
             borderRadius: 'var(--radius-control)',
             color: 'var(--color-error)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            textAlign: 'right',
+            // Body face: Hebrew set in the mono font reads letter-spaced and broken.
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            lineHeight: 1.5,
+            textAlign: 'start',
           }}
         >
           {oauthError}

@@ -16,6 +16,7 @@ import {
   cardioRecords,
   datedEfforts,
   runPaceTrend,
+  totalsByActivity,
   totalsByDiscipline,
   weeklyCardio,
 } from '../../../utils/cardio';
@@ -42,7 +43,9 @@ export const CardioSection = memo(function CardioSection({
   const efforts = useMemo(() => datedEfforts(sessions), [sessions]);
   const runs = useMemo(() => efforts.filter((e) => e.discipline === 'running'), [efforts]);
   const hasRuns = runs.length > 0;
-  const hasDistance = efforts.some((e) => e.distanceKm > 0);
+  // Kilometres only mean something when every effort has them; one yoga class
+  // or padel game in the mix and the chart counts minutes, which every sport has.
+  const allDistance = efforts.length > 0 && efforts.every((e) => e.distanceKm > 0);
   // 12 weeks, minus the empty ones before the first effort (a week before
   // someone started is not a week they skipped) — but never fewer than 4.
   const weeks = useMemo(() => {
@@ -55,10 +58,14 @@ export const CardioSection = memo(function CardioSection({
   const records = useMemo(() => cardioRecords(sessions), [sessions]);
   const best = useMemo(() => bestRecentRun(sessions), [sessions]);
 
-  // Other disciplines, last 30 days.
-  const others = useMemo(() => {
+  // Other disciplines, last 30 days — and the sports inside "other" one by one.
+  const { others, otherActivities } = useMemo(() => {
     const from = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    return totalsByDiscipline(efforts.filter((e) => e.discipline !== 'running' && e.at >= from));
+    const recent = efforts.filter((e) => e.discipline !== 'running' && e.at >= from);
+    return {
+      others: totalsByDiscipline(recent),
+      otherActivities: totalsByActivity(recent.filter((e) => e.discipline === 'other')),
+    };
   }, [efforts]);
 
   if (efforts.length === 0) {
@@ -67,9 +74,9 @@ export const CardioSection = memo(function CardioSection({
         <div className="flex flex-col items-center py-10 text-center gap-3">
           <Footprints size={36} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
           <div style={{ display: 'grid', gap: 8, maxWidth: 290 }}>
-            <p style={{ ...titleStyle, fontSize: 18 }}>עוד אין ריצות או אירובי</p>
+            <p style={{ ...titleStyle, fontSize: 18 }}>עוד אין אירובי או ספורט</p>
             <p style={{ ...mutedStyle, fontSize: 14 }}>
-              ריצות, הליכות, רכיבות ואימוני מכשיר יופיעו כאן עם קילומטרים, קצב ושיאים.
+              ריצות, רכיבות, שחייה, יוגה, משחקי כדור ועוד יופיעו כאן עם זמן, מרחק ושיאים.
             </p>
           </div>
           <button
@@ -105,14 +112,14 @@ export const CardioSection = memo(function CardioSection({
       <SectionCard>
         <WeeklyBars
           weeks={weeks}
-          measure={hasDistance ? 'km' : 'min'}
+          measure={hasRuns || allDistance ? 'km' : 'min'}
           goalKm={hasRuns ? goal : null}
           title={
             hasRuns
               ? 'קילומטרים ריצה בשבוע'
-              : hasDistance
+              : allDistance
                 ? 'קילומטרים אירובי בשבוע'
-                : 'דקות אירובי בשבוע'
+                : 'דקות פעילות בשבוע'
           }
         />
       </SectionCard>
@@ -132,7 +139,15 @@ export const CardioSection = memo(function CardioSection({
 
       <HrZonesCard prefs={prefs} onEdit={() => setEditing('hr')} />
 
-      {others.length > 0 && <OtherCardioCard totals={others} />}
+      {(others.length > 0 || otherActivities.length > 0) && (
+        <OtherCardioCard
+          totals={others}
+          activities={otherActivities}
+          title={
+            hasRuns ? 'פעילויות נוספות ב־30 הימים האחרונים' : 'הפעילויות שלכם ב־30 הימים האחרונים'
+          }
+        />
+      )}
 
       {/* Keyed per opening so the fields start from the saved values each time. */}
       <PrefsSheet

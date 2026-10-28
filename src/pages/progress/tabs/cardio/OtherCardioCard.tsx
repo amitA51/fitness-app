@@ -1,37 +1,82 @@
-// Cardio other than running in the last 30 days, one row per discipline.
+// Cardio other than running in the last 30 days: one row per discipline
+// (walking, cycling, rowing, swimming), and one row per sport for the rest —
+// yoga, padel and the rowing machine each keep their own name and icon.
 
+import { ActivityIcon } from '../../../../components/cardio/ActivityIcon';
 import {
+  type ActivityTotal,
   CARDIO_DISCIPLINE_LABELS,
-  type CardioDiscipline,
   type DisciplineTotal,
   UNIT_KM,
+  cardioActivityConfig,
   formatClock,
   formatKm,
 } from '../../../../utils/cardio';
 import { SectionCard } from '../../components/SectionCard';
 import { rowStyle, titleStyle } from './styles';
 
-/** Here "other" is mostly gym machines (elliptical, stairs), so it says so. */
-const LABELS: Readonly<Record<CardioDiscipline, string>> = {
-  ...CARDIO_DISCIPLINE_LABELS,
-  other: 'מכשירים ואחר',
-};
+interface Row {
+  key: string;
+  label: string;
+  activity: ActivityTotal['activity'] | null;
+  distanceKm: number;
+  durationSec: number;
+}
 
-export function OtherCardioCard({ totals }: { totals: readonly DisciplineTotal[] }) {
+interface OtherCardioCardProps {
+  /** Per-discipline totals; the "other" discipline is ignored (see `activities`). */
+  totals: readonly DisciplineTotal[];
+  /** Per-activity totals of the efforts in the "other" discipline. */
+  activities?: readonly ActivityTotal[];
+  title?: string;
+}
+
+export function OtherCardioCard({
+  totals,
+  activities = [],
+  title = 'פעילויות נוספות ב־30 הימים האחרונים',
+}: OtherCardioCardProps) {
+  const rows: Row[] = [
+    ...totals
+      .filter((t) => t.discipline !== 'other')
+      .map((t) => ({
+        key: t.discipline,
+        label: CARDIO_DISCIPLINE_LABELS[t.discipline],
+        activity: null,
+        distanceKm: t.distanceKm,
+        durationSec: t.durationSec,
+      })),
+    ...activities.map((a) => ({
+      key: a.activity,
+      label: cardioActivityConfig(a.activity).label,
+      activity: a.activity,
+      distanceKm: a.distanceKm,
+      durationSec: a.durationSec,
+    })),
+  ];
+  if (rows.length === 0) return null;
+
   return (
     <SectionCard>
-      <h3 style={{ ...titleStyle, marginBottom: 6 }}>אירובי נוסף ב־30 הימים האחרונים</h3>
+      <h3 style={{ ...titleStyle, marginBottom: 6 }}>{title}</h3>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {totals.map((t) => (
-          <li key={t.discipline} style={rowStyle}>
-            <span>{LABELS[t.discipline]}</span>
+        {rows.map((r) => (
+          <li key={r.key} style={rowStyle}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {r.activity && (
+                <span style={{ color: 'var(--fs-accent-2)', display: 'inline-flex' }}>
+                  <ActivityIcon activity={r.activity} size={18} />
+                </span>
+              )}
+              {r.label}
+            </span>
             <span>
-              {t.distanceKm > 0 && (
+              {r.distanceKm > 0 && (
                 <>
-                  <span className="kinetic-number">{formatKm(t.distanceKm)}</span> {UNIT_KM} ·{' '}
+                  <span className="kinetic-number">{formatKm(r.distanceKm)}</span> {UNIT_KM} ·{' '}
                 </>
               )}
-              <span className="kinetic-number">{formatClock(t.durationSec)}</span>
+              <span className="kinetic-number">{formatClock(r.durationSec)}</span>
             </span>
           </li>
         ))}

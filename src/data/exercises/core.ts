@@ -24,6 +24,7 @@ export const CORE_EXERCISES: CatalogExercise[] = [
       'על אמה אחת, גוף בקו ישר מהקרסול עד הראש, אגן מורם. החזיקו בלי לתת לאגן לצנוח. החליפו צד.',
     secondaryMuscles: ['Glutes', 'Shoulders'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
   {
     name: 'באג מת | Dead Bug',
@@ -75,6 +76,7 @@ export const CORE_EXERCISES: CatalogExercise[] = [
       'בשכיבה, הצמידו גב תחתון לרצפה והרימו ידיים ורגליים ישרות מעט מעליה. החזיקו בלי שהגב יתקמר.',
     secondaryMuscles: ['Quads'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
   {
     name: 'כפיפת צד עם משקולת | Dumbbell Side Bend',

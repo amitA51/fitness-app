@@ -70,6 +70,7 @@ vi.mock('../indexedDBCore', () => ({
 }));
 
 import { isSupabaseConfigured } from '../../lib/supabase';
+import { PUBLIC_SITE_ORIGIN } from '../../utils/publicSite';
 import {
   getCurrentUser,
   getSession,
@@ -83,6 +84,7 @@ import {
   signUp,
   updatePassword,
   updateUserMetadata,
+  wasSignOutRequested,
 } from '../supabaseAuth';
 
 const mockIsConfigured = vi.mocked(isSupabaseConfigured);
@@ -654,6 +656,48 @@ describe('resetPassword', () => {
       error: 'rate limited',
       errorKind: 'email_rate_limited',
     });
+  });
+
+  it('sends the app user to the public site, which a mail client can open', async () => {
+    // In the Android / iOS shell the page origin is https://localhost or
+    // capacitor://localhost: no email link can reach it.
+    const win = window as Window & { Capacitor?: unknown };
+    win.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
+    try {
+      await resetPassword('a@b.com');
+    } finally {
+      win.Capacitor = undefined;
+    }
+    expect(authMock.resetPasswordForEmail).toHaveBeenCalledWith('a@b.com', {
+      redirectTo: `${PUBLIC_SITE_ORIGIN}/reset-password`,
+    });
+    expect(PUBLIC_SITE_ORIGIN).toMatch(/^https:\/\//);
+    expect(PUBLIC_SITE_ORIGIN).not.toContain('localhost');
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+describe('signInWithGoogle while offline', () => {
+  it('answers "unreachable" instead of sending the user to the browser offline page', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      expect(await signInWithGoogle()).toEqual({
+        user: null,
+        error: 'offline',
+        errorKind: 'unreachable',
+      });
+    } finally {
+      onLine.mockRestore();
+    }
+    expect(authMock.signInWithOAuth).not.toHaveBeenCalled();
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+describe('wasSignOutRequested', () => {
+  it('tells a sign-out the user asked for apart from one the server made', async () => {
+    await signOut();
+    expect(wasSignOutRequested()).toBe(true);
   });
 });
 

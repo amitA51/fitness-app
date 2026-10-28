@@ -136,7 +136,13 @@ export const CardioSetInputs = memo(function CardioSetInputs({
           )}
         </p>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: config.distance === 'none' ? '1fr' : '1fr 1fr',
+          gap: 10,
+        }}
+      >
         <div role="group" aria-labelledby={`${uid}-time`} style={cardStyle}>
           <span id={`${uid}-time`} style={labelStyle}>
             זמן
@@ -180,26 +186,28 @@ export const CardioSetInputs = memo(function CardioSetInputs({
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <label htmlFor={`${uid}-dist`} style={labelStyle}>
-            מרחק{config.distanceMatters ? '' : ' (לא חובה)'}
-          </label>
-          <input
-            id={`${uid}-dist`}
-            style={bigInput}
-            dir="ltr"
-            inputMode="decimal"
-            placeholder={metres ? '500' : '0.0'}
-            autoComplete="off"
-            value={dist}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d.,]/g, '');
-              setDist(v);
-              writeDistance(v);
-            }}
-          />
-          <span style={unitStyle}>{metres ? UNIT_M : UNIT_KM}</span>
-        </div>
+        {config.distance !== 'none' && (
+          <div style={cardStyle}>
+            <label htmlFor={`${uid}-dist`} style={labelStyle}>
+              מרחק{config.distance === 'main' ? '' : ' (לא חובה)'}
+            </label>
+            <input
+              id={`${uid}-dist`}
+              style={bigInput}
+              dir="ltr"
+              inputMode="decimal"
+              placeholder={metres ? '500' : '0.0'}
+              autoComplete="off"
+              value={dist}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^\d.,]/g, '');
+                setDist(v);
+                writeDistance(v);
+              }}
+            />
+            <span style={unitStyle}>{metres ? UNIT_M : UNIT_KM}</span>
+          </div>
+        )}
       </div>
 
       {config.incline && (

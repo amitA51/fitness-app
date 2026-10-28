@@ -147,6 +147,43 @@ export const exerciseReducer = (draft: WorkoutState, action: WorkoutAction): voi
       break;
     }
 
+    case 'LOG_INTERVAL_RESULT': {
+      // A finished interval block is a HIIT effort the data model already
+      // understands: a cardio exercise (activity 'hiit') with one completed
+      // timed set. The summary reads its time, calories use the HIIT MET and
+      // history shows it as an effort — no new session fields. The rounds and
+      // the mode ride in the set note. The runner stays where it was.
+      const { name, durationSec, note, completedAt } = action.payload;
+      const seconds = Math.max(0, Math.round(durationSec));
+      if (seconds <= 0) return;
+      const stamp = completedAt ?? new Date().toISOString();
+      const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      draft.exercises.push({
+        id: `ex-interval-${uid}`,
+        name,
+        exerciseName: name,
+        muscleGroup: 'Cardio',
+        trackingType: 'cardio',
+        cardioActivity: 'hiit',
+        targetRestTime: 0,
+        sets: [
+          {
+            id: `set-${uid}`,
+            setNumber: 1,
+            reps: 0,
+            weight: 0,
+            rpe: null,
+            isWarmup: false,
+            isCompleted: true,
+            completedAt: stamp,
+            notes: note,
+            duration: seconds,
+          },
+        ],
+      });
+      break;
+    }
+
     case 'SWAP_EXERCISE': {
       // Replace the live exercise's MOVEMENT only. The prescription (sets, reps,
       // RPE target, rest, technique, notes, programExtras) is preserved — just

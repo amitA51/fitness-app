@@ -60,11 +60,46 @@ describe('activityForStrava', () => {
     expect(activityForStrava({ sportType: 'Ride', trainer: true })).toBe('indoor_cycle');
   });
 
-  it('skips strength, yoga and the generic watch workout', () => {
+  it('skips strength and the generic watch workout', () => {
     expect(activityForStrava({ sportType: 'WeightTraining', trainer: false })).toBeNull();
-    expect(activityForStrava({ sportType: 'Yoga', trainer: false })).toBeNull();
     expect(activityForStrava({ sportType: 'Workout', trainer: false })).toBeNull();
     expect(activityForStrava({ sportType: '', trainer: false })).toBeNull();
+  });
+
+  it('maps studio classes, court and field games, climbing, water and snow sports', () => {
+    const cases: [string, string][] = [
+      ['Yoga', 'yoga'],
+      ['Pilates', 'pilates'],
+      ['Crossfit', 'crossfit'],
+      ['Dance', 'dance'],
+      ['Tennis', 'tennis'],
+      ['Padel', 'padel'],
+      ['Badminton', 'padel'],
+      ['Pickleball', 'padel'],
+      ['Soccer', 'soccer'],
+      ['Basketball', 'basketball'],
+      ['RockClimbing', 'climbing'],
+      ['StandUpPaddling', 'sup'],
+      ['Surfing', 'surf'],
+      ['Kayaking', 'kayak'],
+      ['AlpineSki', 'ski'],
+      ['Snowboard', 'ski'],
+    ];
+    for (const [sportType, activity] of cases) {
+      expect(activityForStrava({ sportType, trainer: false })).toBe(activity);
+    }
+  });
+
+  it('imports a padel game by its time, without the GPS distance', () => {
+    const s = stravaSessionFrom(
+      summary({ sportType: 'Padel', distanceM: 3400, movingSec: 5400, elapsedSec: 5600 }),
+      null,
+      75,
+      NOW
+    );
+    expect(s?.exercises[0]?.cardioActivity).toBe('padel');
+    expect(s?.exercises[0]?.sets[0]?.distanceKm).toBeUndefined();
+    expect(s?.duration).toBe(5400);
   });
 });
 

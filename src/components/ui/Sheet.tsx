@@ -10,6 +10,7 @@
 import { X } from 'lucide-react';
 import type React from 'react';
 import { useId } from 'react';
+import { useDismissible } from '../../platform/useDismissible';
 import { ModalOverlay } from './ModalOverlay';
 
 export interface SheetProps {
@@ -47,6 +48,8 @@ export const Sheet: React.FC<SheetProps> = ({
   initialFocusSelector,
 }) => {
   const titleId = useId();
+  // Android back closes this sheet before anything beneath it.
+  const dismissKey = useDismissible(isOpen, onClose);
 
   return (
     <ModalOverlay
@@ -58,6 +61,7 @@ export const Sheet: React.FC<SheetProps> = ({
       initialFocusSelector={initialFocusSelector}
     >
       <div
+        data-dismiss-key={dismissKey}
         className="flex flex-col w-full"
         style={{
           background: 'var(--fs-surface)',

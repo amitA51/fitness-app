@@ -66,7 +66,9 @@ export function cardioDistance(
   distanceKm: number | null | undefined
 ): ValueWithUnit | null {
   if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm <= 0) return null;
-  return cardioActivityConfig(activity).distanceUnit === 'm'
+  const config = cardioActivityConfig(activity);
+  if (config.distance === 'none') return null;
+  return config.distanceUnit === 'm'
     ? { value: formatMeters(distanceKm * 1000), unit: UNIT_M }
     : { value: formatKm(distanceKm), unit: UNIT_KM };
 }

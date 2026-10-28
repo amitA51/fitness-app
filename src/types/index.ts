@@ -42,6 +42,21 @@ export type CardioActivity =
   | 'swim'
   | 'jump_rope'
   | 'hiit'
+  | 'yoga'
+  | 'pilates'
+  | 'stretching'
+  | 'dance'
+  | 'crossfit'
+  | 'combat'
+  | 'padel'
+  | 'tennis'
+  | 'soccer'
+  | 'basketball'
+  | 'climbing'
+  | 'sup'
+  | 'kayak'
+  | 'surf'
+  | 'ski'
   | 'other';
 
 /** Optional intent of a run, as runners name it. */

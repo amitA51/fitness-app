@@ -58,6 +58,7 @@ export const UPPER_BODY_EXERCISES: CatalogExercise[] = [
       'הרימו משקולת כבדה בכל יד, כתפיים אחורה וגו זקוף, וצעדו במסלול קבוע בצעדים קטנים ובלי להתנדנד.',
     secondaryMuscles: ['Traps', 'Core', 'Calves'],
     equipment: 'dumbbell',
+    isTimed: true,
   },
 
   // -------------------------------------------------------------------- chest
@@ -213,6 +214,7 @@ export const UPPER_BODY_EXERCISES: CatalogExercise[] = [
     tutorialText: 'היתלו בזרועות ישרות, כתפיים פעילות מעט למטה, ונשמו רגוע. מדדו זמן ולא חזרות.',
     secondaryMuscles: ['Lats', 'Shoulders'],
     equipment: 'bodyweight',
+    isTimed: true,
   },
 
   // ---------------------------------------------------------------- shoulders
@@ -330,7 +332,7 @@ export const UPPER_BODY_EXERCISES: CatalogExercise[] = [
     notes: 'כמו כפיפת מוט אך בזווית פרק נוחה - בחירה טובה כשכפות הידיים כואבות.',
     tutorialText: 'אחזו במוט בשיפועים הפנימיים, מרפקים צמודים, וכפפו בלי לנדנד את הגו.',
     secondaryMuscles: ['Forearms'],
-    equipment: 'barbell',
+    equipment: 'ez_bar',
   },
   {
     name: 'כפיפת עכביש | Spider Curl',

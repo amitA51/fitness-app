@@ -24,11 +24,14 @@ function getCode(urlCode: string) {
 }
 
 export default function JoinPage() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const { status } = useAuth();
   const code = getCode(params.get('code')?.trim().toUpperCase() || '');
 
+  // Remember the invite for the sign-in round trip. Not for a guest: inside the
+  // app shell a stored continuation redirects every screen back to /join, so a
+  // guest who chooses "לא עכשיו" would be stuck here. A guest's invite is
+  // remembered when they tap sign up.
   useEffect(() => {
     if (status === 'unauthenticated' && code) {
       rememberInviteContinuation(code);
@@ -43,54 +46,82 @@ export default function JoinPage() {
     );
   }
 
-  if (status === 'unauthenticated') {
-    return (
-      <div
-        className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
-        dir="rtl"
-      >
-        <h1
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 22,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          הוזמנת להתחבר למאמן
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 15,
-            color: 'var(--fs-muted)',
-            textAlign: 'center',
-          }}
-        >
-          כדי לקבל את ההזמנה, יש להירשם או להתחבר קודם.
-        </p>
-        <Button
-          variant="primary"
-          onClick={() => {
-            const redirect = rememberInviteContinuation(code);
-            navigate(`/login?next=${encodeURIComponent(redirect ?? '/join')}`);
-          }}
-        >
-          הרשמה / התחברות
-        </Button>
-      </div>
-    );
+  // A guest has no cloud account, so the accept call can only fail. They get
+  // the same "sign up first" screen as a visitor, instead of a server error.
+  if (status === 'unauthenticated' || status === 'guest') {
+    return <SignInToJoin code={code} fromGuest={status === 'guest'} />;
   }
 
-  return <AuthenticatedJoinPage code={code} status={status} />;
+  return <AuthenticatedJoinPage code={code} />;
 }
 
-function AuthenticatedJoinPage({
-  code,
-  status,
-}: {
-  code: string;
-  status: 'authenticated' | 'guest';
-}) {
+function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean }) {
+  const navigate = useNavigate();
+  const { clearGuest } = useAuth();
+
+  return (
+    <div
+      className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
+      dir="rtl"
+    >
+      <h1
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: 22,
+          color: 'var(--fs-ink)',
+          textAlign: 'center',
+        }}
+      >
+        הוזמנת להתחבר למאמן
+      </h1>
+      <p
+        style={{
+          fontFamily: 'var(--font-body)',
+          fontSize: 15,
+          color: 'var(--fs-muted)',
+          textAlign: 'center',
+          maxWidth: 360,
+          lineHeight: 1.6,
+          margin: 0,
+        }}
+      >
+        כדי לקבל את ההזמנה, יש להירשם או להתחבר קודם.
+      </p>
+      <p
+        style={{
+          fontFamily: 'var(--font-body)',
+          fontSize: 13,
+          color: 'var(--fs-muted)',
+          textAlign: 'center',
+          maxWidth: 360,
+          lineHeight: 1.6,
+          margin: 0,
+        }}
+      >
+        אחרי ההצטרפות המאמן יראה את האימונים, המשקל והתזונה שתתעדו, ויוכל לשלוח לכם תוכניות. אפשר
+        להתנתק מהמאמן בכל רגע.
+      </p>
+      <Button
+        variant="primary"
+        onClick={() => {
+          const redirect = rememberInviteContinuation(code);
+          navigate(`/login?next=${encodeURIComponent(redirect ?? '/join')}`);
+          // Leaving guest mode is what brings up the sign-in screen.
+          if (fromGuest) clearGuest();
+        }}
+      >
+        הרשמה / התחברות
+      </Button>
+      {fromGuest && (
+        <Button variant="ghost" onClick={() => navigate('/', { replace: true })}>
+          לא עכשיו
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function AuthenticatedJoinPage({ code }: { code: string }) {
   const navigate = useNavigate();
   const { isCoach, loading: coachLoading } = useCoach();
   const [busy, setBusy] = useState(false);
@@ -158,16 +189,16 @@ function AuthenticatedJoinPage({
     }
   }, [code, handleResult]);
 
-  // Authenticated (or guest with user): auto-accept. Coaches never auto-accept —
-  // a coach has no coach of their own (the edge function rejects them too; this
-  // is the friendly client-side gate for invite deep links).
+  // Signed in: auto-accept. Coaches never auto-accept — a coach has no coach of
+  // their own (the edge function rejects them too; this is the friendly
+  // client-side gate for invite deep links).
   useEffect(() => {
     if (coachLoading || isCoach) return;
-    if ((status === 'authenticated' || status === 'guest') && code && !didRun.current) {
+    if (code && !didRun.current) {
       didRun.current = true;
       void runAccept();
     }
-  }, [status, code, coachLoading, isCoach, runAccept]);
+  }, [code, coachLoading, isCoach, runAccept]);
 
   // Loading state
   if (coachLoading || busy) {

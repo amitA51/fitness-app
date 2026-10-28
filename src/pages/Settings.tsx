@@ -36,23 +36,29 @@ import { WorkoutPrefsSection } from './settings/sections/WorkoutPrefsSection';
 // ============================================================================
 // MAIN SETTINGS PAGE (thin orchestrator)
 // ============================================================================
-// FIVE top-level groups, down from 16 flat sections and an 8-chip sticky jump
-// nav:
+// FIVE top-level groups, ordered by how often people change them (T-142):
 //
-//   1 חשבון            — who you are signed in as, and (coaches only) the
-//                         coach business profile: becoming a coach is
-//                         account-level, it flips the whole app shell.
-//   2 הפרופיל שלי       — the seven metrics that feed TDEE/BMI, top level
-//                         because they are why the screen exists.
-//                         מתקדם: the public-facing profile editor.
-//   3 תצוגה ונגישות     — the four display/accessibility toggles.
+//   1 חשבון            — who you are signed in as (a guest gets the one
+//                         "התחברו כדי לגבות ולסנכרן" entry here), and (coaches
+//                         only) the coach business profile.
+//   2 הפרופיל שלי       — the seven metrics that feed TDEE/BMI.
+//                         Signed-in only: the public-facing profile editor.
+//   3 אימון והתראות     — rest/timer/haptics defaults + notifications.
+//   4 תצוגה ונגישות     — the four display/accessibility toggles.
 //                         מתקדם: replay the first-use guidance.
-//   4 אימון והתראות     — rest/timer/haptics defaults + the three notification
-//                         toggles: both answer "how does the app behave around
-//                         a workout".
-//   5 נתונים ופרטיות    — sync, weekly report, legal.
-//                         מתקדם: backup/restore, one-way sync, blocked users.
-//                         Danger zone last, after a quarantine rule.
+//   5 נתונים ופרטיות    — top level only what needs a person: held changes
+//                         (renders only when there are some) and the weekly
+//                         report. Everything else — cloud sync details, backup,
+//                         blocked users, legal, and the danger zone — sits behind
+//                         ONE collapsed disclosure whose label names what is in
+//                         it, so account deletion (a Play / App Store
+//                         requirement) stays findable without shouting.
+//
+// Guest vs signed-in: a control that needs an account is not RENDERED for a
+// guest. Cloud sync, one-way sync, blocked users, the public profile, account
+// deletion and coach push all used to show a guest a disabled button or a
+// "available after sign-in" card; the account card's sign-in entry is the one
+// honest place to say it.
 //
 // Progressive disclosure uses ONE idiom app-wide: `AdvancedSection` (44px
 // trigger, children unmounted while collapsed) — the same expander Progress
@@ -113,6 +119,11 @@ export default function Settings() {
   // session is NOT a usable cloud connection, so showing "מחובר לענן" there is
   // misleading. authEmail is the real auth signal already loaded in state.
   const cloudConnected = cloudSync.cloudConnected && Boolean(state.authEmail);
+
+  // Signed in to a real account. Every cloud-only control below is gated on
+  // this rather than shown disabled: a guest has no account to sync, back up to
+  // the cloud, block people from, publish a profile for, or delete.
+  const signedIn = Boolean(state.authEmail);
 
   // Status card and the one-way pair now live in two components (the latter
   // behind מתקדם), so the "is anything syncing" guard has to be computed here
@@ -351,8 +362,9 @@ export default function Settings() {
             </Link>
           )}
 
-          {/* Coach business profile. Renders null for trainees and while the
-              role lookup settles, so it costs the majority nothing. Grouped
+          {/* Coach business profile for a coach; for a signed-in trainee, the
+              coach-account request card (which hides itself for guests, offline
+              and while the coach_requests migration is not applied). Grouped
               under חשבון because becoming a coach is an account-level change —
               it flips the whole app shell, it is not a workout preference. */}
           <CoachSection />
@@ -371,23 +383,16 @@ export default function Settings() {
               visibility) is a different audience from the metrics above: those
               feed calorie and BMI maths, these are what other users see. It is
               also the only surface in the app that can SET them — /u/:userId is
-              read-only — so it stays reachable here rather than being cut. */}
-          <AdvancedSection id="settings-public-profile" label="פרופיל ציבורי">
-            <ProfileEditSection />
-          </AdvancedSection>
+              read-only. It lives on the server, so a guest has nothing to edit:
+              the expander used to open onto a card saying exactly that. */}
+          {signedIn && (
+            <AdvancedSection id="settings-public-profile" label="פרופיל ציבורי">
+              <ProfileEditSection />
+            </AdvancedSection>
+          )}
         </SettingsGroup>
 
-        {/* ── 3 · תצוגה ונגישות ─────────────────────────────────────────── */}
-        <SettingsGroup title="תצוגה ונגישות">
-          <ThemeSection showLabel={false} />
-
-          {/* Replaying the first-use walkthrough is a once-or-never action. */}
-          <AdvancedSection id="settings-display-advanced">
-            <GuidanceSection />
-          </AdvancedSection>
-        </SettingsGroup>
-
-        {/* ── 4 · אימון והתראות ─────────────────────────────────────────── */}
+        {/* ── 3 · אימון והתראות ─────────────────────────────────────────── */}
         <SettingsGroup title="אימון והתראות">
           <WorkoutPrefsSection
             workoutPrefs={state.workoutPrefs}
@@ -401,6 +406,7 @@ export default function Settings() {
             notificationsSaved={state.notificationsSaved}
             pushEnabled={state.pushEnabled}
             togglePush={state.togglePush}
+            signedIn={signedIn}
           />
 
           {/* Garmin → Strava → here. Needs a signed-in account: the link lives
@@ -408,26 +414,24 @@ export default function Settings() {
           {isSupabaseConfigured() && cloudConnected && <StravaSection />}
         </SettingsGroup>
 
+        {/* ── 4 · תצוגה ונגישות ─────────────────────────────────────────── */}
+        <SettingsGroup title="תצוגה ונגישות">
+          <ThemeSection showLabel={false} />
+
+          {/* Replaying the first-use walkthrough is a once-or-never action. */}
+          <AdvancedSection id="settings-display-advanced">
+            <GuidanceSection />
+          </AdvancedSection>
+        </SettingsGroup>
+
         {/* ── 5 · נתונים ופרטיות ────────────────────────────────────────── */}
         <SettingsGroup title="נתונים ופרטיות">
-          {isSupabaseConfigured() && (
-            <CloudSyncSection
-              cloudConnected={cloudConnected}
-              busy={syncBusy}
-              isSyncingAll={cloudSync.isSyncingAll}
-              syncMessage={cloudSync.syncMessage}
-              pendingSyncCount={cloudSync.pendingSyncCount}
-              lastSyncTime={cloudSync.lastSyncTime}
-              onSyncAll={cloudSync.handleSyncAll}
-            />
-          )}
-
           {/* Renders only when the offline queue is holding changes it could not
-              push, which is what the "retry from Settings" toast points at. */}
+              push, which is what the "retry from Settings" toast points at. An
+              alert that needs a decision is never put behind a disclosure. */}
           <UnsyncedChangesSection />
 
-          {/* The one row here an ordinary user taps. It used to sit third in a
-              four-row card between a CSV export and a JSON restore. */}
+          {/* The one row here an ordinary user taps. */}
           <WeeklyReportSection
             weeklyReport={state.weeklyReport}
             setWeeklyReport={state.setWeeklyReport}
@@ -435,60 +439,78 @@ export default function Settings() {
             setCopiedReport={state.setCopiedReport}
           />
 
-          {/* Top level, deliberately: הצהרת נגישות is an IS 5568 obligation and
-              must not be buried, and GDPR requires withdrawing analytics
-              consent to be as easy as granting it. */}
-          <SectionLabel>משפטי ופרטיות</SectionLabel>
-          <LegalLinksSection />
-
-          <AdvancedSection id="settings-data-advanced">
-            <BackupSection />
-
-            {isSupabaseConfigured() && (
-              <CloudSyncDirectional
-                cloudConnected={cloudConnected}
-                busy={syncBusy}
-                isSyncingUp={cloudSync.isSyncingUp}
-                isSyncingDown={cloudSync.isSyncingDown}
-                onSyncToCloud={cloudSync.handleSyncToCloud}
-                onPullFromCloud={cloudSync.handlePullFromCloud}
-              />
+          {/* Everything else is once-in-a-while. The label NAMES what is inside
+              — "מתקדם" would hide account deletion, which the stores require to
+              be findable, and the accessibility statement (IS 5568). */}
+          <AdvancedSection id="settings-data-advanced" label="גיבוי, פרטיות ומחיקה">
+            {isSupabaseConfigured() && signedIn && (
+              <>
+                <CloudSyncSection
+                  cloudConnected={cloudConnected}
+                  busy={syncBusy}
+                  isSyncingAll={cloudSync.isSyncingAll}
+                  syncMessage={cloudSync.syncMessage}
+                  pendingSyncCount={cloudSync.pendingSyncCount}
+                  lastSyncTime={cloudSync.lastSyncTime}
+                  onSyncAll={cloudSync.handleSyncAll}
+                />
+                <CloudSyncDirectional
+                  cloudConnected={cloudConnected}
+                  busy={syncBusy}
+                  isSyncingUp={cloudSync.isSyncingUp}
+                  isSyncingDown={cloudSync.isSyncingDown}
+                  onSyncToCloud={cloudSync.handleSyncToCloud}
+                  onPullFromCloud={cloudSync.handlePullFromCloud}
+                />
+              </>
             )}
 
-            <BlockedUsersSection />
-          </AdvancedSection>
+            <div>
+              <SectionLabel>גיבוי לקובץ</SectionLabel>
+              <BackupSection />
+            </div>
 
-          {/* Quarantine separator — detaches the destructive zone from the
-              normal sync/report cards so it doesn't read as just another card.
-              Kept ABOVE DangerZoneSection so the deleteError negative-margin
-              hug below stays intact. */}
-          <div
-            aria-hidden="true"
-            style={{
-              height: 1,
-              background: 'var(--fs-surface-2)',
-              margin: '24px 0',
-            }}
-          />
+            {/* Blocking is a community action between accounts; a guest's list
+                is empty by construction. */}
+            {signedIn && <BlockedUsersSection />}
 
-          <DangerZoneSection onDeleteAll={handleDeleteAllData} />
+            <div>
+              <SectionLabel>משפטי ופרטיות</SectionLabel>
+              <LegalLinksSection />
+            </div>
 
-          {deleteError && (
-            <p
-              role="alert"
+            {/* Quarantine separator — detaches the destructive zone from the
+                cards above so it doesn't read as just another card. Kept ABOVE
+                DangerZoneSection so the deleteError negative-margin hug below
+                stays intact. */}
+            <div
+              aria-hidden="true"
               style={{
-                fontFamily: 'var(--font-hebrew)',
-                fontSize: '14px',
-                color: 'var(--color-error)',
-                marginTop: '-12px',
-                marginBottom: '20px',
-                paddingInline: '4px',
-                lineHeight: 1.5,
+                height: 1,
+                background: 'var(--fs-surface-2)',
+                margin: '8px 0',
               }}
-            >
-              {deleteError}
-            </p>
-          )}
+            />
+
+            <DangerZoneSection onDeleteAll={handleDeleteAllData} />
+
+            {deleteError && (
+              <p
+                role="alert"
+                style={{
+                  fontFamily: 'var(--font-hebrew)',
+                  fontSize: '14px',
+                  color: 'var(--color-error)',
+                  marginTop: '-12px',
+                  marginBottom: '20px',
+                  paddingInline: '4px',
+                  lineHeight: 1.5,
+                }}
+              >
+                {deleteError}
+              </p>
+            )}
+          </AdvancedSection>
         </SettingsGroup>
 
         <DataAboutSection />

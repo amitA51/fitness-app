@@ -122,7 +122,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                 }}
               >
                 <Link2 size={20} strokeWidth={2.5} />
-                סופרסט
+                {selectedCount >= 3 ? 'מעגל' : 'סופרסט'}
               </h1>
               <p
                 className="mt-1"
@@ -134,14 +134,19 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                   opacity: 0.5,
                 }}
               >
-                בחר תרגילים לקיבוץ
+                בחרו תרגילים לקיבוץ
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-11 h-11 flex items-center justify-center cursor-pointer"
-              style={{ background: 'var(--fs-surface)', opacity: 0.1 }}
+              className="w-11 h-11 flex items-center justify-center cursor-pointer focus-ring"
+              style={{
+                // Only the backdrop is faint; the X itself keeps full contrast.
+                // It used to be `opacity: 0.1` on the whole button, X included.
+                background: 'color-mix(in srgb, var(--color-ink-on-dark) 14%, transparent)',
+                borderRadius: 12,
+              }}
               aria-label="סגור"
             >
               <CloseIcon className="w-5 h-5" style={{ color: 'var(--color-ink-on-dark)' }} />
@@ -270,7 +275,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
             }}
           >
             <Link2 size={18} strokeWidth={2.5} />
-            צור סופרסט ({selectedCount})
+            {selectedCount >= 3 ? 'צרו מעגל' : 'צרו סופרסט'} ({selectedCount})
           </button>
           <button
             type="button"

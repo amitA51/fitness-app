@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Dumbbell, UserCog, Users } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CoachRequestCard } from '../../../components/coach/CoachRequestCard';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { showToast } from '../../../components/ui/GlobalToast';
@@ -19,9 +20,9 @@ const DEBOUNCE_MS = 600;
 /**
  * Coach section — Fresh Steel / Obsidian design language.
  *
- * Coach-only: autosaving businessName + bio fields, navigation to /coach, and
- * the voluntary exit back to a trainee account. Coach status is granted
- * server-side, so a trainee has nothing to see here.
+ * Coach: autosaving businessName + bio fields, navigation to /coach, and the
+ * voluntary exit back to a trainee account. Trainee: the coach-request card
+ * (ask the app owner for a coach account; nothing self-promotes).
  */
 export function CoachSection() {
   const { isCoach, coachProfile, loading, disable } = useCoach();
@@ -103,9 +104,9 @@ export function CoachSection() {
   // Avoid flicker while context initialises
   if (loading) return null;
 
-  // Coach status is server-assigned — a trainee has no coach settings to show
-  // and no way to grant themselves any.
-  if (!isCoach) return null;
+  // Coach status is server-assigned. A trainee cannot grant it to themselves;
+  // they can only ask the app owner, who approves on the operator screen.
+  if (!isCoach) return <CoachRequestCard sectionLabel="חשבון מאמן" />;
 
   // ── Coach view ──────────────────────────────────────────────────────────────
 

@@ -722,3 +722,47 @@ export function strengthSnapshot(
 
   return entries.sort((a, b) => b.sessionCount - a.sessionCount || b.e1RM - a.e1RM).slice(0, limit);
 }
+
+// ============================================================================
+// progressAnswer - the one sentence Progress opens on.
+// ============================================================================
+// Reads the strength snapshot above (same 4-week vs previous-4-week e1RM
+// comparison) and answers "am I progressing?". A lift that has not moved up is
+// named first, because it is the one the trainee can act on; otherwise the
+// biggest gain is the evidence. Null when no lift has an earlier window to
+// compare with - the overview then falls back to the attendance verdict rather
+// than claiming progress it cannot see.
+
+export type ProgressAnswer =
+  | {
+      kind: 'progressing';
+      exerciseName: string;
+      /** e1RM gain of the named lift, kg (> 0). */
+      deltaKg: number;
+    }
+  | {
+      kind: 'stalled';
+      exerciseName: string;
+      /** e1RM change of the named lift, kg (<= 0). */
+      deltaKg: number;
+      /** Other compared lifts that DID go up. */
+      othersUp: number;
+    };
+
+export function progressAnswer(entries: StrengthSnapshotEntry[]): ProgressAnswer | null {
+  const compared = entries.filter((e) => e.delta !== null);
+  if (compared.length === 0) return null;
+  // Entries arrive most-trained first, so the first stuck lift is the one that
+  // matters most to this trainee.
+  const stuck = compared.find((e) => (e.delta ?? 0) <= 0);
+  if (stuck) {
+    return {
+      kind: 'stalled',
+      exerciseName: stuck.exerciseName,
+      deltaKg: stuck.delta ?? 0,
+      othersUp: compared.filter((e) => (e.delta ?? 0) > 0).length,
+    };
+  }
+  const best = compared.reduce((a, b) => ((b.delta ?? 0) > (a.delta ?? 0) ? b : a));
+  return { kind: 'progressing', exerciseName: best.exerciseName, deltaKg: best.delta ?? 0 };
+}

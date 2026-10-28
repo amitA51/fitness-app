@@ -90,10 +90,11 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
           />
         </SettingsRow>
 
-        {/* Haptics */}
+        {/* Haptics — Hebrew only; the label used to carry an untranslated
+            "(Haptic Feedback)" run inside the RTL line. */}
         <SettingsRow
           icon={<Zap size={15} style={{ color: 'var(--fs-accent)' }} />}
-          label="רטט (Haptic Feedback)"
+          label="רטט"
           divider={false}
         >
           <SettingsToggle

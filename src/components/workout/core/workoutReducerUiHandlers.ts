@@ -1,4 +1,5 @@
 import { DEFAULT_WORKOUT_SETTINGS } from '../hooks/useWorkoutSettings';
+import { isTimedHoldExercise } from './exerciseModes';
 import { createEmptySet, getActiveSetIndex } from './workoutReducerHelpers';
 import type { WorkoutAction, WorkoutState } from './workoutTypes';
 
@@ -58,7 +59,7 @@ export const uiReducer = (draft: WorkoutState, action: WorkoutAction): void => {
             // junk 0×0 set). Just close the numpad.
             if (!(sets.length > 0 && activeIdx >= sets.length)) {
               if (!sets[activeIdx]) {
-                sets[activeIdx] = createEmptySet(activeIdx + 1, exercise.isTimed);
+                sets[activeIdx] = createEmptySet(activeIdx + 1, isTimedHoldExercise(exercise));
               }
               exercise.sets = sets;
               sets[activeIdx]![draft.numpad.target] = val;

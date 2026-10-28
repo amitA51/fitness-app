@@ -57,6 +57,10 @@ const fromLibraryExercise = (pe: PersonalExercise, sets: Exercise['sets']): Exer
   mechanic: pe.mechanic,
   force: pe.force,
   level: pe.level,
+  // Carries, sled work and rope intervals are logged in seconds. Their force /
+  // tempo do not say "hold", so the catalog's `isTimed` flag is the only signal
+  // the live set surface has; dropping it here logged them as reps.
+  isTimed: pe.isTimed,
   // Steady cardio carries 0 rest on purpose (no countdown after a treadmill
   // block); `|| 90` would turn that 0 into a 90-second timer.
   targetRestTime: isCardioExercise(pe) ? (pe.defaultRestTime ?? 0) : pe.defaultRestTime || 90,

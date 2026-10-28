@@ -317,6 +317,8 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
         'button:has-text("הבא")',
         'button:has-text("המשך")',
         'button:has-text("סיום")',
+        // Batch 47: onboarding ends on "האימון הראשון שלכם"; the journey goes home.
+        'button:has-text("אחר כך")',
       ]) {
         const b = page.locator(sel).first();
         if (!(await b.isVisible().catch(() => false))) continue;
@@ -2105,6 +2107,8 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
         'button:has-text("הבא")',
         'button:has-text("המשך")',
         'button:has-text("סיום")',
+        // Batch 47: onboarding ends on "האימון הראשון שלכם"; the journey goes home.
+        'button:has-text("אחר כך")',
       ]) {
         const b = page.locator(sel).first();
         if (!(await b.isVisible().catch(() => false))) continue;
