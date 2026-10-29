@@ -480,7 +480,7 @@ const signInWithProvider = async (provider: 'google' | 'apple'): Promise<AuthUse
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: getInviteConfirmationRedirectUrl() ?? window.location.origin,
+        redirectTo: getInviteConfirmationRedirectUrl() ?? window.location.origin, // origin-ok: web only, native returned above
       },
     });
 

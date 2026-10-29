@@ -24,7 +24,7 @@ const PATH_LABEL_MAP: Array<[RegExp, string]> = [
   [/^\/cardio\/live/, 'אירובי פעיל'],
   [/^\/cardio\/log/, 'רישום אירובי'],
   [/^\/cardio\/coach/, 'מאמן הריצה'],
-  [/^\/cardio/, 'ריצה ואירובי'],
+  [/^\/cardio/, 'אירובי וספורט'],
   [/^\/nutrition/, 'תזונה'],
   [/^\/progress/, 'התקדמות'],
   [/^\/program/, 'תוכנית האימון'],

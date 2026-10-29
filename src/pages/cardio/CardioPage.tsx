@@ -79,7 +79,7 @@ export default function CardioPage() {
 
   return (
     <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
-      <PageHeader title="ריצה ואירובי" eyebrow={eyebrow} onBack={goBack} />
+      <PageHeader title="אירובי וספורט" eyebrow={eyebrow} onBack={goBack} />
 
       <div className="page-shell" style={{ paddingTop: 16, paddingBottom: 0 }}>
         <div className="page-stack">

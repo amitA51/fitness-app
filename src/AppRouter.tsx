@@ -513,7 +513,7 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
       <Route
         path="/cardio"
         element={
-          <PageErrorBoundary pageLabel="ריצה ואירובי">
+          <PageErrorBoundary pageLabel="אירובי וספורט">
             <CardioPage />
           </PageErrorBoundary>
         }

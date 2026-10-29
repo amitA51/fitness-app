@@ -150,7 +150,8 @@ Migrations ו-Edge Functions נפרסו מול הפרויקט החי `qxhgmqxiom
 - [ ] רצפות coverage עדיין `20%/37%` ב-`vitest.config.ts`.
 - [ ] `reminders-dispatch` דורש `CRON_SECRET`, VAPID ו-cron ידני ב-`pg_cron`.
 - [ ] ייצוא DSAR מלא (הייצוא הנוכחי קורא IndexedDB/localStorage בלבד).
-- [ ] מעבר guest→cloud הוא כפתור ידני ב-Settings ולא בחירה אחרי הרשמה.
+- [x] מעבר guest→cloud הוא כפתור ידני ב-Settings ולא בחירה אחרי הרשמה.
+      נסגר 2026-10-29 (סבב 47, T-147): הנתונים עוברים אוטומטית בהרשמה, והמשתמש רואה על כך הודעה.
 - [ ] `record_consent` מקבל `is_minor` / `guardian_ack` **מהלקוח** במקום
       לגזור אותם מטבלת הגיל בשרת.
 - [ ] אחראי/ת נגישות מזוהה בשם בהצהרה (יש הערת `OWNER ACTION` בקוד),

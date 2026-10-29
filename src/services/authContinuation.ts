@@ -46,8 +46,8 @@ export const getPendingInviteCode = (): string | null => {
 const validateInviteRedirect = (value: string | null): string | null => {
   if (!value || typeof window === 'undefined') return null;
   try {
-    const url = new URL(value, window.location.origin);
-    if (url.origin !== window.location.origin || url.pathname !== '/join') return null;
+    const url = new URL(value, window.location.origin); // origin-ok: parses an in-app path
+    if (url.origin !== window.location.origin || url.pathname !== '/join') return null; // origin-ok: same-origin check
     const code = normalizeInviteCode(url.searchParams.get('code'));
     return code ? invitePath(code) : null;
   } catch {

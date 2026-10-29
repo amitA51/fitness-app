@@ -85,7 +85,7 @@ export const CardioSection = memo(function CardioSection({
             style={{ width: 'auto', paddingInline: 24, minHeight: 48 }}
             onClick={() => navigate('/cardio')}
           >
-            ריצה ואירובי
+            אירובי וספורט
           </button>
         </div>
       </SectionCard>

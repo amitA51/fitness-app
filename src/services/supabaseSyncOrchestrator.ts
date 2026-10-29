@@ -415,6 +415,15 @@ export const testConnection = async (): Promise<boolean> => {
   if (!isSupabaseConfigured() || !supabase) return false;
 
   try {
+    // A guest has no cloud to be connected to. Asking anyway sent an anonymous
+    // select that RLS always refuses (42501, is_coach_of is not granted to
+    // anon): a failed request and an error log on every Settings visit.
+    // getSession() reads local storage, so this costs no round-trip.
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return false;
+
     const { error } = await supabase.from('workout_templates').select('id').limit(1);
     if (error) {
       logger.sync.error('Connection test failed', error);

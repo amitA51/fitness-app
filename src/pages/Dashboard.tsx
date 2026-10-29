@@ -726,14 +726,14 @@ const FirstRunHero = memo(function FirstRunHero({
           התחילו בלי תבנית
         </button>
 
-        {/* Runners land here too — the cardio screen, one tap away. */}
+        {/* Runners and every other sport land here: the cardio screen, one tap away. */}
         <button
           type="button"
           onClick={onCardio}
           className="cta-ghost focus-ring"
           style={{ width: '100%' }}
         >
-          רוצים לרוץ? ריצה ואירובי
+          ריצה, יוגה, פאדל ועוד
           <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
         </button>
 
