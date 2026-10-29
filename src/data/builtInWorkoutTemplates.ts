@@ -24,7 +24,8 @@ export interface BuiltInWorkoutTemplate {
   icon: string;
 }
 
-export const getBuiltInWorkoutTemplates = (): BuiltInWorkoutTemplate[] => [
+/** The five gym templates the app shipped with (plus the core day). */
+const originalTemplates = (): BuiltInWorkoutTemplate[] => [
   {
     id: 'builtin-full-body',
     name: 'אימון כללי',
@@ -302,6 +303,152 @@ export const getBuiltInWorkoutTemplates = (): BuiltInWorkoutTemplate[] => [
     icon: '§',
   },
 ];
+
+/** One row of a starter template: sets × reps (seconds for a hold) and rest. */
+const row = (
+  name: string,
+  muscleGroup: string,
+  targetSets: number,
+  targetReps: number,
+  targetRestTime: number
+): BuiltInTemplateExercise => ({ name, muscleGroup, targetSets, targetReps, targetRestTime });
+
+/**
+ * Full-body A / B days for people who do not train in a gym, one pair per
+ * onboarding equipment answer (services/trainingProfile TEMPLATE_FIT says which
+ * answer each pair is for). Two or three days a week is full-body territory, so
+ * each pair alternates A, B, A. Every name is a catalog exercise, matched
+ * exactly (a test pins it). Rules the rows follow:
+ *   - 10-15 reps, 3 sets: the beginner hypertrophy / general-fitness range;
+ *   - a hold's "reps" are its seconds (plank 3 × 30), as the core day does;
+ *   - the bodyweight pair uses the rung a beginner can do: push-ups with the
+ *     hands on a table before push-ups from the floor, a split squat before
+ *     any pistol, a row under a sturdy table as the pull;
+ *   - the dumbbell pair assumes no bench (onboarding promises dumbbells only),
+ *     so it presses from the floor; the bench pair uses the bench.
+ * A and B estimate the same minutes, so the first pick is always day A.
+ */
+const homeTemplates = (): BuiltInWorkoutTemplate[] => [
+  {
+    id: 'builtin-home-full-a',
+    name: 'גוף מלא עם ספסל א׳',
+    description: 'משקולות יד וספסל - כל הגוף באימון אחד',
+    exercises: [
+      row('סקוואט גביע | Goblet Squat', 'Legs', 3, 10, 90),
+      row('לחיצת חזה עם משקולות יד | Dumbbell Press', 'Chest', 3, 10, 90),
+      row('חתירה ביד אחת | Single Arm Dumbbell Row', 'Back', 3, 10, 75),
+      row('דדליפט רומני עם משקולות | Dumbbell Romanian Deadlift', 'Legs', 3, 10, 90),
+      row('לחיצת כתפיים עם משקולות | Dumbbell Shoulder Press', 'Shoulders', 3, 10, 75),
+      row('כפיפת פטישים | Hammer Curls', 'Biceps', 3, 12, 60),
+      row('פלאנק | Plank', 'Core', 3, 30, 45),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'כתפיים', 'יד קדמית', 'בטן'],
+    icon: '§',
+  },
+  {
+    id: 'builtin-home-full-b',
+    name: 'גוף מלא עם ספסל ב׳',
+    description: 'משקולות יד וספסל - מתחלף עם אימון א׳',
+    exercises: [
+      row('צעד וחצי / עלייה על מדרגה | Step Ups', 'Legs', 3, 10, 90),
+      row('היפ ת׳ראסט עם משקולת | Dumbbell Hip Thrust', 'Legs', 3, 12, 90),
+      row('שכיבות סמיכה | Push Up', 'Chest', 3, 10, 75),
+      row('חתירה ביד אחת | Single Arm Dumbbell Row', 'Back', 3, 12, 75),
+      row('הרחקה לצדדים | Dumbbell Lateral Raise', 'Shoulders', 3, 12, 60),
+      row('פשיטת מרפקים מעל הראש | Overhead Tricep Extension', 'Triceps', 3, 12, 60),
+      row('פלאנק צד | Side Plank', 'Core', 3, 30, 60),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'כתפיים', 'יד אחורית', 'בטן'],
+    icon: '§',
+  },
+  {
+    id: 'builtin-home-minimal-a',
+    name: 'גוף מלא עם משקולות א׳',
+    description: 'זוג משקולות יד, בלי ספסל - כל הגוף באימון אחד',
+    exercises: [
+      row('סקוואט גביע | Goblet Squat', 'Legs', 3, 10, 90),
+      row('לחיצת רצפה עם משקולות | Dumbbell Floor Press', 'Chest', 3, 10, 90),
+      row('חתירה ביד אחת | Single Arm Dumbbell Row', 'Back', 3, 10, 75),
+      row('דדליפט רומני עם משקולות | Dumbbell Romanian Deadlift', 'Legs', 3, 10, 90),
+      row('לחיצת כתפיים עם משקולות | Dumbbell Shoulder Press', 'Shoulders', 3, 10, 75),
+      row('כפיפת פטישים | Hammer Curls', 'Biceps', 3, 12, 60),
+      row('פלאנק | Plank', 'Core', 3, 30, 45),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'כתפיים', 'יד קדמית', 'בטן'],
+    icon: '§',
+  },
+  {
+    id: 'builtin-home-minimal-b',
+    name: 'גוף מלא עם משקולות ב׳',
+    description: 'זוג משקולות יד, בלי ספסל - מתחלף עם אימון א׳',
+    exercises: [
+      row('מכרעים הפוכים | Reverse Lunge', 'Legs', 3, 10, 90),
+      row('שכיבות סמיכה | Push Up', 'Chest', 3, 10, 90),
+      row('חתירה ביד אחת | Single Arm Dumbbell Row', 'Back', 3, 12, 75),
+      row('גשר ישבן | Glute Bridge', 'Legs', 3, 15, 75),
+      row('הרחקה לצדדים | Dumbbell Lateral Raise', 'Shoulders', 3, 12, 60),
+      row('פשיטת מרפקים מעל הראש | Overhead Tricep Extension', 'Triceps', 3, 12, 60),
+      row('באג מת | Dead Bug', 'Core', 3, 10, 60),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'כתפיים', 'יד אחורית', 'בטן'],
+    icon: '§',
+  },
+  {
+    id: 'builtin-bodyweight-a',
+    name: 'גוף מלא במשקל גוף א׳',
+    description: 'בלי ציוד - רק רצפה, קיר ושולחן יציב',
+    exercises: [
+      row('סקוואט משקל גוף | Bodyweight Squat', 'Legs', 3, 15, 75),
+      row('שכיבות סמיכה בשיפוע חיובי | Incline Push-Up', 'Chest', 3, 10, 75),
+      row('חתירה מתחת לשולחן | Table Row', 'Back', 3, 10, 75),
+      row('גשר ישבן | Glute Bridge', 'Legs', 3, 15, 60),
+      row('סקוואט קיר | Wall Sit', 'Legs', 3, 30, 60),
+      row('פלאנק | Plank', 'Core', 3, 30, 45),
+      row('ציפור-כלב | Bird Dog', 'Core', 3, 10, 45),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'בטן'],
+    icon: '§',
+  },
+  {
+    id: 'builtin-bodyweight-b',
+    name: 'גוף מלא במשקל גוף ב׳',
+    description: 'בלי ציוד - מתחלף עם אימון א׳',
+    exercises: [
+      row('מכרע סטטי | Split Squat', 'Legs', 3, 10, 75),
+      row('שכיבות סמיכה בשיפוע חיובי | Incline Push-Up', 'Chest', 3, 12, 75),
+      row('חתירה מתחת לשולחן | Table Row', 'Back', 3, 12, 75),
+      row('גשר ישבן ברגל אחת | Single Leg Glute Bridge', 'Legs', 3, 10, 60),
+      row('סופרמן | Superman', 'Back', 3, 12, 45),
+      row('פלאנק צד | Side Plank', 'Core', 3, 20, 45),
+      row('הרים מטפסים | Mountain Climbers', 'Cardio', 3, 20, 45),
+    ],
+    muscleGroups: ['רגליים', 'חזה', 'גב', 'בטן'],
+    icon: '§',
+  },
+];
+
+export interface BuiltInTemplateRelease {
+  /** Stable release id, oldest first. Recorded per library once offered. */
+  id: string;
+  templates: BuiltInWorkoutTemplate[];
+}
+
+/**
+ * The built-in templates grouped by the release that shipped them, oldest
+ * first — the same scheme data/builtInExercises uses for exercises, for the
+ * same reason: services/dataService tops a library up one release at a time,
+ * so a new release reaches existing users and a template the user deleted or
+ * renamed is not put back. Append new releases; never move a shipped template
+ * into a newer one, and never rename a shipped template (copies are found by
+ * name).
+ */
+export const getBuiltInWorkoutTemplateReleases = (): BuiltInTemplateRelease[] => [
+  { id: 'original', templates: originalTemplates() },
+  { id: '2026-10-home', templates: homeTemplates() },
+];
+
+export const getBuiltInWorkoutTemplates = (): BuiltInWorkoutTemplate[] =>
+  getBuiltInWorkoutTemplateReleases().flatMap((release) => release.templates);
 
 // Convert built-in template to WorkoutTemplate format
 export const convertBuiltInToWorkoutTemplate = (

@@ -14,10 +14,17 @@ import { useAuth } from '../contexts/AuthContext';
 import { useBackHandler } from '../platform/useDismissible';
 import { initSupabaseAuth } from '../services/supabaseAuth';
 import { Masthead } from './login/components/Masthead';
+import {
+  consumeSignUpIntent,
+  hasSignUpIntent,
+  markWelcomeSeen,
+  shouldShowWelcome,
+} from './login/firstLaunch';
 import { ChoiceStep } from './login/steps/ChoiceStep';
 import { ForgotPasswordStep } from './login/steps/ForgotPasswordStep';
 import { SignInStep } from './login/steps/SignInStep';
 import { SignUpStep } from './login/steps/SignUpStep';
+import { WelcomeStep } from './login/steps/WelcomeStep';
 import type { FormStep } from './login/types';
 
 // ============================================================================
@@ -27,7 +34,13 @@ import type { FormStep } from './login/types';
 export default function LoginPage() {
   const navigate = useNavigate();
   const { skipAuth } = useAuth();
-  const [step, setStep] = useState<FormStep>('choice');
+  // A brand-new install opens on the welcome; anyone coming back to sign in
+  // (signed out, session ended, guest asking to sign in, invite) on the choice.
+  const [rootStep] = useState<FormStep>(() => (shouldShowWelcome() ? 'welcome' : 'choice'));
+  // The soft offer at the end of onboarding asks for the sign-up form directly.
+  const [step, setStep] = useState<FormStep>(() =>
+    hasSignUpIntent() ? 'new-user-form' : rootStep
+  );
   const [isSupabaseConfigured, setIsSupabaseConfigured] = useState(false);
 
   useEffect(() => {
@@ -35,6 +48,9 @@ export default function LoginPage() {
     import('../lib/supabase').then(({ isSupabaseConfigured }) => {
       setIsSupabaseConfigured(isSupabaseConfigured());
     });
+    // Cleared after the first render (not inside the state initialiser, which
+    // StrictMode runs twice), so the form opens once.
+    consumeSignUpIntent();
   }, []);
 
   const handleSuccess = useCallback(() => {
@@ -54,14 +70,30 @@ export default function LoginPage() {
     skipAuth();
   }, [skipAuth]);
 
+  // Welcome: the main action is onboarding as a guest, exactly the same entry
+  // as "המשיכו כאורח" (same guest mode, same age/consent behaviour after it).
+  const handleWelcomeStart = useCallback(() => {
+    markWelcomeSeen();
+    skipAuth();
+  }, [skipAuth]);
+
+  const handleHaveAccount = useCallback(() => {
+    markWelcomeSeen();
+    setStep('choice');
+  }, []);
+
   const handleBack = useCallback(() => {
     setStep('choice');
   }, []);
 
   // Android back on a sub-step (sign in, sign up, forgot password) returns to
-  // the first step, like the on-screen back link; on the first step it falls
-  // through to the app-level rule (send the app to the background).
-  useBackHandler(handleBack, step !== 'choice');
+  // the choice, like the on-screen back link; on the choice of a first launch
+  // it returns to the welcome; on the first screen it falls through to the
+  // app-level rule (send the app to the background).
+  const handleHardwareBack = useCallback(() => {
+    setStep((current) => (current === 'choice' ? 'welcome' : 'choice'));
+  }, []);
+  useBackHandler(handleHardwareBack, step !== rootStep);
 
   const handleForgotPassword = useCallback(() => {
     setStep('forgot-password');
@@ -70,7 +102,12 @@ export default function LoginPage() {
   return (
     <div
       className="min-h-screen min-h-[100dvh] flex flex-col ambient-mesh ambient-mesh-strong"
-      style={{ background: 'var(--fs-bg)' }}
+      // The cookie banner publishes its height while it is up; the page leaves
+      // that much room so the banner never sits over a submit button.
+      style={{
+        background: 'var(--fs-bg)',
+        minHeight: 'calc(100dvh - var(--fs-consent-banner-h, 0px))',
+      }}
       dir="rtl"
       lang="he"
     >
@@ -116,6 +153,13 @@ export default function LoginPage() {
         style={{ background: 'var(--fs-bg)' }}
       >
         <AnimatePresence mode="wait">
+          {step === 'welcome' && (
+            <WelcomeStep
+              key="welcome"
+              onStart={handleWelcomeStart}
+              onHaveAccount={handleHaveAccount}
+            />
+          )}
           {step === 'choice' && (
             <ChoiceStep
               key="choice"

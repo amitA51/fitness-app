@@ -158,19 +158,26 @@ interface TemplateFit {
 /**
  * What each built-in template needs and what kind of day it is. The templates
  * carry no equipment field, so it is declared here; a test pins that every
- * built-in id has an entry, so a new template cannot silently fall through.
- * Core is mostly bodyweight (plank, crunch, twist, back extension), which makes
- * it the only built-in a home or bodyweight trainee can actually do.
+ * built-in id has an entry, so a new template cannot silently fall through,
+ * and that each template uses only gear its answers have.
+ * `equipment` lists the onboarding answers the template is OFFERED to as a
+ * first workout, which is narrower than "could be done with": the bench pair
+ * is not offered to someone with dumbbells only, and a gym-goer is not handed
+ * a bodyweight day. The core day is gym-only: it has a cable crunch, a hanging
+ * leg raise and a back-extension bench in it.
  */
 export const TEMPLATE_FIT: Readonly<Record<string, TemplateFit>> = {
   'builtin-full-body': { equipment: ['gym'], shape: 'full' },
   'builtin-chest-shoulders': { equipment: ['gym'], shape: 'split' },
   'builtin-back-arms': { equipment: ['gym'], shape: 'split' },
   'builtin-legs': { equipment: ['gym'], shape: 'split' },
-  'builtin-core': {
-    equipment: ['gym', 'home_full', 'home_minimal', 'bodyweight'],
-    shape: 'core',
-  },
+  'builtin-core': { equipment: ['gym'], shape: 'core' },
+  'builtin-home-full-a': { equipment: ['home_full'], shape: 'full' },
+  'builtin-home-full-b': { equipment: ['home_full'], shape: 'full' },
+  'builtin-home-minimal-a': { equipment: ['home_minimal'], shape: 'full' },
+  'builtin-home-minimal-b': { equipment: ['home_minimal'], shape: 'full' },
+  'builtin-bodyweight-a': { equipment: ['bodyweight'], shape: 'full' },
+  'builtin-bodyweight-b': { equipment: ['bodyweight'], shape: 'full' },
 };
 
 const UNKNOWN_FIT: TemplateFit = { equipment: ['gym'], shape: 'split' };
@@ -244,9 +251,10 @@ function templateScore(template: BuiltInWorkoutTemplate, a: FirstWorkoutAnswers)
  *
  * 1. Cardio-only users (a cardio interest, no strength) get their first cardio
  *    activity — a strength template would be the wrong first session.
- * 2. Otherwise: built-in templates the user's equipment allows (all of them if
- *    none does), scored on session length and full-body vs split, lowest wins,
- *    ties keep the list order.
+ * 2. Otherwise: built-in templates offered to the user's equipment answer (an
+ *    unanswered one counts as the gym, which is what it always got; all of
+ *    them if none fits), scored on session length and full-body vs split,
+ *    lowest wins, ties keep the list order.
  */
 export function pickFirstWorkout(
   answers: FirstWorkoutAnswers,
@@ -260,11 +268,12 @@ export function pickFirstWorkout(
   }
 
   if (templates.length === 0) return null;
-  const equipment = answers.equipment;
-  const allowed =
-    equipment === ''
-      ? templates
-      : templates.filter((t) => (TEMPLATE_FIT[t.id] ?? UNKNOWN_FIT).equipment.includes(equipment));
+  // A skipped "where do you train" must not hand out a bench or bodyweight day
+  // on a guess: it keeps the gym pool it had before home templates existed.
+  const equipment: EquipmentAccess = answers.equipment === '' ? 'gym' : answers.equipment;
+  const allowed = templates.filter((t) =>
+    (TEMPLATE_FIT[t.id] ?? UNKNOWN_FIT).equipment.includes(equipment)
+  );
   const pool = allowed.length > 0 ? allowed : templates;
 
   let best = pool[0] as BuiltInWorkoutTemplate;

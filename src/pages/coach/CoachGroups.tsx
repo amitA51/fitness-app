@@ -65,7 +65,7 @@ export default function CoachGroups() {
   };
 
   return (
-    <CoachPage title="קבוצות" subtitle="Groups">
+    <CoachPage title="קבוצות">
       <Section title="קבוצה חדשה">
         <div className="flex gap-2 items-end">
           <div className="flex-1">

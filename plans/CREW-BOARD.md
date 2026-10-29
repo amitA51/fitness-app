@@ -9003,3 +9003,15 @@ worst UX there is, and it is squarely "איכות קוד".
   progression for a 3×5, not a defect.
 - **Next topic (Amit, 2026-10-11): running + cardio end-to-end, then GPS in the Android app.** Strava/Garmin
   wait until the app can show runs (Garmin's developer program is closed to new apps since spring 2026).
+
+
+## Batch 48 — 2026-10-29 03:10 (base b81e381)
+Briefs: `plans/briefs/batch-48/` (COMMON.md + T-150..T-156).
+- T-150 one body weight + one name (calorie target from latest weigh-in; display_name filled for coaches) — status: dispatched
+- T-151 first workouts for home / minimal / bodyweight + template seeding check + catalog entries for new sports — status: dispatched
+- T-152 coach roster adherence buckets (בסדר / צריך תשומת לב / בסיכון) with reasons — status: dispatched
+- T-153 fake-coach Playwright harness + walk every coach screen + fix — status: dispatched
+- T-154 Apple Health / Health Connect import via @capgo/capacitor-health 8.11.13 — status: dispatched
+- T-155 welcome-first launch (train before sign-up), non-blocking guest adoption, cookie banner — status: dispatched
+- T-156 research: closed-app notifications without Firebase (privacy-judged) + Apple sign-in guideline — status: dispatched
+Lead before dispatch (b81e381): guest cloud probe 42501 removed (guest failing requests measured 1 -> 0), page-origin link gate, /cardio renamed "אירובי וספורט".

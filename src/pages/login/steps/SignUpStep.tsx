@@ -17,6 +17,7 @@ import {
 import { logger } from '../../../utils/logger';
 import { pageVariants, slideFromRight, staggerContainer, staggerItem } from '../animations';
 import { GhostLink } from '../components/GhostLink';
+import { PrimaryActionRow } from '../components/PrimaryActionRow';
 import type { SignUpFormData, ValidationErrors } from '../types';
 
 interface SignUpStepProps {
@@ -465,7 +466,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
         </m.div>
 
         {/* Submit button */}
-        <div className="px-5 pb-8">
+        <PrimaryActionRow>
           <Button
             variant="editorial"
             type="submit"
@@ -475,7 +476,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
           >
             יצירת חשבון
           </Button>
-        </div>
+        </PrimaryActionRow>
       </form>
     </m.div>
   );

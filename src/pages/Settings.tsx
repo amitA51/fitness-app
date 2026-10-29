@@ -23,6 +23,7 @@ import { CoachSection } from './settings/sections/CoachSection';
 import { DangerZoneSection } from './settings/sections/DangerZoneSection';
 import { DataAboutSection } from './settings/sections/DataAboutSection';
 import { GuidanceSection } from './settings/sections/GuidanceSection';
+import { HealthSection } from './settings/sections/HealthSection';
 import { LegalLinksSection } from './settings/sections/LegalLinksSection';
 import { NotificationsSection } from './settings/sections/NotificationsSection';
 import { ProfileEditSection } from './settings/sections/ProfileEditSection';
@@ -412,6 +413,7 @@ export default function Settings() {
           {/* Garmin → Strava → here. Needs a signed-in account: the link lives
               on the server, and a guest has no cloud to import into. */}
           {isSupabaseConfigured() && cloudConnected && <StravaSection />}
+          <HealthSection />
         </SettingsGroup>
 
         {/* ── 4 · תצוגה ונגישות ─────────────────────────────────────────── */}

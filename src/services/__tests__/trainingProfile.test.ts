@@ -163,10 +163,56 @@ describe('pickFirstWorkout', () => {
 
   it('never offers a gym template to a home or bodyweight trainee', () => {
     expect(pickedId(answers({ equipment: 'bodyweight', primaryGoal: 'muscle' }))).toBe(
-      'builtin-core'
+      'builtin-bodyweight-a'
     );
     expect(pickedId(answers({ equipment: 'home_minimal', experienceLevel: 'beginner' }))).toBe(
-      'builtin-core'
+      'builtin-home-minimal-a'
+    );
+    expect(pickedId(answers({ equipment: 'home_full', experienceLevel: 'beginner' }))).toBe(
+      'builtin-home-full-a'
+    );
+  });
+
+  it('gives each equipment answer its own full-body day A at 2, 3 and 4 days a week', () => {
+    // The day-A per answer; the gym at 4 days with a muscle goal is the one
+    // case that becomes a split day.
+    const expected = {
+      gym: ['builtin-full-body', 'builtin-full-body', 'builtin-chest-shoulders'],
+      home_full: ['builtin-home-full-a', 'builtin-home-full-a', 'builtin-home-full-a'],
+      home_minimal: ['builtin-home-minimal-a', 'builtin-home-minimal-a', 'builtin-home-minimal-a'],
+      bodyweight: ['builtin-bodyweight-a', 'builtin-bodyweight-a', 'builtin-bodyweight-a'],
+    } as const;
+    for (const equipment of ['gym', 'home_full', 'home_minimal', 'bodyweight'] as const) {
+      const got = [2, 3, 4].map((daysPerWeek) =>
+        pickedId(
+          answers({
+            equipment,
+            daysPerWeek,
+            primaryGoal: 'muscle',
+            experienceLevel: 'intermediate',
+            sessionMinutes: 45,
+            trainingInterests: ['strength'],
+          })
+        )
+      );
+      expect(got, equipment).toEqual(expected[equipment]);
+    }
+  });
+
+  it('keeps a home trainee on a full-body day whatever the session length', () => {
+    for (const sessionMinutes of [30, 45, 60, 75] as const) {
+      for (const equipment of ['home_full', 'home_minimal', 'bodyweight'] as const) {
+        const id = pickedId(answers({ equipment, sessionMinutes, daysPerWeek: 3 }));
+        expect(TEMPLATE_FIT[id ?? '']?.shape, `${equipment} ${sessionMinutes}`).toBe('full');
+        expect(TEMPLATE_FIT[id ?? '']?.equipment).toContain(equipment);
+      }
+    }
+  });
+
+  it('a skipped equipment question keeps the gym pool it always had', () => {
+    expect(pickedId(answers({ sessionMinutes: 45 }))).toBe('builtin-full-body');
+    expect(pickedId(answers({ sessionMinutes: 30, experienceLevel: 'beginner' }))).toBe(
+      'builtin-full-body'
     );
   });
 

@@ -547,6 +547,9 @@
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  /* While the cookie banner is up (it publishes its height), a focused field
+     scrolls clear of it instead of stopping half under the sticky submit row. */
+  scroll-padding-bottom: var(--fs-consent-banner-h, 0px);
 }
 
 /* ============================================================================

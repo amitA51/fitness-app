@@ -100,8 +100,9 @@ export const transitionAuthSession = (
     // wipe would destroy exactly the data signup promised to save. The guard
     // is the OWNER MARKER, not the flag: a marker holding a real user id means
     // an actual switch and must still wipe. Re-stamp guest-owned queue entries
-    // (they can never replay under __guest__) and push everything up BEFORE
-    // the incoming account's cloud pull merges in.
+    // (they can never replay under __guest__) before returning; the full push
+    // and the first pull after it run in the background (offlineQueue
+    // adoptGuestDataForUser), so the app opens without waiting for the upload.
     if (
       !forceCleanup &&
       claimGuestData &&

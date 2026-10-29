@@ -34,7 +34,10 @@ describe('resolveStoredTemplateId', () => {
     expect((await getWorkoutTemplates()).length).toBe(countAfterFirst);
   });
 
-  it('does not top up a returning user library that already has templates', async () => {
+  it('tops a returning library up with a release it never got, without bringing back deleted ones', async () => {
+    // A returning user: offered the original 5 long ago, deleted all of them,
+    // kept one template of their own. Batch 48 then shipped the home days.
+    localStorage.setItem('builtin_template_releases_v1', JSON.stringify(['original']));
     await createWorkoutTemplate({
       name: 'התבנית שלי',
       description: '',
@@ -46,8 +49,14 @@ describe('resolveStoredTemplateId', () => {
       updatedAt: new Date().toISOString(),
     });
 
+    const id = await resolveStoredTemplateId({ name: 'גוף מלא במשקל גוף א׳' });
+    expect(id).toBeTruthy();
+    const names = (await getWorkoutTemplates()).map((t) => t.name);
+    expect(names).toContain('התבנית שלי');
+    expect(names).toContain('גוף מלא במשקל גוף א׳');
+    // A deleted original stays deleted: nothing to resolve, the caller goes home.
+    expect(names).not.toContain('אימון כללי');
     expect(await resolveStoredTemplateId({ name: 'אימון כללי' })).toBeNull();
-    expect((await getWorkoutTemplates()).map((t) => t.name)).toEqual(['התבנית שלי']);
   });
 });
 
@@ -72,6 +81,12 @@ describe('routeForPick', () => {
   });
 
   it('falls back to home when the template cannot be found', async () => {
+    // Every release was already offered to this library and the user deleted
+    // "רגליים", so the seeder adds nothing and there is nothing to open.
+    localStorage.setItem(
+      'builtin_template_releases_v1',
+      JSON.stringify(['original', '2026-10-home'])
+    );
     await createWorkoutTemplate({
       name: 'משהו אחר',
       description: '',

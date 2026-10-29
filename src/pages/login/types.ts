@@ -2,7 +2,13 @@
  * SPARKOS FITNESS — Login Page shared types
  */
 
-export type FormStep = 'choice' | 'credentials' | 'new-user-form' | 'forgot-password' | 'success';
+export type FormStep =
+  | 'welcome'
+  | 'choice'
+  | 'credentials'
+  | 'new-user-form'
+  | 'forgot-password'
+  | 'success';
 
 export interface SignInFormData {
   email: string;

@@ -9,4 +9,9 @@
     <string name="capacitor_background_geolocation_notification_channel_name">מדידת אימון</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_notify</string>
     <string name="capacitor_background_geolocation_notification_color">#43c7a5</string>
+    <!-- @capgo/capacitor-health: the page Health Connect shows from its permission
+         screen ("Privacy policy"). That WebView runs with JavaScript OFF, so the
+         site's /legal/privacy (a React route) would be blank; this static page
+         (assets/health-privacy.html) says what is read and why, in Hebrew. -->
+    <string name="health_connect_privacy_policy_url">file:///android_asset/health-privacy.html</string>
 </resources>

@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { getMyCoachProfile, getMySubscription, leaveCoachMode } from '../services/coach';
 import { getMyProfile } from '../services/coach/profileService';
+import { fillDisplayNameOnce } from '../services/profile/displayNameSync';
 import type { CoachProfile, CoachSubscription, UserRole } from '../types/coach';
 import { logger } from '../utils/logger';
 import { withTimeout } from '../utils/withTimeout';
@@ -76,7 +77,7 @@ interface CoachContextValue {
 const CoachContext = createContext<CoachContextValue | null>(null);
 
 export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const [role, setRole] = useState<UserRole | null>(() => readCachedRole());
   const [coachProfile, setCoachProfile] = useState<CoachProfile | null>(null);
   const [subscription, setSubscription] = useState<CoachSubscription | null>(null);
@@ -138,6 +139,23 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // One name: a trainee who never opens Settings would otherwise appear to the
+  // coach under the email prefix the sign-up trigger writes. The fill runs at
+  // most once per account (displayNameSync) and never overwrites a chosen name.
+  useEffect(() => {
+    if (status !== 'authenticated' || !user?.id) return;
+    let localName = '';
+    try {
+      const stored = JSON.parse(localStorage.getItem('user_profile') ?? 'null') as {
+        name?: unknown;
+      } | null;
+      localName = typeof stored?.name === 'string' ? stored.name : '';
+    } catch {
+      localName = '';
+    }
+    void fillDisplayNameOnce({ userId: user.id, email: user.email ?? null, localName });
+  }, [status, user?.id, user?.email]);
 
   const disable = useCallback(async () => {
     await leaveCoachMode();

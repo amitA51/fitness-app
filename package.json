@@ -40,6 +40,7 @@
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/local-notifications": "8.3.1",
     "@capacitor/status-bar": "8.0.4",
+    "@capgo/capacitor-health": "8.11.13",
     "@gsap/react": "^2.1.2",
     "@radix-ui/react-label": "^2.1.9",
     "@sentry/react": "^10.57.0",

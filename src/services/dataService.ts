@@ -4,6 +4,8 @@
 // This service re-exports functions from workoutDb for compatibility
 // with components that import from dataService
 
+import { readJsonStorage, writeJsonStorage } from '../utils/safeJson';
+
 export {
   getWorkoutTemplates,
   getWorkoutTemplate,
@@ -32,25 +34,55 @@ export {
   deleteWorkoutSession,
 } from './workoutDb';
 
-// Initialize built-in workout templates (creates sample templates if none exist)
-export const initializeBuiltInWorkoutTemplates = async (): Promise<void> => {
+/**
+ * Release ids of the built-in templates already offered to this library.
+ * Needed on top of the name check because a template release is small: a
+ * gym-goer who deletes all six home days leaves no name of that release behind,
+ * and the name check alone would then deliver it again on the next load.
+ */
+const OFFERED_TEMPLATE_RELEASES_KEY = 'builtin_template_releases_v1';
+
+const readOfferedReleases = (): Set<string> => {
+  const stored = readJsonStorage<unknown>(OFFERED_TEMPLATE_RELEASES_KEY, []);
+  return new Set(Array.isArray(stored) ? stored.filter((v) => typeof v === 'string') : []);
+};
+
+// A failed write (storage full or blocked) leaves the name check, which still
+// keeps a deleted template gone while any name of its release remains.
+const writeOfferedReleases = (ids: Iterable<string>): void => {
+  writeJsonStorage(OFFERED_TEMPLATE_RELEASES_KEY, [...ids]);
+};
+
+/**
+ * Shared in-flight pass. Two first loads (StrictMode's double effect, the
+ * templates screen and onboarding's start button) used to each see an empty
+ * library and each insert the whole set, so every template appeared twice.
+ */
+let templateSeedingPass: Promise<void> | null = null;
+
+const seedBuiltInTemplateReleases = async (): Promise<void> => {
   const {
     getWorkoutTemplates,
+    getWorkoutTemplateCount,
     createWorkoutTemplate,
-    getBuiltInWorkoutTemplates,
+    getBuiltInWorkoutTemplateReleases,
     convertBuiltInToWorkoutTemplate,
   } = await import('./workoutDb');
 
-  const existing = await getWorkoutTemplates();
+  // A store with no row at all (a new device, a sign-out or "delete my data"
+  // wipe, which clears IndexedDB but not this record) is a fresh library.
+  const fresh = (await getWorkoutTemplateCount()) === 0;
+  const offered = fresh ? new Set<string>() : readOfferedReleases();
+  const existingNames = new Set((await getWorkoutTemplates()).map((t) => t.name));
 
-  // Check if we have any built-in templates already
-  const hasBuiltIns = existing.some((t) => t.isBuiltin);
+  for (const release of getBuiltInWorkoutTemplateReleases()) {
+    if (offered.has(release.id)) continue;
+    offered.add(release.id);
+    // Any name of the release present = delivered before this record existed;
+    // whatever is missing from it the user deleted or renamed.
+    if (release.templates.some((t) => existingNames.has(t.name))) continue;
 
-  if (!hasBuiltIns) {
-    // Create the 5 built-in workout templates
-    const builtInTemplates = getBuiltInWorkoutTemplates();
-
-    for (const builtin of builtInTemplates) {
+    for (const builtin of release.templates) {
       const template = convertBuiltInToWorkoutTemplate(builtin);
       await createWorkoutTemplate({
         name: template.name,
@@ -65,6 +97,23 @@ export const initializeBuiltInWorkoutTemplates = async (): Promise<void> => {
       });
     }
   }
+  writeOfferedReleases(offered);
+};
+
+/**
+ * Top the library up with the built-in templates it has not been offered yet,
+ * one RELEASE at a time (data/builtInWorkoutTemplates), the way exerciseDb
+ * tops up exercises: an existing user receives a new release once, and a
+ * template the user deleted or renamed is not put back. Safe to call on every
+ * load; concurrent calls share one pass.
+ */
+export const initializeBuiltInWorkoutTemplates = (): Promise<void> => {
+  if (!templateSeedingPass) {
+    templateSeedingPass = seedBuiltInTemplateReleases().finally(() => {
+      templateSeedingPass = null;
+    });
+  }
+  return templateSeedingPass;
 };
 
 // Re-export types for convenience

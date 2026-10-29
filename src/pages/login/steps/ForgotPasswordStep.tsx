@@ -11,6 +11,7 @@ import { authErrorMessage } from '../../../services/authErrors';
 import { resetPassword } from '../../../services/supabaseAuth';
 import { pageVariants, slideFromLeft, staggerContainer, staggerItem } from '../animations';
 import { GhostLink } from '../components/GhostLink';
+import { PrimaryActionRow } from '../components/PrimaryActionRow';
 import type { ForgotPasswordFormData, ValidationErrors } from '../types';
 
 interface ForgotPasswordStepProps {
@@ -217,7 +218,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           )}
         </m.div>
 
-        <div className="px-5 pb-8">
+        <PrimaryActionRow>
           <Button
             variant="editorial"
             type="submit"
@@ -227,7 +228,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           >
             שליחת קישור לאיפוס
           </Button>
-        </div>
+        </PrimaryActionRow>
       </form>
     </m.div>
   );

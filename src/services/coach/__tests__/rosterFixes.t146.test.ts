@@ -73,8 +73,10 @@ describe('client status tiers with the default threshold', () => {
     // 9 days without a workout: none this week, not yet inactive.
     const atRisk = computeClientAnalytics([daysAgo(9)], undefined, NOW);
     expect(atRisk.level).toBe('at_risk');
-    expect(clientStatusMeta(atRisk.level).label).toBe('בסיכון');
-    expect(computeClientAnalytics([daysAgo(20)], undefined, NOW).level).toBe('inactive');
+    expect(clientStatusMeta(atRisk.level).label).toBe('צריך תשומת לב');
+    const inactive = computeClientAnalytics([daysAgo(20)], undefined, NOW);
+    expect(inactive.level).toBe('inactive');
+    expect(clientStatusMeta(inactive.level).label).toBe('בסיכון');
   });
 });
 

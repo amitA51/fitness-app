@@ -18,6 +18,7 @@ import { Camera, Globe, Loader2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
+import { onDisplayNameUpdated } from '../../../services/profile/displayNameSync';
 import {
   getMyProfile,
   updateProfile,
@@ -118,6 +119,11 @@ export function ProfileEditSection() {
     };
   }, []);
 
+  // The name in "פרטים אישיים" above is also the public name (one name,
+  // services/profile/displayNameSync). Follow it while this editor is open, or
+  // "שמירת פרופיל" would write the old name straight back.
+  useEffect(() => onDisplayNameUpdated(setDisplayName), []);
+
   useEffect(
     () => () => {
       if (savedTimer.current) clearTimeout(savedTimer.current);
@@ -132,7 +138,6 @@ export function ProfileEditSection() {
   };
 
   const validate = (): string | null => {
-    if (!displayName.trim()) return 'יש להזין שם תצוגה.';
     if (bio.length > MAX_BIO) return `התיאור ארוך מדי (עד ${MAX_BIO} תווים).`;
     return null;
   };
@@ -145,8 +150,9 @@ export function ProfileEditSection() {
       return;
     }
     setSaving(true);
+    // The public name is not edited here: it follows "פרטים אישיים" (one name,
+    // services/profile/displayNameSync), so saving the bio cannot overwrite it.
     const { error } = await updateProfile({
-      displayName: displayName.trim(),
       bio: bio.trim() || null,
       isPublic,
     });
@@ -324,23 +330,13 @@ export function ProfileEditSection() {
           />
         </div>
 
-        {/* ── Display name ────────────────────────────────────────────────── */}
-        <div style={{ marginBottom: 16 }}>
-          <label htmlFor="profile-display-name" style={FIELD_LABEL_STYLE}>
-            שם תצוגה
-          </label>
-          <input
-            id="profile-display-name"
-            type="text"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="לדוגמה: דני כהן"
-            maxLength={60}
-            aria-invalid={formError != null && !displayName.trim()}
-            aria-describedby={formError ? 'profile-form-error' : undefined}
-            style={INPUT_STYLE}
-          />
-        </div>
+        {/* ── Public name: read-only, edited in "פרטים אישיים" ──────────────── */}
+        {displayName.trim() && (
+          <p style={{ ...HELPER_STYLE, marginTop: 0, marginBottom: 16, fontSize: 14 }}>
+            השם שמוצג לאחרים: <bdi style={{ fontWeight: 600 }}>{displayName.trim()}</bdi>. משנים
+            אותו בפרטים אישיים.
+          </p>
+        )}
 
         {/* ── Bio ──────────────────────────────────────────────────────────── */}
         <div style={{ marginBottom: 16 }}>

@@ -57,13 +57,14 @@ describe('clientStatusMeta', () => {
       dot: 'filled',
     });
     // at_risk and inactive share the warn color; the dot SHAPE carries severity.
+    // Labels match the roster buckets for the same day ranges (rosterBucketMeta).
     expect(clientStatusMeta('at_risk')).toEqual({
-      label: 'בסיכון',
+      label: 'צריך תשומת לב',
       color: 'var(--fs-warn)',
       dot: 'ring',
     });
     expect(clientStatusMeta('inactive')).toEqual({
-      label: 'לא פעיל',
+      label: 'בסיכון',
       color: 'var(--fs-warn)',
       dot: 'filled',
     });

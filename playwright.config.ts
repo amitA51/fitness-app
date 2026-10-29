@@ -82,16 +82,22 @@ export default defineConfig({
 
   /* Spin up `npm run preview` automatically before running the suite.
    * reuseExistingServer: true lets developers keep a preview server running
-   * manually and skip the startup time. */
-  webServer: {
-    command: 'npm run preview -- --port 4173',
-    url: 'http://localhost:4173',
-    // Locally this lets a developer keep a preview running; in CI it must always
-    // start a fresh server against the freshly built bundle.
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-    /* Show preview server stdout only on failure so output is quiet in CI. */
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+   * manually and skip the startup time.
+   * PW_SKIP_WEBSERVER=1 skips it for specs that bring their own server (the
+   * coach walk runs against a dev server on 3153): the unused preview crashed
+   * one run while starting and, once, outlived its runner and held the
+   * caller's shell open. */
+  webServer: process.env.PW_SKIP_WEBSERVER
+    ? undefined
+    : {
+        command: 'npm run preview -- --port 4173',
+        url: 'http://localhost:4173',
+        // Locally this lets a developer keep a preview running; in CI it must always
+        // start a fresh server against the freshly built bundle.
+        reuseExistingServer: !process.env.CI,
+        timeout: 60_000,
+        /* Show preview server stdout only on failure so output is quiet in CI. */
+        stdout: 'ignore',
+        stderr: 'pipe',
+      },
 });

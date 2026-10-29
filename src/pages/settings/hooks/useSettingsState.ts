@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useSettings } from '../../../contexts/SettingsContext';
+import { syncProfileWeightToLatest } from '../../../services/bodyStatsService';
+import {
+  isRecordableProfileWeight,
+  recordWeighInFromProfile,
+} from '../../../services/bodyWeightReader';
 import {
   isPushSupported,
   subscribeToPush,
@@ -14,6 +19,10 @@ import {
   saveNotificationConfig,
 } from '../../../services/notificationService';
 import type { NotificationConfig } from '../../../services/notificationService';
+import {
+  fillDisplayNameOnce,
+  pushDisplayNameFromSettings,
+} from '../../../services/profile/displayNameSync';
 import { logger } from '../../../utils/logger';
 import type { UserProfile, WorkoutPrefs } from '../types';
 import {
@@ -24,6 +33,9 @@ import {
   saveToStorage,
 } from '../types';
 import { useAutosave, useSavedFlash } from './useAutosave';
+
+/** The profile name, trimmed. A stored profile can carry a non-string (an onboarding seed of `null`). */
+const trimmedName = (p: UserProfile): string => (typeof p.name === 'string' ? p.name.trim() : '');
 
 export function useSettingsState() {
   const { settings, updateSettings, updateWorkoutSettings } = useSettings();
@@ -55,9 +67,32 @@ export function useSettingsState() {
   // being wiped on an account switch, so a user's body metrics, goals and
   // preferences were unrecoverable — the same defect that destroyed a real user's
   // program progress. See services/localStateMirror.
+  //
+  // Two profile fields also live elsewhere: the weight is the weigh-in log's
+  // (services/bodyWeightReader — the latest weigh-in IS the body weight), and
+  // for a signed-in user the name is also the public display name a coach sees
+  // (services/profile/displayNameSync). `lastSyncedRef` holds what those stores
+  // were last given, so only a real change is propagated — not every autosave
+  // of an unrelated field.
+  const lastSyncedRef = useRef<{ weight: number | ''; name: string }>({ weight: '', name: '' });
+  const propagateProfile = (next: UserProfile) => {
+    const last = lastSyncedRef.current;
+    if (next.weight !== last.weight && isRecordableProfileWeight(next.weight)) {
+      last.weight = next.weight;
+      recordWeighInFromProfile(next.weight).catch((err: unknown) =>
+        logger.app.warn('useSettingsState: recording the weigh-in failed', err)
+      );
+    }
+    const name = trimmedName(next);
+    if (user?.id && name && name !== last.name) {
+      last.name = name;
+      void pushDisplayNameFromSettings({ userId: user.id, localName: name });
+    }
+  };
   const profileAutosave = useAutosave<UserProfile>((next) => {
     const ok = saveToStorage('user_profile', next);
     mirrorLocalKey('user_profile');
+    if (ok) propagateProfile(next);
     return ok;
   }, AUTOSAVE_DEBOUNCE_MS);
   const workoutAutosave = useAutosave<WorkoutPrefs>((next) => {
@@ -75,8 +110,33 @@ export function useSettingsState() {
   // Load profile once on mount — kept independent of the workout-settings sync
   // below so a context change never clobbers an in-flight (debounced) edit.
   useEffect(() => {
-    setProfile(loadFromStorage<UserProfile>('user_profile', DEFAULT_PROFILE));
+    const loaded = loadFromStorage<UserProfile>('user_profile', DEFAULT_PROFILE);
+    setProfile(loaded);
+    lastSyncedRef.current = { weight: loaded.weight, name: trimmedName(loaded) };
+    // A weigh-in logged in Progress (or on another device) is the body weight:
+    // show it in the weight row and bring the stored profile in step. Applied
+    // only while the row still holds the value loaded above, so a weight the
+    // user is already typing is never replaced.
+    let cancelled = false;
+    void syncProfileWeightToLatest().then((latestKg) => {
+      if (cancelled || latestKg === null) return;
+      lastSyncedRef.current.weight = latestKg;
+      setProfile((p) => (p.weight === loaded.weight ? { ...p, weight: latestKg } : p));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  // One name: a signed-in user whose public display name was never chosen gets
+  // the local name, once per account (services/profile/displayNameSync). Runs on
+  // the profile load here rather than in the public editor, which stays
+  // unmounted until its expander is opened.
+  useEffect(() => {
+    if (!user?.id) return;
+    const localName = trimmedName(loadFromStorage<UserProfile>('user_profile', DEFAULT_PROFILE));
+    void fillDisplayNameOnce({ userId: user.id, email: user.email ?? null, localName });
+  }, [user?.id, user?.email]);
 
   // Workout prefs hold ONLY real workout knobs; accessibility/display toggles and
   // dark mode are owned by SettingsContext (see "תצוגה ונגישות" section). Load

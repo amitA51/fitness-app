@@ -61,7 +61,7 @@ export function Masthead() {
           letterSpacing: '-0.02em',
         }}
       >
-        כתוב סטים. תראה <span style={{ color: 'var(--fs-accent)' }}>התקדמות</span>.
+        כתבו סטים. ראו <span style={{ color: 'var(--fs-accent)' }}>התקדמות</span>.
       </m.p>
 
       {/* Brief description */}

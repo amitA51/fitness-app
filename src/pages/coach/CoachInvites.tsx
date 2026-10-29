@@ -158,8 +158,8 @@ export default function CoachInvites() {
               marginBottom: 10,
             }}
           >
-            הגעתם לתקרת המושבים (5 מתאמנים במסלול החינמי). נסו להגדיל את התקרה בעתיד כשמסלולים
-            בתשלום יהיו זמינים, או פנו לתמיכה.
+            הגעתם לתקרת המושבים (<bdi dir="ltr">{seats.limit}</bdi> מתאמנים). נסו להגדיל את התקרה
+            בעתיד כשמסלולים בתשלום יהיו זמינים, או פנו לתמיכה.
           </p>
         )}
         <div className="mb-2">
@@ -179,11 +179,11 @@ export default function CoachInvites() {
           disabled={seats.full}
           onClick={handleCreate}
         >
-          צור קוד הזמנה
+          יצירת קוד הזמנה
         </Button>
       </Section>
 
-      <Section title="הזמנות פתוחות">
+      <Section title="הזמנות שנוצרו">
         {loading ? (
           <ListSkeleton rows={3} />
         ) : error ? (
@@ -192,7 +192,7 @@ export default function CoachInvites() {
           <EmptyState
             illustration="generic"
             title="אין הזמנות עדיין"
-            description="צור קוד הזמנה כדי לחבר מתאמן חדש."
+            description="צרו קוד הזמנה כדי לחבר מתאמן חדש."
           />
         ) : (
           sorted.map((inv) => (
@@ -224,10 +224,18 @@ export default function CoachInvites() {
                   {inv.code}
                 </button>
                 <div
-                  style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11,
+                    color: 'var(--fs-muted)',
+                    // A long email has no spaces to wrap at; without this it ran
+                    // under the four action buttons beside it.
+                    overflowWrap: 'anywhere',
+                  }}
                 >
-                  {inv.email ?? 'קוד משותף'} · {INVITE_STATUS_LABEL[inv.status] ?? inv.status} ·
-                  תוקף {formatDate(inv.expiresAt)}
+                  {inv.email ? <bdi>{inv.email}</bdi> : 'קוד משותף'} ·{' '}
+                  {INVITE_STATUS_LABEL[inv.status] ?? inv.status} · תוקף{' '}
+                  <bdi dir="ltr">{formatDate(inv.expiresAt)}</bdi>
                 </div>
               </div>
               {inv.status === 'pending' ? (

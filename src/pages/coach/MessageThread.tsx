@@ -18,6 +18,7 @@ import {
   sendMessage,
   subscribeToThread,
 } from '../../services/coach';
+import { getProfilesByIds } from '../../services/coach/profileService';
 import type { Message } from '../../types/coach';
 import { TypingDots } from './TypingDots';
 import { CoachPage, ListSkeleton } from './_shared';
@@ -81,6 +82,26 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
   // "load earlier" must keep the user anchored, not yank them to the newest.
   const prependingRef = useRef(false);
   const reduced = useReducedMotion();
+
+  // Whose conversation this is. The header used to read "הודעות / Messages"
+  // for every thread, so a coach with many trainees could not tell them apart.
+  const [otherName, setOtherName] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setOtherName(null);
+    if (!otherId) return;
+    getProfilesByIds([otherId])
+      .then((profiles) => {
+        if (!cancelled) setOtherName(profiles.get(otherId)?.displayName ?? null);
+      })
+      .catch(() => {
+        /* the fallback title stays */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [otherId]);
+  const threadTitle = otherName ?? (viewer === 'coach' ? 'שיחה עם מתאמן' : 'שיחה עם המאמן');
 
   // Coach-only quick-reply phrases (seeded + custom-from-localStorage). Loaded
   // once on mount; new phrases persist immediately. Trainees never see these.
@@ -270,7 +291,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
   };
 
   return (
-    <CoachPage title="הודעות" subtitle="Messages">
+    <CoachPage title={threadTitle}>
       {/* Stable live region — must be outside any container that can unmount.
           Announces incoming messages to screen readers without visual change. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">

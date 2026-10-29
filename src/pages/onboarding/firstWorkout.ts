@@ -1,6 +1,6 @@
 import type { BuiltInWorkoutTemplate } from '../../data/builtInWorkoutTemplates';
 import { initializeBuiltInWorkoutTemplates } from '../../services/dataService';
-import { getWorkoutTemplateCount, getWorkoutTemplates } from '../../services/templateDb';
+import { getWorkoutTemplates } from '../../services/templateDb';
 import type { FirstWorkoutAnswers, FirstWorkoutPick } from '../../services/trainingProfile';
 import type { OnboardingData } from './types';
 
@@ -24,16 +24,17 @@ const RESOLVE_WAIT_MS = 3000;
  * library with a fresh random id (dataService.initializeBuiltInWorkoutTemplates
  * → createWorkoutTemplate), and only when /templates is first opened — so on a
  * first run `/workout/builtin-full-body` would open an EMPTY workout. This
- * seeds the library exactly as the templates screen does (only when it holds
- * nothing at all, so a returning user's library is never topped up) and finds
- * the copy by name. null = not found; the caller falls back to home.
+ * seeds the library exactly as the templates screen does and finds the copy by
+ * name. The seeder tops a library up one release at a time and never brings
+ * back a template the user deleted or renamed, so it runs every time: a
+ * returning user who re-runs onboarding and answers "at home" gets the home
+ * days instead of landing on home with nothing to start. null = not found
+ * (the user deleted that one); the caller falls back to home.
  */
 export async function resolveStoredTemplateId(
   builtin: Pick<BuiltInWorkoutTemplate, 'name'>
 ): Promise<string | null> {
-  if ((await getWorkoutTemplateCount()) === 0) {
-    await initializeBuiltInWorkoutTemplates();
-  }
+  await initializeBuiltInWorkoutTemplates();
   const all = await getWorkoutTemplates();
   const copy =
     all.find((t) => t.isBuiltin && t.name === builtin.name) ??

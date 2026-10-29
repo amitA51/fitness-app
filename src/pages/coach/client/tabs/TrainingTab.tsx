@@ -135,7 +135,7 @@ export function TrainingTab({
 
       <Section title="תוכנית אימון">
         <Button variant="primary" fullWidth onClick={() => setBuilderOpen(true)}>
-          <Dumbbell size={16} aria-hidden="true" /> בנה תוכנית
+          <Dumbbell size={16} aria-hidden="true" /> בניית תוכנית
         </Button>
       </Section>
 

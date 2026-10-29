@@ -51,7 +51,6 @@ export default function CoachPrograms() {
   return (
     <CoachPage
       title="ספריית התוכניות"
-      subtitle="Programs"
       onBack={() => navigate('/coach')}
       actions={
         <Button
@@ -75,7 +74,7 @@ export default function CoachPrograms() {
           <EmptyState
             illustration="generic"
             title="עדיין אין תוכניות בספרייה"
-            description="בנה תוכנית פעם אחת ושייך אותה לכל מתאמן או קבוצה בלחיצה."
+            description="בנו תוכנית פעם אחת ושייכו אותה לכל מתאמן או קבוצה בלחיצה."
             action={{ label: 'תוכנית חדשה', onClick: () => setBuilderOpen(true) }}
           />
         ) : (
@@ -142,8 +141,8 @@ export default function CoachPrograms() {
             }}
           >
             <ClipboardList size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
-            כדי לשייך תוכנית — היכנס למתאמן או לקבוצה ובחר "בניית תוכנית". תבנית שמורה נטענת משם
-            בלחיצה.
+            כדי לשייך תוכנית, פתחו מתאמן (לשונית "אימונים") או קבוצה ובחרו "בניית תוכנית". תבנית
+            שמורה נטענת משם בלחיצה.
           </p>
         </Section>
       )}

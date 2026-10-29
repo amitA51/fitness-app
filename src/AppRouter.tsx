@@ -46,10 +46,12 @@ import { GuidanceProvider } from './contexts/GuidanceContext';
 import { PageThemeProvider } from './contexts/PageThemeContext';
 import { PageErrorBoundary } from './errors/PageErrorBoundary';
 import { useCloudDataReflection } from './hooks/useCloudDataReflection';
+import { useHealthAutoImport } from './hooks/useHealthAutoImport';
 import { useIsAppAdmin } from './hooks/useIsAppAdmin';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useStravaAutoSync } from './hooks/useStravaAutoSync';
 import type { OnboardingData } from './pages/OnboardingFlow';
+import { hasSignUpIntent, markWelcomeSeen } from './pages/login/firstLaunch';
 import { trackFunnel } from './services/analytics/funnel';
 import {
   INVITE_CONTINUATION_CHANGED_EVENT,
@@ -174,7 +176,7 @@ export function routeSlideOffset(isBack: boolean): number {
 // ----------------------------------------------------------------------------
 
 export function AppRouter() {
-  const { status, user } = useAuth();
+  const { status, user, clearGuest } = useAuth();
   const [onboardingDone, setOnboardingDone] = useState<boolean>(
     () => localStorage.getItem('onboarding_completed') === 'true'
   );
@@ -207,6 +209,12 @@ export function AppRouter() {
     setOnboardingDone(localStorage.getItem('onboarding_completed') === 'true');
     setPendingInviteRedirect(getPendingInviteRedirect());
   }, [user?.id]);
+
+  // An account has been used on this device: from now on a sign-out returns
+  // to the sign-in choice, never to the first-launch welcome.
+  useEffect(() => {
+    if (status === 'authenticated') markWelcomeSeen();
+  }, [status]);
 
   // When the user becomes authenticated or enters guest mode, hydrate profile
   // defaults from any previously saved onboarding data. Mirrors the old
@@ -253,18 +261,25 @@ export function AppRouter() {
     }
   }, [status, onboardingDone]);
 
-  const handleOnboardingComplete = useCallback((data: OnboardingData) => {
-    saveOnboardingData(data);
-    // Activation step: the denominator for every later funnel rate. Onboarding
-    // has no role step — coach status is granted by the app owner on the server
-    // (profiles.role) — so the role is a literal, not a read of a field nobody
-    // sets. The old `data.role ?? 'trainee'` emitted "" for every user, because
-    // `??` does not catch the empty-string sentinel the field defaulted to.
-    // `persona` is the who-are-you answer (solo / invited / coach): an intent,
-    // never a role, and the number the coach-marketing funnel needs.
-    trackFunnel('onboarding_completed', { role: 'trainee', persona: data.persona || 'solo' });
-    setOnboardingDone(true);
-  }, []);
+  const handleOnboardingComplete = useCallback(
+    (data: OnboardingData) => {
+      saveOnboardingData(data);
+      // Activation step: the denominator for every later funnel rate. Onboarding
+      // has no role step — coach status is granted by the app owner on the server
+      // (profiles.role) — so the role is a literal, not a read of a field nobody
+      // sets. The old `data.role ?? 'trainee'` emitted "" for every user, because
+      // `??` does not catch the empty-string sentinel the field defaulted to.
+      // `persona` is the who-are-you answer (solo / invited / coach): an intent,
+      // never a role, and the number the coach-marketing funnel needs.
+      trackFunnel('onboarding_completed', { role: 'trainee', persona: data.persona || 'solo' });
+      setOnboardingDone(true);
+      // A guest who tapped "שמרו את ההתקדמות בחשבון" on the first-workout
+      // screen: the answers are saved above, then guest mode is left so the
+      // sign-up form opens. What the guest saved moves into the new account.
+      if (status === 'guest' && hasSignUpIntent()) clearGuest();
+    },
+    [status, clearGuest]
+  );
 
   const handleOnboardingSkip = useCallback((data: OnboardingData) => {
     // The skip dialog promises "you can complete this in settings later", so we
@@ -853,6 +868,9 @@ function AppShell() {
   // Strava activities (Garmin → Strava → here) while the app is open. A no-op
   // for anyone who never linked Strava.
   useStravaAutoSync();
+  // Watch workouts from Apple Health / Health Connect. A no-op on the web and
+  // for anyone who never turned the import on.
+  useHealthAutoImport();
   // Guest mode hides the pending-sync banner (a guest has no cloud target).
   const { isGuest } = useAuth();
   const mainRef = useRef<HTMLElement | null>(null);

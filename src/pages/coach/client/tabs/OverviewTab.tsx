@@ -36,6 +36,8 @@ interface OverviewTabProps {
   onMessage: () => void;
   /** Called after a successful status change so the orchestrator can navigate away. */
   onPaused: () => void;
+  /** Called after a paused trainee is made active again, to reload the screen. */
+  onResumed: () => void;
 }
 
 // ── Verdict ──────────────────────────────────────────────────────────────────────
@@ -59,12 +61,23 @@ export interface ClientVerdict {
 
 /**
  * Build the overview verdict from analytics + the latest weight trend. Priority:
- * inactivity (gravest) → no sessions this week → positive momentum → steady.
+ * paused link (the coach chose to stop tracking) → inactivity (gravest) → no
+ * sessions this week → positive momentum → steady.
  */
 export function computeVerdict(
   analytics: ClientAnalytics | null,
-  weights: readonly BodyWeightEntry[]
+  weights: readonly BodyWeightEntry[],
+  linkStatus?: CoachClient['status']
 ): ClientVerdict {
+  // A paused trainee is not "at risk": the coach paused them on purpose, so
+  // nagging about missed workouts would be noise.
+  if (linkStatus === 'paused') {
+    return {
+      sentence: 'מושהה — אין צורך במעקב עד שתחזירו לפעיל',
+      action: 'none',
+      tone: 'var(--fs-muted)',
+    };
+  }
   if (!analytics) {
     return { sentence: 'אין עדיין נתוני פעילות', action: 'none', tone: 'var(--fs-muted)' };
   }
@@ -78,7 +91,8 @@ export function computeVerdict(
   }
   if (analytics.level === 'inactive' && days != null) {
     return {
-      sentence: `לא התאמן ${days} ימים — שווה לבדוק מה קורה`,
+      // Gender-neutral: the trainee may be a man or a woman.
+      sentence: `${days} ימים בלי אימון — שווה לבדוק מה קורה`,
       action: 'message',
       tone: 'var(--fs-warn)',
     };
@@ -118,10 +132,13 @@ function weightDelta(weights: readonly BodyWeightEntry[]): number | null {
   return Math.round((current - oldest) * 10) / 10;
 }
 
-function lastActivityLabel(analytics: ClientAnalytics | null): string {
-  if (!analytics || analytics.daysSinceActivity == null) return '—';
-  if (analytics.daysSinceActivity === 0) return 'היום';
-  return `לפני ${analytics.daysSinceActivity} ימים`;
+/** "When did they last train", in natural Hebrew: never "לפני 1 ימים". */
+export function lastActivityLabel(daysSinceActivity: number | null | undefined): string {
+  if (daysSinceActivity == null) return '—';
+  if (daysSinceActivity <= 0) return 'היום';
+  if (daysSinceActivity === 1) return 'אתמול';
+  if (daysSinceActivity === 2) return 'לפני יומיים';
+  return `לפני ${daysSinceActivity} ימים`;
 }
 
 interface StreakStripProps {
@@ -209,10 +226,11 @@ export function OverviewTab({
   weights,
   onMessage,
   onPaused,
+  onResumed,
 }: OverviewTabProps) {
   const [confirmPause, setConfirmPause] = useState(false);
   const [busy, setBusy] = useState(false);
-  const verdict = computeVerdict(analytics, weights);
+  const verdict = computeVerdict(analytics, weights, link?.status);
 
   // ONE week-adherence fetch shared by WeekGrid + StreakStrip (it aggregates
   // 4 queries — running it twice doubled the load). `[clientId]` re-fetches
@@ -237,6 +255,27 @@ export function OverviewTab({
     onPaused();
   };
 
+  // Same contract as the roster's paused section (CoachClients): the pause
+  // dialog promises the coach can bring the trainee back at any time, and the
+  // trainee's own screen is where the coach is when they decide to.
+  const resume = async () => {
+    if (!link) return;
+    setBusy(true);
+    const { error } = await setClientStatus(link.id, 'active');
+    setBusy(false);
+    if (error) {
+      showToast(
+        error.includes('seat_limit_reached')
+          ? 'כל המקומות תפוסים. השהו מתאמן אחר כדי לחדש.'
+          : 'החידוש נכשל. נסו שוב.',
+        'error'
+      );
+      return;
+    }
+    showToast('המתאמן חזר לפעיל', 'success');
+    onResumed();
+  };
+
   return (
     <>
       <VerdictStrip verdict={verdict} onMessage={onMessage} />
@@ -245,14 +284,26 @@ export function OverviewTab({
         <div className="grid grid-cols-2 gap-2">
           <Stat
             label="מצב"
-            value={analytics ? clientStatusMeta(analytics.level).label : '—'}
-            color={analytics ? clientStatusMeta(analytics.level).color : undefined}
+            value={
+              link?.status === 'paused'
+                ? 'מושהה'
+                : analytics
+                  ? clientStatusMeta(analytics.level).label
+                  : '—'
+            }
+            color={
+              link?.status === 'paused'
+                ? 'var(--fs-muted)'
+                : analytics
+                  ? clientStatusMeta(analytics.level).color
+                  : undefined
+            }
           />
           <Stat
             label="אימונים (7 ימים)"
             value={analytics ? String(analytics.sessionsLast7) : '—'}
           />
-          <Stat label="פעילות אחרונה" value={lastActivityLabel(analytics)} />
+          <Stat label="פעילות אחרונה" value={lastActivityLabel(analytics?.daysSinceActivity)} />
           <Stat label="משקל אחרון" value={latestWeight ? `${latestWeight} ק"ג` : '—'} />
         </div>
       </Section>
@@ -294,6 +345,14 @@ export function OverviewTab({
             onConfirm={pause}
             onCancel={() => setConfirmPause(false)}
           />
+        </Section>
+      )}
+
+      {link && link.status === 'paused' && (
+        <Section title="ניהול">
+          <Button variant="primary" fullWidth isLoading={busy} onClick={() => void resume()}>
+            החזרה לפעיל
+          </Button>
         </Section>
       )}
     </>

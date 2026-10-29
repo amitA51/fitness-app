@@ -42,13 +42,14 @@ test.describe('Smoke — unauthenticated landing', () => {
 
     // The brand masthead tagline is the most stable fixture on the login screen.
     // It is rendered immediately (no auth required) and is unique on the page.
-    const tagline = page.getByText('כתוב סטים. תראה התקדמות.');
+    const tagline = page.getByText('כתבו סטים. ראו התקדמות.');
     await expect(tagline).toBeVisible({ timeout: 10_000 });
 
-    // At least one login action button must be reachable.
-    // "המשיכו כאורח" (Continue as Guest) is always visible regardless of whether
-    // Supabase is configured — it is the safest stable CTA to assert on.
-    const guestButton = page.getByRole('button', { name: 'המשיכו כאורח' });
+    // At least one launch action button must be reachable.
+    // A clean first launch opens on the welcome, whose main action "בואו נתחיל"
+    // (start as a guest) is always visible regardless of whether Supabase is
+    // configured — it is the safest stable CTA to assert on.
+    const guestButton = page.getByRole('button', { name: 'בואו נתחיל' });
     await expect(guestButton).toBeVisible();
 
     // RTL invariant — the document direction must be rtl (set in Login page root).

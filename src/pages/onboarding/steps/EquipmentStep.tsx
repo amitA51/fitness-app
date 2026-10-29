@@ -1,4 +1,4 @@
-import { Dumbbell, House, MapPin, PersonStanding } from 'lucide-react';
+import { Dumbbell, House, MapPin, PersonStanding, Weight } from 'lucide-react';
 import type React from 'react';
 import type { EquipmentAccess } from '../../../services/intelligence/profile';
 import { ChoiceCard, StepFrame } from '../components/Choice';
@@ -18,10 +18,16 @@ const OPTIONS: readonly {
     icon: <Dumbbell size={24} />,
   },
   {
+    value: 'home_full',
+    title: 'בבית, עם ספסל ומשקולות',
+    description: 'ספסל ומשקולות יד',
+    icon: <House size={24} />,
+  },
+  {
     value: 'home_minimal',
     title: 'בבית, עם משקולות',
-    description: 'משקולות יד, אולי ספסל',
-    icon: <House size={24} />,
+    description: 'משקולות יד או קטלבל, בלי ספסל',
+    icon: <Weight size={24} />,
   },
   {
     value: 'bodyweight',

@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  TEMPLATE, not yet wired into the Xcode project on purpose: an Associated
-  Domains entitlement that the App ID does not have makes the signed build fail.
-  Owner steps (see plans/briefs/batch-47/T-148-REPORT.md, "Deep links"):
+  TEMPLATE, not yet wired into the Xcode project on purpose: an entitlement that
+  the App ID does not have makes the signed build fail.
+  Owner steps (see plans/briefs/batch-47/T-148-REPORT.md, "Deep links", and
+  plans/briefs/batch-48/T-154-OWNER.md, "Apple Health"):
   1. developer.apple.com -> Identifiers -> com.sparkos.fitness -> enable
-     Associated Domains; regenerate the provisioning profile.
-  2. Xcode -> App target -> Signing & Capabilities -> + Associated Domains, or set
+     Associated Domains AND HealthKit; regenerate the provisioning profile.
+  2. Xcode -> App target -> Signing & Capabilities -> + Associated Domains and
+     + HealthKit (no Clinical Health Records, no Background Delivery), or set
      CODE_SIGN_ENTITLEMENTS = App/App.entitlements in both build configurations.
   3. Put the Team ID into public/.well-known/apple-app-site-association.
   The domain must equal PUBLIC_SITE_ORIGIN (src/utils/publicSite.ts).
+  HealthKit is read-only here (src/services/health/): workouts, heart rate,
+  body weight. The empty access array means no clinical records.
 -->
 <plist version="1.0">
 <dict>
@@ -17,5 +21,9 @@
 	<array>
 		<string>applinks:fitness-app-amit.netlify.app</string>
 	</array>
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
 </dict>
 </plist>

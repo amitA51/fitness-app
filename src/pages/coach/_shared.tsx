@@ -311,10 +311,10 @@ export function SectionError({ onRetry }: { onRetry: () => void }) {
           lineHeight: 1.6,
         }}
       >
-        לא ניתן לטעון את הנתונים. בדוק את החיבור לאינטרנט ונסה שוב.
+        לא ניתן לטעון את הנתונים. בדקו את החיבור לאינטרנט ונסו שוב.
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
-        נסה שוב
+        נסו שוב
       </Button>
     </div>
   );

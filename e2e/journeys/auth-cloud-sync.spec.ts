@@ -36,7 +36,9 @@ class LoginPage {
   }
 
   async signInWithEmail(email: string, password: string) {
-    // Click "כניסה עם חשבון" to reveal the credentials form.
+    // A clean first launch opens on the welcome: "כבר יש לי חשבון" leads to the
+    // sign-in choice, then "כניסה עם חשבון" reveals the credentials form.
+    await this.page.getByRole('button', { name: 'כבר יש לי חשבון' }).click();
     await this.page.getByRole('button', { name: 'כניסה עם חשבון' }).click();
     await this.page.getByLabel(/אימייל|מייל|email/i).fill(email);
     await this.page.getByLabel(/סיסמה|password/i).fill(password);

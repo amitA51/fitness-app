@@ -6,7 +6,7 @@
 
 import { logger } from '../utils/logger';
 import { isTimeoutError, withTimeout } from '../utils/withTimeout';
-import { BUSY, withSyncLock } from './syncLock';
+import { BUSY, SYNC_LOCK_BUSY_ERROR, withSyncLock } from './syncLock';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1535,6 +1535,20 @@ export async function clearMutationQueueForOwner(userId: string | null): Promise
  * Queue entries stamped `__guest__` can never replay (replay quarantines
  * ownerless owners), so re-stamping is also required for them to upload at all.
  *
+ * Only the re-stamp is awaited. The full push used to be awaited too, inside
+ * the auth transition, which held the Login screen up for every table's upload
+ * (many seconds on gym data, and an invitation to tap again). It now runs in
+ * the background, and the first pull follows it:
+ *   • The push retries while the sync lock is taken (this tab's queue replay or
+ *     the routine sign-in pull got there first), so it is never skipped.
+ *   • When it has landed, one pull runs. A routine pull that arrived while the
+ *     push held the lock was deferred, not lost; this is the pull that brings
+ *     the account's cloud rows in, after the guest's rows are up. Both sides
+ *     are per-row and non-destructive (supabaseSyncPull "PULL POLICY"), so a
+ *     pull that slipped in first can neither drop nor duplicate a row.
+ *   • `waitForGuestAdoptionPush()` resolves when that is done, for any caller
+ *     that must not pull before it.
+ *
  * Failures are logged per step but never thrown past a best-effort boundary:
  * an unreachable network still leaves local data intact under the new owner
  * marker, and the next successful sync drains it.
@@ -1559,10 +1573,40 @@ export async function adoptGuestDataForUser(newUserId: string | null): Promise<v
     tx.onabort = () => reject(tx.error);
   });
 
+  const push = pushAdoptedGuestData();
+  guestAdoptionPush = push;
+  void push.finally(() => {
+    if (guestAdoptionPush === push) guestAdoptionPush = null;
+  });
+}
+
+/** How long the adoption push waits for the sync lock between attempts. */
+const ADOPTION_LOCK_RETRY_MS = 3_000;
+/** Attempts before the push is left to the queue and the next full sync. */
+const ADOPTION_PUSH_ATTEMPTS = 10;
+
+let guestAdoptionPush: Promise<void> | null = null;
+
+/** Resolves once the background adoption push (and the pull after it) finished. */
+export function waitForGuestAdoptionPush(): Promise<void> {
+  return guestAdoptionPush ?? Promise.resolve();
+}
+
+async function pushAdoptedGuestData(): Promise<void> {
   try {
-    const { syncAllData } = await import('./supabaseSyncOrchestrator');
-    const result = await syncAllData();
-    logger.sync.info('Guest data adoption push finished', { result });
+    const { syncAllData, pullAllData } = await import('./supabaseSyncOrchestrator');
+    for (let attempt = 1; attempt <= ADOPTION_PUSH_ATTEMPTS; attempt++) {
+      const result = await syncAllData();
+      if (result.error !== SYNC_LOCK_BUSY_ERROR) {
+        logger.sync.info('Guest data adoption push finished', { result });
+        // Pulled even after a failed push, as the sign-in always did: rows
+        // that did not go up stay local and queued, and the merge keeps them.
+        await pullAllData();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, ADOPTION_LOCK_RETRY_MS));
+    }
+    logger.sync.warn('Guest data adoption push kept finding the sync lock taken; left queued');
   } catch (err) {
     logger.sync.warn('Guest data adoption push failed; data stays queued locally', err);
   }

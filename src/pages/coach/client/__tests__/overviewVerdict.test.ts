@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientAnalytics } from '../../../../services/coach';
 import type { BodyWeightEntry } from '../../../../types';
-import { computeVerdict } from '../tabs/OverviewTab';
+import { computeVerdict, lastActivityLabel } from '../tabs/OverviewTab';
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -79,5 +79,42 @@ describe('computeVerdict', () => {
     const v = computeVerdict(analytics('active', { sessionsLast7: 1 }), []);
     expect(v.sentence).toContain('אימון אחד');
     expect(v.sentence).not.toContain('1 אימונים');
+  });
+
+  it('words inactivity without a gendered verb (the trainee may be a woman)', () => {
+    const v = computeVerdict(analytics('inactive', { daysSinceActivity: 20 }), []);
+    expect(v.sentence).toContain('20 ימים בלי אימון');
+    expect(v.sentence).not.toContain('התאמן');
+  });
+
+  it('does not nag about a paused trainee, whatever the activity says', () => {
+    const v = computeVerdict(analytics('inactive', { daysSinceActivity: 30 }), [], 'paused');
+    expect(v.action).toBe('none');
+    expect(v.tone).toBe('var(--fs-muted)');
+    expect(v.sentence).toContain('מושהה');
+    expect(v.sentence).not.toContain('30');
+  });
+
+  it('keeps the activity verdict for an active link', () => {
+    const v = computeVerdict(analytics('at_risk', { daysSinceActivity: 10 }), [], 'active');
+    expect(v.action).toBe('message');
+  });
+});
+
+describe('lastActivityLabel', () => {
+  it('reads today / yesterday / two days ago in natural Hebrew', () => {
+    expect(lastActivityLabel(0)).toBe('היום');
+    expect(lastActivityLabel(1)).toBe('אתמול');
+    expect(lastActivityLabel(2)).toBe('לפני יומיים');
+  });
+
+  it('never says "לפני 1 ימים"', () => {
+    expect(lastActivityLabel(1)).not.toContain('1');
+  });
+
+  it('counts days from three on, and shows a dash without data', () => {
+    expect(lastActivityLabel(10)).toBe('לפני 10 ימים');
+    expect(lastActivityLabel(null)).toBe('—');
+    expect(lastActivityLabel(undefined)).toBe('—');
   });
 });

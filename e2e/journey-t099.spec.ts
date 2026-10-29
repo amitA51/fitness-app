@@ -282,8 +282,8 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     await page.waitForTimeout(2500);
     await probe(page, '0-cold-launch');
     await clearGates(page);
-    if (!(await tap(page, 'button:has-text("המשיכו כאורח")', 'continue as guest'))) {
-      find('HIGH', '0-cold-launch', 'a guest entry point on the launch screen', 'no "המשיכו כאורח" button');
+    if (!(await tap(page, 'button:has-text("בואו נתחיל")', 'start as guest (welcome)'))) {
+      find('HIGH', '0-cold-launch', 'a guest entry point on the launch screen', 'no "בואו נתחיל" button');
     }
     await page.waitForTimeout(1600);
     await clearGates(page);
@@ -2075,8 +2075,8 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     await page.waitForTimeout(2500);
     await probe108(page, 'A-launch');
     await gates108(page);
-    if (!(await tap108(page, 'button:has-text("המשיכו כאורח")', 'continue as guest'))) {
-      find108('HIGH', 'A-cold-launch', 'a guest entry point', 'no "המשיכו כאורח" button');
+    if (!(await tap108(page, 'button:has-text("בואו נתחיל")', 'start as guest (welcome)'))) {
+      find108('HIGH', 'A-cold-launch', 'a guest entry point', 'no "בואו נתחיל" button');
     }
     await page.waitForTimeout(1600);
     await gates108(page);

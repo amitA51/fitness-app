@@ -1,9 +1,11 @@
 import { m } from 'framer-motion';
 import { ChevronRight, Clock, Dumbbell, ListChecks, Play } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
+import { isSupabaseConfigured } from '../../../lib/supabase';
 import type { FirstWorkoutPick } from '../../../services/trainingProfile';
 import { cardioActivityConfig } from '../../../utils/cardio';
+import { isGuestDevice, requestSignUpForm } from '../../login/firstLaunch';
 import { StepFrame } from '../components/Choice';
 import { StepHeader } from '../components/ProgressDots';
 
@@ -42,6 +44,9 @@ export function FirstWorkoutStep({
   const firstName = name.trim().split(/\s+/)[0] ?? '';
   const title = firstName ? `${firstName}, הכול מוכן` : 'הכול מוכן';
   const titleId = useId();
+  // Read once: guest mode cannot change while this screen is up, and the
+  // screen renders outside AuthProvider in tests.
+  const [offerAccount] = useState(() => isGuestDevice() && isSupabaseConfigured());
 
   return (
     <StepFrame direction={direction}>
@@ -129,6 +134,37 @@ export function FirstWorkoutStep({
               </p>
             )}
           </m.section>
+        )}
+
+        {/* Soft account offer — guests only, one line and one button, never a
+            dialog. It finishes onboarding like "אחר כך" (the answers are kept)
+            and opens the sign-up form; skipping it costs nothing. */}
+        {offerAccount && (
+          <div className="mt-4 px-1 flex flex-col items-start gap-1">
+            <p style={{ ...meta, margin: 0 }}>האימונים נשמרים כרגע רק במכשיר הזה.</p>
+            <button
+              type="button"
+              onClick={() => {
+                requestSignUpForm();
+                onLater();
+              }}
+              disabled={busy}
+              className="focus-ring"
+              style={{
+                minHeight: 44,
+                padding: 0,
+                background: 'none',
+                border: 'none',
+                fontFamily: 'var(--font-body)',
+                fontSize: 15,
+                fontWeight: 700,
+                color: 'var(--fs-accent-text)',
+                cursor: busy ? 'default' : 'pointer',
+              }}
+            >
+              שמרו את ההתקדמות בחשבון
+            </button>
+          </div>
         )}
       </div>
 

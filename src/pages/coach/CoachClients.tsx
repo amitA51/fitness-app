@@ -13,8 +13,11 @@ import { Input } from '../../components/ui/Input';
 import {
   BULK_NUDGE_MAX,
   type ClientOverviewRow,
+  type RosterBucket,
+  type RosterEntry,
   attentionRank,
-  getClientsOverview,
+  bucketRank,
+  getClientsRoster,
   getSeatUsage,
   listClients,
   sendBulkMessage,
@@ -32,7 +35,7 @@ import {
   formatDate,
   useAsyncData,
 } from './_shared';
-import { RosterRow, useRosterSignals } from './rosterPrimitives';
+import { RosterBucketChips, RosterRow, useRosterSignals } from './rosterPrimitives';
 
 type SortMode = 'attention' | 'name' | 'activity';
 
@@ -43,8 +46,8 @@ export default function CoachClients() {
     loading,
     error,
     reload,
-  } = useAsyncData<ClientOverviewRow[]>(
-    () => listClients('active').then((clients) => getClientsOverview(clients)),
+  } = useAsyncData<RosterEntry[]>(
+    () => listClients('active').then((clients) => getClientsRoster(clients)),
     []
   );
   const { data: seats, reload: reloadSeats } = useAsyncData(() => getSeatUsage(), {
@@ -81,6 +84,7 @@ export default function CoachClients() {
   };
   const [search, setSearch] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [activeBucket, setActiveBucket] = useState<RosterBucket | null>(null);
   const [sort, setSort] = useState<SortMode>('attention');
 
   // Multi-select bulk-nudge: opt-in select mode reveals a Checkbox per row and a
@@ -109,12 +113,22 @@ export default function CoachClients() {
 
   // Same triage signals as CoachHome's attention list — ONE batched fetch per
   // source for the whole roster (no N+1); chips stay hidden while in flight.
+  // The "missed this week" chip is NOT shown here: the row's reason line says
+  // it, counted against the trainee's sessions — the signal's status-only
+  // count would disagree with it (see the standing note in coachAnalytics).
   const clientIds = useMemo(() => rows.map((r) => r.client.clientId), [rows]);
   const { signals, signalsLoading } = useRosterSignals(clientIds);
   const allTags = useMemo(
     () => [...new Set(rows.flatMap((r) => r.client.tags ?? []))].sort(),
     [rows]
   );
+  // The chips count the whole active roster — the morning summary — not the
+  // search/tag subset.
+  const bucketCounts = useMemo(() => {
+    const counts: Record<RosterBucket, number> = { on_track: 0, attention: 0, at_risk: 0 };
+    for (const r of rows) counts[r.standing.bucket] += 1;
+    return counts;
+  }, [rows]);
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -125,6 +139,7 @@ export default function CoachClients() {
       );
     }
     if (activeTag) list = list.filter((r) => r.client.tags?.includes(activeTag));
+    if (activeBucket) list = list.filter((r) => r.standing.bucket === activeBucket);
     const sorted = [...list];
     if (sort === 'name') {
       sorted.sort((a, b) =>
@@ -150,14 +165,16 @@ export default function CoachClients() {
         return joined(b) - joined(a);
       });
     } else {
-      // "attention" sort: clients waiting on a reply (unread > 0) float to the
-      // very top — answering a message is the highest-frequency triage action.
-      // Tiebreak: unread desc, then the staleness-based attentionRank. While the
-      // unread signal is still loading we fall back to attentionRank alone so the
-      // list never reorders under the user mid-fetch.
+      // "attention" sort (the default): at risk first, then needs attention,
+      // then on track. Inside a bucket, clients waiting on a reply (unread > 0)
+      // float up — answering a message is the highest-frequency triage action —
+      // then the staleness-based attentionRank. While the unread signal is still
+      // loading we skip it so the list never reorders under the user mid-fetch.
       const unread = (r: ClientOverviewRow) =>
         signalsLoading ? 0 : (signals.unreadByClient[r.client.clientId] ?? 0);
       sorted.sort((a, b) => {
+        const byBucket = bucketRank(b.standing.bucket) - bucketRank(a.standing.bucket);
+        if (byBucket !== 0) return byBucket;
         const ua = unread(a);
         const ub = unread(b);
         if (ua > 0 || ub > 0) {
@@ -167,12 +184,13 @@ export default function CoachClients() {
       });
     }
     return sorted;
-  }, [rows, search, activeTag, sort, signals.unreadByClient, signalsLoading]);
+  }, [rows, search, activeTag, activeBucket, sort, signals.unreadByClient, signalsLoading]);
 
-  const hasFilter = search.trim().length > 0 || activeTag !== null;
+  const hasFilter = search.trim().length > 0 || activeTag !== null || activeBucket !== null;
   const clearFilter = () => {
     setSearch('');
     setActiveTag(null);
+    setActiveBucket(null);
   };
 
   // Hide the seat subtitle until meaningful (avoid a "0/0 מושבים" flash); digits
@@ -227,6 +245,15 @@ export default function CoachClients() {
       }
     >
       <Section title="מתאמנים פעילים">
+        {!loading && !error && rows.length > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <RosterBucketChips
+              counts={bucketCounts}
+              active={activeBucket}
+              onChange={setActiveBucket}
+            />
+          </div>
+        )}
         <div className="mb-2">
           <Input
             type="text"
@@ -335,7 +362,7 @@ export default function CoachClients() {
                   !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
                 }
                 today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
-                missed={signalsLoading ? 0 : (signals.missedThisWeek[row.client.clientId] ?? 0)}
+                standing={row.standing}
               />
             )
           )

@@ -18,12 +18,14 @@ import { CONDITIONING_EXERCISES } from './conditioning';
 import { CORE_EXERCISES } from './core';
 import { FUNCTIONAL_GEAR_EXERCISES } from './functionalGear';
 import { GLUTE_EXERCISES } from './glutes';
+import { HOME_BASICS_EXERCISES } from './homeBasics';
 import { KETTLEBELL_EXERCISES } from './kettlebell';
 import { LOWER_BODY_EXERCISES } from './lowerBody';
 import { MACHINE_EXERCISES } from './machines';
 import { MOBILITY_EXERCISES } from './mobility';
 import { POWER_EXERCISES } from './power';
 import { SPECIALTY_BAR_EXERCISES } from './specialtyBars';
+import { SPORT_EXERCISES } from './sports';
 import { STRETCHING_EXERCISES } from './stretching';
 import type { CatalogExercise } from './types';
 import { UPPER_BODY_EXERCISES } from './upperBody';
@@ -44,7 +46,11 @@ export const MODULAR_EXERCISE_GROUPS: CatalogExercise[] = [
  * The 2026-10-28 expansion: the equipment families and training styles the
  * library had no entries for (kettlebell, band, Smith and machine variants,
  * specialty bars, suspension, functional gear, calisthenics, plyometrics,
- * strongman, stretching, glute work, common accessories).
+ * strongman, stretching, glute work, common accessories), plus the beginner
+ * home rungs the home / bodyweight starter templates use and the sports the
+ * cardio screens log (both added 2026-10-29, while this release was still
+ * unshipped: it is not on master, and catalogQuality freezes only the older
+ * releases' counts).
  */
 export const LIBRARY_EXPANSION_2026_10: CatalogExercise[] = [
   ...ACCESSORY_EXERCISES,
@@ -57,4 +63,6 @@ export const LIBRARY_EXPANSION_2026_10: CatalogExercise[] = [
   ...ATHLETIC_EXERCISES,
   ...FUNCTIONAL_GEAR_EXERCISES,
   ...STRETCHING_EXERCISES,
+  ...HOME_BASICS_EXERCISES,
+  ...SPORT_EXERCISES,
 ];

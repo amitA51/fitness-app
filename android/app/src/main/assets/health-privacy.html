@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!--
+  Shown by Health Connect's "Privacy policy" link (@capgo/capacitor-health
+  PermissionsRationaleActivity, see res/values/strings.xml
+  health_connect_privacy_policy_url). That WebView runs with JavaScript OFF, so
+  the site's /legal/privacy page (a React route) would render blank there; this
+  page is static on purpose. Keep it in step with the health-data section of
+  the full policy (draft in plans/briefs/batch-48/T-154-OWNER.md). It lives
+  outside assets/public because `npx cap sync` replaces that folder.
+-->
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>פרטיות: נתוני בריאות</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        padding: 24px 20px 40px;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        color: #132327;
+        background: #ffffff;
+      }
+      h1 { font-size: 22px; margin: 0 0 16px; }
+      h2 { font-size: 17px; margin: 24px 0 8px; }
+      p, li { margin: 0 0 8px; }
+      ul { padding-inline-start: 20px; margin: 0 0 8px; }
+      .url { font-size: 15px; white-space: nowrap; }
+      @media (prefers-color-scheme: dark) {
+        body { color: #f0f0f0; background: #111111; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SparkOS Fitness: נתוני בריאות</h1>
+
+    <p>
+      כשמחברים את Health Connect, האפליקציה קוראת ממנו נתונים רק כדי להכניס לתוכה את האימונים
+      שלכם מהשעון. היא לא כותבת אליו דבר.
+    </p>
+
+    <h2>מה נקרא</h2>
+    <ul>
+      <li>אימונים: סוג, שעת התחלה, משך, מרחק וקלוריות</li>
+      <li>דופק בזמן האימון: ממוצע ומקסימום</li>
+      <li>משקל גוף: השקילה האחרונה</li>
+    </ul>
+
+    <h2>מה נעשה עם הנתונים</h2>
+    <ul>
+      <li>הם נשמרים כאימונים ושקילות ביומן שלכם באפליקציה, במכשיר, ואם התחברתם לחשבון, גם בחשבון שלכם בענן של האפליקציה.</li>
+      <li>מאמן שחיברתם לחשבון רואה אותם כמו כל אימון אחר שלכם.</li>
+      <li>אם הפעלתם את שיתוף הנתונים עם המאמן החכם, סיכום של האימונים האחרונים, כולל אלה שיובאו, נשלח לספק הבינה המלאכותית כדי לענות לכם. בלי ההסכמה הזו שום נתון לא נשלח אליו.</li>
+      <li>הם לא נמכרים ולא משמשים לפרסום או לשיווק.</li>
+    </ul>
+
+    <h2>איך מפסיקים</h2>
+    <ul>
+      <li>בהגדרות האפליקציה, תחת Health Connect, מכבים את הייבוא. מה שכבר נכנס נשאר.</li>
+      <li>את ההרשאה עצמה מבטלים בהגדרות Health Connect בטלפון.</li>
+      <li>בהגדרות האפליקציה, "מחיקת נתוני האימון" מוחקת מהמכשיר ומהענן גם את מה שיובא.</li>
+    </ul>
+
+    <p>מדיניות הפרטיות המלאה נמצאת באתר:</p>
+    <p><bdi class="url" dir="ltr">fitness-app-amit.netlify.app/legal/privacy</bdi></p>
+  </body>
+</html>

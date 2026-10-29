@@ -53,14 +53,25 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     'running_goal_v1',
     'cardio_last_activity',
     'cardio_live_v1',
+    // First run: the "I'm a coach" answer (appOnboarding COACH_INTENT_KEY) and
+    // the built-in template releases already offered to this library
+    // (dataService). Both belong to the account, like onboarding_completed.
+    'coach_intent',
+    'builtin_template_releases_v1',
   ] as const,
   localStorageKeyPrefixes: [
     'ai_tutorial_',
     // Strava link flags, sync clocks and the connect-in-progress marker.
     'strava_',
+    // Apple Health / Health Connect: "import on", last import, workouts seen.
+    // Per account, so the next person to sign in on a shared phone does not
+    // get the phone owner's watch workouts imported into their account.
+    'health_',
     // Last server answer of the consent and age gates, per user id.
     'consent_status_lkg:',
     'age_status_lkg:',
+    // One-time public-name fill, per user id (profile/displayNameSync).
+    'display_name_filled_v1:',
   ] as const,
   sessionStorageKeys: [
     'onboarding_step',

@@ -19,6 +19,25 @@ import { safeJsonParse } from '../../../utils/safeJson';
 import type { WorkoutAction, WorkoutState } from '../core/workoutTypes';
 import { clearPreviousDataCache } from './usePreviousData';
 
+/**
+ * What the coach-schedule and program reconciles need from a saved session.
+ * `session.templateId` is always null from the builder, so the template the
+ * runner was launched from is the attribution. Without it the schedule
+ * reconcile returned at once: a coach's planned workout never became "done",
+ * and the coach saw every trainee who trained as having missed it.
+ */
+export function sessionReconcileInput(
+  session: Pick<WorkoutSession, 'id' | 'startTime' | 'status' | 'templateId'>,
+  runnerTemplateId: string | undefined
+): { id: string; startTime: string; status: WorkoutSession['status']; templateId: string | null } {
+  return {
+    id: session.id,
+    startTime: session.startTime,
+    status: session.status,
+    templateId: runnerTemplateId ?? session.templateId ?? null,
+  };
+}
+
 interface UseWorkoutSaveParams {
   state: WorkoutState;
   dispatch: React.Dispatch<WorkoutAction>;
@@ -248,14 +267,10 @@ export function useWorkoutSave({
       // Best-effort: reconcile a coach-scheduled workout to "done" if this
       // completed session matches one planned for today. Dynamic import keeps
       // the coach service out of the workout bundle; never blocks the save.
+      const reconcileInput = sessionReconcileInput(session, templateId);
       void import('../../../services/coach/scheduleService')
         .then(({ reconcileScheduleOnSessionSave }) =>
-          reconcileScheduleOnSessionSave({
-            templateId: session.templateId,
-            startTime: session.startTime,
-            status: session.status,
-            id: session.id,
-          })
+          reconcileScheduleOnSessionSave(reconcileInput)
         )
         .catch(() => undefined);
 
@@ -264,16 +279,7 @@ export function useWorkoutSave({
       // module deliberately has no catalog import, so ordinary saves never
       // schedule the generated BBT payload; never blocks the save.
       void import('../../../services/programProgressService')
-        .then(({ reconcileProgramOnSessionSave }) =>
-          reconcileProgramOnSessionSave({
-            startTime: session.startTime,
-            status: session.status,
-            id: session.id,
-            // session.templateId is always null from the builder, so attribute
-            // via the template the runner was launched from instead.
-            templateId: templateId ?? session.templateId ?? null,
-          })
-        )
+        .then(({ reconcileProgramOnSessionSave }) => reconcileProgramOnSessionSave(reconcileInput))
         .catch(() => undefined);
     } catch (e) {
       // Show user-friendly error message via UI instead of console

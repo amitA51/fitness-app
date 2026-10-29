@@ -13,6 +13,7 @@ import { resendSignUpConfirmation, signIn } from '../../../services/supabaseAuth
 import { logger } from '../../../utils/logger';
 import { slideFromRight, staggerContainer, staggerItem } from '../animations';
 import { GhostLink } from '../components/GhostLink';
+import { PrimaryActionRow } from '../components/PrimaryActionRow';
 import type { SignInFormData, ValidationErrors } from '../types';
 
 const RESEND_SENT_TEXT = 'שלחנו קישור אימות חדש. פתחו את המייל ולחצו על הקישור.';
@@ -323,7 +324,7 @@ export function SignInStep({
         </m.div>
 
         {/* Submit button */}
-        <div className="px-5 pb-8">
+        <PrimaryActionRow>
           <Button
             variant="editorial"
             type="submit"
@@ -333,7 +334,7 @@ export function SignInStep({
           >
             התחברות
           </Button>
-        </div>
+        </PrimaryActionRow>
       </form>
     </m.div>
   );

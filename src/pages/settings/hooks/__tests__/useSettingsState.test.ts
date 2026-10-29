@@ -27,6 +27,23 @@ vi.mock('../../../../contexts/AuthContext', () => ({
 const getCurrentUser = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 vi.mock('../../../../services/supabaseAuth', () => ({ getCurrentUser }));
 
+// One body weight / one name (T-150): the stores the profile propagates into.
+const syncProfileWeightToLatest = vi.hoisted(() =>
+  vi.fn<[], Promise<number | null>>().mockResolvedValue(null)
+);
+vi.mock('../../../../services/bodyStatsService', () => ({ syncProfileWeightToLatest }));
+const recordWeighInFromProfile = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('../../../../services/bodyWeightReader', () => ({
+  isRecordableProfileWeight: (v: unknown) => typeof v === 'number' && v >= 30 && v <= 300,
+  recordWeighInFromProfile,
+}));
+const fillDisplayNameOnce = vi.hoisted(() => vi.fn().mockResolvedValue(false));
+const pushDisplayNameFromSettings = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock('../../../../services/profile/displayNameSync', () => ({
+  fillDisplayNameOnce,
+  pushDisplayNameFromSettings,
+}));
+
 const UNIFIED_KEY = 'sparkos_notification_config';
 const LEGACY_KEY = 'notification_settings';
 
@@ -116,5 +133,100 @@ describe('useSettingsState · account email', () => {
     rerender();
 
     expect(result.current.authEmail).toBe('new@example.com');
+  });
+});
+
+describe('useSettingsState · one body weight', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    authUser = null;
+    syncProfileWeightToLatest.mockReset();
+    syncProfileWeightToLatest.mockResolvedValue(null);
+    recordWeighInFromProfile.mockClear();
+  });
+
+  it('shows the latest weigh-in in the weight row, not the stale profile weight', async () => {
+    localStorage.setItem('user_profile', JSON.stringify({ name: 'דנה', weight: 85 }));
+    syncProfileWeightToLatest.mockResolvedValue(78);
+
+    const { result } = renderHook(() => useSettingsState());
+
+    await waitFor(() => expect(result.current.profile.weight).toBe(78));
+    // Loading is not an edit: no weigh-in is recorded for it.
+    expect(recordWeighInFromProfile).not.toHaveBeenCalled();
+  });
+
+  it('editing the weight records a weigh-in', async () => {
+    localStorage.setItem('user_profile', JSON.stringify({ name: 'דנה', weight: 85 }));
+    const { result } = renderHook(() => useSettingsState());
+    await waitFor(() => expect(result.current.profile.weight).toBe(85));
+
+    act(() => result.current.commitProfile({ ...result.current.profile, weight: 83 }));
+
+    expect(recordWeighInFromProfile).toHaveBeenCalledTimes(1);
+    expect(recordWeighInFromProfile).toHaveBeenCalledWith(83);
+    expect(JSON.parse(localStorage.getItem('user_profile') ?? '{}').weight).toBe(83);
+  });
+
+  it('a half-typed weight or an unrelated field change records nothing', async () => {
+    localStorage.setItem('user_profile', JSON.stringify({ name: 'דנה', weight: 85 }));
+    const { result } = renderHook(() => useSettingsState());
+    await waitFor(() => expect(result.current.profile.weight).toBe(85));
+
+    act(() => result.current.commitProfile({ ...result.current.profile, weight: 8 }));
+    act(() => result.current.commitProfile({ ...result.current.profile, gender: 'female' }));
+
+    expect(recordWeighInFromProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSettingsState · one name', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    authUser = null;
+    syncProfileWeightToLatest.mockResolvedValue(null);
+    fillDisplayNameOnce.mockClear();
+    pushDisplayNameFromSettings.mockClear();
+  });
+
+  it('a signed-in profile load runs the one-time display-name fill with the local name', async () => {
+    authUser = { id: 'u1', email: 'dana@example.com' };
+    localStorage.setItem('user_profile', JSON.stringify({ name: ' דנה ' }));
+
+    renderHook(() => useSettingsState());
+
+    await waitFor(() =>
+      expect(fillDisplayNameOnce).toHaveBeenCalledWith({
+        userId: 'u1',
+        email: 'dana@example.com',
+        localName: 'דנה',
+      })
+    );
+  });
+
+  it('a signed-in name edit updates the public display name too', async () => {
+    authUser = { id: 'u1', email: 'dana@example.com' };
+    localStorage.setItem('user_profile', JSON.stringify({ name: 'דנה' }));
+    const { result } = renderHook(() => useSettingsState());
+    await waitFor(() => expect(result.current.profile.name).toBe('דנה'));
+
+    act(() => result.current.commitProfile({ ...result.current.profile, name: 'דנה כהן' }));
+
+    expect(pushDisplayNameFromSettings).toHaveBeenCalledWith({
+      userId: 'u1',
+      localName: 'דנה כהן',
+    });
+  });
+
+  it('a guest keeps only the local name: no fill, no push', async () => {
+    localStorage.setItem('user_profile', JSON.stringify({ name: 'דנה' }));
+    const { result } = renderHook(() => useSettingsState());
+    await waitFor(() => expect(result.current.profile.name).toBe('דנה'));
+
+    act(() => result.current.commitProfile({ ...result.current.profile, name: 'דנה כהן' }));
+
+    expect(JSON.parse(localStorage.getItem('user_profile') ?? '{}').name).toBe('דנה כהן');
+    expect(fillDisplayNameOnce).not.toHaveBeenCalled();
+    expect(pushDisplayNameFromSettings).not.toHaveBeenCalled();
   });
 });

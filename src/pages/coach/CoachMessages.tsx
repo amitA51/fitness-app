@@ -20,14 +20,8 @@ import {
 } from '../../services/coach/realtime';
 import type { GroupThreadSummary } from '../../types/coach';
 import { arrowKeyTargetIndex } from '../progress/components/SegmentedControl';
-import {
-  CoachPage,
-  ListRow,
-  ListSkeleton,
-  SectionError,
-  formatDate,
-  useAsyncData,
-} from './_shared';
+import { CoachPage, ListRow, ListSkeleton, SectionError, useAsyncData } from './_shared';
+import { formatDayLabel, formatTime, isSameLocalDay } from './messageTime';
 
 // ---------------------------------------------------------------------------
 // Realtime → summaries glue
@@ -97,9 +91,11 @@ function PreviewMeta({
   unread = 0,
 }: { body: string | null; at: string | null; unread?: number }) {
   const preview = body ? body.slice(0, 60) : null;
-  const date = formatDate(at);
+  // Today's message shows its time, yesterday's reads "אתמול", older ones the
+  // date — a full date on a message from ten minutes ago said nothing.
+  const date = at && isSameLocalDay(at, new Date()) ? formatTime(at) : formatDayLabel(at) || '—';
   // Inbound cue: with unread messages the last preview is THEM waiting on a
-  // reply — mark it "הם:" in accent so the coach scans waiting-vs-replied rather
+  // reply — mark it "חדש:" in accent so the coach scans waiting-vs-replied rather
   // than just recency. No unread ⇒ no marker.
   const isInbound = unread > 0 && preview !== null;
   return (
@@ -121,7 +117,7 @@ function PreviewMeta({
         >
           {isInbound && (
             <span style={{ color: 'var(--fs-accent)', fontWeight: 700, marginInlineEnd: 4 }}>
-              הם:
+              חדש:
             </span>
           )}
           {preview}
@@ -421,7 +417,7 @@ export default function CoachMessages() {
   const [tab, setTab] = useState<Tab>('personal');
 
   return (
-    <CoachPage title="הודעות" subtitle="Messages">
+    <CoachPage title="הודעות">
       <TabBar active={tab} onChange={setTab} />
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: WAI-ARIA APG — a tabpanel with no intrinsically focusable children is given tabIndex=0 so keyboard users can reach and scroll its content. */}
       <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={0}>

@@ -50,8 +50,9 @@ function DayChip({ day, selected, onToggle }: DayChipProps) {
       aria-label={`יום ${WEEKDAY_FULL_HE[day]}`}
       onClick={() => onToggle(day)}
       style={{
-        minWidth: 36,
-        minHeight: 36,
+        // 44px: the app's touch-target floor (used one-handed in a gym).
+        minWidth: 44,
+        minHeight: 44,
         padding: '0 6px',
         fontSize: 13,
         fontFamily: 'var(--font-body)',
@@ -245,7 +246,7 @@ export function RemindersBox({ clientId }: { clientId: string }) {
               marginBottom: 6,
             }}
           >
-            ימים (אופציונלי — ריק = כל יום)
+            ימים (בלי בחירה: כל יום)
           </p>
           <div className="flex gap-1 flex-wrap">
             {([0, 1, 2, 3, 4, 5, 6] as const).map((day) => (

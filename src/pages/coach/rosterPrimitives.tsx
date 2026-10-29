@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   type ClientOverviewRow,
+  type RosterBucket,
+  type RosterStanding,
   type StatusDotShape,
   type TodayScheduleCount,
   clientStatusMeta,
@@ -17,6 +19,7 @@ import {
   getScheduledTodayByClient,
   getUnreadCountByClient,
   getWeekScheduleByClient,
+  rosterBucketMeta,
 } from '../../services/coach';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import { ListRow, formatDate } from './_shared';
@@ -326,13 +329,18 @@ export function AttentionRow({
   const name = row.client.clientProfile?.displayName ?? 'מתאמן';
   const { color, label: statusLabel, dot } = clientStatusMeta(row.analytics.level);
   const days = row.analytics.daysSinceActivity;
-  // Gender-neutral phrasing; number stays LTR inside RTL layout.
+  // Gender-neutral phrasing; number stays LTR inside RTL layout. Never
+  // "ללא אימון 1 ימים" for someone who trained yesterday.
   const meta =
-    days !== null && days > 0
+    days !== null && days >= 3
       ? `ללא אימון ${days} ימים`
-      : row.analytics.sessionsLast7 === 0
-        ? 'ללא אימון השבוע'
-        : clientStatusMeta(row.analytics.level).label;
+      : days === 2
+        ? 'ללא אימון יומיים'
+        : days === 1
+          ? 'אימון אחרון אתמול'
+          : row.analytics.sessionsLast7 === 0
+            ? 'ללא אימון השבוע'
+            : clientStatusMeta(row.analytics.level).label;
 
   return (
     <div
@@ -572,6 +580,7 @@ export function RosterRow({
   hasRecentCheckIn = false,
   today,
   missed = 0,
+  standing,
 }: {
   row: ClientOverviewRow;
   onOpen: () => void;
@@ -580,17 +589,43 @@ export function RosterRow({
   hasRecentCheckIn?: boolean;
   today?: TodayScheduleCount;
   missed?: number;
+  /**
+   * The trainee's bucket. When set, the row stays quiet: ONE number (30-day
+   * adherence) and ONE reason line replace the activity meta and status chip.
+   */
+  standing?: RosterStanding;
 }) {
   const { client, analytics } = row;
   const name = client.clientProfile?.displayName ?? 'מתאמן';
   const meta = analytics.lastActivity
     ? `פעילות אחרונה ${formatDate(analytics.lastActivity)} · ${pluralizeHe(analytics.sessionsLast7, HE_NOUNS.workout)} השבוע`
     : `מחובר מאז ${formatDate(client.consentAt ?? client.createdAt)}`;
+  const bucket = standing ? rosterBucketMeta(standing.bucket) : null;
+  const percent = standing?.adherence30.percent ?? null;
 
   const listRow = (
     <ListRow
       label={name}
-      meta={meta}
+      meta={standing ? undefined : meta}
+      metaNode={
+        standing && bucket ? (
+          <div
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontVariantNumeric: 'tabular-nums',
+              color: standing.bucket === 'on_track' ? 'var(--fs-muted)' : 'var(--fs-ink)',
+              marginTop: 2,
+            }}
+          >
+            <span className="sr-only">
+              {bucket.label}
+              {percent !== null ? `, ${percent}% מהאימונים בחודש` : ''}:{' '}
+            </span>
+            {standing.reason}
+          </div>
+        ) : undefined
+      }
       trailing={
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <RowIconBtn onClick={onMessage} label={`שליחת הודעה ל${name}`}>
@@ -606,6 +641,8 @@ export function RosterRow({
               alignItems: 'center',
               gap: 6,
               minHeight: 44,
+              minWidth: standing ? 64 : undefined,
+              justifyContent: 'flex-start',
               padding: '0 4px',
               border: 'none',
               background: 'transparent',
@@ -614,7 +651,25 @@ export function RosterRow({
               flexShrink: 0,
             }}
           >
-            <StatusChip {...clientStatusMeta(analytics.level)} />
+            {standing && bucket ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 15,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: percent === null ? 'var(--fs-muted)' : 'var(--fs-ink)',
+                }}
+              >
+                <StatusDot shape={bucket.dot} color={bucket.color} size={8} />
+                {percent === null ? <span>—</span> : <bdi dir="ltr">{percent}%</bdi>}
+              </span>
+            ) : (
+              <StatusChip {...clientStatusMeta(analytics.level)} />
+            )}
           </button>
         </div>
       }
@@ -631,6 +686,94 @@ export function RosterRow({
         missed={missed}
       />
       {listRow}
+    </div>
+  );
+}
+
+// ── Bucket chips ──────────────────────────────────────────────────────────────
+// The roster's morning summary: how many trainees are on track, need attention
+// or are at risk. Each chip filters the list to its bucket; tapping the active
+// chip clears the filter. Same selected look as the tag chips (2px accent ring
+// on the dark fill — a non-colour cue). A chip with nobody in it is disabled,
+// so it never leads to an empty list.
+
+const BUCKET_ORDER: readonly RosterBucket[] = ['on_track', 'attention', 'at_risk'];
+
+export function RosterBucketChips({
+  counts,
+  active,
+  onChange,
+}: {
+  counts: Record<RosterBucket, number>;
+  active: RosterBucket | null;
+  onChange: (next: RosterBucket | null) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="סינון לפי מצב"
+      style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}
+    >
+      {BUCKET_ORDER.map((bucket) => {
+        const meta = rosterBucketMeta(bucket);
+        const selected = active === bucket;
+        const count = counts[bucket];
+        return (
+          <button
+            key={bucket}
+            type="button"
+            aria-label={`${meta.label}, ${count}`}
+            aria-pressed={selected}
+            disabled={count === 0 && !selected}
+            onClick={() => onChange(selected ? null : bucket)}
+            className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:cursor-default"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              justifyContent: 'center',
+              gap: 4,
+              minHeight: 56,
+              padding: '8px 12px',
+              borderRadius: 12,
+              border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+              background: selected ? 'var(--fs-primary)' : 'var(--fs-surface)',
+              color: selected ? 'var(--fs-accent)' : 'var(--fs-ink)',
+              opacity: count === 0 && !selected ? 0.55 : 1,
+              cursor: 'pointer',
+              textAlign: 'start',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontFamily: 'var(--font-body)',
+                fontSize: 20,
+                fontWeight: 700,
+                lineHeight: 1,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <StatusDot shape={meta.dot} color={meta.color} size={8} />
+              <bdi dir="ltr">{count}</bdi>
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                letterSpacing: '-0.01em',
+                color: selected ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {meta.label}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

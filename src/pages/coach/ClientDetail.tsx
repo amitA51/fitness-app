@@ -50,9 +50,12 @@ export default function ClientDetail() {
   const reduced = useReducedMotion();
 
   const name = data.link?.clientProfile?.displayName ?? 'מתאמן';
-  const subtitle = data.link
-    ? `מצב: ${STATUS_LABEL[data.link.status] ?? data.link.status}`
-    : 'מתאמן';
+  // Only an unusual link state earns the header line. "מצב: פעיל" sat right
+  // above the activity card reading "בסיכון", two different "מצב"s at once.
+  const subtitle =
+    data.link && data.link.status !== 'active'
+      ? `מצב: ${STATUS_LABEL[data.link.status] ?? data.link.status}`
+      : undefined;
   const latestWeight = data.weights[0]?.weight;
 
   return (
@@ -117,6 +120,7 @@ export default function ClientDetail() {
               weights={data.weights}
               onMessage={() => navigate(`/coach/messages/${id}`)}
               onPaused={() => navigate('/coach')}
+              onResumed={data.reload}
             />
           )}
           {tab === 'training' && (

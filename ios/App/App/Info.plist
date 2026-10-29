@@ -39,6 +39,17 @@
 	<!-- A file picker inside the app can offer "Take Photo" for progress photos. -->
 	<key>NSCameraUsageDescription</key>
 	<string>המצלמה משמשת לצילום תמונות התקדמות, רק כשבוחרים לצלם.</string>
+	<!--
+	  Apple Health import (@capgo/capacitor-health, src/services/health/). Read
+	  only: workouts, heart rate, body weight. The app never writes to Health, but
+	  the plugin's binary references HealthKit's save API, and App Store
+	  processing rejects an upload whose code reaches a sensitive API without its
+	  purpose string (ITMS-90683), so the update key is present and says so.
+	-->
+	<key>NSHealthShareUsageDescription</key>
+	<string>כדי להכניס לאפליקציה את האימונים מהשעון, עם דופק, מרחק וקלוריות, ואת השקילה האחרונה.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>האפליקציה לא כותבת נתונים ל-Health. היא רק קוראת אימונים ושקילות שבחרתם לשתף.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

@@ -16,6 +16,7 @@ import {
 import { logger } from '../../utils/logger';
 import { listCoachAssignments } from './assignmentService';
 import { getClientNutrition, getClientSessions, getClientsActivity } from './coachApi';
+import { requireClient } from './mappers';
 import { getClientSchedule } from './scheduleService';
 
 export type ClientStatusLevel = 'active' | 'at_risk' | 'inactive' | 'new';
@@ -287,11 +288,14 @@ export function clientStatusMeta(level: ClientStatusLevel): {
     case 'active':
       return { label: 'פעיל', color: 'var(--fs-accent)', dot: 'filled' };
     case 'at_risk':
+      // 8-13 days without a workout. Same words as the roster bucket for that
+      // range (rosterBucketMeta 'attention'): a coach saw one trainee called
+      // "בסיכון" on the client screen and "צריך תשומת לב" on the roster.
       // Same warn family as inactive, but a hollow ring marks the lighter tier.
-      return { label: 'בסיכון', color: 'var(--fs-warn)', dot: 'ring' };
+      return { label: 'צריך תשומת לב', color: 'var(--fs-warn)', dot: 'ring' };
     case 'inactive':
-      // Graver tier — a solid filled dot reads heavier than the at_risk ring.
-      return { label: 'לא פעיל', color: 'var(--fs-warn)', dot: 'filled' };
+      // 14+ days: the roster's "בסיכון". A solid dot reads heavier than the ring.
+      return { label: 'בסיכון', color: 'var(--fs-warn)', dot: 'filled' };
     default:
       return { label: 'חדש', color: 'var(--fs-muted)', dot: 'none' };
   }
@@ -364,4 +368,446 @@ export function summarizeRoster(rows: ClientOverviewRow[]): RosterSummary {
     }
   }
   return summary;
+}
+
+// ---- Roster standing: on track / needs attention / at risk ------------------
+// The first thing a coach reads every morning. Every bucket carries its REASON
+// in plain Hebrew, because a coach acts on the reason, not on the colour.
+//
+// Adherence = scheduled workouts completed ÷ scheduled workouts whose day has
+// passed, over the trailing 7 and 30 days (today excluded: today's plan is not
+// missed yet — the same window as the "missed this week" signal). A trainee
+// with nothing scheduled has NO adherence (null), never 0%.
+//
+// "Completed" cannot trust `workout_schedule.status` alone. The trainee's save
+// path never flips a row to done today: useWorkoutSave hands the schedule
+// reconcile the builder's session.templateId, which is always null, so the
+// reconcile returns before matching anything. A status-only rate would read 0%
+// for every trainee with a schedule. A scheduled workout therefore counts as
+// completed when its row is `done` (marked by the coach, or linked), OR the
+// trainee logged a session that day, OR a session on another day of the same
+// Sunday–Saturday week that no other scheduled workout used. One session
+// fulfils at most one scheduled workout. A `skipped` row is matched like a
+// planned one: a skip followed by a make-up session that week counts.
+
+export type RosterBucket = 'on_track' | 'attention' | 'at_risk';
+
+/** Minimal schedule row the adherence math needs — ScheduledWorkout is assignable. */
+export interface ScheduleEntry {
+  /** Local calendar date, YYYY-MM-DD. */
+  scheduledDate: string;
+  status: string;
+  /** Set when a program assignment placed the row. */
+  assignmentId?: string | null;
+}
+
+export interface Adherence {
+  /** Scheduled workouts in the window whose day has passed. */
+  due: number;
+  /** Of those, how many were completed. */
+  completed: number;
+  /** Whole percent, or null when nothing was due (no schedule ≠ 0%). */
+  percent: number | null;
+}
+
+export interface RosterStanding {
+  bucket: RosterBucket;
+  /** Plain-Hebrew reason the coach acts on ("3 מתוך 8 אימונים בחודש"). */
+  reason: string;
+  adherence7: Adherence;
+  adherence30: Adherence;
+  /** Last scheduled day of the assigned program (YYYY-MM-DD), or null. */
+  programEnd: string | null;
+}
+
+/** Under this 30-day adherence a trainee is at risk (Everfit's line). */
+export const AT_RISK_BELOW_PERCENT = 60;
+/** From this 30-day adherence up a trainee is on track; between the two, attention. */
+export const ON_TRACK_FROM_PERCENT = 80;
+/** A 7-day rate this many points under the 30-day rate is a sharp drop (TrueCoach). */
+export const DROP_POINTS = 20;
+/** Days without a workout from which a trainee needs attention (at risk from INACTIVE_AFTER_DAYS). */
+export const ATTENTION_AFTER_DAYS = 7;
+/** A program whose last day is this close, with nothing after it, needs its next block. */
+export const PROGRAM_ENDING_DAYS = 7;
+/**
+ * The 30-day rate rules need this many due workouts. The first missed workout
+ * of a new program is 0%, which says nothing yet — the missed-this-week rule
+ * still flags it as needing attention.
+ */
+export const MIN_DUE_FOR_RATE = 3;
+/**
+ * The drop rule needs this many misses in the last 7 days. At 2-3 planned
+ * workouts a week ONE miss already drops the weekly rate 33-50 points, so
+ * without this a single miss would read "at risk" for a trainee who is fine.
+ */
+export const DROP_MIN_MISSED = 2;
+
+/** Day number of a YYYY-MM-DD date (UTC-based, so DST never shifts it), or null. */
+function dayNumber(date: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  if (!match) return null;
+  const t = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isFinite(t) ? Math.round(t / DAY) : null;
+}
+
+/** YYYY-MM-DD of a day number. */
+function dayString(day: number): string {
+  return new Date(day * DAY).toISOString().slice(0, 10);
+}
+
+/** Local calendar day number of a timestamp. */
+function localDay(ms: number): number | null {
+  return dayNumber(toLocalDateString(new Date(ms)));
+}
+
+/** Day number of the Sunday that opens this day's week (1970-01-01 was a Thursday). */
+function weekStartDay(day: number): number {
+  return day - ((((day + 4) % 7) + 7) % 7);
+}
+
+/**
+ * Which scheduled workouts were completed, by index (rules above). Pure. A row
+ * after today is never completed: it is not due, and it must not use up a
+ * session another row needs.
+ */
+export function matchScheduledWorkouts(
+  schedule: readonly ScheduleEntry[],
+  sessions: readonly { startTime: string }[],
+  now: number = Date.now()
+): boolean[] {
+  const completed = schedule.map(() => false);
+  const today = localDay(now);
+  if (today === null) return completed;
+
+  const sessionsByDay = new Map<number, number>();
+  for (const s of sessions) {
+    const t = new Date(s.startTime).getTime();
+    if (!Number.isFinite(t) || t > now) continue;
+    const day = localDay(t);
+    if (day !== null) sessionsByDay.set(day, (sessionsByDay.get(day) ?? 0) + 1);
+  }
+  const takeSession = (day: number): boolean => {
+    const left = sessionsByDay.get(day) ?? 0;
+    if (left === 0) return false;
+    sessionsByDay.set(day, left - 1);
+    return true;
+  };
+
+  const byWeek = new Map<number, Array<{ index: number; day: number }>>();
+  schedule.forEach((row, index) => {
+    const day = dayNumber(row.scheduledDate);
+    if (day === null || day > today) return;
+    const week = weekStartDay(day);
+    const rows = byWeek.get(week) ?? [];
+    rows.push({ index, day });
+    byWeek.set(week, rows);
+  });
+
+  for (const [week, rows] of byWeek) {
+    rows.sort((a, b) => a.day - b.day || a.index - b.index);
+    // 1. Marked done: complete, and it uses that day's session if there is one.
+    const open = rows.filter((r) => {
+      if (schedule[r.index]?.status !== 'done') return true;
+      completed[r.index] = true;
+      takeSession(r.day);
+      return false;
+    });
+    // 2. A session the same day.
+    const unmatched = open.filter((r) => {
+      if (!takeSession(r.day)) return true;
+      completed[r.index] = true;
+      return false;
+    });
+    // 3. A session left over on another day of the same week, earliest first.
+    for (const r of unmatched) {
+      for (let d = week; d < week + 7 && d <= today; d++) {
+        if (takeSession(d)) {
+          completed[r.index] = true;
+          break;
+        }
+      }
+    }
+  }
+  return completed;
+}
+
+/** Adherence over the `days` days before today, from the per-row completion flags. */
+export function computeAdherence(
+  schedule: readonly ScheduleEntry[],
+  completed: readonly boolean[],
+  days: number,
+  now: number = Date.now()
+): Adherence {
+  const today = localDay(now);
+  let due = 0;
+  let done = 0;
+  if (today !== null) {
+    schedule.forEach((row, i) => {
+      const day = dayNumber(row.scheduledDate);
+      if (day === null || day < today - days || day >= today) return;
+      due += 1;
+      if (completed[i]) done += 1;
+    });
+  }
+  return { due, completed: done, percent: due === 0 ? null : Math.round((done / due) * 100) };
+}
+
+/** Last scheduled day of a program assignment, or null when no program row exists. */
+export function programEndDate(schedule: readonly ScheduleEntry[]): string | null {
+  let end: string | null = null;
+  for (const row of schedule) {
+    if (row.assignmentId && (end === null || row.scheduledDate > end)) end = row.scheduledDate;
+  }
+  return end;
+}
+
+/**
+ * Days until the program's last day when NOTHING is scheduled after it, else
+ * null (no program, already over, or the coach already planned what follows).
+ */
+export function programEndsInDays(
+  schedule: readonly ScheduleEntry[],
+  now: number = Date.now()
+): number | null {
+  const end = programEndDate(schedule);
+  if (end === null) return null;
+  if (schedule.some((row) => row.scheduledDate > end)) return null;
+  const endDay = dayNumber(end);
+  const today = localDay(now);
+  if (endDay === null || today === null || endDay < today) return null;
+  return endDay - today;
+}
+
+/** The numbers a bucket is decided from. */
+export interface StandingSignals {
+  /**
+   * Calendar days without a workout: since the last one, or since joining for
+   * a trainee who never trained. Null when unknown.
+   */
+  daysWithoutWorkout: number | null;
+  neverTrained: boolean;
+  adherence7: Adherence;
+  adherence30: Adherence;
+  /** Days until the program's last day with nothing after it; null otherwise. */
+  programEndsInDays: number | null;
+}
+
+const monthReason = (a: Adherence) => `${a.completed} מתוך ${a.due} אימונים בחודש`;
+
+const weekReason = (a: Adherence) => `${a.completed} מתוך ${a.due} אימונים השבוע`;
+
+const idleReason = (days: number, neverTrained: boolean) =>
+  neverTrained ? `ללא אימון ${days} ימים מאז ההצטרפות` : `ללא אימון ${days} ימים`;
+
+const missedReason = (missed: number) =>
+  missed === 1 ? 'אימון מתוכנן אחד לא בוצע השבוע' : `${missed} אימונים מתוכננים לא בוצעו השבוע`;
+
+function programEndReason(days: number): string {
+  if (days === 0) return 'התוכנית נגמרת היום';
+  if (days === 1) return 'התוכנית נגמרת מחר';
+  if (days === 2) return 'התוכנית נגמרת בעוד יומיים';
+  return `התוכנית נגמרת בעוד ${days} ימים`;
+}
+
+function lastWorkoutReason(days: number | null, neverTrained: boolean): string {
+  if (neverTrained || days === null) return 'עדיין אין אימון ראשון';
+  if (days === 0) return 'אימון אחרון היום';
+  if (days === 1) return 'אימון אחרון אתמול';
+  if (days === 2) return 'אימון אחרון לפני יומיים';
+  return `אימון אחרון לפני ${days} ימים`;
+}
+
+/**
+ * Decide the bucket and its reason. Pure. The first rule that matches names
+ * the reason, so the gravest cause is the one the coach reads.
+ */
+export function classifyStanding(s: StandingSignals): { bucket: RosterBucket; reason: string } {
+  const idle = s.daysWithoutWorkout;
+  const rate30 = s.adherence30.due >= MIN_DUE_FOR_RATE ? s.adherence30.percent : null;
+  const missed7 = s.adherence7.due - s.adherence7.completed;
+  const dropped =
+    s.adherence7.percent !== null &&
+    s.adherence30.percent !== null &&
+    missed7 >= DROP_MIN_MISSED &&
+    s.adherence30.percent - s.adherence7.percent >= DROP_POINTS;
+  const endsIn = s.programEndsInDays;
+
+  if (idle !== null && idle >= INACTIVE_AFTER_DAYS)
+    return { bucket: 'at_risk', reason: idleReason(idle, s.neverTrained) };
+  if (rate30 !== null && rate30 < AT_RISK_BELOW_PERCENT)
+    return { bucket: 'at_risk', reason: monthReason(s.adherence30) };
+  if (dropped) return { bucket: 'at_risk', reason: weekReason(s.adherence7) };
+  if (endsIn !== null && endsIn <= PROGRAM_ENDING_DAYS)
+    return { bucket: 'at_risk', reason: programEndReason(endsIn) };
+
+  if (idle !== null && idle >= ATTENTION_AFTER_DAYS)
+    return { bucket: 'attention', reason: idleReason(idle, s.neverTrained) };
+  if (rate30 !== null && rate30 < ON_TRACK_FROM_PERCENT)
+    return { bucket: 'attention', reason: monthReason(s.adherence30) };
+  if (missed7 > 0) return { bucket: 'attention', reason: missedReason(missed7) };
+
+  return {
+    bucket: 'on_track',
+    reason: rate30 !== null ? monthReason(s.adherence30) : lastWorkoutReason(idle, s.neverTrained),
+  };
+}
+
+/** One trainee's standing from their sessions and schedule. Pure. */
+export function computeRosterStanding(input: {
+  sessions: readonly { startTime: string }[];
+  schedule: readonly ScheduleEntry[];
+  /** When the coach link started — judges a trainee who never trained. */
+  joinedAt?: string | null;
+  now?: number;
+}): RosterStanding {
+  const now = input.now ?? Date.now();
+  let last: number | null = null;
+  for (const s of input.sessions) {
+    const t = new Date(s.startTime).getTime();
+    if (Number.isFinite(t) && t <= now && (last === null || t > last)) last = t;
+  }
+  const joined = input.joinedAt ? new Date(input.joinedAt).getTime() : Number.NaN;
+  // CALENDAR days (Monday evening → Wednesday = 2), so the reason's "אתמול" /
+  // "לפני יומיים" means the day the coach thinks of, not 24-hour periods.
+  const today = localDay(now);
+  const sinceDay =
+    last !== null ? localDay(last) : Number.isFinite(joined) ? localDay(joined) : null;
+  const completed = matchScheduledWorkouts(input.schedule, input.sessions, now);
+  const adherence7 = computeAdherence(input.schedule, completed, 7, now);
+  const adherence30 = computeAdherence(input.schedule, completed, 30, now);
+  const endsIn = programEndsInDays(input.schedule, now);
+  return {
+    ...classifyStanding({
+      daysWithoutWorkout:
+        today === null || sinceDay === null ? null : Math.max(0, today - sinceDay),
+      neverTrained: last === null,
+      adherence7,
+      adherence30,
+      programEndsInDays: endsIn,
+    }),
+    adherence7,
+    adherence30,
+    programEnd: programEndDate(input.schedule),
+  };
+}
+
+/** Higher = needs the coach sooner. */
+export function bucketRank(bucket: RosterBucket): number {
+  return bucket === 'at_risk' ? 2 : bucket === 'attention' ? 1 : 0;
+}
+
+/**
+ * Label + colour + dot shape of a bucket. Same non-colour cue as the status
+ * dot: `filled` = at risk (graver), `ring` = needs attention, `none` = on
+ * track — the quiet majority carries no mark at all.
+ */
+export function rosterBucketMeta(bucket: RosterBucket): {
+  label: string;
+  color: string;
+  dot: StatusDotShape;
+} {
+  switch (bucket) {
+    case 'at_risk':
+      return { label: 'בסיכון', color: 'var(--fs-warn)', dot: 'filled' };
+    case 'attention':
+      return { label: 'צריך תשומת לב', color: 'var(--fs-warn)', dot: 'ring' };
+    default:
+      return { label: 'בסדר', color: 'var(--fs-accent)', dot: 'none' };
+  }
+}
+
+/** A roster row with its standing. */
+export interface RosterEntry extends ClientOverviewRow {
+  standing: RosterStanding;
+}
+
+/** Rows per schedule page — Supabase's default PostgREST `max_rows`. */
+const SCHEDULE_PAGE = 1000;
+/** Hard stop for the page loop (20k rows). */
+const SCHEDULE_MAX_PAGES = 20;
+
+/**
+ * Every schedule row of the given clients from `fromDate` on (future included —
+ * the program end needs it), grouped by client. Paged so a big roster is never
+ * cut at the server's row cap. RLS limits rows to the coach's active clients.
+ * THROWS on a db error: a failed read must not render the roster as all calm.
+ */
+async function getClientsScheduleSince(
+  clientIds: readonly string[],
+  fromDate: string
+): Promise<Record<string, ScheduleEntry[]>> {
+  const grouped: Record<string, ScheduleEntry[]> = {};
+  if (clientIds.length === 0) return grouped;
+  const db = requireClient();
+  for (let page = 0; page < SCHEDULE_MAX_PAGES; page++) {
+    const start = page * SCHEDULE_PAGE;
+    const { data, error } = await db
+      .from('workout_schedule')
+      .select('id, user_id, scheduled_date, status, assignment_id')
+      .in('user_id', [...clientIds])
+      .gte('scheduled_date', fromDate)
+      .order('scheduled_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, start + SCHEDULE_PAGE - 1);
+    if (error) {
+      logger.db.error('getClientsScheduleSince failed', error);
+      throw new Error(error.message);
+    }
+    const rows = (data ?? []) as Array<{
+      user_id: string;
+      scheduled_date: string;
+      status: string;
+      assignment_id: string | null;
+    }>;
+    for (const r of rows) {
+      const list = grouped[r.user_id] ?? [];
+      list.push({
+        scheduledDate: r.scheduled_date,
+        status: r.status,
+        assignmentId: r.assignment_id ?? null,
+      });
+      grouped[r.user_id] = list;
+    }
+    if (rows.length < SCHEDULE_PAGE) break;
+  }
+  return grouped;
+}
+
+/**
+ * The full roster with each trainee's standing: ONE batched activity read and
+ * ONE (paged) schedule read for the whole roster — no N+1. Sorted at risk
+ * first, then needs attention, then by staleness.
+ */
+export async function getClientsRoster(
+  clients: CoachClient[],
+  now: number = Date.now()
+): Promise<RosterEntry[]> {
+  const ids = clients.map((c) => c.clientId);
+  const today = localDay(now) ?? 0;
+  // From the Sunday of the week 30 days back, so a make-up session early in
+  // that week is seen by the week match.
+  const fromDate = dayString(weekStartDay(today - 30));
+  const [activity, schedule] = await Promise.all([
+    getClientsActivity(ids),
+    getClientsScheduleSince(ids, fromDate),
+  ]);
+  const rows = clients.map((client) => {
+    const sessions = activity[client.clientId] ?? [];
+    return {
+      client,
+      analytics: computeClientAnalytics(sessions, INACTIVE_AFTER_DAYS, now),
+      standing: computeRosterStanding({
+        sessions,
+        schedule: schedule[client.clientId] ?? [],
+        joinedAt: client.consentAt ?? client.createdAt ?? null,
+        now,
+      }),
+    };
+  });
+  return rows.sort(
+    (a, b) =>
+      bucketRank(b.standing.bucket) - bucketRank(a.standing.bucket) ||
+      attentionRank(b.analytics) - attentionRank(a.analytics)
+  );
 }

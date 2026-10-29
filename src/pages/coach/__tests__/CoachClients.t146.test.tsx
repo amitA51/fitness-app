@@ -2,15 +2,15 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientOverviewRow } from '../../../services/coach';
+import type { RosterEntry, RosterStanding } from '../../../services/coach';
 import type { CoachClient } from '../../../types/coach';
 
 // CoachClients (T-146): paused trainees are listed and can be resumed, the
-// "missed this week" chip shows on the roster row, and the "פעילות אחרונה"
+// "missed this week" signal shows on the roster row, and the "פעילות אחרונה"
 // sort orders by the last WORKOUT, not by the join date.
 
 const listClients = vi.fn();
-const getClientsOverview = vi.fn();
+const getClientsRoster = vi.fn();
 const setClientStatus = vi.fn();
 const getWeekScheduleByClient = vi.fn();
 
@@ -19,7 +19,7 @@ vi.mock('../../../services/coach', async (importOriginal) => {
   return {
     ...actual,
     listClients: (status: string) => listClients(status),
-    getClientsOverview: (clients: CoachClient[]) => getClientsOverview(clients),
+    getClientsRoster: (clients: CoachClient[]) => getClientsRoster(clients),
     getSeatUsage: async () => ({ used: 2, limit: 5, full: false }),
     setClientStatus: (id: string, status: string) => setClientStatus(id, status),
     sendBulkMessage: vi.fn(),
@@ -49,7 +49,20 @@ const link = (id: string, name: string, status: CoachClient['status'] = 'active'
     clientProfile: { displayName: name },
   }) as unknown as CoachClient;
 
-const row = (client: CoachClient, lastActivity: string | null): ClientOverviewRow => ({
+const NO_PLAN = { due: 0, completed: 0, percent: null };
+const onTrack: RosterStanding = {
+  bucket: 'on_track',
+  reason: 'אימון אחרון אתמול',
+  adherence7: NO_PLAN,
+  adherence30: NO_PLAN,
+  programEnd: null,
+};
+
+const row = (
+  client: CoachClient,
+  lastActivity: string | null,
+  standing: RosterStanding = onTrack
+): RosterEntry => ({
   client,
   analytics: {
     lastActivity,
@@ -59,6 +72,7 @@ const row = (client: CoachClient, lastActivity: string | null): ClientOverviewRo
     volumeByWeek: [0, 0, 0, 0],
     level: lastActivity ? 'active' : 'new',
   },
+  standing,
 });
 
 const dana = link('dana', 'דנה');
@@ -70,9 +84,15 @@ beforeEach(() => {
   listClients.mockImplementation(async (status: string) =>
     status === 'paused' ? [paused] : [dana, yossi]
   );
-  // Dana joined first but trained longer ago; Yossi trained yesterday.
-  getClientsOverview.mockResolvedValue([
-    row(dana, '2026-10-10T10:00:00Z'),
+  // Dana joined first but trained longer ago; Yossi trained yesterday. Dana
+  // missed 2 of 3 planned workouts this week (T-152: said on the reason line).
+  getClientsRoster.mockResolvedValue([
+    row(dana, '2026-10-10T10:00:00Z', {
+      ...onTrack,
+      bucket: 'attention',
+      reason: '2 אימונים מתוכננים לא בוצעו השבוע',
+      adherence7: { due: 3, completed: 1, percent: 33 },
+    }),
     row(yossi, '2026-10-27T10:00:00Z'),
   ]);
   getWeekScheduleByClient.mockResolvedValue({ dana: { planned: 3, done: 1, missed: 2 } });
@@ -117,6 +137,7 @@ describe('CoachClients', () => {
   it('shows how many planned workouts a trainee missed this week', async () => {
     renderPage();
 
+    // T-152: the count now lives on the row's reason line, not in a chip.
     expect(await screen.findByText(/אימונים מתוכננים לא בוצעו/)).toBeInTheDocument();
     expect(getWeekScheduleByClient).toHaveBeenCalledWith(['dana', 'yossi']);
   });

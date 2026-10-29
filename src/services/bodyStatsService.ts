@@ -1,7 +1,10 @@
 import { ValidationError } from '../errors';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { generateId } from '../utils/id';
+import { logger } from '../utils/logger';
+import { safeJsonParse } from '../utils/safeJson';
 import { STORES, dbDelete, dbGetAll, dbGetByRange, dbPut } from './indexedDBCore';
+import { mirrorLocalKey } from './localStateMirror';
 import { queueMutation } from './offlineQueue';
 import { clearUnsyncedRecordMarker, markRecordUnsynced } from './sessionDb';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
@@ -111,6 +114,7 @@ export async function addBodyWeight(
     updatedAt: now,
   };
   await dbPut(STORES.BODY_WEIGHT, newEntry);
+  await syncProfileWeightToLatest();
 
   const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
@@ -157,6 +161,7 @@ export async function updateBodyWeight(entry: BodyWeightEntry): Promise<void> {
   // is silently discarded under two-device contention.
   const updated: BodyWeightEntry = { ...entry, updatedAt: new Date().toISOString() };
   await dbPut(STORES.BODY_WEIGHT, updated);
+  await syncProfileWeightToLatest();
 
   const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
@@ -181,6 +186,7 @@ export async function deleteBodyWeight(id: string): Promise<void> {
   await dbDelete(STORES.BODY_WEIGHT, id);
   // The local row is gone, so it can no longer be lost.
   await clearUnsyncedRecordMarker(STORES.BODY_WEIGHT, id);
+  await syncProfileWeightToLatest();
 
   const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
@@ -207,6 +213,19 @@ export async function getBodyWeightsByDateRange(
   return dbGetByRange<BodyWeightEntry>(STORES.BODY_WEIGHT, 'date', startDate, endDate);
 }
 
+/**
+ * Newest weigh-in first: by date, then by the last write. Without the second key
+ * two weigh-ins on the same day came back in primary-key (random UUID) order, so
+ * "the latest weight" was a coin toss between them — and a Settings edit, which
+ * updates today's entry, could lose to the older one it just replaced.
+ */
+export function compareWeighInsNewestFirst(a: BodyWeightEntry, b: BodyWeightEntry): number {
+  return (
+    b.date.localeCompare(a.date) ||
+    (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+  );
+}
+
 export async function getLatestWeight(): Promise<BodyWeightEntry | null> {
   const all = await dbGetByRange<BodyWeightEntry>(
     STORES.BODY_WEIGHT,
@@ -215,7 +234,42 @@ export async function getLatestWeight(): Promise<BodyWeightEntry | null> {
     '9999-12-31'
   );
   if (all.length === 0) return null;
-  return all.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+  return all.sort(compareWeighInsNewestFirst)[0] ?? null;
+}
+
+const USER_PROFILE_KEY = 'user_profile';
+
+/**
+ * Keep `user_profile.weight` equal to the latest weigh-in, and return that
+ * weight (null when there is no weigh-in).
+ *
+ * The latest weigh-in IS the body weight (services/bodyWeightReader). This
+ * write-through exists for the readers that cannot await IndexedDB — the
+ * calorie-target auto-calc, workout calories and the AI context all read the
+ * profile synchronously — so they no longer compute from the weight typed in
+ * at onboarding months ago.
+ *
+ * Only an EXISTING profile is touched: AppRouter seeds `user_profile` from the
+ * onboarding answers only while the key is absent, so creating it here with a
+ * lone weight would silently cancel that seed. Never throws — a weigh-in must
+ * not fail because the mirror could not be written.
+ */
+export async function syncProfileWeightToLatest(): Promise<number | null> {
+  try {
+    const latest = await getLatestWeight();
+    if (!latest) return null;
+    if (typeof localStorage === 'undefined') return latest.weight;
+    const profile = safeJsonParse<Record<string, unknown>>(localStorage.getItem(USER_PROFILE_KEY));
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return latest.weight;
+    if (profile.weight !== latest.weight) {
+      localStorage.setItem(USER_PROFILE_KEY, JSON.stringify({ ...profile, weight: latest.weight }));
+      mirrorLocalKey(USER_PROFILE_KEY);
+    }
+    return latest.weight;
+  } catch (err) {
+    logger.db.warn('syncProfileWeightToLatest failed', err);
+    return null;
+  }
 }
 
 export function calculateWeightTrend(entries: BodyWeightEntry[]): WeightTrend {
