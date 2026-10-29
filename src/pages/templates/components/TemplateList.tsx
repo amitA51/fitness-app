@@ -76,7 +76,7 @@ export function TemplateList({
               marginBottom: 20,
             }}
           >
-            תבנית = רשימת התרגילים של אימון קבוע. לחץ על הכפתור, תן לתבנית שם והוסף לה תרגילים.
+            תבנית = רשימת התרגילים של אימון קבוע. לחצו על הכפתור, תנו לתבנית שם והוסיפו לה תרגילים.
           </p>
           <m.button
             whileTap={{ scale: 0.98 }}
@@ -85,7 +85,7 @@ export function TemplateList({
             style={{ maxWidth: 320 }}
           >
             <Plus size={18} strokeWidth={2.25} />
-            צור תבנית ראשונה
+            יצירת תבנית ראשונה
           </m.button>
         </m.div>
       )}

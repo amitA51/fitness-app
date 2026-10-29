@@ -324,7 +324,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                 background: 'rgba(var(--text-on-navy-rgb), 0.1)',
                 borderRadius: 999,
               }}
-              aria-label="סגור"
+              aria-label="סגירה"
             >
               <CloseIcon className="w-5 h-5" style={{ color: 'var(--color-ink-on-dark)' }} />
             </button>

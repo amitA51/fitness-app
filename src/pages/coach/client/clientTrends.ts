@@ -2,12 +2,11 @@
 // CLIENT 360 — pure trend transforms (Fresh Steel / Obsidian)
 // ============================================================================
 // I/O-free, unit-tested helpers that turn raw coach-read records into the shapes
-// the trend surfaces consume (GlowAreaPoint series, signed measurement deltas,
-// adherence streaks). No React, no fetching — keep it that way so the tests stay
+// the trend surfaces consume (GlowAreaPoint series, signed measurement deltas).
+// No React, no fetching — keep it that way so the tests stay
 // fast and deterministic.
 
 import type { GlowAreaPoint } from '../../../components/charts/GlowAreaChart';
-import type { DayAdherence } from '../../../services/coach/coachAnalytics';
 import type { BodyMeasurement } from '../../../services/supabaseSyncMappers';
 import type { BodyWeightEntry } from '../../../types';
 
@@ -142,54 +141,18 @@ export function volumeTrendPoints(volumeByWeek: readonly number[]): GlowAreaPoin
   });
 }
 
-/** Adherence streaks over the trailing-7-day window. */
-export interface StreakSummary {
-  /** Consecutive days ending today with ≥1 workout. */
-  currentWorkout: number;
-  /** Longest run of consecutive workout days anywhere in the window. */
-  longestWorkout: number;
-  /** Consecutive days ending today that hit the calorie target (≤ target). */
-  currentOnTarget: number;
-}
-
-/** True when a day counts as "on target" (has both calories and target, within it). */
-function isOnTarget(day: DayAdherence): boolean {
-  return day.calories != null && day.targetCalories != null && day.calories <= day.targetCalories;
-}
-
 /**
- * Compute workout/on-target streaks from the ordered (oldest → newest) 7-day
- * adherence window. "Current" streaks count backwards from the newest day.
+ * The chart's missing y scale, as one line for the card header: "בין 78 ל־82
+ * ק״ג" (or "80 ק״ג" when flat). The drawn line has no axis, so without this the
+ * coach could not tell a 2 kg wiggle from a 20 kg drop. Each number is its own
+ * run in the Hebrew sentence, so no bidi isolate is needed. Null for no data.
  */
-export function computeStreaks(days: readonly DayAdherence[]): StreakSummary {
-  if (days.length === 0) {
-    return { currentWorkout: 0, longestWorkout: 0, currentOnTarget: 0 };
-  }
-
-  // Longest run of consecutive workout days anywhere in the window.
-  let longestWorkout = 0;
-  let run = 0;
-  for (const day of days) {
-    if (day.sessions > 0) {
-      run += 1;
-      if (run > longestWorkout) longestWorkout = run;
-    } else {
-      run = 0;
-    }
-  }
-
-  // Current streaks count backwards from the newest (last) day.
-  let currentWorkout = 0;
-  for (let i = days.length - 1; i >= 0; i--) {
-    if ((days[i] as DayAdherence).sessions > 0) currentWorkout += 1;
-    else break;
-  }
-
-  let currentOnTarget = 0;
-  for (let i = days.length - 1; i >= 0; i--) {
-    if (isOnTarget(days[i] as DayAdherence)) currentOnTarget += 1;
-    else break;
-  }
-
-  return { currentWorkout, longestWorkout, currentOnTarget };
+export function trendRangeLabel(points: readonly GlowAreaPoint[], unit: string): string | null {
+  if (points.length === 0) return null;
+  const ys = points.map((p) => p.y);
+  const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 1 });
+  const min = Math.min(...ys);
+  const max = Math.max(...ys);
+  if (min === max) return `${fmt(min)} ${unit}`;
+  return `בין ${fmt(min)} ל־${fmt(max)} ${unit}`;
 }

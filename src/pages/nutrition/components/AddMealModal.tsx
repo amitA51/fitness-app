@@ -101,7 +101,7 @@ export const AddMealModal = memo(function AddMealModal({
         // While the scanner sheet is stacked above, both focus traps hear Esc —
         // route this sheet's close to the scanner so one Esc doesn't close both.
         onClose={showScanner ? () => setShowScanner(false) : onClose}
-        title="הוסף ארוחה"
+        title="הוספת ארוחה"
         footer={
           <m.button
             onClick={onSave}
@@ -122,7 +122,7 @@ export const AddMealModal = memo(function AddMealModal({
             }}
             whileTap={{ scale: hasFoods ? 0.98 : 1 }}
           >
-            שמור ארוחה{' '}
+            שמירת ארוחה{' '}
             {hasFoods && (
               <>
                 (
@@ -196,7 +196,7 @@ export const AddMealModal = memo(function AddMealModal({
                           fontWeight: 700,
                           fontSize: '18px',
                         }}
-                        aria-label="הפחת חצי מנה"
+                        aria-label="הפחתת חצי מנה"
                       >
                         −
                       </m.button>
@@ -231,7 +231,7 @@ export const AddMealModal = memo(function AddMealModal({
                           fontWeight: 700,
                           fontSize: '18px',
                         }}
-                        aria-label="הוסף חצי מנה"
+                        aria-label="הוספת חצי מנה"
                       >
                         +
                       </m.button>
@@ -264,7 +264,7 @@ export const AddMealModal = memo(function AddMealModal({
                         paddingInline: '8px',
                       }}
                     >
-                      הסר
+                      הסרה
                     </button>
                   </div>
                 </div>
@@ -407,8 +407,8 @@ function FoodRow({
       whileTap={{ scale: 0.98 }}
       aria-label={
         selected
-          ? `${food.name}, נבחר, ${selected.servings} מנות. הקש להוספת מנה`
-          : `הוסף ${food.name}`
+          ? `${food.name}, נבחר, ${selected.servings} מנות. הקישו להוספת מנה`
+          : `הוספת ${food.name}`
       }
       style={{
         width: '100%',

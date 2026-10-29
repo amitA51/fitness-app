@@ -72,44 +72,131 @@ export const getClientSessions = async (
   );
 };
 
+/** One workout of a client, as the roster signals need it. */
+export interface ClientActivity {
+  startTime: string;
+  totalVolume: number;
+}
+
 /**
- * Batched activity fetch for the coach overview. ONE query for ALL clients
- * (only 3 small columns, no exercises JSON) instead of N per-client fetches —
- * fixes the roster N+1. Returns sessions grouped by clientId. RLS keeps the
- * rows scoped to the coach's active links.
+ * PostgREST `or` filter: the session is a finished workout. Same rule as
+ * `toCanonicalSession` — `status = 'completed'`, or no status (rows written
+ * before the column existed, and coach-logged rows) with an end time. An
+ * in-progress (`active`) or `cancelled` session is not a workout. The trainee
+ * sync already writes and reads this column (`toSessionRow`, the pull in
+ * supabaseSync.ts), so reading it here adds no new schema dependency.
  */
-export const getClientsActivity = async (
-  clientIds: string[]
-): Promise<Record<string, { startTime: string; totalVolume: number }[]>> => {
-  const grouped: Record<string, { startTime: string; totalVolume: number }[]> = {};
+export const COMPLETED_SESSION_FILTER =
+  'status.eq.completed,and(status.is.null,end_time.not.is.null)';
+
+/** Days of history the roster window reads: 30 days, back to that week's Sunday. */
+export const ACTIVITY_WINDOW_DAYS = 36;
+/** Rows per page — Supabase's default PostgREST `max_rows`. */
+const SESSION_PAGE = 1000;
+/** Hard stop for the page loop (20k rows). */
+const SESSION_MAX_PAGES = 20;
+
+/**
+ * Completed sessions of the given clients that started at or after `sinceIso`,
+ * grouped by client, newest first. Every requested id gets a list, empty or
+ * not. Paged, so a big roster is never cut at the server's row cap. RLS keeps
+ * rows scoped to the coach's active links. THROWS on a db error.
+ */
+export const getClientsCompletedSessionsSince = async (
+  clientIds: readonly string[],
+  sinceIso: string
+): Promise<Record<string, ClientActivity[]>> => {
+  const grouped: Record<string, ClientActivity[]> = {};
+  for (const id of clientIds) grouped[id] = [];
   if (clientIds.length === 0) return grouped;
+  const supabase = requireClient();
+  for (let page = 0; page < SESSION_MAX_PAGES; page++) {
+    const start = page * SESSION_PAGE;
+    const { data, error } = await supabase
+      .from('workout_sessions')
+      .select('user_id, start_time, total_volume')
+      .in('user_id', [...clientIds])
+      .is('deleted_at', null)
+      .gte('start_time', sinceIso)
+      .or(COMPLETED_SESSION_FILTER)
+      .order('start_time', { ascending: false })
+      .order('id', { ascending: true })
+      .range(start, start + SESSION_PAGE - 1);
+    if (error) {
+      logger.db.error('getClientsCompletedSessionsSince failed', error);
+      throw new Error(error.message);
+    }
+    const rows = (data ?? []) as Array<{
+      user_id: string;
+      start_time: string;
+      total_volume: number | null;
+    }>;
+    for (const row of rows) {
+      const list = grouped[row.user_id] ?? [];
+      list.push({ startTime: row.start_time, totalVolume: row.total_volume ?? 0 });
+      grouped[row.user_id] = list;
+    }
+    if (rows.length < SESSION_PAGE) break;
+  }
+  return grouped;
+};
+
+/** The newest completed session of one client that started before `beforeIso`, or null. */
+const getLastCompletedSessionBefore = async (
+  clientId: string,
+  beforeIso: string
+): Promise<ClientActivity | null> => {
   const supabase = requireClient();
   const { data, error } = await supabase
     .from('workout_sessions')
-    .select('user_id, start_time, total_volume')
-    .in('user_id', clientIds)
+    .select('start_time, total_volume')
+    .eq('user_id', clientId)
     .is('deleted_at', null)
-    .order('start_time', { ascending: false });
+    .lt('start_time', beforeIso)
+    .or(COMPLETED_SESSION_FILTER)
+    .order('start_time', { ascending: false })
+    .limit(1);
   if (error) {
-    logger.db.error('getClientsActivity failed', error);
-    // A failed roster-activity read must surface as an error — returning an
-    // empty map would render the whole roster as "all calm".
+    logger.db.error('getLastCompletedSessionBefore failed', error);
     throw new Error(error.message);
   }
-  for (const id of clientIds) grouped[id] = [];
-  for (const r of data ?? []) {
-    const row = r as { user_id: string; start_time: string; total_volume: number | null };
-    let bucket = grouped[row.user_id];
-    if (!bucket) {
-      bucket = [];
-      grouped[row.user_id] = bucket;
-    }
-    bucket.push({
-      startTime: row.start_time,
-      totalVolume: row.total_volume ?? 0,
+  const row = (data ?? [])[0] as { start_time: string; total_volume: number | null } | undefined;
+  return row ? { startTime: row.start_time, totalVolume: row.total_volume ?? 0 } : null;
+};
+
+/**
+ * Batched activity fetch for the coach overview and roster: the completed
+ * sessions of the last ACTIVITY_WINDOW_DAYS (local midnight) for ALL clients in
+ * one paged read (3 small columns, no exercises JSON — no N+1). A client with
+ * no workout in that window gets their single last workout appended from a
+ * one-row read, so "ללא אימון 60 ימים" still reads 60 and not "never". Grouped
+ * by clientId, newest first. THROWS on a db error: an empty map would render
+ * the whole roster as "all calm".
+ */
+export const getClientsActivity = async (
+  clientIds: string[],
+  now: number = Date.now()
+): Promise<Record<string, ClientActivity[]>> => {
+  if (clientIds.length === 0) return {};
+  const today = new Date(now);
+  const sinceIso = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - ACTIVITY_WINDOW_DAYS
+  ).toISOString();
+  try {
+    const grouped = await getClientsCompletedSessionsSince(clientIds, sinceIso);
+    const idle = clientIds.filter((id) => (grouped[id]?.length ?? 0) === 0);
+    const last = await Promise.all(idle.map((id) => getLastCompletedSessionBefore(id, sinceIso)));
+    idle.forEach((id, i) => {
+      const row = last[i];
+      if (row) grouped[id] = [row];
     });
+    return grouped;
+  } catch (e) {
+    logger.db.error('getClientsActivity failed', e);
+    throw e instanceof Error ? e : new Error('clients_activity_failed');
   }
-  return grouped;
 };
 
 export const getClientTemplates = async (clientId: string): Promise<WorkoutTemplate[]> => {

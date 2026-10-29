@@ -4,6 +4,7 @@
 // A group assignment/announcement is a single row visible to all members via
 // RLS (is_group_member) — no per-member duplication.
 
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -83,7 +84,7 @@ export default function CoachGroups() {
             />
           </div>
           <Button variant="primary" isLoading={creating} disabled={!name.trim()} onClick={create}>
-            צור
+            יצירה
           </Button>
         </div>
       </Section>
@@ -97,7 +98,7 @@ export default function CoachGroups() {
           <EmptyState
             illustration="habits"
             title="אין קבוצות עדיין"
-            description="צור קבוצה כדי לשלוח הודעות והמלצות לכמה מתאמנים יחד."
+            description="צרו קבוצה כדי לשלוח הודעות והמלצות לכמה מתאמנים יחד."
           />
         ) : (
           groups.map((g) => {
@@ -117,7 +118,7 @@ export default function CoachGroups() {
                 type="button"
                 aria-expanded={isSelected}
                 onClick={() => setSelected(isSelected ? null : g)}
-                className="w-full text-right px-4 py-3 mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
+                className="w-full flex items-center gap-3 text-right px-4 py-3 mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
                 style={{
                   background: isSelected ? 'var(--fs-primary)' : 'var(--fs-surface)',
                   border: isSelected
@@ -129,25 +130,40 @@ export default function CoachGroups() {
                   minHeight: 44,
                 }}
               >
-                <span className="block">{g.name}</span>
-                {countLabel !== null && (
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 11,
-                      color: 'var(--fs-muted)',
-                      fontWeight: 400,
-                    }}
-                  >
-                    {count !== undefined && count > 1 ? (
-                      <>
-                        <span dir="ltr">{count}</span> חברים
-                      </>
-                    ) : (
-                      countLabel
-                    )}
+                <span className="flex-1 min-w-0">
+                  <span className="block">
+                    <bdi>{g.name}</bdi>
                   </span>
-                )}
+                  {countLabel !== null && (
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11,
+                        color: 'var(--fs-muted)',
+                        fontWeight: 400,
+                      }}
+                    >
+                      {count !== undefined && count > 1 ? (
+                        <>
+                          <span dir="ltr">{count}</span> חברים
+                        </>
+                      ) : (
+                        countLabel
+                      )}
+                    </span>
+                  )}
+                </span>
+                {/* Same cue as ListRow: the chevron points forward (left in RTL)
+                    and turns down while this group's editor is open. */}
+                <ChevronRight
+                  size={18}
+                  aria-hidden="true"
+                  style={{
+                    flexShrink: 0,
+                    color: isSelected ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                    transform: isSelected ? 'rotate(90deg)' : 'scaleX(-1)',
+                  }}
+                />
               </button>
             );
           })
@@ -345,7 +361,7 @@ function GroupEditor({
         disabled={membersState !== 'ready'}
         onClick={saveMembers}
       >
-        שמור חברים
+        שמרו חברים
       </Button>
 
       <div className="mt-4">
@@ -359,7 +375,7 @@ function GroupEditor({
           />
         </div>
         <Button variant="secondary" fullWidth isLoading={broadcasting} onClick={broadcast}>
-          שלח עדכון לקבוצה
+          שלחו עדכון לקבוצה
         </Button>
       </div>
 
@@ -382,7 +398,7 @@ function GroupEditor({
         style={{ color: 'var(--fs-muted)' }}
         onClick={() => setConfirmDelete(true)}
       >
-        מחק קבוצה
+        מחיקת הקבוצה
       </Button>
 
       <ConfirmDialog
@@ -390,7 +406,7 @@ function GroupEditor({
         variant="danger"
         title="מחיקת קבוצה"
         description={`הקבוצה "${group.name}" תימחק לצמיתות. החברים יישארו מתאמנים פעילים.`}
-        confirmLabel="מחק"
+        confirmLabel="מחיקה"
         cancelLabel="חזרה"
         onConfirm={confirmDeleteGroup}
         onCancel={() => setConfirmDelete(false)}

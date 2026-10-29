@@ -68,7 +68,7 @@ export const RecoveryTab = memo(function RecoveryTab({
       {/* Verdict line — recovery readiness leads, score tinted by its zone. */}
       {recoveryScore && (
         <VerdictLine kicker="מצב היום">
-          ציון ההתאוששות שלך עומד על{' '}
+          ציון ההתאוששות שלכם עומד על{' '}
           <VerdictNumber value={recoveryScore.score} zone={recoveryZone(recoveryScore.score)} />
           {recoveryTakeaway(recoveryScore.score)}
         </VerdictLine>
@@ -98,7 +98,7 @@ export const RecoveryTab = memo(function RecoveryTab({
             style={{ background: 'var(--fs-accent)', color: 'var(--color-ink-on-accent)' }}
           >
             <Plus size={12} aria-hidden="true" />
-            עדכן
+            עדכון
           </button>
         </div>
 
@@ -195,10 +195,10 @@ export const RecoveryTab = memo(function RecoveryTab({
           <div className="flex flex-col items-center py-10 text-center gap-3">
             <Heart size={30} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
             <p style={{ fontSize: 13, color: 'var(--fs-muted)' }}>
-              עדיין לא דיווחת על ההתאוששות שלך
+              עדיין לא דיווחתם על ההתאוששות שלכם
             </p>
             <button type="button" onClick={onAdd} className="btn-primary" style={{ minHeight: 44 }}>
-              התחל דיווח
+              התחלת דיווח
             </button>
           </div>
         )}

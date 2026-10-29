@@ -31,7 +31,19 @@ test('capture XP level surfaces light + dark', async ({ page }) => {
   test.setTimeout(120_000);
 
   // First load lets the app create the IndexedDB stores at its own version.
+  // Since batch 48 a first launch is the welcome screen, which opens no
+  // database, so boot as a guest and wait for the stores.
   await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem('skip_auth', 'true');
+    localStorage.setItem('onboarding_completed', 'true');
+  });
+  await page.reload();
+  await page.waitForFunction(
+    async () => (await indexedDB.databases()).some((d) => d.name === 'sparkos-fitness-db'),
+    undefined,
+    { timeout: 15_000 }
+  );
   await page.waitForTimeout(1500);
 
   await page.evaluate(async () => {

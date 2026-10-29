@@ -232,7 +232,7 @@ export const FoodLibrary = memo(function FoodLibrary({
                       }}
                     >
                       <Plus size={14} aria-hidden="true" />
-                      הוסף
+                      הוספה
                     </button>
                   </div>
                 </m.div>

@@ -32,6 +32,7 @@ import { getPageAccent, getPageLabel } from './appPathMeta';
 import { AgeGate } from './components/consent/AgeGate';
 import { ConsentGate } from './components/consent/ConsentGate';
 import { WelcomeGuideSheet } from './components/guidance/WelcomeGuideSheet';
+import { NativePushTapBridge } from './components/push/NativePushTapBridge';
 import BottomNav from './components/ui/BottomNav';
 import { ToastContainer } from './components/ui/GlobalToast';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
@@ -961,7 +962,7 @@ function AppShell() {
         <GuidanceProvider>
           <PageThemeProvider page={pageAccent}>
             <a href="#main-content" className="skip-link">
-              דלג לתוכן הראשי
+              דילוג לתוכן הראשי
             </a>
             <div
               className="app-shell min-h-screen min-h-[100dvh] flex flex-col"
@@ -969,6 +970,9 @@ function AppShell() {
             >
               <OfflineIndicator isGuest={isGuest} />
               <ToastContainer />
+              {/* A tapped iPhone notification opens its conversation. Renders
+                  nothing, and does nothing outside the iOS app. */}
+              <NativePushTapBridge />
               {/* First-use guidance — auto-opens once, re-launchable from Settings. */}
               <WelcomeGuideSheet />
               <div className="sr-only" aria-live="polite" aria-atomic="true">

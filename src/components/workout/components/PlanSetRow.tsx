@@ -65,7 +65,7 @@ const StepperField = memo<StepperFieldProps>(
         <button
           type="button"
           onClick={() => step10(-1)}
-          aria-label={`הפחת ${ariaLabel}`}
+          aria-label={`הפחתת ${ariaLabel}`}
           className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
           style={{
             width: 32,
@@ -100,7 +100,7 @@ const StepperField = memo<StepperFieldProps>(
         <button
           type="button"
           onClick={() => step10(1)}
-          aria-label={`הוסף ${ariaLabel}`}
+          aria-label={`הוספת ${ariaLabel}`}
           className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
           style={{
             width: 32,
@@ -206,7 +206,7 @@ const PlanSetRow = memo<PlanSetRowProps>(
             onRemove();
           }}
           disabled={!canRemove}
-          aria-label={`הסר סט ${index + 1}`}
+          aria-label={`הסרת סט ${index + 1}`}
           className="flex items-center justify-center cursor-pointer focus-ring disabled:opacity-30 disabled:cursor-not-allowed"
           style={{
             width: 32,

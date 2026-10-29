@@ -61,7 +61,7 @@ function startNative(
   plugin
     .addWatcher(
       {
-        backgroundTitle: 'האימון שלך נמדד',
+        backgroundTitle: 'האימון שלכם נמדד',
         backgroundMessage: 'המרחק והקצב נמדדים גם כשהמסך כבוי',
         requestPermissions: true,
         stale: false,

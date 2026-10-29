@@ -503,7 +503,7 @@ export default function GroupThread({ viewer }: Props) {
           <Button
             variant="primary"
             size="icon"
-            aria-label="שלח"
+            aria-label="שליחה"
             onClick={handleSend}
             disabled={!body.trim() || sending}
             className="shrink-0 motion-safe:active:scale-[0.98]"

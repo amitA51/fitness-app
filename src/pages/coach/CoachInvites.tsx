@@ -196,17 +196,20 @@ export default function CoachInvites() {
           />
         ) : (
           sorted.map((inv) => (
+            // Phones: the code + its line take the full width and the icon
+            // actions sit on a second row, so four 44px buttons no longer
+            // squeeze the label/email. From `sm` up there is room for one row.
             <div
               key={inv.id}
-              className="flex items-center gap-3 px-4 py-3 mb-2"
+              className="px-4 py-3 mb-2 sm:flex sm:items-center sm:gap-3"
               style={{ background: 'var(--fs-surface)', border: '1px solid var(--fs-surface-2)' }}
             >
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 sm:flex-1">
                 <button
                   type="button"
                   dir="ltr"
                   onClick={() => copyCode(inv.code)}
-                  aria-label={`העתק קוד ${inv.code}`}
+                  aria-label={`העתקת הקוד ${inv.code}`}
                   className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                   style={{
                     fontFamily: 'var(--font-mono)',
@@ -238,59 +241,61 @@ export default function CoachInvites() {
                   <bdi dir="ltr">{formatDate(inv.expiresAt)}</bdi>
                 </div>
               </div>
-              {inv.status === 'pending' ? (
-                <>
+              <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                {inv.status === 'pending' ? (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="הצגת קוד QR"
+                      onClick={() => setQrInvite(inv)}
+                      className="shrink-0"
+                    >
+                      <QrCode size={16} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="שיתוף ההזמנה"
+                      onClick={() => share(inv.code)}
+                      className="shrink-0"
+                    >
+                      <Share2 size={16} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="העתקת הקישור"
+                      onClick={() => copy(inv.code)}
+                      className="shrink-0"
+                    >
+                      <Copy size={16} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="ביטול ההזמנה"
+                      onClick={() => setRevokeId(inv.id)}
+                      className="shrink-0"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </Button>
+                  </>
+                ) : (
+                  // Expired/revoked/accepted rows are re-creatable in one tap —
+                  // a fresh code with the same label (disabled when seats are full).
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="הצגת קוד QR"
-                    onClick={() => setQrInvite(inv)}
+                    aria-label="יצירת הזמנה חדשה מהזמנה זו"
+                    disabled={seats.full || busy}
+                    onClick={() => void createWith(inv.email ?? undefined)}
                     className="shrink-0"
                   >
-                    <QrCode size={16} aria-hidden="true" />
+                    <RotateCcw size={16} aria-hidden="true" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="שתף הזמנה"
-                    onClick={() => share(inv.code)}
-                    className="shrink-0"
-                  >
-                    <Share2 size={16} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="העתק קישור"
-                    onClick={() => copy(inv.code)}
-                    className="shrink-0"
-                  >
-                    <Copy size={16} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="בטל הזמנה"
-                    onClick={() => setRevokeId(inv.id)}
-                    className="shrink-0"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </Button>
-                </>
-              ) : (
-                // Expired/revoked/accepted rows are re-creatable in one tap —
-                // a fresh code with the same label (disabled when seats are full).
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="צור הזמנה חדשה מהזמנה זו"
-                  disabled={seats.full || busy}
-                  onClick={() => void createWith(inv.email ?? undefined)}
-                  className="shrink-0"
-                >
-                  <RotateCcw size={16} aria-hidden="true" />
-                </Button>
-              )}
+                )}
+              </div>
             </div>
           ))
         )}
@@ -301,7 +306,7 @@ export default function CoachInvites() {
         variant="danger"
         title="ביטול הזמנה"
         description="הקוד יפסיק לעבוד מיידית. לא ניתן לשחזר הזמנה שבוטלה."
-        confirmLabel="בטל הזמנה"
+        confirmLabel="ביטול ההזמנה"
         cancelLabel="חזרה"
         onConfirm={confirmRevoke}
         onCancel={() => setRevokeId(null)}

@@ -123,7 +123,7 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
           onClick={() => setShow(!show)}
           className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[44px] min-h-[44px] transition-colors"
           style={{ color: 'var(--fs-muted)' }}
-          aria-label={show ? 'הסתר סיסמה' : 'הצג סיסמה'}
+          aria-label={show ? 'הסתרת סיסמה' : 'הצגת סיסמה'}
         >
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>

@@ -293,7 +293,7 @@ export function useWorkoutSave({
         variant: 'error',
         duration: 8000,
         action: {
-          label: 'נסה שוב',
+          label: 'נסו שוב',
           onClick: () => {
             void retryFinishRef.current?.();
           },

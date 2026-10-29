@@ -172,7 +172,8 @@ test('picker back gesture — closing the sheet keeps it closed', async ({ page 
   const sheet = page.locator('.exercise-library');
   await sheet.waitFor({ state: 'visible', timeout: 10_000 });
 
-  const closers = page.getByRole('button', { name: 'סגור' });
+  // exact: the pre-workout screen behind the sheet has "סגירה וחזרה למסך הבית".
+  const closers = page.getByRole('button', { name: 'סגירה', exact: true });
   const closerCount = await closers.count();
   await closers.first().click({ force: true });
   const trace: string[] = [];

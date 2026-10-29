@@ -121,7 +121,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
   const hasLast = Boolean(lastUsedTemplate);
 
   return (
-    <Sheet isOpen={isOpen} onClose={onClose} title="התחל אימון">
+    <Sheet isOpen={isOpen} onClose={onClose} title="התחלת אימון">
       <p
         style={{
           fontFamily: 'var(--font-body)',

@@ -173,7 +173,7 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
               onSearchChange('');
               inputRef.current?.focus();
             }}
-            aria-label="נקה את החיפוש"
+            aria-label="ניקוי החיפוש"
           >
             <X aria-hidden="true" />
           </button>
@@ -250,7 +250,7 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
             type="button"
             className="exercise-library__reset"
             onClick={onClearFilters}
-            aria-label="נקה סינון"
+            aria-label="ניקוי סינון"
           >
             <RotateCcw aria-hidden="true" />
           </button>

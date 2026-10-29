@@ -462,10 +462,10 @@ export const StrengthSection = memo(function StrengthSection({
                           }}
                         >
                           {showAllPRs ? (
-                            'הצג פחות'
+                            'הצגת פחות'
                           ) : (
                             <>
-                              הצג הכל ·{' '}
+                              הצגת הכל ·{' '}
                               <span dir="ltr">+{prBoard.length - PR_BOARD_COLLAPSED}</span>
                             </>
                           )}

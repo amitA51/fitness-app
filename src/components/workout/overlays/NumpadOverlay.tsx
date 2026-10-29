@@ -208,7 +208,7 @@ const NumpadButton = memo<{
 
   const getAriaLabel = (): string => {
     if (label) return label;
-    if (variant === 'delete') return 'מחק';
+    if (variant === 'delete') return 'מחיקה';
     if (variant === 'submit') return 'אישור';
     return String(value);
   };
@@ -333,7 +333,7 @@ const ValueStepper = memo<{
                 fontWeight: 700,
                 borderRadius: 12,
               }}
-              aria-label={`הפחת ${inc}`}
+              aria-label={`הפחתת ${inc}`}
             >
               -{inc}
             </m.button>
@@ -382,7 +382,7 @@ const ValueStepper = memo<{
               fontWeight: 700,
               borderRadius: 12,
             }}
-            aria-label={`הוסף ${inc}`}
+            aria-label={`הוספת ${inc}`}
           >
             +{inc}
           </m.button>
@@ -697,9 +697,9 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                   border: 'none',
                   cursor: 'pointer',
                 }}
-                aria-label="נקה את הערך"
+                aria-label="ניקוי הערך"
               >
-                נקה
+                ניקוי
               </m.button>
             )}
             <div className="flex justify-center mb-3">

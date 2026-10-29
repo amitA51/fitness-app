@@ -199,7 +199,11 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   lineHeight: 0.95,
                 }}
               >
-                {shortSessionAsk ? 'לרשום את האימון?' : isFinishing ? 'סיים אימון?' : 'לבטל אימון?'}
+                {shortSessionAsk
+                  ? 'לרשום את האימון?'
+                  : isFinishing
+                    ? 'לסיים אימון?'
+                    : 'לבטל אימון?'}
               </h3>
             </div>
           </div>
@@ -218,7 +222,7 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
               {shortSessionAsk
                 ? 'האימון התחיל לפני פחות מדקה — לרשום אותו בהיסטוריה או לבטל?'
                 : isFinishing
-                  ? 'האימון יישמר בהיסטוריה שלך'
+                  ? 'האימון יישמר בהיסטוריה שלכם'
                   : 'כל ההתקדמות תאבד'}
             </p>
 
@@ -337,10 +341,10 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   }}
                 >
                   {workoutStats.pendingSets === 1 ? (
-                    'יש לך סט אחד שמולא אך לא הושלם — הוא לא יישמר'
+                    'יש לכם סט אחד שמולא אך לא הושלם — הוא לא יישמר'
                   ) : (
                     <>
-                      יש לך <span dir="ltr">{workoutStats.pendingSets}</span> סטים שמולאו אך לא
+                      יש לכם <span dir="ltr">{workoutStats.pendingSets}</span> סטים שמולאו אך לא
                       הושלמו — הם לא יישמרו
                     </>
                   )}
@@ -449,9 +453,9 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                       <span>שומר...</span>
                     </>
                   ) : isFinishing ? (
-                    'סיים ושמור'
+                    'סיום ושמירה'
                   ) : (
-                    'בטל אימון'
+                    'ביטול אימון'
                   )}
                 </m.button>
 
@@ -481,7 +485,7 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                     className="btn-secondary focus-ring"
                     style={{ minHeight: 44 }}
                   >
-                    שמור כתבנית
+                    שמירה כתבנית
                   </m.button>
                 )}
 
@@ -508,7 +512,7 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                     minHeight: 48,
                   }}
                 >
-                  חזור
+                  חזרה
                 </m.button>
               </div>
             )}

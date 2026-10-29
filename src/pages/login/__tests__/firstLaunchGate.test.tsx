@@ -106,7 +106,7 @@ describe('first launch', () => {
     fireEvent.click(screen.getByRole('button', HAVE_ACCOUNT));
 
     expect(await screen.findByRole('button', SIGN_IN_CARD)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'המשך עם Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'המשיכו עם Google' })).toBeInTheDocument();
     expect(auth.skipAuth).not.toHaveBeenCalled();
     expect(localStorage.getItem(WELCOME_SEEN_KEY)).toBe('true');
 

@@ -1,8 +1,10 @@
 // ============================================================================
 // CLIENT 360 — Overview tab (סקירה)
 // ============================================================================
-// At-a-glance state: 4 stat cards, the 7-day adherence grid, an adherence-streak
-// strip, and the "pause trainee" management action (active links only).
+// At-a-glance state: 4 stat cards, the 7-day adherence grid, and the "pause
+// trainee" management action (active links only). The "רצפים" strip was
+// removed: it counted consecutive calendar days, so a strength trainee with
+// rest days read 0 almost always.
 
 import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
@@ -19,10 +21,8 @@ import {
 import type { BodyWeightEntry } from '../../../../types';
 import type { CoachClient } from '../../../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../../../utils/pluralizeHe';
-import { InlineEmpty, Section, SectionError, useAsyncData } from '../../_shared';
-import { OverviewStat } from '../../rosterPrimitives';
+import { Section, useAsyncData } from '../../_shared';
 import { WeekGrid } from '../WeekGrid';
-import { computeStreaks } from '../clientTrends';
 import { Stat } from '../widgets';
 
 interface OverviewTabProps {
@@ -141,30 +141,6 @@ export function lastActivityLabel(daysSinceActivity: number | null | undefined):
   return `לפני ${daysSinceActivity} ימים`;
 }
 
-interface StreakStripProps {
-  /** Week-adherence data fetched ONCE by OverviewTab (shared with WeekGrid). */
-  days: DayAdherence[];
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
-}
-
-/** Adherence streaks rendered as OverviewStat-style cells. */
-function StreakStrip({ days, loading, error, onRetry }: StreakStripProps) {
-  if (loading) return null; // WeekGrid above already shows the loading state for this window.
-  if (error) return <SectionError onRetry={onRetry} />;
-  if (days.length === 0) return <InlineEmpty>אין נתוני רצף.</InlineEmpty>;
-
-  const streaks = computeStreaks(days);
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      <OverviewStat label="רצף אימונים" value={streaks.currentWorkout} color="var(--fs-accent)" />
-      <OverviewStat label="רצף שיא" value={streaks.longestWorkout} />
-      <OverviewStat label="רצף עמידה ביעד" value={streaks.currentOnTarget} />
-    </div>
-  );
-}
-
 /** Composed verdict strip: severity dot + Hebrew sentence + relevant action. */
 function VerdictStrip({ verdict, onMessage }: { verdict: ClientVerdict; onMessage: () => void }) {
   return (
@@ -232,9 +208,8 @@ export function OverviewTab({
   const [busy, setBusy] = useState(false);
   const verdict = computeVerdict(analytics, weights, link?.status);
 
-  // ONE week-adherence fetch shared by WeekGrid + StreakStrip (it aggregates
-  // 4 queries — running it twice doubled the load). `[clientId]` re-fetches
-  // when navigating between clients.
+  // Week-adherence for WeekGrid (it aggregates 4 queries). `[clientId]`
+  // re-fetches when navigating between clients.
   const adherenceQ = useAsyncData<DayAdherence[]>(
     () => getClientWeekAdherence(clientId),
     [],
@@ -310,15 +285,6 @@ export function OverviewTab({
 
       <Section title="השבוע במבט-על">
         <WeekGrid
-          days={adherenceQ.data}
-          loading={adherenceQ.loading}
-          error={adherenceQ.error}
-          onRetry={adherenceQ.reload}
-        />
-      </Section>
-
-      <Section title="רצפים">
-        <StreakStrip
           days={adherenceQ.data}
           loading={adherenceQ.loading}
           error={adherenceQ.error}

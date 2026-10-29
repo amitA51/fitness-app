@@ -238,6 +238,25 @@ describe('submitCheckIn — create-first ordering', () => {
     expect(result.error).toBe('insert failed');
     expect(result.id).toBeNull();
   });
+
+  it('dates the check-in on the local calendar, not the UTC one', async () => {
+    // 01:30 local on Sunday 2026-11-01 is still Saturday in UTC (Israel is
+    // +2 then). The row must say Sunday, or the "this week" line on the
+    // trainee's screen says the check-in is missing. Node re-reads TZ on change.
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Jerusalem';
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-31T23:30:00Z'));
+    try {
+      await submitCheckIn({ weight: 80 });
+    } finally {
+      vi.useRealTimers();
+      if (previousTz === undefined) Reflect.deleteProperty(process.env, 'TZ');
+      else process.env.TZ = previousTz;
+    }
+
+    expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-11-01' }));
+  });
 });
 
 // ── (d) getPhotoUrls batches paths into a path->url Map ──────────────────────

@@ -56,7 +56,7 @@ export const CalorieHero = memo(function CalorieHero({
         type="button"
         onClick={onEditGoals}
         className="flex items-center gap-1.5"
-        aria-label="ערוך יעדים"
+        aria-label="עריכת יעדים"
         style={{
           position: 'absolute',
           insetInlineEnd: 16,
@@ -75,7 +75,7 @@ export const CalorieHero = memo(function CalorieHero({
         }}
       >
         <SlidersHorizontal size={13} aria-hidden="true" />
-        ערוך יעדים
+        עריכת יעדים
       </button>
       {/* On a past day "נצרך היום"/"נותרו להיום" is a lie — drop the today framing. */}
       <div className="label">{isToday ? 'נצרך היום' : 'נצרך'}</div>

@@ -66,6 +66,9 @@ const ratio = (a: string, b: string): number | null => {
   const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
   return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
 };
+/** 'on' / 'off' for a switchFacts() read; site2 names its BEFORE crops with it. */
+const tag = (f: { ariaChecked: string | null } | null | undefined): 'on' | 'off' =>
+  f?.ariaChecked === 'true' ? 'on' : 'off';
 
 // ── fixture ────────────────────────────────────────────────────────────────
 
@@ -360,7 +363,7 @@ async function enterWorkout(page: Page): Promise<{ reached: boolean; flow: strin
     if (await overflow.first().isVisible().catch(() => false)) break;
     await tryClick(page.getByRole('button', { name: /התחילו בלי תבנית/ }), 'no-template', 2200);
     await tryClick(
-      page.getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ }),
+      page.getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ }),
       'start',
       3000
     );

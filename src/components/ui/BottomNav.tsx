@@ -473,7 +473,7 @@ function BottomNav() {
                   path: '/me',
                   label: 'האימונים שלי',
                   icon: Dumbbell,
-                  subtitle: 'האימון האישי שלך',
+                  subtitle: 'האימון האישי שלכם',
                 },
                 {
                   path: '/program',

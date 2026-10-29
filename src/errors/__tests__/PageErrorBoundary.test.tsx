@@ -40,7 +40,7 @@ describe('PageErrorBoundary', () => {
     expect(alert).toBeInTheDocument();
     expect(alert).toHaveTextContent('Workouts');
     expect(screen.getByRole('button', { name: /נסו שוב/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /רענן דף/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /רענון הדף/ })).toBeInTheDocument();
   });
 
   it('invokes onReset when the retry button is clicked', async () => {

@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PushRationaleCard } from '../../components/push/PushRationaleCard';
 import EmptyState from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { useAuth } from '../../contexts/AuthContext';
@@ -69,8 +70,11 @@ function UnreadPill({ count }: { count: number }) {
         minWidth: 20,
         height: 20,
         padding: '0 5px',
-        background: 'var(--fs-primary)',
-        color: 'var(--fs-accent)',
+        // --btn-primary-*, NOT --fs-primary: that token stays near-black in dark
+        // mode (#0a0a0a), so the badge vanished on the dark row. The button pair
+        // inverts: navy + mint in light, mint + ink in dark.
+        background: 'var(--btn-primary-bg)',
+        color: 'var(--btn-primary-text)',
         fontFamily: 'var(--font-mono)',
         fontSize: 10,
         fontWeight: 700,
@@ -418,6 +422,8 @@ export default function CoachMessages() {
 
   return (
     <CoachPage title="הודעות">
+      {/* iPhone only: asks once, in words, before the system prompt (T-160). */}
+      <PushRationaleCard audience="coach" />
       <TabBar active={tab} onChange={setTab} />
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: WAI-ARIA APG — a tabpanel with no intrinsically focusable children is given tabIndex=0 so keyboard users can reach and scroll its content. */}
       <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={0}>

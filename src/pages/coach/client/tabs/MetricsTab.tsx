@@ -27,6 +27,7 @@ import {
   type MeasurementDelta,
   isImprovement,
   measurementDeltas,
+  trendRangeLabel,
   weightTrendPoints,
 } from '../clientTrends';
 
@@ -160,7 +161,9 @@ export function MetricsTab({
           <TrendChartCard
             title="משקל גוף"
             data={weightPoints}
-            meta={pluralizeHe(weightPoints.length, HE_NOUNS.measurement)}
+            meta={`${pluralizeHe(weightPoints.length, HE_NOUNS.measurement)} · ${trendRangeLabel(weightPoints, 'ק״ג') ?? ''}`}
+            valueUnit="ק״ג"
+            htmlAxisLabels
             icon={<Scale size={14} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />}
             ariaLabel="מגמת משקל גוף"
           />

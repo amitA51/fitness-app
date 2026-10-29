@@ -1,6 +1,6 @@
 // ============================================================================
 // PROGRAM BUILDER — coach assembles a multi-day program.
-// Two modes: client mode (clientId set → "שייך תוכנית" assigns to that client)
+// Two modes: client mode (clientId set → "שייכו תוכנית" assigns to that client)
 // and library mode (no clientId → build + save to the coach's program library
 // only; assignment happens from the client/group surfaces).
 // ============================================================================
@@ -679,7 +679,7 @@ export default function ProgramBuilder({
           onClick={handleSaveToLibrary}
           disabled={!canSaveLibrary || busy || savingTemplate}
         >
-          שמור בספרייה
+          שמרו בספרייה
         </Button>
         {clientId && (
           <Button
@@ -689,7 +689,7 @@ export default function ProgramBuilder({
             onClick={handleAssign}
             disabled={!canAssign || busy || savingTemplate}
           >
-            שייך תוכנית
+            שייכו תוכנית
           </Button>
         )}
         {groupId && (
@@ -700,7 +700,7 @@ export default function ProgramBuilder({
             onClick={handleAssignGroup}
             disabled={!canAssign || busy || savingTemplate}
           >
-            שייך לקבוצה
+            שייכו לקבוצה
           </Button>
         )}
       </div>
@@ -962,7 +962,7 @@ export default function ProgramBuilder({
                   variant="ghost"
                   size="icon"
                   onClick={() => removeDay(dayIdx)}
-                  aria-label="הסר יום"
+                  aria-label="הסרת היום"
                   className="shrink-0"
                 >
                   <Trash2 size={16} aria-hidden="true" />
@@ -1062,7 +1062,7 @@ export default function ProgramBuilder({
                   variant="ghost"
                   size="icon"
                   onClick={() => removeExercise(dayIdx, exIdx)}
-                  aria-label="הסר תרגיל"
+                  aria-label="הסרת התרגיל"
                   className="shrink-0"
                 >
                   <X size={14} aria-hidden="true" />
@@ -1077,7 +1077,7 @@ export default function ProgramBuilder({
               onClick={() => addExercise(dayIdx)}
               className="mt-2"
             >
-              הוסף תרגיל
+              הוסיפו תרגיל
             </Button>
           </section>
         );
@@ -1090,7 +1090,7 @@ export default function ProgramBuilder({
         onClick={addDay}
         className="mb-2"
       >
-        הוסף יום
+        הוסיפו יום
       </Button>
     </>
   );

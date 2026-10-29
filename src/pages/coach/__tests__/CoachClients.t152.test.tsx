@@ -81,8 +81,8 @@ const ROSTER = [
 
 const profileOrder = () =>
   screen
-    .getAllByRole('button', { name: /^פתח פרופיל של/ })
-    .map((b) => b.getAttribute('aria-label')?.replace('פתח פרופיל של ', ''));
+    .getAllByRole('button', { name: /^פתיחת הפרופיל של/ })
+    .map((b) => b.getAttribute('aria-label')?.replace('פתיחת הפרופיל של ', ''));
 
 const renderPage = () =>
   render(
@@ -147,14 +147,14 @@ describe('CoachClients roster buckets', () => {
     expect(profileOrder()).toHaveLength(4);
   });
 
-  it('combines with the tag filter, and "נקה סינון" clears both', async () => {
+  it('combines with the tag filter, and "ניקוי הסינון" clears both', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'בסדר, 2' }));
     await userEvent.click(screen.getByRole('button', { name: 'בוקר' }));
 
     expect(profileOrder()).toEqual(['גיל']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'נקה סינון' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ניקוי הסינון' }));
     expect(profileOrder()).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'בסדר, 2' })).toHaveAttribute(
       'aria-pressed',
@@ -168,5 +168,17 @@ describe('CoachClients roster buckets', () => {
 
     expect(await screen.findByRole('button', { name: 'בסיכון, 0' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'בסדר, 2' })).toBeEnabled();
+  });
+
+  // T-158: "38%" alone did not say what it counts. ONE quiet caption over the
+  // column, not a badge per row; hidden in select mode, where the % is gone.
+  it('captions the percent column once with "בחודש"', async () => {
+    renderPage();
+    await screen.findByText('ללא אימון 15 ימים');
+
+    expect(screen.getAllByText('בחודש')).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'בחירה מרובה לשליחת תזכורת' }));
+    expect(screen.queryByText('בחודש')).not.toBeInTheDocument();
   });
 });

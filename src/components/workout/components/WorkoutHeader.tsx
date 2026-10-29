@@ -194,7 +194,7 @@ const OverflowMenu = memo<{
             onOpenTutorial
           )}
           {item(<Settings size={14} strokeWidth={2} />, 'הגדרות', onOpenSettings)}
-          {item(<Trash2 size={14} strokeWidth={2.25} />, 'בטל אימון', onDiscard, true)}
+          {item(<Trash2 size={14} strokeWidth={2.25} />, 'ביטול אימון', onDiscard, true)}
         </div>
       )}
     </div>
@@ -297,7 +297,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 e.stopPropagation();
                 onTogglePause();
               }}
-              aria-label={isPaused ? 'המשך אימון' : 'השהה אימון'}
+              aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
               aria-pressed={isPaused}
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
               style={{
@@ -336,7 +336,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
               handleFinish();
             }}
             disabled={isSaving}
-            aria-label={isSaving ? 'שומר את האימון' : 'סיים אימון'}
+            aria-label={isSaving ? 'שומר את האימון' : 'סיום אימון'}
             aria-busy={isSaving}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed"
             style={{

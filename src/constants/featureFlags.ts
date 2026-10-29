@@ -25,14 +25,18 @@
  *     the point: the owner cannot decide the fate of a screen he cannot open.
  *   • the one line of copy in pages/MyCoach.tsx that told trainees their
  *     nutrition targets are shown "in the nutrition screen".
+ *   • since batch 49 (2026-10-29), the coach surfaces that can only ever be
+ *     empty while trainees cannot log food: the Client 360 תזונה tab, the
+ *     calorie row and "עמידה ביעד" in the week grid, the report's nutrition
+ *     block and share line, and the calorie/macro goal form in AssignBox
+ *     (pages/coach/**). Assignments already created still list, so a coach can
+ *     cancel one.
  *
  * What is deliberately LEFT UNTOUCHED, and why:
  *   • The data layer. nutritionService, the IndexedDB stores, offlineQueue and
  *     the Supabase sync keep reading and writing nutrition logs exactly as
  *     before. Hidden UI over live data is reversible; hidden UI over dead sync
  *     would silently lose the history the owner needs if he keeps the feature.
- *   • The coach side. A coach still reads and edits a trainee's nutrition logs
- *     in Client 360 — that is a legitimate, separate surface, out of scope here.
  *   • The nutrition pages, components and their tests. All still in the repo,
  *     still compiled, still covered. Hidden means unreachable, not gone.
  *
@@ -40,8 +44,9 @@
  *
  *     export const NUTRITION_TRAINEE_UI_ENABLED = false;   ->   = true;
  *
- * Nothing else has to change: the tab reappears for everyone and /nutrition
- * stops redirecting. To drop the feature instead, delete this flag and every
- * surface it is imported into.
+ * Nothing else has to change: the tab reappears for everyone, /nutrition
+ * stops redirecting, and the coach surfaces come back (a test pins both
+ * states). To drop the feature instead, delete this flag and every surface it
+ * is imported into.
  */
 export const NUTRITION_TRAINEE_UI_ENABLED = false;

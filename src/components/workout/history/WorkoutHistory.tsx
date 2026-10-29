@@ -653,10 +653,10 @@ function EmptyState({ compact }: { compact: boolean }) {
             marginBottom: 16,
           }}
         >
-          התחל את האימון הראשון
+          התחילו את האימון הראשון
         </p>
         <button type="button" onClick={() => navigate('/workout')} className="btn-primary w-full">
-          התחל עכשיו
+          התחילו עכשיו
         </button>
       </Card>
     );
@@ -688,7 +688,7 @@ function EmptyState({ compact }: { compact: boolean }) {
           letterSpacing: '-0.01em',
         }}
       >
-        התחל להתאמן כדי לרשום את האימון הראשון שלך
+        התחילו להתאמן כדי לרשום את האימון הראשון שלכם
       </div>
     </Card>
   );

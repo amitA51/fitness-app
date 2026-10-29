@@ -646,7 +646,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         id: 'superset-remove',
         group: 'התרגיל',
         icon: <Unlink size={18} strokeWidth={2.2} />,
-        label: 'בטל סופרסט',
+        label: 'ביטול סופרסט',
         caption: 'הפרדת התרגיל מהסופרסט',
         active: true,
         onSelect: () => {
@@ -916,7 +916,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     }}
                   >
                     <Plus size={16} strokeWidth={2.5} />
-                    הוסף סט
+                    הוספת סט
                   </button>
                 )}
                 {hasNextExercise && onNextExercise && (
@@ -980,10 +980,10 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     letterSpacing: '-0.01em',
                     cursor: 'pointer',
                   }}
-                  aria-label="דלג על סט החימום"
+                  aria-label="דילוג על סט החימום"
                 >
                   <SkipForward size={15} strokeWidth={2.5} />
-                  דלג על סט החימום
+                  דילוג על סט החימום
                 </button>
               )}
 
@@ -1232,12 +1232,12 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               {showInlineAddSet && (
                 <ActionChip
                   icon={<Plus size={14} strokeWidth={2.5} />}
-                  label="הוסף סט"
+                  label="הוספת סט"
                   onClick={() => {
                     haptics.impact('light');
                     onAddSet?.();
                   }}
-                  ariaLabel="הוסף סט לתרגיל"
+                  ariaLabel="הוספת סט לתרגיל"
                 />
               )}
               {showAiChip && (
@@ -1264,7 +1264,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 <ActionChip
                   icon={<RotateCcw size={14} strokeWidth={2.5} />}
                   onClick={() => onUndo?.()}
-                  ariaLabel="בטל סט אחרון"
+                  ariaLabel="ביטול סט אחרון"
                 />
               )}
             </div>

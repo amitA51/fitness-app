@@ -30,7 +30,19 @@ async function both(page: import('@playwright/test').Page, name: string) {
 test('capture the big-three widget light + dark', async ({ page }) => {
   test.setTimeout(120_000);
 
+  // Since batch 48 a first launch is the welcome screen, which opens no
+  // database, so boot as a guest and wait for the app's own stores.
   await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem('skip_auth', 'true');
+    localStorage.setItem('onboarding_completed', 'true');
+  });
+  await page.reload();
+  await page.waitForFunction(
+    async () => (await indexedDB.databases()).some((d) => d.name === 'sparkos-fitness-db'),
+    undefined,
+    { timeout: 15_000 }
+  );
   await page.waitForTimeout(1500);
 
   await page.evaluate(async () => {

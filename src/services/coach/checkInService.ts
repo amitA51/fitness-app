@@ -5,6 +5,7 @@
 // reads). Coach notes are private to the authoring coach — the client never
 // sees them. Online-only, like the rest of the coach data path.
 
+import { toLocalDateStr } from '../../utils/dateUtils';
 import { compressImageToWebP } from '../../utils/imageCompress';
 import { logger } from '../../utils/logger';
 import { getCurrentUser } from '../supabaseAuth';
@@ -107,7 +108,9 @@ export const submitCheckIn = async (
     .from('check_ins')
     .insert({
       user_id: user.id,
-      date: input.date ?? new Date().toISOString().slice(0, 10),
+      // The local calendar day: the UTC day is yesterday between midnight and
+      // 02:00/03:00 in Israel, and the "this week" line compares local dates.
+      date: input.date ?? toLocalDateStr(new Date()),
       weight: input.weight ?? null,
       mood: input.mood ?? null,
       energy: input.energy ?? null,

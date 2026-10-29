@@ -169,7 +169,7 @@ describe('ProfileEditSection visibility switch uses the shared SettingsToggle', 
     // Scoped to the row: `פרופיל ציבורי` is also this section's heading.
     const row = switchOf(container).parentElement as HTMLElement;
     expect(row.textContent).toContain('פרופיל ציבורי');
-    expect(row.textContent).toContain('כשמופעל, אחרים יכולים לצפות בפרופיל שלך.');
+    expect(row.textContent).toContain('כשמופעל, אחרים יכולים לצפות בפרופיל שלכם.');
 
     const button = switchOf(container);
     expect(button.getAttribute('aria-label')).toBe('פרופיל ציבורי');

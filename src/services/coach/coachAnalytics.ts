@@ -15,9 +15,18 @@ import {
 } from '../../utils/cardio';
 import { logger } from '../../utils/logger';
 import { listCoachAssignments } from './assignmentService';
-import { getClientNutrition, getClientSessions, getClientsActivity } from './coachApi';
-import { requireClient } from './mappers';
-import { getClientSchedule } from './scheduleService';
+import {
+  getClientNutrition,
+  getClientSessions,
+  getClientsActivity,
+  getClientsCompletedSessionsSince,
+} from './coachApi';
+import {
+  type TodayScheduleCount,
+  type WeekScheduleCount,
+  getClientSchedule,
+  getClientsScheduleSince,
+} from './scheduleService';
 
 export type ClientStatusLevel = 'active' | 'at_risk' | 'inactive' | 'new';
 
@@ -229,8 +238,16 @@ export function computeClientAnalytics(
 
   const times = parsed.map((p) => p.t).sort((a, b) => b - a);
 
-  const lastTs = times[0] ?? null;
-  const daysSinceActivity = lastTs === null ? null : Math.floor((now - lastTs) / DAY);
+  // The last workout that already happened. The roster ignores a session
+  // stamped ahead of now (a trainee clock running fast), so this does too.
+  const lastTs = times.find((t) => t <= now) ?? null;
+  // CALENDAR days — the roster's count (computeRosterStanding), so CoachHome's
+  // "ללא אימון N ימים" and the roster's reason give the same N. Monday evening
+  // to Wednesday morning is 2, not the 1 that whole 24-hour periods give.
+  const today = localDay(now);
+  const lastDay = lastTs === null ? null : localDay(lastTs);
+  const daysSinceActivity =
+    today === null || lastDay === null ? null : Math.max(0, today - lastDay);
   const sessionsLast7 = times.filter((t) => t > now - 7 * DAY).length;
   const sessionsPrev7 = times.filter((t) => t <= now - 7 * DAY && t > now - 14 * DAY).length;
 
@@ -241,10 +258,12 @@ export function computeClientAnalytics(
       volumeByWeek[3 - weeksAgo] = (volumeByWeek[3 - weeksAgo] ?? 0) + (p.totalVolume || 0);
   }
 
+  // Same day thresholds as the roster's idle rules (classifyStanding).
   let level: ClientStatusLevel;
-  if (times.length === 0) level = 'new';
+  if (lastTs === null) level = 'new';
   else if (daysSinceActivity !== null && daysSinceActivity >= inactiveDays) level = 'inactive';
-  else if (sessionsLast7 === 0) level = 'at_risk';
+  else if (daysSinceActivity !== null && daysSinceActivity >= ATTENTION_AFTER_DAYS)
+    level = 'at_risk';
   else level = 'active';
 
   return {
@@ -330,7 +349,7 @@ export async function getClientsOverview(
   now: number = Date.now()
 ): Promise<ClientOverviewRow[]> {
   const ids = clients.map((c) => c.clientId);
-  const activity = await getClientsActivity(ids);
+  const activity = await getClientsActivity(ids, now);
   const rows = clients.map((client) => ({
     client,
     analytics: computeClientAnalytics(activity[client.clientId] ?? [], inactiveDays, now),
@@ -722,56 +741,128 @@ export interface RosterEntry extends ClientOverviewRow {
   standing: RosterStanding;
 }
 
-/** Rows per schedule page — Supabase's default PostgREST `max_rows`. */
-const SCHEDULE_PAGE = 1000;
-/** Hard stop for the page loop (20k rows). */
-const SCHEDULE_MAX_PAGES = 20;
+/** ISO instant of a calendar day's local midnight. */
+function localMidnightIso(day: number): string {
+  const [y, m, d] = dayString(day).split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toISOString();
+}
+
+/** One schedule row with the shared rule's verdict. */
+interface MatchedRow {
+  day: number;
+  status: string;
+  done: boolean;
+  /** The trainee logged a completed session on the row's own day. */
+  trainedThatDay: boolean;
+}
 
 /**
- * Every schedule row of the given clients from `fromDate` on (future included —
- * the program end needs it), grouped by client. Paged so a big roster is never
- * cut at the server's row cap. RLS limits rows to the coach's active clients.
- * THROWS on a db error: a failed read must not render the roster as all calm.
+ * Every schedule row from the Sunday of `fromDay`'s week on, per client, each
+ * judged by matchScheduledWorkouts against that client's completed sessions
+ * of the same weeks — the rule the roster's adherence uses. Reading from the
+ * week's Sunday lets a make-up session early in the week count, exactly as it
+ * does on the roster. THROWS on a db error.
  */
-async function getClientsScheduleSince(
+async function matchedScheduleSince(
   clientIds: readonly string[],
-  fromDate: string
-): Promise<Record<string, ScheduleEntry[]>> {
-  const grouped: Record<string, ScheduleEntry[]> = {};
-  if (clientIds.length === 0) return grouped;
-  const db = requireClient();
-  for (let page = 0; page < SCHEDULE_MAX_PAGES; page++) {
-    const start = page * SCHEDULE_PAGE;
-    const { data, error } = await db
-      .from('workout_schedule')
-      .select('id, user_id, scheduled_date, status, assignment_id')
-      .in('user_id', [...clientIds])
-      .gte('scheduled_date', fromDate)
-      .order('scheduled_date', { ascending: true })
-      .order('id', { ascending: true })
-      .range(start, start + SCHEDULE_PAGE - 1);
-    if (error) {
-      logger.db.error('getClientsScheduleSince failed', error);
-      throw new Error(error.message);
+  fromDay: number,
+  now: number
+): Promise<Record<string, MatchedRow[]>> {
+  const weekStart = weekStartDay(fromDay);
+  const [schedule, sessions] = await Promise.all([
+    getClientsScheduleSince(clientIds, dayString(weekStart)),
+    getClientsCompletedSessionsSince(clientIds, localMidnightIso(weekStart)),
+  ]);
+  const out: Record<string, MatchedRow[]> = {};
+  for (const id of clientIds) {
+    const rows = schedule[id] ?? [];
+    const clientSessions = sessions[id] ?? [];
+    const done = matchScheduledWorkouts(rows, clientSessions, now);
+    const trainedDays = new Set<number>();
+    for (const s of clientSessions) {
+      const t = new Date(s.startTime).getTime();
+      const day = Number.isFinite(t) && t <= now ? localDay(t) : null;
+      if (day !== null) trainedDays.add(day);
     }
-    const rows = (data ?? []) as Array<{
-      user_id: string;
-      scheduled_date: string;
-      status: string;
-      assignment_id: string | null;
-    }>;
-    for (const r of rows) {
-      const list = grouped[r.user_id] ?? [];
-      list.push({
-        scheduledDate: r.scheduled_date,
-        status: r.status,
-        assignmentId: r.assignment_id ?? null,
-      });
-      grouped[r.user_id] = list;
-    }
-    if (rows.length < SCHEDULE_PAGE) break;
+    out[id] = rows.flatMap((row, i) => {
+      const day = dayNumber(row.scheduledDate);
+      if (day === null) return [];
+      return [
+        { day, status: row.status, done: done[i] ?? false, trainedThatDay: trainedDays.has(day) },
+      ];
+    });
   }
-  return grouped;
+  return out;
+}
+
+/**
+ * Coach read: today's scheduled workouts per client, split {planned, done} —
+ * the numbers behind CoachHome's "מתוכננים להיום / כבר התאמנו" and the
+ * "התאמן" / "מתאמן היום" row chips. `done` does not trust `status` alone (the
+ * trainee's save never flips a row to done): today's workout is done when its
+ * row is marked done, or the roster's rule calls it done AND the trainee
+ * logged a session today. The second condition keeps "כבר התאמנו" literal: a
+ * make-up session earlier in the week covers today's plan for adherence (the
+ * 7-day count below), but it is not a workout today. `planned` counts the
+ * rest that are still 'planned'. Best-effort: a failure reads as no data.
+ */
+export async function getScheduledTodayByClient(
+  clientIds: string[],
+  now: Date = new Date()
+): Promise<Record<string, TodayScheduleCount>> {
+  const result: Record<string, TodayScheduleCount> = {};
+  const nowMs = now.getTime();
+  const today = localDay(nowMs);
+  if (clientIds.length === 0 || today === null) return result;
+  try {
+    const matched = await matchedScheduleSince(clientIds, today, nowMs);
+    for (const [id, rows] of Object.entries(matched)) {
+      for (const row of rows) {
+        if (row.day !== today) continue;
+        const bucket = result[id] ?? { planned: 0, done: 0 };
+        if (row.status === 'done' || (row.done && row.trainedThatDay)) bucket.done += 1;
+        else if (row.status === 'planned') bucket.planned += 1;
+        result[id] = bucket;
+      }
+    }
+    return result;
+  } catch (e) {
+    logger.db.error('getScheduledTodayByClient failed', e);
+    return {};
+  }
+}
+
+/**
+ * Coach read: how each client did against the plan over the last 7 days,
+ * today excluded (today's workout is not missed yet). Same window and same
+ * rule as the roster's 7-day adherence, so `missed` here always equals that
+ * adherence's due − completed. Best-effort: a failure reads as no data.
+ */
+export async function getWeekScheduleByClient(
+  clientIds: string[],
+  now: Date = new Date()
+): Promise<Record<string, WeekScheduleCount>> {
+  const result: Record<string, WeekScheduleCount> = {};
+  const nowMs = now.getTime();
+  const today = localDay(nowMs);
+  if (clientIds.length === 0 || today === null) return result;
+  try {
+    const matched = await matchedScheduleSince(clientIds, today - 7, nowMs);
+    for (const [id, rows] of Object.entries(matched)) {
+      for (const row of rows) {
+        if (row.day < today - 7 || row.day >= today) continue;
+        const bucket = result[id] ?? { planned: 0, done: 0, missed: 0 };
+        bucket.planned += 1;
+        if (row.done) bucket.done += 1;
+        else bucket.missed += 1;
+        result[id] = bucket;
+      }
+    }
+    return result;
+  } catch (e) {
+    logger.db.error('getWeekScheduleByClient failed', e);
+    return {};
+  }
 }
 
 /**
@@ -789,7 +880,7 @@ export async function getClientsRoster(
   // that week is seen by the week match.
   const fromDate = dayString(weekStartDay(today - 30));
   const [activity, schedule] = await Promise.all([
-    getClientsActivity(ids),
+    getClientsActivity(ids, now),
     getClientsScheduleSince(ids, fromDate),
   ]);
   const rows = clients.map((client) => {

@@ -21,12 +21,11 @@ import { useCoach } from '../../contexts/CoachContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import {
-  type ClientOverviewRow,
+  type RosterEntry,
   type TodayScheduleCount,
-  getClientsOverview,
+  getClientsRoster,
   getSeatUsage,
   listClients,
-  summarizeRoster,
 } from '../../services/coach';
 import { triggerHapticIntensity } from '../../utils/haptics';
 import { CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
@@ -49,13 +48,12 @@ export default function CoachHome() {
     loading,
     error,
     reload,
-  } = useAsyncData<ClientOverviewRow[]>(
-    () => listClients('active').then((clients) => getClientsOverview(clients)),
+  } = useAsyncData<RosterEntry[]>(
+    () => listClients('active').then((clients) => getClientsRoster(clients)),
     []
   );
   const { data: seats } = useAsyncData(() => getSeatUsage(), { used: 0, limit: 0, full: false });
   const unread = useUnreadMessages();
-  const summary = useMemo(() => summarizeRoster(rows), [rows]);
 
   // Command-center signals: unread-per-client, recent check-ins, today's plan.
   // ONE batched fetch per source via the shared hook (no N+1); while loading,
@@ -64,12 +62,17 @@ export default function CoachHome() {
   const clientIds = useMemo(() => rows.map((r) => r.client.clientId), [rows]);
   const { signals, signalsLoading } = useRosterSignals(clientIds);
 
-  // Top-3 at_risk/inactive rows — already attention-sorted by getClientsOverview.
+  // Top 3 of the roster's "בסיכון" and "צריך תשומת לב" trainees, in the
+  // roster's order (getClientsRoster sorts at risk first). The same groups and
+  // reason line as /coach/clients: a trainee who trains but skips most planned
+  // workouts, or whose program is ending, is flagged here too, not only by
+  // days without a workout.
   const attentionRows = useMemo(
-    () =>
-      rows
-        .filter((r) => r.analytics.level === 'at_risk' || r.analytics.level === 'inactive')
-        .slice(0, 3),
+    () => rows.filter((r) => r.standing.bucket !== 'on_track').slice(0, 3),
+    [rows]
+  );
+  const needsAttentionCount = useMemo(
+    () => rows.filter((r) => r.standing.bucket !== 'on_track').length,
     [rows]
   );
 
@@ -245,7 +248,7 @@ export default function CoachHome() {
               />
               <OverviewStat
                 label="דורשים תשומת לב"
-                value={summary.needsAttention}
+                value={needsAttentionCount}
                 color="var(--fs-warn)"
               />
             </div>
@@ -477,7 +480,7 @@ function AttentionRowWithSignals({
   onOpenClient,
   onMessage,
 }: {
-  row: ClientOverviewRow;
+  row: RosterEntry;
   unread: number;
   hasRecentCheckIn: boolean;
   today?: TodayScheduleCount;
@@ -490,7 +493,12 @@ function AttentionRowWithSignals({
       {!signalsLoading && (
         <RowSignalChips unread={unread} hasRecentCheckIn={hasRecentCheckIn} today={today} />
       )}
-      <AttentionRow row={row} onOpenClient={onOpenClient} onMessage={onMessage} />
+      <AttentionRow
+        row={row}
+        standing={row.standing}
+        onOpenClient={onOpenClient}
+        onMessage={onMessage}
+      />
     </div>
   );
 }

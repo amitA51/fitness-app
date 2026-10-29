@@ -426,9 +426,9 @@ export default function WorkoutDetail() {
                 ? `האימון הקודם היה עם נפח של ${formatVolume(previousSession.totalVolume)} ק"ג. ${
                     session.totalVolume > previousSession.totalVolume
                       ? `שיפור של ${formatVolume(session.totalVolume - previousSession.totalVolume)} ק"ג!`
-                      : 'נסה להוסיף סט או להעלות משקל בפעם הבאה.'
+                      : 'נסו להוסיף סט או להעלות משקל בפעם הבאה.'
                   }`
-                : 'המשך לעקוב אחר ההתקדמות שלך לאורך זמן.'}
+                : 'המשיכו לעקוב אחר ההתקדמות שלכם לאורך זמן.'}
             </p>
           </Card>
         </m.div>
@@ -501,7 +501,7 @@ export default function WorkoutDetail() {
           <button
             type="button"
             onClick={handleShare}
-            aria-label="שתף אימון"
+            aria-label="שיתוף אימון"
             className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fs-accent)]"
             style={{
               flex: 1,
@@ -522,7 +522,7 @@ export default function WorkoutDetail() {
             }}
           >
             <Share2 size={14} />
-            שתף אימון
+            שיתוף אימון
           </button>
         </m.div>
       </div>

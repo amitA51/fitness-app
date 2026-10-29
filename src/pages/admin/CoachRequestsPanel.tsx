@@ -29,7 +29,7 @@ function formatShortDate(iso: string | null): string | null {
 }
 
 function decideErrorMessage(error: CoachRequestAdminError): string {
-  return error === 'not_admin' ? 'אין לך הרשאה לנהל בקשות' : 'הפעולה נכשלה. נסה שוב.';
+  return error === 'not_admin' ? 'אין לכם הרשאה לנהל בקשות' : 'הפעולה נכשלה. נסו שוב.';
 }
 
 export interface CoachRequestsPanelProps {
@@ -85,7 +85,7 @@ export default function CoachRequestsPanel({ onApproved }: CoachRequestsPanelPro
         <div role="alert" className="flex items-center gap-3" style={boxStyle}>
           <p style={{ ...metaStyle, flex: 1, margin: 0 }}>טעינת הבקשות נכשלה.</p>
           <Button variant="secondary" size="sm" onClick={() => void load()}>
-            נסה שוב
+            נסו שוב
           </Button>
         </div>
       </section>

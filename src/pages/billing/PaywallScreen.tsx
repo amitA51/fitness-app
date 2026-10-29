@@ -64,7 +64,7 @@ const FEATURE_ROWS: FeatureRow[] = [
   {
     key: 'data_export',
     label: 'ייצוא נתונים',
-    description: 'ייצוא האימונים שלך ל-CSV ו-JSON',
+    description: 'ייצוא האימונים שלכם ל-CSV ו-JSON',
     freeValue: null,
     proValue: 'CSV ו-JSON',
   },
@@ -194,7 +194,7 @@ function WaitlistCta({ state, errorMessage, onJoin }: WaitlistCtaProps) {
               color: 'var(--color-ink-on-accent)',
             }}
           >
-            נרשמתם. נעדכן אותכם ברגע שהפרימיום ייצא לדרך
+            נרשמתם. נעדכן אתכם ברגע שהפרימיום ייצא לדרך
           </span>
         </div>
       </div>

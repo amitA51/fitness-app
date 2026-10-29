@@ -172,7 +172,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
           <button
             type="button"
             onClick={onClose}
-            aria-label="סגור"
+            aria-label="סגירה"
             style={{
               width: 36,
               height: 36,
@@ -237,7 +237,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               onChange={(e) => setFormData({ ...formData, muscleGroup: e.target.value })}
               style={{ ...inputStyle, appearance: 'none' }}
             >
-              <option value="">בחר (אופציונלי)</option>
+              <option value="">בחרו (אופציונלי)</option>
               {muscleGroups.map((group) => (
                 <option key={group.value} value={group.value}>
                   {group.label}
@@ -314,7 +314,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                 color: 'var(--fs-ink)',
               }}
             >
-              שמור לרשימה שלי
+              שמירה לרשימה שלי
             </span>
           </label>
 
@@ -338,7 +338,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                 minHeight: 48,
               }}
             >
-              הוסף תרגיל
+              הוספת תרגיל
             </button>
             <button
               type="button"

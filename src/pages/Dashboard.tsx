@@ -336,7 +336,7 @@ export default function Dashboard() {
               className="home-start-cta focus-ring"
               aria-haspopup="dialog"
               aria-expanded={isStartSheetOpen}
-              aria-label={hasSessionToday ? 'אימון נוסף' : 'התחל אימון'}
+              aria-label={hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
             >
               <span style={{ display: 'grid', gap: 4, textAlign: 'start', minWidth: 0 }}>
                 <span
@@ -348,7 +348,7 @@ export default function Dashboard() {
                     lineHeight: 1.15,
                   }}
                 >
-                  {hasSessionToday ? 'אימון נוסף' : 'התחל אימון'}
+                  {hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
                 </span>
                 <span
                   style={{

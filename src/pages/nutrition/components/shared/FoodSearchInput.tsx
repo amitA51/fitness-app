@@ -19,7 +19,7 @@ export const FoodSearchInput = memo(function FoodSearchInput({
   value,
   onChange,
   variant = 'sheet',
-  placeholder = 'חפש מזון...',
+  placeholder = 'חפשו מזון...',
 }: FoodSearchInputProps) {
   const isSheet = variant === 'sheet';
   return (

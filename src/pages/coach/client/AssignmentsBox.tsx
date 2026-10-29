@@ -66,7 +66,7 @@ export function AssignmentsBox({ clientId }: { clientId: string }) {
                 icon={<Archive size={14} />}
                 onClick={() => setConfirmRevokeId(a.id)}
               >
-                בטל
+                ביטול
               </Button>
             }
           />
@@ -78,7 +78,7 @@ export function AssignmentsBox({ clientId }: { clientId: string }) {
         variant="warning"
         title="ביטול שיוך"
         description="השיוך יוסר מהמתאמן."
-        confirmLabel="בטל שיוך"
+        confirmLabel="ביטול השיוך"
         cancelLabel="חזרה"
         onConfirm={() => {
           const id = confirmRevokeId;

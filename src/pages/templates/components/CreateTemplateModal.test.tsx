@@ -73,15 +73,15 @@ describe('CreateTemplateModal', () => {
     render(<CreateTemplateModal onClose={onClose} onCreate={vi.fn()} />);
 
     await act(async () => {
-      await user.click(screen.getByRole('button', { name: /הוסף תרגיל/ }));
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
     });
-    expect(await screen.findByLabelText('חפש תרגיל')).toBeInTheDocument();
+    expect(await screen.findByLabelText('חיפוש תרגיל')).toBeInTheDocument();
 
     // First Escape closes the picker, not the whole sheet.
     await act(async () => {
       await user.keyboard('{Escape}');
     });
-    expect(screen.queryByLabelText('חפש תרגיל')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('חיפוש תרגיל')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
     // Second Escape closes the sheet.
@@ -99,7 +99,7 @@ describe('CreateTemplateModal', () => {
 
     await act(async () => {
       await user.type(screen.getByLabelText('שם התבנית'), 'Push');
-      await user.click(screen.getByRole('button', { name: /הוסף תרגיל/ }));
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
     });
 
     await act(async () => {
@@ -107,13 +107,13 @@ describe('CreateTemplateModal', () => {
     });
 
     await act(async () => {
-      await user.click(screen.getByRole('button', { name: /הוסף תרגיל/ }));
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
     });
     await act(async () => {
       await user.click(await screen.findByRole('button', { name: /Squat/ }));
     });
 
-    const removeBench = screen.getByRole('button', { name: /הסר Bench Press/ });
+    const removeBench = screen.getByRole('button', { name: /הסרת Bench Press/ });
     await act(async () => {
       await user.click(removeBench);
     });
@@ -123,7 +123,7 @@ describe('CreateTemplateModal', () => {
 
     const form = screen.getByRole('dialog', { name: 'תבנית חדשה' });
     await act(async () => {
-      await user.click(within(form).getByRole('button', { name: 'צור תבנית' }));
+      await user.click(within(form).getByRole('button', { name: 'יצירת תבנית' }));
     });
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
@@ -177,14 +177,14 @@ describe('CreateTemplateModal', () => {
     expect(screen.getByText('Lat Pulldown')).toBeInTheDocument();
 
     await act(async () => {
-      await user.click(screen.getByRole('button', { name: /הוסף תרגיל/ }));
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
     });
     await act(async () => {
       await user.click(await screen.findByRole('button', { name: /Bench Press/ }));
     });
 
     await act(async () => {
-      await user.click(within(dialog).getByRole('button', { name: 'שמור תבנית' }));
+      await user.click(within(dialog).getByRole('button', { name: 'שמירת תבנית' }));
     });
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledOnce());

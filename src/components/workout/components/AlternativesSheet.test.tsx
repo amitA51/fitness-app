@@ -40,7 +40,7 @@ describe('AlternativesSheet', () => {
     renderSheet();
     expect(screen.getByText('חלופה א | Alt A')).toBeInTheDocument();
     expect(screen.getByText('חלופה ב | Alt B')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /בחר מהספרייה/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /בחירה מהספרייה/ })).toBeInTheDocument();
   });
 
   it('selects a preset alternative by name', () => {
@@ -55,7 +55,7 @@ describe('AlternativesSheet', () => {
     const onClose = vi.fn();
     renderSheet({ onSelectFromLibrary, onClose });
 
-    fireEvent.click(screen.getByRole('button', { name: /בחר מהספרייה/ }));
+    fireEvent.click(screen.getByRole('button', { name: /בחירה מהספרייה/ }));
     expect(screen.getByText('חזרה לחלופות')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'בחר מהדמה' }));
@@ -68,14 +68,14 @@ describe('AlternativesSheet', () => {
   it('still offers the library when there are no preset alternatives', () => {
     renderSheet({ alternatives: [] });
     expect(screen.getByText(/אין חלופות מוכנות/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /בחר מהספרייה/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /בחירה מהספרייה/ })).toBeInTheDocument();
   });
 
   it('keeps the dialog accessible name in sync with the visible sub-view', () => {
     renderSheet();
     // Presets view — the accessible name carries the exercise context.
     expect(screen.getByRole('dialog')).toHaveAccessibleName('תרגילים חלופיים ללחיצת חזה');
-    fireEvent.click(screen.getByRole('button', { name: /בחר מהספרייה/ }));
+    fireEvent.click(screen.getByRole('button', { name: /בחירה מהספרייה/ }));
     // Library view — the accessible name matches the new visible heading.
     expect(screen.getByRole('dialog')).toHaveAccessibleName('בחירת תרגיל מהספרייה');
   });

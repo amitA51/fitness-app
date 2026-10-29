@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { DayAdherence } from '../../../../services/coach/coachAnalytics';
 import type { BodyMeasurement } from '../../../../services/supabaseSyncMappers';
 import type { BodyWeightEntry } from '../../../../types';
 import {
-  computeStreaks,
   isImprovement,
   measurementDeltas,
+  trendRangeLabel,
   volumeTrendPoints,
   weightTrendPoints,
 } from '../clientTrends';
@@ -23,17 +22,6 @@ const measurement = (date: string, fields: Record<string, number>): BodyMeasurem
   id: `m-${date}`,
   date,
   measurements: fields,
-});
-
-const day = (overrides: Partial<DayAdherence>): DayAdherence => ({
-  date: '2026-01-01',
-  weekday: 4,
-  sessions: 0,
-  calories: null,
-  targetCalories: null,
-  scheduled: 0,
-  completedScheduled: 0,
-  ...overrides,
 });
 
 // ---- weightTrendPoints ------------------------------------------------------
@@ -163,71 +151,37 @@ describe('volumeTrendPoints', () => {
   });
 });
 
-// ---- computeStreaks ---------------------------------------------------------
+// ---- trendRangeLabel (T-158) ---------------------------------------------------
+// The coach charts had no y scale at all; the header now states the range.
 
-describe('computeStreaks', () => {
-  it('counts the current workout streak from the newest day backwards', () => {
-    const days: DayAdherence[] = [
-      day({ sessions: 0 }),
-      day({ sessions: 1 }),
-      day({ sessions: 0 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 0 }),
-    ];
-    // newest day (index 6) has no session → current streak is 0
-    expect(computeStreaks(days).currentWorkout).toBe(0);
+describe('trendRangeLabel', () => {
+  it('states low and high with the unit, in Hebrew word order', () => {
+    expect(
+      trendRangeLabel(
+        [
+          { x: 'א', y: 1200 },
+          { x: 'ב', y: 4800 },
+          { x: 'ג', y: 3000 },
+        ],
+        'ק״ג'
+      )
+    ).toBe('בין 1,200 ל־4,800 ק״ג');
   });
 
-  it('counts a current workout streak ending today', () => {
-    const days: DayAdherence[] = [
-      day({ sessions: 0 }),
-      day({ sessions: 0 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-    ];
-    expect(computeStreaks(days).currentWorkout).toBe(3);
+  it('keeps one decimal for body weight', () => {
+    expect(
+      trendRangeLabel(
+        [
+          { x: '01/10', y: 78.4 },
+          { x: '08/10', y: 80 },
+        ],
+        'ק״ג'
+      )
+    ).toBe('בין 78.4 ל־80 ק״ג');
   });
 
-  it('finds the longest workout streak anywhere in the window', () => {
-    const days: DayAdherence[] = [
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 0 }),
-      day({ sessions: 1 }),
-      day({ sessions: 1 }),
-      day({ sessions: 0 }),
-    ];
-    expect(computeStreaks(days).longestWorkout).toBe(3);
-  });
-
-  it('counts the current on-target streak (calories within target)', () => {
-    const days: DayAdherence[] = [
-      day({ calories: 2200, targetCalories: 2000 }), // over → breaks
-      day({ calories: 1900, targetCalories: 2000 }),
-      day({ calories: 2000, targetCalories: 2000 }),
-      day({ calories: 1800, targetCalories: 2000 }),
-    ];
-    expect(computeStreaks(days).currentOnTarget).toBe(3);
-  });
-
-  it('does not count days without calories or target as on-target', () => {
-    const days: DayAdherence[] = [
-      day({ calories: 1800, targetCalories: 2000 }),
-      day({ calories: null, targetCalories: 2000 }), // no log → breaks
-      day({ calories: 1900, targetCalories: 2000 }),
-    ];
-    expect(computeStreaks(days).currentOnTarget).toBe(1);
-  });
-
-  it('returns all-zero for an empty window', () => {
-    expect(computeStreaks([])).toEqual({
-      currentWorkout: 0,
-      longestWorkout: 0,
-      currentOnTarget: 0,
-    });
+  it('gives a single value for a flat series and null for none', () => {
+    expect(trendRangeLabel([{ x: 'השבוע', y: 0 }], 'ק״ג')).toBe('0 ק״ג');
+    expect(trendRangeLabel([], 'ק״ג')).toBeNull();
   });
 });

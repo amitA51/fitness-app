@@ -201,7 +201,7 @@ export function ProgramCard() {
               flexShrink: 0,
             }}
           >
-            פתח
+            פתיחה
             <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
           </button>
         </div>
@@ -217,7 +217,7 @@ export function ProgramCard() {
           type="button"
           onClick={goToProgram}
           className="focus-ring active:scale-[0.99]"
-          aria-label="התחל את תוכנית האימון בת 12 השבועות"
+          aria-label="התחלת תוכנית האימון בת 12 השבועות"
           style={{
             display: 'flex',
             alignItems: 'center',

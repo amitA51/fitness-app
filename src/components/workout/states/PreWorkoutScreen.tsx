@@ -292,7 +292,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
             <button
               type="button"
               onClick={handleCancel}
-              aria-label="סגור וחזור למסך הבית"
+              aria-label="סגירה וחזרה למסך הבית"
               className="focus-ring"
               style={{
                 display: 'inline-flex',
@@ -497,7 +497,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   textAlign: 'center',
                 }}
               >
-                האימון הראשון שלך
+                האימון הראשון שלכם
               </div>
               <div
                 style={{
@@ -562,7 +562,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   cursor: isStartingCoachProgram ? 'wait' : 'pointer',
                   opacity: isStartingCoachProgram ? 0.7 : 1,
                 }}
-                aria-label={`התחל את האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
+                aria-label={`התחלת האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
               >
                 {/* Ribbon */}
                 <div
@@ -623,7 +623,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   cursor: isStartingProgram ? 'wait' : 'pointer',
                   opacity: isStartingProgram ? 0.7 : 1,
                 }}
-                aria-label={`התחל את היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
+                aria-label={`התחלת היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
               >
                 <p
                   style={{
@@ -686,7 +686,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   color: 'var(--fs-muted)',
                 }}
               >
-                התבניות שלך
+                התבניות שלכם
               </div>
 
               <div
@@ -733,7 +733,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                     onPointerLeave={(e) => {
                       e.currentTarget.style.background = 'var(--fs-surface-2)';
                     }}
-                    aria-label={`התחל תבנית ${template.name}`}
+                    aria-label={`התחלת תבנית ${template.name}`}
                   >
                     <div
                       style={{

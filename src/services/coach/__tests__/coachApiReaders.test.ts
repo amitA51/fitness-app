@@ -16,7 +16,18 @@ const mocks = vi.hoisted(() => {
   const makeBuilder = () => {
     const builder: Record<string, unknown> = {};
     const passthrough = () => builder;
-    for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte']) {
+    for (const method of [
+      'select',
+      'eq',
+      'in',
+      'order',
+      'limit',
+      'gte',
+      'lte',
+      'lt',
+      'or',
+      'range',
+    ]) {
       builder[method] = vi.fn(passthrough);
     }
     builder.is = vi.fn((column: string, value: unknown) => {

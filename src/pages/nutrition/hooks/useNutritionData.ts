@@ -182,7 +182,7 @@ export function useNutritionData() {
       showToast('הארוחה נמחקה', {
         duration: 5000,
         action: {
-          label: 'בטל',
+          label: 'ביטול',
           onClick: () => {
             void (async () => {
               try {

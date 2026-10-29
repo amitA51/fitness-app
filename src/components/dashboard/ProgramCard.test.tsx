@@ -30,7 +30,7 @@ describe('ProgramCard — lazy program data', () => {
   it('resolves to the not-started invitation when there is no saved progress', async () => {
     renderCard();
     expect(
-      await screen.findByRole('button', { name: 'התחל את תוכנית האימון בת 12 השבועות' })
+      await screen.findByRole('button', { name: 'התחלת תוכנית האימון בת 12 השבועות' })
     ).toBeInTheDocument();
   });
 

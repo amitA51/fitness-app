@@ -473,7 +473,7 @@ for (const vp of VIEWPORTS) {
       // Fresh guest lands on "האימון הראשון שלך": template or free-form start.
       await tryClick(page.getByRole('button', { name: /התחילו בלי תבנית/ }), 'no-template', 2200);
       await tryClick(
-        page.getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ }),
+        page.getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ }),
         'start',
         3000
       );
@@ -544,7 +544,7 @@ for (const vp of VIEWPORTS) {
             (s.textContent ?? '').includes('ניגודיות גבוהה')
           ) ?? null
         ),
-        closeBtn: box(document.querySelector('[aria-label="סגור"]')),
+        closeBtn: box(document.querySelector('[aria-label="סגירה"]')),
       };
     });
     await record('02-overlay-open', {
@@ -565,7 +565,7 @@ for (const vp of VIEWPORTS) {
     expect((await htmlState(page)).highContrast, 'app must render high contrast now').toBe(true);
 
     // Close the overlay and photograph the workout under high contrast.
-    await page.getByRole('button', { name: 'סגור' }).first().click({ force: true });
+    await page.getByRole('button', { name: 'סגירה' }).first().click({ force: true });
     await page.waitForTimeout(900);
     await record('04-overlay-closed');
     await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-04-workout-hc-on.png` });
@@ -573,9 +573,9 @@ for (const vp of VIEWPORTS) {
     // ── leave the workout (discard), then SOFT-navigate to Settings ────────
     await overflow.first().click({ force: true });
     await page.waitForTimeout(400);
-    await page.getByRole('menuitem', { name: 'בטל אימון' }).click({ force: true });
+    await page.getByRole('menuitem', { name: 'ביטול אימון' }).click({ force: true });
     await page.waitForTimeout(900);
-    for (const label of ['בטל אימון', 'לא, בטלו אותו']) {
+    for (const label of ['ביטול אימון', 'לא, בטלו אותו']) {
       const btn = page.getByRole('button', { name: label, exact: true }).first();
       if (await btn.isVisible().catch(() => false)) {
         await btn.click({ force: true }).catch(() => {});
@@ -1312,7 +1312,7 @@ test.describe('s23 capture', () => {
       if (await overflow.first().isVisible().catch(() => false)) break;
       await tryClick(page.getByRole('button', { name: /התחילו בלי תבנית/ }), 'no-template', 2200);
       await tryClick(
-        page.getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ }),
+        page.getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ }),
         'start',
         3000
       );
@@ -1392,7 +1392,7 @@ test.describe('s23 capture', () => {
     await page.screenshot({ path: `${OUT}/s23-rt-${vpTag}-03-overlay-hc-on.png` });
 
     await page
-      .getByRole('button', { name: 'סגור' })
+      .getByRole('button', { name: 'סגירה' })
       .first()
       .click({ force: true })
       .catch(() => {});
@@ -1407,11 +1407,11 @@ test.describe('s23 capture', () => {
       .catch(() => {});
     await page.waitForTimeout(400);
     await page
-      .getByRole('menuitem', { name: 'בטל אימון' })
+      .getByRole('menuitem', { name: 'ביטול אימון' })
       .click({ force: true })
       .catch(() => {});
     await page.waitForTimeout(900);
-    for (const label of ['בטל אימון', 'לא, בטלו אותו']) {
+    for (const label of ['ביטול אימון', 'לא, בטלו אותו']) {
       const btn = page.getByRole('button', { name: label, exact: true }).first();
       if (await btn.isVisible().catch(() => false)) {
         await btn.click({ force: true }).catch(() => {});
@@ -1949,7 +1949,7 @@ async function s26EnterWorkout(page: Page): Promise<{ reached: boolean; flow: st
     if (await overflow.first().isVisible().catch(() => false)) break;
     await tryClick(page.getByRole('button', { name: /התחילו בלי תבנית/ }), 'no-template', 2200);
     await tryClick(
-      page.getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ }),
+      page.getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ }),
       'start',
       3000
     );
@@ -2008,10 +2008,10 @@ for (const vp of VIEWPORTS) {
         trigger: RegExp | string;
         expect: string;
       }[] = [
-        { slug: 'numpad', via: 'direct', trigger: /הקש לעריכה/, expect: 'מקלדת מספרים' },
+        { slug: 'numpad', via: 'direct', trigger: /הקישו לעריכה/, expect: 'מקלדת מספרים' },
         { slug: 'reorder', via: 'direct', trigger: 'רשימת תרגילים', expect: 'סדר תרגילים' },
         { slug: 'tools', via: 'direct', trigger: 'כלים נוספים לתרגיל', expect: 'כלים' },
-        { slug: 'add-exercise', via: 'direct', trigger: 'הוסף תרגיל', expect: '' },
+        { slug: 'add-exercise', via: 'direct', trigger: 'הוספת תרגיל', expect: '' },
         { slug: 'workout-settings', via: 'menu', trigger: 'הגדרות', expect: '' },
         { slug: 'tutorial', via: 'menu', trigger: 'מדריך', expect: '' },
       ];

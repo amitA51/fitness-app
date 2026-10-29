@@ -9015,3 +9015,16 @@ Briefs: `plans/briefs/batch-48/` (COMMON.md + T-150..T-156).
 - T-155 welcome-first launch (train before sign-up), non-blocking guest adoption, cookie banner — status: dispatched
 - T-156 research: closed-app notifications without Firebase (privacy-judged) + Apple sign-in guideline — status: dispatched
 Lead before dispatch (b81e381): guest cloud probe 42501 removed (guest failing requests measured 1 -> 0), page-origin link gate, /cardio renamed "אירובי וספורט".
+
+
+## Batch 48 result — 2026-10-29 04:30, commit 127bbdb
+- status: done. Lead gates: verify clean (987), vitest 310 files / 3024 tests, build:release OK, Android assembleDebug OK, coach walk 15/15.
+
+## Batch 49 — 2026-10-29 04:40 (base 127bbdb)
+Briefs: `plans/briefs/batch-49/` (COMMON.md + T-157..T-162).
+- T-157 plural-voice copy sweep, trainee side — status: dispatched
+- T-158 coach screens UX pass (nutrition behind flag, streak strip removed, session titles, roster caption + name fallback, charts, coach copy) — status: dispatched
+- T-159 coach data reliability (bounded getClientsActivity, one done-rule for home + roster, calendar days, completed-only) — status: dispatched
+- T-160 iPhone push via APNs, no Firebase, Android excluded; built up to the owner's key — status: dispatched
+- T-161 full e2e suite from an isolated worktree at 127bbdb, STALE vs REAL triage — status: dispatched
+- T-162 trainee-with-coach walk (fake backend) incl. end-to-end proof that a planned workout becomes done — status: dispatched

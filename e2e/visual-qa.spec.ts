@@ -151,7 +151,7 @@ test('capture active workout flow', async ({ page }) => {
 
   // Start the workout.
   const start = page
-    .getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ })
+    .getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ })
     .first();
   if (await start.isVisible().catch(() => false)) {
     await start.click({ force: true }).catch(() => {});
@@ -456,7 +456,7 @@ test('capture exercise library — equipment filter + chips', async ({ page }) =
 
   // Start the workout to reach the exercise selector (ExerciseLibraryTab).
   const start = page
-    .getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ })
+    .getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ })
     .first();
   if (await start.isVisible().catch(() => false)) {
     await start.click({ force: true }).catch(() => {});
@@ -572,7 +572,7 @@ test('capture exercise alternatives — choose from library', async ({ page }) =
   await page.goto('/workout');
   await page.waitForTimeout(2200);
   const start = page
-    .getByRole('button', { name: /התחל את האימון|התחל אימון|התחילו אימון/ })
+    .getByRole('button', { name: /התחלת האימון|התחלת אימון|התחילו אימון/ })
     .first();
   if (await start.isVisible().catch(() => false)) {
     await start.click({ force: true }).catch(() => {});
@@ -616,7 +616,7 @@ test('capture exercise alternatives — choose from library', async ({ page }) =
       await both(page, '46-alternatives-sheet');
 
       // Switch to the library picker (built-ins + custom).
-      const lib = page.getByRole('button', { name: /בחר מהספרייה/ }).first();
+      const lib = page.getByRole('button', { name: /בחירה מהספרייה/ }).first();
       if (await lib.isVisible().catch(() => false)) {
         await lib.click({ force: true }).catch(() => {});
         await page.waitForTimeout(1200);
@@ -633,13 +633,13 @@ test('capture program warmup — skip-warmup-set button', async ({ page }) => {
   // Start a real program day (BBT) — its exercises carry warmup sets.
   await page.goto('/program');
   await page.waitForTimeout(2200);
-  const startDay = page.getByRole('button', { name: /התחל את האימון/ }).first();
+  const startDay = page.getByRole('button', { name: /התחלת האימון/ }).first();
   if (await startDay.isVisible().catch(() => false)) {
     await startDay.click({ force: true }).catch(() => {});
     await page.waitForTimeout(3000);
   }
-  // PreWorkoutScreen → commit the workout (a second "התחל את האימון").
-  const startWorkout = page.getByRole('button', { name: /התחל את האימון|התחל אימון/ }).first();
+  // PreWorkoutScreen → commit the workout (a second "התחלת האימון").
+  const startWorkout = page.getByRole('button', { name: /התחלת האימון|התחלת אימון/ }).first();
   if (await startWorkout.isVisible().catch(() => false)) {
     await startWorkout.click({ force: true }).catch(() => {});
     await page.waitForTimeout(2800);

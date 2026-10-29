@@ -156,7 +156,7 @@ function LockedOverlay({ compact }: LockedOverlayProps) {
             lineHeight: 1.5,
           }}
         >
-          שדרג/י לפרו כדי לקבל גישה לתכונה זו ועוד הרבה יותר.
+          שדרגו לפרו כדי לקבל גישה לתכונה זו ועוד הרבה יותר.
         </p>
       </div>
 
@@ -179,7 +179,7 @@ function LockedOverlay({ compact }: LockedOverlayProps) {
         aria-label="עבור לדף השדרוג"
       >
         <Lock size={15} aria-hidden="true" />
-        גלה עוד
+        גלו עוד
       </button>
     </div>
   );

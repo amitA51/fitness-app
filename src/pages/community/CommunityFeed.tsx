@@ -272,7 +272,7 @@ export default function CommunityFeed() {
       return;
     }
     setHiddenAuthorIds((prev) => new Set([...prev, authorId]));
-    setToast('המשתמש נחסם. התוכן שלו לא יוצג לך.');
+    setToast('המשתמש נחסם. התוכן שלו לא יוצג לכם.');
   }, []);
 
   // ── Comment sheet ─────────────────────────────────────────────────────────
@@ -396,7 +396,7 @@ export default function CommunityFeed() {
                     minHeight: 44,
                   }}
                 >
-                  {loadingMore ? 'טוען…' : 'טען עוד'}
+                  {loadingMore ? 'טוען…' : 'הצגת עוד'}
                 </button>
               </>
             )}

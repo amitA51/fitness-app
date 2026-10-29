@@ -25,6 +25,7 @@ import { prepareTemplateForStart } from '../../services/supabaseSyncOrchestrator
 import { logger } from '../../utils/logger';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { showToast } from '../ui/GlobalToast';
 import { SkeletonBox } from '../ui/SkeletonLoader';
 
 function CardShell({ children }: { children: React.ReactNode }) {
@@ -60,6 +61,9 @@ function CardSkeleton() {
 
 /** Shown under a row whose workout could not be loaded for a start. */
 const START_ERROR_TEXT = 'לא הצלחנו לטעון את האימון. בדקו את החיבור ונסו שוב.';
+
+/** A skip that did not reach the server: the coach still sees the workout as planned. */
+const SKIP_ERROR_TEXT = 'הדילוג לא נשמר. בדקו את החיבור ונסו שוב.';
 
 interface RowProps {
   item: ScheduledWorkout;
@@ -131,9 +135,9 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
               size="sm"
               onClick={() => onSkip(item)}
               disabled={isBusy}
-              aria-label={`דילוג על ${title}`}
+              aria-label={`דלגו על ${title}`}
             >
-              דילוג
+              דלגו
             </Button>
             <Button
               variant="primary"
@@ -141,9 +145,9 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
               icon={<Play size={14} aria-hidden="true" />}
               isLoading={isBusy}
               onClick={() => onStart(item)}
-              aria-label={`התחל ${title}`}
+              aria-label={`התחילו את ${title}`}
             >
-              התחל אימון
+              התחילו
             </Button>
           </div>
         )}
@@ -306,10 +310,18 @@ export function TodaysWorkoutCard({ onHasScheduleChange }: TodaysWorkoutCardProp
     async (item: ScheduledWorkout) => {
       setBusyId(item.id);
       try {
-        await markScheduleStatus(item.id, 'skipped');
+        // markScheduleStatus reports a failed write in `error`; it does not throw.
+        // Unchecked, a failed skip spun and then left the row as it was.
+        const { error } = await markScheduleStatus(item.id, 'skipped');
+        if (error) {
+          logger.db.warn('Failed to skip scheduled workout', error);
+          showToast(SKIP_ERROR_TEXT, 'error');
+          return;
+        }
         await load();
       } catch (e) {
         logger.db.warn('Failed to skip scheduled workout', e);
+        showToast(SKIP_ERROR_TEXT, 'error');
       } finally {
         if (mountedRef.current) setBusyId(null);
       }

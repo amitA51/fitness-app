@@ -70,7 +70,7 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
       isOpen={isOpen}
       onClose={onClose}
       title="דיווח התאוששות"
-      footer={<SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמור" />}
+      footer={<SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמירה" />}
     >
       <div className="space-y-6">
         <SliderInput

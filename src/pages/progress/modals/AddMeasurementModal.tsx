@@ -81,7 +81,7 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
       onClose={onClose}
       title="עדכון מידות"
       footer={
-        <SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמור מידות" />
+        <SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמירת מידות" />
       }
     >
       <div className="grid grid-cols-2 gap-3">

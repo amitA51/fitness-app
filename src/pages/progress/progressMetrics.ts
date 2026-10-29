@@ -577,7 +577,7 @@ export function weekVerdict(weekly: WeeklyVolumeSummary, streakDays: number): We
   const { count } = weekly;
 
   if (count === 0) {
-    const tail = ' אימונים השבוע — אימון אחד מחזיר אותכם למסלול.';
+    const tail = ' אימונים השבוע — אימון אחד מחזיר אתכם למסלול.';
     return {
       count,
       zone: 'attention',

@@ -177,7 +177,7 @@ const AlternativesSheet = memo<AlternativesSheetProps>(
                 }}
               >
                 <Library size={16} aria-hidden="true" />
-                בחר מהספרייה
+                בחירה מהספרייה
               </button>
             )}
           </>

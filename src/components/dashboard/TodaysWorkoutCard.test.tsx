@@ -15,7 +15,11 @@ const mocks = vi.hoisted(() => ({
   linkState: { coachIds: ['coach-1'] } as { coachIds: string[] } | null,
   subscribeToUserTable: vi.fn(() => () => {}),
   prepareTemplateForStart: vi.fn(async () => 'local' as const),
+  markScheduleStatus: vi.fn(async (): Promise<{ error: string | null }> => ({ error: null })),
+  showToast: vi.fn(),
 }));
+
+vi.mock('../ui/GlobalToast', () => ({ showToast: mocks.showToast }));
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -43,7 +47,7 @@ vi.mock('../../services/coach/scheduleService', () => ({
       completedAt: null,
     },
   ],
-  markScheduleStatus: vi.fn(async () => ({ error: null })),
+  markScheduleStatus: mocks.markScheduleStatus,
 }));
 vi.mock('../../services/supabaseSyncOrchestrator', () => ({
   prepareTemplateForStart: mocks.prepareTemplateForStart,
@@ -63,14 +67,42 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.linkState = { coachIds: ['coach-1'] };
   mocks.prepareTemplateForStart.mockResolvedValue('local');
+  mocks.markScheduleStatus.mockResolvedValue({ error: null });
 });
 
 describe('TodaysWorkoutCard', () => {
+  it('marks the workout skipped', async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(await screen.findByRole('button', { name: 'דלגו על רגליים' }));
+
+    await waitFor(() => expect(mocks.markScheduleStatus).toHaveBeenCalledWith('w1', 'skipped'));
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
+  it('says so when the skip did not reach the server', async () => {
+    // markScheduleStatus answers a failed write with { error }, it does not throw.
+    mocks.markScheduleStatus.mockResolvedValueOnce({ error: 'network' });
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(await screen.findByRole('button', { name: 'דלגו על רגליים' }));
+
+    await waitFor(() =>
+      expect(mocks.showToast).toHaveBeenCalledWith(
+        'הדילוג לא נשמר. בדקו את החיבור ונסו שוב.',
+        'error'
+      )
+    );
+    // The row is still offered: start and skip are both there to try again.
+    expect(screen.getByRole('button', { name: 'דלגו על רגליים' })).toBeEnabled();
+  });
   it('starts at once when the workout is ready', async () => {
     const user = userEvent.setup();
     renderCard();
 
-    await user.click(await screen.findByRole('button', { name: /התחל רגליים/ }));
+    await user.click(await screen.findByRole('button', { name: 'התחילו את רגליים' }));
 
     expect(mocks.prepareTemplateForStart).toHaveBeenCalledWith('t1');
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/workout/t1'));
@@ -81,7 +113,7 @@ describe('TodaysWorkoutCard', () => {
     mocks.prepareTemplateForStart.mockRejectedValueOnce(new Error('did not settle'));
     renderCard();
 
-    await user.click(await screen.findByRole('button', { name: /התחל רגליים/ }));
+    await user.click(await screen.findByRole('button', { name: 'התחילו את רגליים' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'לא הצלחנו לטעון את האימון. בדקו את החיבור ונסו שוב.'

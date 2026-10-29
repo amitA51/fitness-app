@@ -231,7 +231,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
               e.stopPropagation();
               onAddExercise();
             }}
-            aria-label="הוסף תרגיל"
+            aria-label="הוספת תרגיל"
             className="active:scale-[0.93] focus-ring"
             style={{
               ...iconBtnBase,

@@ -22,9 +22,9 @@ export function GuidanceSection() {
             variant="secondary"
             shape="sharp"
             onClick={relaunchGuidance}
-            aria-label="הצג הדרכה מחדש"
+            aria-label="הצגת ההדרכה מחדש"
           >
-            הצג
+            הצגה
           </Button>
         </SettingsRow>
       </SettingsCard>

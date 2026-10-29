@@ -43,7 +43,6 @@ vi.mock('../../supabaseAuth', () => ({
 import { getCurrentUser } from '../../supabaseAuth';
 import { getRecentCheckInFlags } from '../checkInService';
 import { getUnreadCountByClient } from '../messageService';
-import { getScheduledTodayByClient } from '../scheduleService';
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
 
@@ -185,48 +184,5 @@ describe('getRecentCheckInFlags', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// getScheduledTodayByClient
-// ---------------------------------------------------------------------------
-
-describe('getScheduledTodayByClient', () => {
-  it('splits today rows into planned and done per client', async () => {
-    // Arrange — c1: 2 planned + 1 done; c2: 1 done; c3: 1 skipped (ignored).
-    queueResult([
-      { user_id: 'c1', status: 'planned' },
-      { user_id: 'c1', status: 'planned' },
-      { user_id: 'c1', status: 'done' },
-      { user_id: 'c2', status: 'done' },
-      { user_id: 'c3', status: 'skipped' },
-    ]);
-
-    // Act
-    const result = await getScheduledTodayByClient(['c1', 'c2', 'c3']);
-
-    // Assert
-    expect(result.c1).toEqual({ planned: 2, done: 1 });
-    expect(result.c2).toEqual({ planned: 0, done: 1 });
-    // A skipped-only client still gets a bucket, with both counts zero.
-    expect(result.c3).toEqual({ planned: 0, done: 0 });
-  });
-
-  it('short-circuits to an empty map on empty input (no query)', async () => {
-    // Act
-    const result = await getScheduledTodayByClient([]);
-
-    // Assert
-    expect(result).toEqual({});
-    expect(mocks.mockFrom).not.toHaveBeenCalled();
-  });
-
-  it('returns {} on a query error (graceful)', async () => {
-    // Arrange
-    queueResult(null, { message: 'network' });
-
-    // Act
-    const result = await getScheduledTodayByClient(['c1']);
-
-    // Assert
-    expect(result).toEqual({});
-  });
-});
+// getScheduledTodayByClient moved to coachAnalytics (T-159): "done" now follows
+// the roster's matching rule. Its tests: coachDataReliability.t159.test.ts.

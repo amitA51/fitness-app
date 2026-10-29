@@ -115,7 +115,7 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
                 if (index < total - 1) onMove(index, 'down');
               }
             }}
-            aria-label={`גרור או השתמש בחצים לשינוי סדר — תרגיל ${index + 1} מתוך ${total}`}
+            aria-label={`גררו או השתמשו בחצים לשינוי סדר — תרגיל ${index + 1} מתוך ${total}`}
             style={{
               cursor: 'grab',
               padding: 8,
@@ -292,7 +292,7 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
               cursor: 'pointer',
               flexShrink: 0,
             }}
-            aria-label={isExpanded ? 'כווץ' : 'הרחב'}
+            aria-label={isExpanded ? 'כיווץ' : 'הרחבה'}
           >
             {isExpanded ? (
               <ChevronUpIcon style={{ width: 18, height: 18 }} />
@@ -322,7 +322,7 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
               cursor: 'pointer',
               flexShrink: 0,
             }}
-            aria-label="מחק תרגיל"
+            aria-label="מחיקת תרגיל"
           >
             <TrashIcon style={{ width: 16, height: 16 }} />
           </button>
@@ -412,7 +412,7 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
                 borderRadius: 12,
               }}
             >
-              לחץ שוב למחיקה
+              לחצו שוב למחיקה
             </span>
           </div>
         )}

@@ -45,7 +45,7 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
         <div className="masthead">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <span className="kicker">בחר מטרה</span>
+              <span className="kicker">בחרו מטרה</span>
               <h2
                 id="goal-selector-title"
                 className="mt-2 text-3xl font-black tracking-tight leading-none"
@@ -62,7 +62,7 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
             className="text-sm mb-5"
             style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
           >
-            הבחירה תתאים את הזרימה ותעזור לך לעקוב אחר ההתקדמות.
+            הבחירה תתאים את הזרימה ותעזור לכם לעקוב אחר ההתקדמות.
           </p>
 
           <div className="space-y-2">
@@ -157,7 +157,7 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
               color: 'var(--fs-muted)',
             }}
           >
-            סגור
+            סגירה
           </button>
         </div>
       </div>

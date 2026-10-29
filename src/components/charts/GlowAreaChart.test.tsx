@@ -193,3 +193,37 @@ describe('GlowAreaChart y-span floor', () => {
     expect(animated.extentPct).toBeCloseTo(24.69, 2);
   });
 });
+
+// ---- htmlAxisLabels (T-158, coach charts) ------------------------------------
+// SVG text under preserveAspectRatio="none" is squeezed to ~half width on a
+// phone. The opt-in draws the x labels as HTML; the default must stay SVG so the
+// trainee charts are unchanged.
+describe('GlowAreaChart htmlAxisLabels', () => {
+  const data: GlowAreaPoint[] = [
+    { x: 'לפני 3ש׳', y: 1200 },
+    { x: 'לפני 2ש׳', y: 3000 },
+    { x: 'שבוע שעבר', y: 2500 },
+    { x: 'השבוע', y: 4800 },
+  ];
+
+  it('keeps SVG labels by default', () => {
+    const { container } = render(<GlowAreaChart data={data} height={HEIGHT} xAxis />);
+    const svgLabels = Array.from(container.querySelectorAll('svg text')).map((t) => t.textContent);
+    expect(svgLabels).toEqual(['לפני 3ש׳', 'לפני 2ש׳', 'שבוע שעבר', 'השבוע']);
+    expect(container.querySelectorAll('span[dir="auto"]')).toHaveLength(0);
+  });
+
+  it('draws every label, the newest included, as HTML in the muted token', () => {
+    const { container } = render(
+      <GlowAreaChart data={data} height={HEIGHT} xAxis htmlAxisLabels />
+    );
+    expect(container.querySelectorAll('svg text')).toHaveLength(0);
+    const spans = Array.from(container.querySelectorAll<HTMLSpanElement>('span[dir="auto"]'));
+    expect(spans.map((s) => s.textContent)).toEqual(['לפני 3ש׳', 'לפני 2ש׳', 'שבוע שעבר', 'השבוע']);
+    for (const s of spans) expect(s.style.color).toBe('var(--fs-muted)');
+    // The outer labels are anchored inward so they never hang past the card.
+    expect(spans[0]?.style.transform).toBe('translateX(0%)');
+    expect(spans[3]?.style.transform).toBe('translateX(-100%)');
+    expect(spans[1]?.style.transform).toBe('translateX(-50%)');
+  });
+});

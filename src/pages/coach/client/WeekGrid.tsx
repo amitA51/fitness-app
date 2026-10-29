@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
+import { NUTRITION_TRAINEE_UI_ENABLED } from '../../../constants/featureFlags';
 import type { DayAdherence } from '../../../services/coach/coachAnalytics';
 import { InlineEmpty, SectionError } from '../_shared';
 
@@ -39,9 +40,9 @@ function calBarColor(day: DayAdherence): string {
   return day.calories > day.targetCalories ? 'var(--fs-warn)' : 'var(--fs-primary)';
 }
 
-function buildAriaLabel(days: DayAdherence[], todayKey: string): string {
+function buildAriaLabel(days: DayAdherence[], todayKey: string, showCalories: boolean): string {
   const workoutDays = days.filter((d) => d.sessions > 0).length;
-  const hasTarget = days.some((d) => d.targetCalories != null);
+  const hasTarget = showCalories && days.some((d) => d.targetCalories != null);
   const onTargetDays = hasTarget
     ? days.filter(
         (d) => d.calories != null && d.targetCalories != null && d.calories <= d.targetCalories
@@ -59,8 +60,8 @@ function buildAriaLabel(days: DayAdherence[], todayKey: string): string {
   return label;
 }
 
-function buildSummaryLine(days: DayAdherence[]): string | null {
-  const hasTarget = days.some((d) => d.targetCalories != null);
+function buildSummaryLine(days: DayAdherence[], showCalories: boolean): string | null {
+  const hasTarget = showCalories && days.some((d) => d.targetCalories != null);
   const scheduledTotal = days.reduce((sum, d) => sum + d.scheduled, 0);
   if (!hasTarget && scheduledTotal === 0) return null;
   const parts: string[] = [];
@@ -97,7 +98,7 @@ function GridSkeleton() {
 // ---- main component ---------------------------------------------------------
 
 export interface WeekGridProps {
-  /** Week-adherence data fetched ONCE by the parent (shared with StreakStrip). */
+  /** Week-adherence data fetched by the parent (OverviewTab). */
   days: DayAdherence[];
   loading: boolean;
   error: string | null;
@@ -109,7 +110,10 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
   if (error) return <SectionError onRetry={onRetry} />;
   if (days.length === 0) return <InlineEmpty>אין נתוני שבוע.</InlineEmpty>;
 
-  const summaryLine = buildSummaryLine(days);
+  // Trainees cannot log food while the nutrition screen is hidden, so the
+  // calorie row would be blank forever. Same flag as the trainee side.
+  const showCalories = NUTRITION_TRAINEE_UI_ENABLED;
+  const summaryLine = buildSummaryLine(days, showCalories);
   const todayKey = toLocalDateKey(new Date());
 
   return (
@@ -117,7 +121,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
       {/* Visual grid — aria-hidden; the wrapper role="img" carries the summary */}
       <div
         role="img"
-        aria-label={buildAriaLabel(days, todayKey)}
+        aria-label={buildAriaLabel(days, todayKey, showCalories)}
         className="flex gap-1.5"
         style={{ direction: 'rtl' }}
       >
@@ -209,7 +213,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
               </div>
 
               {/* Calories mini-bar + label */}
-              {day.calories != null && (
+              {showCalories && day.calories != null && (
                 <div className="flex flex-col items-center gap-0.5" style={{ width: '100%' }}>
                   {/* Bar track */}
                   <div

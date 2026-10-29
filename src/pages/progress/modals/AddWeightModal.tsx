@@ -60,7 +60,7 @@ export const AddWeightModal = memo(function AddWeightModal({
       isOpen={isOpen}
       onClose={onClose}
       title="עדכון משקל"
-      footer={<SaveButton onClick={handleSave} disabled={!canSave} saving={saving} label="שמור" />}
+      footer={<SaveButton onClick={handleSave} disabled={!canSave} saving={saving} label="שמירה" />}
     >
       <div className="space-y-5">
         <div className="text-center py-4">

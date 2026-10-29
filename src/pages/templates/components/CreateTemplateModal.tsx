@@ -130,7 +130,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('תן שם לתבנית');
+      setError('תנו שם לתבנית');
       return;
     }
     setIsSubmitting(true);
@@ -142,7 +142,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
       );
     } catch {
       setError(
-        isEditing ? 'לא הצלחנו לשמור את השינויים. נסה שוב.' : 'לא הצלחנו ליצור את התבנית. נסה שוב.'
+        isEditing ? 'לא הצלחנו לשמור את השינויים. נסו שוב.' : 'לא הצלחנו ליצור את התבנית. נסו שוב.'
       );
       setIsSubmitting(false);
     }
@@ -303,7 +303,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
                     onClick={() => handleRemoveExercise(ex.clientId)}
                     className="flex-shrink-0 rounded-lg flex items-center justify-center"
                     style={{ background: 'var(--fs-surface-2)', width: 44, height: 44 }}
-                    aria-label={`הסר ${ex.exerciseName}`}
+                    aria-label={`הסרת ${ex.exerciseName}`}
                   >
                     <X size={14} style={{ color: 'var(--fs-heading)' }} />
                   </m.button>
@@ -331,7 +331,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
             }}
           >
             <Plus size={16} />
-            {exercises.length === 0 ? 'הוסף תרגיל ראשון' : 'הוסף תרגיל'}
+            {exercises.length === 0 ? 'הוספת תרגיל ראשון' : 'הוספת תרגיל'}
           </m.button>
         </div>
 
@@ -362,7 +362,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
                         color: 'var(--fs-ink)',
                       }}
                     >
-                      בחר תרגיל
+                      בחרו תרגיל
                     </span>
                     <m.button
                       whileTap={{ scale: 0.9 }}
@@ -373,7 +373,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
                       }}
                       className="rounded-lg flex items-center justify-center"
                       style={{ background: 'var(--fs-surface-2)', width: 44, height: 44 }}
-                      aria-label="סגור את רשימת התרגילים"
+                      aria-label="סגירת רשימת התרגילים"
                     >
                       <X size={14} style={{ color: 'var(--fs-heading)' }} />
                     </m.button>
@@ -382,8 +382,8 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
                     type="text"
                     value={exerciseSearch}
                     onChange={(e) => setExerciseSearch(e.target.value)}
-                    placeholder="חפש תרגיל…"
-                    aria-label="חפש תרגיל"
+                    placeholder="חפשו תרגיל…"
+                    aria-label="חיפוש תרגיל"
                     autoFocus
                     style={{
                       width: '100%',
@@ -414,7 +414,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
                           padding: '16px',
                         }}
                       >
-                        אין תרגיל בשם הזה. נסה שם אחר.
+                        אין תרגיל בשם הזה. נסו שם אחר.
                       </p>
                     )}
                     {filteredExercises.map((ex) => (
@@ -511,7 +511,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
               }}
             />
           ) : (
-            <>{isEditing ? 'שמור תבנית' : 'צור תבנית'}</>
+            <>{isEditing ? 'שמירת תבנית' : 'יצירת תבנית'}</>
           )}
         </m.button>
       </form>

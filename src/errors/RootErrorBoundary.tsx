@@ -136,7 +136,7 @@ export class RootErrorBoundary extends Component<Props, State> {
               cursor: 'pointer',
             }}
           >
-            רענן דף
+            רענון הדף
           </button>
         </div>
       </div>

@@ -123,7 +123,7 @@ const RPEPicker = memo<RPEPickerProps>(
                 letterSpacing: '-0.01em',
               }}
             >
-              בחר ערך
+              בחרו ערך
             </span>
           )}
           {targetRPE && (

@@ -364,7 +364,7 @@ export const BarcodeScanner = memo(function BarcodeScanner({
                   type="button"
                   onClick={() => setServings((s) => Math.max(MIN_SERVINGS, s - SERVINGS_STEP))}
                   style={STEPPER_BUTTON_STYLE}
-                  aria-label="הפחת חצי מנה"
+                  aria-label="הפחתת חצי מנה"
                 >
                   −
                 </button>
@@ -386,7 +386,7 @@ export const BarcodeScanner = memo(function BarcodeScanner({
                   type="button"
                   onClick={() => setServings((s) => s + SERVINGS_STEP)}
                   style={STEPPER_BUTTON_STYLE}
-                  aria-label="הוסף חצי מנה"
+                  aria-label="הוספת חצי מנה"
                 >
                   +
                 </button>
@@ -410,7 +410,7 @@ export const BarcodeScanner = memo(function BarcodeScanner({
                 cursor: 'pointer',
               }}
             >
-              הוסף
+              הוספה
             </m.button>
           </div>
         )}

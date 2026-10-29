@@ -31,7 +31,7 @@ describe('DraftConflictDialog — the destructive answer declares what it destro
     const copy = dialogCopy();
 
     // Names the destructive answer by the exact label on its button…
-    expect(copy).toContain('התחל חדש');
+    expect(copy).toContain('התחלה חדשה');
     // …and what that answer costs: the logged sets are deleted.
     expect(copy).toMatch(/הסטים שרשמתם יימחקו/);
     // The clock reset is part of the same reducer action, so it is stated too.
@@ -51,7 +51,7 @@ describe('DraftConflictDialog — the destructive answer declares what it destro
     renderDialog();
 
     const resume = screen.getByRole('button', { name: 'המשך אימון' });
-    const startNew = screen.getByRole('button', { name: 'התחל חדש' });
+    const startNew = screen.getByRole('button', { name: 'התחלה חדשה' });
 
     expect(screen.getAllByRole('button')).toHaveLength(2);
     // The non-destructive answer is the one marked safe (backdrop/Escape and the
@@ -69,7 +69,7 @@ describe('DraftConflictDialog — the destructive answer declares what it destro
     const onStartNew = vi.fn();
     renderDialog({ onResume, onStartNew });
 
-    fireEvent.click(screen.getByRole('button', { name: 'התחל חדש' }));
+    fireEvent.click(screen.getByRole('button', { name: 'התחלה חדשה' }));
     expect(onStartNew).toHaveBeenCalledTimes(1);
     expect(onResume).not.toHaveBeenCalled();
 

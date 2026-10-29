@@ -13,6 +13,7 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
+import { NUTRITION_TRAINEE_UI_ENABLED } from '../../constants/featureFlags';
 import {
   type DayAdherence,
   getClientBodyWeight,
@@ -116,7 +117,9 @@ export default function ClientReport() {
     const training = computeTrainingSummary(q.data.sessions, range);
     const weightTrend = computeWeightTrend(q.data.weights, range);
     const prsInRange = filterPRsInRange(q.data.prs, range);
-    const nutrition = computeNutritionSummary(q.data.nutrition, range, q.data.calorieTarget);
+    const nutrition = NUTRITION_TRAINEE_UI_ENABLED
+      ? computeNutritionSummary(q.data.nutrition, range, q.data.calorieTarget)
+      : undefined;
     return buildShareSummary({
       clientName: q.data.clientName,
       days: REPORT_DAYS,
@@ -372,30 +375,34 @@ function ReportBody({
         )}
       </ReportSection>
 
-      {/* Nutrition */}
-      <ReportSection title="תזונה">
-        {nutrition.daysLogged === 0 ? (
-          <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
-        ) : (
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="ימי תיעוד" value={String(nutrition.daysLogged)} />
-            <Stat
-              label="ממוצע קק״ל ביום"
-              value={
-                nutrition.avgCalories === null ? '—' : nutrition.avgCalories.toLocaleString('he-IL')
-              }
-            />
-            <Stat
-              label="יעד קק״ל"
-              value={
-                nutrition.targetCalories === null
-                  ? '—'
-                  : nutrition.targetCalories.toLocaleString('he-IL')
-              }
-            />
-          </div>
-        )}
-      </ReportSection>
+      {/* Nutrition — hidden while trainees cannot log food (same flag as their screen). */}
+      {NUTRITION_TRAINEE_UI_ENABLED && (
+        <ReportSection title="תזונה">
+          {nutrition.daysLogged === 0 ? (
+            <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              <Stat label="ימי תיעוד" value={String(nutrition.daysLogged)} />
+              <Stat
+                label="ממוצע קק״ל ביום"
+                value={
+                  nutrition.avgCalories === null
+                    ? '—'
+                    : nutrition.avgCalories.toLocaleString('he-IL')
+                }
+              />
+              <Stat
+                label="יעד קק״ל"
+                value={
+                  nutrition.targetCalories === null
+                    ? '—'
+                    : nutrition.targetCalories.toLocaleString('he-IL')
+                }
+              />
+            </div>
+          )}
+        </ReportSection>
+      )}
 
       {/* Coach notes — typed for this printout only, never persisted. */}
       <ReportSection

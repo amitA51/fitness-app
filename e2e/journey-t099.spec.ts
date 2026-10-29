@@ -150,7 +150,7 @@ async function probe(page: Page, step: string): Promise<Probe> {
     }));
 
   const exits = info.controls
-    .filter((c) => /חזור|חזרה|סגור|בטל|יציאה|back|close|×|✕/i.test(c.name))
+    .filter((c) => /חזור|חזרה|סגור|סגיר|בטל|ביטול|יציאה|back|close|×|✕/i.test(c.name))
     .map((c) => c.name);
   const p: Probe = { step, ...info, exits };
   log.screens[step] = {
@@ -382,14 +382,14 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       await dismissCoach(page);
     }
     const p = await probe(page, '2-home');
-    homeReached = /בחרו תבנית|התחילו בלי תבנית|התחל אימון|אימון נוסף/.test(p.text) && !/דלגו/.test(p.text);
+    homeReached = /בחרו תבנית|התחילו בלי תבנית|התחלת אימון|אימון נוסף/.test(p.text) && !/דלגו/.test(p.text);
     if (!homeReached) {
       const f = await shoot(page, '02-home-not-reached');
       find('HIGH', '2-home', 'the home screen after onboarding', `still on: ${p.text.slice(0, 200)}`, f);
       return;
     }
     note(`home controls: ${JSON.stringify(p.controls.map((c) => c.name).filter(Boolean).slice(0, 30))}`);
-    const starters = p.controls.filter((c) => /בחרו תבנית|בלי תבנית|התחל אימון|אימון נוסף/.test(c.name));
+    const starters = p.controls.filter((c) => /בחרו תבנית|בלי תבנית|התחלת אימון|אימון נוסף/.test(c.name));
     if (starters.length === 0) {
       const f = await shoot(page, '02-home-no-start');
       find('HIGH', '2-home', 'a visible way to start a workout from home', 'no start-workout control found', f);
@@ -402,7 +402,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     const started =
       (await tap(page, 'button:has-text("בחרו תבנית מוכנה")', 'home → pick a ready template')) ||
       (await tap(page, 'button:has-text("התחילו בלי תבנית")', 'home → start without a template')) ||
-      (await tap(page, 'button[aria-label="התחל אימון"]', 'home → start workout')) ||
+      (await tap(page, 'button[aria-label="התחלת אימון"]', 'home → start workout')) ||
       (await tap(page, 'button[aria-label="אימון נוסף"]', 'home → another workout'));
     if (!started) {
       unreached('live workout', 'no start-workout control on home responded');
@@ -424,7 +424,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       // (a) an empty workout asking for the first exercise
       if (
         (await tap(page, 'button[aria-label="הוסיפו תרגיל ראשון"]', `hop${hop} add first exercise`, 1500)) ||
-        (await tap(page, 'button[aria-label="הוסף תרגיל"]', `hop${hop} add exercise`, 1200))
+        (await tap(page, 'button[aria-label="הוספת תרגיל"]', `hop${hop} add exercise`, 1200))
       ) {
         await page.waitForTimeout(900);
         // search + pick
@@ -444,7 +444,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
           const nm = ((await b.getAttribute('aria-label').catch(() => '')) ||
             (await b.innerText().catch(() => ''))) as string;
           const flat = (nm || '').replace(/\s+/g, ' ').trim();
-          if (!flat || /סגור|נקה|סוג בחירה|תרגילים|תבניות|עם /.test(flat)) continue;
+          if (!flat || /סגור|סגיר|נקה|ניקוי|סוג בחירה|תרגילים|תבניות|עם /.test(flat)) continue;
           if (!/לחיצת/.test(flat)) continue;
           await b.click({ timeout: 3000 }).catch(() => {});
           log.taps += 1;
@@ -488,12 +488,12 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       // (b) a pre-workout / plan / sheet screen with a primary forward CTA
       await dismissCoach(page);
       const forwards = [
-        'button[aria-label^="התחל תבנית"]',
-        'button[aria-label^="התחל אימון:"]',
-        'button[aria-label="התחל אימון לפי התוכנית"]',
+        'button[aria-label^="התחלת תבנית"]',
+        'button[aria-label^="התחלת אימון:"]',
+        'button[aria-label="התחלת אימון לפי התוכנית"]',
         'button:has-text("אימון ריק")',
         'button:has-text("התחילו בלי תבנית")',
-        'button:has-text("התחל אימון")',
+        'button:has-text("התחלת אימון")',
         '.start-workout-btn',
       ];
       let moved = false;
@@ -576,7 +576,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
         );
         return false;
       }
-      const clear = page.locator('button[aria-label="נקה את הערך"]').first();
+      const clear = page.locator('button[aria-label="ניקוי הערך"]').first();
       if (await clear.isVisible().catch(() => false)) {
         await clear.click().catch(() => {});
         log.taps += 1;
@@ -767,7 +767,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       find('HIGH', '5-rest-timer', 'the rest timer counts down', `unchanged over 3s: "${t0}"`, f);
     }
     // extend
-    const plus = page.locator('button[aria-label="הוסף 15 שניות"]').first();
+    const plus = page.locator('button[aria-label="הוספת 15 שניות"]').first();
     if (await plus.isVisible().catch(() => false)) {
       const b = ((await timer.innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
       await plus.click().catch(() => {});
@@ -783,7 +783,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       find('MEDIUM', '5-rest-timer', 'a way to extend the rest', 'no "+15 שניות" control on the timer');
     }
     // skip
-    const skip = page.locator('button[aria-label="דלג על המנוחה"]').first();
+    const skip = page.locator('button[aria-label="דילוג על המנוחה"]').first();
     if (await skip.isVisible().catch(() => false)) {
       await skip.click().catch(() => {});
       log.taps += 1;
@@ -880,7 +880,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       note(`waited out the short-session gate; clock now ${await elapsed()}s`);
     }
 
-    const finish = page.locator('button[aria-label="סיים אימון"]').first();
+    const finish = page.locator('button[aria-label="סיום אימון"]').first();
     if (!(await finish.isVisible().catch(() => false))) {
       const p = await probe(page, '7-no-finish');
       const f = await shoot(page, '07-no-finish-control');
@@ -951,7 +951,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     flush();
 
     let confirmed = false;
-    for (const label of ['סיים ושמור', 'כן, רשמו אותו', 'שמור', 'כן']) {
+    for (const label of ['סיום ושמירה', 'כן, רשמו אותו', 'שמירה', 'כן']) {
       const b = page.getByRole('button', { name: label, exact: true }).first();
       if (await b.isVisible().catch(() => false)) {
         await b.click({ timeout: 8000 }).catch(() => {});
@@ -1099,7 +1099,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       for (const sel of [
         'button:has-text("סיום")',
         'button:has-text("לדף הבית")',
-        'button[aria-label*="סגור"]',
+        'button[aria-label*="סגיר"]',
       ]) {
         if (await tap(page, sel, `summary → exit via ${sel}`, 1500)) {
           left = true;
@@ -1271,7 +1271,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     note(`templates @${t.url}: ${JSON.stringify(t.controls.map((c) => c.name).filter(Boolean).slice(0, 25))}`);
 
     const opened =
-      (await tap(page, 'button[aria-label="צור תבנית חדשה"]', 'templates → new', 2000)) ||
+      (await tap(page, 'button[aria-label="יצירת תבנית חדשה"]', 'templates → new', 2000)) ||
       (await tap(page, 'button:has-text("תבנית חדשה")', 'templates → new (text)', 1500)) ||
       (await tap(page, 'button:has-text("תבנית ראשונה")', 'templates → first template', 1500));
     if (!opened) {
@@ -1295,11 +1295,11 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       find('HIGH', '9-templates', 'a name field in the create-template sheet', 'no [data-template-name-input] found', f);
     }
 
-    // ── add exercises. The button reads "הוסף תרגיל ראשון" while empty and
-    // "הוסף תרגיל" afterwards; both are plain text, no aria-label.
+    // ── add exercises. The button reads "הוספת תרגיל ראשון" while empty and
+    // "הוספת תרגיל" afterwards; both are plain text, no aria-label.
     let added = 0;
     for (const wanted of ['לחיצת', 'חתירה']) {
-      const addLabel = added === 0 ? 'הוסף תרגיל ראשון' : 'הוסף תרגיל';
+      const addLabel = added === 0 ? 'הוספת תרגיל ראשון' : 'הוספת תרגיל';
       const addBtn = page.getByRole('button', { name: addLabel, exact: true }).first();
       if (!(await addBtn.isVisible().catch(() => false))) {
         const f = await shoot(page, `09-no-add-exercise-${added}`);
@@ -1321,7 +1321,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       mark(`template add-exercise opened (${addLabel})`);
       await page.waitForTimeout(900);
 
-      const search = page.locator('input[aria-label="חפש תרגיל"]').first();
+      const search = page.locator('input[aria-label="חיפוש תרגיל"]').first();
       if (await search.isVisible().catch(() => false)) {
         await search.fill(wanted).catch(() => {});
         mark(`template exercise search "${wanted}"`);
@@ -1331,7 +1331,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
           'MEDIUM',
           '9-templates',
           'a search field in the template exercise picker',
-          'no [aria-label="חפש תרגיל"] — picking from the full list instead'
+          'no [aria-label="חיפוש תרגיל"] — picking from the full list instead'
         );
       }
 
@@ -1357,10 +1357,10 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       for (let k = 0; k < rc; k++) {
         const b = results.nth(k);
         const aria = (await b.getAttribute('aria-label').catch(() => '')) ?? '';
-        if (/סגור|הסר|צור תבנית|הוסף תרגיל/.test(aria)) continue;
+        if (/סגור|סגיר|הסר|יצירת תבנית|הוספת תרגיל/.test(aria)) continue;
         const txt = ((await b.innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
         if (!txt || txt.length > 60) continue;
-        if (/הוסף תרגיל|צור תבנית|תבנית חדשה|בחר תרגיל|סגור|בית|אימון|התקדמות|עוד/.test(txt)) continue;
+        if (/הוספת תרגיל|יצירת תבנית|תבנית חדשה|בחר תרגיל|בחרו תרגיל|סגור|סגיר|בית|אימון|התקדמות|עוד/.test(txt)) continue;
         await b.click({ timeout: 3000 }).catch(() => {});
         log.taps += 1;
         picked = txt;
@@ -1415,8 +1415,8 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
       );
     }
 
-    // ── submit. "צור תבנית" is the sheet's submit; the page ALSO has
-    // "צור תבנית חדשה", so match the submit button by its class, not by text
+    // ── submit. "יצירת תבנית" is the sheet's submit; the page ALSO has
+    // "יצירת תבנית חדשה", so match the submit button by its class, not by text
     // prefix, or the tap re-opens the sheet instead of saving.
     const submit = page.locator('form button.start-workout-btn').first();
     let submitted = false;
@@ -1439,13 +1439,13 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     const after = await probe(page, '9-templates-after-create');
     await shoot(page, '09-templates-after');
     note(`after submit @${after.url}: ${after.text.slice(0, 300)}`);
-    if (/מגבלת|לא הצלחנו|נסה שוב/.test(after.text)) {
+    if (/מגבלת|לא הצלחנו|נסו שוב/.test(after.text)) {
       const f = await shoot(page, '09-template-save-refused');
       find(
         'HIGH',
         '9-templates',
         'a guest can save a template they just built',
-        `the app refused: ${(after.text.match(/[^\n]*(?:מגבלת|לא הצלחנו|נסה שוב)[^\n]*/) ?? [''])[0]}`,
+        `the app refused: ${(after.text.match(/[^\n]*(?:מגבלת|לא הצלחנו|נסו שוב)[^\n]*/) ?? [''])[0]}`,
         f
       );
     }
@@ -1464,7 +1464,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
     note(`template created and listed with ${added} exercise(s)`);
 
     // ── start a workout from it.
-    const startFromTemplate = page.locator('button[aria-label^="התחל אימון: דחיפה A"]').first();
+    const startFromTemplate = page.locator('button[aria-label^="התחלת אימון: דחיפה A"]').first();
     if (await startFromTemplate.isVisible().catch(() => false)) {
       await startFromTemplate.click().catch(() => {});
       log.taps += 1;
@@ -1479,11 +1479,11 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
         .isVisible()
         .catch(() => false);
       const resumePrompt = /להמשיך או להתחיל מחדש/.test(w.text);
-      const preWorkout = /התחל אימון|תוכנית/.test(w.text);
+      const preWorkout = /התחלת אימון|תוכנית/.test(w.text);
       note(`from-template entry @${w.url}: live=${live} resumePrompt=${resumePrompt} preWorkout=${preWorkout}`);
       if (resumePrompt) {
-        note('an earlier session was still active — answering "התחל חדש"');
-        if (await tap(page, 'button:has-text("התחל חדש")', 'template start → התחל חדש', 2000)) {
+        note('an earlier session was still active — answering "התחלה חדשה"');
+        if (await tap(page, 'button:has-text("התחלה חדשה")', 'template start → התחלה חדשה', 2000)) {
           await page.waitForTimeout(3000);
         }
       }
@@ -1549,12 +1549,12 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
         // Is something intercepting the back (a confirm-exit overlay), or is the
         // screen simply unleavable?
         const blocked = await probe(page, `10-back-blocked${r.replace(/\W+/g, '_')}`);
-        const overlay = /לבטל אימון\?|סיים אימון\?|לרשום את האימון/.test(blocked.text);
+        const overlay = /לבטל אימון\?|לסיים אימון\?|לרשום את האימון/.test(blocked.text);
         const f = await shoot(page, `10-trapped${r.replace(/\W+/g, '_')}`);
         // Is there ANY working way off this screen? Try the pause control, which
         // is the only non-destructive exit an active workout offers.
         let escaped = '';
-        if (await tap(page, 'button[aria-label="השהה אימון"]', `${r} → pause as an exit`, 1500)) {
+        if (await tap(page, 'button[aria-label="השהיית אימון"]', `${r} → pause as an exit`, 1500)) {
           await page.waitForTimeout(2000);
           escaped = page.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0];
           const pausedProbe = await probe(page, `10-after-pause${r.replace(/\W+/g, '_')}`);
@@ -1568,7 +1568,7 @@ test('T-100 finish the workout, read the summary, cross-check Progress', async (
             overlay ? 'back opened a confirm overlay and stayed' : 'back was swallowed and stayed'
           } on ${landed}. ${
             escaped && escaped !== r
-              ? `The only working exit is "השהה אימון", which lands on ${escaped}.`
+              ? `The only working exit is "השהיית אימון", which lands on ${escaped}.`
               : 'Pause did not get out either.'
           } Visible controls: ${blocked.controls.map((c) => c.name).filter(Boolean).join(' | ').slice(0, 200)}`,
           f
@@ -1967,17 +1967,17 @@ function cardExerciseCount(text: string, name: string): string {
   return m ? m[1] : '<no count on card>';
 }
 
-/** Leave an active workout through the header menu → בטל אימון → confirm. */
+/** Leave an active workout through the header menu → ביטול אימון → confirm. */
 async function discardWorkout(page: Page, why: string): Promise<string> {
   if (await tap108(page, 'button[aria-label="עוד פעולות"]', `${why}: open workout menu`, 3000)) {
     await page.waitForTimeout(600);
-    if (await tap108(page, 'button:has-text("בטל אימון")', `${why}: בטל אימון`, 2500)) {
+    if (await tap108(page, 'button:has-text("ביטול אימון")', `${why}: ביטול אימון`, 2500)) {
       await page.waitForTimeout(900);
-      const confirm = page.getByRole('button', { name: 'בטל אימון', exact: true }).last();
+      const confirm = page.getByRole('button', { name: 'ביטול אימון', exact: true }).last();
       if (await confirm.isVisible().catch(() => false)) {
         await confirm.click({ timeout: 5000 }).catch(() => {});
         log108.taps += 1;
-        mark108(`${why}: confirm בטל אימון`);
+        mark108(`${why}: confirm ביטול אימון`);
       }
       await page.waitForTimeout(2500);
     }
@@ -2001,15 +2001,15 @@ async function reachLive(page: Page, why: string): Promise<boolean> {
     }
     const p = await probe108(page, `${why}-hop-${hop}`);
     if (/להמשיך או להתחיל מחדש/.test(p.text)) {
-      await tap108(page, 'button:has-text("התחל חדש")', `${why}: התחל חדש`, 2500);
+      await tap108(page, 'button:has-text("התחלה חדשה")', `${why}: התחלה חדשה`, 2500);
       await page.waitForTimeout(2500);
       continue;
     }
     const forwards = [
-      'button[aria-label^="התחל תבנית"]',
-      'button[aria-label^="התחל אימון:"]',
-      'button[aria-label="התחל אימון לפי התוכנית"]',
-      'button:has-text("התחל אימון")',
+      'button[aria-label^="התחלת תבנית"]',
+      'button[aria-label^="התחלת אימון:"]',
+      'button[aria-label="התחלת אימון לפי התוכנית"]',
+      'button:has-text("התחלת אימון")',
     ];
     let moved = false;
     for (const sel of forwards) {
@@ -2151,7 +2151,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     log108.p1a_builtIns.headerCount = (t.text.match(/(\d+)\s*תבניות אימון/) ?? [])[1] ?? '<none>';
     const startCtas = t.controls
       .map((c) => c.name)
-      .filter((n) => /^התחל אימון:/.test(n) || /^הוסף תרגילים לתבנית:/.test(n));
+      .filter((n) => /^התחלת אימון:/.test(n) || /^הוספת תרגילים לתבנית:/.test(n));
     log108.p1a_builtIns.startCtas = startCtas;
 
     for (const b of BUILT_INS) {
@@ -2221,7 +2221,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     }
     const started = await tap108(
       page,
-      'button[aria-label="התחל אימון: אימון כללי"]',
+      'button[aria-label="התחלת אימון: אימון כללי"]',
       'P1b: start אימון כללי',
       4000
     );
@@ -2231,7 +2231,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
         'HIGH',
         'P1b-workout-from-builtin',
         'the built-in template card has a working start-workout control',
-        'no "התחל אימון: אימון כללי" control responded',
+        'no "התחלת אימון: אימון כללי" control responded',
         f
       );
       return;
@@ -2376,7 +2376,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
       find108(
         'HIGH',
         'P1b-workout-from-builtin',
-        'a workout started from a template can be abandoned (בטל אימון) and left',
+        'a workout started from a template can be abandoned (ביטול אימון) and left',
         `still on ${left} after the cancel flow`,
         f
       );
@@ -2389,8 +2389,8 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     if (!urlOf(page).startsWith('/templates')) await gotoTemplates(page, 'P1c');
     await settleTemplates(page);
     const opened =
-      (await tap108(page, 'button[aria-label="צור תבנית חדשה"]', 'P1c: create template', 3000)) ||
-      (await tap108(page, 'button:has-text("צור תבנית ראשונה")', 'P1c: first template', 2000));
+      (await tap108(page, 'button[aria-label="יצירת תבנית חדשה"]', 'P1c: create template', 3000)) ||
+      (await tap108(page, 'button:has-text("יצירת תבנית ראשונה")', 'P1c: first template', 2000));
     if (!opened) {
       const f = await shoot108(page, 'P1c-no-create-control');
       find108('HIGH', 'P1c-create-template', 'a create-template control', 'none on the screen', f);
@@ -2416,7 +2416,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
 
     const submitted =
       (await tap108(page, 'form button[type="submit"]', 'P1c: submit new template', 3000)) ||
-      (await tap108(page, 'button:has-text("צור תבנית")', 'P1c: submit (text)', 1500));
+      (await tap108(page, 'button:has-text("יצירת תבנית")', 'P1c: submit (text)', 1500));
     if (!submitted) {
       const f = await shoot108(page, 'P1c-no-submit');
       find108('HIGH', 'P1c-create-template', 'a submit button on the sheet', 'none found', f);
@@ -2452,12 +2452,12 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
         `it is not on the screen: ${after.text.slice(0, 240)}`,
         f
       );
-      if (/לא הצלחנו|נסה שוב|מגבלת/.test(after.text)) {
+      if (/לא הצלחנו|נסו שוב|מגבלת/.test(after.text)) {
         find108(
           'HIGH',
           'P1c-create-template',
           'a guest can save a template they just built',
-          `the app refused: ${(after.text.match(/[^\n]*(?:לא הצלחנו|נסה שוב|מגבלת)[^\n]*/) ?? [''])[0]}`
+          `the app refused: ${(after.text.match(/[^\n]*(?:לא הצלחנו|נסו שוב|מגבלת)[^\n]*/) ?? [''])[0]}`
         );
       }
     }
@@ -2472,11 +2472,11 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     const opened =
       (await tap108(
         page,
-        `button[aria-label="הוסף תרגילים לתבנית: ${MY_TEMPLATE}"]`,
+        `button[aria-label="הוספת תרגילים לתבנית: ${MY_TEMPLATE}"]`,
         'P1d: open my empty template',
         3000
       )) ||
-      (await tap108(page, `button[aria-label="ערוך תבנית: ${MY_TEMPLATE}"]`, 'P1d: edit my template', 2000));
+      (await tap108(page, `button[aria-label="עריכת תבנית: ${MY_TEMPLATE}"]`, 'P1d: edit my template', 2000));
     if (!opened) {
       const f = await shoot108(page, 'P1d-no-way-in');
       find108(
@@ -2504,7 +2504,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
 
     let added = 0;
     for (const wanted of MY_EXERCISES) {
-      const addLabel = added === 0 ? 'הוסף תרגיל ראשון' : 'הוסף תרגיל';
+      const addLabel = added === 0 ? 'הוספת תרגיל ראשון' : 'הוספת תרגיל';
       const addBtn = page.getByRole('button', { name: addLabel, exact: true }).first();
       if (!(await addBtn.isVisible().catch(() => false))) {
         const f = await shoot108(page, `P1d-no-add-${added}`);
@@ -2522,7 +2522,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
       mark108(`P1d: open picker (${addLabel})`);
       await page.waitForTimeout(900);
 
-      const search = page.locator('input[aria-label="חפש תרגיל"]').first();
+      const search = page.locator('input[aria-label="חיפוש תרגיל"]').first();
       if (await search.isVisible().catch(() => false)) {
         await search.fill(wanted).catch(() => {});
         await page.waitForTimeout(1100);
@@ -2531,7 +2531,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
           'MEDIUM',
           'P1d-add-exercises-and-persist',
           'a search field in the template exercise picker',
-          'no [aria-label="חפש תרגיל"] — picking from the unfiltered list'
+          'no [aria-label="חיפוש תרגיל"] — picking from the unfiltered list'
         );
       }
       const picker = await probe108(page, `P1d-picker-${added}`);
@@ -2546,10 +2546,10 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
       for (let k = 0; k < rc; k++) {
         const b = results.nth(k);
         const aria = (await b.getAttribute('aria-label').catch(() => '')) ?? '';
-        if (/סגור|סגירה|הסר|צור תבנית|שמור תבנית|הוסף תרגיל/.test(aria)) continue;
+        if (/סגור|סגירה|הסר|יצירת תבנית|שמור תבנית|שמירת תבנית|הוספת תרגיל/.test(aria)) continue;
         const txt = ((await b.innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
         if (!txt || txt.length > 60) continue;
-        if (/הוסף תרגיל|צור תבנית|שמור תבנית|בחר תרגיל|סגור|בית|אימון$|התקדמות|עוד|תזונה/.test(txt))
+        if (/הוספת תרגיל|יצירת תבנית|שמור תבנית|שמירת תבנית|בחר תרגיל|בחרו תרגיל|סגור|סגיר|בית|אימון$|התקדמות|עוד|תזונה/.test(txt))
           continue;
         await b.click({ timeout: 3000 }).catch(() => {});
         log108.taps += 1;
@@ -2659,7 +2659,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     }
     const started = await tap108(
       page,
-      `button[aria-label="התחל אימון: ${MY_TEMPLATE}"]`,
+      `button[aria-label="התחלת אימון: ${MY_TEMPLATE}"]`,
       'P1e: start my template',
       4000
     );
@@ -2668,7 +2668,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
       find108(
         'HIGH',
         'P1e-workout-from-my-template',
-        'the card for a template with exercises offers "התחל אימון"',
+        'the card for a template with exercises offers "התחלת אימון"',
         'no start control responded on my template',
         f
       );
@@ -2862,9 +2862,9 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
     // close before the sheet (one Escape each).
     await gotoTemplates(page, 'P2g-sheet');
     await settleTemplates(page);
-    if (await tap108(page, 'button[aria-label="צור תבנית חדשה"]', 'P2g: open create sheet', 3000)) {
+    if (await tap108(page, 'button[aria-label="יצירת תבנית חדשה"]', 'P2g: open create sheet', 3000)) {
       await page.waitForTimeout(1000);
-      const openPicker = page.getByRole('button', { name: 'הוסף תרגיל ראשון', exact: true }).first();
+      const openPicker = page.getByRole('button', { name: 'הוספת תרגיל ראשון', exact: true }).first();
       if (await openPicker.isVisible().catch(() => false)) {
         await openPicker.click({ timeout: 3000 }).catch(() => {});
         log108.taps += 1;
@@ -2878,7 +2878,7 @@ test('T-108 templates: see them, run them, build one, and get back out', async (
           .isVisible()
           .catch(() => false);
         const pickerClosed = !(await page
-          .locator('input[aria-label="חפש תרגיל"]')
+          .locator('input[aria-label="חיפוש תרגיל"]')
           .first()
           .isVisible()
           .catch(() => false));

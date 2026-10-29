@@ -549,6 +549,15 @@ export const wasSignOutRequested = (): boolean =>
 
 export const signOut = async (): Promise<void> => {
   noteSignOutRequested();
+  // While the session is still valid: remove this iPhone's push token, so a
+  // signed-out phone stops receiving the account's notices. iOS-only inside,
+  // capped at 3 s, never throws. Dynamic import: nativePush imports this file.
+  try {
+    const { removeNativePushDevice } = await import('./push/nativePush');
+    await removeNativePushDevice();
+  } catch (err) {
+    logger.app.warn('signOut cleanup: push device removal failed', err);
+  }
   // Flush BEFORE wiping local stores: signing out must not silently discard
   // changes that never reached the cloud. Bounded, because an overloaded server
   // used to hold this await — and the whole sign-out — for minutes. What did not

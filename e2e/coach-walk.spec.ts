@@ -24,7 +24,11 @@ import { CLIENT, GROUP_ID } from './fixtures/coachFixtures';
 import { type FakeSupabase, installFakeCoach } from './fixtures/fakeSupabase';
 
 const BASE_URL = process.env.COACH_WALK_BASE_URL ?? 'http://127.0.0.1:3153';
-const OUT = path.join(process.cwd(), 'visual-qa', 'b48', 'T-153');
+// The walk empties this folder of PNGs first, so a later task points it at its
+// own folder (COACH_WALK_OUT=visual-qa/b49/T-158) instead of wiping T-153's.
+const OUT = process.env.COACH_WALK_OUT
+  ? path.resolve(process.env.COACH_WALK_OUT)
+  : path.join(process.cwd(), 'visual-qa', 'b48', 'T-153');
 const LOG = path.join(OUT, 'fake-supabase.log');
 
 /** Visible copy that means a screen failed: load errors and the error boundaries. */
@@ -200,6 +204,9 @@ test('client-detail tabs', async ({ page, fake, pageErrors }) => {
   // Trained yesterday: "אתמול", never "לפני 1 ימים".
   await expect(page.getByText('לפני 1 ימים')).toHaveCount(0);
   for (const tab of ['training', 'nutrition', 'metrics', 'comms'] as const) {
+    // The nutrition tab exists only while NUTRITION_TRAINEE_UI_ENABLED is on
+    // (T-158), so the walk takes whichever tabs the screen actually has.
+    if ((await page.locator(`#client360-tab-${tab}`).count()) === 0) continue;
     await page.locator(`#client360-tab-${tab}`).click();
     await expect(page.locator(`#client360-panel-${tab}`)).toBeVisible();
     await settle(page);

@@ -70,7 +70,7 @@ test.describe('Journey: Workout Start → Save → Summary', () => {
     // 1. Start a workout (as above).
     // 2. Tap the + button to add a set for the first exercise.
     // 3. Fill in weight and reps.
-    // 4. Tap "סיים אימון" (Finish Workout).
+    // 4. Tap "סיום אימון" (Finish Workout).
     // 5. Assert the summary screen appears with at least one set listed.
     // 6. Assert total duration > 0.
   });

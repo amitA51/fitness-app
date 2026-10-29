@@ -116,7 +116,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
           ביטול
         </Button>
         <Button variant="primary" onClick={handleSave} style={{ flex: 1 }}>
-          שמור
+          שמירה
         </Button>
       </div>
     );
@@ -185,7 +185,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     type="button"
                     className="transition-transform active:scale-[0.94]"
                     style={stepBtn}
-                    aria-label="הפחת משקל"
+                    aria-label="הפחתת משקל"
                     onClick={() =>
                       updateLeg(
                         index,
@@ -209,7 +209,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     type="button"
                     className="transition-transform active:scale-[0.94]"
                     style={stepBtn}
-                    aria-label="הגדל משקל"
+                    aria-label="הגדלת משקל"
                     onClick={() =>
                       updateLeg(
                         index,
@@ -230,7 +230,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     type="button"
                     className="transition-transform active:scale-[0.94]"
                     style={stepBtn}
-                    aria-label="הפחת חזרות"
+                    aria-label="הפחתת חזרות"
                     onClick={() => updateLeg(index, 'reps', leg.reps - 1)}
                   >
                     −
@@ -247,7 +247,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     type="button"
                     className="transition-transform active:scale-[0.94]"
                     style={stepBtn}
-                    aria-label="הגדל חזרות"
+                    aria-label="הגדלת חזרות"
                     onClick={() => updateLeg(index, 'reps', leg.reps + 1)}
                   >
                     +
@@ -259,7 +259,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
                 <button
                   type="button"
                   onClick={() => removeLeg(index)}
-                  aria-label={`מחק מקטע ${index + 1}`}
+                  aria-label={`מחיקת מקטע ${index + 1}`}
                   style={{
                     ...stepBtn,
                     alignSelf: 'flex-end',
@@ -297,7 +297,7 @@ const DropSetSheet = memo<DropSetSheetProps>(
           }}
         >
           <Plus size={16} strokeWidth={2.5} />
-          הוסף מקטע
+          הוספת מקטע
         </button>
 
         <div

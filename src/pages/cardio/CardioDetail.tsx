@@ -207,7 +207,7 @@ function CardioDetailView({ session, justSaved, onBack, efforts, primary }: Card
                   <span key={`${r.kind}-${r.distanceKm}`}>
                     {r.kind === 'longest' ? (
                       <>
-                        המרחק הארוך ביותר שלך:{' '}
+                        המרחק הארוך ביותר שלכם:{' '}
                         <span className="kinetic-number">{longest?.value}</span>{' '}
                         {longest?.unit ?? UNIT_KM}
                       </>

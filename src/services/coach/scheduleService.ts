@@ -10,6 +10,7 @@
 import { logger } from '../../utils/logger';
 import { getCurrentUser } from '../supabaseAuth';
 import { writeAudit } from './auditService';
+import type { ScheduleEntry } from './coachAnalytics';
 import { requireClient } from './mappers';
 
 const TABLE = 'workout_schedule';
@@ -307,104 +308,73 @@ export interface TodayScheduleCount {
   done: number;
 }
 
-/**
- * Coach read: today's scheduled workouts for many clients in ONE query
- * (workout_schedule where user_id IN clientIds and scheduled_date = today),
- * reduced to a per-client {planned, done} split — no N+1. `planned` counts rows
- * still due (status 'planned'); `done` counts completed rows. Empty input
- * short-circuits. RLS limits rows to the coach's active clients.
- */
-export const getScheduledTodayByClient = async (
-  clientIds: string[],
-  now: Date = new Date()
-): Promise<Record<string, TodayScheduleCount>> => {
-  const result: Record<string, TodayScheduleCount> = {};
-  if (clientIds.length === 0) return result;
-
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch {
-    return result;
-  }
-
-  const today = todayLocal(now);
-  const { data, error } = await db
-    .from(TABLE)
-    .select('user_id, status')
-    .in('user_id', clientIds)
-    .eq('scheduled_date', today);
-
-  if (error) {
-    logger.db.error('getScheduledTodayByClient failed', error);
-    return result;
-  }
-
-  for (const r of data ?? []) {
-    const row = r as { user_id: string; status: ScheduleStatus };
-    const bucket = result[row.user_id] ?? { planned: 0, done: 0 };
-    if (row.status === 'done') bucket.done += 1;
-    else if (row.status === 'planned') bucket.planned += 1;
-    result[row.user_id] = bucket;
-  }
-  return result;
-};
-
 /** Per-client planned workouts of the trailing week that were not done. */
 export interface WeekScheduleCount {
   /** Workouts the coach planned for the last 7 days, today excluded. */
   planned: number;
-  /** Of those, how many are marked done. */
+  /** Of those, how many are done (the roster's matching rule). */
   done: number;
-  /** planned − done: still 'planned' or 'skipped' after their day passed. */
+  /** planned − done: their day passed and no session fulfilled them. */
   missed: number;
 }
 
+// getScheduledTodayByClient / getWeekScheduleByClient live in coachAnalytics:
+// "done" needs the trainee's sessions and the roster's matching rule
+// (matchScheduledWorkouts), and importing that here would close an import
+// cycle (coachAnalytics already imports this module).
+
+/** Rows per schedule page — Supabase's default PostgREST `max_rows`. */
+const SCHEDULE_PAGE = 1000;
+/** Hard stop for the page loop (20k rows). */
+const SCHEDULE_MAX_PAGES = 20;
+
 /**
- * Coach read: how each client did against the plan over the last 7 days, in
- * ONE query (workout_schedule where user_id IN clientIds and scheduled_date in
- * [today − 7, yesterday]). Today is left out on purpose: a workout planned for
- * today is not missed yet (today's plan has its own chip). Same trailing
- * window as `sessionsLast7`, so "השבוע" means the same thing on every chip.
- * Best-effort like the other roster signals: a failure reads as no data.
+ * Coach read: every schedule row of the given clients from `fromDate` on
+ * (future included — the program end needs it), grouped by client. Paged so a
+ * big roster is never cut at the server's row cap. RLS limits rows to the
+ * coach's active clients. THROWS on a db error: a failed read must not render
+ * the roster as all calm.
  */
-export const getWeekScheduleByClient = async (
-  clientIds: string[],
-  now: Date = new Date()
-): Promise<Record<string, WeekScheduleCount>> => {
-  const result: Record<string, WeekScheduleCount> = {};
-  if (clientIds.length === 0) return result;
-
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch {
-    return result;
+export async function getClientsScheduleSince(
+  clientIds: readonly string[],
+  fromDate: string
+): Promise<Record<string, ScheduleEntry[]>> {
+  const grouped: Record<string, ScheduleEntry[]> = {};
+  if (clientIds.length === 0) return grouped;
+  const db = requireClient();
+  for (let page = 0; page < SCHEDULE_MAX_PAGES; page++) {
+    const start = page * SCHEDULE_PAGE;
+    const { data, error } = await db
+      .from(TABLE)
+      .select('id, user_id, scheduled_date, status, assignment_id')
+      .in('user_id', [...clientIds])
+      .gte('scheduled_date', fromDate)
+      .order('scheduled_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, start + SCHEDULE_PAGE - 1);
+    if (error) {
+      logger.db.error('getClientsScheduleSince failed', error);
+      throw new Error(error.message);
+    }
+    const rows = (data ?? []) as Array<{
+      user_id: string;
+      scheduled_date: string;
+      status: string;
+      assignment_id: string | null;
+    }>;
+    for (const r of rows) {
+      const list = grouped[r.user_id] ?? [];
+      list.push({
+        scheduledDate: r.scheduled_date,
+        status: r.status,
+        assignmentId: r.assignment_id ?? null,
+      });
+      grouped[r.user_id] = list;
+    }
+    if (rows.length < SCHEDULE_PAGE) break;
   }
-
-  const today = todayLocal(now);
-  const { data, error } = await db
-    .from(TABLE)
-    .select('user_id, status')
-    .in('user_id', clientIds)
-    .gte('scheduled_date', addDays(today, -7))
-    .lte('scheduled_date', addDays(today, -1));
-
-  if (error) {
-    logger.db.error('getWeekScheduleByClient failed', error);
-    return result;
-  }
-
-  for (const r of data ?? []) {
-    const row = r as { user_id: string; status: ScheduleStatus };
-    const bucket = result[row.user_id] ?? { planned: 0, done: 0, missed: 0 };
-    bucket.planned += 1;
-    if (row.status === 'done') bucket.done += 1;
-    else bucket.missed += 1;
-    result[row.user_id] = bucket;
-  }
-  return result;
-};
+  return grouped;
+}
 
 // ============================================================================
 // TRAINEE FUNCTIONS (RLS scopes user_id to self)

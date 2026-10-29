@@ -2,14 +2,21 @@
 // Supabase Edge Function: coach-push-send
 // ----------------------------------------------------------------------------
 // Sends a Web Push notification to a target user's registered devices so a
-// coach reminder/message reaches them when the app is CLOSED. Authorization:
-// the caller must be an ACTIVE coach of the target (verified server-side), or
-// the caller may push to themselves.
+// coach reminder/message reaches them when the app is CLOSED, and (batch 49)
+// the same notice to the target's iPhones through Apple's APNs directly
+// (./apns.ts, no Firebase). Authorization (./policy.ts): the caller is an
+// ACTIVE coach of the target, an ACTIVE client of the target (a trainee
+// replying to their coach), or the target themselves.
 //
 // Body: { targetUserId: string, title: string, body?: string, url?: string }
+// Web Push carries title/body (encrypted end to end, RFC 8291). The iPhone
+// notice NEVER carries them: APNs payloads are readable by Apple, so it gets a
+// fixed content-free text chosen here ("הודעה חדשה מהמאמן").
 //
 // Secrets (set once):
 //   supabase secrets set VAPID_PUBLIC_KEY=...  VAPID_PRIVATE_KEY=...  VAPID_SUBJECT=mailto:you@app
+//   supabase secrets set APNS_KEY_P8=... APNS_KEY_ID=... APNS_TEAM_ID=... APNS_ENV=sandbox|production
+//   (any APNs secret missing -> iPhones are skipped quietly; Web Push unchanged)
 // Deploy:  supabase functions deploy coach-push-send
 // ============================================================================
 
@@ -20,6 +27,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { consumeRateLimits } from '../_shared/rateLimit.ts';
 // @ts-expect-error remote ESM import (Deno)
 import webpush from 'https://esm.sh/web-push@3.6.7';
+import { buildApnsPayload, readApnsConfig, sendApnsToDevices } from './apns.ts';
+import { authorizePush } from './policy.ts';
 
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
@@ -59,7 +68,9 @@ Deno.serve(async (req: Request) => {
   const VAPID_PUBLIC = env('VAPID_PUBLIC_KEY');
   const VAPID_PRIVATE = env('VAPID_PRIVATE_KEY');
   const VAPID_SUBJECT = env('VAPID_SUBJECT') || 'mailto:admin@sparkos.app';
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return json({ ok: false, error: 'no_vapid' }, 500, req);
+  const hasVapid = Boolean(VAPID_PUBLIC && VAPID_PRIVATE);
+  const apns = readApnsConfig(env);
+  if (!hasVapid && !apns) return json({ ok: false, error: 'no_vapid' }, 500, req);
 
   const userClient = createClient(SUPABASE_URL, ANON_KEY, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
@@ -125,46 +136,85 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Authorize: self-push, or an ACTIVE coach->client link.
-  if (targetUserId !== caller.id) {
-    const { count, error: linkError } = await admin
+  // Authorize: self-push, or an ACTIVE coach<->client link in either direction.
+  const auth = await authorizePush(caller.id, targetUserId, async (coachId, clientId) => {
+    const { count, error } = await admin
       .from('coach_clients')
       .select('id', { count: 'exact', head: true })
-      .eq('coach_id', caller.id)
-      .eq('client_id', targetUserId)
+      .eq('coach_id', coachId)
+      .eq('client_id', clientId)
       .eq('status', 'active');
-    // A failed lookup must not read as "no link" OR as permission: fail closed.
-    if (linkError) {
-      console.error('[coach-push-send] coach link check failed:', linkError.message);
-      return json({ ok: false, error: 'unavailable' }, 503, req);
-    }
-    if (!count) return json({ ok: false, error: 'forbidden' }, 403, req);
+    return { active: Boolean(count), error: error ? String(error.message) : null };
+  });
+  // A failed lookup must not read as "no link" OR as permission: fail closed.
+  if (!auth.ok && auth.error === 'unavailable') {
+    console.error('[coach-push-send] coach link check failed:', auth.detail);
+    return json({ ok: false, error: 'unavailable' }, 503, req);
   }
-
-  const { data: subs } = await admin
-    .from('push_subscriptions')
-    .select('*')
-    .eq('user_id', targetUserId);
-  if (!subs || subs.length === 0) return json({ ok: true, sent: 0 }, 200, req);
-
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
-  const body = JSON.stringify({ title, body: bodyText, url });
+  if (!auth.ok) return json({ ok: false, error: 'forbidden' }, 403, req);
 
   let sent = 0;
-  await Promise.all(
-    subs.map(async (s: { endpoint: string; keys: Record<string, string>; id: string }) => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body);
-        sent++;
-      } catch (err) {
-        // 404/410 => subscription gone; clean it up.
-        const status = (err as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
-          await admin.from('push_subscriptions').delete().eq('id', s.id);
-        }
-      }
-    })
-  );
 
-  return json({ ok: true, sent }, 200, req);
+  if (hasVapid) {
+    const { data: subs } = await admin
+      .from('push_subscriptions')
+      .select('*')
+      .eq('user_id', targetUserId);
+
+    if (subs && subs.length > 0) {
+      webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
+      const body = JSON.stringify({ title, body: bodyText, url });
+
+      await Promise.all(
+        subs.map(async (s: { endpoint: string; keys: Record<string, string>; id: string }) => {
+          try {
+            await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body);
+            sent++;
+          } catch (err) {
+            // 404/410 => subscription gone; clean it up.
+            const status = (err as { statusCode?: number }).statusCode;
+            if (status === 404 || status === 410) {
+              await admin.from('push_subscriptions').delete().eq('id', s.id);
+            }
+          }
+        })
+      );
+    }
+  }
+
+  // iPhones: APNs directly. Content-free payload built from the DIRECTION only;
+  // the caller's title/body never reach Apple.
+  let ios = 0;
+  if (apns) {
+    const { data: devices, error: devicesError } = await admin
+      .from('push_devices')
+      .select('id, token')
+      .eq('user_id', targetUserId)
+      .eq('platform', 'ios');
+    if (devicesError) {
+      console.error('[coach-push-send] push_devices read failed:', devicesError.message);
+    } else if (devices && devices.length > 0) {
+      const outcome = await sendApnsToDevices(
+        devices,
+        buildApnsPayload(auth.direction, url),
+        apns,
+        {
+          fetch,
+          nowSeconds: () => Math.floor(Date.now() / 1000),
+          removeDevice: async (id) => {
+            await admin.from('push_devices').delete().eq('id', id);
+          },
+        }
+      );
+      ios = outcome.sent;
+      if (outcome.failed > 0) {
+        console.error(
+          `[coach-push-send] APNs: ${outcome.failed} failed, ${outcome.removedIds.length} removed:`,
+          outcome.reasons.join(', ')
+        );
+      }
+    }
+  }
+
+  return json({ ok: true, sent: sent + ios, ios }, 200, req);
 });

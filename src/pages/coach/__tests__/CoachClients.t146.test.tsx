@@ -138,8 +138,10 @@ describe('CoachClients', () => {
     renderPage();
 
     // T-152: the count now lives on the row's reason line, not in a chip.
+    // The line comes from the roster standing; the separate week query that fed
+    // the old chip is no longer sent (no screen showed it).
     expect(await screen.findByText(/אימונים מתוכננים לא בוצעו/)).toBeInTheDocument();
-    expect(getWeekScheduleByClient).toHaveBeenCalledWith(['dana', 'yossi']);
+    expect(getWeekScheduleByClient).not.toHaveBeenCalled();
   });
 
   it('sorts "פעילות אחרונה" by the last workout', async () => {
@@ -148,10 +150,10 @@ describe('CoachClients', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'פעילות אחרונה' }));
 
-    const profileButtons = screen.getAllByRole('button', { name: /^פתח פרופיל של/ });
+    const profileButtons = screen.getAllByRole('button', { name: /^פתיחת הפרופיל של/ });
     expect(profileButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'פתח פרופיל של יוסי',
-      'פתח פרופיל של דנה',
+      'פתיחת הפרופיל של יוסי',
+      'פתיחת הפרופיל של דנה',
     ]);
   });
 });

@@ -250,17 +250,17 @@ describe('exercise library sorting', () => {
     renderLibrary();
     await screen.findByText('סקוואט');
 
-    expect(screen.queryByRole('button', { name: /נקה סינון/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ניקוי סינון/ })).not.toBeInTheDocument();
 
     // Sorting is a view preference. Offering "clear filters" after merely
     // reordering told the user something was filtered when nothing was.
     await user.click(screen.getByRole('button', { name: 'סינון' }));
     await user.selectOptions(await screen.findByRole('combobox', { name: 'מיון' }), 'name');
-    expect(screen.queryByRole('button', { name: /נקה סינון/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ניקוי סינון/ })).not.toBeInTheDocument();
 
     // A real filter still surfaces the reset.
     await user.click(screen.getByRole('button', { name: 'ידיים' }));
-    expect(screen.getByRole('button', { name: /נקה סינון/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ניקוי סינון/ })).toBeInTheDocument();
   });
 
   it('orders alphabetically when sorting by name', async () => {

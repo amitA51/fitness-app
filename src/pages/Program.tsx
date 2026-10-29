@@ -367,15 +367,15 @@ export default function Program() {
             cursor: 'pointer',
           }}
         >
-          <RotateCcw size={14} aria-hidden /> אפס את ההתקדמות בתוכנית
+          <RotateCcw size={14} aria-hidden /> איפוס ההתקדמות בתוכנית
         </button>
       </div>
 
       <ConfirmDialog
         isOpen={showReset}
         title="לאפס את התוכנית?"
-        description="כל ההתקדמות בתוכנית (אילו אימונים סומנו כהושלמו) תימחק. האימונים השמורים שלך לא יושפעו."
-        confirmLabel="אפס"
+        description="כל ההתקדמות בתוכנית (אילו אימונים סומנו כהושלמו) תימחק. האימונים השמורים שלכם לא יושפעו."
+        confirmLabel="איפוס"
         variant="warning"
         cancelLabel="ביטול"
         onConfirm={handleReset}
@@ -424,7 +424,7 @@ function ContinueCard({
             marginBottom: 4,
           }}
         >
-          האימון הבא שלך
+          האימון הבא שלכם
         </div>
         <div style={{ fontSize: 18, fontWeight: 800 }}>
           שבוע {week} · {day.dayHe}
@@ -448,7 +448,7 @@ function ContinueCard({
         }}
       >
         <Play size={18} aria-hidden fill="currentColor" />
-        {starting ? 'מתחיל…' : 'התחל את האימון'}
+        {starting ? 'מתחיל…' : 'התחלת האימון'}
       </button>
     </div>
   );
@@ -692,7 +692,7 @@ function DayCard({
             }}
           >
             <Play size={16} aria-hidden fill="currentColor" />
-            התחל אימון זה
+            התחלת אימון זה
           </button>
         </div>
       )}

@@ -101,7 +101,7 @@ async function measureChrome(page: import('@playwright/test').Page) {
     // Visible band for rows: below the sticky toolbar, above whatever bottom
     // chrome the sheet pins (the action bar).
     const confirm = document.querySelector<HTMLElement>('[aria-label^="הוסיפו לאימון"]');
-    const cancel = document.querySelector<HTMLElement>('[aria-label="סגור"]');
+    const cancel = document.querySelector<HTMLElement>('[aria-label="סגירה"]');
     const actionBar = confirm?.parentElement ?? null;
     const actionBox = box(actionBar);
     const bandTop = toolbarBox ? toolbarBox.bottom : (libraryBox?.top ?? 0);

@@ -53,7 +53,7 @@ const renderEditor = () => {
 };
 
 const tapAutoCalc = async () => {
-  await userEvent.click(screen.getByRole('button', { name: /חשב מהפרופיל/ }));
+  await userEvent.click(screen.getByRole('button', { name: /חישוב מהפרופיל/ }));
 };
 
 const calories = () => screen.getByLabelText('קלוריות יומיות') as HTMLInputElement;

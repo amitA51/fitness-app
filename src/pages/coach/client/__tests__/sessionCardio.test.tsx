@@ -123,7 +123,9 @@ describe('TimelineBox', () => {
       <TimelineBox sessions={[gymWithTreadmill()]} checkIns={[]} assignments={[]} />
     );
     const text = container.textContent ?? '';
-    expect(screen.getByText('אימון הושלם')).toBeInTheDocument();
+    // Titled by what was trained (sessionRowTitle), as on the training tab.
+    expect(text).toMatch(/ועוד 1/);
+    expect(text).not.toContain('אימון הושלם');
     expect(text).toContain('4000 ק״ג נפח · 2 תרגילים · הליכון 10:00 · 1.5 ק״מ');
   });
 

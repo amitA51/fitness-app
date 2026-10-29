@@ -181,7 +181,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
             <button
               type="button"
               onClick={handleClose}
-              aria-label="סגור"
+              aria-label="סגירה"
               style={{
                 width: 40,
                 height: 40,
@@ -240,7 +240,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                     onChange={(v) => onUpdateSetting('hapticsEnabled', v)}
                   />
                   <Toggle
-                    label="שמור מסך דלוק"
+                    label="השארת מסך דלוק"
                     description="מניעת כיבוי מסך באמצע אימון"
                     value={get('keepAwake') ?? true}
                     onChange={(v) => onUpdateSetting('keepAwake', v)}
@@ -277,13 +277,13 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                   />
                   <Toggle
                     label="טיימר אוטומטי"
-                    description="התחל מנוחה אוטומטית אחרי סט"
+                    description="התחלת מנוחה אוטומטית אחרי סט"
                     value={get('autoStartRest') ?? true}
                     onChange={(v) => onUpdateSetting('autoStartRest', v)}
                   />
                   <Toggle
                     label="הוספת סטים אוטומטית"
-                    description="הוסף סט חדש אוטומטית בסיום הסט האחרון. כבוי = מספר הסטים קבוע ומוסיפים ידנית"
+                    description="הוספת סט חדש אוטומטית בסיום הסט האחרון. כבוי = מספר הסטים קבוע ומוסיפים ידנית"
                     value={get('autoAddSets') ?? false}
                     onChange={(v) => onUpdateSetting('autoAddSets', v)}
                   />
@@ -325,7 +325,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                 >
                   <SectionHeader title="חימום וצינון" />
                   <ChipSelector
-                    label="הצג הנחיות חימום"
+                    label="הצגת הנחיות חימום"
                     options={[
                       { value: 'always', label: 'תמיד' },
                       { value: 'ask', label: 'שאל' },
@@ -335,7 +335,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                     onChange={(v) => onUpdateSetting('warmupPreference', v)}
                   />
                   <ChipSelector
-                    label="הצג הנחיות צינון"
+                    label="הצגת הנחיות צינון"
                     options={[
                       { value: 'always', label: 'תמיד' },
                       { value: 'ask', label: 'שאל' },
@@ -400,25 +400,25 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                   <SectionHeader title="תצוגת נתונים" />
                   <Toggle
                     label="ערכים מאימון קודם"
-                    description="הצג משקל וחזרות מהאימון האחרון כרמז"
+                    description="הצגת משקל וחזרות מהאימון האחרון כרמז"
                     value={get('showGhostValues') ?? true}
                     onChange={(v) => onUpdateSetting('showGhostValues', v)}
                   />
                   <Toggle
                     label="תצוגה מקדימה של נפח"
-                    description="הצג נפח צפוי בכל סט"
+                    description="הצגת נפח צפוי בכל סט"
                     value={get('showVolumePreview') ?? true}
                     onChange={(v) => onUpdateSetting('showVolumePreview', v)}
                   />
                   <Toggle
                     label="כפתורי משקל מהירים"
-                    description="הצג +/- לשינוי משקל מהיר"
+                    description="הצגת +/- לשינוי משקל מהיר"
                     value={get('enableQuickWeightButtons') ?? true}
                     onChange={(v) => onUpdateSetting('enableQuickWeightButtons', v)}
                   />
                   <Toggle
                     label="כפתורי חזרות מהירים"
-                    description="הצג +/- לשינוי חזרות מהיר"
+                    description="הצגת +/- לשינוי חזרות מהיר"
                     value={get('enableQuickRepsButtons') ?? true}
                     onChange={(v) => onUpdateSetting('enableQuickRepsButtons', v)}
                   />

@@ -404,7 +404,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
               }
             }}
             rows={1}
-            placeholder="הקלד הודעה…"
+            placeholder="הקלידו הודעה…"
             aria-label="כתיבת הודעה"
             className="flex-1 px-3 py-2"
             style={{
@@ -424,7 +424,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
           <Button
             variant="primary"
             size="icon"
-            aria-label="שלח"
+            aria-label="שליחה"
             onClick={handleSend}
             disabled={!body.trim() || sending}
             className="shrink-0 motion-safe:active:scale-[0.98]"

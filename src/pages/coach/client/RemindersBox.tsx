@@ -275,7 +275,7 @@ export function RemindersBox({ clientId }: { clientId: string }) {
         )}
 
         <Button type="submit" variant="secondary" fullWidth isLoading={busy}>
-          הוסף תזכורת
+          הוסיפו תזכורת
         </Button>
       </form>
 
@@ -284,7 +284,7 @@ export function RemindersBox({ clientId }: { clientId: string }) {
         variant="warning"
         title="מחיקת תזכורת"
         description="התזכורת תוסר מהמתאמן."
-        confirmLabel="מחק"
+        confirmLabel="מחיקה"
         cancelLabel="חזרה"
         onConfirm={handleDelete}
         onCancel={() => setDeleteConfirm({ open: false, id: '' })}

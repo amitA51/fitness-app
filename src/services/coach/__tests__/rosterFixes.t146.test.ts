@@ -47,7 +47,6 @@ vi.mock('../../../utils/platform', () => ({
 import { PUBLIC_SITE_ORIGIN } from '../../../utils/publicSite';
 import { INACTIVE_AFTER_DAYS, clientStatusMeta, computeClientAnalytics } from '../coachAnalytics';
 import { acceptErrorFromStatus, httpStatusOf, inviteLink } from '../inviteService';
-import { getWeekScheduleByClient } from '../scheduleService';
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 9, 28, 12, 0, 0).getTime();
@@ -80,38 +79,9 @@ describe('client status tiers with the default threshold', () => {
   });
 });
 
-describe('getWeekScheduleByClient', () => {
-  it('counts planned workouts of the last 7 days, today excluded, per client', async () => {
-    mocks.setResult({
-      data: [
-        { user_id: 'a', status: 'done' },
-        { user_id: 'a', status: 'planned' },
-        { user_id: 'a', status: 'skipped' },
-        { user_id: 'b', status: 'done' },
-      ],
-      error: null,
-    });
-
-    const result = await getWeekScheduleByClient(['a', 'b'], new Date(2026, 9, 28, 9, 0, 0));
-
-    expect(result).toEqual({
-      a: { planned: 3, done: 1, missed: 2 },
-      b: { planned: 1, done: 1, missed: 0 },
-    });
-    expect(mocks.mockFrom).toHaveBeenCalledWith('workout_schedule');
-    expect(mocks.calls).toContainEqual({ method: 'in', args: ['user_id', ['a', 'b']] });
-    expect(mocks.calls).toContainEqual({ method: 'gte', args: ['scheduled_date', '2026-10-21'] });
-    expect(mocks.calls).toContainEqual({ method: 'lte', args: ['scheduled_date', '2026-10-27'] });
-  });
-
-  it('skips the query for an empty roster and reads a failure as no data', async () => {
-    expect(await getWeekScheduleByClient([])).toEqual({});
-    expect(mocks.mockFrom).not.toHaveBeenCalled();
-
-    mocks.setResult({ data: null, error: { message: 'boom' } });
-    expect(await getWeekScheduleByClient(['a'])).toEqual({});
-  });
-});
+// getWeekScheduleByClient moved to coachAnalytics (T-159): "done" now follows
+// the roster's matching rule, not `status` alone. Its tests:
+// coachDataReliability.t159.test.ts.
 
 describe('inviteLink', () => {
   it('uses the page origin on the web', () => {

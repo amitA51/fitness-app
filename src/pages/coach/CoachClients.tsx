@@ -35,7 +35,12 @@ import {
   formatDate,
   useAsyncData,
 } from './_shared';
-import { RosterBucketChips, RosterRow, useRosterSignals } from './rosterPrimitives';
+import {
+  RosterBucketChips,
+  RosterPercentCaption,
+  RosterRow,
+  useRosterSignals,
+} from './rosterPrimitives';
 
 type SortMode = 'attention' | 'name' | 'activity';
 
@@ -320,7 +325,7 @@ export default function CoachClients() {
               תואמים
             </span>
             <Button variant="ghost" size="sm" onClick={clearFilter}>
-              נקה סינון
+              ניקוי הסינון
             </Button>
           </div>
         )}
@@ -340,32 +345,35 @@ export default function CoachClients() {
             illustration="search"
             size="small"
             title="אין מתאמנים תואמים"
-            action={{ label: 'נקה סינון', onClick: clearFilter }}
+            action={{ label: 'ניקוי הסינון', onClick: clearFilter }}
           />
         ) : (
-          filtered.map((row) =>
-            selectMode ? (
-              <Checkbox
-                key={row.client.id}
-                checked={selected.has(row.client.clientId)}
-                onChange={() => toggleSelected(row.client.clientId)}
-                label={row.client.clientProfile?.displayName ?? 'מתאמן'}
-              />
-            ) : (
-              <RosterRow
-                key={row.client.id}
-                row={row}
-                onOpen={() => navigate(`/coach/clients/${row.client.clientId}`)}
-                onMessage={() => navigate(`/coach/messages/${row.client.clientId}`)}
-                unread={signalsLoading ? 0 : (signals.unreadByClient[row.client.clientId] ?? 0)}
-                hasRecentCheckIn={
-                  !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
-                }
-                today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
-                standing={row.standing}
-              />
-            )
-          )
+          <>
+            {!selectMode && <RosterPercentCaption />}
+            {filtered.map((row) =>
+              selectMode ? (
+                <Checkbox
+                  key={row.client.id}
+                  checked={selected.has(row.client.clientId)}
+                  onChange={() => toggleSelected(row.client.clientId)}
+                  label={row.client.clientProfile?.displayName ?? 'מתאמן'}
+                />
+              ) : (
+                <RosterRow
+                  key={row.client.id}
+                  row={row}
+                  onOpen={() => navigate(`/coach/clients/${row.client.clientId}`)}
+                  onMessage={() => navigate(`/coach/messages/${row.client.clientId}`)}
+                  unread={signalsLoading ? 0 : (signals.unreadByClient[row.client.clientId] ?? 0)}
+                  hasRecentCheckIn={
+                    !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
+                  }
+                  today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
+                  standing={row.standing}
+                />
+              )
+            )}
+          </>
         )}
       </Section>
       {!selectMode && paused.length > 0 && (

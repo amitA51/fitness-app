@@ -190,32 +190,32 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
   const exerciseTips: Record<string, TutorialStep[]> = useMemo(
     () => ({
       'Bench Press': [
-        { title: 'מצב התחלתי', description: 'שכב על הספסל כשהעיניים מתחת למוט' },
-        { title: 'אחיזה', description: 'אחז ברוחב כתפיים וחצי, פרקי ידיים ישרים' },
-        { title: 'תנועה', description: 'הורד את המוט לאמצע החזה בשליטה' },
-        { title: 'לחץ', description: 'דחף למעלה בקו ישר לכיוון הפנים' },
+        { title: 'מצב התחלתי', description: 'שכבו על הספסל כשהעיניים מתחת למוט' },
+        { title: 'אחיזה', description: 'אחזו ברוחב כתפיים וחצי, פרקי ידיים ישרים' },
+        { title: 'תנועה', description: 'הורידו את המוט לאמצע החזה בשליטה' },
+        { title: 'לחץ', description: 'דחפו למעלה בקו ישר לכיוון הפנים' },
         {
           title: 'טיפ חשוב',
-          description: 'שמור על הגב צמוד לספסל',
-          tip: 'אל תנעל את המרפקים לחלוטין',
+          description: 'שמרו על הגב צמוד לספסל',
+          tip: 'אל תנעלו את המרפקים לחלוטין',
         },
       ],
       Squat: [
-        { title: 'מצב התחלתי', description: 'עמוד ברוחב כתפיים, מוט על הגב העליון' },
+        { title: 'מצב התחלתי', description: 'עמדו ברוחב כתפיים, מוט על הגב העליון' },
         { title: 'עמדה', description: 'הברכיים בכיוון האצבעות, עקבים ברצפה' },
-        { title: 'תנועה', description: 'רד עד שהירכיים מקבילות לרצפה' },
-        { title: 'טכניקה', description: 'שמור על הגב ישר, משקל על העקבים' },
-        { title: 'עלייה', description: 'דחף דרך העקבים, אל תנעל את הברכיים' },
+        { title: 'תנועה', description: 'רדו עד שהירכיים מקבילות לרצפה' },
+        { title: 'טכניקה', description: 'שמרו על הגב ישר, משקל על העקבים' },
+        { title: 'עלייה', description: 'דחפו דרך העקבים, אל תנעלו את הברכיים' },
       ],
       Deadlift: [
-        { title: 'מצב התחלתי', description: 'עמוד קרוב למוט, רגליים ברוחב ירכיים' },
-        { title: 'אחיזה', description: 'אחז ברוחב כתפיים, שמור על זווית ישרה בגב' },
-        { title: 'תנועה', description: 'הרם עם הרגליים, שמור על הגב ישר' },
-        { title: 'סיום', description: 'נעל את הירכיים, כתפיים לאחור' },
+        { title: 'מצב התחלתי', description: 'עמדו קרוב למוט, רגליים ברוחב ירכיים' },
+        { title: 'אחיזה', description: 'אחזו ברוחב כתפיים, שמרו על זווית ישרה בגב' },
+        { title: 'תנועה', description: 'הרימו עם הרגליים, שמרו על הגב ישר' },
+        { title: 'סיום', description: 'נעלו את הירכיים, כתפיים לאחור' },
         {
           title: 'טיפ',
-          description: 'אל תעגל את הגב - זו הטעות הנפוצה ביותר',
-          tip: 'השתמש בחגורת אימון למשקולות כבדות',
+          description: 'אל תעגלו את הגב - זו הטעות הנפוצה ביותר',
+          tip: 'השתמשו בחגורת אימון למשקולות כבדות',
         },
       ],
     }),
@@ -328,7 +328,7 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
     }
     setAsking(true);
     setQaError(null);
-    let humanize: (e: unknown) => string = () => 'לא הצלחתי לענות כרגע. נסה שוב.';
+    let humanize: (e: unknown) => string = () => 'לא הצלחתי לענות כרגע. נסו שוב.';
     try {
       const ai = await import('../../services/ai');
       const { getWorkoutSessions } = await import('../../services/dataService');
@@ -458,7 +458,7 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
             cursor: 'pointer',
             flexShrink: 0,
           }}
-          aria-label="סגור את המאמן"
+          aria-label="סגירת המאמן"
         >
           <CloseIcon size={18} strokeWidth={2.25} />
         </button>

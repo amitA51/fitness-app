@@ -334,7 +334,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                 color: 'var(--fs-heading)',
               }}
             >
-              שמור
+              שמירה
             </button>
           </div>
         </div>
@@ -439,7 +439,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
             <button
               type="button"
               onClick={handleDelete}
-              aria-label={deleteConfirm ? 'אישור מחיקת סט' : 'מחק סט'}
+              aria-label={deleteConfirm ? 'אישור מחיקת סט' : 'מחיקת סט'}
               style={{
                 width: 28,
                 height: 28,

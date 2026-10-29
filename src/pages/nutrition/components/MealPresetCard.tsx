@@ -111,7 +111,7 @@ export const MealPresetCard = memo(function MealPresetCard({
           }}
         >
           <Sparkles size={13} />
-          הוסף מהיר
+          הוספה מהירה
         </button>
       )}
     </Card>

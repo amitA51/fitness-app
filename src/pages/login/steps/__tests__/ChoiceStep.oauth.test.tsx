@@ -52,23 +52,23 @@ describe('ChoiceStep sign-in providers', () => {
 
   it('offers Google on the web and Android, without Apple until it is set up', () => {
     renderChoice();
-    expect(screen.getByRole('button', { name: 'המשך עם Google' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'המשך עם Apple' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'המשיכו עם Google' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'המשיכו עם Apple' })).not.toBeInTheDocument();
   });
 
   it('hides Google in the iOS app while Sign in with Apple is not available', () => {
     platform = 'ios';
     renderChoice();
-    expect(screen.queryByRole('button', { name: 'המשך עם Google' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'המשיכו עם Google' })).not.toBeInTheDocument();
   });
 
   it('offers both in the iOS app once Apple is set up, and starts the chosen one', () => {
     vi.stubEnv('VITE_APPLE_SIGN_IN', 'true');
     platform = 'ios';
     renderChoice();
-    expect(screen.getByRole('button', { name: 'המשך עם Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'המשיכו עם Google' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'המשך עם Apple' }));
+    fireEvent.click(screen.getByRole('button', { name: 'המשיכו עם Apple' }));
     expect(signInWithApple).toHaveBeenCalledTimes(1);
     expect(signInWithGoogle).not.toHaveBeenCalled();
   });

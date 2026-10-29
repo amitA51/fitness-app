@@ -164,7 +164,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          aria-label="שלח פוסט"
+          aria-label="שליחת פוסט"
           className="active:scale-[0.98]"
           style={{
             display: 'inline-flex',
@@ -190,7 +190,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
           ) : (
             <>
               <Send size={15} aria-hidden="true" />
-              <span>שלח</span>
+              <span>שליחה</span>
             </>
           )}
         </button>

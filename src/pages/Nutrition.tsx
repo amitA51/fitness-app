@@ -137,7 +137,7 @@ export default function NutritionPage() {
         {/* First-visit hint at the top of the nutrition body */}
         <div>
           <CoachMark hintKey="hintNutrition">
-            לחצו &quot;הוסף ארוחה&quot; למטה — רשמו מה אכלתם. המים והקלוריות מתעדכנים מיד למעלה.
+            לחצו &quot;הוספת ארוחה&quot; למטה — רשמו מה אכלתם. המים והקלוריות מתעדכנים מיד למעלה.
           </CoachMark>
         </div>
 
@@ -325,7 +325,7 @@ export default function NutritionPage() {
           }}
           whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
           whileHover={shouldReduceMotion ? undefined : { scale: 1.06 }}
-          aria-label="הוסף ארוחה"
+          aria-label="הוספת ארוחה"
         >
           <Plus size={24} strokeWidth={2.5} />
         </m.button>

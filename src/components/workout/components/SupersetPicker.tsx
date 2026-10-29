@@ -147,7 +147,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                 background: 'color-mix(in srgb, var(--color-ink-on-dark) 14%, transparent)',
                 borderRadius: 12,
               }}
-              aria-label="סגור"
+              aria-label="סגירה"
             >
               <CloseIcon className="w-5 h-5" style={{ color: 'var(--color-ink-on-dark)' }} />
             </button>

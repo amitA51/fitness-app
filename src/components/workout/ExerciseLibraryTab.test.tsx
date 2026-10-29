@@ -57,7 +57,7 @@ describe('ExerciseLibraryTab', () => {
     expect(screen.getByText('חתירה בכבל')).toBeInTheDocument();
     expect(screen.queryByText('סקוואט')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'נקה את החיפוש' }));
+    await user.click(screen.getByRole('button', { name: 'ניקוי החיפוש' }));
     expect(screen.getByText('סקוואט')).toBeInTheDocument();
   });
 
@@ -70,7 +70,7 @@ describe('ExerciseLibraryTab', () => {
 
     expect(screen.getByText('סקוואט')).toBeInTheDocument();
     expect(screen.queryByText('חתירה בכבל')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'נקה סינון' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ניקוי סינון' })).toBeInTheDocument();
   });
 
   it('announces selection state and forwards the selected exercise', async () => {

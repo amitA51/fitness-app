@@ -127,7 +127,7 @@ const SetInputCard = memo<SetInputCardProps>(
         onPointerLeave={(e) => {
           (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
         }}
-        aria-label={`הפחת ${label}`}
+        aria-label={`הפחתת ${label}`}
       >
         −
       </button>
@@ -165,7 +165,7 @@ const SetInputCard = memo<SetInputCardProps>(
         onPointerLeave={(e) => {
           (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
         }}
-        aria-label={`הגדל ${label}`}
+        aria-label={`הגדלת ${label}`}
       >
         +
       </button>
@@ -208,7 +208,7 @@ const SetInputCard = memo<SetInputCardProps>(
         <button
           type="button"
           onClick={handleTap}
-          aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקש לעריכה`}
+          aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקישו לעריכה`}
           className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
           style={{
             display: 'flex',
@@ -294,7 +294,7 @@ const SetInputCard = memo<SetInputCardProps>(
           <button
             type="button"
             onClick={handleCommitGhost}
-            aria-label={`השתמש בערך הקודם ${ghostValue}`}
+            aria-label={`שימוש בערך הקודם ${ghostValue}`}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
             style={{
               display: 'inline-flex',

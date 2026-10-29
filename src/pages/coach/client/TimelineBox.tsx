@@ -12,6 +12,7 @@ import type { Assignment } from '../../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import { InlineEmpty, formatDate } from '../_shared';
 import { type CardioPiece, SessionCardioLine, sessionCardioView } from './sessionCardio';
+import { sessionRowTitle } from './tabs/TrainingTab';
 
 const MAX_ITEMS = 15;
 
@@ -72,7 +73,7 @@ function buildTimeline(
       kind: 'session',
       ts,
       id: s.id,
-      title: s.notes?.trim() || cardio.title || 'אימון הושלם',
+      title: sessionRowTitle(s, cardio.title),
       meta: parts.join(' · ') || (cardio.pieces.length > 0 ? '' : '—'),
       cardio: cardio.pieces,
       activity: cardio.activity,

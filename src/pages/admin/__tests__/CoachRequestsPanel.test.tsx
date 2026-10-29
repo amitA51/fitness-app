@@ -94,7 +94,7 @@ describe('CoachRequestsPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('טעינת הבקשות נכשלה');
 
     listCoachRequests.mockResolvedValue({ ok: true, data: [request] });
-    await userEvent.click(screen.getByRole('button', { name: 'נסה שוב' }));
+    await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
     expect(await screen.findByText('סטודיו דנה')).toBeInTheDocument();
   });
 });

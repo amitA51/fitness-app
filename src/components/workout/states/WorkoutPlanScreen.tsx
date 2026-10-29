@@ -258,7 +258,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
               className="mt-1"
               style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
             >
-              הוסף תרגיל כדי להתחיל לתכנן
+              הוסיפו תרגיל כדי להתחיל לתכנן
             </p>
           </div>
         ) : (
@@ -329,7 +329,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => removeExercise(exIdx)}
-                      aria-label={`הסר ${ex.name} מהתוכנית`}
+                      aria-label={`הסרת ${ex.name} מהתוכנית`}
                       className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
                       style={{ width: 32, height: 32, color: 'var(--fs-muted)' }}
                     >
@@ -400,7 +400,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                       }}
                     >
                       <PlusIcon style={{ width: 14, height: 14 }} />
-                      הוסף סט
+                      הוספת סט
                     </button>
 
                     {hasPrevious && (
@@ -453,7 +453,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
           }}
         >
           <PlusIcon style={{ width: 16, height: 16 }} />
-          הוסף תרגיל
+          הוספת תרגיל
         </button>
       </div>
 
@@ -474,10 +474,10 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
           onClick={handleStart}
           disabled={draft.length === 0}
           className="start-workout-btn focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
-          aria-label="התחל אימון לפי התוכנית"
+          aria-label="התחלת אימון לפי התוכנית"
         >
           <DumbbellIcon style={{ width: 20, height: 20 }} />
-          התחל אימון
+          התחלת אימון
         </button>
 
         <button
@@ -502,7 +502,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
               <ExerciseSelector
                 isOpen={true}
                 goal={goal}
-                confirmLabel="הוסף לתוכנית"
+                confirmLabel="הוספה לתוכנית"
                 onSelect={addToDraft}
                 onClose={() => setSelectorOpen(false)}
                 onCreateNew={() => {

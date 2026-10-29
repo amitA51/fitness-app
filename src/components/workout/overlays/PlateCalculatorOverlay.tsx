@@ -107,7 +107,7 @@ const PlateCalculatorOverlay = memo<PlateCalculatorOverlayProps>(
             <button
               type="button"
               onClick={onClose}
-              aria-label="סגור"
+              aria-label="סגירה"
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -337,7 +337,7 @@ const NumericStepper = memo<NumericStepperProps>(
     };
     return (
       <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr 40px', gap: 6 }}>
-        <button type="button" onClick={onDecrement} aria-label="הפחת" style={stepperBtn}>
+        <button type="button" onClick={onDecrement} aria-label="הפחתה" style={stepperBtn}>
           −
         </button>
         <div
@@ -385,7 +385,7 @@ const NumericStepper = memo<NumericStepperProps>(
         <button
           type="button"
           onClick={onIncrement}
-          aria-label="הגדל"
+          aria-label="הגדלה"
           style={{
             ...stepperBtn,
             background: 'var(--fs-accent)',

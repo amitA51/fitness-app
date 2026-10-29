@@ -202,7 +202,7 @@ export const GoalsEditor = memo(function GoalsEditor({
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="ערוך יעדים"
+      title="עריכת יעדים"
       ariaLabel="עריכת יעדי תזונה"
       footer={
         <button
@@ -222,7 +222,7 @@ export const GoalsEditor = memo(function GoalsEditor({
             cursor: 'pointer',
           }}
         >
-          שמור יעדים
+          שמירת יעדים
         </button>
       }
     >
@@ -271,7 +271,7 @@ export const GoalsEditor = memo(function GoalsEditor({
             }}
           >
             <Zap size={13} aria-hidden="true" />
-            חשב מהפרופיל (TDEE)
+            חישוב מהפרופיל (TDEE)
           </button>
         )}
 

@@ -319,7 +319,7 @@ export const WaterTracker = memo(function WaterTracker({
               type="button"
               onClick={handleRemove}
               disabled={totalMl <= 0}
-              aria-label="הסר כוס מים"
+              aria-label="הסרת כוס מים"
               className="icon-btn"
               style={{
                 width: 44,
@@ -338,7 +338,7 @@ export const WaterTracker = memo(function WaterTracker({
             <button
               type="button"
               onClick={handleAdd}
-              aria-label={`הוסף כוס (${glassMl} מ״ל)`}
+              aria-label={`הוספת כוס (${glassMl} מ״ל)`}
               className="icon-btn accent-glow"
               style={{
                 width: 44,
@@ -360,7 +360,7 @@ export const WaterTracker = memo(function WaterTracker({
                 key={amount}
                 type="button"
                 onClick={() => handleQuickAdd(amount)}
-                aria-label={`הוסף ${amount} מ״ל`}
+                aria-label={`הוספת ${amount} מ״ל`}
                 dir="ltr"
                 style={{
                   padding: '0 12px',

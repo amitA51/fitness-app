@@ -48,7 +48,7 @@ describe('JoinPage for a guest', () => {
   it('asks to sign up instead of trying (and failing) to accept', () => {
     renderAt('/join?code=ABCD2345');
 
-    expect(screen.getByText('הוזמנת להתחבר למאמן')).toBeInTheDocument();
+    expect(screen.getByText('הוזמנתם להתחבר למאמן')).toBeInTheDocument();
     expect(acceptInvite).not.toHaveBeenCalled();
     expect(rememberInviteContinuation).not.toHaveBeenCalled();
   });

@@ -18,7 +18,6 @@ import {
   getRecentCheckInFlags,
   getScheduledTodayByClient,
   getUnreadCountByClient,
-  getWeekScheduleByClient,
   rosterBucketMeta,
 } from '../../services/coach';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
@@ -33,15 +32,12 @@ export interface RosterSignals {
   unreadByClient: Record<string, number>;
   recentCheckIns: Set<string>;
   scheduledToday: Record<string, TodayScheduleCount>;
-  /** Planned workouts of the last 7 days (today excluded) not marked done. */
-  missedThisWeek: Record<string, number>;
 }
 
 const EMPTY_SIGNALS: RosterSignals = {
   unreadByClient: {},
   recentCheckIns: new Set(),
   scheduledToday: {},
-  missedThisWeek: {},
 };
 
 /**
@@ -73,20 +69,12 @@ export function useRosterSignals(clientIds: string[]): {
       getUnreadCountByClient(),
       getRecentCheckInFlags(ids),
       getScheduledTodayByClient(ids),
-      getWeekScheduleByClient(ids),
-    ]).then(([unreadRes, checkInRes, scheduleRes, weekRes]) => {
+    ]).then(([unreadRes, checkInRes, scheduleRes]) => {
       if (cancelled) return;
-      const missedThisWeek: Record<string, number> = {};
-      if (weekRes.status === 'fulfilled') {
-        for (const [id, week] of Object.entries(weekRes.value)) {
-          if (week.missed > 0) missedThisWeek[id] = week.missed;
-        }
-      }
       setSignals({
         unreadByClient: unreadRes.status === 'fulfilled' ? unreadRes.value : {},
         recentCheckIns: checkInRes.status === 'fulfilled' ? checkInRes.value : new Set(),
         scheduledToday: scheduleRes.status === 'fulfilled' ? scheduleRes.value : {},
-        missedThisWeek,
       });
       setSignalsLoading(false);
     });
@@ -290,8 +278,10 @@ export function QuickLink({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'var(--fs-primary)',
-              color: 'var(--fs-accent)',
+              // --btn-primary-*: --fs-primary stays near-black in dark mode, so
+              // the badge vanished on a dark tile (same fix as the inbox).
+              background: 'var(--btn-primary-bg)',
+              color: 'var(--btn-primary-text)',
               fontFamily: 'var(--font-mono)',
               fontSize: 9,
               fontWeight: 700,
@@ -323,15 +313,21 @@ export function QuickLink({
 
 export function AttentionRow({
   row,
+  standing,
   onOpenClient,
   onMessage,
-}: { row: ClientOverviewRow; onOpenClient: () => void; onMessage: () => void }) {
+}: {
+  row: ClientOverviewRow;
+  /** The roster's standing: when given, the row uses its group and reason line. */
+  standing?: RosterStanding;
+  onOpenClient: () => void;
+  onMessage: () => void;
+}) {
   const name = row.client.clientProfile?.displayName ?? 'מתאמן';
-  const { color, label: statusLabel, dot } = clientStatusMeta(row.analytics.level);
   const days = row.analytics.daysSinceActivity;
-  // Gender-neutral phrasing; number stays LTR inside RTL layout. Never
-  // "ללא אימון 1 ימים" for someone who trained yesterday.
-  const meta =
+  // Gender-neutral phrasing. Never "ללא אימון 1 ימים" for someone who trained
+  // yesterday.
+  const dayMeta =
     days !== null && days >= 3
       ? `ללא אימון ${days} ימים`
       : days === 2
@@ -341,6 +337,9 @@ export function AttentionRow({
           : row.analytics.sessionsLast7 === 0
             ? 'ללא אימון השבוע'
             : clientStatusMeta(row.analytics.level).label;
+  const bucket = standing ? rosterBucketMeta(standing.bucket) : null;
+  const { color, label: statusLabel, dot } = bucket ?? clientStatusMeta(row.analytics.level);
+  const meta = standing?.reason || dayMeta;
 
   return (
     <div
@@ -374,13 +373,13 @@ export function AttentionRow({
           {/* The severity tier is conveyed visually only by the aria-hidden dot
               color, so expose it to assistive tech as visually-hidden text. */}
           <span className="sr-only">{statusLabel}: </span>
-          <span dir="ltr">{meta}</span>
+          <span>{meta}</span>
         </div>
       </div>
       <RowIconBtn onClick={onMessage} label={`שליחת הודעה ל${name}`}>
         <MessageSquare size={18} aria-hidden="true" />
       </RowIconBtn>
-      <RowIconBtn onClick={onOpenClient} label={`פתח פרופיל של ${name}`} accent>
+      <RowIconBtn onClick={onOpenClient} label={`פתיחת הפרופיל של ${name}`} accent>
         <User size={18} aria-hidden="true" />
       </RowIconBtn>
     </div>
@@ -542,8 +541,8 @@ export function RowSignalChips({
             fontSize: 10,
             fontWeight: 700,
             letterSpacing: '-0.01em',
-            color: 'var(--fs-accent)',
-            background: 'var(--fs-primary)',
+            color: 'var(--btn-primary-text)',
+            background: 'var(--btn-primary-bg)',
             borderRadius: 999,
             padding: '2px 8px',
             lineHeight: 1.4,
@@ -634,7 +633,7 @@ export function RosterRow({
           <button
             type="button"
             onClick={onOpen}
-            aria-label={`פתח פרופיל של ${name}`}
+            aria-label={`פתיחת הפרופיל של ${name}`}
             className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{
               display: 'inline-flex',
@@ -686,6 +685,34 @@ export function RosterRow({
         missed={missed}
       />
       {listRow}
+    </div>
+  );
+}
+
+// ── Percent caption ───────────────────────────────────────────────────────────
+// ONE caption over the roster's percent column, so "80%" reads as "80% this
+// month" without a badge on every row. It sits over the open-profile button:
+// ListRow's 16px inline padding + the button's 4px, and the button's 64px
+// minimum width less that 4px. aria-hidden: each row's sr-only text already
+// says "…% מהאימונים בחודש".
+export function RosterPercentCaption() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{ display: 'flex', justifyContent: 'flex-end', paddingInlineEnd: 20, marginBottom: 4 }}
+    >
+      <span
+        style={{
+          minWidth: 56,
+          textAlign: 'start',
+          fontFamily: 'var(--font-mono)',
+          fontSize: 11,
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+        }}
+      >
+        בחודש
+      </span>
     </div>
   );
 }

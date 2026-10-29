@@ -219,7 +219,7 @@ describe('bottom sheets adopt the house drag-to-dismiss', () => {
     // handle. Without ModalOverlay's interactive-element guard, the pointer-down
     // would start a drag and Framer would eat the click.
     const layer = screen.getByRole('dialog').firstElementChild as HTMLElement;
-    const close = screen.getByRole('button', { name: 'סגור' });
+    const close = screen.getByRole('button', { name: 'סגירה' });
     const pointerId = ++nextPointerId;
 
     fireEvent.pointerDown(close, { clientX: 60, clientY: 200, pointerId, buttons: 1 });

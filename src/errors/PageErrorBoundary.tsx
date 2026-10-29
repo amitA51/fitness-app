@@ -83,7 +83,7 @@ export class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErr
             onClick={this.handleReload}
             className="btn-secondary px-4 py-2 text-[13px]"
           >
-            רענן דף
+            רענון הדף
           </button>
         </div>
       </div>

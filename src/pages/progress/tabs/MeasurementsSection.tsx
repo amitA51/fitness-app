@@ -129,7 +129,7 @@ export const MeasurementsSection = memo(function MeasurementsSection({
               עדיין לא תועדו מידות
             </p>
             <button type="button" onClick={onAdd} className="btn-primary" style={{ minHeight: 44 }}>
-              הוסף מידות ראשונות
+              הוספת מידות ראשונות
             </button>
           </div>
         )}
@@ -144,7 +144,7 @@ export const MeasurementsSection = memo(function MeasurementsSection({
           style={{ minHeight: 44 }}
         >
           <Plus size={16} aria-hidden="true" />
-          הוסף מדידה
+          הוספת מדידה
         </button>
       )}
     </div>

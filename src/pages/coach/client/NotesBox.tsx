@@ -51,7 +51,7 @@ export function NotesBox({ clientId }: { clientId: string }) {
         />
       </div>
       <Button variant="secondary" fullWidth isLoading={busy} disabled={!canAdd} onClick={add}>
-        הוסף הערה
+        הוסיפו הערה
       </Button>
       <div className="mt-2">
         {loading ? (

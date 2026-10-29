@@ -72,7 +72,7 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
           textAlign: 'center',
         }}
       >
-        הוזמנת להתחבר למאמן
+        הוזמנתם להתחבר למאמן
       </h1>
       <p
         style={{
@@ -149,7 +149,7 @@ function AuthenticatedJoinPage({ code }: { code: string }) {
         // Done even when a late answer lands after the user left this screen.
         clearInviteContinuation();
         trackFunnel('coach_invite_accepted');
-        showToast('מחובר למאמן', 'success');
+        showToast('התחברתם למאמן', 'success');
         // Only move the user if they are still here; never yank them elsewhere.
         if (mountedRef.current) navigate('/my-coach', { replace: true });
       } else if (mountedRef.current) {

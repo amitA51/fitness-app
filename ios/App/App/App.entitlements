@@ -6,17 +6,25 @@
   Owner steps (see plans/briefs/batch-47/T-148-REPORT.md, "Deep links", and
   plans/briefs/batch-48/T-154-OWNER.md, "Apple Health"):
   1. developer.apple.com -> Identifiers -> com.sparkos.fitness -> enable
-     Associated Domains AND HealthKit; regenerate the provisioning profile.
-  2. Xcode -> App target -> Signing & Capabilities -> + Associated Domains and
-     + HealthKit (no Clinical Health Records, no Background Delivery), or set
+     Associated Domains AND HealthKit AND Push Notifications; regenerate the
+     provisioning profile.
+  2. Xcode -> App target -> Signing & Capabilities -> + Associated Domains,
+     + HealthKit (no Clinical Health Records, no Background Delivery) and
+     + Push Notifications, or set
      CODE_SIGN_ENTITLEMENTS = App/App.entitlements in both build configurations.
   3. Put the Team ID into public/.well-known/apple-app-site-association.
   The domain must equal PUBLIC_SITE_ORIGIN (src/utils/publicSite.ts).
   HealthKit is read-only here (src/services/health/): workouts, heart rate,
   body weight. The empty access array means no clinical records.
+  aps-environment (plans/briefs/batch-49/T-160-OWNER.md): APNs directly, no
+  Firebase. "development" is what Xcode writes; an App Store / TestFlight
+  export signs it as "production" from the distribution profile. No
+  UIBackgroundModes entry: visible alerts do not need remote-notification.
 -->
 <plist version="1.0">
 <dict>
+	<key>aps-environment</key>
+	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:fitness-app-amit.netlify.app</string>

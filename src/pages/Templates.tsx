@@ -72,7 +72,7 @@ export default function Templates() {
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowCreateModal(true)}
                 className="cta-secondary"
-                aria-label="צור תבנית חדשה"
+                aria-label="יצירת תבנית חדשה"
               >
                 <Plus size={18} strokeWidth={2.25} />
                 תבנית חדשה
@@ -104,7 +104,7 @@ export default function Templates() {
                   margin: 0,
                 }}
               >
-                &quot;התחל אימון&quot; פותח את האימון לפי התבנית. &quot;ערוך&quot; מוסיף ומוריד
+                &quot;התחלת אימון&quot; פותחת את האימון לפי התבנית. &quot;עריכה&quot; מוסיפה ומורידה
                 תרגילים מהתבנית עצמה.
               </p>
             </m.div>

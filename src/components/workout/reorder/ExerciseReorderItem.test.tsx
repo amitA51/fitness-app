@@ -44,7 +44,7 @@ describe('ExerciseReorderItem keyboard reorder', () => {
   it('exposes the grip as a focusable button announcing its position', () => {
     renderItem();
     const grip = screen.getByRole('button', {
-      name: 'גרור או השתמש בחצים לשינוי סדר — תרגיל 2 מתוך 3',
+      name: 'גררו או השתמשו בחצים לשינוי סדר — תרגיל 2 מתוך 3',
     });
     expect(grip).toBeInTheDocument();
   });

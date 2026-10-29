@@ -190,7 +190,7 @@ describe('CardioDetail — a session of several parts', () => {
     const today = combined(part('walk', 1.2, 720), part('run', 6, 1980));
     show(today, [prior]);
     const banner = screen.getByText('שיא אישי').closest('.cardio-banner') as HTMLElement;
-    expect(banner).toHaveTextContent('המרחק הארוך ביותר שלך');
+    expect(banner).toHaveTextContent('המרחק הארוך ביותר שלכם');
     expect(within(banner).getByText('6')).toBeInTheDocument();
   });
 

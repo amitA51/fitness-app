@@ -49,7 +49,7 @@ const TemplateRow = memo(function TemplateRow({
         type="button"
         onClick={() => onSelect(template)}
         className="focus-ring"
-        aria-label={`בחר תבנית ${template.name}`}
+        aria-label={`בחירת תבנית ${template.name}`}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -186,7 +186,7 @@ export const EmbeddedTemplatePicker = memo(function EmbeddedTemplatePicker({
             letterSpacing: '-0.01em',
           }}
         >
-          צור תבנית במסך התבניות והיא תופיע כאן.
+          צרו תבנית במסך התבניות והיא תופיע כאן.
         </div>
       </Card>
     );

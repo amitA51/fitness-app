@@ -18,7 +18,7 @@ export const EmptyMealState = memo(function EmptyMealState({ onAdd }: { onAdd: (
       title="עדיין לא תועדו ארוחות"
       description="הוסיפו את הארוחה הראשונה של היום כדי לעקוב אחר הקלוריות והמאקרו"
       action={{
-        label: 'הוסף ארוחה',
+        label: 'הוספת ארוחה',
         onClick: onAdd,
         icon: <Plus size={15} aria-hidden="true" />,
       }}
@@ -63,7 +63,7 @@ export const MealEntryCard = memo(function MealEntryCard({
             onClick={() => onDelete(entry.id)}
             className="w-12 h-12 flex items-center justify-center transition-colors active:scale-[0.92]"
             style={{ color: 'var(--fs-muted)' }}
-            aria-label="מחק ארוחה"
+            aria-label="מחיקת ארוחה"
           >
             <Trash2 size={14} />
           </button>

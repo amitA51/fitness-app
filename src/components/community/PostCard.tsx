@@ -377,7 +377,7 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
           type="button"
           onClick={handleLike}
           disabled={likePending}
-          aria-label={post.likedByMe ? 'בטל לייק' : 'לייק'}
+          aria-label={post.likedByMe ? 'ביטול לייק' : 'לייק'}
           aria-pressed={post.likedByMe}
           className="focus-ring active:scale-[0.93]"
           style={{
@@ -511,7 +511,7 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
             color: 'var(--fs-ink)',
           }}
         >
-          לחסום את {displayName}? התוכן שלו לא יוצג לך.
+          לחסום את {displayName}? התוכן שלו לא יוצג לכם.
         </p>
       </Sheet>
     </article>

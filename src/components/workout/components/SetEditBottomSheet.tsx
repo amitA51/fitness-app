@@ -185,7 +185,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             onClick={() => setTempWeight((w) => Math.max(0, w - 2.5))}
                             className="transition-transform active:scale-[0.94]"
                             style={stepperButtonStyle(false)}
-                            aria-label="הפחת משקל"
+                            aria-label="הפחתת משקל"
                           >
                             −
                           </button>
@@ -218,7 +218,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             onClick={() => setTempWeight((w) => w + 2.5)}
                             className="transition-transform active:scale-[0.94]"
                             style={stepperButtonStyle(true)}
-                            aria-label="הגדל משקל"
+                            aria-label="הגדלת משקל"
                           >
                             +
                           </button>
@@ -247,7 +247,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             onClick={() => setTempReps((r) => Math.max(0, r - 1))}
                             className="transition-transform active:scale-[0.94]"
                             style={stepperButtonStyle(false)}
-                            aria-label="הפחת חזרות"
+                            aria-label="הפחתת חזרות"
                           >
                             −
                           </button>
@@ -279,7 +279,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             onClick={() => setTempReps((r) => r + 1)}
                             className="transition-transform active:scale-[0.94]"
                             style={stepperButtonStyle(true)}
-                            aria-label="הגדל חזרות"
+                            aria-label="הגדלת חזרות"
                           >
                             +
                           </button>
@@ -363,7 +363,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           color: 'var(--fs-accent)',
                         }}
                       >
-                        שמור
+                        שמירה
                       </button>
                     </div>
                   </div>

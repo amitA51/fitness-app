@@ -21,6 +21,8 @@ interface TrendChartCardProps {
   ariaLabel?: string;
   /** Unit suffix shown in the scrub callout (e.g. "kg"). */
   valueUnit?: string;
+  /** Readable HTML x labels (see GlowAreaChart). Opt-in; off keeps the old look. */
+  htmlAxisLabels?: boolean;
 }
 
 export const TrendChartCard = memo(function TrendChartCard({
@@ -31,6 +33,7 @@ export const TrendChartCard = memo(function TrendChartCard({
   height = 170,
   ariaLabel,
   valueUnit,
+  htmlAxisLabels = false,
 }: TrendChartCardProps) {
   return (
     <div
@@ -69,6 +72,7 @@ export const TrendChartCard = memo(function TrendChartCard({
         xAxis
         interactive
         valueUnit={valueUnit}
+        htmlAxisLabels={htmlAxisLabels}
         ariaLabel={ariaLabel ?? title}
       />
     </div>

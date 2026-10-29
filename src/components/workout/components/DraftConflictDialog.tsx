@@ -122,7 +122,7 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
               color: 'var(--fs-muted)',
             }}
           >
-            יש אימון פעיל שלא הסתיים. המשך אימון — כל הסטים שרשמתם נשמרים. התחל חדש — הסטים שרשמתם
+            יש אימון פעיל שלא הסתיים. המשך אימון — כל הסטים שרשמתם נשמרים. התחלה חדשה — הסטים שרשמתם
             יימחקו וזמן האימון יתחיל מחדש.
           </p>
 
@@ -151,7 +151,7 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
               className="btn-secondary focus-ring"
               style={{ minHeight: 44 }}
             >
-              התחל חדש
+              התחלה חדשה
             </m.button>
           </div>
         </div>

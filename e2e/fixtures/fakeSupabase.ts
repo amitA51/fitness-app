@@ -53,11 +53,26 @@ export function supabaseUrlFromEnv(): URL {
 
 const b64url = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-function fakeJwt(now: number, expiresAt: number): string {
+/** Who the fake session belongs to. `role` is the server role (profiles.role). */
+export interface FakePersona {
+  id: string;
+  email: string;
+  name: string;
+  role: 'coach' | 'trainee';
+}
+
+const COACH_PERSONA: FakePersona = {
+  id: COACH_ID,
+  email: COACH_EMAIL,
+  name: COACH_NAME,
+  role: 'coach',
+};
+
+function fakeJwt(persona: FakePersona, now: number, expiresAt: number): string {
   const header = b64url({ alg: 'HS256', typ: 'JWT' });
   const payload = b64url({
-    sub: COACH_ID,
-    email: COACH_EMAIL,
+    sub: persona.id,
+    email: persona.email,
     role: 'authenticated',
     aud: 'authenticated',
     iat: Math.floor(now / 1000),
@@ -67,19 +82,19 @@ function fakeJwt(now: number, expiresAt: number): string {
   return `${header}.${payload}.ZmFrZS1zaWduYXR1cmU`;
 }
 
-function coachUser(now: number): Row {
+function fakeUser(persona: FakePersona, now: number): Row {
   const created = new Date(now - 200 * DAY).toISOString();
   return {
-    id: COACH_ID,
+    id: persona.id,
     aud: 'authenticated',
     role: 'authenticated',
-    email: COACH_EMAIL,
+    email: persona.email,
     email_confirmed_at: created,
     confirmed_at: created,
     last_sign_in_at: new Date(now - DAY).toISOString(),
     phone: '',
     app_metadata: { provider: 'email', providers: ['email'] },
-    user_metadata: { full_name: COACH_NAME },
+    user_metadata: { full_name: persona.name },
     identities: [],
     is_anonymous: false,
     created_at: created,
@@ -87,16 +102,16 @@ function coachUser(now: number): Row {
   };
 }
 
-function fakeSession(now: number): Row {
+function fakeSession(persona: FakePersona, now: number): Row {
   // 2100-01-01: never inside auth-js's refresh margin.
   const expiresAt = 4_102_444_800;
   return {
-    access_token: fakeJwt(now, expiresAt),
+    access_token: fakeJwt(persona, now, expiresAt),
     token_type: 'bearer',
     expires_in: expiresAt - Math.floor(now / 1000),
     expires_at: expiresAt,
     refresh_token: 'e2e-fake-refresh-token',
-    user: coachUser(now),
+    user: fakeUser(persona, now),
   };
 }
 
@@ -488,6 +503,8 @@ export interface FakeSupabase {
   unknown: string[];
   /** The project host being faked. */
   host: string;
+  /** Storage uploads, as `<bucket>/<path>` (bytes are not kept). */
+  uploads: string[];
 }
 
 export interface FakeCoachOptions {
@@ -496,6 +513,20 @@ export interface FakeCoachOptions {
   /** Prefix for every log line, e.g. the screen being walked. */
   label?: string;
   now?: number;
+}
+
+export interface FakeUserOptions extends FakeCoachOptions {
+  persona: FakePersona;
+  /** The tables this persona's screens read (built fresh per test). */
+  tables: Tables;
+  /**
+   * Default true: a session is already stored when the page loads. false: no
+   * session; the account is created during the test (POST /auth/v1/signup or a
+   * password sign-in answers with this persona's session).
+   */
+  signedIn?: boolean;
+  /** Default true: onboarding is marked done before the page loads. */
+  onboardingDone?: boolean;
 }
 
 /**
@@ -507,15 +538,35 @@ export async function installFakeCoach(
   options: FakeCoachOptions = {}
 ): Promise<FakeSupabase> {
   const now = options.now ?? Date.now();
+  return installFakeUser(context, {
+    ...options,
+    now,
+    persona: COACH_PERSONA,
+    tables: buildCoachFixtures(now),
+  });
+}
+
+/**
+ * Sign `persona` in (or prepare its sign-up) for every page of `context`, and
+ * answer all Supabase traffic from `tables`. Call before the first navigation.
+ */
+export async function installFakeUser(
+  context: BrowserContext,
+  options: FakeUserOptions
+): Promise<FakeSupabase> {
+  const now = options.now ?? Date.now();
+  const { persona } = options;
+  const signedIn = options.signedIn ?? true;
   const projectUrl = supabaseUrlFromEnv();
   const ref = projectUrl.hostname.split('.')[0] ?? '';
   const storageKey = `sb-${ref}-auth-token`;
-  const session = fakeSession(now);
+  const session = fakeSession(persona, now);
   const state: FakeSupabase = {
-    tables: buildCoachFixtures(now),
+    tables: options.tables,
     calls: [],
     unknown: [],
     host: projectUrl.host,
+    uploads: [],
   };
   const write = (line: string): void => {
     if (options.logFile) {
@@ -535,18 +586,30 @@ export async function installFakeCoach(
   const db = new FakeDb(state.tables, note);
 
   await context.addInitScript(
-    ({ key, value, coachId, consent }) => {
-      localStorage.setItem(key, value);
-      // Same account as last time: no account-switch wipe of local data.
-      localStorage.setItem('sparkos_last_user_id', coachId);
-      localStorage.setItem('cached_role', 'coach');
-      localStorage.setItem('onboarding_completed', 'true');
+    ({ key, value, userId, role, consent, seedSession, onboardingDone }) => {
+      // Runs on every navigation: a signed-out walk must keep the session the
+      // sign-up stored, so only a signed-in walk writes one.
+      if (seedSession) {
+        localStorage.setItem(key, value);
+        // Same account as last time: no account-switch wipe of local data.
+        localStorage.setItem('sparkos_last_user_id', userId);
+        localStorage.setItem('cached_role', role);
+      }
+      if (onboardingDone) localStorage.setItem('onboarding_completed', 'true');
       localStorage.setItem('guidance_welcome_seen_v1', 'true');
       localStorage.setItem('guidance_hint_workout_v1', 'true');
       localStorage.setItem('tracking_consent', consent);
       localStorage.removeItem('skip_auth');
     },
-    { key: storageKey, value: JSON.stringify(session), coachId: COACH_ID, consent: CONSENT }
+    {
+      key: storageKey,
+      value: JSON.stringify(session),
+      userId: persona.id,
+      role: persona.role,
+      consent: CONSENT,
+      seedSession: signedIn,
+      onboardingDone: options.onboardingDone ?? true,
+    }
   );
 
   // Realtime: mocked socket, never connected to the server.
@@ -573,10 +636,17 @@ export async function installFakeCoach(
       try {
         if (p.startsWith('/rest/v1/')) return await handleRest(route, request, url, db, note);
         if (p.startsWith('/auth/v1/')) return await handleAuth(route, request, p, session, note);
-        if (p.startsWith('/storage/v1/')) return await handleStorage(route, request, p, note);
+        if (p.startsWith('/storage/v1/'))
+          return await handleStorage(route, request, p, note, state.uploads);
         if (p.startsWith('/functions/v1/')) {
           // Not coach data: the shell asks whether Strava is linked on every load.
           if (p === '/functions/v1/strava') return await json(route, 200, { connected: false });
+          if (p === '/functions/v1/coach-invite-accept') {
+            const body = (bodyOf(request) ?? {}) as { code?: string };
+            return await json(route, 200, acceptInvite(db, persona, String(body.code ?? '')));
+          }
+          // A sent message pings the other side's phone; nothing to deliver here.
+          if (p === '/functions/v1/coach-push-send') return await json(route, 200, { sent: 0 });
           note(`UNKNOWN function ${p} ${JSON.stringify(bodyOf(request)).slice(0, 200)}`);
           return await json(route, 200, {});
         }
@@ -592,6 +662,39 @@ export async function installFakeCoach(
   return state;
 }
 
+/**
+ * coach-invite-accept, as supabase/functions/coach-invite-accept answers it:
+ * a pending, unexpired code links the caller to the inviting coach (active,
+ * with consent) and marks the invite accepted.
+ */
+function acceptInvite(db: FakeDb, persona: FakePersona, rawCode: string): Row {
+  const code = rawCode.trim().toUpperCase();
+  if (persona.role === 'coach') return { ok: false, error: 'coaches_cannot_join' };
+  const invite = db.rowsOf('coach_invites').find((r) => r.code === code);
+  if (!invite || invite.status !== 'pending') return { ok: false, error: 'invalid' };
+  if (Date.parse(String(invite.expires_at)) < Date.now()) return { ok: false, error: 'expired' };
+  const links = db.rowsOf('coach_clients');
+  const existing = links.find(
+    (r) => r.coach_id === invite.coach_id && r.client_id === persona.id && r.status === 'active'
+  );
+  if (existing) return { ok: false, error: 'already' };
+  const stamp = new Date().toISOString();
+  links.push({
+    id: crypto.randomUUID(),
+    coach_id: invite.coach_id,
+    client_id: persona.id,
+    status: 'active',
+    consent_at: stamp,
+    scopes: { workouts: true, nutrition: true, body: true },
+    tags: [],
+    created_at: stamp,
+    updated_at: stamp,
+  });
+  invite.status = 'accepted';
+  invite.client_id = persona.id;
+  return { ok: true, coachId: invite.coach_id };
+}
+
 async function handleAuth(
   route: Route,
   request: Request,
@@ -602,6 +705,8 @@ async function handleAuth(
   const method = request.method();
   if (p === '/auth/v1/user') return json(route, 200, session.user);
   if (p === '/auth/v1/token') return json(route, 200, session);
+  // A project that confirms addresses automatically answers sign-up with a session.
+  if (p === '/auth/v1/signup' && method === 'POST') return json(route, 200, session);
   if (p === '/auth/v1/logout') return empty(route, 204);
   if (p === '/auth/v1/settings') {
     return json(route, 200, {
@@ -613,7 +718,22 @@ async function handleAuth(
   return json(route, 200, {});
 }
 
-async function handleStorage(route: Route, request: Request, p: string, note: (s: string) => void) {
+async function handleStorage(
+  route: Route,
+  request: Request,
+  p: string,
+  note: (s: string) => void,
+  uploads: string[]
+) {
+  // upload: POST (or PUT on upsert) /object/<bucket>/<path>
+  const upload = /^\/storage\/v1\/object\/(?!sign\/|public\/|authenticated\/)([^/]+)\/(.+)$/.exec(
+    p
+  );
+  if (upload && (request.method() === 'POST' || request.method() === 'PUT')) {
+    const key = `${upload[1]}/${decodeURIComponent(upload[2] ?? '')}`;
+    uploads.push(key);
+    return json(route, 200, { Key: key, Id: crypto.randomUUID() });
+  }
   // createSignedUrls: POST /object/sign/<bucket> {expiresIn, paths}
   const batch = /^\/storage\/v1\/object\/sign\/([^/]+)$/.exec(p);
   if (batch && request.method() === 'POST') {

@@ -413,7 +413,7 @@ export function ProfileEditSection() {
               >
                 פרופיל ציבורי
               </span>
-              <span style={HELPER_STYLE}>כשמופעל, אחרים יכולים לצפות בפרופיל שלך.</span>
+              <span style={HELPER_STYLE}>כשמופעל, אחרים יכולים לצפות בפרופיל שלכם.</span>
             </span>
           </span>
           {/* The switch VISUAL is the shared component, not a copy of it. The copy

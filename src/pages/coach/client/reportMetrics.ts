@@ -218,7 +218,8 @@ export interface ShareSummaryInput {
   training: TrainingSummary;
   weightTrend: WeightTrend | null;
   prCount: number;
-  nutrition: NutritionSummary;
+  /** Omitted while trainees cannot log food (NUTRITION_TRAINEE_UI_ENABLED off). */
+  nutrition?: NutritionSummary;
   /** Cardio per discipline in the window (omit or [] when none). */
   cardio?: readonly CardioPeriodTotal[];
 }
@@ -241,7 +242,7 @@ export function buildShareSummary(input: ShareSummaryInput): string {
     lines.push(`שינוי משקל: ${sign}${weightTrend.delta} ק"ג`);
   }
   if (prCount > 0) lines.push(`שיאים אישיים: ${prCount}`);
-  if (nutrition.daysLogged > 0) {
+  if (nutrition && nutrition.daysLogged > 0) {
     const avg =
       nutrition.avgCalories === null ? '—' : nutrition.avgCalories.toLocaleString('he-IL');
     lines.push(`תיעוד תזונה: ${nutrition.daysLogged} ימים · ממוצע ${avg} קק"ל`);

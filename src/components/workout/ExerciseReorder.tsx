@@ -220,7 +220,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
       lockScroll
       closeOnBackdropClick
       closeOnEscape
-      ariaLabel={supersetMode ? 'בחר תרגילים לסופרסט' : 'סדר תרגילים'}
+      ariaLabel={supersetMode ? 'בחרו תרגילים לסופרסט' : 'סדר תרגילים'}
     >
       {/* This sheet used to be a raw createPortal with its own backdrop, its own
           focus trap and z-index 9999. All of that is ModalOverlay's job — and so
@@ -286,7 +286,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                 letterSpacing: '-0.01em',
               }}
             >
-              {supersetMode ? 'בחר תרגילים לסופרסט' : 'סדר תרגילים'}
+              {supersetMode ? 'בחרו תרגילים לסופרסט' : 'סדר תרגילים'}
             </h3>
             <p
               style={{
@@ -296,7 +296,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                 color: 'rgba(var(--text-on-navy-rgb),0.5)',
               }}
             >
-              {supersetMode ? `נבחרו ${selectedIds.length} · מינימום 2` : 'גרור כדי לשנות סדר'}
+              {supersetMode ? `נבחרו ${selectedIds.length} · מינימום 2` : 'גררו כדי לשנות סדר'}
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -328,7 +328,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                   cursor: selectedIds.length < 2 ? 'not-allowed' : 'pointer',
                 }}
               >
-                צור סופרסט
+                יצירת סופרסט
               </button>
             ) : (
               <>
@@ -340,7 +340,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                       e.stopPropagation();
                       toggleSupersetMode();
                     }}
-                    aria-label="צור סופרסט"
+                    aria-label="יצירת סופרסט"
                     style={{
                       height: 36,
                       padding: '0 12px',
@@ -377,7 +377,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  שמור
+                  שמירה
                 </button>
               </>
             )}
@@ -392,7 +392,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                     }
                   : handleClose
               }
-              aria-label={supersetMode ? 'בטל' : 'סגור'}
+              aria-label={supersetMode ? 'ביטול' : 'סגירה'}
               style={{
                 width: 36,
                 height: 36,
@@ -479,7 +479,7 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
                   marginTop: 4,
                 }}
               >
-                הוסף תרגילים באימון
+                הוסיפו תרגילים באימון
               </p>
             </div>
           )}

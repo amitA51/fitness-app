@@ -36,6 +36,14 @@ interface GlowAreaChartProps {
   valueUnit?: string;
   /** Points of achievement (running-maximum e1RM etc.) drawn as ringed dots. */
   markers?: GlowAreaMarker[];
+  /**
+   * Draw the x labels as HTML over the plot instead of SVG text. The SVG uses
+   * preserveAspectRatio="none", so on a phone its text is squeezed to about
+   * half its width, and at 60% ink it read as faint smudges in light mode.
+   * HTML labels keep their real shape and use the muted token at full
+   * strength. Opt-in (default false) so existing charts are unchanged.
+   */
+  htmlAxisLabels?: boolean;
 }
 
 interface XY {
@@ -151,6 +159,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   interactive = false,
   valueUnit,
   markers,
+  htmlAxisLabels = false,
 }: GlowAreaChartProps) {
   const reactId = useId();
   const gradientId = `glow-grad-${reactId}`;
@@ -491,6 +500,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
             </g>
           )}
           {xAxis &&
+            !htmlAxisLabels &&
             xLabels.map((entry) => {
               const pt = points[entry.index];
               if (!pt) return null;
@@ -511,6 +521,46 @@ export const GlowAreaChart = memo(function GlowAreaChart({
             })}
         </g>
       </svg>
+      {/* HTML x labels (opt-in). Same box as the SVG (the wrapper's padding),
+          placed by each point's x share of the view width. The outer two are
+          anchored inward so they never hang past the card edge. Static, so
+          nothing to reduce under prefers-reduced-motion. */}
+      {xAxis && htmlAxisLabels && xLabels.length > 0 && (
+        <div
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: '14px 12px 10px', pointerEvents: 'none' }}
+        >
+          {xLabels.map((entry, k) => {
+            const pt = points[entry.index];
+            if (!pt) return null;
+            const shift =
+              xLabels.length > 1 && k === 0
+                ? '0%'
+                : xLabels.length > 1 && k === xLabels.length - 1
+                  ? '-100%'
+                  : '-50%';
+            return (
+              <span
+                key={`${entry.label}-${entry.index}`}
+                dir="auto"
+                style={{
+                  position: 'absolute',
+                  bottom: 2,
+                  left: `${(pt.x / VIEW_WIDTH) * 100}%`,
+                  transform: `translateX(${shift})`,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  lineHeight: 1,
+                  color: 'var(--fs-muted)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {entry.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
       {/* Inspect overlay — HTML (not SVG) so the dot stays a true circle and the
           mono callout renders with correct dir="ltr" digits despite the non-
           uniform SVG stretch. Purely positional → reduced-motion-safe. */}

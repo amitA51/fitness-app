@@ -3,9 +3,10 @@
 // ============================================================================
 
 import { Check, ImagePlus, MessageSquare, Play, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { VerdictLine, VerdictNumber } from '../components/insights/VerdictLine';
+import { PushRationaleCard } from '../components/push/PushRationaleCard';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
@@ -140,6 +141,8 @@ export default function MyCoach() {
   const { busy, accept } = useAcceptInvite();
   const [startingId, setStartingId] = useState<string | null>(null);
   const [disconnectId, setDisconnectId] = useState<string | null>(null);
+  // Bumped by the check-in form on save, so the status line above it re-reads.
+  const [checkInsSaved, setCheckInsSaved] = useState(0);
   const { isAcked, toggleAck } = useLocalAck();
 
   // coachId → display name, for stamping the sending coach on each card.
@@ -199,7 +202,7 @@ export default function MyCoach() {
       reload();
       // Neutral phrasing: re-entering a known code shouldn't falsely claim a NEW
       // connection (until the 'already' contract distinguishes the two).
-      showToast('מחובר למאמן', 'success');
+      showToast('התחברתם למאמן', 'success');
     } else {
       showToast(inviteErrorMessage(res.error), 'error');
     }
@@ -274,9 +277,13 @@ export default function MyCoach() {
       {isConnected && user?.id && (
         <CheckInStatusLead
           userId={user.id}
-          coachName={coaches[0]?.coachProfile?.displayName ?? 'המאמן שלך'}
+          coachName={coaches[0]?.coachProfile?.displayName ?? 'המאמן שלכם'}
+          refreshKey={checkInsSaved}
         />
       )}
+
+      {/* iPhone only, and only once there is a coach to hear from (T-160). */}
+      {isConnected && <PushRationaleCard audience="trainee" />}
 
       <div id={COACHES_LIST_ANCHOR} ref={coachesAnchorRef} style={{ scrollMarginTop: 16 }}>
         <Section title="המאמנים שלי">
@@ -301,7 +308,7 @@ export default function MyCoach() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="שלח הודעה למאמן"
+                      aria-label="שליחת הודעה למאמן"
                       onClick={() => navigate(`/my-coach/messages/${c.coachId}`)}
                       className="shrink-0"
                     >
@@ -313,7 +320,7 @@ export default function MyCoach() {
                       style={{ color: 'var(--fs-muted)' }}
                       onClick={() => setDisconnectId(c.id)}
                     >
-                      נתק
+                      ניתוק
                     </Button>
                   </div>
                 }
@@ -397,7 +404,9 @@ export default function MyCoach() {
         </Section>
       ) : null}
 
-      <CheckInForm />
+      {/* A check-in goes to the coach ("only your coach can see the photos"):
+          with no active coach it would go to nobody, so it is not offered. */}
+      {isConnected && <CheckInForm onSaved={() => setCheckInsSaved((n) => n + 1)} />}
 
       <Section title="היסטוריית שיוכים">
         <p
@@ -578,12 +587,13 @@ function AssignmentCard({
         <button
           type="button"
           onClick={onToggleAck}
-          aria-label={acked ? `בטל סימון "טופל" עבור ${title}` : `סמן את "${title}" כטופל`}
+          aria-label={acked ? `ביטול הסימון "טופל" של ${title}` : `סימון "${title}" כטופל`}
           aria-pressed={acked}
           className="shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
-            width: 36,
-            height: 36,
+            // 44px: the app's minimum touch target (was 36).
+            width: 44,
+            height: 44,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -626,7 +636,7 @@ function AssignmentCard({
             onClick={() => onStart()}
             style={{ minHeight: 44, marginTop: 12 }}
           >
-            התחל אימון
+            התחילו אימון
           </Button>
         ) : null)}
     </div>
@@ -690,10 +700,27 @@ function MacroLine({ payload }: { payload: Record<string, unknown> }) {
 interface CheckInStatusLeadProps {
   userId: string;
   coachName: string;
+  /** Changes when a check-in was just saved below: re-read without a flash. */
+  refreshKey: number;
 }
 
-function CheckInStatusLead({ userId, coachName }: CheckInStatusLeadProps) {
-  const { data: checkIns, loading, error } = useAsyncData(() => listCheckIns(userId), []);
+function CheckInStatusLead({ userId, coachName, refreshKey }: CheckInStatusLeadProps) {
+  const {
+    data: checkIns,
+    loading,
+    error,
+    refreshSilent,
+  } = useAsyncData(() => listCheckIns(userId), []);
+
+  // The line read the history once on mount, so right after a saved check-in
+  // it still said nothing was sent this week. The first value is the mount
+  // read itself.
+  const seenKey = useRef(refreshKey);
+  useEffect(() => {
+    if (seenKey.current === refreshKey) return;
+    seenKey.current = refreshKey;
+    refreshSilent();
+  }, [refreshKey, refreshSilent]);
 
   // Silent until we have real data — additive, never a false status above the page.
   if (loading || error) return null;
@@ -752,35 +779,53 @@ function RatingSelector({
   value: number | null;
   onChange: (value: number) => void;
 }) {
+  // The two rows look identical, so each needs its name on screen, not only
+  // for a screen reader.
+  const labelId = useId();
   return (
-    <div className="flex gap-2 mb-3" role="group" aria-label={label}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          onClick={() => onChange(n)}
-          aria-label={`${label} ${n} מתוך 5`}
-          aria-pressed={value === n}
-          className="flex-1 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
-          style={{
-            minWidth: 44,
-            minHeight: 44,
-            background: value === n ? 'var(--fs-primary)' : 'var(--fs-surface)',
-            color: value === n ? 'var(--fs-accent)' : 'var(--fs-muted)',
-            border: '1px solid var(--fs-surface-2)',
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          {n}
-        </button>
-      ))}
+    <div className="mb-3">
+      <span
+        id={labelId}
+        className="block mb-2"
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 10,
+          letterSpacing: '-0.01em',
+          fontWeight: 600,
+          color: 'var(--fs-muted)',
+        }}
+      >
+        {label}
+      </span>
+      <div className="flex gap-2" role="group" aria-labelledby={labelId}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            aria-label={`${label} ${n} מתוך 5`}
+            aria-pressed={value === n}
+            className="flex-1 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              background: value === n ? 'var(--fs-primary)' : 'var(--fs-surface)',
+              color: value === n ? 'var(--fs-accent)' : 'var(--fs-muted)',
+              border: '1px solid var(--fs-surface-2)',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
-function CheckInForm() {
+function CheckInForm({ onSaved }: { onSaved: () => void }) {
   const [weight, setWeight] = useState('');
   const [mood, setMood] = useState<number | null>(null);
   const [energy, setEnergy] = useState<number | null>(null);
@@ -866,6 +911,7 @@ function CheckInForm() {
     setPhotos([]);
     setPhotoError(null);
     showToast('הצ׳ק-אין נשמר', 'success');
+    onSaved();
   };
 
   return (
@@ -1015,7 +1061,7 @@ function CheckInForm() {
       </div>
 
       <Button variant="primary" fullWidth isLoading={busy} onClick={submit}>
-        שמור צ׳ק-אין
+        שמירת צ׳ק-אין
       </Button>
     </Section>
   );

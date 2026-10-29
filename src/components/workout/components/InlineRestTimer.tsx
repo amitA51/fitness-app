@@ -219,7 +219,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
             type="button"
             onClick={handleToggleExpand}
             aria-expanded={expanded}
-            aria-label={expanded ? 'כווץ את טיימר המנוחה' : 'הרחב את טיימר המנוחה'}
+            aria-label={expanded ? 'כיווץ טיימר המנוחה' : 'הרחבת טיימר המנוחה'}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -350,7 +350,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               onClick={(e) => {
                 if (e.detail === 0) handleAddTime(-15);
               }}
-              aria-label="הפחת 15 שניות"
+              aria-label="הפחתת 15 שניות"
               style={{
                 minWidth: 48,
                 minHeight: 48,
@@ -376,7 +376,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               onClick={(e) => {
                 if (e.detail === 0) handleAddTime(15);
               }}
-              aria-label="הוסף 15 שניות"
+              aria-label="הוספת 15 שניות"
               style={{
                 minWidth: 48,
                 minHeight: 48,
@@ -402,7 +402,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               onClick={(e) => {
                 if (e.detail === 0) handleSkip();
               }}
-              aria-label="דלג על המנוחה"
+              aria-label="דילוג על המנוחה"
               style={{
                 minWidth: 56,
                 minHeight: 48,
@@ -417,7 +417,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 cursor: 'pointer',
               }}
             >
-              דלג
+              דילוג
             </button>
           </div>
         </div>
@@ -515,7 +515,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 transition: prefersReduced ? 'none' : 'transform 120ms ease',
               }}
             >
-              התחל את הסט הבא
+              התחלת הסט הבא
             </button>
           </div>
         )}

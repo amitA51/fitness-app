@@ -27,11 +27,11 @@ import CoachRequestsPanel from './CoachRequestsPanel';
 export function adminErrorMessage(error: AdminErrorCode): string {
   switch (error) {
     case 'not_admin':
-      return 'אין לך הרשאה לנהל משתמשים';
+      return 'אין לכם הרשאה לנהל משתמשים';
     case 'unavailable':
-      return 'אין חיבור לשרת. נסה שוב מאוחר יותר.';
+      return 'אין חיבור לשרת. נסו שוב מאוחר יותר.';
     default:
-      return 'טעינת המשתמשים נכשלה. נסה שוב.';
+      return 'טעינת המשתמשים נכשלה. נסו שוב.';
   }
 }
 
@@ -188,7 +188,7 @@ export default function AdminUsers() {
                 {adminErrorMessage(error)}
               </p>
               <Button variant="secondary" size="sm" onClick={reload}>
-                נסה שוב
+                נסו שוב
               </Button>
             </div>
           ) : users.length === 0 ? (

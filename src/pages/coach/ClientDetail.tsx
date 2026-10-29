@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EASE_OUT } from '../../components/motion/easings';
 import { Button } from '../../components/ui/Button';
+import { NUTRITION_TRAINEE_UI_ENABLED } from '../../constants/featureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SegmentedControl } from '../progress/components/SegmentedControl';
 import { CoachPage, ListSkeleton, SectionError } from './_shared';
@@ -46,6 +47,9 @@ export default function ClientDetail() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabKey>('overview');
+  // While trainees cannot log food, this tab would only ever show empty days.
+  // Read at render (not module load) so flipping the flag is the only change.
+  const tabs = NUTRITION_TRAINEE_UI_ENABLED ? TABS : TABS.filter((t) => t.key !== 'nutrition');
   const data = useClientData(id);
   const reduced = useReducedMotion();
 
@@ -88,7 +92,7 @@ export default function ClientDetail() {
     >
       <div className="mb-5">
         <SegmentedControl
-          options={TABS}
+          options={tabs}
           value={tab}
           onChange={setTab}
           ariaLabel="ניווט בפרופיל המתאמן"

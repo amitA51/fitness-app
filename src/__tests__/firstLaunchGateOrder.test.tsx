@@ -102,7 +102,7 @@ describe('gate order', () => {
   it('an invite link opens /join, which still asks for an account', async () => {
     renderRouter('/join?code=ABC123');
 
-    expect(await screen.findByText('הוזמנת להתחבר למאמן')).toBeInTheDocument();
+    expect(await screen.findByText('הוזמנתם להתחבר למאמן')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'בואו נתחיל' })).not.toBeInTheDocument();
   });
 

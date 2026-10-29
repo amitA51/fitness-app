@@ -113,7 +113,7 @@ export default function LoginPage() {
     >
       {/* Skip link */}
       <a href="#main-content" className="skip-link">
-        דלג לתוכן
+        דילוג לתוכן
       </a>
 
       {/* Brand lockup. Static accent dot — NOT an animated/lime "live" status

@@ -93,7 +93,7 @@ export function PWAUpdatePrompt() {
           cursor: 'pointer',
         }}
       >
-        רענן
+        רענון
       </button>
       <button
         type="button"

@@ -184,7 +184,7 @@ export function useWorkoutHandlers({
       showToast('הסט נמחק', {
         duration: 5000,
         action: {
-          label: 'בטל',
+          label: 'ביטול',
           onClick: () => dispatch({ type: 'RESTORE_DELETED_SET', payload: { token } }),
         },
       });

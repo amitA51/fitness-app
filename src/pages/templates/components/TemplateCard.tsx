@@ -172,18 +172,18 @@ export const TemplateCard = memo(function TemplateCard({
             boxShadow: '0 6px 18px color-mix(in srgb, var(--fs-accent) 24%, transparent)',
           }}
           aria-label={
-            isEmpty ? `הוסף תרגילים לתבנית: ${template.name}` : `התחל אימון: ${template.name}`
+            isEmpty ? `הוספת תרגילים לתבנית: ${template.name}` : `התחלת אימון: ${template.name}`
           }
         >
           {isEmpty ? (
             <>
               <Plus size={14} strokeWidth={2.5} />
-              הוסף תרגילים
+              הוספת תרגילים
             </>
           ) : (
             <>
               <Play size={14} strokeWidth={2.5} />
-              התחל אימון
+              התחלת אימון
             </>
           )}
         </m.button>
@@ -198,7 +198,7 @@ export const TemplateCard = memo(function TemplateCard({
                 minHeight: '44px',
                 padding: '0 14px',
               }}
-              aria-label={`ערוך תבנית: ${template.name}`}
+              aria-label={`עריכת תבנית: ${template.name}`}
             >
               <Pencil size={14} />
             </m.button>
@@ -214,7 +214,7 @@ export const TemplateCard = memo(function TemplateCard({
               padding: '0 14px',
               opacity: isFavoriting ? 0.6 : 1,
             }}
-            aria-label={template.isFavorite ? 'הסר ממועדפים' : 'הוסף למועדפים'}
+            aria-label={template.isFavorite ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
             aria-busy={isFavoriting}
           >
             {isFavoriting ? (
@@ -239,7 +239,7 @@ export const TemplateCard = memo(function TemplateCard({
               minHeight: '44px',
               padding: '0 14px',
             }}
-            aria-label={`שכפל תבנית: ${template.name}`}
+            aria-label={`שכפול תבנית: ${template.name}`}
           >
             <Copy size={14} />
           </m.button>
@@ -257,7 +257,7 @@ export const TemplateCard = memo(function TemplateCard({
               opacity: isDeleting ? 0.6 : 1,
             }}
             aria-label={
-              confirmDelete ? `אישור מחיקת ${template.name}` : `מחק תבנית: ${template.name}`
+              confirmDelete ? `אישור מחיקת ${template.name}` : `מחיקת תבנית: ${template.name}`
             }
             aria-busy={isDeleting}
           >

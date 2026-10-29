@@ -21,6 +21,25 @@ const config = {
     // minutes with the screen off, which would freeze a run's distance. The
     // plugin's documented fix is the legacy bridge.
     useLegacyBridge: true,
+    // ALLOWLIST of the plugins `npx cap sync` wires into the Android project.
+    // It exists to keep @capacitor/push-notifications OUT of the APK: that
+    // plugin's Android module depends on com.google.firebase:firebase-messaging
+    // unconditionally, and the owner does not want Firebase (privacy). The
+    // plugin is used on iOS only (APNs directly, src/services/push/).
+    // Because it is an allowlist, a NEW plugin that Android needs must be added
+    // here or it silently disappears from the APK.
+    // src/services/push/__tests__/capacitorAndroidPlugins.test.ts pins this
+    // list against package.json.
+    includePlugins: [
+      '@capacitor-community/background-geolocation',
+      '@capacitor/app',
+      '@capacitor/browser',
+      '@capacitor/haptics',
+      '@capacitor/keyboard',
+      '@capacitor/local-notifications',
+      '@capacitor/status-bar',
+      '@capgo/capacitor-health',
+    ],
   },
   plugins: {
     SplashScreen: {

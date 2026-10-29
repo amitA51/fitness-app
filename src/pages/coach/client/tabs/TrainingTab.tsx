@@ -12,6 +12,7 @@ import type { ClientAnalytics } from '../../../../services/coach';
 import type { WorkoutSession } from '../../../../types';
 import { HE_NOUNS, pluralizeHe } from '../../../../utils/pluralizeHe';
 import { TrendChartCard } from '../../../progress/components/TrendChartCard';
+import { exerciseLabel } from '../../../progress/strengthFormat';
 import ProgramBuilder from '../../ProgramBuilder';
 import { InlineEmpty, ListRow, ListSkeleton, Section, formatDate } from '../../_shared';
 import { RowIconBtn } from '../../rosterPrimitives';
@@ -19,7 +20,7 @@ import { AssignBox } from '../AssignBox';
 import { AssignmentsBox } from '../AssignmentsBox';
 import { EditSessionSheet } from '../EditSessionSheet';
 import { ScheduleCalendar } from '../ScheduleCalendar';
-import { volumeTrendPoints } from '../clientTrends';
+import { trendRangeLabel, volumeTrendPoints } from '../clientTrends';
 import { CardioTotals, SessionCardioLine, sessionCardioView } from '../sessionCardio';
 
 const metaLineStyle = {
@@ -27,6 +28,29 @@ const metaLineStyle = {
   fontSize: 11,
   color: 'var(--fs-muted)',
 } as const;
+
+/**
+ * Row title of a recent session. The cloud `title` column is not used: the
+ * trainee's sync never writes it (it is NULL for every logged workout), so the
+ * title comes from what was trained — "סקוואט ועוד 3" tells a leg day from an
+ * upper-body day, where "אימון" said nothing. The coach's own note wins, and a
+ * run reads as its activity. The name sits in a bidi isolate (FSI…PDI) so a
+ * Latin custom name cannot flip "ועוד N" around it.
+ */
+export function sessionRowTitle(
+  session: Pick<WorkoutSession, 'notes' | 'exercises'>,
+  cardioTitle: string | null
+): string {
+  const note = session.notes?.trim();
+  if (note) return note;
+  if (cardioTitle) return cardioTitle;
+  const first = session.exercises[0];
+  const name = first ? exerciseLabel(first.exerciseName || first.name || '') : '';
+  if (!name) return 'אימון';
+  const more = session.exercises.length - 1;
+  const isolated = `\u2068${name}\u2069`;
+  return more > 0 ? `${isolated} ועוד ${more}` : isolated;
+}
 
 /** One recent-session row: a run reads as its time/distance, a lift as its volume. */
 function SessionRow({ session, onEdit }: { session: WorkoutSession; onEdit: () => void }) {
@@ -39,7 +63,7 @@ function SessionRow({ session, onEdit }: { session: WorkoutSession; onEdit: () =
 
   return (
     <ListRow
-      label={session.notes || `${cardio.title ?? 'אימון'} · ${date}`}
+      label={sessionRowTitle(session, cardio.title)}
       meta={cardio.cardioOnly ? undefined : lifting.join(' · ')}
       metaNode={
         cardio.pieces.length > 0 && (
@@ -91,6 +115,7 @@ export function TrainingTab({
   const cardioTotals = analytics?.cardioLast4Weeks ?? [];
   const showVolume =
     !!analytics && (cardioTotals.length === 0 || analytics.volumeByWeek.some((v) => v > 0));
+  const volumePoints = analytics ? volumeTrendPoints(analytics.volumeByWeek) : [];
 
   return (
     <>
@@ -98,7 +123,10 @@ export function TrainingTab({
         <Section title="מגמת נפח · 4 שבועות">
           <TrendChartCard
             title="נפח אימונים"
-            data={volumeTrendPoints(analytics.volumeByWeek)}
+            data={volumePoints}
+            meta={trendRangeLabel(volumePoints, 'ק״ג') ?? undefined}
+            valueUnit="ק״ג"
+            htmlAxisLabels
             icon={<BarChart3 size={14} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />}
             ariaLabel="מגמת נפח אימונים, 4 שבועות אחרונים"
           />

@@ -50,10 +50,10 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
         שגיאה בטעינה
       </p>
       <p className="mb-8 text-center" style={{ color: 'var(--fs-muted)', fontSize: '15px' }}>
-        לא הצלחנו לטעון את התבניות. נסה שוב.
+        לא הצלחנו לטעון את התבניות. נסו שוב.
       </p>
       <m.button whileTap={{ scale: 0.95 }} onClick={onRetry} className="btn btn-primary">
-        נסה שוב
+        נסו שוב
       </m.button>
     </div>
   );

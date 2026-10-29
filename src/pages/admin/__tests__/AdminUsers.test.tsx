@@ -78,10 +78,10 @@ describe('AdminUsers', () => {
     render(<AdminUsers />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('אין לך הרשאה לנהל משתמשים');
+    expect(alert).toHaveTextContent('אין לכם הרשאה לנהל משתמשים');
 
     listAdminUsers.mockResolvedValue({ ok: true, data: [trainee] });
-    await userEvent.click(screen.getByRole('button', { name: 'נסה שוב' }));
+    await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
 
     expect(await screen.findByText('דנה לוי')).toBeInTheDocument();
   });
