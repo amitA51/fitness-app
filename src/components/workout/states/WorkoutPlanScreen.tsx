@@ -193,7 +193,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
     >
       {/* ── NAVY MASTHEAD ── */}
       <div className="flex-shrink-0" style={{ background: 'var(--fs-primary)' }}>
-        <div className="px-5 pt-6 pb-4">
+        <div className="px-5 pt-6 pb-4 max-w-5xl mx-auto w-full">
           <p
             style={{
               fontFamily: 'var(--font-mono)',
@@ -235,233 +235,237 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
 
       {/* ── BONE BODY (scroll) ── */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-4">
-        {draft.length === 0 ? (
-          <div
-            className="flex flex-col items-center justify-center text-center"
-            style={{ minHeight: 240 }}
-          >
-            <DumbbellIcon
-              style={{ width: 40, height: 40, color: 'var(--fs-muted)', opacity: 0.5 }}
-            />
-            <p
-              className="mt-4"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 16,
-                color: 'var(--fs-heading)',
-              }}
+        <div className="max-w-5xl mx-auto w-full">
+          {draft.length === 0 ? (
+            <div
+              className="flex flex-col items-center justify-center text-center"
+              style={{ minHeight: 240 }}
             >
-              עדיין אין תרגילים בתוכנית
-            </p>
-            <p
-              className="mt-1"
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
-            >
-              הוסיפו תרגיל כדי להתחיל לתכנן
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {draft.map((ex, exIdx) => {
-              const sets = ex.sets ?? [];
-              const prevSets = ex.name ? previousByName.get(ex.name) : undefined;
-              const hasPrevious = !!prevSets?.length;
+              <DumbbellIcon
+                style={{ width: 40, height: 40, color: 'var(--fs-muted)', opacity: 0.5 }}
+              />
+              <p
+                className="mt-4"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 16,
+                  color: 'var(--fs-heading)',
+                }}
+              >
+                עדיין אין תרגילים בתוכנית
+              </p>
+              <p
+                className="mt-1"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
+              >
+                הוסיפו תרגיל כדי להתחיל לתכנן
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
+              {draft.map((ex, exIdx) => {
+                const sets = ex.sets ?? [];
+                const prevSets = ex.name ? previousByName.get(ex.name) : undefined;
+                const hasPrevious = !!prevSets?.length;
 
-              return (
-                <div
-                  key={ex.id}
-                  style={{
-                    background: 'var(--fs-surface)',
-                    border: '2px solid var(--fs-primary)',
-                    borderRadius: 'var(--radius-asymmetric, 14px)',
-                    padding: '12px 12px 10px',
-                  }}
-                >
-                  {/* Card header */}
-                  <div className="flex items-start justify-between" style={{ gap: 8 }}>
-                    <div className="min-w-0 flex items-start" style={{ gap: 10 }}>
-                      <div
-                        className="flex items-center justify-center shrink-0"
-                        style={{
-                          width: 26,
-                          height: 26,
-                          background: 'var(--fs-accent)',
-                          color: 'var(--fs-primary)',
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 700,
-                          fontSize: 13,
-                          borderRadius: 6,
-                        }}
-                        aria-hidden="true"
-                      >
-                        {exIdx + 1}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className="truncate"
+                return (
+                  <div
+                    key={ex.id}
+                    style={{
+                      background: 'var(--fs-surface)',
+                      border: '2px solid var(--fs-primary)',
+                      borderRadius: 'var(--radius-asymmetric, 14px)',
+                      padding: '12px 12px 10px',
+                    }}
+                  >
+                    {/* Card header */}
+                    <div className="flex items-start justify-between" style={{ gap: 8 }}>
+                      <div className="min-w-0 flex items-start" style={{ gap: 10 }}>
+                        <div
+                          className="flex items-center justify-center shrink-0"
                           style={{
+                            width: 26,
+                            height: 26,
+                            background: 'var(--fs-accent)',
+                            color: 'var(--fs-primary)',
                             fontFamily: 'var(--font-display)',
-                            fontWeight: 600,
-                            fontSize: 16,
-                            color: 'var(--fs-heading)',
-                            lineHeight: 1.1,
+                            fontWeight: 700,
+                            fontSize: 13,
+                            borderRadius: 6,
                           }}
+                          aria-hidden="true"
                         >
-                          {ex.name}
-                        </p>
-                        {ex.muscleGroup && (
+                          {exIdx + 1}
+                        </div>
+                        <div className="min-w-0">
                           <p
-                            className="truncate mt-0.5"
+                            className="truncate"
                             style={{
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: 9,
-                              letterSpacing: '-0.01em',
-                              color: 'var(--fs-muted)',
+                              fontFamily: 'var(--font-display)',
+                              fontWeight: 600,
+                              fontSize: 16,
+                              color: 'var(--fs-heading)',
+                              lineHeight: 1.1,
                             }}
                           >
-                            {translateMuscle(ex.muscleGroup)}
+                            {ex.name}
                           </p>
-                        )}
+                          {ex.muscleGroup && (
+                            <p
+                              className="truncate mt-0.5"
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: 9,
+                                letterSpacing: '-0.01em',
+                                color: 'var(--fs-muted)',
+                              }}
+                            >
+                              {translateMuscle(ex.muscleGroup)}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeExercise(exIdx)}
-                      aria-label={`הסרת ${ex.name} מהתוכנית`}
-                      className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
-                      style={{ width: 32, height: 32, color: 'var(--fs-muted)' }}
-                    >
-                      <TrashIcon style={{ width: 16, height: 16 }} />
-                    </button>
-                  </div>
-
-                  {/* Column labels */}
-                  <div className="grid mt-2 mb-1" style={{ gridTemplateColumns: SET_GRID, gap: 8 }}>
-                    <span />
-                    <span
-                      className="text-center"
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 9,
-                        letterSpacing: '-0.01em',
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      משקל (ק"ג)
-                    </span>
-                    <span
-                      className="text-center"
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 9,
-                        letterSpacing: '-0.01em',
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      חזרות
-                    </span>
-                    <span />
-                  </div>
-
-                  {sets.map((s, setIdx) => (
-                    <PlanSetRow
-                      key={s.id}
-                      index={setIdx}
-                      weight={s.weight}
-                      reps={s.reps}
-                      weightIncrement={weightIncrement}
-                      ghostWeight={showGhostValues ? prevSets?.[setIdx]?.weight : undefined}
-                      ghostReps={showGhostValues ? prevSets?.[setIdx]?.reps : undefined}
-                      canRemove={sets.length > 1}
-                      onChange={(field, value) => updateSet(exIdx, setIdx, field, value)}
-                      onRemove={() => removeSet(exIdx, setIdx)}
-                    />
-                  ))}
-
-                  {/* Per-card actions */}
-                  <div className="flex items-center mt-2" style={{ gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => addSet(exIdx)}
-                      className="flex items-center justify-center cursor-pointer focus-ring"
-                      style={{
-                        gap: 6,
-                        flex: 1,
-                        padding: '8px 12px',
-                        background: 'var(--fs-surface-2)',
-                        color: 'var(--fs-heading)',
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 12,
-                        letterSpacing: '-0.01em',
-                        borderRadius: 8,
-                      }}
-                    >
-                      <PlusIcon style={{ width: 14, height: 14 }} />
-                      הוספת סט
-                    </button>
-
-                    {hasPrevious && (
                       <button
                         type="button"
-                        onClick={() => fillFromPrevious(exIdx)}
+                        onClick={() => removeExercise(exIdx)}
+                        aria-label={`הסרת ${ex.name} מהתוכנית`}
+                        className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
+                        style={{ width: 32, height: 32, color: 'var(--fs-muted)' }}
+                      >
+                        <TrashIcon style={{ width: 16, height: 16 }} />
+                      </button>
+                    </div>
+
+                    {/* Column labels */}
+                    <div
+                      className="grid mt-2 mb-1"
+                      style={{ gridTemplateColumns: SET_GRID, gap: 8 }}
+                    >
+                      <span />
+                      <span
+                        className="text-center"
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 9,
+                          letterSpacing: '-0.01em',
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        משקל (ק"ג)
+                      </span>
+                      <span
+                        className="text-center"
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 9,
+                          letterSpacing: '-0.01em',
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        חזרות
+                      </span>
+                      <span />
+                    </div>
+
+                    {sets.map((s, setIdx) => (
+                      <PlanSetRow
+                        key={s.id}
+                        index={setIdx}
+                        weight={s.weight}
+                        reps={s.reps}
+                        weightIncrement={weightIncrement}
+                        ghostWeight={showGhostValues ? prevSets?.[setIdx]?.weight : undefined}
+                        ghostReps={showGhostValues ? prevSets?.[setIdx]?.reps : undefined}
+                        canRemove={sets.length > 1}
+                        onChange={(field, value) => updateSet(exIdx, setIdx, field, value)}
+                        onRemove={() => removeSet(exIdx, setIdx)}
+                      />
+                    ))}
+
+                    {/* Per-card actions */}
+                    <div className="flex items-center mt-2" style={{ gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => addSet(exIdx)}
                         className="flex items-center justify-center cursor-pointer focus-ring"
                         style={{
                           gap: 6,
+                          flex: 1,
                           padding: '8px 12px',
-                          background: 'transparent',
-                          color: 'var(--fs-accent-2, var(--fs-accent))',
-                          border:
-                            '1.5px solid color-mix(in srgb, var(--fs-accent) 50%, transparent)',
+                          background: 'var(--fs-surface-2)',
+                          color: 'var(--fs-heading)',
                           fontFamily: 'var(--font-display)',
                           fontWeight: 700,
                           fontSize: 12,
                           letterSpacing: '-0.01em',
                           borderRadius: 8,
                         }}
-                        aria-label={`מלא מהקודם — משקל וחזרות של ${ex.name}`}
                       >
-                        <WandIcon style={{ width: 14, height: 14 }} />
-                        מלא מהקודם
+                        <PlusIcon style={{ width: 14, height: 14 }} />
+                        הוספת סט
                       </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {/* Add exercise */}
-        <button
-          type="button"
-          onClick={handleAddExercise}
-          className="w-full flex items-center justify-center mt-3 cursor-pointer focus-ring"
-          style={{
-            gap: 8,
-            padding: '14px',
-            background: 'transparent',
-            color: 'var(--fs-primary)',
-            border: '2px dashed color-mix(in srgb, var(--fs-primary) 40%, transparent)',
-            borderRadius: 'var(--radius-asymmetric, 14px)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 13,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          <PlusIcon style={{ width: 16, height: 16 }} />
-          הוספת תרגיל
-        </button>
+                      {hasPrevious && (
+                        <button
+                          type="button"
+                          onClick={() => fillFromPrevious(exIdx)}
+                          className="flex items-center justify-center cursor-pointer focus-ring"
+                          style={{
+                            gap: 6,
+                            padding: '8px 12px',
+                            background: 'transparent',
+                            color: 'var(--fs-accent-2, var(--fs-accent))',
+                            border:
+                              '1.5px solid color-mix(in srgb, var(--fs-accent) 50%, transparent)',
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 12,
+                            letterSpacing: '-0.01em',
+                            borderRadius: 8,
+                          }}
+                          aria-label={`מלא מהקודם — משקל וחזרות של ${ex.name}`}
+                        >
+                          <WandIcon style={{ width: 14, height: 14 }} />
+                          מלא מהקודם
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Add exercise */}
+          <button
+            type="button"
+            onClick={handleAddExercise}
+            className="w-full flex items-center justify-center mt-3 cursor-pointer focus-ring"
+            style={{
+              gap: 8,
+              padding: '14px',
+              background: 'transparent',
+              color: 'var(--fs-heading)',
+              border: '2px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+              borderRadius: 'var(--radius-asymmetric, 14px)',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 600,
+              fontSize: 13,
+              letterSpacing: '-0.01em',
+            }}
+          >
+            <PlusIcon style={{ width: 16, height: 16 }} />
+            הוספת תרגיל
+          </button>
+        </div>
       </div>
 
       {/* ── FOOTER CTA ── */}
       <div
-        className="flex-shrink-0 px-5 pt-3 flex flex-col"
+        className="flex-shrink-0 px-5 pt-3"
         style={{
-          gap: 8,
           // The sheet body already supplies depth. A solid action footer avoids
           // stacking another backdrop sample above the persistent app chrome.
           background: 'var(--fs-surface)',
@@ -469,29 +473,31 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
           paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        <button
-          type="button"
-          onClick={handleStart}
-          disabled={draft.length === 0}
-          className="start-workout-btn focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
-          aria-label="התחלת אימון לפי התוכנית"
-        >
-          <DumbbellIcon style={{ width: 20, height: 20 }} />
-          התחלת אימון
-        </button>
+        <div className="max-w-5xl mx-auto w-full flex flex-col lg:flex-row-reverse gap-2">
+          <button
+            type="button"
+            onClick={handleStart}
+            disabled={draft.length === 0}
+            className="start-workout-btn focus-ring disabled:opacity-40 disabled:cursor-not-allowed lg:flex-1"
+            aria-label="התחלת אימון לפי התוכנית"
+          >
+            <DumbbellIcon style={{ width: 20, height: 20 }} />
+            התחלת אימון
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            onCancel();
-          }}
-          className="cta-ghost w-full focus-ring"
-          aria-label="חזרה לבחירת תרגילים"
-        >
-          <BackIcon style={{ width: 16, height: 16 }} />
-          חזרה
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              onCancel();
+            }}
+            className="cta-ghost w-full lg:w-auto lg:px-6 focus-ring"
+            aria-label="חזרה לבחירת תרגילים"
+          >
+            <BackIcon style={{ width: 16, height: 16 }} />
+            חזרה
+          </button>
+        </div>
       </div>
 
       {/* Nested overlays — feed the local draft, no reducer coupling */}

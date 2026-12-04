@@ -14,6 +14,8 @@ import { usePreviousData } from './usePreviousData';
 export interface PreviousSetData {
   /** The matching set from the previous session (same index), if any. */
   previousSet: WorkoutSet | undefined;
+  /** All sets from the previous session for this exercise (for desktop multi-set tables). */
+  previousSets: WorkoutSet[] | undefined;
   /** Show the ghost weight: ghosts enabled, no current weight, previous exists. */
   showGhostWeight: boolean;
   /** Show the ghost reps: ghosts enabled, no current reps, previous exists. */
@@ -42,7 +44,13 @@ export function usePreviousSetData(
   const showGhostWeight = showGhostValues && !currentSet.weight && !!previousSet?.weight;
   const showGhostReps = showGhostValues && !currentSet.reps && !!previousSet?.reps;
 
-  return { previousSet, showGhostWeight, showGhostReps, isLoading };
+  return {
+    previousSet,
+    previousSets: previousSets ?? undefined,
+    showGhostWeight,
+    showGhostReps,
+    isLoading,
+  };
 }
 
 export default usePreviousSetData;

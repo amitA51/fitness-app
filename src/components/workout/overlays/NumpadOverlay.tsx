@@ -546,6 +546,54 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
     // The advance flow only makes sense from weight → reps.
     const showAdvance = target === 'weight' && onSubmitAdvance !== undefined;
 
+    // Physical keyboard support while the numpad overlay is open: lets desktop
+    // and tablet-keyboard users enter numbers, Tab to reps, and Enter to confirm.
+    useEffect(() => {
+      if (!isOpen) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          handleInput(e.key);
+        } else if ((e.key === '.' || e.key === ',') && target === 'weight') {
+          e.preventDefault();
+          handleInput('.');
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleDelete();
+        } else if ((e.key === 'Delete' || e.key.toLowerCase() === 'c') && onClear) {
+          e.preventDefault();
+          handleClear();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          handleAdjust(target === 'weight' ? 2.5 : 1);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          handleAdjust(target === 'weight' ? -2.5 : -1);
+        } else if (e.key === 'Tab' && !e.shiftKey && showAdvance && !isConfirmDisabled) {
+          e.preventDefault();
+          handleSubmitAdvance();
+        } else if (e.key === 'Enter' && !isConfirmDisabled) {
+          e.preventDefault();
+          handleSubmit();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [
+      isOpen,
+      target,
+      onClear,
+      showAdvance,
+      isConfirmDisabled,
+      handleInput,
+      handleDelete,
+      handleClear,
+      handleAdjust,
+      handleSubmitAdvance,
+      handleSubmit,
+    ]);
+
     // Number pad keys - weight allows decimal, reps doesn't
     const keys: (number | string | null)[][] = useMemo(
       () =>
@@ -596,7 +644,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
             prop at all, so the most-touched surface in the product could only be
             dismissed by button, backdrop or Escape. */}
         <div
-          className="w-full max-w-md mx-auto overflow-hidden glass-surface-dark"
+          className="w-full max-w-md mx-auto overflow-hidden glass-surface-dark lg:rounded-[24px]"
           style={{
             backgroundColor: 'var(--fs-bg)',
             // --fs-edge, not --fs-primary: this 2px rule is the sheet's only
@@ -856,6 +904,26 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                   הבא
                 </m.button>
               )}
+            </div>
+            <div
+              className="hidden lg:flex items-center justify-center gap-3 mt-2.5 text-[11px]"
+              style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+            >
+              <span>הקלידו מספרים מהמקלדת</span>
+              <span>·</span>
+              <span>
+                <kbd dir="ltr" className="font-mono">
+                  Tab
+                </kbd>{' '}
+                הבא
+              </span>
+              <span>·</span>
+              <span>
+                <kbd dir="ltr" className="font-mono">
+                  Enter
+                </kbd>{' '}
+                אישור
+              </span>
             </div>
           </div>
         </div>

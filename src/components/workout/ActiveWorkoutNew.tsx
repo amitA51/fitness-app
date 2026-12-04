@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { ActiveExercise, PersonalItem, WorkoutSettings } from '../../types';
 
 import { getProgramDayMetadata } from '../../data/bbtProgramMetadata';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { listMyAssignments } from '../../services/coach';
 import { normalizeExerciseName } from '../../services/prService';
 import { TRAINING_DAYS, getProgress } from '../../services/programProgressService';
@@ -22,6 +23,7 @@ import type { SwapLibraryMeta } from './core/workoutTypes';
 
 // Components
 import { ExerciseDisplay, ProgressBar } from './components';
+import DesktopExerciseRail from './components/DesktopExerciseRail';
 import DraftConflictDialog from './components/DraftConflictDialog';
 import PRCelebrationBanner from './components/PRCelebrationBanner';
 import SupersetPicker from './components/SupersetPicker';
@@ -88,6 +90,7 @@ export const WorkoutContent: React.FC<{
   const state = useWorkoutState();
   const dispatch = useWorkoutDispatch();
   const derived = useWorkoutDerived();
+  const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -533,6 +536,66 @@ export const WorkoutContent: React.FC<{
       onChangeExercise: handleChangeExercise,
     });
 
+  // Desktop keyboard workflow for active workouts:
+  //   Ctrl+Enter / Cmd+Enter → complete current set
+  //   Alt+ArrowLeft          → next exercise (RTL forward)
+  //   Alt+ArrowRight         → previous exercise (RTL back)
+  //   Alt+N                  → open exercise selector
+  const hasBlockingWorkoutOverlay =
+    state.numpad.isOpen ||
+    state.showExerciseSelector ||
+    state.showQuickForm ||
+    state.showSettings ||
+    state.showPlateCalc ||
+    state.showTutorial ||
+    state.isDrawerOpen ||
+    showFinishConfirm ||
+    supersetPickerOpen;
+
+  useEffect(() => {
+    if (!isDesktop || !hasLiveSession || hasBlockingWorkoutOverlay) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        handleCompleteSet();
+      } else if (e.altKey && e.key === 'ArrowLeft') {
+        if (state.currentExerciseIndex < state.exercises.length - 1) {
+          e.preventDefault();
+          handleChangeExercise(state.currentExerciseIndex + 1);
+        }
+      } else if (e.altKey && e.key === 'ArrowRight') {
+        if (state.currentExerciseIndex > 0) {
+          e.preventDefault();
+          handleChangeExercise(state.currentExerciseIndex - 1);
+        }
+      } else if (e.altKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        handleOpenSelector();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isDesktop,
+    hasLiveSession,
+    hasBlockingWorkoutOverlay,
+    handleCompleteSet,
+    handleChangeExercise,
+    handleOpenSelector,
+    state.currentExerciseIndex,
+    state.exercises.length,
+  ]);
+
+  const handleDeleteCurrentExerciseSet = useCallback(
+    (setIndex: number) => handleDeleteSet(state.currentExerciseIndex, setIndex),
+    [handleDeleteSet, state.currentExerciseIndex]
+  );
+
+  const totalSetsInWorkout = useMemo(
+    () => state.exercises.reduce((sum, ex) => sum + (ex.sets?.length ?? 0), 0),
+    [state.exercises]
+  );
+
   // Start the coach-assigned program. When its template is already on this
   // device, go at once (the coach's latest version is fetched in the background);
   // otherwise fetch just that template, capped at TEMPLATE_START_WAIT_MS. It used
@@ -764,15 +827,27 @@ export const WorkoutContent: React.FC<{
           nextSetReps={nextSetTargets?.reps}
         />
 
-        {/* Middle: exercise card (pinned) + scrollable content */}
+        {/* Middle: desktop exercise rail + exercise card & live sets */}
         <div
-          className="flex-1 min-h-0 flex items-stretch"
-          onPointerDown={handleSwipePointerDown}
-          onPointerMove={handleSwipePointerMove}
-          onPointerUp={handleSwipePointerEnd}
-          onPointerCancel={handleSwipePointerEnd}
+          className="flex-1 min-h-0 flex items-stretch w-full max-w-[1360px] mx-auto"
+          onPointerDown={isDesktop ? undefined : handleSwipePointerDown}
+          onPointerMove={isDesktop ? undefined : handleSwipePointerMove}
+          onPointerUp={isDesktop ? undefined : handleSwipePointerEnd}
+          onPointerCancel={isDesktop ? undefined : handleSwipePointerEnd}
           style={{ touchAction: 'pan-y', overscrollBehavior: 'contain', overflow: 'hidden' }}
         >
+          <DesktopExerciseRail
+            exercises={state.exercises}
+            currentExerciseIndex={state.currentExerciseIndex}
+            totalVolume={derived.totalVolume}
+            completedSetsCount={derived.completedSetsCount}
+            totalSetsCount={totalSetsInWorkout}
+            supersetGroups={state.supersetGroups}
+            onSelectExercise={handleChangeExercise}
+            onAddExercise={handleOpenSelector}
+            onReorderExercises={handleReorderExercises}
+            onRemoveExercise={handleRemoveExercise}
+          />
           <ExerciseDisplay
             exercise={derived.currentExercise}
             displaySetIndex={derived.activeSetIndex}
@@ -807,6 +882,7 @@ export const WorkoutContent: React.FC<{
             onOpenAICoach={handleOpenTutorial}
             equipment={currentEquipment}
             onLogInterval={handleLogInterval}
+            onDeleteSet={handleDeleteCurrentExerciseSet}
           />
         </div>
 
@@ -818,6 +894,7 @@ export const WorkoutContent: React.FC<{
           onOpenDrawer={handleOpenDrawer}
           onAddExercise={handleOpenSelector}
           onCompleteSet={handleCompleteSet}
+          onFinishWorkout={handleFinishRequest}
           supersetGroups={state.supersetGroups}
         />
       </div>

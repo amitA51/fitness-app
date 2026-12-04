@@ -3,7 +3,7 @@
 import { AnimatePresence, m } from 'framer-motion';
 import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import type React from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EQUIPMENT_KEYS, translateEquipment } from '../../../constants/equipmentNames';
 import {
   FORCE_KEYS,
@@ -15,6 +15,7 @@ import {
   translateMechanic,
 } from '../../../constants/exerciseClassification';
 import { MUSCLE_FILTER_KEYS, translateMuscle } from '../../../constants/muscleNames';
+import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { PersonalExercise } from '../../../types';
 
@@ -74,6 +75,16 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
   onClearFilters,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const isDesktop = useIsDesktop();
+
+  // On desktop, immediately focus the exercise search input when the picker opens
+  // so lifters can start typing an exercise name right away without clicking.
+  useEffect(() => {
+    if (!isDesktop) return;
+    const raf = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(raf);
+  }, [isDesktop]);
+
   const hasAdvancedFilters = Boolean(
     onEquipmentChange || onMechanicChange || onForceChange || onLevelChange
   );

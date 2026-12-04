@@ -202,6 +202,8 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       variant="bottomSheet"
+      desktopMode="dialog"
+      desktopSize="xl"
       zLevel="extreme"
       backdropOpacity={60}
       blur="none"
@@ -216,7 +218,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
           sheet tracked at half finger speed, and projected momentum linearly at
           `velocity * 0.18` instead of the house exponential-decay projection. */}
       <div
-        className="w-full flex flex-col"
+        className="w-full flex flex-col rounded-t-[28px] lg:rounded-[28px] lg:max-h-[86dvh]"
         style={{
           // 96dvh, not 92: the 67px of app chrome that used to peek above the
           // sheet was the first of six bars stacked over the exercise list. A
@@ -224,7 +226,6 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
           // other routes (drag, X, Escape, backdrop tap).
           maxHeight: '96dvh',
           overflow: 'hidden',
-          borderRadius: '28px 28px 0 0',
           boxShadow: 'var(--elevation-3)',
         }}
       >

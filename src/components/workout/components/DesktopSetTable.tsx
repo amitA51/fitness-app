@@ -1,0 +1,599 @@
+import {
+  Check,
+  Flame,
+  Plus,
+  RotateCcw,
+  SkipForward,
+  Trash2,
+  TrendingDown,
+  Zap,
+} from 'lucide-react';
+import { memo, useRef } from 'react';
+import type { Exercise, SetTechnique, WorkoutSet } from '../../../types';
+
+const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
+
+export interface DesktopSetTableProps {
+  exercise: Exercise;
+  activeSetIndex: number;
+  previousSets?: WorkoutSet[];
+  weightIncrement: number;
+  isExerciseComplete: boolean;
+  showLoadColumn: boolean;
+  onUpdateActiveSet: (field: 'weight' | 'reps', value: number) => void;
+  onEditSet: (setIndex: number, updates: Partial<WorkoutSet>) => void;
+  onCompleteActiveSet: () => void;
+  onAddSet?: () => void;
+  onDeleteSet?: (setIndex: number) => void;
+  onUndo?: () => void;
+  onSkipSet?: () => void;
+  onToggleTechnique?: (technique: SetTechnique, value: boolean) => void;
+  onAddWarmupRamp?: (workingWeight: number) => void;
+}
+
+/**
+ * Full-width keyboard-first live set table for desktop active workouts (>= 1024px).
+ * Displays all sets of the current exercise at once so lifters can type weights,
+ * reps, and RPE directly with Tab/Enter, click previous values to copy them,
+ * mark warmup/drop/failure tags, and edit completed sets inline without opening modals.
+ */
+export const DesktopSetTable = memo(function DesktopSetTable({
+  exercise,
+  activeSetIndex,
+  previousSets,
+  weightIncrement,
+  isExerciseComplete,
+  showLoadColumn,
+  onUpdateActiveSet,
+  onEditSet,
+  onCompleteActiveSet,
+  onAddSet,
+  onDeleteSet,
+  onUndo,
+  onSkipSet,
+  onToggleTechnique,
+  onAddWarmupRamp,
+}: DesktopSetTableProps) {
+  const sets = exercise.sets ?? [];
+  const repsRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const activeSet = sets[activeSetIndex];
+  const completedCount = sets.filter((s) => s.completedAt).length;
+  const hasWarmups = sets.some((s) => s.isWarmup);
+  const activeWorkingWeight = activeSet?.weight ?? 0;
+
+  let workingNumber = 0;
+
+  const handleFieldChange = (setIdx: number, field: 'weight' | 'reps', rawValue: string) => {
+    const parsed = rawValue === '' ? 0 : Number.parseFloat(rawValue);
+    const safeVal = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    if (setIdx === activeSetIndex && !sets[setIdx]?.completedAt) {
+      onUpdateActiveSet(field, safeVal);
+    } else {
+      onEditSet(setIdx, { [field]: safeVal });
+    }
+  };
+
+  const handleCopyPrevious = (setIdx: number, prev: WorkoutSet) => {
+    const updates: Partial<WorkoutSet> = {};
+    if (typeof prev.weight === 'number' && prev.weight > 0) updates.weight = prev.weight;
+    if (typeof prev.reps === 'number' && prev.reps > 0) updates.reps = prev.reps;
+    if (Object.keys(updates).length === 0) return;
+
+    if (setIdx === activeSetIndex && !sets[setIdx]?.completedAt) {
+      if (updates.weight !== undefined) onUpdateActiveSet('weight', updates.weight);
+      if (updates.reps !== undefined) onUpdateActiveSet('reps', updates.reps);
+    } else {
+      onEditSet(setIdx, updates);
+    }
+  };
+
+  const cycleSetBadge = (setIdx: number, s: WorkoutSet) => {
+    if (setIdx === activeSetIndex && onToggleTechnique && !s.completedAt) {
+      if (s.isWarmup) {
+        onToggleTechnique('warmup', false);
+        onToggleTechnique('dropSet', true);
+      } else if (s.isDropSet) {
+        onToggleTechnique('dropSet', false);
+        onToggleTechnique('failure', true);
+      } else if (s.isFailure) {
+        onToggleTechnique('failure', false);
+      } else {
+        onToggleTechnique('warmup', true);
+      }
+      return;
+    }
+
+    // For non-active rows, toggle warmup/drop/failure via onEditSet
+    if (s.isWarmup) {
+      onEditSet(setIdx, { isWarmup: false, isDropSet: true, isFailure: false });
+    } else if (s.isDropSet) {
+      onEditSet(setIdx, { isWarmup: false, isDropSet: false, isFailure: true });
+    } else if (s.isFailure) {
+      onEditSet(setIdx, { isWarmup: false, isDropSet: false, isFailure: false });
+    } else {
+      onEditSet(setIdx, { isWarmup: true, isDropSet: false, isFailure: false });
+    }
+  };
+
+  return (
+    <div
+      className="flex flex-col gap-3"
+      style={{
+        background: 'var(--fs-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--shadow-card)',
+        overflow: 'hidden',
+      }}
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" aria-label={`טבלת סטים עבור ${exercise.name}`}>
+          <thead>
+            <tr
+              style={{
+                borderBottom: '1px solid var(--color-separator)',
+                background: 'var(--fs-surface-2)',
+              }}
+            >
+              <th
+                scope="col"
+                className="py-2.5 ps-4 pe-2 text-start"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--fs-muted)',
+                  width: 84,
+                }}
+              >
+                סט
+              </th>
+              <th
+                scope="col"
+                className="py-2.5 px-2 text-start"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--fs-muted)',
+                  width: 140,
+                }}
+              >
+                אימון קודם
+              </th>
+              {showLoadColumn && (
+                <th
+                  scope="col"
+                  className="py-2.5 px-2 text-center"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: 'var(--fs-muted)',
+                  }}
+                >
+                  משקל (ק״ג)
+                </th>
+              )}
+              <th
+                scope="col"
+                className="py-2.5 px-2 text-center"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                חזרות
+              </th>
+              <th
+                scope="col"
+                className="py-2.5 px-2 text-center"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--fs-muted)',
+                  width: 96,
+                }}
+              >
+                RPE
+              </th>
+              <th
+                scope="col"
+                className="py-2.5 ps-2 pe-4 text-end"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: 'var(--fs-muted)',
+                  width: 110,
+                }}
+              >
+                סטטוס
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {sets.map((s, idx) => {
+              const isActive = !isExerciseComplete && idx === activeSetIndex;
+              const isCompleted = Boolean(s.completedAt);
+              const prev = previousSets?.[idx];
+              const hasPrev = Boolean(prev && ((prev.weight ?? 0) > 0 || (prev.reps ?? 0) > 0));
+              if (!s.isWarmup) workingNumber += 1;
+              const setDisplayNum = s.isWarmup ? 'ח' : String(workingNumber);
+
+              const typeBadge = s.isWarmup
+                ? { label: 'חימום', icon: Flame, tone: 'var(--fs-warn)' }
+                : s.isDropSet
+                  ? { label: 'דרופ', icon: TrendingDown, tone: 'var(--fs-accent-text)' }
+                  : s.isFailure
+                    ? { label: 'כשל', icon: Zap, tone: 'var(--color-error)' }
+                    : null;
+
+              return (
+                <tr
+                  key={s.id || idx}
+                  className="group transition-colors"
+                  style={{
+                    borderBottom:
+                      idx < sets.length - 1 ? '1px solid var(--color-separator)' : 'none',
+                    background: isActive
+                      ? 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))'
+                      : isCompleted
+                        ? 'color-mix(in srgb, var(--fs-accent) 4%, var(--fs-surface))'
+                        : 'transparent',
+                  }}
+                >
+                  {/* Set # / Type toggle */}
+                  <td
+                    className="py-2.5 ps-4 pe-2"
+                    style={{
+                      borderInlineStart: isActive
+                        ? '3px solid var(--fs-accent)'
+                        : '3px solid transparent',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => cycleSetBadge(idx, s)}
+                      title="לחיצה להחלפת סוג הסט (עבודה / חימום / דרופ / כשל)"
+                      aria-label={`סט ${idx + 1}${typeBadge ? ` (${typeBadge.label})` : ''} — לחיצה לשינוי סוג הסט`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                      style={{
+                        background: isActive
+                          ? 'var(--fs-heading)'
+                          : typeBadge
+                            ? 'var(--fs-surface-2)'
+                            : 'var(--fs-surface-2)',
+                        color: isActive
+                          ? 'var(--fs-surface)'
+                          : typeBadge
+                            ? typeBadge.tone
+                            : 'var(--fs-ink)',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        minHeight: 36,
+                      }}
+                    >
+                      {typeBadge ? (
+                        <>
+                          <typeBadge.icon size={13} aria-hidden="true" />
+                          <span>{typeBadge.label}</span>
+                        </>
+                      ) : (
+                        <span dir="ltr">{setDisplayNum}</span>
+                      )}
+                    </button>
+                  </td>
+
+                  {/* Previous value — clickable 1-tap fill */}
+                  <td className="py-2.5 px-2">
+                    {hasPrev && prev ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPrevious(idx, prev)}
+                        title="לחיצה להעתקת הערכים מהאימון הקודם"
+                        aria-label={`העתקת אימון קודם לסט ${idx + 1}: ${prev.weight ?? 0} ק״ג כפול ${prev.reps ?? 0}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                        style={{
+                          background: 'transparent',
+                          border: '1px solid var(--color-border)',
+                          color: 'var(--fs-muted)',
+                          cursor: 'pointer',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          minHeight: 34,
+                        }}
+                      >
+                        <span dir="ltr" className="kinetic-number">
+                          {prev.weight ? `${prev.weight}` : '—'} × {prev.reps ?? '—'}
+                        </span>
+                      </button>
+                    ) : (
+                      <span style={{ color: 'var(--fs-muted)', fontSize: 12 }}>—</span>
+                    )}
+                  </td>
+
+                  {/* Weight direct numeric input */}
+                  {showLoadColumn && (
+                    <td className="py-2.5 px-2 text-center">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        dir="ltr"
+                        min={0}
+                        step={weightIncrement}
+                        value={s.weight ? String(s.weight) : ''}
+                        placeholder={prev?.weight ? String(prev.weight) : '0'}
+                        aria-label={`משקל לסט ${idx + 1} בקילוגרמים`}
+                        onChange={(e) => handleFieldChange(idx, 'weight', e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                            e.preventDefault();
+                            repsRefs.current[idx]?.focus();
+                            repsRefs.current[idx]?.select();
+                          }
+                        }}
+                        className="w-24 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors"
+                        style={{
+                          minHeight: 40,
+                          background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',
+                          border: isActive
+                            ? '1.5px solid color-mix(in srgb, var(--fs-accent) 60%, var(--color-border))'
+                            : '1px solid var(--color-border)',
+                          color: 'var(--fs-heading)',
+                          fontFamily: 'var(--font-display)',
+                          fontSize: 16,
+                          fontWeight: 700,
+                        }}
+                      />
+                    </td>
+                  )}
+
+                  {/* Reps direct numeric input */}
+                  <td className="py-2.5 px-2 text-center">
+                    <input
+                      ref={(el) => {
+                        repsRefs.current[idx] = el;
+                      }}
+                      type="number"
+                      inputMode="numeric"
+                      dir="ltr"
+                      min={0}
+                      step={1}
+                      value={s.reps ? String(s.reps) : ''}
+                      placeholder={prev?.reps ? String(prev.reps) : '0'}
+                      aria-label={`חזרות לסט ${idx + 1}`}
+                      onChange={(e) => handleFieldChange(idx, 'reps', e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && isActive) {
+                          e.preventDefault();
+                          onCompleteActiveSet();
+                        }
+                      }}
+                      className="w-20 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors"
+                      style={{
+                        minHeight: 40,
+                        background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',
+                        border: isActive
+                          ? '1.5px solid color-mix(in srgb, var(--fs-accent) 60%, var(--color-border))'
+                          : '1px solid var(--color-border)',
+                        color: 'var(--fs-heading)',
+                        fontFamily: 'var(--font-display)',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    />
+                  </td>
+
+                  {/* RPE select */}
+                  <td className="py-2.5 px-2 text-center">
+                    <select
+                      aria-label={`דירוג מאמץ RPE לסט ${idx + 1}`}
+                      value={s.rpe ? String(s.rpe) : ''}
+                      onChange={(e) => {
+                        const val = e.target.value ? Number.parseFloat(e.target.value) : undefined;
+                        onEditSet(idx, { rpe: val });
+                      }}
+                      className="rounded-lg px-2 py-1.5 text-center focus-ring"
+                      style={{
+                        minHeight: 38,
+                        background: 'var(--fs-surface-2)',
+                        border: '1px solid var(--color-border)',
+                        color: s.rpe ? 'var(--fs-heading)' : 'var(--fs-muted)',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <option value="">—</option>
+                      {RPE_OPTIONS.map((r) => (
+                        <option key={r} value={String(r)}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+
+                  {/* Status / Complete / Delete */}
+                  <td className="py-2.5 ps-2 pe-4 text-end">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {isCompleted ? (
+                        <span
+                          className="inline-flex items-center justify-center rounded-xl"
+                          aria-label={`סט ${idx + 1} הושלם`}
+                          style={{
+                            width: 38,
+                            height: 38,
+                            background: 'var(--fs-accent)',
+                            color: 'var(--color-ink-on-accent)',
+                          }}
+                        >
+                          <Check size={17} strokeWidth={3} aria-hidden="true" />
+                        </span>
+                      ) : isActive ? (
+                        <button
+                          type="button"
+                          onClick={onCompleteActiveSet}
+                          aria-label={`סימון סט ${idx + 1} כהושלם`}
+                          title="סיום סט (Enter או Ctrl+Enter)"
+                          className="inline-flex items-center justify-center gap-1 px-3 rounded-xl font-bold transition-transform active:scale-95 focus-ring"
+                          style={{
+                            minHeight: 38,
+                            background: 'var(--fs-accent)',
+                            color: 'var(--color-ink-on-accent)',
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 13,
+                          }}
+                        >
+                          <Check size={15} strokeWidth={3} aria-hidden="true" />
+                          <span>בוצע</span>
+                        </button>
+                      ) : (
+                        <span
+                          className="inline-flex items-center justify-center rounded-xl"
+                          aria-label={`סט ${idx + 1} ממתין`}
+                          style={{
+                            width: 38,
+                            height: 38,
+                            background: 'var(--fs-surface-2)',
+                            color: 'var(--fs-muted)',
+                            fontSize: 11,
+                          }}
+                        >
+                          —
+                        </span>
+                      )}
+
+                      {onDeleteSet && sets.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSet(idx)}
+                          aria-label={`מחיקת סט ${idx + 1}`}
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center justify-center rounded-lg hover:bg-[var(--color-error-muted)] transition-opacity focus-ring"
+                          style={{
+                            width: 32,
+                            height: 32,
+                            color: 'var(--color-error)',
+                            background: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Table Footer Controls */}
+      <div
+        className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+        style={{
+          borderTop: '1px solid var(--color-separator)',
+          background: 'var(--fs-surface-2)',
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {onAddSet && (
+            <button
+              type="button"
+              onClick={onAddSet}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+              style={{
+                minHeight: 38,
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--fs-heading)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={15} aria-hidden="true" />
+              הוספת סט
+            </button>
+          )}
+
+          {onAddWarmupRamp && !isExerciseComplete && !hasWarmups && activeWorkingWeight >= 20 && (
+            <button
+              type="button"
+              onClick={() => onAddWarmupRamp(activeWorkingWeight)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+              style={{
+                minHeight: 38,
+                background: 'transparent',
+                border: '1px solid var(--color-border)',
+                color: 'var(--fs-ink-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12.5,
+                cursor: 'pointer',
+              }}
+            >
+              <Flame size={14} style={{ color: 'var(--fs-warn)' }} aria-hidden="true" />
+              סטי חימום (40/60/80%)
+            </button>
+          )}
+
+          {activeSet?.isWarmup && !isExerciseComplete && onSkipSet && (
+            <button
+              type="button"
+              onClick={onSkipSet}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+              style={{
+                minHeight: 38,
+                background: 'transparent',
+                border: '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+                color: 'var(--fs-accent-text)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12.5,
+                cursor: 'pointer',
+              }}
+            >
+              <SkipForward size={14} aria-hidden="true" />
+              דילוג על סט החימום
+            </button>
+          )}
+        </div>
+
+        {completedCount > 0 && onUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-medium transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+            style={{
+              minHeight: 38,
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--fs-muted)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12.5,
+              cursor: 'pointer',
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            ביטול סט אחרון
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
+export default DesktopSetTable;

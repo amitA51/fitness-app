@@ -1,4 +1,6 @@
+import { Check, ChevronLeft } from 'lucide-react';
 import React, { useCallback } from 'react';
+import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import type { Exercise } from '../../../types';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import ExerciseNav from '../components/ExerciseNav';
@@ -12,6 +14,7 @@ interface WorkoutBottomBarProps {
   onOpenDrawer: () => void;
   onAddExercise: () => void;
   onCompleteSet: () => void;
+  onFinishWorkout?: () => void;
   supersetGroups?: SupersetGroup[];
 }
 
@@ -33,8 +36,10 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   onOpenDrawer,
   onAddExercise,
   onCompleteSet,
+  onFinishWorkout,
   supersetGroups,
 }) => {
+  const isDesktop = useIsDesktop();
   const nextIncompleteAfter = exercises
     .slice(currentExerciseIndex + 1)
     .find((ex) => !isExerciseDone(ex));
@@ -71,19 +76,137 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   // would put the same pair of numbers on screen twice and lengthen a label
   // that must stay on one line inside the track.
   let completeLabel: string;
+  let desktopCompleteLabel: string;
   if (isExerciseComplete) {
     completeLabel = 'התרגיל הושלם';
+    desktopCompleteLabel = 'התרגיל הושלם';
   } else if (activeIsWarmup) {
     const pos = Math.min(curWarmupCompleted + 1, Math.max(curWarmupTotal, 1));
     completeLabel = `החליקו לסיום חימום ${fmtNum(pos)}`;
+    desktopCompleteLabel = `סיום חימום ${fmtNum(pos)}`;
   } else {
     const pos = Math.min(curWorkingCompleted + 1, Math.max(curWorkingTotal, 1));
     completeLabel = `החליקו לסיום סט ${fmtNum(pos)}`;
+    desktopCompleteLabel = `סיום סט ${fmtNum(pos)}`;
   }
 
   const goToNextExercise = useCallback(() => {
     if (nextExIndex >= 0) onChangeExercise(nextExIndex);
   }, [nextExIndex, onChangeExercise]);
+
+  if (isDesktop) {
+    return (
+      <div
+        className="w-full flex-shrink-0"
+        style={{
+          background: 'var(--fs-surface)',
+          borderTop: '1px solid var(--color-separator)',
+          padding: '12px 20px',
+        }}
+      >
+        <div className="max-w-[1360px] mx-auto w-full flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+              <button
+                type="button"
+                onClick={goToNextExercise}
+                className="btn-primary focus-ring inline-flex items-center gap-2"
+                style={{ minHeight: 46, paddingInline: 22 }}
+                aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
+              >
+                <span>התרגיל הבא: {nextIncompleteAny.name}</span>
+                <ChevronLeft size={17} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            ) : isExerciseComplete && !nextIncompleteAny ? (
+              <button
+                type="button"
+                onClick={onFinishWorkout}
+                className="btn-primary focus-ring inline-flex items-center gap-2"
+                style={{ minHeight: 46, paddingInline: 22 }}
+              >
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+                <span>כל התרגילים הושלמו · סיום ושמירת האימון</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onCompleteSet}
+                className="btn-primary focus-ring inline-flex items-center gap-2.5"
+                style={{ minHeight: 46, paddingInline: 24 }}
+                aria-label={desktopCompleteLabel}
+              >
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+                <span>{desktopCompleteLabel}</span>
+                <kbd
+                  dir="ltr"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 6,
+                    background: 'color-mix(in srgb, var(--color-ink-on-accent) 16%, transparent)',
+                    color: 'var(--color-ink-on-accent)',
+                  }}
+                >
+                  Ctrl+Enter
+                </kbd>
+              </button>
+            )}
+
+            {!isExerciseComplete && nextIncompleteAfter && (
+              <button
+                type="button"
+                onClick={goToNextExercise}
+                className="inline-flex items-center gap-2 px-3.5 rounded-xl transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                style={{
+                  minHeight: 44,
+                  background: 'transparent',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--fs-ink-muted)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ color: 'var(--fs-muted)' }}>הבא:</span>
+                <span className="max-w-[200px] truncate" style={{ color: 'var(--fs-heading)' }}>
+                  {nextIncompleteAfter.name}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div
+            className="hidden xl:flex items-center gap-3 text-xs"
+            style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+          >
+            <span>
+              <kbd dir="ltr" className="font-mono">
+                Enter
+              </kbd>{' '}
+              מעבר שדה / סיום
+            </span>
+            <span>·</span>
+            <span>
+              <kbd dir="ltr" className="font-mono">
+                Alt+←/→
+              </kbd>{' '}
+              מעבר תרגיל
+            </span>
+            <span>·</span>
+            <span>
+              <kbd dir="ltr" className="font-mono">
+                Alt+N
+              </kbd>{' '}
+              הוספת תרגיל
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

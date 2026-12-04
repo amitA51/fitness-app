@@ -232,7 +232,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
 
     return (
       <header
-        className="flex items-center justify-between w-full gap-2"
+        className="w-full"
         style={{
           background: 'color-mix(in srgb, var(--fs-bg) 82%, transparent)',
           backdropFilter: 'saturate(180%) blur(18px)',
@@ -247,117 +247,122 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
           zIndex: 30,
         }}
       >
-        {/* Left: Brand icon + workout label */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <div
-            className="fs-brand-icon"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: '50%',
-              border: '2px solid color-mix(in srgb, var(--fs-steel) 70%, transparent)',
-              background: `
-                radial-gradient(circle, var(--fs-accent) 0 26%, transparent 27%),
-                var(--fs-primary)
-              `,
-              flexShrink: 0,
-            }}
-            aria-hidden
-          />
-
-          <div style={{ minWidth: 0 }}>
-            <span
+        <div className="flex items-center justify-between w-full max-w-[1360px] mx-auto gap-2">
+          {/* Left: Brand icon + workout label */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div
+              className="fs-brand-icon"
               style={{
-                fontFamily: 'var(--font-body)',
-                fontWeight: 600,
-                fontSize: 12,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-                lineHeight: 1.2,
-                display: 'block',
-                marginBottom: 4,
+                width: 30,
+                height: 30,
+                borderRadius: '50%',
+                border: '2px solid color-mix(in srgb, var(--fs-steel) 70%, transparent)',
+                background: `
+                  radial-gradient(circle, var(--fs-accent) 0 26%, transparent 27%),
+                  var(--fs-primary)
+                `,
+                flexShrink: 0,
               }}
-            >
-              {isPaused ? 'אימון מושהה' : 'אימון פעיל'}
-            </span>
-            <MonoTimer
-              startTimestamp={startTimestamp}
-              totalPausedTime={totalPausedTime}
-              isPaused={isPaused}
+              aria-hidden
             />
-          </div>
-        </div>
 
-        {/* Right: actions */}
-        <div className="flex items-center gap-1.5">
-          {onTogglePause && (
+            <div style={{ minWidth: 0 }}>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 600,
+                  fontSize: 12,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-muted)',
+                  lineHeight: 1.2,
+                  display: 'block',
+                  marginBottom: 4,
+                }}
+              >
+                {isPaused ? 'אימון מושהה' : 'אימון פעיל'}
+              </span>
+              <MonoTimer
+                startTimestamp={startTimestamp}
+                totalPausedTime={totalPausedTime}
+                isPaused={isPaused}
+              />
+            </div>
+          </div>
+
+          {/* Right: actions */}
+          <div className="flex items-center gap-1.5 lg:gap-2">
+            {onTogglePause && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePause();
+                }}
+                aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
+                aria-pressed={isPaused}
+                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+                style={{
+                  width: 42,
+                  height: 42,
+                  minWidth: 42,
+                  minHeight: 42,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 9999,
+                  background: isPaused ? 'var(--fs-warn)' : 'var(--fs-surface-2)',
+                  border: 'none',
+                  color: isPaused ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                  cursor: 'pointer',
+                }}
+              >
+                {isPaused ? (
+                  <Play size={18} strokeWidth={2.25} />
+                ) : (
+                  <Pause size={18} strokeWidth={2.25} />
+                )}
+              </button>
+            )}
+
+            <OverflowMenu
+              onOpenSettings={onOpenSettings}
+              onOpenTutorial={onOpenTutorial}
+              onDiscard={handleDiscard}
+            />
+
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onTogglePause();
+                handleFinish();
               }}
-              aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
-              aria-pressed={isPaused}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+              disabled={isSaving}
+              aria-label={isSaving ? 'שומר את האימון' : 'סיום אימון'}
+              aria-busy={isSaving}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed lg:w-auto lg:px-4 lg:gap-2"
               style={{
-                width: 42,
-                height: 42,
                 minWidth: 42,
+                height: 42,
                 minHeight: 42,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 9999,
-                background: isPaused ? 'var(--fs-warn)' : 'var(--fs-surface-2)',
+                background: 'var(--fs-accent)',
                 border: 'none',
-                color: isPaused ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                cursor: 'pointer',
+                color: 'var(--color-ink-on-accent)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 14,
+                fontWeight: 700,
+                cursor: isSaving ? 'wait' : 'pointer',
+                opacity: isSaving ? 0.6 : 1,
+                boxShadow: '0 4px 14px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
               }}
             >
-              {isPaused ? (
-                <Play size={18} strokeWidth={2.25} />
-              ) : (
-                <Pause size={18} strokeWidth={2.25} />
-              )}
+              <Check size={18} strokeWidth={3} aria-hidden="true" />
+              <span className="hidden lg:inline">{isSaving ? 'שומר…' : 'סיום אימון'}</span>
             </button>
-          )}
-
-          <OverflowMenu
-            onOpenSettings={onOpenSettings}
-            onOpenTutorial={onOpenTutorial}
-            onDiscard={handleDiscard}
-          />
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleFinish();
-            }}
-            disabled={isSaving}
-            aria-label={isSaving ? 'שומר את האימון' : 'סיום אימון'}
-            aria-busy={isSaving}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed"
-            style={{
-              width: 42,
-              height: 42,
-              minWidth: 42,
-              minHeight: 42,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 9999,
-              background: 'var(--fs-accent)',
-              border: 'none',
-              color: 'var(--color-ink-on-accent)',
-              cursor: isSaving ? 'wait' : 'pointer',
-              opacity: isSaving ? 0.6 : 1,
-              boxShadow: '0 4px 14px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-            }}
-          >
-            <Check size={18} strokeWidth={3} />
-          </button>
+          </div>
         </div>
       </header>
     );

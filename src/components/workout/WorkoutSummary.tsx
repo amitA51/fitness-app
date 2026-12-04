@@ -638,7 +638,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         exit={{ scale: 0.94, opacity: 0 }}
         transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 30 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden flex flex-col scale-pop-in"
+        className="w-full max-w-lg lg:max-w-3xl overflow-hidden flex flex-col scale-pop-in"
         style={{
           background: 'var(--fs-bg)',
           border: '1px solid var(--fs-surface-2)',

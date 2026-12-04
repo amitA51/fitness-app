@@ -271,270 +271,272 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
         className="relative z-10 flex-shrink-0 glass-surface-dark scrim-noise"
         style={{ background: 'var(--fs-primary)' }}
       >
-        {/* Chapter strip + close affordance. The ✕ sits in the masthead corner
+        <div className="max-w-4xl mx-auto w-full">
+          {/* Chapter strip + close affordance. The ✕ sits in the masthead corner
             (Apple full-screen-modal convention): the screen is a modal over the
             tab bar (overlay > nav z-index), so dismissal lives top-corner, NOT
             as a third stacked CTA at the bottom. */}
-        <div
-          className="chapter-break"
-          style={{ position: 'relative', borderBottom: '1px solid rgba(255,255,255,0.1)' }}
-        >
-          <span className="left" style={{ color: 'var(--fs-accent)' }}>
-            אימון
-          </span>
-          {/* Date + close live as ONE cluster at the inline end so the strip's
+          <div
+            className="chapter-break"
+            style={{ position: 'relative', borderBottom: '1px solid rgba(255,255,255,0.1)' }}
+          >
+            <span className="left" style={{ color: 'var(--fs-accent)' }}>
+              אימון
+            </span>
+            {/* Date + close live as ONE cluster at the inline end so the strip's
               space-between can't push them into each other (QA round 1 found
               the ✕ colliding with the date when both hugged the left edge). */}
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            <span className="right">
-              {day} · {todayFull}
-            </span>
-            <button
-              type="button"
-              onClick={handleCancel}
-              aria-label="סגירה וחזרה למסך הבית"
-              className="focus-ring"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 34,
-                height: 34,
-                borderRadius: 9999,
-                border: 'none',
-                background: 'rgba(255,255,255,0.12)',
-                color: 'var(--color-ink-on-dark)',
-                cursor: 'pointer',
-                transition: 'background 150ms var(--ease-out)',
-              }}
-              onPointerDown={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.22)';
-              }}
-              onPointerUp={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
-              }}
-              onPointerLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
-              }}
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-
-        {/* Main greeting area */}
-        <div className="px-5 pt-6 pb-8">
-          {/* Greeting + date row */}
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <h1
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <span className="right">
+                {day} · {todayFull}
+              </span>
+              <button
+                type="button"
+                onClick={handleCancel}
+                aria-label="סגירה וחזרה למסך הבית"
+                className="focus-ring"
                 style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 48,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 34,
+                  height: 34,
+                  borderRadius: 9999,
+                  border: 'none',
+                  background: 'rgba(255,255,255,0.12)',
                   color: 'var(--color-ink-on-dark)',
-                  lineHeight: 0.88,
-                  letterSpacing: '-0.02em',
-                  // Hebrew greeting — keep it RTL/start-aligned, not forced LTR-left.
-                  textAlign: 'start',
+                  cursor: 'pointer',
+                  transition: 'background 150ms var(--ease-out)',
+                }}
+                onPointerDown={(e) => {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.22)';
+                }}
+                onPointerUp={(e) => {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
+                }}
+                onPointerLeave={(e) => {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
                 }}
               >
-                {greetingText}
-              </h1>
-              {/* Quiet guidance caption — demoted from a mint CTA-looking panel
+                <X size={18} aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+
+          {/* Main greeting area */}
+          <div className="px-5 pt-6 pb-8">
+            {/* Greeting + date row */}
+            <div className="flex items-start justify-between mb-6">
+              <div>
+                <h1
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 48,
+                    color: 'var(--color-ink-on-dark)',
+                    lineHeight: 0.88,
+                    letterSpacing: '-0.02em',
+                    // Hebrew greeting — keep it RTL/start-aligned, not forced LTR-left.
+                    textAlign: 'start',
+                  }}
+                >
+                  {greetingText}
+                </h1>
+                {/* Quiet guidance caption — demoted from a mint CTA-looking panel
                   to a single muted line so it reads as a hint under the greeting,
                   not a tappable button. The single mint fill is reserved for the
                   real "התחל אימון" primary action below. Static masthead content
                   (no per-child framer-motion variant), so no propagation trap. */}
-              {suggestion && (
-                <p
-                  className="mt-2"
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    letterSpacing: '-0.01em',
-                    color: 'rgba(255,255,255,0.85)',
-                    lineHeight: 1.35,
-                    textAlign: 'start',
-                  }}
-                >
-                  {suggestion.text}
-                </p>
-              )}
+                {suggestion && (
+                  <p
+                    className="mt-2"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      letterSpacing: '-0.01em',
+                      color: 'rgba(255,255,255,0.85)',
+                      lineHeight: 1.35,
+                      textAlign: 'start',
+                    }}
+                  >
+                    {suggestion.text}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Stats row — real history. Brand-new users (no last workout, no
+            {/* Stats row — real history. Brand-new users (no last workout, no
               streak) get a guiding first-workout message instead of three "—". */}
-          {hasHistory ? (
-            <div className="grid grid-cols-3" style={{ gap: 0 }}>
-              {/* Sets */}
-              <div
-                className="text-center"
-                style={{
-                  padding: '12px 8px',
-                  // Divider AFTER this column (the third stat card has none), so it
-                  // belongs on the inline end. Physical `borderRight` put it on the
-                  // grid's outer right edge in RTL and left the 2|3 boundary bare.
-                  borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
-                }}
-              >
+            {hasHistory ? (
+              <div className="grid grid-cols-3" style={{ gap: 0 }}>
+                {/* Sets */}
                 <div
-                  className="kinetic-number"
+                  className="text-center"
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 36,
-                    color: 'var(--fs-accent)',
-                    lineHeight: 0.9,
-                    letterSpacing: '-0.02em',
-                    direction: 'ltr',
-                    textAlign: 'center',
+                    padding: '12px 8px',
+                    // Divider AFTER this column (the third stat card has none), so it
+                    // belongs on the inline end. Physical `borderRight` put it on the
+                    // grid's outer right edge in RTL and left the 2|3 boundary bare.
+                    borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
                   }}
                 >
-                  {lastWorkoutLabel ? lastWorkoutLabel.exercises : '—'}
+                  <div
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 36,
+                      color: 'var(--fs-accent)',
+                      lineHeight: 0.9,
+                      letterSpacing: '-0.02em',
+                      direction: 'ltr',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {lastWorkoutLabel ? lastWorkoutLabel.exercises : '—'}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      letterSpacing: '-0.01em',
+                      color: 'rgba(255,255,255,0.78)',
+                    }}
+                  >
+                    תרגילים
+                  </div>
                 </div>
+
+                {/* Volume */}
+                <div
+                  className="text-center"
+                  style={{
+                    padding: '12px 8px',
+                    // Divider AFTER this column (the third stat card has none), so it
+                    // belongs on the inline end. Physical `borderRight` put it on the
+                    // grid's outer right edge in RTL and left the 2|3 boundary bare.
+                    borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
+                  }}
+                >
+                  <div
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 36,
+                      color: 'var(--color-ink-on-dark)',
+                      lineHeight: 0.9,
+                      letterSpacing: '-0.02em',
+                      direction: 'ltr',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {lastWorkoutLabel && lastWorkoutLabel.volume > 0
+                      ? lastWorkoutLabel.volume >= 1000
+                        ? `${(lastWorkoutLabel.volume / 1000).toFixed(1)}k`
+                        : lastWorkoutLabel.volume
+                      : '—'}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      letterSpacing: '-0.01em',
+                      color: 'rgba(255,255,255,0.78)',
+                    }}
+                  >
+                    ק"ג
+                  </div>
+                </div>
+
+                {/* Streak */}
+                <div className="text-center" style={{ padding: '12px 8px' }}>
+                  <div
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 36,
+                      color: workoutStreak > 0 ? 'var(--fs-accent)' : 'var(--color-ink-on-dark)',
+                      lineHeight: 0.9,
+                      letterSpacing: '-0.02em',
+                      direction: 'ltr',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {workoutStreak > 0 ? workoutStreak : '—'}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      letterSpacing: '-0.01em',
+                      color: 'rgba(255,255,255,0.78)',
+                    }}
+                  >
+                    ימים
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: '4px 4px 8px',
+                  borderTop: '1px solid rgba(255,255,255,0.12)',
+                }}
+              >
                 <div
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    letterSpacing: '-0.01em',
-                    color: 'rgba(255,255,255,0.78)',
-                  }}
-                >
-                  תרגילים
-                </div>
-              </div>
-
-              {/* Volume */}
-              <div
-                className="text-center"
-                style={{
-                  padding: '12px 8px',
-                  // Divider AFTER this column (the third stat card has none), so it
-                  // belongs on the inline end. Physical `borderRight` put it on the
-                  // grid's outer right edge in RTL and left the 2|3 boundary bare.
-                  borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
-                }}
-              >
-                <div
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 36,
+                    fontWeight: 600,
+                    fontSize: 13,
                     color: 'var(--color-ink-on-dark)',
-                    lineHeight: 0.9,
-                    letterSpacing: '-0.02em',
-                    direction: 'ltr',
                     textAlign: 'center',
                   }}
                 >
-                  {lastWorkoutLabel && lastWorkoutLabel.volume > 0
-                    ? lastWorkoutLabel.volume >= 1000
-                      ? `${(lastWorkoutLabel.volume / 1000).toFixed(1)}k`
-                      : lastWorkoutLabel.volume
-                    : '—'}
+                  האימון הראשון שלכם
                 </div>
                 <div
                   style={{
                     fontFamily: 'var(--font-body)',
                     fontSize: 11,
-                    fontWeight: 500,
                     letterSpacing: '-0.01em',
                     color: 'rgba(255,255,255,0.78)',
-                  }}
-                >
-                  ק"ג
-                </div>
-              </div>
-
-              {/* Streak */}
-              <div className="text-center" style={{ padding: '12px 8px' }}>
-                <div
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 36,
-                    color: workoutStreak > 0 ? 'var(--fs-accent)' : 'var(--color-ink-on-dark)',
-                    lineHeight: 0.9,
-                    letterSpacing: '-0.02em',
-                    direction: 'ltr',
                     textAlign: 'center',
                   }}
                 >
-                  {workoutStreak > 0 ? workoutStreak : '—'}
-                </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    letterSpacing: '-0.01em',
-                    color: 'rgba(255,255,255,0.78)',
-                  }}
-                >
-                  ימים
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div
-              style={{
-                padding: '4px 4px 8px',
-                borderTop: '1px solid rgba(255,255,255,0.12)',
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  color: 'var(--color-ink-on-dark)',
-                  textAlign: 'center',
-                }}
-              >
-                האימון הראשון שלכם
-              </div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
-                  color: 'rgba(255,255,255,0.78)',
-                  textAlign: 'center',
-                }}
-              >
-                {/* RTL: the flow reads right-to-left, so the step separator
+                  {/* RTL: the flow reads right-to-left, so the step separator
                     points LEFT (matches 'הבא ←' convention used app-wide). */}
-                3 צעדים: תבנית ← סטים ← סיום
+                  3 צעדים: תבנית ← סטים ← סיום
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Last workout label */}
-          {lastWorkoutLabel && (
-            <div
-              className="mt-3 text-center"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 500,
-                letterSpacing: '-0.01em',
-                color: 'rgba(255,255,255,0.65)',
-              }}
-            >
-              אימון אחרון {lastWorkoutLabel.timeLabel}
-            </div>
-          )}
+            {/* Last workout label */}
+            {lastWorkoutLabel && (
+              <div
+                className="mt-3 text-center"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  letterSpacing: '-0.01em',
+                  color: 'rgba(255,255,255,0.65)',
+                }}
+              >
+                אימון אחרון {lastWorkoutLabel.timeLabel}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* ── BONE BODY ── */}
-      <div className="relative z-10 flex-1 flex flex-col px-5 pt-6 pb-8">
+      <div className="relative z-10 flex-1 flex flex-col px-5 pt-6 pb-8 max-w-4xl mx-auto w-full">
         <AnimatePresence mode="sync">
           {/* Coach-assigned program — inline coach injection for the workout
               surface. Tapping it syncs + starts that program's template. */}
@@ -690,13 +692,10 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
               </div>
 
               <div
-                className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-none"
+                className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-none lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-3 lg:overflow-visible"
                 style={{
-                  display: 'flex',
-                  overflowX: 'auto',
                   scrollbarWidth: 'none',
                   msOverflowStyle: 'none',
-                  gap: 8,
                   paddingBottom: 4,
                 }}
               >
