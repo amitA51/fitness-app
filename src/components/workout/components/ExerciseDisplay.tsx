@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { translateMuscle } from '../../../constants/muscleNames';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useMountWhileOpen } from '../../../hooks/useMountWhileOpen';
@@ -537,7 +538,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         className="flex flex-col w-full"
         style={{ gap: 0, background: 'var(--fs-bg)', height: '100%', flex: 1, overflow: 'hidden' }}
       >
-        {/* ── EXERCISE CARD (spec §4) — pinned, light bg, accent top line ── */}
+        {/* ── EXERCISE CARD (spec §4) — pinned, Fresh Steel elevated surface ── */}
         <div
           className="px-3.5 pt-3 lg:px-6 lg:pt-5 shrink-0"
           style={{ background: 'var(--fs-bg)' }}
@@ -547,13 +548,13 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               position: 'relative',
               overflow: 'hidden',
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-steel)',
-              borderRadius: 'var(--radius-asymmetric)',
-              padding: '14px 16px 12px',
-              boxShadow: 'var(--shadow-card)',
+              border: '1px solid var(--color-border)',
+              borderRadius: '22px 16px 22px 16px',
+              padding: isDesktop ? '16px 20px 14px' : '14px 16px 12px',
+              boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
             }}
           >
-            {/* Top accent gradient line */}
+            {/* Top accent gradient hairline */}
             <div
               aria-hidden
               style={{
@@ -566,7 +567,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               }}
             />
 
-            {/* Row 1: Exercise name + PR badge + desktop quick tools */}
+            {/* Row 1: Exercise name + muscle pill + PR badge */}
             <div
               style={{
                 display: 'flex',
@@ -574,38 +575,51 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
                 gap: 8,
-                marginBottom: 8,
+                marginBottom: isDesktop ? 10 : 8,
               }}
             >
-              <span
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: isDesktop ? 24 : 21,
-                  color: 'var(--fs-heading)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  flex: 1,
-                  minWidth: 160,
-                }}
-              >
-                {exercise.name || 'תרגיל ללא שם'}
-              </span>
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: isDesktop ? 24 : 20,
+                    color: 'var(--fs-heading)',
+                    letterSpacing: '-0.02em',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                  }}
+                >
+                  {exercise.name || 'תרגיל ללא שם'}
+                </span>
+                {exercise.muscleGroup && (
+                  <span
+                    className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                    style={{
+                      background: 'var(--fs-surface-2)',
+                      color: 'var(--fs-muted)',
+                      fontFamily: 'var(--font-body)',
+                    }}
+                  >
+                    {translateMuscle(exercise.muscleGroup)}
+                  </span>
+                )}
+              </div>
               {showCoachWeightMark && (
                 <span
                   data-testid="coach-weight-mark"
                   style={{
                     flexShrink: 0,
-                    padding: '3px 9px',
+                    padding: '3px 10px',
                     borderRadius: 9999,
                     background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
-                    border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
                     fontFamily: 'var(--font-body)',
                     fontSize: 11,
-                    fontWeight: 600,
+                    fontWeight: 700,
                     letterSpacing: '-0.01em',
-                    // Text-safe accent ink in both themes.
                     color: 'var(--fs-link)',
                     whiteSpace: 'nowrap',
                   }}
@@ -619,12 +633,12 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     flexShrink: 0,
                     padding: '4px 10px',
                     background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
-                    border: '1px solid color-mix(in srgb, var(--fs-accent) 25%, transparent)',
-                    borderRadius: 8,
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
+                    borderRadius: 9999,
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
+                    fontSize: 10.5,
                     fontWeight: 700,
-                    color: 'var(--fs-accent-2)',
+                    color: 'var(--fs-accent-text)',
                     letterSpacing: '-0.01em',
                     direction: 'ltr',
                   }}
@@ -1169,10 +1183,10 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      padding: showSuggestion ? '0 12px 8px' : '7px 14px',
-                      background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
-                      border: '1px solid color-mix(in srgb, var(--fs-accent) 20%, transparent)',
-                      borderRadius: 10,
+                      padding: showSuggestion ? '2px 14px 10px' : '8px 14px',
+                      background: 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))',
+                      border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
+                      borderRadius: 14,
                     }}
                   >
                     <div
@@ -1338,6 +1352,15 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                       ariaLabel="ביטול סט אחרון"
                     />
                   )}
+                </div>
+              )}
+              {/* Inline quick set note on mobile too — lets lifters jot cues like bench notch */}
+              {!isExerciseComplete && onEditSet && (
+                <div style={{ marginTop: 10 }}>
+                  <InlineExerciseNote
+                    note={currentSet.notes ?? ''}
+                    onSaveNote={(nextNote) => onEditSet(displaySetIndex, { notes: nextNote })}
+                  />
                 </div>
               )}
             </>

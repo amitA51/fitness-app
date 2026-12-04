@@ -1,7 +1,7 @@
 // ExerciseCard - fast-scanning row with quiet metadata and explicit selection.
 
 import { m } from 'framer-motion';
-import { Check, Clock3, Trash2 } from 'lucide-react';
+import { Check, Clock3, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { memo } from 'react';
 import { translateEquipment } from '../../../constants/equipmentNames';
@@ -163,7 +163,7 @@ const ExerciseCard: React.FC<ExerciseCardProps> = memo(
 
           {isSelectionMode ? (
             <span className="exercise-card__action exercise-card__selection" aria-hidden="true">
-              {isSelected ? <Check /> : <span className="exercise-card__selection-placeholder" />}
+              {isSelected ? <Check /> : <Plus size={15} strokeWidth={2.4} />}
             </span>
           ) : (
             onDelete && (

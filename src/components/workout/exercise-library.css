@@ -594,8 +594,8 @@
 .exercise-card__selection {
   /* Visual-only affordance: the whole card is the hit target, so the ring can
      shrink to match the denser row without shrinking the touch area. */
-  inline-size: 30px;
-  block-size: 30px;
+  inline-size: 32px;
+  block-size: 32px;
   color: var(--fs-muted);
   background: var(--fs-surface-2);
   border: 1px solid var(--color-border);
@@ -607,21 +607,14 @@
   color: var(--color-ink-on-accent);
   background: var(--fs-accent);
   border-color: var(--fs-accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--fs-accent) 32%, transparent);
   transform: scale(1.03);
 }
 
 .exercise-card__selection svg {
-  inline-size: 16px;
-  block-size: 16px;
-  stroke-width: 3;
-}
-
-.exercise-card__selection-placeholder {
-  inline-size: 7px;
-  block-size: 7px;
-  background: currentColor;
-  border-radius: 50%;
-  opacity: 0.35;
+  inline-size: 15px;
+  block-size: 15px;
+  stroke-width: 2.6;
 }
 
 .exercise-card__delete {

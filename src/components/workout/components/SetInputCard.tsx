@@ -99,7 +99,7 @@ const SetInputCard = memo<SetInputCardProps>(
         type="button"
         onClick={handleDecrement}
         disabled={value <= 0}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
         style={{
           height: 48,
           minHeight: 48,
@@ -108,24 +108,13 @@ const SetInputCard = memo<SetInputCardProps>(
           justifyContent: 'center',
           borderRadius: 9999,
           background: 'var(--fs-surface-2)',
-          border: 'none',
+          border: '1px solid var(--color-border)',
           fontFamily: 'var(--font-body)',
-          fontWeight: 600,
+          fontWeight: 700,
           fontSize: 22,
           color: 'var(--fs-ink)',
           cursor: value <= 0 ? 'not-allowed' : 'pointer',
-          opacity: value <= 0 ? 0.45 : 1,
-          transition: prefersReduced ? 'none' : 'transform 100ms ease, opacity 150ms ease',
-        }}
-        onPointerDown={(e) => {
-          if (prefersReduced || value <= 0) return;
-          (e.currentTarget as HTMLElement).style.transform = 'scale(0.93)';
-        }}
-        onPointerUp={(e) => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-        }}
-        onPointerLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
+          opacity: value <= 0 ? 0.42 : 1,
         }}
         aria-label={`הפחתת ${label}`}
       >
@@ -137,7 +126,7 @@ const SetInputCard = memo<SetInputCardProps>(
       <button
         type="button"
         onClick={handleIncrement}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
         style={{
           height: 48,
           minHeight: 48,
@@ -148,22 +137,11 @@ const SetInputCard = memo<SetInputCardProps>(
           background: 'var(--fs-accent)',
           border: 'none',
           fontFamily: 'var(--font-body)',
-          fontWeight: 600,
+          fontWeight: 700,
           fontSize: 22,
           color: 'var(--color-ink-on-accent)',
           cursor: 'pointer',
-          transition: prefersReduced ? 'none' : 'transform 100ms ease',
-          boxShadow: '0 4px 14px color-mix(in srgb, var(--fs-accent) 24%, transparent)',
-        }}
-        onPointerDown={(e) => {
-          if (prefersReduced) return;
-          (e.currentTarget as HTMLElement).style.transform = 'scale(0.93)';
-        }}
-        onPointerUp={(e) => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-        }}
-        onPointerLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
+          boxShadow: '0 4px 16px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
         }}
         aria-label={`הגדלת ${label}`}
       >
@@ -194,9 +172,9 @@ const SetInputCard = memo<SetInputCardProps>(
           flexDirection: 'column',
           alignItems: 'center',
           background: 'var(--fs-surface)',
-          border: '1px solid color-mix(in srgb, var(--color-border) 85%, transparent)',
-          borderRadius: 'var(--radius-2xl)',
-          boxShadow: 'var(--elevation-1)',
+          border: '1px solid var(--color-border)',
+          borderRadius: '22px 16px 22px 16px',
+          boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
           padding: '18px 14px 14px',
           overflow: 'hidden',
           gap: 6,
@@ -209,7 +187,7 @@ const SetInputCard = memo<SetInputCardProps>(
           type="button"
           onClick={handleTap}
           aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקישו לעריכה`}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -218,26 +196,15 @@ const SetInputCard = memo<SetInputCardProps>(
             width: '100%',
             background: 'transparent',
             border: 'none',
-            padding: 0,
+            padding: '2px 0',
             cursor: 'pointer',
-            transition: prefersReduced ? 'none' : 'transform 150ms ease',
-          }}
-          onPointerDown={(e) => {
-            if (prefersReduced) return;
-            (e.currentTarget as HTMLElement).style.transform = 'scale(0.97)';
-          }}
-          onPointerUp={(e) => {
-            (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-          }}
-          onPointerLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
           }}
         >
           {/* 1. Label (top) */}
           <span
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 13,
+              fontSize: 12.5,
               letterSpacing: '-0.01em',
               fontWeight: 600,
               color: 'var(--fs-muted)',
@@ -261,13 +228,13 @@ const SetInputCard = memo<SetInputCardProps>(
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
-                fontSize: 'clamp(34px, 10vw, 42px)',
+                fontSize: 'clamp(38px, 11vw, 46px)',
                 lineHeight: 1,
                 letterSpacing: '-0.03em',
                 display: 'inline-block',
                 color: isGhostValue
                   ? 'color-mix(in srgb, var(--fs-muted) 56%, transparent)'
-                  : 'var(--fs-ink)',
+                  : 'var(--fs-heading)',
               }}
             >
               {displayValue}
@@ -279,7 +246,7 @@ const SetInputCard = memo<SetInputCardProps>(
                   fontSize: 13,
                   fontFamily: 'var(--font-body)',
                   color: 'var(--fs-muted)',
-                  fontWeight: 500,
+                  fontWeight: 600,
                   letterSpacing: '-0.01em',
                 }}
               >
@@ -295,7 +262,7 @@ const SetInputCard = memo<SetInputCardProps>(
             type="button"
             onClick={handleCommitGhost}
             aria-label={`שימוש בערך הקודם ${ghostValue}`}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -304,24 +271,13 @@ const SetInputCard = memo<SetInputCardProps>(
               padding: '6px 12px',
               fontFamily: 'var(--font-body)',
               fontSize: 12,
-              fontWeight: 600,
+              fontWeight: 700,
               letterSpacing: '-0.01em',
-              color: 'var(--fs-accent-2)',
+              color: 'var(--fs-accent-text)',
               background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 24%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
               borderRadius: 9999,
               cursor: 'pointer',
-              transition: prefersReduced ? 'none' : 'transform 100ms ease',
-            }}
-            onPointerDown={(e) => {
-              if (prefersReduced) return;
-              (e.currentTarget as HTMLElement).style.transform = 'scale(0.95)';
-            }}
-            onPointerUp={(e) => {
-              (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-            }}
-            onPointerLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
             }}
           >
             <ChevronUp size={12} strokeWidth={2.5} aria-hidden />

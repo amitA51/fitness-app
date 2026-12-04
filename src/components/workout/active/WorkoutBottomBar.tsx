@@ -95,11 +95,24 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   }, [nextExIndex, onChangeExercise]);
 
   if (isDesktop) {
+    const kbdStyle: React.CSSProperties = {
+      fontFamily: 'var(--font-mono)',
+      fontSize: 11,
+      fontWeight: 600,
+      padding: '2px 7px',
+      borderRadius: 6,
+      background: 'var(--fs-surface-2)',
+      border: '1px solid var(--color-border)',
+      color: 'var(--fs-ink)',
+    };
+
     return (
       <div
         className="w-full flex-shrink-0"
         style={{
-          background: 'var(--fs-surface)',
+          background: 'color-mix(in srgb, var(--fs-surface) 92%, transparent)',
+          backdropFilter: 'saturate(180%) blur(18px)',
+          WebkitBackdropFilter: 'saturate(180%) blur(18px)',
           borderTop: '1px solid var(--color-separator)',
           padding: '12px 20px',
         }}
@@ -110,7 +123,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="btn-primary focus-ring inline-flex items-center gap-2"
+                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98]"
                 style={{ minHeight: 46, paddingInline: 22 }}
                 aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
               >
@@ -121,7 +134,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={onFinishWorkout}
-                className="btn-primary focus-ring inline-flex items-center gap-2"
+                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98]"
                 style={{ minHeight: 46, paddingInline: 22 }}
               >
                 <Check size={18} strokeWidth={3} aria-hidden="true" />
@@ -131,7 +144,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={onCompleteSet}
-                className="btn-primary focus-ring inline-flex items-center gap-2.5"
+                className="btn-primary focus-ring inline-flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.98]"
                 style={{ minHeight: 46, paddingInline: 24 }}
                 aria-label={desktopCompleteLabel}
               >
@@ -159,9 +172,9 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="inline-flex items-center gap-2 px-3.5 rounded-xl transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                className="inline-flex items-center gap-2 px-3.5 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] focus-ring"
                 style={{
-                  minHeight: 44,
+                  minHeight: 42,
                   background: 'transparent',
                   border: '1px solid var(--color-border)',
                   color: 'var(--fs-ink-muted)',
@@ -180,27 +193,25 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
           </div>
 
           <div
-            className="hidden xl:flex items-center gap-3 text-xs"
+            className="hidden xl:flex items-center gap-3.5 text-xs"
             style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
           >
-            <span>
-              <kbd dir="ltr" className="font-mono">
+            <span className="inline-flex items-center gap-1.5">
+              <kbd dir="ltr" style={kbdStyle}>
                 Enter
-              </kbd>{' '}
+              </kbd>
               מעבר שדה / סיום
             </span>
-            <span>·</span>
-            <span>
-              <kbd dir="ltr" className="font-mono">
+            <span className="inline-flex items-center gap-1.5">
+              <kbd dir="ltr" style={kbdStyle}>
                 Alt+←/→
-              </kbd>{' '}
+              </kbd>
               מעבר תרגיל
             </span>
-            <span>·</span>
-            <span>
-              <kbd dir="ltr" className="font-mono">
+            <span className="inline-flex items-center gap-1.5">
+              <kbd dir="ltr" style={kbdStyle}>
                 Alt+N
-              </kbd>{' '}
+              </kbd>
               הוספת תרגיל
             </span>
           </div>

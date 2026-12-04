@@ -224,7 +224,7 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
   return (
     <m.div
       className="fixed inset-0 z-overlay flex flex-col ambient-mesh ambient-mesh-soft"
-      style={{ background: oledMode ? '#000000' : 'var(--fs-bg)' }}
+      style={{ position: 'fixed', background: oledMode ? '#000000' : 'var(--fs-bg)' }}
       variants={containerVariants}
       initial="hidden"
       animate="visible"
@@ -232,62 +232,86 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
       role="main"
       aria-label="תכנון אימון מראש"
     >
-      {/* ── NAVY MASTHEAD ── */}
-      <div className="flex-shrink-0" style={{ background: 'var(--fs-primary)' }}>
-        <div className="px-5 pt-6 pb-4 max-w-5xl mx-auto w-full">
-          <p
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-accent)',
-              marginBottom: 6,
-            }}
-          >
-            תכנון מראש
-          </p>
+      {/* ── ATHLETIC DARK MASTHEAD ── */}
+      <div
+        className="flex-shrink-0 premium-dark-surface"
+        style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+      >
+        <div className="px-5 sm:px-6 pt-5 pb-4 max-w-5xl mx-auto w-full">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+              style={{
+                background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                color: 'var(--fs-accent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              תכנון מראש
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onCancel();
+              }}
+              aria-label="חזרה לבחירת תרגילים"
+              className="focus-ring inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-[background-color,transform] duration-150 hover:bg-white/15 active:scale-95"
+              style={{
+                minHeight: 36,
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                color: 'var(--color-ink-on-dark)',
+                cursor: 'pointer',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              <BackIcon size={15} aria-hidden="true" />
+              חזרה
+            </button>
+          </div>
+
           <h1
-            className=""
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
-              fontSize: 34,
+              fontSize: 'clamp(28px, 4.5vw, 34px)',
               color: 'var(--color-ink-on-dark)',
-              lineHeight: 0.92,
+              lineHeight: 1.05,
               letterSpacing: '-0.02em',
             }}
           >
-            תכנן את האימון
+            תכנון האימון
           </h1>
           <div className="flex flex-wrap items-center justify-between gap-3 mt-2">
             <p
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                letterSpacing: '-0.01em',
-                color: 'rgba(255,255,255,0.65)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                color: 'rgba(255,255,255,0.72)',
                 margin: 0,
               }}
             >
               {pluralizeHe(draft.length, HE_NOUNS.exercise)} ·{' '}
-              {pluralizeHe(totalSets, HE_NOUNS.set)} · אפשר להתחיל גם בלי למלא
+              {pluralizeHe(totalSets, HE_NOUNS.set)} · אפשר להתחיל גם בלי למלא מראש
             </p>
             {hasAnyPrevious && (
               <button
                 type="button"
                 onClick={fillAllFromPrevious}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors hover:bg-white/20 focus-ring"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95 focus-ring"
                 style={{
                   minHeight: 36,
-                  background: 'rgba(255,255,255,0.12)',
+                  background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
                   color: 'var(--fs-accent)',
-                  border: '1px solid rgba(255,255,255,0.2)',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 36%, transparent)',
                   cursor: 'pointer',
                   fontFamily: 'var(--font-body)',
                 }}
               >
                 <WandIcon size={13} aria-hidden="true" />
-                מלא הכול מהאימון הקודם
+                מילוי הכול מהאימון הקודם
               </button>
             )}
           </div>
@@ -335,9 +359,10 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                     key={ex.id}
                     style={{
                       background: 'var(--fs-surface)',
-                      border: '2px solid var(--fs-primary)',
-                      borderRadius: 'var(--radius-asymmetric, 14px)',
-                      padding: '12px 12px 10px',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '20px 14px 20px 14px',
+                      boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
+                      padding: '14px 14px 12px',
                     }}
                   >
                     {/* Card header */}
@@ -346,14 +371,14 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                         <div
                           className="flex items-center justify-center shrink-0"
                           style={{
-                            width: 26,
-                            height: 26,
+                            width: 28,
+                            height: 28,
                             background: 'var(--fs-accent)',
-                            color: 'var(--fs-primary)',
+                            color: 'var(--color-ink-on-accent)',
                             fontFamily: 'var(--font-display)',
                             fontWeight: 700,
                             fontSize: 13,
-                            borderRadius: 6,
+                            borderRadius: 9,
                           }}
                           aria-hidden="true"
                         >
@@ -364,26 +389,25 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                             className="truncate"
                             style={{
                               fontFamily: 'var(--font-display)',
-                              fontWeight: 600,
+                              fontWeight: 700,
                               fontSize: 16,
                               color: 'var(--fs-heading)',
-                              lineHeight: 1.1,
+                              lineHeight: 1.2,
                             }}
                           >
                             {ex.name}
                           </p>
                           {ex.muscleGroup && (
-                            <p
-                              className="truncate mt-0.5"
+                            <span
+                              className="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
                               style={{
-                                fontFamily: 'var(--font-mono)',
-                                fontSize: 9,
-                                letterSpacing: '-0.01em',
+                                fontFamily: 'var(--font-body)',
+                                background: 'var(--fs-surface-2)',
                                 color: 'var(--fs-muted)',
                               }}
                             >
                               {translateMuscle(ex.muscleGroup)}
-                            </p>
+                            </span>
                           )}
                         </div>
                       </div>
@@ -472,22 +496,22 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                     ))}
 
                     {/* Per-card actions */}
-                    <div className="flex items-center mt-2" style={{ gap: 8 }}>
+                    <div className="flex items-center mt-2.5" style={{ gap: 8 }}>
                       <button
                         type="button"
                         onClick={() => addSet(exIdx)}
-                        className="flex items-center justify-center cursor-pointer focus-ring"
+                        className="flex items-center justify-center cursor-pointer focus-ring transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98]"
                         style={{
                           gap: 6,
                           flex: 1,
+                          minHeight: 38,
                           padding: '8px 12px',
                           background: 'var(--fs-surface-2)',
                           color: 'var(--fs-heading)',
-                          fontFamily: 'var(--font-display)',
+                          fontFamily: 'var(--font-body)',
                           fontWeight: 700,
-                          fontSize: 12,
-                          letterSpacing: '-0.01em',
-                          borderRadius: 8,
+                          fontSize: 12.5,
+                          borderRadius: 999,
                         }}
                       >
                         <PlusIcon style={{ width: 14, height: 14 }} />
@@ -498,24 +522,24 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => fillFromPrevious(exIdx)}
-                          className="flex items-center justify-center cursor-pointer focus-ring"
+                          className="flex items-center justify-center cursor-pointer focus-ring transition-[background-color,transform] duration-150 active:scale-[0.98]"
                           style={{
                             gap: 6,
+                            minHeight: 38,
                             padding: '8px 12px',
-                            background: 'transparent',
-                            color: 'var(--fs-accent-2, var(--fs-accent))',
+                            background: 'color-mix(in srgb, var(--fs-accent) 10%, transparent)',
+                            color: 'var(--fs-accent-text)',
                             border:
-                              '1.5px solid color-mix(in srgb, var(--fs-accent) 50%, transparent)',
-                            fontFamily: 'var(--font-display)',
+                              '1px solid color-mix(in srgb, var(--fs-accent) 40%, transparent)',
+                            fontFamily: 'var(--font-body)',
                             fontWeight: 700,
-                            fontSize: 12,
-                            letterSpacing: '-0.01em',
-                            borderRadius: 8,
+                            fontSize: 12.5,
+                            borderRadius: 999,
                           }}
                           aria-label={`מלא מהקודם — משקל וחזרות של ${ex.name}`}
                         >
                           <WandIcon style={{ width: 14, height: 14 }} />
-                          מלא מהקודם
+                          מילוי מהקודם
                         </button>
                       )}
                     </div>

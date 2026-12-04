@@ -147,16 +147,16 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
           className="w-full max-w-sm overflow-hidden glass-surface accent-glow"
           style={{
             backgroundColor: 'var(--fs-surface)',
-            border: '2px solid var(--fs-primary)',
-            borderRadius: 12,
-            boxShadow: '0 12px 32px rgba(11,26,43,0.3)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 24,
+            boxShadow: 'var(--shadow-deep)',
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Navy masthead */}
+          {/* Athletic Dark masthead */}
           <div
-            className="px-6 py-5 flex items-center gap-4"
-            style={{ backgroundColor: 'var(--fs-primary)' }}
+            className="premium-dark-surface px-6 py-5 flex items-center gap-4"
+            style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
           >
             <div
               className="flex items-center justify-center"
@@ -230,23 +230,23 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                 a sub-minute session's numbers are noise, not information. */}
             {isFinishing && !shortSessionAsk && (
               <div
-                className="grid grid-cols-3 mb-4"
+                className="grid grid-cols-3 mb-4 rounded-2xl overflow-hidden"
                 style={{
-                  border: '2px solid var(--fs-primary)',
-                  backgroundColor: 'var(--fs-surface)',
+                  border: '1px solid var(--color-border)',
+                  backgroundColor: 'var(--fs-surface-2)',
                 }}
               >
                 <div
                   className="text-center p-3"
-                  style={{ borderInlineEnd: '2px solid var(--fs-heading)' }}
+                  style={{ borderInlineEnd: '1px solid var(--color-separator)' }}
                 >
                   <div
                     style={{
                       fontFamily: 'var(--font-display)',
-                      fontSize: '32px',
-                      fontWeight: 600,
+                      fontSize: '28px',
+                      fontWeight: 700,
                       color: 'var(--fs-heading)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                     }}
                   >
@@ -255,9 +255,9 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   <div
                     className="mt-1"
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '10px',
-                      letterSpacing: '-0.01em',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '11px',
+                      fontWeight: 600,
                       color: 'var(--fs-muted)',
                     }}
                   >
@@ -266,15 +266,15 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                 </div>
                 <div
                   className="text-center p-3"
-                  style={{ borderInlineEnd: '2px solid var(--fs-heading)' }}
+                  style={{ borderInlineEnd: '1px solid var(--color-separator)' }}
                 >
                   <div
                     style={{
                       fontFamily: 'var(--font-display)',
-                      fontSize: '32px',
-                      fontWeight: 600,
+                      fontSize: '28px',
+                      fontWeight: 700,
                       color: 'var(--fs-heading)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                     }}
                   >
@@ -283,9 +283,9 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   <div
                     className="mt-1"
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '10px',
-                      letterSpacing: '-0.01em',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '11px',
+                      fontWeight: 600,
                       color: 'var(--fs-muted)',
                     }}
                   >
@@ -296,10 +296,10 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   <div
                     style={{
                       fontFamily: 'var(--font-display)',
-                      fontSize: '32px',
-                      fontWeight: 600,
+                      fontSize: '28px',
+                      fontWeight: 700,
                       color: 'var(--fs-heading)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                     }}
                   >
@@ -308,9 +308,9 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   <div
                     className="mt-1"
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '10px',
-                      letterSpacing: '-0.01em',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '11px',
+                      fontWeight: 600,
                       color: 'var(--fs-muted)',
                     }}
                   >
@@ -389,12 +389,8 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                     e.stopPropagation();
                     handleRecordShortSession();
                   }}
-                  className="btn-primary focus-ring flex items-center justify-center"
-                  style={{
-                    backgroundColor: 'var(--fs-primary)',
-                    color: 'var(--fs-accent)',
-                    minHeight: 44,
-                  }}
+                  className="start-workout-btn focus-ring flex items-center justify-center"
+                  style={{ minHeight: 48 }}
                 >
                   כן, רשמו אותו
                 </m.button>
@@ -405,8 +401,8 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                     e.stopPropagation();
                     handleDropShortSession();
                   }}
-                  className="btn-secondary focus-ring"
-                  style={{ minHeight: 44 }}
+                  className="cta-secondary focus-ring"
+                  style={{ minHeight: 46 }}
                 >
                   לא, בטלו אותו
                 </m.button>
@@ -425,11 +421,11 @@ const ConfirmExitOverlay = memo<ConfirmExitOverlayProps>(
                   disabled={isSaving}
                   className="btn-primary focus-ring flex items-center justify-center gap-2"
                   style={{
-                    backgroundColor: isFinishing ? 'var(--fs-primary)' : 'var(--color-error)',
-                    color: isFinishing ? 'var(--fs-accent)' : 'var(--color-ink-on-error)',
+                    backgroundColor: isFinishing ? 'var(--btn-primary-bg)' : 'var(--color-error)',
+                    color: isFinishing ? 'var(--btn-primary-text)' : 'var(--color-ink-on-error)',
                     opacity: isSaving ? 0.7 : 1,
                     cursor: isSaving ? 'not-allowed' : 'pointer',
-                    minHeight: 44,
+                    minHeight: 48,
                   }}
                 >
                   {isSaving ? (

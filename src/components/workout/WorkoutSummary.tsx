@@ -455,17 +455,35 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         <div
           ref={mastheadRef}
           className="premium-dark-surface scrim-noise"
-          style={{ flexShrink: 0, position: 'relative', overflow: 'visible' }}
+          style={{
+            flexShrink: 0,
+            position: 'relative',
+            overflow: 'visible',
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
+          }}
         >
-          {/* Chapter strip */}
+          {/* Clean pill header row (replaces jarring dark-mode .chapter-break box) */}
           <div
-            className="chapter-break"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}
+            className="flex items-center justify-between gap-3 px-5 pt-4 pb-3"
+            style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
           >
-            <span className="left" style={{ color: 'var(--fs-accent)' }}>
-              סיכום
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+              style={{
+                background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                color: 'var(--fs-accent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              סיכום אימון
             </span>
-            <span className="right">{dateLabel}</span>
+            <span
+              className="text-xs font-medium"
+              style={{ color: 'rgba(255,255,255,0.68)', fontFamily: 'var(--font-body)' }}
+            >
+              {dateLabel}
+            </span>
           </div>
 
           {/* Title area */}
@@ -725,17 +743,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      gap: 8,
-                      padding: '14px 16px',
+                      gap: 10,
+                      padding: '16px',
                       background: 'var(--fs-surface)',
-                      border: '1px solid var(--fs-surface-2)',
-                      borderRadius: 'var(--radius-inset)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '20px 14px 20px 14px',
+                      boxShadow: 'var(--elevation-1)',
                     }}
                   >
                     <span
                       style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 10,
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 12.5,
                         fontWeight: 700,
                         letterSpacing: '-0.01em',
                         color: 'var(--fs-muted)',
@@ -745,53 +764,56 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                     >
                       איך היה האימון?
                     </span>
-                    <div style={{ display: 'flex', gap: 6 }}>
+                    <div className="flex items-center justify-center gap-2 w-full">
                       {[
                         { label: 'קשה מאוד', value: 1 },
                         { label: 'קשה', value: 2 },
                         { label: 'טוב', value: 3 },
                         { label: 'מעולה', value: 4 },
                         { label: 'אגדי', value: 5 },
-                      ].map((r) => (
-                        <button
-                          key={r.value}
-                          type="button"
-                          onClick={() => setWorkoutRating(r.value)}
-                          aria-label={r.label}
-                          title={r.label}
-                          style={{
-                            width: 48,
-                            height: 48,
-                            display: 'grid',
-                            placeItems: 'center',
-                            fontSize: 22,
-                            background:
-                              workoutRating === r.value
-                                ? 'var(--fs-accent)'
-                                : 'var(--fs-surface-2)',
-                            border:
-                              workoutRating === r.value
-                                ? '2px solid var(--fs-primary)'
-                                : '1px solid var(--fs-steel)',
-                            borderRadius: 12,
-                            cursor: 'pointer',
-                            transition:
-                              'background 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out)',
-                            transform: workoutRating === r.value ? 'scale(1.1)' : 'scale(1)',
-                          }}
-                        >
-                          {r.value}
-                        </button>
-                      ))}
+                      ].map((r) => {
+                        const selected = workoutRating === r.value;
+                        return (
+                          <button
+                            key={r.value}
+                            type="button"
+                            onClick={() => setWorkoutRating(r.value)}
+                            aria-label={r.label}
+                            aria-pressed={selected}
+                            title={r.label}
+                            className="focus-ring flex-1 max-w-[56px] transition-[background-color,border-color,transform,color,box-shadow] duration-150 active:scale-95"
+                            style={{
+                              height: 48,
+                              display: 'grid',
+                              placeItems: 'center',
+                              fontFamily: 'var(--font-display)',
+                              fontSize: 19,
+                              fontWeight: 700,
+                              color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
+                              background: selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+                              border: selected
+                                ? '1.5px solid var(--fs-accent)'
+                                : '1px solid var(--color-border)',
+                              borderRadius: 14,
+                              boxShadow: selected
+                                ? '0 4px 14px color-mix(in srgb, var(--fs-accent) 32%, transparent)'
+                                : 'none',
+                              cursor: 'pointer',
+                              transform: selected ? 'scale(1.06)' : 'scale(1)',
+                            }}
+                          >
+                            {r.value}
+                          </button>
+                        );
+                      })}
                     </div>
                     {workoutRating && (
                       <span
+                        className="px-3 py-1 rounded-full text-xs font-bold"
                         style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: 'var(--fs-accent)',
-                          letterSpacing: '-0.01em',
+                          fontFamily: 'var(--font-body)',
+                          background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                          color: 'var(--fs-accent-text)',
                         }}
                       >
                         {
@@ -852,93 +874,106 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                 exit={{ opacity: 0 }}
                 className="flex flex-col gap-2"
               >
-                {stats.exerciseStats.map((ex, i) => (
-                  <m.div
-                    key={ex.name ?? ''}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '14px 16px',
-                      background: prExercises.has(ex.name ?? '')
-                        ? 'var(--fs-accent)'
-                        : 'var(--fs-surface-2)',
-                      border: prExercises.has(ex.name ?? '')
-                        ? '1px solid var(--fs-accent)'
-                        : '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-card)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      {prExercises.has(ex.name ?? '') && (
-                        <CheckCircleIcon
-                          size={16}
-                          strokeWidth={2.5}
-                          style={{ color: 'var(--color-ink-on-accent)', flexShrink: 0 }}
-                        />
-                      )}
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 14,
-                          color: prExercises.has(ex.name ?? '')
-                            ? 'var(--fs-primary)'
-                            : 'var(--fs-ink)',
-                          letterSpacing: '-0.01em',
-                        }}
-                      >
-                        {ex.name || 'תרגיל ללא שם'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: 11,
-                          letterSpacing: '-0.01em',
-                          color: prExercises.has(ex.name ?? '')
-                            ? 'var(--fs-primary)'
-                            : 'var(--fs-muted)',
-                        }}
-                      >
-                        {pluralizeHe(ex.setsCompleted, HE_NOUNS.set)}
-                      </span>
-                      {ex.bestSet && (
+                {stats.exerciseStats.map((ex, i) => {
+                  const isPrRow = prExercises.has(ex.name ?? '');
+                  return (
+                    <m.div
+                      key={ex.name ?? ''}
+                      initial={reduced ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={reduced ? { duration: 0 } : { delay: i * 0.04 }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '14px 16px',
+                        background: isPrRow
+                          ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
+                          : 'var(--fs-surface)',
+                        border: isPrRow
+                          ? '1px solid color-mix(in srgb, var(--fs-accent) 44%, transparent)'
+                          : '1px solid var(--color-border)',
+                        borderRadius: '20px 14px 20px 14px',
+                        boxShadow: 'var(--elevation-1)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {isPrRow && (
+                          <CheckCircleIcon
+                            size={16}
+                            strokeWidth={2.5}
+                            style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                          />
+                        )}
                         <span
+                          className="truncate"
                           style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 12,
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 600,
+                            fontSize: 15,
+                            color: 'var(--fs-heading)',
                             letterSpacing: '-0.01em',
-                            color: prExercises.has(ex.name ?? '')
-                              ? 'var(--fs-primary)'
-                              : 'var(--fs-ink)',
-                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {ex.bestSet.weight} ק״ג × {ex.bestSet.reps}
+                          {ex.name || 'תרגיל ללא שם'}
                         </span>
-                      )}
-                      {!ex.bestSet && ex.modeLine && (
+                        {isPrRow && (
+                          <span
+                            className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                            style={{
+                              background: 'var(--fs-accent)',
+                              color: 'var(--color-ink-on-accent)',
+                              fontFamily: 'var(--font-body)',
+                            }}
+                          >
+                            שיא
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
                         <span
                           style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 12,
-                            letterSpacing: '-0.01em',
-                            color: 'var(--fs-ink)',
-                            fontVariantNumeric: 'tabular-nums',
-                            unicodeBidi: 'isolate',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                            color: 'var(--fs-muted)',
                           }}
                         >
-                          {ex.modeLine}
+                          {pluralizeHe(ex.setsCompleted, HE_NOUNS.set)}
                         </span>
-                      )}
-                    </div>
-                  </m.div>
-                ))}
+                        {ex.bestSet && (
+                          <span
+                            dir="ltr"
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: 'var(--fs-heading)',
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {ex.bestSet.weight} ק״ג × {ex.bestSet.reps}
+                          </span>
+                        )}
+                        {!ex.bestSet && ex.modeLine && (
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: 'var(--fs-heading)',
+                              fontVariantNumeric: 'tabular-nums',
+                              unicodeBidi: 'isolate',
+                            }}
+                          >
+                            {ex.modeLine}
+                          </span>
+                        )}
+                      </div>
+                    </m.div>
+                  );
+                })}
               </m.div>
             )}
           </AnimatePresence>

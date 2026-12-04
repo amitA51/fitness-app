@@ -58,6 +58,10 @@ export const DesktopSetTable = memo(function DesktopSetTable({
   const repsRefs = useRef<Array<HTMLInputElement | null>>([]);
   const activeSet = sets[activeSetIndex];
   const completedCount = sets.filter((s) => s.completedAt).length;
+  const exerciseVolume = sets.reduce(
+    (sum, s) => (s.completedAt && !s.isWarmup ? sum + (s.weight || 0) * (s.reps || 0) : sum),
+    0
+  );
   const hasWarmups = sets.some((s) => s.isWarmup);
   const activeWorkingWeight = activeSet?.weight ?? 0;
 
@@ -445,7 +449,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           onClick={onCompleteActiveSet}
                           aria-label={`סימון סט ${idx + 1} כהושלם`}
                           title="סיום סט (Enter או Ctrl+Enter)"
-                          className="inline-flex items-center justify-center gap-1 px-3 rounded-xl font-bold transition-transform active:scale-95 focus-ring"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 rounded-full font-bold transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-95 focus-ring"
                           style={{
                             minHeight: 38,
                             background: 'var(--fs-accent)',
@@ -454,6 +458,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                             cursor: 'pointer',
                             fontFamily: 'var(--font-body)',
                             fontSize: 13,
+                            boxShadow:
+                              '0 4px 12px color-mix(in srgb, var(--fs-accent) 26%, transparent)',
                           }}
                         >
                           <Check size={15} strokeWidth={3} aria-hidden="true" />
@@ -572,25 +578,47 @@ export const DesktopSetTable = memo(function DesktopSetTable({
           )}
         </div>
 
-        {completedCount > 0 && onUndo && (
-          <button
-            type="button"
-            onClick={onUndo}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-medium transition-colors hover:bg-[var(--fs-surface)] focus-ring"
-            style={{
-              minHeight: 38,
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--fs-muted)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12.5,
-              cursor: 'pointer',
-            }}
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            ביטול סט אחרון
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          {exerciseVolume > 0 && (
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+              style={{
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              <span>נפח תרגיל:</span>
+              <span
+                dir="ltr"
+                className="kinetic-number font-bold"
+                style={{ color: 'var(--fs-heading)', fontFamily: 'var(--font-display)' }}
+              >
+                {Math.round(exerciseVolume).toLocaleString()} ק״ג
+              </span>
+            </span>
+          )}
+          {completedCount > 0 && onUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full font-medium transition-colors hover:bg-[var(--fs-surface)] active:scale-95 focus-ring"
+              style={{
+                minHeight: 36,
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12.5,
+                cursor: 'pointer',
+              }}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              ביטול סט אחרון
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

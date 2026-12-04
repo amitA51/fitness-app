@@ -203,52 +203,36 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
       onClose={onClose}
       variant="bottomSheet"
       desktopMode="dialog"
-      desktopSize="xl"
+      desktopSize="lg"
       zLevel="extreme"
       backdropOpacity={60}
-      blur="none"
+      blur="sm"
       trapFocus
       lockScroll={false}
       closeOnBackdropClick
       closeOnEscape
       ariaLabel="בחירת תרגילים"
     >
-      {/* Slide-in and drag-to-dismiss are ModalOverlay's now. The hand-rolled
-          drag here pinned both constraints at 0 with dragElastic 0.5, so the
-          sheet tracked at half finger speed, and projected momentum linearly at
-          `velocity * 0.18` instead of the house exponential-decay projection. */}
+      {/* Slide-in and drag-to-dismiss are ModalOverlay's now. */}
       <div
-        className="w-full flex flex-col rounded-t-[28px] lg:rounded-[28px] lg:max-h-[86dvh]"
+        className="w-full flex flex-col rounded-t-[28px] lg:rounded-[28px] h-[92dvh] max-h-[94dvh] lg:h-[82dvh] lg:max-h-[86dvh]"
         style={{
-          // 96dvh, not 92: the 67px of app chrome that used to peek above the
-          // sheet was the first of six bars stacked over the exercise list. A
-          // 34px backdrop strip still reads as "sheet", and dismissal has four
-          // other routes (drag, X, Escape, backdrop tap).
-          maxHeight: '96dvh',
           overflow: 'hidden',
-          boxShadow: 'var(--elevation-3)',
+          border: '1px solid var(--color-border)',
+          boxShadow: 'var(--shadow-deep, var(--elevation-3))',
         }}
       >
-        {/* ── NAVY MASTHEAD ── */}
+        {/* ── ATHLETIC DARK MASTHEAD ── */}
         <div
+          className="premium-dark-surface shrink-0"
           style={{
-            background: 'color-mix(in srgb, var(--fs-primary) 96%, transparent)',
-            backdropFilter: 'blur(24px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+            flexShrink: 0,
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
           }}
         >
-          {/* Grabber only. The title row that used to sit here said
-              "בחרו תרגילים" directly above tabs reading תרגילים / תבניות — the
-              tabs already say where the user is, so the title was a whole bar
-              spent on a repeat. The sheet keeps its accessible name from
-              ModalOverlay's ariaLabel.
-              This row is the drag handle: ModalOverlay reads the marker to start
-              the drag, and its interactive-element guard keeps a pointer-down on
-              a control a tap (starting a drag there made Framer swallow the
-              click, so tapping the X did nothing and the sheet read as stuck). */}
           <div
             data-sheet-drag-handle
-            className="flex items-center justify-center pt-2 pb-0.5"
+            className="flex items-center justify-center pt-2.5 pb-1 lg:hidden"
             style={{ touchAction: 'none', cursor: 'grab' }}
           >
             <div
@@ -263,13 +247,14 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
           </div>
 
           {/* Tabs and close share one row — Apple Segmented + a 44px dismiss. */}
-          <div className="flex items-center gap-2 px-4 pb-1">
+          <div className="flex items-center gap-2.5 px-4 pt-2 lg:pt-3.5 pb-3">
             <div
               className="flex-1 grid grid-cols-2 gap-1"
               role="group"
               aria-label="סוג בחירה"
               style={{
-                background: 'rgba(var(--text-on-navy-rgb), 0.1)',
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.1)',
                 borderRadius: 999,
                 padding: 3,
               }}
@@ -281,13 +266,13 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('exercises');
                 }}
                 aria-pressed={activeTab === 'exercises'}
-                className="min-h-11 text-sm font-bold text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-signal)] focus-visible:outline-offset-[-2px]"
+                className="min-h-10 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
                 style={{
                   background: activeTab === 'exercises' ? 'var(--fs-accent)' : 'transparent',
                   color:
                     activeTab === 'exercises'
                       ? 'var(--color-ink-on-accent)'
-                      : 'rgba(var(--text-on-navy-rgb), 0.75)',
+                      : 'rgba(255,255,255,0.78)',
                   fontFamily: 'var(--font-body)',
                   letterSpacing: 'normal',
                   borderRadius: 999,
@@ -302,13 +287,13 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('templates');
                 }}
                 aria-pressed={activeTab === 'templates'}
-                className="min-h-11 text-sm font-bold text-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-signal)] focus-visible:outline-offset-[-2px]"
+                className="min-h-10 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
                 style={{
                   background: activeTab === 'templates' ? 'var(--fs-accent)' : 'transparent',
                   color:
                     activeTab === 'templates'
                       ? 'var(--color-ink-on-accent)'
-                      : 'rgba(var(--text-on-navy-rgb), 0.75)',
+                      : 'rgba(255,255,255,0.78)',
                   fontFamily: 'var(--font-body)',
                   letterSpacing: 'normal',
                   borderRadius: 999,
@@ -321,15 +306,13 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center justify-center transition-colors cursor-pointer"
+              className="flex items-center justify-center transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95 cursor-pointer focus-ring"
               style={{
-                // 44px, not the former 36: this is a primary dismiss control and
-                // it was the smallest tap target in the whole sheet.
                 inlineSize: 44,
                 blockSize: 44,
                 flex: '0 0 auto',
-                // Tint the BACKGROUND only — element-level opacity would ghost the icon too
-                background: 'rgba(var(--text-on-navy-rgb), 0.1)',
+                background: 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.12)',
                 borderRadius: 999,
               }}
               aria-label="סגירה"
@@ -341,7 +324,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
 
         {/* ── BONE BODY ── */}
         <div
-          className="flex-1 relative flex flex-col overflow-hidden"
+          className="flex-1 min-h-0 relative flex flex-col overflow-hidden"
           style={{ background: 'var(--fs-surface)' }}
         >
           {activeTab === 'exercises' ? (

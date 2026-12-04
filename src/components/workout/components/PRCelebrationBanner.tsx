@@ -51,21 +51,24 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
           className="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none px-4"
         >
           <div
+            className="premium-dark-surface"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 12,
-              maxWidth: 360,
+              maxWidth: 380,
               padding: '10px 16px',
-              background: 'var(--fs-primary)',
-              border: '2px solid var(--fs-signal)',
-              boxShadow: 'var(--shadow-deep)',
+              borderRadius: '20px 14px 20px 14px',
+              border: '1.5px solid var(--fs-signal)',
+              boxShadow:
+                'var(--shadow-deep), 0 0 24px color-mix(in srgb, var(--fs-signal) 26%, transparent)',
             }}
           >
             <span
               style={{
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
+                borderRadius: 12,
                 display: 'grid',
                 placeItems: 'center',
                 background: 'var(--fs-signal)',

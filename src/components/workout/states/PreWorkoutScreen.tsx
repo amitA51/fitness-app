@@ -1,11 +1,24 @@
 /**
- * PreWorkoutScreen - Welcome screen before starting workout
- * Fresh Steel / Obsidian design language.
- * Primary masthead · surface body · Bricolage Grotesque display + IBM Plex Mono
+ * PreWorkoutScreen — Athletic Launchpad before starting a workout.
+ * Fresh Steel / Obsidian design language with Apple Fluid glass hierarchy.
  */
 
 import { AnimatePresence, type Variants, m } from 'framer-motion';
-import { Dumbbell as DumbbellIcon, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Dumbbell as DumbbellIcon,
+  Flame,
+  HeartPulse,
+  LayoutGrid,
+  Play,
+  Plus,
+  Sparkles,
+  Star,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,7 +30,11 @@ import {
   getLastWorkoutSummary,
   getMuscleGroupDaysSince,
 } from '../../../services/analyticsService';
-import { getWorkoutSessions } from '../../../services/dataService';
+import {
+  getWorkoutSessions,
+  initializeBuiltInWorkoutTemplates,
+} from '../../../services/dataService';
+import { getWorkoutTemplateCount } from '../../../services/templateDb';
 import { getWorkoutTemplates } from '../../../services/workoutDb';
 import type { WorkoutTemplate } from '../../../types';
 import { greeting } from '../../../utils/dateUtils';
@@ -25,30 +42,28 @@ import { triggerHaptic } from '../../../utils/haptics';
 import { logger } from '../../../utils/logger';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 
-const NOISE_TEXTURE_SVG = `data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E`;
-
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
+    transition: { staggerChildren: 0.05, delayChildren: 0.04 },
   },
-  exit: { opacity: 0, transition: { duration: 0.25 } },
+  exit: { opacity: 0, transition: { duration: 0.18 } },
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 12 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] },
+    transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
   },
 };
 
 const getTodayDate = (): { day: string; full: string } => {
   const now = new Date();
   return {
-    day: now.toLocaleDateString('he-IL', { weekday: 'short' }).toUpperCase(),
+    day: now.toLocaleDateString('he-IL', { weekday: 'long' }),
     full: now.toLocaleDateString('he-IL', {
       day: 'numeric',
       month: 'long',
@@ -70,10 +85,36 @@ const MUSCLE_SUGGESTIONS: Record<string, string> = {
   Core: 'בטן',
 };
 
-// Suggestion lines resolve labels through the SSOT first (translateMuscle), so
-// catalog values, Hebrew template values and these keys all land on one label.
 const muscleHe = (raw: string | undefined): string =>
   translateMuscle(raw) || (raw ? (MUSCLE_SUGGESTIONS[raw] ?? raw) : '');
+
+/** Extract up to 3 distinct Hebrew muscle labels from a template's exercises. */
+const extractTemplateMuscles = (template: WorkoutTemplate): string[] => {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const ex of template.exercises ?? []) {
+    const raw = ex.muscleGroup || ex.targetMuscle;
+    const translated = muscleHe(raw);
+    if (translated && !seen.has(translated)) {
+      seen.add(translated);
+      labels.push(translated);
+      if (labels.length === 3) break;
+    }
+  }
+  return labels;
+};
+
+/** Estimate session duration in minutes from exercise & set count. */
+const estimateTemplateMinutes = (template: WorkoutTemplate): number => {
+  const exercises = template.exercises ?? [];
+  if (exercises.length === 0) return 30;
+  const totalSets = exercises.reduce((sum, ex) => {
+    const setCount = ex.sets?.length || ex.targetSets || 3;
+    return sum + setCount;
+  }, 0);
+  // ~2.5 min per set (work + rest), rounded to nearest 5 min
+  return Math.max(15, Math.round((totalSets * 2.5) / 5) * 5);
+};
 
 interface PreWorkoutScreenProps {
   oledMode: boolean;
@@ -124,19 +165,28 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
   const [recentMuscles, setRecentMuscles] = useState<MuscleGroupLastTrained[]>([]);
   const [lastWorkout, setLastWorkout] = useState<LastWorkoutSummary | null>(null);
   const [workoutStreak, setWorkoutStreak] = useState(0);
+  const [completedThisMonth, setCompletedThisMonth] = useState(0);
   const greetingText = greeting();
   const { day, full: todayFull } = getTodayDate();
 
   useEffect(() => {
+    let cancelled = false;
     const loadData = async () => {
       try {
+        // Seed built-in Hebrew starter templates on first visit so lifters who
+        // enter /workout directly still land on rich 1-click workout cards.
+        const count = await getWorkoutTemplateCount().catch(() => 1);
+        if (count === 0) {
+          await initializeBuiltInWorkoutTemplates().catch(() => {});
+        }
+
         const [sessions, templates] = await Promise.all([
           getWorkoutSessions(50),
           getWorkoutTemplates().catch(() => []),
         ]);
+        if (cancelled) return;
 
-        // Prefer starred templates, falling back to recently used / top templates
-        // so lifters who haven't starred anything still get 1-click quick cards.
+        // Prefer starred templates, falling back to recently used / starter templates
         const starred = templates.filter((t) => t.isFavorite);
         const remaining = templates
           .filter((t) => !t.isFavorite)
@@ -145,7 +195,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
             const tb = b.lastUsed ? new Date(b.lastUsed).getTime() : 0;
             return tb - ta;
           });
-        setFavoriteTemplates([...starred, ...remaining].slice(0, 4));
+        setFavoriteTemplates([...starred, ...remaining].slice(0, 6));
 
         const muscleData = getMuscleGroupDaysSince(sessions);
         setRecentMuscles(muscleData.sort((a, b) => b.daysSince - a.daysSince));
@@ -153,27 +203,27 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
         const lastSummary = getLastWorkoutSummary(sessions);
         setLastWorkout(lastSummary);
 
-        // Streak — use the canonical calculateStreak so the pre-workout
-        // masthead agrees with the summary milestone shown one screen earlier.
-        // (Previously a ~30-line hand-rolled loop here could disagree.)
         const completed = sessions.filter((s) => s.status === 'completed');
         setWorkoutStreak(calculateStreak(completed).currentStreak);
+
+        const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        setCompletedThisMonth(
+          completed.filter((s) => {
+            const ts = s.endTime || s.startTime;
+            return ts ? new Date(ts).getTime() >= thirtyDaysAgo : false;
+          }).length
+        );
       } catch (err) {
-        // These stats are decorative — the screen still renders the start CTA
-        // and degrades to the "first workout" state. Log (don't swallow) so the
-        // failure is diagnosable instead of disappearing.
         logger.workout?.warn?.('PreWorkoutScreen: failed to load history stats', err);
       }
     };
 
-    loadData();
+    void loadData();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Only `text` is rendered (the quiet caption under the greeting), so the
-  // suggestion carries no second line. A suggestion is returned ONLY when there
-  // is something real to say — a neglected muscle group, or the complement of
-  // the last one trained. With no such signal there is no caption: the two CTAs
-  // below already say what to do.
   const suggestion = useMemo(() => {
     const neglectedMuscles = recentMuscles.filter((m) => m.daysSince >= 3);
 
@@ -182,7 +232,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
       if (!muscle) return null;
       const hebrewName = muscleHe(muscle.muscle);
       return {
-        text: `מזמן לא אימנת ${hebrewName}`,
+        text: `המלצה להיום: ${hebrewName} (${muscle.daysSince} ימים מאז האימון האחרון)`,
         type: 'neglected' as const,
       };
     }
@@ -203,7 +253,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
       if (complement) {
         const complementHe = muscleHe(complement);
         return {
-          text: `מה עם ${complementHe} היום?`,
+          text: `מה עם אימון ${complementHe} היום?`,
           type: 'complement' as const,
         };
       }
@@ -247,15 +297,13 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
     };
   }, [lastWorkout]);
 
-  // A genuinely fresh user has no completed history at all. For them the three
-  // "—" stat cards are noise, so we swap the stat row for a guiding first-workout
-  // empty state instead of showing dashes.
   const hasHistory = !!lastWorkout || workoutStreak > 0;
 
   return (
     <m.div
       className="fixed inset-0 z-overlay flex flex-col overflow-y-auto overscroll-contain ambient-mesh ambient-mesh-soft"
       style={{
+        position: 'fixed',
         background: oledMode ? '#000000' : 'var(--fs-bg)',
       }}
       variants={containerVariants}
@@ -265,542 +313,710 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
       role="main"
       aria-label="מסך פתיחה לפני אימון"
     >
-      {/* Noise texture overlay */}
-      <div
-        className="absolute inset-0 pointer-events-none z-0 opacity-[0.025]"
+      {/* ── ATHLETIC DARK MASTHEAD ── */}
+      <header
+        className="relative z-10 flex-shrink-0 premium-dark-surface"
         style={{
-          backgroundImage: `url('${NOISE_TEXTURE_SVG}')`,
-          mixBlendMode: 'multiply',
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
         }}
-        aria-hidden="true"
-      />
-
-      {/* ── NAVY MASTHEAD ── */}
-      <div
-        className="relative z-10 flex-shrink-0 glass-surface-dark scrim-noise"
-        style={{ background: 'var(--fs-primary)' }}
       >
-        <div className="max-w-4xl mx-auto w-full">
-          {/* Chapter strip + close affordance. The ✕ sits in the masthead corner
-            (Apple full-screen-modal convention): the screen is a modal over the
-            tab bar (overlay > nav z-index), so dismissal lives top-corner, NOT
-            as a third stacked CTA at the bottom. */}
-          <div
-            className="chapter-break"
-            style={{ position: 'relative', borderBottom: '1px solid rgba(255,255,255,0.1)' }}
-          >
-            <span className="left" style={{ color: 'var(--fs-accent)' }}>
-              אימון
-            </span>
-            {/* Date + close live as ONE cluster at the inline end so the strip's
-              space-between can't push them into each other (QA round 1 found
-              the ✕ colliding with the date when both hugged the left edge). */}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <span className="right">
-                {day} · {todayFull}
-              </span>
-              <button
-                type="button"
-                onClick={handleCancel}
-                aria-label="סגירה וחזרה למסך הבית"
-                className="focus-ring hover:bg-white/20 active:bg-white/25 active:scale-95 transition-[background-color,transform]"
+        {/* Subtle radial mint ambient highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          style={{
+            background:
+              'radial-gradient(640px 220px at 85% 0%, color-mix(in srgb, var(--fs-accent) 16%, transparent), transparent 68%)',
+          }}
+        />
+
+        <div className="relative max-w-6xl mx-auto w-full px-5 sm:px-6 lg:px-8 pt-4 pb-6 lg:pb-7">
+          {/* Top utility bar: live status pill + date + dismiss */}
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 34,
-                  height: 34,
-                  borderRadius: 9999,
-                  border: 'none',
-                  background: 'rgba(255,255,255,0.12)',
-                  color: 'var(--color-ink-on-dark)',
-                  cursor: 'pointer',
+                  background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                  color: 'var(--fs-accent)',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                  fontFamily: 'var(--font-body)',
                 }}
               >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </span>
+                <DumbbellIcon size={13} strokeWidth={2.4} aria-hidden="true" />
+                אימון חדש
+              </span>
+              <span
+                className="text-xs font-medium truncate"
+                style={{
+                  color: 'rgba(255,255,255,0.68)',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                {day} · {todayFull}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCancel}
+              aria-label="סגירה וחזרה למסך הבית"
+              className="focus-ring flex items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95 shrink-0"
+              style={{
+                width: 40,
+                height: 40,
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: 'rgba(255,255,255,0.08)',
+                color: 'var(--color-ink-on-dark)',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={18} strokeWidth={2.25} aria-hidden="true" />
+            </button>
           </div>
 
-          {/* Main greeting area */}
-          <div className="px-5 pt-6 pb-8">
-            {/* Greeting + date row */}
-            <div className="flex items-start justify-between mb-6">
-              <div>
-                <h1
+          {/* Main hero row: Greeting + Smart Suggestion (start) | Compact KPI Glass Strip (end) */}
+          <div className="pt-5 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+            <div className="min-w-0">
+              <h1
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 'clamp(32px, 5vw, 44px)',
+                  color: 'var(--color-ink-on-dark)',
+                  lineHeight: 1.05,
+                  letterSpacing: '-0.025em',
+                  textAlign: 'start',
+                }}
+              >
+                {greetingText}
+              </h1>
+
+              {suggestion ? (
+                <div
+                  className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full max-w-full"
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 48,
-                    color: 'var(--color-ink-on-dark)',
-                    lineHeight: 0.88,
-                    letterSpacing: '-0.02em',
-                    // Hebrew greeting — keep it RTL/start-aligned, not forced LTR-left.
-                    textAlign: 'start',
+                    background: 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(255,255,255,0.12)',
                   }}
                 >
-                  {greetingText}
-                </h1>
-                {/* Quiet guidance caption — demoted from a mint CTA-looking panel
-                  to a single muted line so it reads as a hint under the greeting,
-                  not a tappable button. The single mint fill is reserved for the
-                  real "התחל אימון" primary action below. Static masthead content
-                  (no per-child framer-motion variant), so no propagation trap. */}
-                {suggestion && (
-                  <p
-                    className="mt-2"
+                  <Sparkles
+                    size={13}
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                  />
+                  <span
+                    className="text-xs font-medium truncate"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 13,
-                      fontWeight: 500,
-                      letterSpacing: '-0.01em',
-                      color: 'rgba(255,255,255,0.85)',
-                      lineHeight: 1.35,
-                      textAlign: 'start',
+                      color: 'rgba(255,255,255,0.9)',
                     }}
                   >
                     {suggestion.text}
-                  </p>
-                )}
-              </div>
+                  </span>
+                </div>
+              ) : (
+                <p
+                  className="mt-2 text-sm"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    color: 'rgba(255,255,255,0.72)',
+                    textAlign: 'start',
+                  }}
+                >
+                  {lastWorkoutLabel
+                    ? `אימון אחרון ${lastWorkoutLabel.timeLabel} · מוכנים לצאת לדרך?`
+                    : 'בחרו תבנית מוכנה או התחילו אימון חופשי בלחיצה אחת.'}
+                </p>
+              )}
             </div>
 
-            {/* Stats row — real history. Brand-new users (no last workout, no
-              streak) get a guiding first-workout message instead of three "—". */}
+            {/* Compact Glass KPI strip */}
             {hasHistory ? (
-              <div className="grid grid-cols-3" style={{ gap: 0 }}>
-                {/* Sets */}
+              <div
+                className="grid grid-cols-3 rounded-2xl overflow-hidden lg:min-w-[340px]"
+                style={{
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
                 <div
-                  className="text-center"
-                  style={{
-                    padding: '12px 8px',
-                    // Divider AFTER this column (the third stat card has none), so it
-                    // belongs on the inline end. Physical `borderRight` put it on the
-                    // grid's outer right edge in RTL and left the 2|3 boundary bare.
-                    borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
-                  }}
+                  className="px-3.5 py-3 text-center"
+                  style={{ borderInlineEnd: '1px solid rgba(255,255,255,0.1)' }}
                 >
                   <div
                     className="kinetic-number"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
-                      fontSize: 36,
+                      fontSize: 26,
                       color: 'var(--fs-accent)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                       direction: 'ltr',
-                      textAlign: 'center',
                     }}
                   >
-                    {lastWorkoutLabel ? lastWorkoutLabel.exercises : '—'}
+                    {lastWorkoutLabel ? lastWorkoutLabel.exercises : 0}
                   </div>
                   <div
+                    className="mt-1 text-[11px] font-medium"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 500,
-                      letterSpacing: '-0.01em',
-                      color: 'rgba(255,255,255,0.78)',
+                      color: 'rgba(255,255,255,0.72)',
                     }}
                   >
-                    תרגילים
+                    תרגילים אחרון
                   </div>
                 </div>
 
-                {/* Volume */}
                 <div
-                  className="text-center"
-                  style={{
-                    padding: '12px 8px',
-                    // Divider AFTER this column (the third stat card has none), so it
-                    // belongs on the inline end. Physical `borderRight` put it on the
-                    // grid's outer right edge in RTL and left the 2|3 boundary bare.
-                    borderInlineEnd: '1px solid rgba(255,255,255,0.15)',
-                  }}
+                  className="px-3.5 py-3 text-center"
+                  style={{ borderInlineEnd: '1px solid rgba(255,255,255,0.1)' }}
                 >
                   <div
                     className="kinetic-number"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
-                      fontSize: 36,
+                      fontSize: 26,
                       color: 'var(--color-ink-on-dark)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                       direction: 'ltr',
-                      textAlign: 'center',
                     }}
                   >
                     {lastWorkoutLabel && lastWorkoutLabel.volume > 0
                       ? lastWorkoutLabel.volume >= 1000
                         ? `${(lastWorkoutLabel.volume / 1000).toFixed(1)}k`
                         : lastWorkoutLabel.volume
-                      : '—'}
+                      : 0}
                   </div>
                   <div
+                    className="mt-1 text-[11px] font-medium"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 500,
-                      letterSpacing: '-0.01em',
-                      color: 'rgba(255,255,255,0.78)',
+                      color: 'rgba(255,255,255,0.72)',
                     }}
                   >
-                    ק"ג
+                    נפח (ק״ג)
                   </div>
                 </div>
 
-                {/* Streak */}
-                <div className="text-center" style={{ padding: '12px 8px' }}>
+                <div className="px-3.5 py-3 text-center">
                   <div
-                    className="kinetic-number"
+                    className="kinetic-number inline-flex items-center justify-center gap-1"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
-                      fontSize: 36,
+                      fontSize: 26,
                       color: workoutStreak > 0 ? 'var(--fs-accent)' : 'var(--color-ink-on-dark)',
-                      lineHeight: 0.9,
+                      lineHeight: 1,
                       letterSpacing: '-0.02em',
                       direction: 'ltr',
-                      textAlign: 'center',
                     }}
                   >
-                    {workoutStreak > 0 ? workoutStreak : '—'}
+                    {workoutStreak > 0 ? (
+                      <>
+                        {workoutStreak}
+                        <Flame size={16} aria-hidden="true" />
+                      </>
+                    ) : (
+                      completedThisMonth
+                    )}
                   </div>
                   <div
+                    className="mt-1 text-[11px] font-medium"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 500,
-                      letterSpacing: '-0.01em',
-                      color: 'rgba(255,255,255,0.78)',
+                      color: 'rgba(255,255,255,0.72)',
                     }}
                   >
-                    ימים
+                    {workoutStreak > 0 ? 'ימי רצף' : 'החודש'}
                   </div>
                 </div>
               </div>
             ) : (
               <div
+                className="flex items-center gap-3 px-4 py-3 rounded-2xl lg:max-w-sm"
                 style={{
-                  padding: '4px 4px 8px',
-                  borderTop: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.1)',
                 }}
               >
                 <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{
-                    fontFamily: 'var(--font-body)',
-                    fontWeight: 600,
-                    fontSize: 13,
-                    color: 'var(--color-ink-on-dark)',
-                    textAlign: 'center',
+                    background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                    color: 'var(--fs-accent)',
                   }}
                 >
-                  האימון הראשון שלכם
+                  <Sparkles size={17} aria-hidden="true" />
                 </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    letterSpacing: '-0.01em',
-                    color: 'rgba(255,255,255,0.78)',
-                    textAlign: 'center',
-                  }}
-                >
-                  {/* RTL: the flow reads right-to-left, so the step separator
-                    points LEFT (matches 'הבא ←' convention used app-wide). */}
-                  3 צעדים: תבנית ← סטים ← סיום
+                <div className="min-w-0 text-start">
+                  <div
+                    className="text-xs font-bold"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      color: 'var(--color-ink-on-dark)',
+                    }}
+                  >
+                    האימון הראשון שלכם
+                  </div>
+                  <div
+                    className="text-[11px] mt-0.5"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      color: 'rgba(255,255,255,0.72)',
+                    }}
+                  >
+                    3 צעדים: תבנית ← סטים ← סיום
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {/* Last workout label */}
-            {lastWorkoutLabel && (
-              <div
-                className="mt-3 text-center"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  letterSpacing: '-0.01em',
-                  color: 'rgba(255,255,255,0.65)',
-                }}
-              >
-                אימון אחרון {lastWorkoutLabel.timeLabel}
               </div>
             )}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* ── BONE BODY ── */}
-      <div className="relative z-10 flex-1 flex flex-col px-5 pt-6 pb-8 max-w-4xl mx-auto w-full">
-        <AnimatePresence mode="sync">
-          {/* Coach-assigned program — inline coach injection for the workout
-              surface. Tapping it syncs + starts that program's template. */}
-          {hasCoachProgram && onStartCoachProgram && (
-            // Explicit initial/animate (not parent propagation): blocks that
-            // mount after the container finished its entrance otherwise stay
-            // stuck at "hidden" and the section ships invisible.
-            <m.div
-              key="coach-program"
-              variants={itemVariants}
-              initial="hidden"
-              animate="visible"
-              className="mb-5"
-            >
-              <button
-                type="button"
-                onClick={onStartCoachProgram}
-                disabled={isStartingCoachProgram}
-                className="w-full relative focus-ring"
-                style={{
-                  background: 'var(--fs-primary)',
-                  border: '2px solid var(--fs-accent)',
-                  padding: '18px 20px',
-                  textAlign: 'start',
-                  cursor: isStartingCoachProgram ? 'wait' : 'pointer',
-                  opacity: isStartingCoachProgram ? 0.7 : 1,
-                }}
-                aria-label={`התחלת האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
-              >
-                {/* Ribbon */}
-                <div
-                  className="absolute top-0 end-0 px-2 py-1"
-                  style={{
-                    background: 'var(--fs-accent)',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--color-ink-on-accent)',
-                  }}
+      {/* ── MAIN LAUNCHPAD BODY (12-col split on Desktop, smooth vertical stack on Mobile) ── */}
+      <div className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-5 sm:px-6 lg:px-8 pt-6 pb-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Primary Column (8/12): Coach / Program banners + Quick-Start Templates Grid */}
+          <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+            <AnimatePresence mode="sync">
+              {/* Coach-assigned program */}
+              {hasCoachProgram && onStartCoachProgram && (
+                <m.div
+                  key="coach-program"
+                  variants={itemVariants}
+                  initial="hidden"
+                  animate="visible"
                 >
-                  מהמאמן
-                </div>
-                <div className="pt-3">
-                  <p
+                  <button
+                    type="button"
+                    onClick={onStartCoachProgram}
+                    disabled={isStartingCoachProgram}
+                    className="w-full relative focus-ring text-start group rounded-[20px] p-5 transition-[transform,box-shadow] duration-150 active:scale-[0.99] premium-dark-surface"
                     style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 600,
-                      fontSize: 20,
-                      color: 'var(--color-ink-on-dark)',
-                      lineHeight: 1.05,
-                      letterSpacing: '-0.01em',
+                      border: '1.5px solid var(--fs-accent)',
+                      boxShadow: 'var(--shadow-card)',
+                      cursor: isStartingCoachProgram ? 'wait' : 'pointer',
+                      opacity: isStartingCoachProgram ? 0.72 : 1,
                     }}
+                    aria-label={`התחלת האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
                   >
-                    {isStartingCoachProgram ? 'טוען…' : coachProgramTitle || 'תוכנית אימון'}
-                  </p>
-                </div>
-              </button>
-            </m.div>
-          )}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-2"
+                          style={{
+                            background: 'var(--fs-accent)',
+                            color: 'var(--color-ink-on-accent)',
+                            fontFamily: 'var(--font-body)',
+                          }}
+                        >
+                          מהמאמן
+                        </span>
+                        <p
+                          className="truncate"
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 20,
+                            color: 'var(--color-ink-on-dark)',
+                            lineHeight: 1.15,
+                            letterSpacing: '-0.015em',
+                          }}
+                        >
+                          {isStartingCoachProgram
+                            ? 'טוען אימון...'
+                            : coachProgramTitle || 'תוכנית אימון'}
+                        </p>
+                      </div>
+                      <span
+                        className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5"
+                        style={{
+                          background: 'var(--fs-accent)',
+                          color: 'var(--color-ink-on-accent)',
+                        }}
+                      >
+                        <Play size={18} fill="currentColor" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+                </m.div>
+              )}
 
-          {/* Built-in 12-week program — inline entry to the self-guided plan.
-              Tapping it materializes the current program day and starts it.
-              Same explicit initial/animate as the coach block: it mounts after
-              the container's entrance settled, so without its own variants it
-              would ship stuck at "hidden" (invisible). */}
-          {hasProgram && onStartProgram && (
+              {/* Built-in 12-week program */}
+              {hasProgram && onStartProgram && (
+                <m.div key="program" variants={itemVariants} initial="hidden" animate="visible">
+                  <button
+                    type="button"
+                    onClick={onStartProgram}
+                    disabled={isStartingProgram}
+                    className="w-full relative focus-ring fs-accent-rail text-start group p-5 transition-[transform,border-color,box-shadow] duration-150 active:scale-[0.99] hover:border-[var(--fs-accent)]"
+                    style={{
+                      background: 'var(--fs-surface)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '20px 14px 20px 14px',
+                      boxShadow: 'var(--shadow-card)',
+                      cursor: isStartingProgram ? 'wait' : 'pointer',
+                      opacity: isStartingProgram ? 0.72 : 1,
+                    }}
+                    aria-label={`התחלת היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <p
+                          className="text-xs font-bold mb-1"
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            color: 'var(--fs-accent-2)',
+                          }}
+                        >
+                          תוכנית 12 השבועות · היום הבא
+                        </p>
+                        <p
+                          className="truncate"
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 19,
+                            color: 'var(--fs-heading)',
+                            lineHeight: 1.15,
+                            letterSpacing: '-0.015em',
+                          }}
+                        >
+                          {isStartingProgram ? 'טוען אימון...' : programTitle || 'תוכנית אימון'}
+                        </p>
+                        {programSubtitle && !isStartingProgram && (
+                          <p
+                            className="mt-1 text-xs font-medium"
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              color: 'var(--fs-muted)',
+                            }}
+                          >
+                            {programSubtitle}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                        style={{
+                          background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
+                          color: 'var(--fs-accent-text)',
+                        }}
+                      >
+                        <Play size={16} fill="currentColor" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+                </m.div>
+              )}
+
+              {/* Ready Templates Grid */}
+              {favoriteTemplates.length > 0 && (
+                <m.section
+                  key="templates"
+                  variants={itemVariants}
+                  initial="hidden"
+                  animate="visible"
+                  aria-label="התבניות שלכם"
+                >
+                  <div className="flex items-center justify-between gap-3 mb-3.5">
+                    <div>
+                      <h2
+                        className="text-base font-bold"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          color: 'var(--fs-heading)',
+                          letterSpacing: '-0.015em',
+                        }}
+                      >
+                        התחלה מהירה מתבנית
+                      </h2>
+                      <p
+                        className="text-xs mt-0.5"
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        לחיצה אחת ומתחילים את הסט הראשון
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        navigate('/templates');
+                      }}
+                      className="focus-ring inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors hover:bg-[var(--fs-surface-2)] active:scale-95"
+                      style={{
+                        minHeight: 36,
+                        color: 'var(--fs-link)',
+                        fontFamily: 'var(--font-body)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      כל התבניות
+                      <ArrowLeft size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {favoriteTemplates.map((template) => {
+                      const muscles = extractTemplateMuscles(template);
+                      const estMin = estimateTemplateMinutes(template);
+                      const exerciseCount = template.exercises?.length || 0;
+
+                      return (
+                        <button
+                          key={template.id}
+                          type="button"
+                          onClick={() => handleTemplateSelect(template)}
+                          className="group focus-ring text-start flex flex-col justify-between p-4 transition-[transform,border-color,box-shadow,background-color] duration-150 active:scale-[0.98] hover:border-[var(--fs-accent)]"
+                          style={{
+                            background: 'var(--fs-surface)',
+                            border: '1px solid var(--color-border)',
+                            borderRadius: '20px 14px 20px 14px',
+                            boxShadow:
+                              'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
+                            minHeight: 124,
+                            cursor: 'pointer',
+                          }}
+                          aria-label={`התחלת תבנית ${template.name}`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div
+                                className="line-clamp-2 flex-1"
+                                style={{
+                                  fontFamily: 'var(--font-display)',
+                                  fontWeight: 700,
+                                  fontSize: 15,
+                                  color: 'var(--fs-heading)',
+                                  lineHeight: 1.25,
+                                  letterSpacing: '-0.01em',
+                                }}
+                              >
+                                {template.name}
+                              </div>
+                              <span
+                                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 group-hover:bg-[var(--fs-accent)] group-hover:text-[var(--color-ink-on-accent)]"
+                                style={{
+                                  background: template.isFavorite
+                                    ? 'color-mix(in srgb, var(--fs-accent) 16%, transparent)'
+                                    : 'var(--fs-surface-2)',
+                                  color: template.isFavorite
+                                    ? 'var(--fs-accent-text)'
+                                    : 'var(--fs-muted)',
+                                }}
+                                aria-hidden="true"
+                              >
+                                {template.isFavorite ? (
+                                  <Star size={14} fill="currentColor" />
+                                ) : (
+                                  <Play size={13} fill="currentColor" />
+                                )}
+                              </span>
+                            </div>
+
+                            {muscles.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mb-3">
+                                {muscles.map((mLabel) => (
+                                  <span
+                                    key={mLabel}
+                                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                    style={{
+                                      background: 'var(--fs-surface-2)',
+                                      color: 'var(--fs-muted)',
+                                      fontFamily: 'var(--font-body)',
+                                    }}
+                                  >
+                                    {mLabel}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div
+                            className="flex items-center justify-between gap-2 pt-2.5 text-xs font-medium"
+                            style={{
+                              borderTop: '1px solid var(--color-separator)',
+                              color: 'var(--fs-muted)',
+                              fontFamily: 'var(--font-body)',
+                            }}
+                          >
+                            <span>{pluralizeHe(exerciseCount, HE_NOUNS.exercise)}</span>
+                            <span
+                              className="inline-flex items-center gap-1"
+                              style={{ fontVariantNumeric: 'tabular-nums' }}
+                            >
+                              <Clock size={12} aria-hidden="true" />
+                              <span dir="ltr">~{estMin}</span> דק׳
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </m.section>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Action & Quick Modes Column (4/12): Primary Launch Card + Training Modes */}
+          <div
+            className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-6"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 16px)' }}
+          >
+            {/* Primary Launch Card */}
             <m.div
-              key="program"
               variants={itemVariants}
               initial="hidden"
               animate="visible"
-              className="mb-5"
+              className="p-5 flex flex-col gap-3"
+              style={{
+                background: 'var(--fs-surface)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
+                borderRadius: '22px 16px 22px 16px',
+                boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
+              }}
             >
-              <button
-                type="button"
-                onClick={onStartProgram}
-                disabled={isStartingProgram}
-                className="w-full relative focus-ring fs-accent-rail"
-                style={{
-                  background: 'var(--fs-surface)',
-                  border: '1px solid var(--fs-surface-2)',
-                  borderRadius: '20px 14px 20px 14px',
-                  padding: '18px 20px',
-                  textAlign: 'start',
-                  cursor: isStartingProgram ? 'wait' : 'pointer',
-                  opacity: isStartingProgram ? 0.7 : 1,
-                }}
-                aria-label={`התחלת היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
-              >
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--fs-accent-2)',
-                    marginBottom: 6,
-                  }}
-                >
-                  תוכנית האימון
-                </p>
-                <p
+              <div>
+                <h2
+                  className="text-base font-bold"
                   style={{
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 18,
                     color: 'var(--fs-heading)',
-                    lineHeight: 1.1,
-                    letterSpacing: '-0.01em',
+                    letterSpacing: '-0.015em',
                   }}
                 >
-                  {isStartingProgram ? 'טוען…' : programTitle || 'תוכנית אימון'}
+                  אימון מותאם אישית
+                </h2>
+                <p
+                  className="text-xs mt-1 leading-relaxed"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    color: 'var(--fs-muted)',
+                  }}
+                >
+                  בחרו תרגילים מהספרייה, תכננו סטים מראש או קפצו ישר לתיעוד חי.
                 </p>
-                {programSubtitle && !isStartingProgram && (
-                  <p
-                    className="mt-1"
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 500,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-muted)',
-                    }}
-                  >
-                    {programSubtitle}
-                  </p>
-                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleStartWorkout}
+                className="start-workout-btn focus-ring"
+                aria-label={hasHistory ? 'אימון ריק — בחרו תרגילים' : 'התחילו בלי תבנית'}
+              >
+                <Plus size={19} strokeWidth={2.6} aria-hidden="true" />
+                {hasHistory ? 'אימון ריק — בחרו תרגילים' : 'התחילו בלי תבנית'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  navigate('/templates');
+                }}
+                className="cta-secondary focus-ring"
+                aria-label={favoriteTemplates.length > 0 ? 'עוד תבניות' : 'בחרו תבנית מוכנה'}
+              >
+                <DumbbellIcon size={17} aria-hidden="true" />
+                {favoriteTemplates.length > 0 ? 'עוד תבניות' : 'בחרו תבנית מוכנה'}
               </button>
             </m.div>
-          )}
 
-          {/* Templates section */}
-          {favoriteTemplates.length > 0 && (
+            {/* Quick Training Modes Grid */}
             <m.div
-              key="templates"
               variants={itemVariants}
               initial="hidden"
               animate="visible"
-              className="mb-5"
+              className="grid grid-cols-2 gap-2.5"
             >
-              <div
-                className="mb-3"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                התבניות שלכם
-              </div>
-
-              <div
-                className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-none lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-3 lg:overflow-visible"
-                style={{
-                  scrollbarWidth: 'none',
-                  msOverflowStyle: 'none',
-                  paddingBottom: 4,
-                }}
-              >
-                {favoriteTemplates.map((template, index) => (
-                  <m.button
-                    key={template.id}
-                    onClick={() => handleTemplateSelect(template)}
-                    className="template-card fs-accent-rail focus-ring hover:bg-[var(--fs-surface)] active:bg-[var(--fs-surface)]"
+              {[
+                {
+                  label: 'תוכנית 12 שבועות',
+                  sub: 'מסלול מובנה',
+                  to: '/program',
+                  Icon: Calendar,
+                },
+                {
+                  label: 'אירובי חי',
+                  sub: 'ריצה ורכיבה',
+                  to: '/cardio',
+                  Icon: HeartPulse,
+                },
+                {
+                  label: 'ספריית תבניות',
+                  sub: 'ניהול ויצירה',
+                  to: '/templates',
+                  Icon: LayoutGrid,
+                },
+                {
+                  label: 'היסטוריה ושיאים',
+                  sub: 'גרפים ומעקב',
+                  to: '/progress',
+                  Icon: TrendingUp,
+                },
+              ].map(({ label, sub, to, Icon }) => (
+                <button
+                  key={to}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    navigate(to);
+                  }}
+                  className="focus-ring text-start p-3.5 rounded-2xl flex flex-col gap-2 transition-[transform,border-color,background-color] duration-150 active:scale-[0.97] hover:border-[var(--fs-accent)]"
+                  style={{
+                    background: 'var(--fs-surface)',
+                    border: '1px solid var(--color-border)',
+                    boxShadow: 'var(--elevation-1)',
+                    minHeight: 86,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    className="w-8 h-8 rounded-xl flex items-center justify-center"
                     style={{
                       background: 'var(--fs-surface-2)',
-                      border: '2px solid var(--fs-primary)',
-                      borderRadius: '20px 14px 20px 14px',
-                      padding: '14px',
-                      cursor: 'pointer',
-                      textAlign: 'start',
-                      transition: 'background 150ms var(--ease-out)',
-                      minHeight: 72,
-                      minWidth: 160,
-                      flexShrink: 0,
-                      scrollSnapAlign: 'start',
+                      color: 'var(--fs-accent-text)',
                     }}
-                    whileTap={{ scale: 0.98 }}
-                    initial={{ opacity: 0, x: 12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.2 + index * 0.07 }}
-                    aria-label={`התחלת תבנית ${template.name}`}
+                    aria-hidden="true"
                   >
+                    <Icon size={16} strokeWidth={2.2} />
+                  </span>
+                  <div className="min-w-0">
                     <div
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 600,
-                        fontSize: 13,
-                        color: 'var(--fs-heading)',
-                        lineHeight: 1.1,
-                        letterSpacing: '-0.01em',
-                        marginBottom: 4,
-                      }}
-                      className="line-clamp-2"
-                    >
-                      {template.name}
-                    </div>
-                    <div
+                      className="text-xs font-bold truncate"
                       style={{
                         fontFamily: 'var(--font-body)',
-                        fontSize: 10.5,
-                        fontWeight: 500,
-                        letterSpacing: '-0.01em',
+                        color: 'var(--fs-heading)',
+                      }}
+                    >
+                      {label}
+                    </div>
+                    <div
+                      className="text-[11px] truncate"
+                      style={{
+                        fontFamily: 'var(--font-body)',
                         color: 'var(--fs-muted)',
                       }}
                     >
-                      {pluralizeHe(template.exercises?.length || 0, HE_NOUNS.exercise)}
+                      {sub}
                     </div>
-                  </m.button>
-                ))}
-              </div>
+                  </div>
+                </button>
+              ))}
             </m.div>
-          )}
-
-          {/* CTA Block — clear primary + secondary paths */}
-          <m.div
-            key="cta"
-            variants={itemVariants}
-            initial="hidden"
-            animate="visible"
-            className="mt-auto"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom, 16px)' }}
-          >
-            {favoriteTemplates.length === 0 && (
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  lineHeight: 1.45,
-                  color: 'var(--fs-muted)',
-                  margin: '0 0 12px',
-                  textAlign: 'center',
-                }}
-              >
-                מומלץ לבחור תבנית מוכנה. אפשר גם להתחיל אימון ריק ולבחור תרגילים.
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('medium');
-                navigate('/templates');
-              }}
-              className="start-workout-btn focus-ring"
-              style={{ marginBottom: 10 }}
-              aria-label={favoriteTemplates.length > 0 ? 'עוד תבניות' : 'בחרו תבנית מוכנה'}
-            >
-              <DumbbellIcon style={{ width: 20, height: 20, flexShrink: 0 }} />
-              {favoriteTemplates.length > 0 ? 'עוד תבניות' : 'בחרו תבנית מוכנה'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleStartWorkout}
-              className="cta-secondary focus-ring"
-              aria-label={hasHistory ? 'אימון ריק — בחרו תרגילים' : 'התחילו בלי תבנית'}
-            >
-              {hasHistory ? 'אימון ריק — בחרו תרגילים' : 'התחילו בלי תבנית'}
-            </button>
-          </m.div>
-        </AnimatePresence>
+          </div>
+        </div>
       </div>
     </m.div>
   );

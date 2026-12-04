@@ -141,7 +141,7 @@ const WarmupCooldownFlow: React.FC<WarmupCooldownFlowProps> = ({ type, onComplet
     <m.div
       ref={flowRef}
       className="fixed inset-0 z-modal flex flex-col"
-      style={{ background: 'var(--fs-surface)' }}
+      style={{ background: 'var(--fs-bg)' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -158,7 +158,7 @@ const WarmupCooldownFlow: React.FC<WarmupCooldownFlowProps> = ({ type, onComplet
         }}
       />
 
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:items-center lg:justify-center lg:p-6 overflow-hidden">
         <AnimatePresence mode="sync">
           {state.step === 'selection' ? (
             <SelectionStep

@@ -58,7 +58,8 @@ const StepperField = memo<StepperFieldProps>(
         style={{
           gap: 4,
           background: 'var(--fs-surface-2)',
-          borderRadius: 8,
+          border: '1px solid color-mix(in srgb, var(--color-border) 75%, transparent)',
+          borderRadius: 10,
           padding: '3px 4px',
         }}
       >
@@ -66,13 +67,14 @@ const StepperField = memo<StepperFieldProps>(
           type="button"
           onClick={() => step10(-1)}
           aria-label={`הפחתת ${ariaLabel}`}
-          className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
+          className="flex items-center justify-center shrink-0 cursor-pointer focus-ring transition-transform duration-100 active:scale-95"
           style={{
             width: 32,
             height: 32,
             background: 'var(--fs-surface)',
-            borderRadius: 6,
-            color: 'var(--fs-muted)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 8,
+            color: 'var(--fs-ink)',
           }}
         >
           <Minus style={{ width: 15, height: 15 }} />
@@ -90,9 +92,10 @@ const StepperField = memo<StepperFieldProps>(
           style={{
             width: 44,
             fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 18,
-            color: value ? 'var(--fs-ink)' : 'color-mix(in srgb, var(--fs-muted) 55%, transparent)',
+            fontWeight: 700,
+            fontSize: 17,
+            fontVariantNumeric: 'tabular-nums',
+            color: value ? 'var(--fs-ink)' : 'color-mix(in srgb, var(--fs-muted) 60%, transparent)',
             border: 'none',
           }}
         />
@@ -101,12 +104,12 @@ const StepperField = memo<StepperFieldProps>(
           type="button"
           onClick={() => step10(1)}
           aria-label={`הוספת ${ariaLabel}`}
-          className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
+          className="flex items-center justify-center shrink-0 cursor-pointer focus-ring transition-transform duration-100 active:scale-95"
           style={{
             width: 32,
             height: 32,
             background: 'var(--fs-accent)',
-            borderRadius: 6,
+            borderRadius: 8,
             // --fs-heading resolves near-white in dark mode, which measured
             // 1.50:1 against the accent fill. --color-ink-on-accent is the token
             // that exists precisely for text/icons ON an accent surface.

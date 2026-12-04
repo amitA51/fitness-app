@@ -222,235 +222,233 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
           aria-label="טיימר מנוחה"
           className="accent-glow"
           style={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
             padding: '10px 16px',
-            // Final-5s: warn-tinted bg + warn bottom border. The radial GLOW only
-            // appears when motion is allowed (it pulses); reduced-motion users get
-            // the warn color shift but no glow/pulse.
             background: isFinalCountdown
-              ? 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-warn) 9%, var(--fs-surface)) 100%)'
-              : 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-accent) 5%, var(--fs-surface)) 100%)',
+              ? 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-warn) 10%, var(--fs-surface)) 100%)'
+              : 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface)) 100%)',
             borderBottom: isFinalCountdown
               ? '2px solid var(--fs-warn)'
-              : '2px solid var(--fs-accent)',
-            // Radial warn glow only when motion is allowed; the breathing dot
-            // below carries the (faster) pulse, so no extra container keyframe.
+              : '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
             boxShadow:
               isFinalCountdown && !prefersReduced
-                ? '0 0 18px color-mix(in srgb, var(--fs-warn) 45%, transparent)'
-                : undefined,
+                ? '0 4px 20px color-mix(in srgb, var(--fs-warn) 35%, transparent)'
+                : 'var(--elevation-1)',
             transition: prefersReduced ? 'none' : 'background 0.3s ease, box-shadow 0.3s ease',
             flexShrink: 0,
           }}
         >
-          <button
-            type="button"
-            onClick={handleToggleExpand}
-            aria-expanded={expanded}
-            aria-label={expanded ? 'כיווץ טיימר המנוחה' : 'הרחבת טיימר המנוחה'}
+          <div
+            className="max-w-[1360px] mx-auto w-full"
             style={{
               display: 'flex',
+              flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: 12,
-              background: 'transparent',
-              border: 'none',
-              padding: 0,
-              margin: 0,
-              cursor: 'pointer',
-              textAlign: 'start',
-              font: 'inherit',
-              color: 'inherit',
             }}
           >
-            <svg
-              width={size}
-              height={size}
-              viewBox={`0 0 ${size} ${size}`}
-              style={{ transform: 'rotate(-90deg)' }}
-              aria-hidden="true"
+            <button
+              type="button"
+              onClick={handleToggleExpand}
+              aria-expanded={expanded}
+              aria-label={expanded ? 'כיווץ טיימר המנוחה' : 'הרחבת טיימר המנוחה'}
+              className="focus-ring rounded-xl transition-transform duration-150 active:scale-[0.98]"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                background: 'transparent',
+                border: 'none',
+                padding: '2px 4px',
+                margin: 0,
+                cursor: 'pointer',
+                textAlign: 'start',
+                font: 'inherit',
+                color: 'inherit',
+                minWidth: 0,
+              }}
             >
-              <circle
-                className="ring-track"
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="var(--fs-rubber)"
-                strokeWidth={stroke}
-              />
-              {/* Final-5s: ring recolors to --fs-warn (.warn) — NOT .signal, which
-                is reserved for PR celebration. Stroke also thickens (7→9px). */}
-              <circle
-                className={`ring-progress${isFinalCountdown ? ' warn' : ''}`}
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="none"
-                strokeWidth={stroke}
-                strokeDasharray={circumference}
-                strokeDashoffset={offset}
-                strokeLinecap="round"
-                style={{
-                  // The countdown state now ticks at 1Hz, so the ring interpolates
-                  // across the FULL second, linearly. Net effect on screen is the
-                  // same continuous sweep as the old 100ms polling, at a tenth of
-                  // the React commits — the browser tweens it instead of us.
-                  transition: prefersReduced
-                    ? 'none'
-                    : 'stroke-dashoffset 1s linear, stroke 0.3s ease, stroke-width 0.3s ease',
-                }}
-              />
-            </svg>
-
-            <div>
-              <div
-                dir="ltr"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 28,
-                  lineHeight: 1,
-                  // Final-5s recolors the number to --fs-warn (color/number change
-                  // is the reduced-motion-safe part of the urgency cue).
-                  color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-ink)',
-                  fontVariantNumeric: 'tabular-nums',
-                  letterSpacing: '-0.01em',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  transition: 'color 0.2s ease',
-                }}
+              <svg
+                width={size}
+                height={size}
+                viewBox={`0 0 ${size} ${size}`}
+                style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}
+                aria-hidden="true"
               >
-                {isFinalCountdown && (
-                  // .warn (not .signal — lime is PR-only). Faster pulse in the
-                  // final 5s; reduced-motion disables the pulse via the existing
-                  // @media rule on .breathing-dot.
-                  <span
-                    className="breathing-dot warn"
-                    aria-hidden="true"
-                    style={{ animationDuration: prefersReduced ? undefined : '0.6s' }}
-                  />
-                )}
-                {formatted}
+                <circle
+                  className="ring-track"
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="var(--fs-rubber)"
+                  strokeWidth={stroke}
+                />
+                {/* Final-5s: ring recolors to --fs-warn (.warn) — NOT .signal, which
+                  is reserved for PR celebration. Stroke also thickens (7→9px). */}
+                <circle
+                  className={`ring-progress${isFinalCountdown ? ' warn' : ''}`}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  strokeWidth={stroke}
+                  strokeDasharray={circumference}
+                  strokeDashoffset={offset}
+                  strokeLinecap="round"
+                  style={{
+                    transition: prefersReduced
+                      ? 'none'
+                      : 'stroke-dashoffset 1s linear, stroke 0.3s ease, stroke-width 0.3s ease',
+                  }}
+                />
+              </svg>
+
+              <div className="min-w-0">
+                <div
+                  dir="ltr"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 28,
+                    lineHeight: 1,
+                    color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-heading)',
+                    fontVariantNumeric: 'tabular-nums',
+                    letterSpacing: '-0.02em',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    transition: 'color 0.2s ease',
+                  }}
+                >
+                  {isFinalCountdown && (
+                    <span
+                      className="breathing-dot warn"
+                      aria-hidden="true"
+                      style={{ animationDuration: prefersReduced ? undefined : '0.6s' }}
+                    />
+                  )}
+                  {formatted}
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12,
+                    letterSpacing: '-0.01em',
+                    color: 'var(--fs-accent-text)',
+                    marginTop: 2,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                  }}
+                >
+                  <span>{nextSetHint || 'מנוחה'}</span>
+                  {(nextSetWeight > 0 || nextSetReps > 0) && (
+                    <span
+                      dir="ltr"
+                      className="px-2 py-0.5 rounded-full"
+                      style={{
+                        background: 'var(--fs-surface-2)',
+                        color: 'var(--fs-heading)',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {nextSetWeight > 0 ? `${nextSetWeight} ק״ג` : ''}
+                      {nextSetWeight > 0 && nextSetReps > 0 ? ' × ' : ''}
+                      {nextSetReps > 0 ? `${nextSetReps}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleAddTime(-15);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleAddTime(-15);
+                }}
+                aria-label="הפחתת 15 שניות"
+                className="focus-ring transition-[transform,background-color] duration-100 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
                 style={{
+                  minWidth: 48,
+                  minHeight: 42,
+                  padding: '0 12px',
+                  background: 'var(--fs-surface-2)',
+                  color: 'var(--fs-ink)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 9999,
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-accent)',
-                  marginTop: 2,
+                  fontSize: 11.5,
                   fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
+                  cursor: 'pointer',
                 }}
               >
-                <span>{nextSetHint || 'מנוחה'}</span>
-                {/* Rich next-set target chip: "{weight}ק״ג · {reps}", numbers
-                  dir="ltr". Shown only when the upcoming set is planned. */}
-                {(nextSetWeight > 0 || nextSetReps > 0) && (
-                  <span
-                    dir="ltr"
-                    style={{
-                      color: 'var(--fs-ink)',
-                      fontWeight: 600,
-                      letterSpacing: '0.02em',
-                    }}
-                  >
-                    {nextSetWeight > 0 ? `${nextSetWeight}ק״ג` : ''}
-                    {nextSetWeight > 0 && nextSetReps > 0 ? ' · ' : ''}
-                    {nextSetReps > 0 ? `${nextSetReps}` : ''}
-                  </span>
-                )}
-              </div>
+                <span dir="ltr">-15s</span>
+              </button>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleAddTime(15);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleAddTime(15);
+                }}
+                aria-label="הוספת 15 שניות"
+                className="focus-ring transition-[transform,background-color] duration-100 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
+                style={{
+                  minWidth: 48,
+                  minHeight: 42,
+                  padding: '0 12px',
+                  background: 'var(--fs-surface-2)',
+                  color: 'var(--fs-ink)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 9999,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span dir="ltr">+15s</span>
+              </button>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleSkip();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleSkip();
+                }}
+                aria-label="דילוג על המנוחה"
+                className="focus-ring transition-[transform,filter] duration-100 hover:brightness-[0.97] active:scale-95"
+                style={{
+                  minWidth: 62,
+                  minHeight: 42,
+                  padding: '0 16px',
+                  background: 'var(--fs-accent)',
+                  color: 'var(--color-ink-on-accent)',
+                  border: 'none',
+                  borderRadius: 9999,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px color-mix(in srgb, var(--fs-accent) 26%, transparent)',
+                }}
+              >
+                דילוג
+              </button>
             </div>
-          </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleAddTime(-15);
-              }}
-              // Keyboard/AT activation dispatches click with detail === 0 (no
-              // pointer event fires), so this never double-fires for touch.
-              onClick={(e) => {
-                if (e.detail === 0) handleAddTime(-15);
-              }}
-              aria-label="הפחתת 15 שניות"
-              style={{
-                minWidth: 48,
-                minHeight: 48,
-                padding: '0 10px',
-                background: 'var(--fs-surface-2)',
-                color: 'var(--fs-ink)',
-                border: '1px solid var(--fs-steel)',
-                borderRadius: 8,
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <span dir="ltr">15-</span> שנ׳
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleAddTime(15);
-              }}
-              onClick={(e) => {
-                if (e.detail === 0) handleAddTime(15);
-              }}
-              aria-label="הוספת 15 שניות"
-              style={{
-                minWidth: 48,
-                minHeight: 48,
-                padding: '0 10px',
-                background: 'var(--fs-surface-2)',
-                color: 'var(--fs-ink)',
-                border: '1px solid var(--fs-steel)',
-                borderRadius: 8,
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <span dir="ltr">15+</span> שנ׳
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleSkip();
-              }}
-              onClick={(e) => {
-                if (e.detail === 0) handleSkip();
-              }}
-              aria-label="דילוג על המנוחה"
-              style={{
-                minWidth: 56,
-                minHeight: 48,
-                padding: '0 14px',
-                background: 'var(--fs-accent)',
-                color: 'var(--color-ink-on-accent)',
-                border: '1px solid var(--fs-accent)',
-                borderRadius: 8,
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              דילוג
-            </button>
           </div>
         </div>
 
@@ -464,9 +462,11 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               flexDirection: 'column',
               alignItems: 'center',
               gap: 14,
-              padding: '18px 16px 20px',
+              padding: '20px 16px 22px',
               background: 'var(--fs-surface)',
-              borderBottom: '2px solid var(--fs-accent)',
+              borderBottom:
+                '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+              boxShadow: 'var(--shadow-card)',
             }}
           >
             <div
@@ -477,11 +477,8 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 fontWeight: 700,
                 fontSize: 72,
                 lineHeight: 1,
-                // Display tracking, not body tracking: the graded display scale is
-                // -0.022em @48px → -0.028em @88px, so 72px reads -0.026em. It was
-                // -0.02em (a body value) on the largest number in the app.
                 letterSpacing: '-0.026em',
-                color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-ink)',
+                color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-heading)',
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
@@ -490,18 +487,21 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
 
             {hasTarget && (
               <div
+                className="px-4 py-2 rounded-2xl"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 4,
+                  gap: 2,
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
                 }}
               >
                 <span
                   style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
-                    letterSpacing: '-0.01em',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11.5,
+                    fontWeight: 600,
                     color: 'var(--fs-muted)',
                   }}
                 >
@@ -512,11 +512,11 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                   className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 24,
-                    color: 'var(--fs-ink)',
+                    fontWeight: 700,
+                    fontSize: 22,
+                    color: 'var(--fs-heading)',
                     fontVariantNumeric: 'tabular-nums',
-                    letterSpacing: '-0.01em',
+                    letterSpacing: '-0.015em',
                   }}
                 >
                   {nextSetWeight > 0 ? `${nextSetWeight} ק״ג` : ''}
@@ -533,7 +533,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                   key={preset}
                   type="button"
                   onClick={() => handleAddTime(preset - timeLeft)}
-                  className="focus-ring px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors hover:bg-[var(--fs-surface-2)]"
+                  className="focus-ring px-3.5 py-1.5 rounded-full text-xs font-bold transition-[background-color,border-color,transform] duration-150 hover:border-[var(--fs-accent)] active:scale-95"
                   style={{
                     minHeight: 36,
                     background: 'var(--fs-surface-2)',
@@ -551,22 +551,21 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
             <button
               type="button"
               onClick={handleStartNextSet}
-              className="active:scale-[0.98]"
+              className="focus-ring transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-[0.98]"
               style={{
                 width: '100%',
                 maxWidth: 320,
-                minHeight: 52,
-                padding: '0 20px',
+                minHeight: 50,
+                padding: '0 22px',
                 background: 'var(--fs-accent)',
                 color: 'var(--color-ink-on-accent)',
                 border: 'none',
-                borderRadius: 12,
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
+                borderRadius: 9999,
+                fontFamily: 'var(--font-body)',
+                fontWeight: 700,
                 fontSize: 15,
-                letterSpacing: '-0.01em',
                 cursor: 'pointer',
-                transition: prefersReduced ? 'none' : 'transform 120ms ease',
+                boxShadow: '0 6px 20px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
               }}
             >
               התחלת הסט הבא

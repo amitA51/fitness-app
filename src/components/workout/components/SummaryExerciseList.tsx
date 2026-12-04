@@ -66,10 +66,12 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
       >
         {isPR && (
           <m.div
-            initial={reduced ? false : { scale: 0 }}
-            animate={{ scale: 1 }}
+            initial={reduced ? false : { scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
             transition={
-              reduced ? { duration: 0 } : { delay: delay + 0.2, type: 'spring', stiffness: 400 }
+              reduced
+                ? { duration: 0 }
+                : { delay: delay + 0.16, duration: 0.22, ease: [0.16, 1, 0.3, 1] }
             }
             style={{
               position: 'absolute',

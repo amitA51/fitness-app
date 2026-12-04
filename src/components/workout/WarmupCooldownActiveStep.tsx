@@ -1,7 +1,8 @@
 // WarmupCooldownFlow — Active (timer) step
-// Extracted verbatim from WarmupCooldownFlow.tsx (pure structural split, no behavior change).
+// Fresh Steel / Obsidian design language with Apple Fluid polish.
 
 import { m } from 'framer-motion';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type React from 'react';
 import { type RoutineItem, formatTime } from './warmupCooldownData';
 
@@ -37,47 +38,38 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
   isLast,
 }) => {
   const title = type === 'warmup' ? 'חימום' : 'צינון';
-
   const timerColor = isWarning ? 'var(--fs-warn)' : 'var(--fs-accent)';
 
   return (
     <m.div
       key="active"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
-      className="flex flex-col"
-      // Without a cap the fixed inset-0 overlay stretched the nav row across the
-      // full desktop width. --max-width is the app-wide 480px column.
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      className="flex flex-col h-full lg:max-h-[760px] w-full mx-auto lg:rounded-[28px] overflow-hidden"
       style={{
-        height: '100%',
+        maxWidth: 640,
         background: 'var(--fs-surface)',
-        maxWidth: 'var(--max-width)',
-        marginInline: 'auto',
-        width: '100%',
+        border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-deep)',
       }}
     >
-      {/* Navy header strip */}
+      {/* Athletic Dark Header */}
       <div
+        className="premium-dark-surface shrink-0 flex items-center justify-between px-4 py-2.5"
         style={{
-          background: 'var(--fs-primary)',
-          // 6px block padding + a 44px tap target = a 56px strip. The old
-          // 16px/20px padding with a zero-padding button gave a 14.7px target.
-          padding: '6px 8px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
           flexShrink: 0,
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
         }}
       >
         <span
           dir="ltr"
+          className="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums"
           style={{
             fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            letterSpacing: '-0.01em',
+            background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
             color: 'var(--fs-accent)',
-            paddingInline: 12,
           }}
         >
           {currentIndex + 1} / {totalItems}
@@ -85,11 +77,9 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
         <span
           style={{
             fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 13,
-            letterSpacing: '-0.01em',
-            // 0.5 alpha measured 4.36:1 on the light navy — under AA. 0.72 clears it.
-            color: 'rgba(var(--text-on-navy-rgb),0.72)',
+            fontWeight: 700,
+            fontSize: 15,
+            color: 'var(--color-ink-on-dark)',
           }}
         >
           {title}
@@ -97,16 +87,14 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
         <button
           type="button"
           onClick={onSkipAll}
+          className="focus-ring px-3 rounded-full text-xs font-semibold transition-colors hover:bg-white/15 active:scale-95"
           style={{
-            background: 'transparent',
-            border: 'none',
-            color: 'rgba(var(--text-on-navy-rgb),0.7)',
+            background: 'rgba(255,255,255,0.08)',
+            border: '1px solid rgba(255,255,255,0.12)',
+            color: 'rgba(255,255,255,0.85)',
             cursor: 'pointer',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            letterSpacing: '-0.01em',
-            minHeight: 44,
-            paddingInline: 12,
+            fontFamily: 'var(--font-body)',
+            minHeight: 38,
           }}
         >
           דלגו על הכל
@@ -115,22 +103,21 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
 
       {/* Exercise name */}
       <div
-        className="text-center"
+        className="text-center shrink-0"
         style={{
-          padding: '24px 20px 0',
+          padding: '28px 20px 0',
           background: 'var(--fs-surface)',
-          flexShrink: 0,
         }}
       >
         <span
+          className="inline-block px-3 py-1 rounded-full text-xs font-semibold"
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            background: 'var(--fs-surface-2)',
             color: 'var(--fs-muted)',
           }}
         >
-          {type === 'warmup' ? 'תרגיל' : 'מתיחה'}
+          {type === 'warmup' ? 'תרגיל חימום' : 'מתיחה'}
         </span>
         <h2
           style={{
@@ -138,18 +125,18 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
             fontWeight: 700,
             fontSize: 28,
             color: 'var(--fs-heading)',
-            lineHeight: 1,
+            lineHeight: 1.15,
             letterSpacing: '-0.02em',
-            marginTop: 8,
+            marginTop: 10,
           }}
         >
           {currentItem?.nameHe}
         </h2>
       </div>
 
-      {/* Timer — massive editorial number */}
+      {/* Timer — tactile circular progress ring */}
       <div
-        className="flex-1 flex items-center justify-center"
+        className="flex-1 flex items-center justify-center cursor-pointer"
         style={{ background: 'var(--fs-surface)', minHeight: 0 }}
         role="button"
         tabIndex={0}
@@ -166,11 +153,10 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
         <div
           style={{
             position: 'relative',
-            width: 'min(240px, 60vw)',
-            height: 'min(240px, 60vw)',
+            width: 'min(256px, 64vw)',
+            height: 'min(256px, 64vw)',
           }}
         >
-          {/* SVG progress ring */}
           <svg
             aria-hidden="true"
             style={{
@@ -182,31 +168,28 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
             }}
             viewBox="0 0 240 240"
           >
-            {/* Track */}
             <circle
               cx="120"
               cy="120"
-              r="108"
+              r="106"
               stroke="var(--fs-surface-2)"
-              strokeWidth="6"
+              strokeWidth="8"
               fill="none"
             />
-            {/* Progress */}
             <circle
               cx="120"
               cy="120"
-              r="108"
+              r="106"
               stroke={timerColor}
-              strokeWidth="6"
+              strokeWidth="8"
               fill="none"
               strokeLinecap="round"
-              strokeDasharray={2 * Math.PI * 108}
-              strokeDashoffset={2 * Math.PI * 108 * (1 - progress / 100)}
+              strokeDasharray={2 * Math.PI * 106}
+              strokeDashoffset={2 * Math.PI * 106 * (1 - progress / 100)}
               style={{ transition: 'stroke-dashoffset 0.5s ease, stroke 0.3s ease' }}
             />
           </svg>
 
-          {/* Time + label */}
           <div
             style={{
               position: 'absolute',
@@ -219,17 +202,15 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
           >
             <m.span
               key={timeLeft}
-              initial={{ scale: 1.08 }}
+              initial={{ scale: 1.05 }}
               animate={{ scale: 1 }}
+              transition={{ duration: 0.16 }}
+              dir="ltr"
+              className="kinetic-number"
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
                 fontSize: 'clamp(48px, 14vw, 72px)',
-                // fs-heading, not fs-primary. fs-primary is #0a0a0a in dark and
-                // this number measured 1.05:1 on the #111 surface — the single
-                // largest element on the screen was invisible. fs-heading is the
-                // same #16292d in light and flips to #f0f0f0 in dark. It is also
-                // what the exercise name above already uses.
                 color: isWarning ? 'var(--fs-warn)' : 'var(--fs-heading)',
                 letterSpacing: '-0.03em',
                 lineHeight: 1,
@@ -238,125 +219,63 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
             >
               {formatTime(timeLeft)}
             </m.span>
-            {isPaused && (
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                  marginTop: 6,
-                }}
-              >
-                מושהה
-              </span>
-            )}
-            {timeLeft === 0 && (
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--color-success)',
-                  marginTop: 6,
-                }}
-              >
-                הושלם!
-              </span>
-            )}
+            <span
+              className="inline-flex items-center gap-1 mt-2 text-xs font-semibold"
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: timeLeft === 0 ? 'var(--color-success)' : 'var(--fs-muted)',
+              }}
+            >
+              {timeLeft === 0 ? (
+                'הושלם!'
+              ) : isPaused ? (
+                <>
+                  <Play size={12} fill="currentColor" aria-hidden="true" />
+                  מושהה
+                </>
+              ) : (
+                <>
+                  <Pause size={12} aria-hidden="true" />
+                  לחיצה להשהייה
+                </>
+              )}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Navigation */}
+      {/* Navigation Footer */}
       <div
+        className="shrink-0 px-5 pt-3 pb-5"
         style={{
-          padding: '0 20px 24px',
           background: 'var(--fs-surface)',
-          flexShrink: 0,
+          borderTop: '1px solid var(--color-separator)',
+          paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        <div
-          style={{
-            // font-body 12, not mono 9: this is a Hebrew sentence, and 9px is
-            // below the smallest size in the type scale.
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-            textAlign: 'center',
-            marginBottom: 12,
-          }}
-        >
-          לחצו על השעון להשהייה או המשך
-        </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onPrev}
             disabled={currentIndex === 0}
+            className="focus-ring flex items-center justify-center rounded-full transition-[background-color,transform,opacity] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
             style={{
               width: 52,
               height: 52,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               background: 'var(--fs-surface-2)',
-              // fs-ink / color-border-strong, not fs-primary: fs-primary is
-              // #0a0a0a in dark, so both the glyph and the 2px border measured
-              // ~1.25:1 on the #262626 fill and vanished.
-              color: currentIndex === 0 ? 'var(--fs-muted)' : 'var(--fs-ink)',
-              border: '2px solid var(--color-border-strong)',
-              borderRadius: 12,
+              color: 'var(--fs-ink)',
+              border: '1px solid var(--color-border)',
               cursor: currentIndex === 0 ? 'not-allowed' : 'pointer',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 18,
-              opacity: currentIndex === 0 ? 0.5 : 1,
-              // Disabled state changes color and opacity only. Keeping the list explicit
-              // prevents a navigation control from animating incidental layout changes.
-              transition:
-                'background 150ms var(--ease-out), color 150ms var(--ease-out), opacity 150ms var(--ease-out)',
+              flexShrink: 0,
             }}
             aria-label="תרגיל קודם"
           >
-            {/* RTL: "previous" moves backward, which points right */}→
+            <ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={onNext}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px 24px',
-              // btn-primary-*: fs-primary fill measured 1.05:1 against the dark
-              // surface, so the primary CTA had no visible edge. Identical values
-              // in light; inverts to a mint fill in dark.
-              background: 'var(--btn-primary-bg)',
-              color: 'var(--btn-primary-text)',
-              border: 'none',
-              borderRadius: 12,
-              cursor: 'pointer',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 15,
-              letterSpacing: '-0.01em',
-              transition: 'opacity 150ms var(--ease-out)',
-              minHeight: 52,
-            }}
-            onPointerDown={(e) => {
-              e.currentTarget.style.opacity = '0.85';
-            }}
-            onPointerUp={(e) => {
-              e.currentTarget.style.opacity = '1';
-            }}
-            onPointerLeave={(e) => {
-              e.currentTarget.style.opacity = '1';
-            }}
-          >
-            {isLast ? 'סיום' : 'הבא ←'}
+          <button type="button" onClick={onNext} className="start-workout-btn focus-ring flex-1">
+            <span>{isLast ? 'סיום והתחלת האימון' : 'הבא'}</span>
+            {!isLast && <ChevronLeft size={18} strokeWidth={2.5} aria-hidden="true" />}
           </button>
         </div>
       </div>

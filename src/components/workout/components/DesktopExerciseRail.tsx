@@ -52,10 +52,13 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
     onReorderExercises(next);
   };
 
+  const overallProgressPct =
+    totalSetsCount > 0 ? Math.min(100, Math.round((completedSetsCount / totalSetsCount) * 100)) : 0;
+
   return (
     <aside
       aria-label="רשימת תרגילים באימון"
-      className="hidden lg:flex flex-col shrink-0 w-[300px] xl:w-[340px] min-h-0"
+      className="hidden lg:flex flex-col shrink-0 w-[304px] xl:w-[344px] min-h-0"
       style={{
         background: 'var(--fs-surface)',
         borderInlineEnd: '1px solid var(--color-border)',
@@ -63,7 +66,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
     >
       {/* Session summary strip */}
       <div
-        className="px-4 py-3.5 shrink-0 flex flex-col gap-2"
+        className="px-4 py-4 shrink-0 flex flex-col gap-2.5"
         style={{ borderBottom: '1px solid var(--color-separator)' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -80,15 +83,35 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
           </h2>
           <span
             dir="ltr"
-            className="kinetic-number text-xs font-semibold px-2 py-0.5 rounded-full"
+            className="kinetic-number text-xs font-bold px-2.5 py-0.5 rounded-full"
             style={{
-              background: 'var(--fs-surface-2)',
-              color: 'var(--fs-muted)',
+              background:
+                overallProgressPct >= 100
+                  ? 'color-mix(in srgb, var(--fs-accent) 18%, transparent)'
+                  : 'var(--fs-surface-2)',
+              color: overallProgressPct >= 100 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
               fontFamily: 'var(--font-mono)',
             }}
           >
             {completedSetsCount}/{totalSetsCount} סטים
           </span>
+        </div>
+
+        {/* Overall workout completion progress bar */}
+        <div
+          aria-hidden="true"
+          className="h-1.5 rounded-full overflow-hidden"
+          style={{ background: 'var(--fs-surface-2)' }}
+        >
+          <div
+            style={{
+              width: `${overallProgressPct}%`,
+              height: '100%',
+              background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
+              borderRadius: 999,
+              transition: 'width 280ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+          />
         </div>
 
         <div
@@ -99,7 +122,11 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
           <span
             dir="ltr"
             className="kinetic-number font-bold"
-            style={{ color: 'var(--fs-heading)', fontFamily: 'var(--font-display)', fontSize: 13 }}
+            style={{
+              color: 'var(--fs-heading)',
+              fontFamily: 'var(--font-display)',
+              fontSize: 13.5,
+            }}
           >
             {totalVolume > 0 ? `${Math.round(totalVolume).toLocaleString()} ק״ג` : '0 ק״ג'}
           </span>
@@ -121,14 +148,15 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
           return (
             <div
               key={ex.id || `${ex.name}-${idx}`}
-              className="group relative rounded-xl transition-colors"
+              className="group relative rounded-xl transition-[background-color,border-color,box-shadow] duration-150 hover:bg-[var(--fs-surface-2)]/70"
               style={{
                 background: isCurrent
-                  ? 'color-mix(in srgb, var(--fs-accent) 13%, var(--fs-surface))'
-                  : 'transparent',
+                  ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
+                  : undefined,
                 border: isCurrent
                   ? '1px solid color-mix(in srgb, var(--fs-accent) 34%, transparent)'
                   : '1px solid transparent',
+                boxShadow: isCurrent ? 'var(--elevation-1)' : 'none',
               }}
             >
               {isCurrent && (
