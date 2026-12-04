@@ -457,7 +457,7 @@ export default function Dashboard() {
 
       <DashboardHeader hasSessionToday={hasSessionToday} subtitle={headerLine} />
 
-      <div className="page-shell" style={{ paddingTop: 8 }}>
+      <div className="page-shell page-shell--wide" style={{ paddingTop: 8 }}>
         <div className="page-stack-loose">
           {/* 0. The coach's workout for today, when one is scheduled — the most
               specific answer to "what do I do today", so it leads. Renders
@@ -591,66 +591,82 @@ export default function Dashboard() {
   // block to TODAY only if it changes what the trainee does in the next hour.
   function renderPopulatedBody() {
     return (
-      <>
-        {insightsError && <InsightErrorChip message={insightsError} onRetry={refreshData} />}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        {insightsError && (
+          <div className="lg:col-span-12">
+            <InsightErrorChip message={insightsError} onRetry={refreshData} />
+          </div>
+        )}
 
-        {/* ── TODAY ─────────────────────────────────────────────────────────── */}
-        {/* The week: sessions vs target as the largest number, and the seven
-            day cells in place of a progress bar. Older weeks are history, one
-            tap away (Progress → אימונים → היסטוריה). */}
-        <WeekHero
-          sessions={homeStats.thisWeek}
-          target={homeStats.target}
-          volumeDeltaPct={homeStats.volumeDeltaPct}
-          distanceKm={homeStats.weekDistanceKm}
-          strip={
-            <WeeklyGrid
-              compact
-              sessions={workoutSessions}
-              weekOffset={0}
-              onPrevWeek={noop}
-              onNextWeek={noop}
-            />
-          }
-          historyAction={{ label: 'כל ההיסטוריה', onClick: goToHistory }}
-        />
+        {/* Primary desktop column (inline-start, 8/12): Weekly progress, recent workout, quick-start templates */}
+        <div className="flex flex-col gap-5 lg:col-span-8 min-w-0">
+          {/* ── TODAY ─────────────────────────────────────────────────────────── */}
+          {/* The week: sessions vs target as the largest number, and the seven
+              day cells in place of a progress bar. Older weeks are history, one
+              tap away (Progress → אימונים → היסטוריה). */}
+          <WeekHero
+            sessions={homeStats.thisWeek}
+            target={homeStats.target}
+            volumeDeltaPct={homeStats.volumeDeltaPct}
+            distanceKm={homeStats.weekDistanceKm}
+            strip={
+              <WeeklyGrid
+                compact
+                sessions={workoutSessions}
+                weekOffset={0}
+                onPrevWeek={noop}
+                onNextWeek={noop}
+              />
+            }
+            historyAction={{ label: 'כל ההיסטוריה', onClick: goToHistory }}
+          />
 
-        {/* Today's plan — exactly ONE next-workout block. The coach's schedule
-            (top of the page) wins over a running self-guided program. Someone
-            who trains for cardio and not strength sees the next run first. */}
-        {cardioFirst && <RunningNextRow />}
-        {programActive && !hasCoachSchedule && <ProgramCard />}
-        {!cardioFirst && <RunningNextRow />}
+          {/* ── LATER (main stream) ──────────────────────────────────────────── */}
+          {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}
 
-        {/* ── LATER ─────────────────────────────────────────────────────────── */}
-        {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}
+          {templatesError ? (
+            <section className="section-block">
+              <SectionTitle
+                text="תבניות"
+                action={{ label: 'כל התבניות', onClick: goToTemplates }}
+              />
+              <InsightErrorChip message="לא הצלחנו לטעון את התבניות" onRetry={loadTemplates} />
+            </section>
+          ) : sortedTemplates.length > 0 ? (
+            <section className="section-block">
+              <SectionTitle
+                text="תבניות"
+                action={{ label: 'כל התבניות', onClick: goToTemplates }}
+              />
+              <TemplateStrip templates={sortedTemplates} onNavigate={handleNavigate} />
+            </section>
+          ) : null}
+        </div>
 
-        <WorkoutStreak sessions={workoutSessions} />
+        {/* Secondary desktop rail (inline-end, 4/12): Plan, Streak, Insight, Coach */}
+        <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
+          {/* Today's plan — exactly ONE next-workout block. The coach's schedule
+              (top of the page) wins over a running self-guided program. Someone
+              who trains for cardio and not strength sees the next run first. */}
+          {cardioFirst && <RunningNextRow />}
+          {programActive && !hasCoachSchedule && <ProgramCard />}
+          {!cardioFirst && <RunningNextRow />}
 
-        {templatesError ? (
-          <section className="section-block">
-            <SectionTitle text="תבניות" action={{ label: 'כל התבניות', onClick: goToTemplates }} />
-            <InsightErrorChip message="לא הצלחנו לטעון את התבניות" onRetry={loadTemplates} />
-          </section>
-        ) : sortedTemplates.length > 0 ? (
-          <section className="section-block">
-            <SectionTitle text="תבניות" />
-            <TemplateStrip templates={sortedTemplates} onNavigate={handleNavigate} />
-          </section>
-        ) : null}
+          <WorkoutStreak sessions={workoutSessions} />
 
-        {/* Insight last: analytics inform, they don't gate the path to action
-            (Strong/Hevy order — actions before insights). */}
-        <InsightCard insight={dashboardInsight} />
+          {/* Insight last: analytics inform, they don't gate the path to action
+              (Strong/Hevy order — actions before insights). */}
+          <InsightCard insight={dashboardInsight} />
 
-        {/* No program running: the program card is an invitation, not today's
-            plan, so it waits down here instead of sitting above the fold. */}
-        {!programActive && !hasCoachSchedule && <ProgramCard />}
+          {/* No program running: the program card is an invitation, not today's
+              plan, so it waits down here instead of sitting above the fold. */}
+          {!programActive && !hasCoachSchedule && <ProgramCard />}
 
-        {/* Someone who answered "אני מאמן/ת" in onboarding is not looking for a
-            coach: they get the coach-account request instead. */}
-        {hasCoachIntent ? <CoachIntentEntry /> : <FindCoachCard />}
-      </>
+          {/* Someone who answered "אני מאמן/ת" in onboarding is not looking for a
+              coach: they get the coach-account request instead. */}
+          {hasCoachIntent ? <CoachIntentEntry /> : <FindCoachCard />}
+        </div>
+      </div>
     );
   }
 }

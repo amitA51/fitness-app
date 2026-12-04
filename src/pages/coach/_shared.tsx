@@ -75,47 +75,57 @@ export function CoachPage({
       style={{ background: 'var(--fs-bg)' }}
     >
       <header
-        className="flex items-center gap-3 px-5 py-4"
-        style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
+        className="py-4"
+        style={{
+          borderBottom: '1px solid var(--fs-surface-2)',
+          paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
+          paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
+        }}
       >
-        {/* 44×44 back control with focus ring (foundation Button, icon size). */}
-        {!hideBack && (
-          <Button variant="ghost" size="icon" onClick={back} aria-label="חזרה" className="shrink-0">
-            {/* In RTL the chevron points back (toward the inline-start the user came from). */}
-            <ChevronRight size={20} aria-hidden="true" />
-          </Button>
-        )}
-        <div className="flex-1 min-w-0">
-          <h1
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 20,
-              fontWeight: 700,
-              color: 'var(--fs-heading)',
-              margin: 0,
-            }}
-          >
-            {title}
-          </h1>
-          {subtitle && (
-            <p
+        <div className="page-header-inner">
+          {/* 44×44 back control with focus ring (foundation Button, icon size). */}
+          {!hideBack && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={back}
+              aria-label="חזרה"
+              className="shrink-0"
+            >
+              {/* In RTL the chevron points back (toward the inline-start the user came from). */}
+              <ChevronRight size={20} aria-hidden="true" />
+            </Button>
+          )}
+          <div className="flex-1 min-w-0">
+            <h1
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 20,
+                fontWeight: 700,
+                color: 'var(--fs-heading)',
                 margin: 0,
               }}
             >
-              {subtitle}
-            </p>
-          )}
+              {title}
+            </h1>
+            {subtitle && (
+              <p
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-muted)',
+                  margin: 0,
+                }}
+              >
+                {subtitle}
+              </p>
+            )}
+          </div>
+          {actions}
         </div>
-        {actions}
       </header>
-      <div className="px-5 py-5" style={{ paddingBottom: 96 }}>
-        {children}
-      </div>
+      <div className="page-shell page-shell--wide py-5">{children}</div>
     </div>
   );
 }

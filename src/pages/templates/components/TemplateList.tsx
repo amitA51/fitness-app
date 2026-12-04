@@ -96,7 +96,7 @@ export function TemplateList({
           <div className="section-heading">
             <h2 className="section-heading-title">מועדפים</h2>
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-4">
             {favorites.map((template, index) => (
               <TemplateCard
                 key={template.id}
@@ -123,7 +123,7 @@ export function TemplateList({
               <h2 className="section-heading-title">כל התבניות</h2>
             </div>
           )}
-          <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-4">
             {regular.map((template, index) => (
               <TemplateCard
                 key={template.id}

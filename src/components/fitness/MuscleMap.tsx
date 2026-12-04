@@ -89,10 +89,8 @@ function BodyView({
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
       <svg
         viewBox="0 0 100 250"
-        width="78"
-        height="auto"
         aria-hidden="true"
-        style={{ display: 'block', maxWidth: '100%' }}
+        className="w-[78px] lg:w-[104px] h-auto block max-w-full"
       >
         <title>{caption}</title>
         {shapes.map((s, i) => {

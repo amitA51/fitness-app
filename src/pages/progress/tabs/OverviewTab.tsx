@@ -305,219 +305,234 @@ export const OverviewTab = memo(function OverviewTab({
   }
 
   return (
-    <div className="space-y-4">
-      {answer ? (
-        <>
-          {/* The one answer, then its evidence: the lifts and how they moved. */}
-          <ProgressAnswerLine answer={answer} />
-          <StrengthSnapshotCard sessions={sessions} />
-        </>
-      ) : (
-        // No lift with two comparable windows yet (a runner, a new lifter):
-        // the week's attendance verdict is the honest opening line.
-        <VerdictLine kicker="סיכום השבוע">
-          {verdict.lead}
-          <VerdictNumber value={verdict.count} zone={verdict.zone} />
-          {verdict.tail}
-        </VerdictLine>
-      )}
-
-      {/* Weekly-review card: three numbers that answer "what did this week
-          actually contain" — sessions against the target, volume, and time on
-          the floor. The streak lived here and printed "0 רצף ימים" to anyone
-          training three times a week without declaring rest days; the home
-          screen's streak card owns that number. */}
-      <SectionCard>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-          <Flame size={16} style={{ color: zoneColor(verdict.zone) }} aria-hidden="true" />
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-muted)',
-            }}
-          >
-            השבוע
-          </span>
+    <div className="space-y-4 lg:space-y-6">
+      {/* Row 1: Opening answer + Strength snapshot alongside Weekly KPI card on desktop */}
+      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div className="space-y-4 lg:col-span-7 min-w-0">
+          {answer ? (
+            <>
+              {/* The one answer, then its evidence: the lifts and how they moved. */}
+              <ProgressAnswerLine answer={answer} />
+              <StrengthSnapshotCard sessions={sessions} />
+            </>
+          ) : (
+            // No lift with two comparable windows yet (a runner, a new lifter):
+            // the week's attendance verdict is the honest opening line.
+            <VerdictLine kicker="סיכום השבוע">
+              {verdict.lead}
+              <VerdictNumber value={verdict.count} zone={verdict.zone} />
+              {verdict.tail}
+            </VerdictLine>
+          )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <HeroStat
-              value={
-                // "3 / 4" when a target is known, a bare "3" when it is not —
-                // an invented denominator is worse than no denominator.
-                target === null ? (
-                  <CountUpValue value={weekly.count} />
-                ) : (
-                  <span dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                    <CountUpValue value={weekly.count} />
-                    <span style={{ color: 'var(--fs-muted)', fontSize: '0.62em' }}>
-                      {' / '}
-                      {target}
-                    </span>
-                  </span>
-                )
-              }
-              label="אימונים"
-              size={30}
-            />
-            <DeltaChip delta={countDelta} format={String} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <HeroStat
-              value={<CountUpValue value={weekly.volume} delay={0.06} format={formatVolume} />}
-              label='נפח (ק"ג)'
-              size={30}
-            />
-            <DeltaChip delta={volumeDelta} format={formatVolume} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <HeroStat
-              value={<CountUpValue value={weekly.timeMin} delay={0.12} />}
-              label="דקות אימון"
-              size={30}
-            />
-            <DeltaChip delta={timeDelta} format={String} />
-          </div>
+        {/* Weekly-review card: three numbers that answer "what did this week
+            actually contain" — sessions against the target, volume, and time on
+            the floor. */}
+        <div className="lg:col-span-5 min-w-0">
+          <SectionCard>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <Flame size={16} style={{ color: zoneColor(verdict.zone) }} aria-hidden="true" />
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                השבוע
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <HeroStat
+                  value={
+                    // "3 / 4" when a target is known, a bare "3" when it is not —
+                    // an invented denominator is worse than no denominator.
+                    target === null ? (
+                      <CountUpValue value={weekly.count} />
+                    ) : (
+                      <span dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                        <CountUpValue value={weekly.count} />
+                        <span style={{ color: 'var(--fs-muted)', fontSize: '0.62em' }}>
+                          {' / '}
+                          {target}
+                        </span>
+                      </span>
+                    )
+                  }
+                  label="אימונים"
+                  size={30}
+                />
+                <DeltaChip delta={countDelta} format={String} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <HeroStat
+                  value={<CountUpValue value={weekly.volume} delay={0.06} format={formatVolume} />}
+                  label='נפח (ק"ג)'
+                  size={30}
+                />
+                <DeltaChip delta={volumeDelta} format={formatVolume} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <HeroStat
+                  value={<CountUpValue value={weekly.timeMin} delay={0.12} />}
+                  label="דקות אימון"
+                  size={30}
+                />
+                <DeltaChip delta={timeDelta} format={String} />
+              </div>
+            </div>
+
+            {/* One caption for the whole delta row. Three chips with no stated
+                baseline were three numbers nobody could interpret. */}
+            {hasAnyDelta && (
+              <p
+                style={{
+                  margin: '12px 0 0',
+                  fontFamily: 'var(--font-hebrew)',
+                  fontSize: 11,
+                  lineHeight: 1.4,
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                ההפרשים מול השבוע שעבר
+              </p>
+            )}
+          </SectionCard>
+        </div>
+      </div>
+
+      {/* Row 2: Weekly Rhythm + Recent PRs side-by-side on desktop */}
+      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+        <div className="space-y-4 lg:col-span-7 min-w-0">
+          {/* Eight weeks of rhythm — self-hides under two complete weeks. */}
+          <WeeklyRhythmCard sessions={sessions} target={target} />
+
+          {/* The lifts being trained, with their e1RM move — self-hides when no
+              exercise has two training days in the window. Rendered at the top
+              instead when it backs the opening answer. */}
+          {!answer && <StrengthSnapshotCard sessions={sessions} />}
         </div>
 
-        {/* One caption for the whole delta row. Three chips with no stated
-            baseline were three numbers nobody could interpret. */}
-        {hasAnyDelta && (
-          <p
-            style={{
-              margin: '12px 0 0',
-              fontFamily: 'var(--font-hebrew)',
-              fontSize: 11,
-              lineHeight: 1.4,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            ההפרשים מול השבוע שעבר
-          </p>
-        )}
-      </SectionCard>
-
-      {/* Eight weeks of rhythm — self-hides under two complete weeks. */}
-      <WeeklyRhythmCard sessions={sessions} target={target} />
-
-      {/* The lifts being trained, with their e1RM move — self-hides when no
-          exercise has two training days in the window. Rendered at the top
-          instead when it backs the opening answer. */}
-      {!answer && <StrengthSnapshotCard sessions={sessions} />}
-
-      {/* Recent PRs — pulled from the same prService source as the Strength board */}
-      {latestPRs.length > 0 && (
-        <SectionCard>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <Trophy size={14} style={{ color: 'var(--fs-accent)' }} />
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-              }}
-            >
-              שיאים אחרונים
-            </span>
-          </div>
-          <div style={{ display: 'grid', gap: 6 }}>
-            {latestPRs.map((pr) => {
-              const fresh = isRecentPR(pr);
-              return (
-                <div
-                  key={pr.id}
+        {/* Recent PRs — pulled from the same prService source as the Strength board */}
+        {latestPRs.length > 0 && (
+          <div className="lg:col-span-5 min-w-0">
+            <SectionCard>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <Trophy size={14} style={{ color: 'var(--fs-accent)' }} />
+                <span
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    padding: '10px 12px',
-                    background: 'var(--fs-surface-2)',
-                    borderRadius: 10,
-                    // Trailing-edge accent: in RTL the visual trailing edge is the
-                    // inline-end (left). Anchors the row without a full rail.
-                    borderInlineEnd: '2px solid var(--fs-accent)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 10,
+                    letterSpacing: '-0.01em',
+                    color: 'var(--fs-muted)',
                   }}
                 >
-                  {/* Exercise name demoted: small, medium weight, muted. */}
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-hebrew)',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'var(--fs-muted)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      minWidth: 0,
-                    }}
-                  >
-                    {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
-                  </span>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      gap: 5,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {/* Lime dot ONLY when the PR was earned recently (celebration). */}
-                    {fresh && (
+                  שיאים אחרונים
+                </span>
+              </div>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {latestPRs.map((pr) => {
+                  const fresh = isRecentPR(pr);
+                  return (
+                    <div
+                      key={pr.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '10px 12px',
+                        background: 'var(--fs-surface-2)',
+                        borderRadius: 10,
+                        // Trailing-edge accent: in RTL the visual trailing edge is the
+                        // inline-end (left). Anchors the row without a full rail.
+                        borderInlineEnd: '2px solid var(--fs-accent)',
+                      }}
+                    >
+                      {/* Exercise name demoted: small, medium weight, muted. */}
                       <span
-                        aria-label="שיא חדש"
                         style={{
-                          alignSelf: 'center',
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          background: 'var(--fs-signal)',
-                          marginInlineEnd: 2,
+                          fontFamily: 'var(--font-hebrew)',
+                          fontSize: 12,
+                          fontWeight: 500,
+                          color: 'var(--fs-muted)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
                         }}
-                      />
-                    )}
-                    {/* Weight is the anchor — hero-like display number, LTR. */}
-                    <span
-                      className="kinetic-number"
-                      dir="ltr"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 22,
-                        lineHeight: 1,
-                        letterSpacing: '-0.02em',
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {pr.weight}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 9,
-                        fontWeight: 700,
-                        color: 'var(--fs-muted)',
-                        letterSpacing: '-0.01em',
-                      }}
-                    >
-                      ק"ג × {pr.reps}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                      >
+                        {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
+                      </span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'baseline',
+                          gap: 5,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {/* Lime dot ONLY when the PR was earned recently (celebration). */}
+                        {fresh && (
+                          <span
+                            aria-label="שיא חדש"
+                            style={{
+                              alignSelf: 'center',
+                              width: 7,
+                              height: 7,
+                              borderRadius: '50%',
+                              background: 'var(--fs-signal)',
+                              marginInlineEnd: 2,
+                            }}
+                          />
+                        )}
+                        {/* Weight is the anchor — hero-like display number, LTR. */}
+                        <span
+                          className="kinetic-number"
+                          dir="ltr"
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 22,
+                            lineHeight: 1,
+                            letterSpacing: '-0.02em',
+                            color: 'var(--fs-ink)',
+                          }}
+                        >
+                          {pr.weight}
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 9,
+                            fontWeight: 700,
+                            color: 'var(--fs-muted)',
+                            letterSpacing: '-0.01em',
+                          }}
+                        >
+                          ק"ג × {pr.reps}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SectionCard>
           </div>
-        </SectionCard>
-      )}
+        )}
+      </div>
 
-      {/* מתקדם — everything that is analysis rather than status. Nothing here
-          is needed to read the three cards above it: the verdict, the weekly
-          numbers and the PRs stand on their own. */}
-      <AdvancedSection id="overview-advanced">
+      {/* מתקדם — expanded automatically on desktop in a 2×2 analytics bento;
+          collapsed on mobile so phone screens stay crisp and glanceable. */}
+      <AdvancedSection
+        id="overview-advanced"
+        defaultOpenOnDesktop
+        contentClassName="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start"
+      >
         <LevelCard />
         <ConsistencyScore sessions={sessions} />
         <MuscleDistribution sessions={sessions} />

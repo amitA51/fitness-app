@@ -149,7 +149,7 @@ export default function LoginPage() {
       {/* Main content */}
       <main
         id="main-content"
-        className="flex-1 flex flex-col"
+        className="flex-1 flex flex-col w-full lg:max-w-lg lg:mx-auto"
         style={{ background: 'var(--fs-bg)' }}
       >
         <AnimatePresence mode="wait">

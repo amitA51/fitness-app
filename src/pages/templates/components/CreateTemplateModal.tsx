@@ -161,6 +161,7 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
       onClose={handleDismiss}
       title={isEditing ? 'עריכת תבנית' : 'תבנית חדשה'}
       initialFocusSelector="[data-template-name-input]"
+      desktopSize="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-5" dir="rtl">
         {/* Name Input */}

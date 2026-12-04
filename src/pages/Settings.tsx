@@ -308,7 +308,7 @@ export default function Settings() {
     >
       <PageHeader title="הגדרות" eyebrow="התאמות אישיות וסנכרון" size="large" />
 
-      <div className="page-shell pt-6">
+      <div className="page-shell page-shell--reading pt-6">
         {/* ── 1 · חשבון ─────────────────────────────────────────────────── */}
         <SettingsGroup title="חשבון">
           <AccountSection

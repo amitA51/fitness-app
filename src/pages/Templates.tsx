@@ -63,7 +63,7 @@ export default function Templates() {
           }
         />
 
-        <div className="page-shell page-stack" style={{ paddingTop: 12 }}>
+        <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 12 }}>
           {/* Action before explanation: the create button sits directly under the
               header so the primary task is reachable without reading first. */}
           {templates.length > 0 && (

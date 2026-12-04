@@ -81,7 +81,7 @@ export default function CardioPage() {
     <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
       <PageHeader title="אירובי וספורט" eyebrow={eyebrow} onBack={goBack} />
 
-      <div className="page-shell" style={{ paddingTop: 16, paddingBottom: 0 }}>
+      <div className="page-shell page-shell--reading" style={{ paddingTop: 16 }}>
         <div className="page-stack">
           {pending && (
             <button

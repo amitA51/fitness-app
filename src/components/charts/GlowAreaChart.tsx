@@ -2,7 +2,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { gsap, useGSAP } from '@/lib/gsap';
 import { DUR, EASE } from '@/lib/motionTokens';
 import type React from 'react';
-import { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 export interface GlowAreaPoint {
   x: string | number;
@@ -91,7 +91,8 @@ function computeYDomain(ys: number[]): YDomain {
 function computePoints(
   data: GlowAreaPoint[],
   height: number,
-  showXAxis: boolean
+  showXAxis: boolean,
+  viewWidth: number = VIEW_WIDTH
 ): { points: XY[]; bottomY: number; domain: YDomain } {
   const padBottom = showXAxis ? PAD_BOTTOM_AXIS : PAD_BOTTOM_NOAXIS;
   const bottomY = height - padBottom;
@@ -99,7 +100,7 @@ function computePoints(
   if (data.length === 0) return { points: [], bottomY, domain };
 
   const range = domain.max - domain.min || 1;
-  const innerW = VIEW_WIDTH - PAD_X * 2;
+  const innerW = viewWidth - PAD_X * 2;
   const innerH = bottomY - PAD_TOP;
   const stepX = data.length > 1 ? innerW / (data.length - 1) : 0;
 
@@ -165,9 +166,31 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   const gradientId = `glow-grad-${reactId}`;
   const lineGradId = `glow-line-${reactId}`;
 
+  // Observe container width so the SVG viewBox matches real rendered pixels on
+  // wide desktop cards — preventing preserveAspectRatio="none" from distorting
+  // PR marker circles and SVG labels on wide viewports. Falls back to VIEW_WIDTH
+  // (600) in SSR / jsdom where clientWidth is 0.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [viewWidth, setViewWidth] = useState<number>(VIEW_WIDTH);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const syncWidth = () => {
+      const inner = Math.round(el.clientWidth - 24);
+      if (inner >= 200) setViewWidth((prev) => (Math.abs(prev - inner) >= 2 ? inner : prev));
+    };
+    syncWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const { points, bottomY, domain } = useMemo(
-    () => computePoints(data, height, xAxis),
-    [data, height, xAxis]
+    () => computePoints(data, height, xAxis, viewWidth),
+    [data, height, xAxis, viewWidth]
   );
   const linePath = useMemo(() => buildSmoothPath(points), [points]);
   const areaPath = useMemo(() => {
@@ -187,18 +210,15 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   // Scrub-to-inspect: index of the data point under the pointer (null = idle).
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const reduced = useReducedMotion();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
 
-  // Map a clientX to the nearest data index using the SVG's own box (handles the
-  // non-uniform preserveAspectRatio stretch). No-op when there is nothing to hit.
+  // Map a clientX to the nearest data index using the SVG's own box.
   const hitTest = useCallback(
     (clientX: number) => {
       const el = svgRef.current;
       if (!el || data.length === 0) return;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0) return;
-      const fracView = ((clientX - rect.left) / rect.width) * VIEW_WIDTH;
+      const fracView = ((clientX - rect.left) / rect.width) * viewWidth;
       let nearest = 0;
       let best = Number.POSITIVE_INFINITY;
       for (let i = 0; i < points.length; i++) {
@@ -210,7 +230,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
       }
       setActiveIdx(nearest);
     },
-    [data.length, points]
+    [data.length, points, viewWidth]
   );
 
   const clearHit = useCallback(() => setActiveIdx(null), []);
@@ -222,12 +242,12 @@ export const GlowAreaChart = memo(function GlowAreaChart({
     const datum = data[activeIdx];
     if (!pt || !datum) return null;
     return {
-      leftPct: (pt.x / VIEW_WIDTH) * 100,
+      leftPct: (pt.x / viewWidth) * 100,
       topPct: (pt.y / height) * 100,
       label: String(datum.x),
       value: datum.y,
     };
-  }, [activeIdx, points, data, height]);
+  }, [activeIdx, points, data, height, viewWidth]);
   const linePathRef = useRef<SVGPathElement>(null);
   const areaPathRef = useRef<SVGPathElement>(null);
   const gridRef = useRef<SVGGElement>(null);
@@ -346,7 +366,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
         ref={svgRef}
         width="100%"
         height={height}
-        viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
+        viewBox={`0 0 ${viewWidth} ${height}`}
         preserveAspectRatio="none"
         role="img"
         aria-label={ariaLabel ?? `area chart of ${data.length} points`}
@@ -371,7 +391,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 key={lvl}
                 x1={PAD_X}
                 y1={y}
-                x2={VIEW_WIDTH - PAD_X}
+                x2={viewWidth - PAD_X}
                 y2={y}
                 stroke="var(--fs-surface-2)"
                 strokeOpacity={0.5}
@@ -476,7 +496,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
           {yAxis && data.length > 0 && (
             <g>
               <text
-                x={VIEW_WIDTH - PAD_X}
+                x={viewWidth - PAD_X}
                 y={PAD_TOP + 8}
                 textAnchor="end"
                 fontFamily="var(--font-mono)"
@@ -487,7 +507,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 {Math.round(yMax)}
               </text>
               <text
-                x={VIEW_WIDTH - PAD_X}
+                x={viewWidth - PAD_X}
                 y={bottomY - 2}
                 textAnchor="end"
                 fontFamily="var(--font-mono)"
@@ -546,7 +566,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 style={{
                   position: 'absolute',
                   bottom: 2,
-                  left: `${(pt.x / VIEW_WIDTH) * 100}%`,
+                  left: `${(pt.x / viewWidth) * 100}%`,
                   transform: `translateX(${shift})`,
                   fontFamily: 'var(--font-mono)',
                   fontSize: 11,

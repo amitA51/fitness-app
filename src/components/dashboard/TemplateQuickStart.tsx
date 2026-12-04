@@ -88,21 +88,17 @@ export const TemplateStrip = memo(function TemplateStrip({
 
   return (
     <div
+      className="no-scrollbar flex gap-2.5 overflow-x-auto py-1 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:overflow-visible"
       style={{
-        display: 'flex',
-        gap: 10,
-        overflowX: 'auto',
-        padding: '4px 0',
         scrollbarWidth: 'none',
         // Light, non-jarring snap so the horizontal strip settles on a card edge.
         scrollSnapType: 'x proximity',
       }}
-      className="no-scrollbar"
     >
-      {templates.slice(0, 5).map((t) => (
+      {templates.slice(0, 6).map((t) => (
         <TemplateItemWithNav key={t.id} template={t} onNavigate={onNavigate} />
       ))}
-      {templates.length > 5 && (
+      {templates.length > 6 && (
         <button
           type="button"
           onClick={handleShowAll}
@@ -123,7 +119,7 @@ export const TemplateStrip = memo(function TemplateStrip({
             fontWeight: 600,
           }}
         >
-          +{templates.length - 5}
+          +{templates.length - 6}
         </button>
       )}
     </div>

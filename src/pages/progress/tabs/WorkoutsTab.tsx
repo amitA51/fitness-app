@@ -168,57 +168,58 @@ export const WorkoutsTab = memo(function WorkoutsTab({
           id="workouts-sub-panel-history"
           role="tabpanel"
           aria-labelledby="workouts-sub-tab-history"
-          className="space-y-4"
+          className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
         >
-          {/* Month calendar heatmap of training days — the wger-style workout
-              log. The fastest honest read of "did I show up", and it needs no
-              range control to be true. Each day click-throughs to its session. */}
-          <WorkoutCalendar sessions={sessions} />
+          {/* Sticky inline-start rail on desktop: Month calendar heatmap + Volume trend */}
+          <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-20 min-w-0">
+            <WorkoutCalendar sessions={sessions} />
 
-          <WorkoutHistory mode="full" sessions={sessions} isLoading={isLoading} />
-
-          {/* מתקדם — the range-scoped volume trend. Range-picking plus a
-              min–max chart is analysis; the calendar and the log above answer
-              the tab's actual question without it. */}
-          <AdvancedSection id="workouts-history-advanced">
-            <div className="space-y-3">
-              <SegmentedControl
-                options={RANGE_OPTIONS}
-                value={range}
-                onChange={setRange}
-                ariaLabel="טווח זמן למגמת הנפח"
-                idPrefix="volume-range"
-              />
-              {volumeData.length >= 3 ? (
-                <div>
-                  <ChartSummary
-                    kicker={`מגמת נפח · ${RANGE_LABEL_HE[range]} · ${volumeData.length} אימונים`}
+            {/* מתקדם — expanded by default on desktop so lifters see the volume trend
+                right beside their history log; collapsed on mobile. */}
+            <AdvancedSection id="workouts-history-advanced" defaultOpenOnDesktop>
+              <div className="space-y-3">
+                <SegmentedControl
+                  options={RANGE_OPTIONS}
+                  value={range}
+                  onChange={setRange}
+                  ariaLabel="טווח זמן למגמת הנפח"
+                  idPrefix="volume-range"
+                />
+                {volumeData.length >= 3 ? (
+                  <div>
+                    <ChartSummary
+                      kicker={`מגמת נפח · ${RANGE_LABEL_HE[range]} · ${volumeData.length} אימונים`}
+                    >
+                      {volumeSentence}
+                    </ChartSummary>
+                    <TrendChartCard
+                      title="מגמת נפח"
+                      data={volumeData}
+                      ariaLabel="מגמת נפח האימונים לאורך זמן"
+                    />
+                  </div>
+                ) : (
+                  <p
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 11,
+                      letterSpacing: '-0.01em',
+                      color: 'var(--fs-muted)',
+                      textAlign: 'center',
+                      padding: '12px 0',
+                      margin: 0,
+                    }}
                   >
-                    {volumeSentence}
-                  </ChartSummary>
-                  <TrendChartCard
-                    title="מגמת נפח"
-                    data={volumeData}
-                    ariaLabel="מגמת נפח האימונים לאורך זמן"
-                  />
-                </div>
-              ) : (
-                <p
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--fs-muted)',
-                    textAlign: 'center',
-                    padding: '12px 0',
-                    margin: 0,
-                  }}
-                >
-                  אין מספיק אימונים בטווח הזה — בחרו טווח רחב יותר
-                </p>
-              )}
-            </div>
-          </AdvancedSection>
+                    אין מספיק אימונים בטווח הזה — בחרו טווח רחב יותר
+                  </p>
+                )}
+              </div>
+            </AdvancedSection>
+          </div>
+
+          <div className="lg:col-span-7 min-w-0">
+            <WorkoutHistory mode="full" sessions={sessions} isLoading={isLoading} />
+          </div>
         </div>
       ) : sub === 'cardio' ? (
         <div

@@ -299,13 +299,13 @@ const PhotoSection = memo(function PhotoSection() {
             {photos.length}
           </span>
         </div>
-        {/* Horizontally scrollable thumbnail timeline (newest-first). */}
+        {/* Horizontally scrollable thumbnail timeline on mobile, crisp gallery grid on desktop */}
         <div
-          className="flex gap-2 overflow-x-auto"
+          className="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-4 xl:grid-cols-5 lg:gap-3 lg:overflow-visible"
           style={{ paddingBottom: 4, scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
         >
           {photos.map((p) => (
-            <div key={p.key} className="shrink-0" style={{ width: 104 }}>
+            <div key={p.key} className="shrink-0 w-[104px] lg:w-auto">
               <PhotoCard
                 photo={p}
                 url={urls.get(p.ref.path)}

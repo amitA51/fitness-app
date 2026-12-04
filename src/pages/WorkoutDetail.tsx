@@ -136,7 +136,13 @@ export default function WorkoutDetail() {
           paddingTop: 'max(0px, env(safe-area-inset-top, 0px))',
         }}
       >
-        <div className="flex items-center gap-3 px-4 py-4">
+        <div
+          className="page-header-inner py-4"
+          style={{
+            paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
+            paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
+          }}
+        >
           <button
             type="button"
             onClick={handleBack}
@@ -190,341 +196,347 @@ export default function WorkoutDetail() {
         </div>
       </div>
 
-      {/* `.page-shell` (components.css) is the house content container: 480px
-          max-width + margin-inline auto + 20px padding-inline + the fixed-nav
-          bottom clearance. NOTE this page hand-rolled `px-4` (16px), 4px tighter
-          than the app's `--content-padding`; adopting the shell brings it onto
-          the house value, so the cards move 4px inward at every width. */}
-      <div className="page-shell pt-4">
-        {/* Time Info */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          style={{ marginBottom: 16 }}
-        >
-          <SectionCard style={{ border: '1px solid var(--color-border)' }}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    fontFamily: 'var(--font-body)',
-                    color: 'var(--fs-muted)',
-                  }}
-                >
-                  שעת התחלה
-                </span>
-              </div>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 600,
-                  color: 'var(--fs-ink)',
-                }}
-              >
-                {formatHebrewTime(session.startTime)}
-              </span>
-            </div>
-            <div style={{ height: 1, background: 'var(--color-separator)', margin: '8px 0' }} />
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock size={14} style={{ color: 'var(--fs-accent)' }} />
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    fontFamily: 'var(--font-body)',
-                    color: 'var(--fs-muted)',
-                  }}
-                >
-                  שעת סיום
-                </span>
-              </div>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 600,
-                  color: 'var(--fs-ink)',
-                }}
-              >
-                {session.endTime ? formatHebrewTime(session.endTime) : '—'}
-              </span>
-            </div>
-          </SectionCard>
-        </m.div>
-
-        {/* Stats Grid */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="grid grid-cols-2 gap-3 mb-6"
-        >
-          <StatItem
-            icon={<Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />}
-            label="משך האימון"
-            value={formatDuration(session.duration)}
-          />
-          <StatItem
-            icon={<Dumbbell size={14} style={{ color: 'var(--fs-accent)' }} />}
-            label="נפח כולל"
-            value={`${formatVolume(session.totalVolume)} ק"ג`}
-          />
-          <StatItem
-            icon={<TrendingUp size={14} style={{ color: 'var(--fs-signal)' }} />}
-            label="סטים"
-            value={totalSets.toString()}
-            subValue={`${totalReps} חזרות`}
-          />
-        </m.div>
-
-        {/* Goal Badge */}
-        {session.goalType && (
-          <m.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15 }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: 8,
-              background: 'var(--color-primary-subtle)',
-              border: '1px solid var(--color-primary-subtle)',
-              borderRadius: 16,
-              marginBottom: 24,
-            }}
-          >
-            <Target size={14} style={{ color: 'var(--fs-heading)' }} />
-            <span
-              style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--fs-heading)' }}
+      {/* `.page-shell` (components.css) is the house content container: responsive
+          width + margin-inline auto + content padding + mobile fixed-nav clearance. */}
+      <div className="page-shell page-shell--wide pt-4">
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* Summary & analytics column (inline-start, sticky on desktop) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20 min-w-0">
+            {/* Time Info */}
+            <m.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              style={{ marginBottom: 16 }}
             >
-              סוג אימון:
-            </span>
-            <span
-              style={{
-                fontSize: 12,
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 600,
-                color: 'var(--fs-ink)',
-                marginInlineEnd: 'auto',
-              }}
+              <SectionCard style={{ border: '1px solid var(--color-border)' }}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        fontFamily: 'var(--font-body)',
+                        color: 'var(--fs-muted)',
+                      }}
+                    >
+                      שעת התחלה
+                    </span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 600,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {formatHebrewTime(session.startTime)}
+                  </span>
+                </div>
+                <div style={{ height: 1, background: 'var(--color-separator)', margin: '8px 0' }} />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock size={14} style={{ color: 'var(--fs-accent)' }} />
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        fontFamily: 'var(--font-body)',
+                        color: 'var(--fs-muted)',
+                      }}
+                    >
+                      שעת סיום
+                    </span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 600,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {session.endTime ? formatHebrewTime(session.endTime) : '—'}
+                  </span>
+                </div>
+              </SectionCard>
+            </m.div>
+
+            {/* Stats Grid — 3 balanced KPI tiles (fixes the former 2-col orphan cell) */}
+            <m.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="grid grid-cols-3 gap-2.5 sm:gap-3 mb-6"
             >
-              {session.goalType === 'strength'
-                ? 'כוח'
-                : session.goalType === 'hypertrophy'
-                  ? 'נפח/שריר'
-                  : session.goalType === 'endurance'
-                    ? 'סיבולת'
-                    : 'תחזוקה'}
-            </span>
-          </m.div>
-        )}
-
-        {/* Muscle Breakdown */}
-        <MuscleBreakdown exercises={session.exercises} reduceMotion={reduceMotion} />
-
-        {/* Comparison with Previous */}
-        <div className="mb-6">
-          <WorkoutComparison current={session} previous={previousSession} />
-        </div>
-
-        {/* Exercises Section */}
-        <div className="mb-6">
-          <div
-            className="flex items-center justify-between mb-4"
-            style={{
-              borderBottom: '1px solid var(--color-border)',
-              paddingBottom: 8,
-            }}
-          >
-            <h2
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 18,
-                color: 'var(--fs-ink)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <BarChart2 size={16} style={{ color: 'var(--fs-accent)' }} />
-              תרגילים ({session.exercises.length})
-            </h2>
-            <span
-              style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--fs-muted)' }}
-            >
-              {totalSets} סטים
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {session.exercises.map((exercise, index) => (
-              <ExerciseCard
-                key={exercise.id || index}
-                exercise={exercise}
-                index={index}
-                reduceMotion={reduceMotion}
+              <StatItem
+                icon={<Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />}
+                label="משך האימון"
+                value={formatDuration(session.duration)}
               />
-            ))}
-          </div>
-        </div>
+              <StatItem
+                icon={<Dumbbell size={14} style={{ color: 'var(--fs-accent)' }} />}
+                label="נפח כולל"
+                value={`${formatVolume(session.totalVolume)} ק"ג`}
+              />
+              <StatItem
+                icon={<TrendingUp size={14} style={{ color: 'var(--fs-signal)' }} />}
+                label="סטים"
+                value={totalSets.toString()}
+                subValue={`${totalReps} חזרות`}
+              />
+            </m.div>
 
-        {/* Next time recommendation */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          style={{ marginBottom: 24 }}
-        >
-          <Card
-            variant="elevated"
-            asymmetric
-            style={{ padding: 16, border: '1px solid var(--color-border)' }}
-          >
-            {/* Signal (lime) rail — reserved for the auto-insight / next-time
-              celebration accent; kept hand-rolled since Card cannot tint a rail. */}
-            <div
-              style={{
-                position: 'absolute',
-                insetInlineStart: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                background: 'var(--fs-signal)',
-                borderStartStartRadius: '22px',
-                borderEndStartRadius: '16px',
-              }}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-              <Sparkles size={12} style={{ color: 'var(--fs-signal)' }} />
-              <span
+            {/* Goal Badge */}
+            {session.goalType && (
+              <m.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 }}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 8,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: 8,
+                  background: 'var(--color-primary-subtle)',
+                  border: '1px solid var(--color-primary-subtle)',
+                  borderRadius: 16,
+                  marginBottom: 24,
                 }}
               >
-                תובנה אוטומטית
-              </span>
+                <Target size={14} style={{ color: 'var(--fs-heading)' }} />
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--fs-heading)',
+                  }}
+                >
+                  סוג אימון:
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontWeight: 600,
+                    color: 'var(--fs-ink)',
+                    marginInlineEnd: 'auto',
+                  }}
+                >
+                  {session.goalType === 'strength'
+                    ? 'כוח'
+                    : session.goalType === 'hypertrophy'
+                      ? 'נפח/שריר'
+                      : session.goalType === 'endurance'
+                        ? 'סיבולת'
+                        : 'תחזוקה'}
+                </span>
+              </m.div>
+            )}
+
+            {/* Muscle Breakdown */}
+            <MuscleBreakdown exercises={session.exercises} reduceMotion={reduceMotion} />
+
+            {/* Comparison with Previous */}
+            <div className="mb-6">
+              <WorkoutComparison current={session} previous={previousSession} />
             </div>
-            <p
+
+            {/* Next time recommendation */}
+            <m.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              style={{ marginBottom: 24 }}
+            >
+              <Card
+                variant="elevated"
+                asymmetric
+                style={{ padding: 16, border: '1px solid var(--color-border)' }}
+              >
+                {/* Signal (lime) rail — reserved for the auto-insight / next-time
+                  celebration accent; kept hand-rolled since Card cannot tint a rail. */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    insetInlineStart: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 4,
+                    background: 'var(--fs-signal)',
+                    borderStartStartRadius: '22px',
+                    borderEndStartRadius: '16px',
+                  }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <Sparkles size={12} style={{ color: 'var(--fs-signal)' }} />
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 8,
+                      letterSpacing: '-0.01em',
+                      color: 'var(--fs-muted)',
+                    }}
+                  >
+                    תובנה אוטומטית
+                  </span>
+                </div>
+                <p
+                  style={{
+                    fontFamily: 'var(--font-hebrew)',
+                    fontSize: 13,
+                    lineHeight: 1.6,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {previousSession
+                    ? `האימון הקודם היה עם נפח של ${formatVolume(previousSession.totalVolume)} ק"ג. ${
+                        session.totalVolume > previousSession.totalVolume
+                          ? `שיפור של ${formatVolume(session.totalVolume - previousSession.totalVolume)} ק"ג!`
+                          : 'נסו להוסיף סט או להעלות משקל בפעם הבאה.'
+                      }`
+                    : 'המשיכו לעקוב אחר ההתקדמות שלכם לאורך זמן.'}
+                </p>
+              </Card>
+            </m.div>
+
+            {/* Notes Section */}
+            {session.notes && (
+              <m.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.35 }}
+                style={{ marginBottom: 24 }}
+              >
+                <SectionCard style={{ border: '1px solid var(--color-border)' }}>
+                  <h3
+                    style={{
+                      fontSize: 11,
+                      fontFamily: 'var(--font-mono)',
+                      color: 'var(--fs-muted)',
+                      marginBottom: 8,
+                    }}
+                  >
+                    הערות
+                  </h3>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      fontFamily: 'var(--font-hebrew)',
+                      color: 'var(--fs-ink)',
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {session.notes}
+                  </p>
+                </SectionCard>
+              </m.div>
+            )}
+
+            {/* Action Buttons */}
+            <m.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="flex gap-3 mb-6 lg:mb-0"
+            >
+              <button
+                type="button"
+                onClick={handleBack}
+                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fs-accent)]"
+                style={{
+                  flex: 1,
+                  minHeight: 48,
+                  padding: '12px 24px',
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-card)',
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 600,
+                  fontSize: 13,
+                  color: 'var(--fs-ink)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                <ArrowLeft size={14} />
+                חזרה
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="שיתוף אימון"
+                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fs-accent)]"
+                style={{
+                  flex: 1,
+                  minHeight: 48,
+                  padding: '12px 24px',
+                  background: 'linear-gradient(135deg, var(--fs-accent), var(--fs-accent-2))',
+                  border: 'none',
+                  borderRadius: 'var(--radius-card)',
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 600,
+                  fontSize: 13,
+                  color: 'var(--color-ink-on-accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                <Share2 size={14} />
+                שיתוף אימון
+              </button>
+            </m.div>
+          </div>
+
+          {/* Exercises Section (inline-end main feed on desktop) */}
+          <div className="mb-6 lg:col-span-7 min-w-0">
+            <div
+              className="flex items-center justify-between mb-4"
               style={{
-                fontFamily: 'var(--font-hebrew)',
-                fontSize: 13,
-                lineHeight: 1.6,
-                color: 'var(--fs-ink)',
+                borderBottom: '1px solid var(--color-border)',
+                paddingBottom: 8,
               }}
             >
-              {previousSession
-                ? `האימון הקודם היה עם נפח של ${formatVolume(previousSession.totalVolume)} ק"ג. ${
-                    session.totalVolume > previousSession.totalVolume
-                      ? `שיפור של ${formatVolume(session.totalVolume - previousSession.totalVolume)} ק"ג!`
-                      : 'נסו להוסיף סט או להעלות משקל בפעם הבאה.'
-                  }`
-                : 'המשיכו לעקוב אחר ההתקדמות שלכם לאורך זמן.'}
-            </p>
-          </Card>
-        </m.div>
-
-        {/* Notes Section */}
-        {session.notes && (
-          <m.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
-            style={{ marginBottom: 24 }}
-          >
-            <SectionCard style={{ border: '1px solid var(--color-border)' }}>
-              <h3
+              <h2
                 style={{
-                  fontSize: 11,
-                  fontFamily: 'var(--font-mono)',
-                  color: 'var(--fs-muted)',
-                  marginBottom: 8,
-                }}
-              >
-                הערות
-              </h3>
-              <p
-                style={{
-                  fontSize: 13,
-                  fontFamily: 'var(--font-hebrew)',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 600,
+                  fontSize: 18,
                   color: 'var(--fs-ink)',
-                  lineHeight: 1.6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
                 }}
               >
-                {session.notes}
-              </p>
-            </SectionCard>
-          </m.div>
-        )}
+                <BarChart2 size={16} style={{ color: 'var(--fs-accent)' }} />
+                תרגילים ({session.exercises.length})
+              </h2>
+              <span
+                style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--fs-muted)' }}
+              >
+                {totalSets} סטים
+              </span>
+            </div>
 
-        {/* Action Buttons */}
-        <m.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="flex gap-3"
-        >
-          <button
-            type="button"
-            onClick={handleBack}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fs-accent)]"
-            style={{
-              flex: 1,
-              minHeight: 48,
-              padding: '12px 24px',
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-card)',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 600,
-              fontSize: 13,
-              color: 'var(--fs-ink)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              cursor: 'pointer',
-            }}
-          >
-            <ArrowLeft size={14} />
-            חזרה
-          </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="שיתוף אימון"
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fs-accent)]"
-            style={{
-              flex: 1,
-              minHeight: 48,
-              padding: '12px 24px',
-              background: 'linear-gradient(135deg, var(--fs-accent), var(--fs-accent-2))',
-              border: 'none',
-              borderRadius: 'var(--radius-card)',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 600,
-              fontSize: 13,
-              color: 'var(--color-ink-on-accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              cursor: 'pointer',
-            }}
-          >
-            <Share2 size={14} />
-            שיתוף אימון
-          </button>
-        </m.div>
+            <div className="space-y-3">
+              {session.exercises.map((exercise, index) => (
+                <ExerciseCard
+                  key={exercise.id || index}
+                  exercise={exercise}
+                  index={index}
+                  reduceMotion={reduceMotion}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

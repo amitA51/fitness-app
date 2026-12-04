@@ -7,6 +7,7 @@
 import { ChevronDown } from 'lucide-react';
 import type React from 'react';
 import { memo, useState } from 'react';
+import { useIsDesktop } from '../../../hooks/useMediaQuery';
 
 interface SectionCardProps {
   children: React.ReactNode;
@@ -76,19 +77,27 @@ export const AdvancedSection = memo(function AdvancedSection({
   children,
   id,
   label = 'מתקדם',
+  defaultOpenOnDesktop = false,
+  contentClassName = 'space-y-4',
 }: {
   children: React.ReactNode;
   /** Unique id — the panel gets `${id}-panel` for aria-controls. */
   id: string;
   label?: string;
+  /** On desktop (>= 1024px), start expanded so wide monitors show full analytics immediately. */
+  defaultOpenOnDesktop?: boolean;
+  /** Optional grid/layout classes for the expanded content container. */
+  contentClassName?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const isDesktop = useIsDesktop();
+  const [userToggle, setUserToggle] = useState<boolean | null>(null);
+  const open = userToggle !== null ? userToggle : defaultOpenOnDesktop && isDesktop;
 
   return (
     <div>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setUserToggle((prev) => !(prev !== null ? prev : open))}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         className="active:scale-[0.98] motion-reduce:active:scale-100"
@@ -129,7 +138,7 @@ export const AdvancedSection = memo(function AdvancedSection({
       </button>
       <div id={`${id}-panel`}>
         {open && (
-          <div className="space-y-4" style={{ marginTop: 16 }}>
+          <div className={contentClassName} style={{ marginTop: 16 }}>
             {children}
           </div>
         )}

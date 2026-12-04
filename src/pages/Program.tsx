@@ -126,249 +126,265 @@ export default function Program() {
     <div
       dir="rtl"
       lang="he"
-      className="pb-[96px]"
+      className="ambient-mesh ambient-mesh-soft"
       style={{ background: 'var(--fs-bg)', color: 'var(--fs-ink)', minHeight: '100dvh' }}
     >
-      <Stagger>
-        <StaggerItem>
-          {/* Editorial masthead — mono kicker + display title */}
-          <header
-            style={{
-              padding: 'max(20px, env(safe-area-inset-top, 20px)) 20px 8px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-            }}
-          >
-            <div
+      <div className="page-shell page-shell--wide">
+        <Stagger>
+          <StaggerItem>
+            {/* Editorial masthead — mono kicker + display title */}
+            <header
               style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-accent-2)',
-              }}
-            >
-              {BBT_PROGRAM.level} · {BBT_PROGRAM.totalWeeks} שבועות
-            </div>
-            <h1
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 'clamp(30px, 8.5vw, 46px)',
-                lineHeight: 0.95,
-                letterSpacing: '-0.02em',
-                margin: 0,
-              }}
-            >
-              {BBT_PROGRAM.titleHe}
-            </h1>
-            <p style={{ color: 'var(--fs-muted)', fontSize: 14, margin: '2px 0 0' }}>
-              5 אימונים בשבוע · התקדמות מודרכת לפי RPE
-            </p>
-            {/* Progress bar */}
-            <div style={{ marginTop: 10 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 4,
-                }}
-              >
-                <span>
-                  <bdi dir="ltr">
-                    {completedSet.size}/{TOTAL_DAYS}
-                  </bdi>{' '}
-                  אימונים הושלמו
-                </span>
-                <span dir="ltr">{pct}%</span>
-              </div>
-              <div
-                style={{
-                  height: 8,
-                  borderRadius: 999,
-                  background: 'var(--fs-surface-2)',
-                  overflow: 'hidden',
-                  // Fill grows left→right (week 1 → 12), matching the SetProgress
-                  // spine. Without this, the RTL page fills the bar from the right,
-                  // which reads as "backwards" for a forward-time progression.
-                  direction: 'ltr',
-                }}
-              >
-                <m.div
-                  // scaleX instead of width: width animation is a layout-driving
-                  // property, scaleX is composited. The track is `direction: ltr`
-                  // above, so the origin is the left edge in both locales.
-                  initial={reduceMotion ? false : { scaleX: 0 }}
-                  animate={{ scaleX: pct / 100 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
-                  style={{
-                    height: '100%',
-                    width: '100%',
-                    transformOrigin: 'left center',
-                    background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
-                    borderRadius: 999,
-                  }}
-                />
-              </div>
-            </div>
-          </header>
-        </StaggerItem>
-
-        <StaggerItem>
-          {/* Continue / current-day hero */}
-          {progress.status === 'active' ? (
-            <ContinueCard
-              week={progress.currentWeek}
-              dayType={currentDayType}
-              starting={starting}
-              onStart={() => handleStart(progress.currentWeek, currentDayType)}
-            />
-          ) : (
-            <div
-              style={{
-                margin: '12px 20px',
-                padding: 20,
-                borderRadius: 18,
-                background: 'var(--fs-signal)',
-                color: 'var(--color-ink-on-accent)',
-                textAlign: 'center',
-                fontWeight: 700,
+                padding: 'max(20px, env(safe-area-inset-top, 20px)) 0 12px',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
-                boxShadow: 'var(--shadow-glow-signal)',
+                flexDirection: 'column',
+                gap: 6,
               }}
             >
-              <PartyPopper size={20} aria-hidden />
-              סיימת את כל {BBT_PROGRAM.totalWeeks} השבועות! כל הכבוד.
-            </div>
-          )}
-        </StaggerItem>
+              <div
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-accent-2)',
+                }}
+              >
+                {BBT_PROGRAM.level} · {BBT_PROGRAM.totalWeeks} שבועות
+              </div>
+              <h1
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 600,
+                  fontSize: 'clamp(30px, 8.5vw, 46px)',
+                  lineHeight: 0.95,
+                  letterSpacing: '-0.02em',
+                  margin: 0,
+                }}
+              >
+                {BBT_PROGRAM.titleHe}
+              </h1>
+              <p style={{ color: 'var(--fs-muted)', fontSize: 14, margin: '2px 0 0' }}>
+                5 אימונים בשבוע · התקדמות מודרכת לפי RPE
+              </p>
+              {/* Progress bar */}
+              <div style={{ marginTop: 10 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 12,
+                    color: 'var(--fs-muted)',
+                    marginBottom: 4,
+                  }}
+                >
+                  <span>
+                    <bdi dir="ltr">
+                      {completedSet.size}/{TOTAL_DAYS}
+                    </bdi>{' '}
+                    אימונים הושלמו
+                  </span>
+                  <span dir="ltr">{pct}%</span>
+                </div>
+                <div
+                  style={{
+                    height: 8,
+                    borderRadius: 999,
+                    background: 'var(--fs-surface-2)',
+                    overflow: 'hidden',
+                    // Fill grows left→right (week 1 → 12), matching the SetProgress
+                    // spine. Without this, the RTL page fills the bar from the right,
+                    // which reads as "backwards" for a forward-time progression.
+                    direction: 'ltr',
+                  }}
+                >
+                  <m.div
+                    // scaleX instead of width: width animation is a layout-driving
+                    // property, scaleX is composited. The track is `direction: ltr`
+                    // above, so the origin is the left edge in both locales.
+                    initial={reduceMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: pct / 100 }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+                    style={{
+                      height: '100%',
+                      width: '100%',
+                      transformOrigin: 'left center',
+                      background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
+                      borderRadius: 999,
+                    }}
+                  />
+                </div>
+              </div>
+            </header>
+          </StaggerItem>
 
-        <StaggerItem>
-          {/* Week selector — grouped by mesocycle block */}
-          <section
-            style={{ padding: '10px 20px 0', display: 'flex', flexDirection: 'column', gap: 14 }}
-          >
-            {BBT_PROGRAM.blocks.map((b) => {
-              const first = b.weeks[0];
-              const last = b.weeks[b.weeks.length - 1];
-              return (
-                <div key={b.name}>
+          <div className="mt-3 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            {/* Sticky inline-start control rail on desktop: current-day CTA + 12-week selector */}
+            <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-5 min-w-0">
+              <StaggerItem>
+                {/* Continue / current-day hero */}
+                {progress.status === 'active' ? (
+                  <ContinueCard
+                    week={progress.currentWeek}
+                    dayType={currentDayType}
+                    starting={starting}
+                    onStart={() => handleStart(progress.currentWeek, currentDayType)}
+                  />
+                ) : (
                   <div
                     style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 600,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-ink-muted)',
-                      marginBottom: 8,
+                      margin: '12px 0',
+                      padding: 20,
+                      borderRadius: 18,
+                      background: 'var(--fs-signal)',
+                      color: 'var(--color-ink-on-accent)',
+                      textAlign: 'center',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      boxShadow: 'var(--shadow-glow-signal)',
                     }}
                   >
-                    {b.nameHe} · שבועות{' '}
-                    <bdi dir="ltr">
-                      {first}–{last}
-                    </bdi>
+                    <PartyPopper size={20} aria-hidden />
+                    סיימת את כל {BBT_PROGRAM.totalWeeks} השבועות! כל הכבוד.
                   </div>
-                  {/* direction:ltr so the numeric week progression reads 1→12
-                  left→right. Under the page's RTL the digits would otherwise
-                  flow right→left and scan as "end to beginning". */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, direction: 'ltr' }}>
-                    {b.weeks.map((w) => {
-                      const active = w === selectedWeek;
-                      const isCurrent = w === progress.currentWeek;
-                      return (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={() => {
-                            setSelectedWeek(w);
-                            setExpanded(null);
-                          }}
+                )}
+              </StaggerItem>
+
+              <StaggerItem>
+                {/* Week selector — grouped by mesocycle block */}
+                <section
+                  style={{ padding: '4px 0 0', display: 'flex', flexDirection: 'column', gap: 14 }}
+                >
+                  {BBT_PROGRAM.blocks.map((b) => {
+                    const first = b.weeks[0];
+                    const last = b.weeks[b.weeks.length - 1];
+                    return (
+                      <div key={b.name}>
+                        <div
                           style={{
-                            flex: '0 0 auto',
-                            minWidth: 48,
-                            height: 44,
-                            borderRadius: 12,
-                            border: isCurrent
-                              ? '2px solid var(--fs-accent)'
-                              : '1px solid var(--fs-surface-2)',
-                            background: active ? 'var(--fs-accent)' : 'transparent',
-                            color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                            fontWeight: 700,
-                            fontSize: 14,
-                            cursor: 'pointer',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 11,
+                            fontWeight: 600,
+                            letterSpacing: '-0.01em',
+                            color: 'var(--fs-ink-muted)',
+                            marginBottom: 8,
                           }}
-                          aria-pressed={active}
-                          aria-label={`שבוע ${w}${isCurrent ? ' · השבוע הנוכחי' : ''}`}
                         >
-                          <span dir="ltr">{w}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        </StaggerItem>
-
-        <StaggerItem>
-          {/* Days of the selected week */}
-          <section
-            style={{ padding: '14px 20px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}
-          >
-            <div style={{ color: 'var(--fs-muted)', fontSize: 13, marginBottom: 2 }}>
-              שבוע {selectedWeek} · {block.nameHe}
+                          {b.nameHe} · שבועות{' '}
+                          <bdi dir="ltr">
+                            {first}–{last}
+                          </bdi>
+                        </div>
+                        {/* direction:ltr so the numeric week progression reads 1→12
+                      left→right. Under the page's RTL the digits would otherwise
+                      flow right→left and scan as "end to beginning". */}
+                        <div
+                          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, direction: 'ltr' }}
+                        >
+                          {b.weeks.map((w) => {
+                            const active = w === selectedWeek;
+                            const isCurrent = w === progress.currentWeek;
+                            return (
+                              <button
+                                key={w}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedWeek(w);
+                                  setExpanded(null);
+                                }}
+                                style={{
+                                  flex: '0 0 auto',
+                                  minWidth: 48,
+                                  height: 44,
+                                  borderRadius: 12,
+                                  border: isCurrent
+                                    ? '2px solid var(--fs-accent)'
+                                    : '1px solid var(--fs-surface-2)',
+                                  background: active ? 'var(--fs-accent)' : 'transparent',
+                                  color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                                  fontWeight: 700,
+                                  fontSize: 14,
+                                  cursor: 'pointer',
+                                }}
+                                aria-pressed={active}
+                                aria-label={`שבוע ${w}${isCurrent ? ' · השבוע הנוכחי' : ''}`}
+                              >
+                                <span dir="ltr">{w}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              </StaggerItem>
             </div>
-            {TRAINING_DAYS.map((dt) => {
-              const day = getProgramDay(selectedWeek, dt);
-              if (!day) return null;
-              return (
-                <DayCard
-                  key={dt}
-                  day={day}
-                  week={selectedWeek}
-                  swaps={swaps}
-                  done={isDone(selectedWeek, dt)}
-                  isCurrent={selectedWeek === progress.currentWeek && dt === currentDayType}
-                  expanded={expanded === dt}
-                  starting={starting}
-                  onToggle={() => setExpanded((e) => (e === dt ? null : dt))}
-                  onStart={() => handleStart(selectedWeek, dt)}
-                  onSwap={(order, choice) => handleSwap(selectedWeek, dt, order, choice)}
-                />
-              );
-            })}
-          </section>
-        </StaggerItem>
-      </Stagger>
 
-      {/* Reset */}
-      <div style={{ padding: '8px 20px 16px', display: 'flex', justifyContent: 'center' }}>
-        <button
-          type="button"
-          onClick={() => setShowReset(true)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            minHeight: 44,
-            padding: '10px 14px',
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--fs-muted)',
-            fontSize: 13,
-            cursor: 'pointer',
-          }}
-        >
-          <RotateCcw size={14} aria-hidden /> איפוס ההתקדמות בתוכנית
-        </button>
+            <div className="lg:col-span-7 min-w-0">
+              <StaggerItem>
+                {/* Days of the selected week */}
+                <section
+                  style={{
+                    padding: '14px 0 8px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ color: 'var(--fs-muted)', fontSize: 13, marginBottom: 2 }}>
+                    שבוע {selectedWeek} · {block.nameHe}
+                  </div>
+                  {TRAINING_DAYS.map((dt) => {
+                    const day = getProgramDay(selectedWeek, dt);
+                    if (!day) return null;
+                    return (
+                      <DayCard
+                        key={dt}
+                        day={day}
+                        week={selectedWeek}
+                        swaps={swaps}
+                        done={isDone(selectedWeek, dt)}
+                        isCurrent={selectedWeek === progress.currentWeek && dt === currentDayType}
+                        expanded={expanded === dt}
+                        starting={starting}
+                        onToggle={() => setExpanded((e) => (e === dt ? null : dt))}
+                        onStart={() => handleStart(selectedWeek, dt)}
+                        onSwap={(order, choice) => handleSwap(selectedWeek, dt, order, choice)}
+                      />
+                    );
+                  })}
+                </section>
+              </StaggerItem>
+            </div>
+          </div>
+        </Stagger>
+
+        {/* Reset */}
+        <div style={{ padding: '8px 0 16px', display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setShowReset(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              minHeight: 44,
+              padding: '10px 14px',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--fs-muted)',
+              fontSize: 13,
+              cursor: 'pointer',
+            }}
+          >
+            <RotateCcw size={14} aria-hidden /> איפוס ההתקדמות בתוכנית
+          </button>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -403,7 +419,7 @@ function ContinueCard({
   return (
     <div
       style={{
-        margin: '14px 20px 4px',
+        margin: '14px 0 4px',
         padding: 18,
         borderRadius: 18,
         border: '1px solid var(--fs-surface-2)',

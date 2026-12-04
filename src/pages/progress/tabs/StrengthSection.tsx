@@ -17,10 +17,11 @@
 // lighter-for-more, which is the honest answer to "am I getting stronger?".
 
 import { AnimatePresence, m } from 'framer-motion';
-import { ChevronDown, Dumbbell } from 'lucide-react';
+import { ChevronDown, Dumbbell, Search, X } from 'lucide-react';
 import type React from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import PRHistoryTab from '../../../components/workout/PRHistoryTab';
+import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { ChartSummary, ChartSummaryNumber } from '../components/ChartSummary';
@@ -132,25 +133,35 @@ export const StrengthSection = memo(function StrengthSection({
   initialSelected?: string | null;
 }) {
   const reduced = useReducedMotion();
+  const isDesktop = useIsDesktop();
   const progress = useMemo(() => buildExerciseProgress(sessions), [sessions]);
   const summary = useMemo(() => summarizeStrength(progress), [progress]);
   const prBoard = useMemo(() => buildPRBoard(prs), [prs]);
 
   const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [sort, setSort] = useState<StrengthSort>('recent');
   const [filter, setFilter] = useState<StrengthFilter>('all');
   const [showAllPRs, setShowAllPRs] = useState(false);
   const [isPRBoardOpen, setIsPRBoardOpen] = useState(false);
 
-  const visible = useMemo(
-    () => sortExerciseProgress(filterExerciseProgress(progress, filter), sort),
-    [progress, filter, sort]
-  );
+  const visible = useMemo(() => {
+    const base = sortExerciseProgress(filterExerciseProgress(progress, filter), sort);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((p) => {
+      const lbl = exerciseLabel(p.exerciseName).toLowerCase();
+      return lbl.includes(q) || p.exerciseName.toLowerCase().includes(q);
+    });
+  }, [progress, filter, sort, searchQuery]);
 
   const selectedProgress = useMemo(
     () => (selected ? (progress.find((p) => p.exerciseName === selected) ?? null) : null),
     [selected, progress]
   );
+
+  // Desktop Master-Detail always keeps an active exercise pinned in the detail pane
+  const desktopActiveProgress = selectedProgress ?? visible[0] ?? progress[0] ?? null;
 
   // If the selected exercise disappears (e.g. data reload), fall back to the list.
   useEffect(() => {
@@ -184,6 +195,352 @@ export const StrengthSection = memo(function StrengthSection({
   const easeOut: [number, number, number, number] = [0.16, 1, 0.3, 1];
   const transition = reduced ? { duration: 0 } : { duration: 0.18, ease: easeOut };
 
+  const masterListContent = (
+    <div className="space-y-4">
+      {progress.length > 0 ? (
+        <>
+          <StrengthVerdict summary={summary} />
+
+          {/* Quick search over tracked lifts */}
+          {progress.length >= 5 && (
+            <div
+              className="relative flex items-center rounded-xl px-3"
+              style={{
+                minHeight: 42,
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              <Search size={16} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="חיפוש תרגיל במעקב…"
+                aria-label="חיפוש תרגיל במעקב כוח"
+                className="flex-1 bg-transparent border-0 outline-none px-2.5 text-sm"
+                style={{ color: 'var(--fs-ink)', fontFamily: 'var(--font-body)' }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="ניקוי חיפוש תרגילים"
+                  className="inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-surface-2)]"
+                  style={{
+                    width: 28,
+                    height: 28,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--fs-muted)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Filters — status buckets with live counts (empty buckets hidden). */}
+          <div
+            role="group"
+            aria-label="סינון תרגילים"
+            className="flex gap-2 overflow-x-auto flex-wrap"
+            style={{ scrollbarWidth: 'none', paddingBottom: 2 }}
+          >
+            {FILTER_ORDER.map((f) => {
+              const count = strengthFilterCount(summary, f);
+              if (f !== 'all' && count === 0) return null;
+              const active = filter === f;
+              return (
+                <Chip key={f} active={active} ariaPressed={active} onClick={() => setFilter(f)}>
+                  {STRENGTH_FILTER_LABEL[f]}
+                  <span
+                    dir="ltr"
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
+                    }}
+                  >
+                    {count}
+                  </span>
+                </Chip>
+              );
+            })}
+          </div>
+
+          {/* Sort */}
+          <div
+            role="group"
+            aria-label="מיון תרגילים"
+            className="flex items-center gap-2 overflow-x-auto flex-wrap"
+            style={{ scrollbarWidth: 'none', paddingBottom: 2 }}
+          >
+            <span style={{ ...kicker, flexShrink: 0 }}>מיון</span>
+            {SORT_ORDER.map((s) => {
+              const active = sort === s;
+              return (
+                <Chip key={s} active={active} ariaPressed={active} onClick={() => setSort(s)}>
+                  {STRENGTH_SORT_LABEL[s]}
+                </Chip>
+              );
+            })}
+          </div>
+
+          {/* The scannable master list */}
+          {visible.length > 0 ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {visible.map((p) => {
+                const isActiveDesktop =
+                  isDesktop && desktopActiveProgress?.exerciseName === p.exerciseName;
+                return (
+                  <div
+                    key={p.exerciseName}
+                    style={
+                      isActiveDesktop
+                        ? {
+                            borderRadius: 'var(--radius-card)',
+                            outline: '2px solid var(--fs-accent)',
+                            outlineOffset: 1,
+                          }
+                        : undefined
+                    }
+                  >
+                    <ExerciseProgressRow progress={p} onOpen={() => setSelected(p.exerciseName)} />
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p
+              style={{
+                fontFamily: 'var(--font-hebrew)',
+                fontSize: 13,
+                color: 'var(--fs-muted)',
+                textAlign: 'center',
+                padding: '16px 0',
+              }}
+            >
+              אין תרגילים בקטגוריה הזו.
+            </p>
+          )}
+        </>
+      ) : (
+        <SectionCard rail={false} style={{ padding: 20 }}>
+          <p
+            style={{
+              fontFamily: 'var(--font-hebrew)',
+              fontSize: 13,
+              color: 'var(--fs-muted)',
+              textAlign: 'center',
+            }}
+          >
+            עוד לא נצברו מספיק נתונים למגמות כוח — השיאים שלכם למטה.
+          </p>
+        </SectionCard>
+      )}
+
+      {/* ── Records: PR leaderboard + full PR history (secondary) ──────────── */}
+      {prBoard.length > 0 && (
+        <SectionCard rail={false} style={{ padding: '16px 20px' }}>
+          <button
+            type="button"
+            onClick={() => setIsPRBoardOpen((o) => !o)}
+            className="flex items-center justify-between w-full outline-none"
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              marginBottom: isPRBoardOpen ? 12 : 0,
+            }}
+          >
+            <div className="flex items-baseline gap-2">
+              <h3 style={kicker}>שיאים אישיים · PR</h3>
+              <span style={{ ...kicker, fontSize: 9 }} dir="ltr">
+                {prBoard.length}
+              </span>
+            </div>
+            <ChevronDown
+              size={16}
+              style={{
+                color: 'var(--fs-muted)',
+                transform: isPRBoardOpen ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.2s ease',
+              }}
+            />
+          </button>
+
+          <AnimatePresence>
+            {isPRBoardOpen && (
+              <m.div
+                initial={{ gridTemplateRows: '0fr', opacity: 0 }}
+                animate={{ gridTemplateRows: '1fr', opacity: 1 }}
+                exit={{ gridTemplateRows: '0fr', opacity: 0 }}
+                transition={transition}
+                style={{ display: 'grid', overflow: 'hidden' }}
+              >
+                {/* A bounded grid row reveals variable PR content without
+                    measuring and reflowing `height: auto` every frame. */}
+                <div style={{ minHeight: 0, overflow: 'hidden' }}>
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    {(showAllPRs ? prBoard : prBoard.slice(0, PR_BOARD_COLLAPSED)).map(
+                      (entry, i) => (
+                        <div
+                          key={entry.exerciseName}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '8px 12px',
+                            background:
+                              i === 0
+                                ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
+                                : 'var(--fs-surface-2)',
+                            borderRadius: 10,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              minWidth: 0,
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: i === 0 ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                                width: 18,
+                              }}
+                              dir="ltr"
+                            >
+                              #{i + 1}
+                            </span>
+                            <span
+                              className="line-clamp-1"
+                              style={{
+                                fontFamily: 'var(--font-hebrew)',
+                                fontSize: 13,
+                                fontWeight: 600,
+                                color: 'var(--fs-ink)',
+                              }}
+                            >
+                              {exerciseLabel(entry.exerciseName)}
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'baseline',
+                              gap: 4,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <span
+                              className="kinetic-number"
+                              dir="ltr"
+                              style={{
+                                fontFamily: 'var(--font-display)',
+                                fontWeight: 600,
+                                fontSize: 18,
+                                color: 'var(--fs-ink)',
+                              }}
+                            >
+                              {entry.e1RM}
+                            </span>
+                            <span
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: 9,
+                                fontWeight: 700,
+                                color: 'var(--fs-muted)',
+                              }}
+                            >
+                              1RM
+                            </span>
+                            <span
+                              dir="ltr"
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: 9,
+                                fontWeight: 600,
+                                color: 'var(--fs-muted)',
+                                marginInlineStart: 4,
+                              }}
+                            >
+                              {entry.weight}×{entry.reps}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    )}
+                  </div>
+                  {prBoard.length > PR_BOARD_COLLAPSED && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPRs((v) => !v)}
+                      aria-expanded={showAllPRs}
+                      className="active:scale-[0.98] motion-reduce:active:scale-100"
+                      style={{
+                        marginTop: 10,
+                        width: '100%',
+                        minHeight: 44,
+                        background: 'transparent',
+                        border: '1px solid var(--fs-surface-2)',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        fontFamily: 'var(--font-hebrew)',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--fs-accent)',
+                      }}
+                    >
+                      {showAllPRs ? (
+                        'הצגת פחות'
+                      ) : (
+                        <>
+                          הצגת הכל · <span dir="ltr">+{prBoard.length - PR_BOARD_COLLAPSED}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>
+        </SectionCard>
+      )}
+
+      <PRHistoryTab />
+    </div>
+  );
+
+  // Desktop (>= 1024px): Master-Detail split — exercise list stays visible beside the live curve
+  if (isDesktop && desktopActiveProgress) {
+    return (
+      <div className="grid grid-cols-12 gap-6 items-start">
+        <div className="col-span-5 min-w-0">{masterListContent}</div>
+        <div className="col-span-7 sticky top-20 min-w-0">
+          <ExerciseDetail
+            key={desktopActiveProgress.exerciseName}
+            progress={desktopActiveProgress}
+            sessions={sessions}
+            onBack={() => setSelected(null)}
+            hideBackButton
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <AnimatePresence mode="wait" initial={false}>
       {selectedProgress ? (
@@ -207,278 +564,8 @@ export const StrengthSection = memo(function StrengthSection({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={transition}
-          className="space-y-4"
         >
-          {progress.length > 0 ? (
-            <>
-              <StrengthVerdict summary={summary} />
-
-              {/* Filters — status buckets with live counts (empty buckets hidden). */}
-              <div
-                role="group"
-                aria-label="סינון תרגילים"
-                className="flex gap-2 overflow-x-auto"
-                style={{ scrollbarWidth: 'none', paddingBottom: 2 }}
-              >
-                {FILTER_ORDER.map((f) => {
-                  const count = strengthFilterCount(summary, f);
-                  if (f !== 'all' && count === 0) return null;
-                  const active = filter === f;
-                  return (
-                    <Chip key={f} active={active} ariaPressed={active} onClick={() => setFilter(f)}>
-                      {STRENGTH_FILTER_LABEL[f]}
-                      <span
-                        dir="ltr"
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
-                        }}
-                      >
-                        {count}
-                      </span>
-                    </Chip>
-                  );
-                })}
-              </div>
-
-              {/* Sort */}
-              <div
-                role="group"
-                aria-label="מיון תרגילים"
-                className="flex items-center gap-2 overflow-x-auto"
-                style={{ scrollbarWidth: 'none', paddingBottom: 2 }}
-              >
-                <span style={{ ...kicker, flexShrink: 0 }}>מיון</span>
-                {SORT_ORDER.map((s) => {
-                  const active = sort === s;
-                  return (
-                    <Chip key={s} active={active} ariaPressed={active} onClick={() => setSort(s)}>
-                      {STRENGTH_SORT_LABEL[s]}
-                    </Chip>
-                  );
-                })}
-              </div>
-
-              {/* The scannable master list */}
-              {visible.length > 0 ? (
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {visible.map((p) => (
-                    <ExerciseProgressRow
-                      key={p.exerciseName}
-                      progress={p}
-                      onOpen={() => setSelected(p.exerciseName)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p
-                  style={{
-                    fontFamily: 'var(--font-hebrew)',
-                    fontSize: 13,
-                    color: 'var(--fs-muted)',
-                    textAlign: 'center',
-                    padding: '16px 0',
-                  }}
-                >
-                  אין תרגילים בקטגוריה הזו.
-                </p>
-              )}
-            </>
-          ) : (
-            <SectionCard rail={false} style={{ padding: 20 }}>
-              <p
-                style={{
-                  fontFamily: 'var(--font-hebrew)',
-                  fontSize: 13,
-                  color: 'var(--fs-muted)',
-                  textAlign: 'center',
-                }}
-              >
-                עוד לא נצברו מספיק נתונים למגמות כוח — השיאים שלכם למטה.
-              </p>
-            </SectionCard>
-          )}
-
-          {/* ── Records: PR leaderboard + full PR history (secondary) ──────────── */}
-          {prBoard.length > 0 && (
-            <SectionCard rail={false} style={{ padding: '16px 20px' }}>
-              <button
-                type="button"
-                onClick={() => setIsPRBoardOpen((o) => !o)}
-                className="flex items-center justify-between w-full outline-none"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  cursor: 'pointer',
-                  marginBottom: isPRBoardOpen ? 12 : 0,
-                }}
-              >
-                <div className="flex items-baseline gap-2">
-                  <h3 style={kicker}>שיאים אישיים · PR</h3>
-                  <span style={{ ...kicker, fontSize: 9 }} dir="ltr">
-                    {prBoard.length}
-                  </span>
-                </div>
-                <ChevronDown
-                  size={16}
-                  style={{
-                    color: 'var(--fs-muted)',
-                    transform: isPRBoardOpen ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
-              </button>
-
-              <AnimatePresence>
-                {isPRBoardOpen && (
-                  <m.div
-                    initial={{ gridTemplateRows: '0fr', opacity: 0 }}
-                    animate={{ gridTemplateRows: '1fr', opacity: 1 }}
-                    exit={{ gridTemplateRows: '0fr', opacity: 0 }}
-                    transition={transition}
-                    style={{ display: 'grid', overflow: 'hidden' }}
-                  >
-                    {/* A bounded grid row reveals variable PR content without
-                        measuring and reflowing `height: auto` every frame. */}
-                    <div style={{ minHeight: 0, overflow: 'hidden' }}>
-                      <div style={{ display: 'grid', gap: 6 }}>
-                        {(showAllPRs ? prBoard : prBoard.slice(0, PR_BOARD_COLLAPSED)).map(
-                          (entry, i) => (
-                            <div
-                              key={entry.exerciseName}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 8,
-                                padding: '8px 12px',
-                                background:
-                                  i === 0
-                                    ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
-                                    : 'var(--fs-surface-2)',
-                                borderRadius: 10,
-                              }}
-                            >
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: 8,
-                                  minWidth: 0,
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    fontFamily: 'var(--font-mono)',
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    color: i === 0 ? 'var(--fs-accent)' : 'var(--fs-muted)',
-                                    width: 18,
-                                  }}
-                                  dir="ltr"
-                                >
-                                  #{i + 1}
-                                </span>
-                                <span
-                                  className="line-clamp-1"
-                                  style={{
-                                    fontFamily: 'var(--font-hebrew)',
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: 'var(--fs-ink)',
-                                  }}
-                                >
-                                  {exerciseLabel(entry.exerciseName)}
-                                </span>
-                              </div>
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'baseline',
-                                  gap: 4,
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <span
-                                  className="kinetic-number"
-                                  dir="ltr"
-                                  style={{
-                                    fontFamily: 'var(--font-display)',
-                                    fontWeight: 600,
-                                    fontSize: 18,
-                                    color: 'var(--fs-ink)',
-                                  }}
-                                >
-                                  {entry.e1RM}
-                                </span>
-                                <span
-                                  style={{
-                                    fontFamily: 'var(--font-mono)',
-                                    fontSize: 9,
-                                    fontWeight: 700,
-                                    color: 'var(--fs-muted)',
-                                  }}
-                                >
-                                  1RM
-                                </span>
-                                <span
-                                  dir="ltr"
-                                  style={{
-                                    fontFamily: 'var(--font-mono)',
-                                    fontSize: 9,
-                                    fontWeight: 600,
-                                    color: 'var(--fs-muted)',
-                                    marginInlineStart: 4,
-                                  }}
-                                >
-                                  {entry.weight}×{entry.reps}
-                                </span>
-                              </div>
-                            </div>
-                          )
-                        )}
-                      </div>
-                      {prBoard.length > PR_BOARD_COLLAPSED && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllPRs((v) => !v)}
-                          aria-expanded={showAllPRs}
-                          className="active:scale-[0.98] motion-reduce:active:scale-100"
-                          style={{
-                            marginTop: 10,
-                            width: '100%',
-                            minHeight: 44,
-                            background: 'transparent',
-                            border: '1px solid var(--fs-surface-2)',
-                            borderRadius: 10,
-                            cursor: 'pointer',
-                            fontFamily: 'var(--font-hebrew)',
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: 'var(--fs-accent)',
-                          }}
-                        >
-                          {showAllPRs ? (
-                            'הצגת פחות'
-                          ) : (
-                            <>
-                              הצגת הכל ·{' '}
-                              <span dir="ltr">+{prBoard.length - PR_BOARD_COLLAPSED}</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </SectionCard>
-          )}
-
-          <PRHistoryTab />
+          {masterListContent}
         </m.div>
       )}
     </AnimatePresence>

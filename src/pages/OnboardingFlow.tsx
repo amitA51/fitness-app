@@ -184,7 +184,7 @@ export default function OnboardingFlow({
         )}
 
         {/* Content — clears the absolute skip row (16px + 44px target). */}
-        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))]">
+        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))] w-full max-w-xl mx-auto">
           <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
         </div>
 
@@ -195,7 +195,7 @@ export default function OnboardingFlow({
         {/* Navigation - thumb zone optimized. The end screen renders its own. */}
         {!isEndScreen && (
           <div
-            className="px-4 pb-4 pt-2"
+            className="px-4 pb-4 pt-2 w-full max-w-xl mx-auto"
             style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
           >
             {/* Validation hint — explains why "הבא" is disabled. Polite live

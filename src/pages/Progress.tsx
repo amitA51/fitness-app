@@ -225,14 +225,13 @@ export default function ProgressPage() {
           clearance twice, once in the middle of the page. It replaces the two
           `px-5` (identical 20px) and the hand-rolled `pb-[max(7rem,…)]` that
           used to sit on the wash. */}
-      <div className="page-shell">
+      <div className="page-shell page-shell--wide">
         {/* Editorial Tab Bar — four primary sections */}
         <FadeIn className="pt-4 pb-2">
           <div
-            className="flex gap-1 overflow-x-auto"
+            className="flex gap-1 overflow-x-auto lg:gap-2"
             style={{
               borderBottom: '1px solid var(--fs-surface-2)',
-              gap: 0,
               scrollbarWidth: 'none',
             }}
             role="tablist"
@@ -248,18 +247,17 @@ export default function ProgressPage() {
                 aria-controls={`progress-panel-${tab.key}`}
                 tabIndex={activeTab === tab.key ? 0 : -1}
                 onClick={() => setActiveTab(tab.key)}
-                className="active:scale-[0.97] motion-reduce:active:scale-100"
+                className="flex-1 lg:flex-none lg:px-5 lg:text-sm active:scale-[0.97] motion-reduce:active:scale-100"
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 4,
+                  gap: 6,
                   padding: '10px 14px',
                   minHeight: 44,
-                  flex: 1,
                   justifyContent: 'center',
                   fontFamily: 'var(--font-body)',
-                  fontSize: 12,
+                  fontSize: 13,
                   letterSpacing: '-0.01em',
                   fontWeight: activeTab === tab.key ? 600 : 500,
                   color: activeTab === tab.key ? 'var(--fs-ink)' : 'var(--fs-muted)',

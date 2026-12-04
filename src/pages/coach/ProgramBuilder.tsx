@@ -1147,6 +1147,7 @@ export default function ProgramBuilder({
         onClose={requestClose}
         title={scheduleStep ? 'שיבוץ ליומן' : 'בניית תוכנית'}
         footer={scheduleStep ? scheduleFooter : builderFooter}
+        desktopSize="xl"
       >
         {scheduleStep ? scheduleBody : builderBody}
       </Sheet>

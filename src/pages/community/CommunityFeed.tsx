@@ -312,12 +312,11 @@ export default function CommunityFeed() {
       {/* Sticky header */}
       <PageHeader title="קהילה" size="large" />
 
-      {/* Content */}
-      <main
+      {/* Content — <div> rather than nested <main> (AppShell owns the single <main> landmark) */}
+      <div
+        className="page-shell page-shell--reading"
         style={{
-          maxWidth: 640,
-          margin: '0 auto',
-          padding: '16px 20px 0',
+          paddingTop: 16,
           display: 'flex',
           flexDirection: 'column',
           gap: 12,
@@ -402,7 +401,7 @@ export default function CommunityFeed() {
             )}
           </section>
         )}
-      </main>
+      </div>
 
       {/* Transient toast */}
       {toast && <Toast message={toast} onDone={clearToast} />}

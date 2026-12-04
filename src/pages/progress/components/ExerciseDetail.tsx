@@ -69,10 +69,13 @@ export const ExerciseDetail = memo(function ExerciseDetail({
   progress,
   sessions,
   onBack,
+  hideBackButton = false,
 }: {
   progress: ExerciseProgress;
   sessions: WorkoutSession[];
   onBack: () => void;
+  /** True inside desktop Master-Detail split where the master list stays visible beside detail. */
+  hideBackButton?: boolean;
 }) {
   const label = exerciseLabel(progress.exerciseName);
   const statusColor = zoneColor(STRENGTH_STATUS_ZONE[progress.status]);
@@ -117,30 +120,32 @@ export const ExerciseDetail = memo(function ExerciseDetail({
 
   return (
     <div className="space-y-4">
-      {/* Back to the master list — arrow points inline-start (right in RTL). */}
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="חזרה לרשימת התרגילים"
-        className="active:scale-[0.98] motion-reduce:active:scale-100"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          minHeight: 44,
-          paddingInline: 4,
-          background: 'transparent',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'var(--fs-accent)',
-          fontFamily: 'var(--font-hebrew)',
-          fontSize: 13,
-          fontWeight: 600,
-        }}
-      >
-        <ArrowRight size={16} aria-hidden="true" />
-        כל התרגילים
-      </button>
+      {/* Back to the master list — hidden on desktop split view where the master list stays visible. */}
+      {!hideBackButton && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="חזרה לרשימת התרגילים"
+          className="active:scale-[0.98] motion-reduce:active:scale-100"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            minHeight: 44,
+            paddingInline: 4,
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--fs-accent)',
+            fontFamily: 'var(--font-hebrew)',
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          <ArrowRight size={16} aria-hidden="true" />
+          כל התרגילים
+        </button>
+      )}
 
       {/* Hero — the honest current strength number + how it moved */}
       <SectionCard rail={false} style={{ padding: '16px 20px' }}>
@@ -280,9 +285,8 @@ export const ExerciseDetail = memo(function ExerciseDetail({
       </SectionCard>
 
       {/* מתקדם — a one-week linear extrapolation of a noisy weekly series.
-          Defensible, not load-bearing, and a whole card; the same expander the
-          two tabs use keeps it one tap away instead of always on screen. */}
-      <AdvancedSection id={`exercise-forecast-${progress.exerciseName}`}>
+          Auto-expanded on wide desktop monitors; collapsed on mobile. */}
+      <AdvancedSection id={`exercise-forecast-${progress.exerciseName}`} defaultOpenOnDesktop>
         <ForecastChart
           sessions={sessions}
           exerciseName={progress.exerciseName}
