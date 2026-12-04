@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ClipboardList,
   Dumbbell,
+  Keyboard,
   LayoutDashboard,
   type LucideIcon,
   MessageSquare,
@@ -90,6 +91,7 @@ function useTraineeChatTarget(enabled: boolean): string | null {
 
 export interface DesktopSidebarProps {
   onOpenCommandPalette: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 /**
@@ -100,6 +102,7 @@ export interface DesktopSidebarProps {
  */
 export const DesktopSidebar = memo(function DesktopSidebar({
   onOpenCommandPalette,
+  onOpenShortcuts,
 }: DesktopSidebarProps) {
   const location = useLocation();
   const { isCoach } = useCoach();
@@ -117,16 +120,16 @@ export const DesktopSidebar = memo(function DesktopSidebar({
     }
   });
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, [collapsed]);
+
   const toggleCollapsed = useCallback(() => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        /* ignore storage restrictions */
-      }
-      return next;
-    });
+    setCollapsed((prev) => !prev);
   }, []);
 
   const userName = useMemo(() => {
@@ -541,6 +544,47 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               <Moon size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
             )}
             {!collapsed && <span>{darkMode ? 'מצב בהיר' : 'מצב כהה'}</span>}
+          </button>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            onClick={onOpenShortcuts}
+            aria-label="קיצורי מקלדת"
+            title={collapsed ? 'קיצורי מקלדת (?)' : undefined}
+            className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
+            style={{
+              minHeight: 40,
+              paddingInline: collapsed ? 0 : 12,
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--fs-ink-muted)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            <Keyboard size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-start">קיצורי מקלדת</span>
+                <kbd
+                  dir="ltr"
+                  className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
+                    color: 'var(--fs-muted)',
+                  }}
+                >
+                  ?
+                </kbd>
+              </>
+            )}
           </button>
         )}
 

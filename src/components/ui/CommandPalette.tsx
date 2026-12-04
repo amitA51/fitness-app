@@ -4,6 +4,8 @@ import {
   ClipboardList,
   Download,
   Dumbbell,
+  FileDown,
+  Keyboard,
   LayoutDashboard,
   type LucideIcon,
   Moon,
@@ -39,6 +41,7 @@ export interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   onOpen: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 /**
@@ -50,6 +53,7 @@ export const CommandPalette = memo(function CommandPalette({
   isOpen,
   onClose,
   onOpen,
+  onOpenShortcuts,
 }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { isCoach } = useCoach();
@@ -147,6 +151,31 @@ export const CommandPalette = memo(function CommandPalette({
             },
           ]
         : []),
+      ...(onOpenShortcuts
+        ? [
+            {
+              id: 'open-shortcuts',
+              group: 'פעולות מהירות' as const,
+              label: 'קיצורי מקלדת',
+              subtitle: 'צפייה בכל הקיצורים לעבודה מהירה במחשב (?)',
+              keywords: 'קיצורי מקלדת עזרה keyboard shortcuts help ?',
+              icon: Keyboard,
+              run: () => {
+                onClose();
+                onOpenShortcuts();
+              },
+            },
+          ]
+        : []),
+      {
+        id: 'export-backup-json',
+        group: 'פעולות מהירות',
+        label: 'ייצוא גיבוי נתונים (JSON)',
+        subtitle: 'פתיחת אזור הגיבוי והייצוא בהגדרות',
+        keywords: 'גיבוי ייצוא json csv backup export download',
+        icon: FileDown,
+        run: () => go('/settings#backup'),
+      },
     ];
 
     if (!isNativeShell && !isInstalled && canNativePrompt) {
@@ -258,6 +287,7 @@ export const CommandPalette = memo(function CommandPalette({
     isInstalled,
     isNativeShell,
     onClose,
+    onOpenShortcuts,
     darkMode,
     settingsCtx,
     templates,
