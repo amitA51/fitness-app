@@ -557,12 +557,14 @@ export default function Dashboard() {
                   this is exactly when the coach-account path matters most. */}
               {hasCoachIntent && <CoachIntentEntry />}
               {!coachLeadsToday && (
-                <FirstRunHero
-                  onStartTemplate={goToTemplates}
-                  onStartEmpty={handleEmptyWorkout}
-                  onCardio={handleCardio}
-                  hasCoach={coachPlan.coached}
-                />
+                <div className="lg:max-w-2xl lg:mx-auto w-full">
+                  <FirstRunHero
+                    onStartTemplate={goToTemplates}
+                    onStartEmpty={handleEmptyWorkout}
+                    onCardio={handleCardio}
+                    hasCoach={coachPlan.coached}
+                  />
+                </div>
               )}
             </>
           ) : (

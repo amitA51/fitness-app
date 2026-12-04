@@ -341,7 +341,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                             repsRefs.current[idx]?.select();
                           }
                         }}
-                        className="w-24 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors"
+                        className="w-24 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         style={{
                           minHeight: 40,
                           background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',
@@ -378,7 +378,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           onCompleteActiveSet();
                         }
                       }}
-                      className="w-20 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors"
+                      className="w-20 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       style={{
                         minHeight: 40,
                         background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',

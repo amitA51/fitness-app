@@ -145,8 +145,9 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
                     fontWeight: 700,
                     padding: '2px 7px',
                     borderRadius: 6,
-                    background: 'color-mix(in srgb, var(--color-ink-on-accent) 16%, transparent)',
-                    color: 'var(--color-ink-on-accent)',
+                    background: 'color-mix(in srgb, currentColor 16%, transparent)',
+                    border: '1px solid color-mix(in srgb, currentColor 22%, transparent)',
+                    color: 'inherit',
                   }}
                 >
                   Ctrl+Enter

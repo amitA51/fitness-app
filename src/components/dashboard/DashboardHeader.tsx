@@ -187,7 +187,7 @@ export const DashboardHeader = memo(function DashboardHeader({
           <Link
             to="/settings"
             aria-label="הגדרות"
-            className="flex-shrink-0 flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95"
+            className="flex-shrink-0 flex lg:hidden items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95"
             style={{
               background: 'var(--fs-surface-2)',
               borderRadius: 9999,

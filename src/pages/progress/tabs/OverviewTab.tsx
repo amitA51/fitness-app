@@ -306,30 +306,22 @@ export const OverviewTab = memo(function OverviewTab({
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      {/* Row 1: Opening answer + Strength snapshot alongside Weekly KPI card on desktop */}
-      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
-        <div className="space-y-4 lg:col-span-7 min-w-0">
-          {answer ? (
-            <>
-              {/* The one answer, then its evidence: the lifts and how they moved. */}
-              <ProgressAnswerLine answer={answer} />
-              <StrengthSnapshotCard sessions={sessions} />
-            </>
-          ) : (
-            // No lift with two comparable windows yet (a runner, a new lifter):
-            // the week's attendance verdict is the honest opening line.
-            <VerdictLine kicker="סיכום השבוע">
-              {verdict.lead}
-              <VerdictNumber value={verdict.count} zone={verdict.zone} />
-              {verdict.tail}
-            </VerdictLine>
-          )}
-        </div>
+      {/* Opening editorial answer — full width above the desktop bento so paired
+          cards underneath start on the exact same horizontal baseline. */}
+      {answer ? (
+        <ProgressAnswerLine answer={answer} />
+      ) : (
+        <VerdictLine kicker="סיכום השבוע">
+          {verdict.lead}
+          <VerdictNumber value={verdict.count} zone={verdict.zone} />
+          {verdict.tail}
+        </VerdictLine>
+      )}
 
-        {/* Weekly-review card: three numbers that answer "what did this week
-            actually contain" — sessions against the target, volume, and time on
-            the floor. */}
-        <div className="lg:col-span-5 min-w-0">
+      {/* Row 1: Primary Weekly KPI card paired with Weekly Rhythm (or Strength
+          Snapshot when backing the opening answer) on desktop. */}
+      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch">
+        <div className="lg:col-span-5 min-w-0 flex flex-col">
           <SectionCard>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
               <Flame size={16} style={{ color: zoneColor(verdict.zone) }} aria-hidden="true" />
@@ -403,18 +395,24 @@ export const OverviewTab = memo(function OverviewTab({
             )}
           </SectionCard>
         </div>
+
+        <div className="lg:col-span-7 min-w-0">
+          {answer ? (
+            <StrengthSnapshotCard sessions={sessions} />
+          ) : (
+            <WeeklyRhythmCard sessions={sessions} target={target} />
+          )}
+        </div>
       </div>
 
-      {/* Row 2: Weekly Rhythm + Recent PRs side-by-side on desktop */}
+      {/* Row 2: Secondary trend / strength snapshot alongside Recent PRs on desktop */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
-        <div className="space-y-4 lg:col-span-7 min-w-0">
-          {/* Eight weeks of rhythm — self-hides under two complete weeks. */}
-          <WeeklyRhythmCard sessions={sessions} target={target} />
-
-          {/* The lifts being trained, with their e1RM move — self-hides when no
-              exercise has two training days in the window. Rendered at the top
-              instead when it backs the opening answer. */}
-          {!answer && <StrengthSnapshotCard sessions={sessions} />}
+        <div className={`min-w-0 ${latestPRs.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
+          {answer ? (
+            <WeeklyRhythmCard sessions={sessions} target={target} />
+          ) : (
+            <StrengthSnapshotCard sessions={sessions} />
+          )}
         </div>
 
         {/* Recent PRs — pulled from the same prService source as the Strength board */}

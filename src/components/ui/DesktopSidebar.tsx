@@ -25,7 +25,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { NUTRITION_TRAINEE_UI_ENABLED } from '../../constants/featureFlags';
 import { useCoach } from '../../contexts/CoachContext';
-import { useSettings } from '../../contexts/SettingsContext';
+import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { getCoachLinkState } from '../../services/coach';
@@ -103,7 +103,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
 }: DesktopSidebarProps) {
   const location = useLocation();
   const { isCoach } = useCoach();
-  const { settings, updateSettings } = useSettings();
+  const settingsCtx = useOptionalSettings();
+  const darkMode = settingsCtx?.settings.darkMode ?? false;
   const unread = useUnreadMessages();
   const { isAdmin } = useIsAppAdmin();
   const traineeChatTarget = useTraineeChatTarget(!isCoach);
@@ -514,32 +515,34 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           </Link>
         )}
 
-        <button
-          type="button"
-          onClick={() => updateSettings({ darkMode: !settings.darkMode })}
-          aria-label={settings.darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
-          title={collapsed ? (settings.darkMode ? 'מצב בהיר' : 'מצב כהה') : undefined}
-          className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
-          style={{
-            minHeight: 40,
-            paddingInline: collapsed ? 0 : 12,
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--fs-ink-muted)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: 'pointer',
-          }}
-        >
-          {settings.darkMode ? (
-            <Sun size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
-          ) : (
-            <Moon size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
-          )}
-          {!collapsed && <span>{settings.darkMode ? 'מצב בהיר' : 'מצב כהה'}</span>}
-        </button>
+        {settingsCtx && (
+          <button
+            type="button"
+            onClick={() => settingsCtx.updateSettings({ darkMode: !darkMode })}
+            aria-label={darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+            title={collapsed ? (darkMode ? 'מצב בהיר' : 'מצב כהה') : undefined}
+            className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
+            style={{
+              minHeight: 40,
+              paddingInline: collapsed ? 0 : 12,
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--fs-ink-muted)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            {darkMode ? (
+              <Sun size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+            ) : (
+              <Moon size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+            )}
+            {!collapsed && <span>{darkMode ? 'מצב בהיר' : 'מצב כהה'}</span>}
+          </button>
+        )}
 
         <Link
           to="/settings"

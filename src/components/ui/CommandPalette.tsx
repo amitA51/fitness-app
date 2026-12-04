@@ -19,7 +19,7 @@ import {
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCoach } from '../../contexts/CoachContext';
-import { useSettings } from '../../contexts/SettingsContext';
+import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { getWorkoutTemplates } from '../../services/workoutDb';
 import type { WorkoutTemplate } from '../../types';
@@ -53,7 +53,8 @@ export const CommandPalette = memo(function CommandPalette({
 }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { isCoach } = useCoach();
-  const { settings, updateSettings } = useSettings();
+  const settingsCtx = useOptionalSettings();
+  const darkMode = settingsCtx?.settings.darkMode ?? false;
   const { canNativePrompt, isInstalled, isNativeShell, install } = usePWAInstall();
 
   const [query, setQuery] = useState('');
@@ -130,18 +131,22 @@ export const CommandPalette = memo(function CommandPalette({
         icon: Activity,
         run: () => go('/cardio/log'),
       },
-      {
-        id: 'toggle-theme',
-        group: 'פעולות מהירות',
-        label: settings.darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה',
-        subtitle: settings.darkMode ? 'Fresh Steel' : 'Obsidian Dark',
-        keywords: 'מצב כהה בהיר ערכת נושא theme dark light mode',
-        icon: settings.darkMode ? Sun : Moon,
-        run: () => {
-          updateSettings({ darkMode: !settings.darkMode });
-          onClose();
-        },
-      },
+      ...(settingsCtx
+        ? [
+            {
+              id: 'toggle-theme',
+              group: 'פעולות מהירות' as const,
+              label: darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה',
+              subtitle: darkMode ? 'Fresh Steel' : 'Obsidian Dark',
+              keywords: 'מצב כהה בהיר ערכת נושא theme dark light mode',
+              icon: darkMode ? Sun : Moon,
+              run: () => {
+                settingsCtx.updateSettings({ darkMode: !darkMode });
+                onClose();
+              },
+            },
+          ]
+        : []),
     ];
 
     if (!isNativeShell && !isInstalled && canNativePrompt) {
@@ -253,9 +258,9 @@ export const CommandPalette = memo(function CommandPalette({
     isInstalled,
     isNativeShell,
     onClose,
-    settings.darkMode,
+    darkMode,
+    settingsCtx,
     templates,
-    updateSettings,
   ]);
 
   const filtered = useMemo(() => {
@@ -337,11 +342,12 @@ export const CommandPalette = memo(function CommandPalette({
             }}
             onKeyDown={handleInputKeyDown}
             placeholder="חיפוש מסכים, תבניות אימון ופעולות…"
-            className="flex-1 bg-transparent border-0 outline-none"
+            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 15,
               color: 'var(--fs-ink)',
+              boxShadow: 'none',
             }}
           />
           {query && (

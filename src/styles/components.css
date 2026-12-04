@@ -1014,7 +1014,7 @@ textarea {
 }
 
 .page-shell--wide {
-  max-width: min(var(--max-width), 1320px);
+  max-width: var(--max-width);
 }
 
 @media (min-width: 1024px) {
@@ -1023,10 +1023,11 @@ textarea {
   }
 }
 
-/* Aligns full-bleed sticky headers with the responsive `.page-shell` column on desktop. */
+/* Aligns full-bleed sticky headers with the inner content box of `.page-shell`
+   across every desktop width (the header itself already owns `--content-padding`). */
 .page-header-inner {
   width: 100%;
-  max-width: var(--max-width);
+  max-width: calc(var(--max-width) - (var(--content-padding) * 2));
   margin-inline: auto;
   display: flex;
   align-items: inherit;
