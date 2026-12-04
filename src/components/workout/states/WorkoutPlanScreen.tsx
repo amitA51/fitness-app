@@ -15,6 +15,8 @@
 
 import { AnimatePresence, type Variants, m } from 'framer-motion';
 import {
+  ArrowDown as ArrowDownIcon,
+  ArrowUp as ArrowUpIcon,
   ChevronRight as BackIcon,
   Dumbbell as DumbbellIcon,
   Plus as PlusIcon,
@@ -145,6 +147,45 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
     setDraft((prev) => prev.filter((_, i) => i !== exIdx));
   };
 
+  const moveExercise = (exIdx: number, direction: -1 | 1) => {
+    const target = exIdx + direction;
+    if (target < 0 || target >= draft.length) return;
+    triggerHaptic('light');
+    setDraft((prev) => {
+      const next = [...prev];
+      const current = next[exIdx];
+      const swap = next[target];
+      if (!current || !swap) return prev;
+      next[exIdx] = swap;
+      next[target] = current;
+      return next;
+    });
+  };
+
+  const hasAnyPrevious = useMemo(
+    () => draft.some((ex) => Boolean(ex.name && previousByName.get(ex.name)?.length)),
+    [draft, previousByName]
+  );
+
+  const fillAllFromPrevious = () => {
+    if (!hasAnyPrevious) return;
+    triggerHaptic('success');
+    setDraft((prev) =>
+      prev.map((e) => {
+        const prevSets = e.name ? previousByName.get(e.name) : undefined;
+        if (!prevSets?.length) return e;
+        const sets = e.sets ?? [];
+        return {
+          ...e,
+          sets: sets.map((s, j) => {
+            const p = prevSets[Math.min(j, prevSets.length - 1)];
+            return p ? { ...s, weight: p.weight ?? s.weight, reps: p.reps ?? s.reps } : s;
+          }),
+        };
+      })
+    );
+  };
+
   const fillFromPrevious = (exIdx: number) => {
     const ex = draft[exIdx];
     const prevSets = ex?.name ? previousByName.get(ex.name) : undefined;
@@ -218,18 +259,38 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
           >
             תכנן את האימון
           </h1>
-          <p
-            className="mt-2"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              letterSpacing: '-0.01em',
-              color: 'rgba(255,255,255,0.55)',
-            }}
-          >
-            {pluralizeHe(draft.length, HE_NOUNS.exercise)} · {pluralizeHe(totalSets, HE_NOUNS.set)}{' '}
-            · אפשר להתחיל גם בלי למלא
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-2">
+            <p
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 11,
+                letterSpacing: '-0.01em',
+                color: 'rgba(255,255,255,0.65)',
+                margin: 0,
+              }}
+            >
+              {pluralizeHe(draft.length, HE_NOUNS.exercise)} ·{' '}
+              {pluralizeHe(totalSets, HE_NOUNS.set)} · אפשר להתחיל גם בלי למלא
+            </p>
+            {hasAnyPrevious && (
+              <button
+                type="button"
+                onClick={fillAllFromPrevious}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors hover:bg-white/20 focus-ring"
+                style={{
+                  minHeight: 36,
+                  background: 'rgba(255,255,255,0.12)',
+                  color: 'var(--fs-accent)',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                <WandIcon size={13} aria-hidden="true" />
+                מלא הכול מהאימון הקודם
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -327,15 +388,41 @@ const WorkoutPlanScreen: React.FC<WorkoutPlanScreenProps> = ({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => removeExercise(exIdx)}
-                        aria-label={`הסרת ${ex.name} מהתוכנית`}
-                        className="flex items-center justify-center shrink-0 cursor-pointer focus-ring"
-                        style={{ width: 32, height: 32, color: 'var(--fs-muted)' }}
-                      >
-                        <TrashIcon style={{ width: 16, height: 16 }} />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {draft.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => moveExercise(exIdx, -1)}
+                              disabled={exIdx === 0}
+                              aria-label={`הזזת ${ex.name} למעלה`}
+                              className="flex items-center justify-center cursor-pointer focus-ring rounded-lg hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
+                              style={{ width: 30, height: 30, color: 'var(--fs-muted)' }}
+                            >
+                              <ArrowUpIcon style={{ width: 14, height: 14 }} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveExercise(exIdx, 1)}
+                              disabled={exIdx === draft.length - 1}
+                              aria-label={`הזזת ${ex.name} למטה`}
+                              className="flex items-center justify-center cursor-pointer focus-ring rounded-lg hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
+                              style={{ width: 30, height: 30, color: 'var(--fs-muted)' }}
+                            >
+                              <ArrowDownIcon style={{ width: 14, height: 14 }} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeExercise(exIdx)}
+                          aria-label={`הסרת ${ex.name} מהתוכנית`}
+                          className="flex items-center justify-center shrink-0 cursor-pointer focus-ring rounded-lg hover:bg-[var(--fs-surface-2)]"
+                          style={{ width: 32, height: 32, color: 'var(--fs-muted)' }}
+                        >
+                          <TrashIcon style={{ width: 16, height: 16 }} />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Column labels */}

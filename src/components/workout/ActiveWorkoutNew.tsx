@@ -56,6 +56,7 @@ import {
   useWorkoutHandlers,
 } from './active';
 import { usePreWorkoutIntent } from './active/usePreWorkoutIntent';
+import { useWorkoutKeyboardShortcuts } from './active/useWorkoutKeyboardShortcuts';
 
 // Lazy loaded components (heavy - only loaded when needed)
 const ExerciseSelector = React.lazy(() => import('./ExerciseSelector'));
@@ -536,11 +537,6 @@ export const WorkoutContent: React.FC<{
       onChangeExercise: handleChangeExercise,
     });
 
-  // Desktop keyboard workflow for active workouts:
-  //   Ctrl+Enter / Cmd+Enter → complete current set
-  //   Alt+ArrowLeft          → next exercise (RTL forward)
-  //   Alt+ArrowRight         → previous exercise (RTL back)
-  //   Alt+N                  → open exercise selector
   const hasBlockingWorkoutOverlay =
     state.numpad.isOpen ||
     state.showExerciseSelector ||
@@ -552,39 +548,14 @@ export const WorkoutContent: React.FC<{
     showFinishConfirm ||
     supersetPickerOpen;
 
-  useEffect(() => {
-    if (!isDesktop || !hasLiveSession || hasBlockingWorkoutOverlay) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        handleCompleteSet();
-      } else if (e.altKey && e.key === 'ArrowLeft') {
-        if (state.currentExerciseIndex < state.exercises.length - 1) {
-          e.preventDefault();
-          handleChangeExercise(state.currentExerciseIndex + 1);
-        }
-      } else if (e.altKey && e.key === 'ArrowRight') {
-        if (state.currentExerciseIndex > 0) {
-          e.preventDefault();
-          handleChangeExercise(state.currentExerciseIndex - 1);
-        }
-      } else if (e.altKey && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
-        handleOpenSelector();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    isDesktop,
-    hasLiveSession,
-    hasBlockingWorkoutOverlay,
-    handleCompleteSet,
-    handleChangeExercise,
-    handleOpenSelector,
-    state.currentExerciseIndex,
-    state.exercises.length,
-  ]);
+  useWorkoutKeyboardShortcuts({
+    enabled: isDesktop && hasLiveSession && !hasBlockingWorkoutOverlay,
+    currentExerciseIndex: state.currentExerciseIndex,
+    exercisesLength: state.exercises.length,
+    onCompleteSet: handleCompleteSet,
+    onChangeExercise: handleChangeExercise,
+    onOpenSelector: handleOpenSelector,
+  });
 
   const handleDeleteCurrentExerciseSet = useCallback(
     (setIndex: number) => handleDeleteSet(state.currentExerciseIndex, setIndex),
@@ -596,15 +567,8 @@ export const WorkoutContent: React.FC<{
     [state.exercises]
   );
 
-  // Start the coach-assigned program. When its template is already on this
-  // device, go at once (the coach's latest version is fetched in the background);
-  // otherwise fetch just that template, capped at TEMPLATE_START_WAIT_MS. It used
-  // to wait for a full fetch of every template, so on a slow server the button
-  // spun until the request timed out.
-  //
-  // The failure notice is a toast with a retry, not an inline message: the
-  // button lives inside PreWorkoutScreen, which has no slot for an error.
-  const handleStartCoachProgram = async () => {
+  const startCoachProgramRef = useRef<(() => Promise<void>) | null>(null);
+  const handleStartCoachProgram = useCallback(async () => {
     if (!coachProgram || startingCoachProgram) return;
     const { templateId } = coachProgram;
     setStartingCoachProgram(true);
@@ -625,10 +589,11 @@ export const WorkoutContent: React.FC<{
         },
       });
     }
-  };
-  // The toast's retry must call the LATEST handler (it is recreated each render).
-  const startCoachProgramRef = useRef<(() => Promise<void>) | null>(null);
-  startCoachProgramRef.current = handleStartCoachProgram;
+  }, [coachProgram, startingCoachProgram, navigate]);
+
+  useEffect(() => {
+    startCoachProgramRef.current = handleStartCoachProgram;
+  }, [handleStartCoachProgram]);
 
   // Materialize the built-in program's current day into the hidden runner
   // template and navigate to it. Mirrors Program.tsx's handleStart so both entry

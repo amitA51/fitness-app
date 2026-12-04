@@ -13,14 +13,8 @@ import { AnimatePresence, m } from 'framer-motion';
 import { CheckCircle as CheckCircleIcon, RotateCcw, Trophy, Zap } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { HABIT_HAPTIC_PATTERNS } from '../../hooks/useHaptics';
-import { calculateStreak } from '../../services/achievementService';
-import {
-  getAllWorkoutSessions,
-  getWorkoutSessions,
-  saveWorkoutSession,
-} from '../../services/dataService';
+import { saveWorkoutSession } from '../../services/dataService';
 import { exportWorkoutHistoryCSV } from '../../services/exportService';
-import { calculatePRsFromHistory, countSessionPRs } from '../../services/prService';
 import type { WorkoutSession } from '../../types';
 import {
   type CardioEffort,
@@ -39,9 +33,10 @@ import { cardioEffortText } from '../cardio/CardioEffortLine';
 import { MuscleMap } from '../fitness/MuscleMap';
 import { showToast } from '../ui/GlobalToast';
 import { ModalOverlay } from '../ui/ModalOverlay';
-import { type ComparisonData, StatsGrid } from './components/StatsGrid';
+import { StatsGrid } from './components/StatsGrid';
 import { SummaryExerciseList } from './components/SummaryExerciseList';
 import { holdOrBodyweightLine } from './core/exerciseModes';
+import { useWorkoutSummaryData } from './summary/useWorkoutSummaryData';
 
 interface WorkoutSummaryProps {
   isOpen: boolean;
@@ -163,21 +158,6 @@ const STATS_START = 0.5;
 const EXERCISES_START = 0.78;
 const SPARKS_DELAY = 1.0;
 
-// Streak thresholds worth celebrating in the summary. Crossing one of these
-// (streak grew from below the milestone to at/above it this session) fires the
-// milestone strip + sparks + the streakMilestone haptic.
-const STREAK_MILESTONES = [7, 21, 30, 66] as const;
-
-// The highest milestone newly crossed when the streak moved from `before` to
-// `after` this session. null when no milestone boundary was crossed.
-const crossedMilestone = (before: number, after: number): number | null => {
-  let crossed: number | null = null;
-  for (const m of STREAK_MILESTONES) {
-    if (before < m && after >= m) crossed = m;
-  }
-  return crossed;
-};
-
 // Primary footer action — the single mint-fill CTA. Always "סיום": finishing is
 // the user's default intent at the end of a workout. Kept extracted so the
 // summary can re-point which action is primary without duplicating the
@@ -222,16 +202,9 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   onViewProgress,
 }) => {
   const [view, setView] = useState<'overview' | 'details'>('overview');
-  const [prsCount, setPrsCount] = useState<number>(0);
-  const [prExercises, setPrExercises] = useState<Set<string>>(new Set());
-  const [comparison, setComparison] = useState<ComparisonData | null>(null);
   const [workoutRating, setWorkoutRating] = useState<number | null>(null);
-  // True when this is the user's first ever completed session — the highest
-  // activation moment, which otherwise falls through to the flat headline.
-  const [isFirstSession, setIsFirstSession] = useState<boolean>(false);
-  // The streak milestone newly crossed by completing this session (7/21/30/66),
-  // or null when no boundary was crossed.
-  const [streakMilestone, setStreakMilestone] = useState<number | null>(null);
+  const { comparison, prsCount, prExercises, isFirstSession, streakMilestone } =
+    useWorkoutSummaryData(isOpen, session);
 
   const reduced = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -261,10 +234,6 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   }, [xp, session.id]);
   const { level, intoLevel, levelSpan } = useMemo(() => levelFromXp(xpTotal), [xpTotal]);
 
-  // Unique primary muscles the session touched — drives the "muscles worked"
-  // recap map. WorkoutExercise carries no secondary muscles, so this is the
-  // primary set only (matching the workout-detail breakdown). Cardio / untagged
-  // sessions yield an empty set and the recap self-hides.
   const workedMuscles = useMemo(
     () =>
       Array.from(
@@ -285,185 +254,20 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     });
   }, []);
 
-  // Load comparison data
-  useEffect(() => {
-    const loadComparison = async () => {
-      try {
-        const allSessions = await getWorkoutSessions();
-        if (allSessions.length < 2) return;
-
-        const currentStartMs = session.startTime ? new Date(session.startTime).getTime() : null;
-        const previousSessions = allSessions
-          .filter((s) => !currentStartMs || new Date(s.startTime || 0).getTime() < currentStartMs)
-          .sort(
-            (a, b) => new Date(b.startTime || 0).getTime() - new Date(a.startTime || 0).getTime()
-          );
-
-        if (previousSessions.length === 0) return;
-        const prevSession = previousSessions[0];
-        if (!prevSession) return;
-
-        // Both sides go through the same rule as the header and tiles
-        // (computeSessionStats, warm-ups excluded), so every number on the
-        // summary counts sets and volume the same way.
-        const prevStats = computeSessionStats(prevSession, { excludeWarmup: true });
-        const prevVolume = prevStats.totalVolume;
-        // Minutes from the canonical duration (SECONDS), matching computeStats.
-        const prevDuration =
-          prevSession.duration && prevSession.duration > 0
-            ? Math.round(prevSession.duration / 60)
-            : 0;
-        const prevSets = prevStats.totalSets;
-
-        const currentStats = computeSessionStats(session, { excludeWarmup: true });
-        const currentVolume = currentStats.totalVolume;
-        const currentDuration =
-          session.duration && session.duration > 0 ? Math.round(session.duration / 60) : 0;
-        const currentSets = currentStats.totalSets;
-
-        setComparison({
-          prevVolume,
-          prevDuration,
-          prevSets,
-          volumeChange: currentVolume - prevVolume,
-          durationChange: currentDuration - prevDuration,
-          setsChange: currentSets - prevSets,
-        });
-      } catch (err) {
-        logger.workout.warn('Failed to load session comparison', err);
-      }
-    };
-
-    if (isOpen) loadComparison();
-  }, [isOpen, session]);
-
-  // Compute PRs
-  useEffect(() => {
-    let cancelled = false;
-    const computePRs = async () => {
-      if (!session.exercises || session.exercises.length === 0) {
-        if (!cancelled) {
-          setPrsCount(0);
-          setPrExercises(new Set());
-        }
-        return;
-      }
-
-      try {
-        // PR comparison must consider the user's full history, not just the
-        // most recent 20 sessions — otherwise long-standing records get
-        // flagged as new PRs again.
-        const allSessions = await getAllWorkoutSessions();
-        const currentStartMs = session.startTime ? new Date(session.startTime).getTime() : null;
-        const historyBefore = currentStartMs
-          ? allSessions.filter((s) => {
-              if (!s.startTime) return true;
-              return new Date(s.startTime).getTime() < currentStartMs;
-            })
-          : allSessions;
-
-        const basePrMap = calculatePRsFromHistory(historyBefore);
-        // Shared counter (prService.countSessionPRs): name-keyed identity,
-        // warmup + uncompleted sets excluded, and the SAME weight/volume/reps
-        // rules as the live in-workout detector — the headline can no longer
-        // shout "N שיאים חדשים" for ordinary sets.
-        const { count, prNames } = countSessionPRs(session.exercises ?? [], basePrMap);
-
-        if (!cancelled) {
-          setPrsCount(count);
-          setPrExercises(prNames);
-        }
-      } catch (error) {
-        logger.workout.error('Failed to compute PR count for summary', error);
-        if (!cancelled) {
-          setPrsCount(0);
-          setPrExercises(new Set());
-        }
-      }
-    };
-
-    // Only compute PRs (which fetches the full workout history) when the
-    // summary is actually visible — avoids an expensive full-history scan on
-    // every session change while the summary is closed.
-    if (isOpen) computePRs();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, session]);
-
-  // First-session detection + streak-milestone crossing. Both lean on the full
-  // history (tombstones already excluded by getAllWorkoutSessions) and run only
-  // while the summary is open so we don't scan history needlessly.
-  useEffect(() => {
-    let cancelled = false;
-    const detectMoments = async () => {
-      try {
-        const allSessions = await getAllWorkoutSessions();
-
-        // Sessions other than the one being summarized. Dedup by id covers the
-        // case where the current session is already persisted; the startTime
-        // guard covers the not-yet-saved case.
-        const currentStartMs = session.startTime ? new Date(session.startTime).getTime() : null;
-        const others = allSessions.filter((s) => {
-          if (session.id && s.id === session.id) return false;
-          if (currentStartMs && s.startTime) {
-            return new Date(s.startTime).getTime() !== currentStartMs;
-          }
-          return true;
-        });
-
-        // First-session: no other completed session exists yet.
-        const priorCompleted = others.filter((s) => s.status === 'completed');
-        const firstSession = priorCompleted.length === 0;
-
-        // Streak crossing: compare the streak WITHOUT this session against the
-        // streak WITH it merged in. A merged completed copy of the current
-        // session is used so detection works whether or not it's persisted yet.
-        const withCurrent: WorkoutSession[] = [
-          ...others,
-          { ...(session as WorkoutSession), status: 'completed' },
-        ];
-        const before = calculateStreak(others).currentStreak;
-        const after = calculateStreak(withCurrent).currentStreak;
-        const milestone = crossedMilestone(before, after);
-
-        if (!cancelled) {
-          setIsFirstSession(firstSession);
-          setStreakMilestone(milestone);
-        }
-      } catch (error) {
-        logger.workout.warn('Failed to detect first-session / streak milestone', error);
-        if (!cancelled) {
-          setIsFirstSession(false);
-          setStreakMilestone(null);
-        }
-      }
-    };
-
-    if (isOpen) detectMoments();
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, session]);
-
   const handleExportCSV = useCallback(() => {
     exportWorkoutHistoryCSV([session as WorkoutSession]);
   }, [session]);
 
-  // "חזור על האימון" — fire the repeat handler, then close the summary so the
-  // user lands back in the start flow with this session pre-seeded.
   const handleRepeat = useCallback(() => {
     triggerHapticEffect('success');
     onRepeatWorkout?.();
     onClose();
   }, [onRepeatWorkout, onClose]);
 
-  // Persist rating when the user selects one. Trigger ONLY on the rating change
-  // (read the latest session through a ref) — depending on the whole `session`
-  // object re-ran this on every parent re-render, re-saving the session and
-  // churning a needless cloud sync each time.
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
   useEffect(() => {
     const current = sessionRef.current;
     if (!workoutRating || !current.id) return;
@@ -799,27 +603,129 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
               >
-                {/* Stats Grid */}
-                <StatsGrid
-                  totalVolume={stats.totalVolume}
-                  duration={stats.duration}
-                  totalSets={stats.totalSets}
-                  prsCount={prsCount}
-                  caloriesBurned={session.caloriesBurned}
-                  comparison={comparison}
-                  startDelay={STATS_START}
-                />
+                <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
+                  {/* Stats Grid */}
+                  <StatsGrid
+                    totalVolume={stats.totalVolume}
+                    duration={stats.duration}
+                    totalSets={stats.totalSets}
+                    prsCount={prsCount}
+                    caloriesBurned={session.caloriesBurned}
+                    comparison={comparison}
+                    startDelay={STATS_START}
+                  />
 
-                {/* Muscles worked — visual recap of the session. Self-hides for
-                    cardio / untagged sessions (empty muscle set). */}
-                {workedMuscles.length > 0 && (
+                  {/* Session XP */}
+                  {xp > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        padding: '14px 18px',
+                        background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+                        border: '1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent)',
+                        borderRadius: 'var(--radius-card)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <span
+                          style={{ color: 'var(--fs-accent)', display: 'inline-flex' }}
+                          aria-hidden="true"
+                        >
+                          <Zap size={16} strokeWidth={2.5} />
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 18,
+                            color: 'var(--fs-ink)',
+                            letterSpacing: '-0.02em',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                          dir="ltr"
+                        >
+                          +{xp}
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: 'var(--fs-muted)',
+                            letterSpacing: '-0.01em',
+                          }}
+                        >
+                          XP נצברו
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color: 'var(--color-ink-on-accent)',
+                            background: 'var(--fs-accent)',
+                            borderRadius: 999,
+                            padding: '1px 9px',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          דרגה {level}
+                        </span>
+                        <div
+                          role="progressbar"
+                          tabIndex={-1}
+                          aria-valuenow={Math.round((intoLevel / levelSpan) * 100)}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`התקדמות לדרגה ${level + 1}`}
+                          style={{
+                            flex: 1,
+                            height: 5,
+                            borderRadius: 999,
+                            background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(100, (intoLevel / levelSpan) * 100)}%`,
+                              height: '100%',
+                              borderRadius: 999,
+                              background: 'var(--fs-accent)',
+                              transition: 'width 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Workout Rating */}
                   <div
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: 10,
+                      alignItems: 'center',
+                      gap: 8,
                       padding: '14px 16px',
                       background: 'var(--fs-surface)',
                       border: '1px solid var(--fs-surface-2)',
@@ -828,224 +734,115 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                   >
                     <span
                       style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 11,
-                        fontWeight: 600,
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 10,
+                        fontWeight: 700,
                         letterSpacing: '-0.01em',
                         color: 'var(--fs-muted)',
+                        alignSelf: 'stretch',
                         textAlign: 'start',
                       }}
                     >
-                      שרירים שעבדת
+                      איך היה האימון?
                     </span>
-                    <MuscleMap primary={workedMuscles} />
-                  </div>
-                )}
-
-                {/* Session XP — the earned number, right under the stats. The
-                    formula is legible by design (volume + sets + PRs), so the
-                    figure reads as deserved rather than arbitrary. Hidden for
-                    empty sessions. */}
-                {xp > 0 && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
-                      padding: '14px 18px',
-                      background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
-                      border: '1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent)',
-                      borderRadius: 999,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 10,
-                      }}
-                    >
-                      <span
-                        style={{ color: 'var(--fs-accent)', display: 'inline-flex' }}
-                        aria-hidden="true"
-                      >
-                        <Zap size={16} strokeWidth={2.5} />
-                      </span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {[
+                        { label: 'קשה מאוד', value: 1 },
+                        { label: 'קשה', value: 2 },
+                        { label: 'טוב', value: 3 },
+                        { label: 'מעולה', value: 4 },
+                        { label: 'אגדי', value: 5 },
+                      ].map((r) => (
+                        <button
+                          key={r.value}
+                          type="button"
+                          onClick={() => setWorkoutRating(r.value)}
+                          aria-label={r.label}
+                          title={r.label}
+                          style={{
+                            width: 48,
+                            height: 48,
+                            display: 'grid',
+                            placeItems: 'center',
+                            fontSize: 22,
+                            background:
+                              workoutRating === r.value
+                                ? 'var(--fs-accent)'
+                                : 'var(--fs-surface-2)',
+                            border:
+                              workoutRating === r.value
+                                ? '2px solid var(--fs-primary)'
+                                : '1px solid var(--fs-steel)',
+                            borderRadius: 12,
+                            cursor: 'pointer',
+                            transition:
+                              'background 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out)',
+                            transform: workoutRating === r.value ? 'scale(1.1)' : 'scale(1)',
+                          }}
+                        >
+                          {r.value}
+                        </button>
+                      ))}
+                    </div>
+                    {workoutRating && (
                       <span
                         style={{
-                          fontFamily: 'var(--font-display)',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11,
                           fontWeight: 700,
-                          fontSize: 18,
-                          color: 'var(--fs-ink)',
-                          letterSpacing: '-0.02em',
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                        dir="ltr"
-                      >
-                        +{xp}
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--fs-muted)',
+                          color: 'var(--fs-accent)',
                           letterSpacing: '-0.01em',
                         }}
                       >
-                        XP נצברו
+                        {
+                          ['', 'קשה מאוד', 'קשה', 'אימון טוב!', 'אימון מעולה!', 'אימון אגדי!'][
+                            workoutRating
+                          ]
+                        }
                       </span>
-                    </div>
-                    {/* Level progress — thin accent bar under the XP line.
-                        intoLevel/levelSpan come from the ladder; the level chip
-                        anchors the inline-start edge. */}
+                    )}
+                  </div>
+                </div>
+
+                {/* Desktop inline-end summary column (5/12): Muscle map + exercise highlights */}
+                <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
+                  {workedMuscles.length > 0 && (
                     <div
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
+                        flexDirection: 'column',
                         gap: 10,
+                        padding: '14px 16px',
+                        background: 'var(--fs-surface)',
+                        border: '1px solid var(--fs-surface-2)',
+                        borderRadius: 'var(--radius-inset)',
                       }}
                     >
                       <span
                         style={{
                           fontFamily: 'var(--font-body)',
                           fontSize: 11,
-                          fontWeight: 700,
-                          color: 'var(--color-ink-on-accent)',
-                          background: 'var(--fs-accent)',
-                          borderRadius: 999,
-                          padding: '1px 9px',
-                          whiteSpace: 'nowrap',
+                          fontWeight: 600,
+                          letterSpacing: '-0.01em',
+                          color: 'var(--fs-muted)',
+                          textAlign: 'start',
                         }}
                       >
-                        דרגה {level}
+                        שרירים שעבדת
                       </span>
-                      <div
-                        role="progressbar"
-                        tabIndex={-1}
-                        aria-valuenow={Math.round((intoLevel / levelSpan) * 100)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`התקדמות לדרגה ${level + 1}`}
-                        style={{
-                          flex: 1,
-                          height: 5,
-                          borderRadius: 999,
-                          background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${Math.min(100, (intoLevel / levelSpan) * 100)}%`,
-                            height: '100%',
-                            borderRadius: 999,
-                            background: 'var(--fs-accent)',
-                            transition: 'width 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
-                          }}
-                        />
-                      </div>
+                      <MuscleMap primary={workedMuscles} />
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Workout Rating */}
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '14px 16px',
-                    background: 'var(--fs-surface)',
-                    border: '1px solid var(--fs-surface-2)',
-                    borderRadius: 'var(--radius-inset)',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-muted)',
-                      // Section label starts at the reading start. alignSelf
-                      // overrides the card's `alignItems: center` for this label
-                      // only — the 1-5 button row stays centred.
-                      alignSelf: 'stretch',
-                      textAlign: 'start',
-                    }}
-                  >
-                    איך היה האימון?
-                  </span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {[
-                      { label: 'קשה מאוד', value: 1 },
-                      { label: 'קשה', value: 2 },
-                      { label: 'טוב', value: 3 },
-                      { label: 'מעולה', value: 4 },
-                      { label: 'אגדי', value: 5 },
-                    ].map((r) => (
-                      <button
-                        key={r.value}
-                        type="button"
-                        onClick={() => setWorkoutRating(r.value)}
-                        aria-label={r.label}
-                        title={r.label}
-                        style={{
-                          width: 48,
-                          height: 48,
-                          display: 'grid',
-                          placeItems: 'center',
-                          fontSize: 22,
-                          background:
-                            workoutRating === r.value ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                          border:
-                            workoutRating === r.value
-                              ? '2px solid var(--fs-primary)'
-                              : '1px solid var(--fs-steel)',
-                          borderRadius: 12,
-                          cursor: 'pointer',
-                          // The selected state only needs color and press-scale feedback.
-                          // Border width deliberately snaps so it never drives a layout animation.
-                          transition:
-                            'background 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out)',
-                          transform: workoutRating === r.value ? 'scale(1.1)' : 'scale(1)',
-                        }}
-                      >
-                        {r.value}
-                      </button>
-                    ))}
-                  </div>
-                  {workoutRating && (
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: 'var(--fs-accent)',
-                        letterSpacing: '-0.01em',
-                      }}
-                    >
-                      {
-                        ['', 'קשה מאוד', 'קשה', 'אימון טוב!', 'אימון מעולה!', 'אימון אגדי!'][
-                          workoutRating
-                        ]
-                      }
-                    </span>
+                  {stats.exerciseStats.length > 0 && (
+                    <SummaryExerciseList
+                      exercises={stats.exerciseStats}
+                      prExercises={prExercises}
+                      maxItems={4}
+                      startDelay={EXERCISES_START}
+                    />
                   )}
                 </div>
-
-                {/* Exercise list */}
-                {stats.exerciseStats.length > 0 && (
-                  <SummaryExerciseList
-                    exercises={stats.exerciseStats}
-                    prExercises={prExercises}
-                    maxItems={4}
-                    startDelay={EXERCISES_START}
-                  />
-                )}
               </m.div>
             ) : (
               <m.div
@@ -1069,7 +866,10 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       background: prExercises.has(ex.name ?? '')
                         ? 'var(--fs-accent)'
                         : 'var(--fs-surface-2)',
-                      border: '2px solid var(--fs-primary)',
+                      border: prExercises.has(ex.name ?? '')
+                        ? '1px solid var(--fs-accent)'
+                        : '1px solid var(--color-border)',
+                      borderRadius: 'var(--radius-card)',
                     }}
                   >
                     <div className="flex items-center gap-3">

@@ -22,7 +22,6 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  type CSSProperties,
   type ReactNode,
   memo,
   useCallback,
@@ -34,31 +33,23 @@ import {
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useMountWhileOpen } from '../../../hooks/useMountWhileOpen';
-import type {
-  Exercise,
-  ProgramExtras,
-  RpeTag,
-  SetSegment,
-  SetTechnique,
-  WorkoutSet,
-} from '../../../types';
+import type { Exercise, RpeTag, SetSegment, SetTechnique, WorkoutSet } from '../../../types';
 import { resolveCardioActivity } from '../../../utils/cardio';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import { formatHold, isBodyweightExercise, isTimedHoldExercise } from '../core/exerciseModes';
 import type { IntervalResult } from '../core/intervalTimer';
 import type { SupersetGroup, SwapLibraryMeta } from '../core/workoutTypes';
 import { usePreviousSetData } from '../hooks/usePreviousSetData';
-import {
-  type ProgressionSuggestion,
-  type SuggestionKind,
-  useProgressionSuggestion,
-} from '../hooks/useProgressionSuggestion';
+import { useProgressionSuggestion } from '../hooks/useProgressionSuggestion';
 import ActionChip from './ActionChip';
 import AlternativesSheet from './AlternativesSheet';
 import CardioSetInputs from './CardioSetInputs';
 import DesktopSetTable from './DesktopSetTable';
 import DropSetSheet from './DropSetSheet';
+import { InlineExerciseNote } from './InlineExerciseNote';
 import IntervalTimer from './IntervalTimer';
+import { PrescriptionBlock } from './PrescriptionBlock';
+import { ProgressionChip } from './ProgressionChip';
 import RPEPicker from './RPEPicker';
 import SetEditBottomSheet from './SetEditBottomSheet';
 import SetInputCard from './SetInputCard';
@@ -131,207 +122,6 @@ interface ExerciseDisplayProps {
 // to read scrollLeft — whose sign flips between directions.
 const ACTION_ROW_EDGE_FADE =
   'linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%)';
-
-// ============================================================
-// PRESCRIPTION BLOCK
-// Surfaces the program's full prescription under the exercise title so a program
-// day reads like the PDF: rep range, RPE arrow, rest range, warmup count, the
-// last-set intensity technique, and the freeform coaching cue. Pulls structured
-// fields straight from programExtras (no string re-parsing). Reuses the prInfo
-// mono-pill idiom (color-mix accent tints, var(--font-mono)); numerics/ranges
-// are bidi-isolated (<bdi dir="ltr">) for correct RTL/Hebrew rendering. Collapses
-// gracefully when fields are absent (regular, non-program templates).
-// ============================================================
-
-const coachPillBase: CSSProperties = {
-  padding: '5px 11px',
-  borderRadius: 9999,
-  fontFamily: 'var(--font-body)',
-  fontSize: 12,
-  fontWeight: 600,
-  letterSpacing: '-0.01em',
-  background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
-  border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
-  color: 'var(--fs-accent-2)',
-};
-
-const coachPillStrong: CSSProperties = {
-  ...coachPillBase,
-  background: 'color-mix(in srgb, var(--fs-accent) 20%, var(--fs-surface))',
-  border: '1px solid color-mix(in srgb, var(--fs-accent) 36%, transparent)',
-};
-
-// One mono prescription pill: an optional Hebrew micro-label plus a bidi-isolated
-// value (numbers/ranges/arrows render LTR inside the RTL card).
-function PrescPill({
-  label,
-  value,
-  strong = false,
-}: {
-  label?: string;
-  value: string;
-  strong?: boolean;
-}) {
-  return (
-    <span style={strong ? coachPillStrong : coachPillBase}>
-      {label ? `${label} ` : ''}
-      <bdi dir="ltr">{value}</bdi>
-    </span>
-  );
-}
-
-function PrescriptionBlock({ extras }: { extras: ProgramExtras }) {
-  const {
-    repRange,
-    earlyRpe,
-    lastRpe,
-    rpeTarget,
-    restRange,
-    warmupSets,
-    warmupRange,
-    workingSets,
-    intensityTechnique,
-  } = extras;
-
-  // RPE: prefer the PDF's early→last arrow; fall back to the numeric last-set
-  // target. Matches the Program day-card language so the two surfaces agree.
-  const rpeText =
-    earlyRpe && lastRpe
-      ? `RPE ${earlyRpe}→${lastRpe}`
-      : typeof rpeTarget === 'number'
-        ? `RPE ${rpeTarget}`
-        : null;
-
-  const hasWarmup = typeof warmupSets === 'number' && warmupSets > 0;
-  // Prefer the plan's verbatim warmup prescription (e.g. "2–3") over the flat
-  // resolved count so the pill reads exactly like the program.
-  const warmupValue = warmupRange && warmupRange.length > 0 ? warmupRange : `×${warmupSets}`;
-  const hasWorkingSets = typeof workingSets === 'number' && workingSets > 0;
-  // The freeform coaching cue (tempo/pause/setup) is NOT shown here — it lives
-  // in the AI coach panel now, so the card keeps only the compact prescription.
-  const hasPills = Boolean(
-    repRange || rpeText || restRange || hasWarmup || hasWorkingSets || intensityTechnique
-  );
-  if (!hasPills) return null;
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
-      {hasPills && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {repRange && <PrescPill label="חזרות" value={repRange} />}
-          {rpeText && <PrescPill value={rpeText} />}
-          {restRange && <PrescPill label="מנוחה" value={restRange} />}
-          {hasWorkingSets && <PrescPill label="סטים" value={`×${workingSets}`} />}
-          {hasWarmup && <PrescPill label="חימום" value={warmupValue} />}
-          {intensityTechnique && (
-            <span style={coachPillStrong}>סט אחרון · {intensityTechnique}</span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================
-// PROGRESSION CHIP
-// The engine's next target as one tappable chip: an arrow, a loadable number.
-// A tap fills the CURRENT set through the same onUpdateSet path the steppers and
-// the numpad use — it never logs a set, so a suggestion the lifter disagrees
-// with costs a glance, not a bad set. The visible pill is compact; the button
-// around it is the 44px target. The number is always --fs-ink (never a tinted
-// ink that loses contrast on a tint); the arrow carries the tone.
-// ============================================================
-
-const CHIP_TONE: Record<
-  SuggestionKind,
-  { glyph: string; glyphColor: string; background: string; border: string }
-> = {
-  increase: {
-    glyph: '↑',
-    // --fs-link is the text-safe accent ink in every theme.
-    glyphColor: 'var(--fs-link)',
-    background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
-    border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent)',
-  },
-  hold: {
-    glyph: '=',
-    glyphColor: 'var(--fs-muted)',
-    background: 'var(--fs-surface)',
-    border: '1px solid var(--fs-steel)',
-  },
-  decrease: {
-    glyph: '↓',
-    glyphColor: 'var(--fs-warn)',
-    background: 'var(--color-warning-muted)',
-    border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, transparent)',
-  },
-};
-
-function ProgressionChip({
-  suggestion,
-  applied,
-  onApply,
-}: {
-  suggestion: ProgressionSuggestion;
-  applied: boolean;
-  onApply: () => void;
-}) {
-  const tone = CHIP_TONE[suggestion.kind];
-  return (
-    <button
-      type="button"
-      onClick={onApply}
-      aria-label={
-        applied ? `כבר בסט הנוכחי: ${suggestion.value}. ${suggestion.reason}` : suggestion.ariaLabel
-      }
-      data-testid="progression-chip"
-      data-kind={suggestion.kind}
-      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 44,
-        minWidth: 44,
-        padding: '0 2px',
-        background: 'transparent',
-        border: 'none',
-        borderRadius: 999,
-        cursor: 'pointer',
-        WebkitTapHighlightColor: 'transparent',
-      }}
-    >
-      <span
-        dir="ltr"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 5,
-          padding: '4px 11px',
-          borderRadius: 999,
-          background: tone.background,
-          border: tone.border,
-          fontFamily: 'var(--font-display)',
-          fontSize: 13,
-          fontWeight: 700,
-          color: 'var(--fs-ink)',
-          fontVariantNumeric: 'tabular-nums',
-          letterSpacing: '-0.01em',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {applied ? (
-          <Check size={13} strokeWidth={3} aria-hidden style={{ color: tone.glyphColor }} />
-        ) : (
-          <span aria-hidden style={{ color: tone.glyphColor, fontWeight: 800 }}>
-            {tone.glyph}
-          </span>
-        )}
-        {suggestion.value}
-      </span>
-    </button>
-  );
-}
 
 // ============================================================
 // MAIN COMPONENT
@@ -1010,6 +800,14 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     />
                   )}
                 </div>
+              )}
+
+              {/* Quick 1-line inline set note (setup cues, bench hole, tempo) */}
+              {onEditSet && (
+                <InlineExerciseNote
+                  note={currentSet.notes ?? ''}
+                  onSaveNote={(nextNote) => onEditSet(displaySetIndex, { notes: nextNote })}
+                />
               )}
 
               {/* Compact completion callout above the table so lifters can still edit completed sets inline */}

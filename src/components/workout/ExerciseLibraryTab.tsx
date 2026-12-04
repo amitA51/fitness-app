@@ -424,11 +424,17 @@ const ExerciseLibraryTab: React.FC<ExerciseLibraryTabProps> = ({
               className="exercise-library__create-button"
               onClick={() => {
                 setOperationError(null);
+                const trimmed = searchQuery.trim();
+                if (trimmed) {
+                  setFormData((prev) => ({ ...prev, name: trimmed }));
+                }
                 setShowAddForm(true);
               }}
             >
               <Plus aria-hidden="true" />
-              צרו תרגיל חדש
+              {searchQuery.trim() && filteredExercises.length === 0
+                ? `צרו תרגיל חדש: «${searchQuery.trim()}»`
+                : 'צרו תרגיל חדש'}
             </button>
           </div>
         )}

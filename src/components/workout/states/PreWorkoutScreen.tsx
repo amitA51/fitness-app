@@ -135,8 +135,17 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
           getWorkoutTemplates().catch(() => []),
         ]);
 
-        const favorites = templates.filter((t) => t.isFavorite).slice(0, 4);
-        setFavoriteTemplates(favorites);
+        // Prefer starred templates, falling back to recently used / top templates
+        // so lifters who haven't starred anything still get 1-click quick cards.
+        const starred = templates.filter((t) => t.isFavorite);
+        const remaining = templates
+          .filter((t) => !t.isFavorite)
+          .sort((a, b) => {
+            const ta = a.lastUsed ? new Date(a.lastUsed).getTime() : 0;
+            const tb = b.lastUsed ? new Date(b.lastUsed).getTime() : 0;
+            return tb - ta;
+          });
+        setFavoriteTemplates([...starred, ...remaining].slice(0, 4));
 
         const muscleData = getMuscleGroupDaysSince(sessions);
         setRecentMuscles(muscleData.sort((a, b) => b.daysSince - a.daysSince));
@@ -294,7 +303,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                 type="button"
                 onClick={handleCancel}
                 aria-label="סגירה וחזרה למסך הבית"
-                className="focus-ring"
+                className="focus-ring hover:bg-white/20 active:bg-white/25 active:scale-95 transition-all"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -306,16 +315,6 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   background: 'rgba(255,255,255,0.12)',
                   color: 'var(--color-ink-on-dark)',
                   cursor: 'pointer',
-                  transition: 'background 150ms var(--ease-out)',
-                }}
-                onPointerDown={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.22)';
-                }}
-                onPointerUp={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
-                }}
-                onPointerLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.12)';
                 }}
               >
                 <X size={18} aria-hidden="true" />
@@ -703,7 +702,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                   <m.button
                     key={template.id}
                     onClick={() => handleTemplateSelect(template)}
-                    className="template-card fs-accent-rail"
+                    className="template-card fs-accent-rail focus-ring hover:bg-[var(--fs-surface)] active:bg-[var(--fs-surface)]"
                     style={{
                       background: 'var(--fs-surface-2)',
                       border: '2px solid var(--fs-primary)',
@@ -711,8 +710,6 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                       padding: '14px',
                       cursor: 'pointer',
                       textAlign: 'start',
-                      // Pointer feedback changes only the surface color; `all` would also
-                      // subscribe this horizontally scrolling card to layout and paint work.
                       transition: 'background 150ms var(--ease-out)',
                       minHeight: 72,
                       minWidth: 160,
@@ -723,15 +720,6 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                     initial={{ opacity: 0, x: 12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.2 + index * 0.07 }}
-                    onPointerDown={(e) => {
-                      e.currentTarget.style.background = 'var(--fs-surface)';
-                    }}
-                    onPointerUp={(e) => {
-                      e.currentTarget.style.background = 'var(--fs-surface-2)';
-                    }}
-                    onPointerLeave={(e) => {
-                      e.currentTarget.style.background = 'var(--fs-surface-2)';
-                    }}
                     aria-label={`התחלת תבנית ${template.name}`}
                   >
                     <div

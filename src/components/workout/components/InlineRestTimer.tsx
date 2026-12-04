@@ -148,6 +148,38 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
       }
     }, [timeLeft, active, isPaused, totalTime, announceCountdown, announceReady]);
 
+    // Desktop keyboard convenience while resting: +/= adds 15s, - subtracts 15s,
+    // Escape skips rest (ignored when typing inside an input or when a dialog is open).
+    useEffect(() => {
+      if (!active || isPaused) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        if (document.querySelector('[role="dialog"]')) return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          onAddTime(15);
+        } else if (e.key === '-') {
+          e.preventDefault();
+          onAddTime(-15);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          onSkip();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [active, isPaused, onAddTime, onSkip]);
+
     if (!active) return null;
 
     const size = 52;
@@ -493,6 +525,28 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 </span>
               </div>
             )}
+
+            {/* Quick preset pills (60/90/120/180s) for instant adjustment between heavy compounds */}
+            <div className="flex items-center justify-center flex-wrap gap-2">
+              {[60, 90, 120, 180].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleAddTime(preset - timeLeft)}
+                  className="focus-ring px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors hover:bg-[var(--fs-surface-2)]"
+                  style={{
+                    minHeight: 36,
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
+                    color: 'var(--fs-ink)',
+                    fontFamily: 'var(--font-mono)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span dir="ltr">{preset}s</span>
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
