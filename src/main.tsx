@@ -14,6 +14,7 @@ import { installNativeLifecycle, restoreLastRoute } from './platform/nativeLifec
 import { initAI } from './services/ai/bootstrap';
 import { checkMissedWorkouts } from './services/notificationService';
 import { initOfflineSync } from './services/offlineQueue';
+import { initPWAInstallListener } from './services/pwaInstall';
 import { hasAnalyticsConsent, onTrackingConsentChange } from './services/tracking/trackingConsent';
 import { initWebVitals } from './services/webVitals';
 import { logger } from './utils/logger';
@@ -159,6 +160,11 @@ if (isNativePlatform()) {
       .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
       .catch(() => undefined);
   }
+}
+
+// Capture beforeinstallprompt immediately so Desktop/Mobile PWA install is never missed.
+if (!isNativePlatform()) {
+  initPWAInstallListener();
 }
 
 // Activate the offline mutation queue: replays failed cloud writes on

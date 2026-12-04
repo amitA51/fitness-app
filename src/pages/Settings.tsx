@@ -1,6 +1,7 @@
 import { Crown } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PWAInstallCard } from '../components/pwa/PWAInstallCard';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import PageHeader from '../components/ui/PageHeader';
 import { SectionLabel } from '../components/ui/SettingsSectionLabel';
@@ -419,6 +420,7 @@ export default function Settings() {
         {/* ── 4 · תצוגה ונגישות ─────────────────────────────────────────── */}
         <SettingsGroup title="תצוגה ונגישות">
           <ThemeSection showLabel={false} />
+          <PWAInstallCard />
 
           {/* Replaying the first-use walkthrough is a once-or-never action. */}
           <AdvancedSection id="settings-display-advanced">
