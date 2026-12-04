@@ -1008,6 +1008,43 @@ textarea {
   padding-bottom: calc(var(--nav-height) + 28px + env(safe-area-inset-bottom, 0px));
 }
 
+/* Semantic desktop width modifiers — keep `.page-shell` free of Tailwind max-w-* utilities. */
+.page-shell--reading {
+  max-width: min(var(--max-width), 820px);
+}
+
+.page-shell--wide {
+  max-width: min(var(--max-width), 1320px);
+}
+
+@media (min-width: 1024px) {
+  .page-shell {
+    padding-bottom: 48px;
+  }
+}
+
+/* Aligns full-bleed sticky headers with the responsive `.page-shell` column on desktop. */
+.page-header-inner {
+  width: 100%;
+  max-width: var(--max-width);
+  margin-inline: auto;
+  display: flex;
+  align-items: inherit;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+  }
+}
+
 .page-stack {
   display: flex;
   flex-direction: column;

@@ -11,7 +11,7 @@ import { X } from 'lucide-react';
 import type React from 'react';
 import { useId } from 'react';
 import { useDismissible } from '../../platform/useDismissible';
-import { ModalOverlay } from './ModalOverlay';
+import { type DesktopModalMode, type DesktopModalSize, ModalOverlay } from './ModalOverlay';
 
 export interface SheetProps {
   /** Whether the sheet is open. */
@@ -28,10 +28,14 @@ export interface SheetProps {
   ariaLabel?: string;
   /** CSS selector for the element to focus initially (e.g. the heading for read-only sheets). */
   initialFocusSelector?: string;
+  /** Desktop presentation (>= 1024px): centered dialog (default) or inline-end side drawer. */
+  desktopMode?: DesktopModalMode;
+  /** Desktop max-width tier when rendered as a centered dialog or drawer. */
+  desktopSize?: DesktopModalSize;
 }
 
 /**
- * Standard bottom sheet.
+ * Standard bottom sheet on mobile, adaptive centered dialog or side drawer on desktop.
  *
  * @example
  * <Sheet isOpen={open} onClose={close} title="בחירת תרגיל" footer={<Button fullWidth>שמירה</Button>}>
@@ -46,6 +50,8 @@ export const Sheet: React.FC<SheetProps> = ({
   footer,
   ariaLabel,
   initialFocusSelector,
+  desktopMode = 'dialog',
+  desktopSize = 'md',
 }) => {
   const titleId = useId();
   // Android back closes this sheet before anything beneath it.
@@ -56,27 +62,31 @@ export const Sheet: React.FC<SheetProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       variant="bottomSheet"
+      desktopMode={desktopMode}
+      desktopSize={desktopSize}
       ariaLabel={ariaLabel}
       ariaLabelledBy={ariaLabel ? undefined : titleId}
       initialFocusSelector={initialFocusSelector}
     >
       <div
         data-dismiss-key={dismissKey}
-        className="flex flex-col w-full"
+        className={`flex flex-col w-full rounded-t-[var(--radius-2xl)] ${
+          desktopMode === 'drawer'
+            ? 'lg:rounded-none lg:rounded-s-[var(--radius-2xl)] lg:h-[100dvh] lg:max-h-[100dvh]'
+            : 'lg:rounded-[var(--radius-2xl)] lg:max-h-[86vh]'
+        } overflow-hidden`}
         style={{
           background: 'var(--fs-surface)',
-          borderTopLeftRadius: 'var(--radius-2xl)',
-          borderTopRightRadius: 'var(--radius-2xl)',
           boxShadow: 'var(--shadow-elevated)',
+          border: '1px solid color-mix(in srgb, var(--color-border) 80%, transparent)',
           maxHeight: '85vh',
         }}
       >
-        {/* Drag handle — grab here (or the title) to drag the sheet down to
-            dismiss. `touch-action: none` lets the pointer drag win over scroll;
-            ModalOverlay reads the [data-sheet-drag-handle] marker to start it. */}
+        {/* Drag handle — grab here (or the title) on mobile to drag the sheet down to
+            dismiss. Hidden visually on desktop where the sheet presents as a dialog/drawer. */}
         <div
           data-sheet-drag-handle
-          className="flex justify-center pt-3 pb-2 shrink-0"
+          className="flex lg:hidden justify-center pt-3 pb-2 shrink-0"
           style={{ touchAction: 'none', cursor: 'grab' }}
           aria-hidden="true"
         >
@@ -92,12 +102,13 @@ export const Sheet: React.FC<SheetProps> = ({
 
         {/* Header — title + circular close */}
         <div
-          className="flex items-center justify-between gap-3 px-5 pb-3 shrink-0"
+          className="flex items-center justify-between gap-3 px-5 pb-3 lg:pt-5 lg:pb-4 shrink-0"
           style={{ borderBottom: '0.5px solid var(--color-separator)' }}
         >
           <h2
             id={titleId}
             data-sheet-drag-handle
+            className="cursor-grab lg:cursor-default"
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 600,
@@ -107,7 +118,6 @@ export const Sheet: React.FC<SheetProps> = ({
               textAlign: 'start',
               margin: 0,
               touchAction: 'none',
-              cursor: 'grab',
             }}
           >
             {title}

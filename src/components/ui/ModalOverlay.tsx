@@ -15,6 +15,15 @@ import { triggerHapticEffect } from '../../utils/haptics';
 type ZLevel = 'default' | 'high' | 'ultra' | 'extreme';
 type BlurLevel = 'none' | 'sm' | 'md' | 'xl';
 type VariantType = 'modal' | 'bottomSheet' | 'fullscreen' | 'none';
+export type DesktopModalMode = 'dialog' | 'drawer';
+export type DesktopModalSize = 'sm' | 'md' | 'lg' | 'xl';
+
+const DESKTOP_SIZE_CLASS: Record<DesktopModalSize, string> = {
+  sm: 'lg:max-w-md',
+  md: 'lg:max-w-xl',
+  lg: 'lg:max-w-3xl',
+  xl: 'lg:max-w-5xl',
+};
 
 interface ModalOverlayProps {
   isOpen: boolean;
@@ -68,6 +77,10 @@ interface ModalOverlayProps {
   ariaLabelledBy?: string;
   /** ID of element that describes the modal */
   ariaDescribedBy?: string;
+  /** Desktop presentation (>= 1024px) for bottomSheet variant: centered dialog or inline-end drawer. */
+  desktopMode?: DesktopModalMode;
+  /** Desktop max-width tier when bottomSheet renders as a dialog or drawer. */
+  desktopSize?: DesktopModalSize;
 }
 
 const zIndexMap: Record<ZLevel, number> = {
@@ -153,6 +166,8 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
+  desktopMode = 'dialog',
+  desktopSize = 'md',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -198,6 +213,13 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   // stuck open. Marking a whole header as draggable is only safe with this guard.
   const startSheetDrag = useCallback(
     (e: React.PointerEvent) => {
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(min-width: 1024px)').matches
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (target?.closest(INTERACTIVE_SELECTOR)) return;
       if (target?.closest('[data-sheet-drag-handle]')) {
@@ -295,7 +317,9 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
 
   // Position classes based on variant
   const positionClasses = isBottomSheet
-    ? 'flex items-end justify-center'
+    ? desktopMode === 'drawer'
+      ? 'flex items-end justify-center lg:items-stretch lg:justify-end'
+      : 'flex items-end justify-center lg:items-center'
     : isFullscreen
       ? 'flex items-center justify-center'
       : centered
@@ -351,7 +375,15 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
           className={`
                         fixed inset-0
                         ${positionClasses}
-                        ${isBottomSheet ? 'p-0' : isFullscreen ? 'p-0' : 'p-4'}
+                        ${
+                          isBottomSheet
+                            ? desktopMode === 'drawer'
+                              ? 'p-0'
+                              : 'p-0 lg:p-6'
+                            : isFullscreen
+                              ? 'p-0'
+                              : 'p-4'
+                        }
                         ${className}
                     `
             .replace(/\s+/g, ' ')
@@ -374,7 +406,13 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
             exit={contentAnimation.exit}
             transition={contentTransition}
             className={`${useGlassContent ? 'glass-surface' : ''} ${
-              isBottomSheet ? 'w-full max-w-lg' : isFullscreen ? 'w-full h-full' : ''
+              isBottomSheet
+                ? `w-full max-w-lg ${DESKTOP_SIZE_CLASS[desktopSize]}${
+                    desktopMode === 'drawer' ? ' lg:h-full' : ''
+                  }`
+                : isFullscreen
+                  ? 'w-full h-full'
+                  : ''
             }`.trim()}
             style={
               isBottomSheet
@@ -399,7 +437,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
               // from exactly the users least able to chase a small close button.
               // The release path skips the spring instead (see handleSheetDragEnd).
               <m.div
-                className="w-full"
+                className={desktopMode === 'drawer' ? 'w-full lg:h-full' : 'w-full'}
                 style={{ y: sheetY, touchAction: 'pan-y' }}
                 drag="y"
                 dragControls={dragControls}

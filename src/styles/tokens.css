@@ -836,3 +836,37 @@ html[dir="rtl"] {
 :root:dir(rtl) {
   --progress-fill-origin-inline-start: 100% center;
 }
+
+/* ============================================================================
+   14. RESPONSIVE DESKTOP & TABLET LAYOUT SCALE
+   ============================================================================
+   Mobile stays focused at 480px with the bottom glass nav; tablet and desktop
+   unlock spacious multi-column layouts and the persistent RTL sidebar while
+   keeping every `.page-shell` structural contract intact. */
+
+:root {
+  --sidebar-width: 0px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --max-width: 760px;
+    --content-padding: 28px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --max-width: 1120px;
+    --content-padding: 36px;
+    --nav-height: 0px;
+    --sidebar-width: 260px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --max-width: 1280px;
+    --content-padding: 40px;
+  }
+}

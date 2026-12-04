@@ -52,11 +52,11 @@ export const DashboardHeader = memo(function DashboardHeader({
 
   return (
     <header
-      className="flex items-start justify-between"
+      className="flex items-start justify-center"
       style={{
         paddingTop: 'max(20px, var(--safe-block-start))',
-        paddingInlineStart: 'max(20px, var(--safe-inline-start))',
-        paddingInlineEnd: 'max(20px, var(--safe-inline-end))',
+        paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
+        paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
         paddingBottom: 16,
         position: 'sticky',
         top: 0,
@@ -82,119 +82,121 @@ export const DashboardHeader = memo(function DashboardHeader({
           background: 'var(--color-separator)',
         }}
       />
-      <div className="flex-1 min-w-0">
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 400,
-            color: 'var(--fs-muted)',
-            margin: 0,
-            lineHeight: 1.35,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          {todayFull}
-          {hasSessionToday && (
-            <>
-              {' · '}
-              <span
-                style={{
-                  color: 'var(--fs-accent)',
-                  fontWeight: 600,
-                }}
-              >
-                פעיל היום
-              </span>
-            </>
-          )}
-        </p>
+      <div className="page-header-inner items-start">
+        <div className="flex-1 min-w-0">
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 400,
+              color: 'var(--fs-muted)',
+              margin: 0,
+              lineHeight: 1.35,
+              letterSpacing: '-0.01em',
+            }}
+          >
+            {todayFull}
+            {hasSessionToday && (
+              <>
+                {' · '}
+                <span
+                  style={{
+                    color: 'var(--fs-accent)',
+                    fontWeight: 600,
+                  }}
+                >
+                  פעיל היום
+                </span>
+              </>
+            )}
+          </p>
 
-        <h1
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 28,
-            lineHeight: 1.12,
-            letterSpacing: '-0.022em',
-            color: 'var(--fs-ink)',
-            margin: '4px 0 0',
-          }}
-        >
-          {currentGreeting}
-          {userName ? `, ${userName}` : ''}
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            letterSpacing: '-0.01em',
-            /* #8c8c8c muted was too dim on black for this micro-instruction;
+          <h1
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 600,
+              fontSize: 28,
+              lineHeight: 1.12,
+              letterSpacing: '-0.022em',
+              color: 'var(--fs-ink)',
+              margin: '4px 0 0',
+            }}
+          >
+            {currentGreeting}
+            {userName ? `, ${userName}` : ''}
+          </h1>
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              letterSpacing: '-0.01em',
+              /* #8c8c8c muted was too dim on black for this micro-instruction;
                ink at reduced weight keeps it legible without shouting. */
-            color: 'var(--fs-ink-muted)',
-            fontWeight: 500,
-            opacity: 0.92,
-            margin: '6px 0 0',
-          }}
-        >
-          {subtitle
-            ? subtitle
-            : hasSessionToday
-              ? 'יפה — אפשר להוסיף אימון נוסף אם בא לכם'
-              : 'היום: התחילו אימון מהכפתור למטה'}
-        </p>
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0 mt-1">
-        {/* Level chip — quiet ambient presence for the XP ladder (hidden until
+              color: 'var(--fs-ink-muted)',
+              fontWeight: 500,
+              opacity: 0.92,
+              margin: '6px 0 0',
+            }}
+          >
+            {subtitle
+              ? subtitle
+              : hasSessionToday
+                ? 'יפה — אפשר להוסיף אימון נוסף אם בא לכם'
+                : 'היום: התחילו אימון מהכפתור למטה'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0 mt-1">
+          {/* Level chip — quiet ambient presence for the XP ladder (hidden until
             the first session awards XP). Links to Progress, where the full
             level card lives. */}
-        {level !== null && (
-          <Link
-            to="/progress"
-            aria-label={`רמה ${level} · עוד ${intoNext} XP לרמה ${level + 1}`}
-            className="flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] rounded-full"
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                width: 40,
-                height: 40,
-                borderRadius: 9999,
-                background: 'var(--fs-surface-2)',
-              }}
+          {level !== null && (
+            <Link
+              to="/progress"
+              aria-label={`רמה ${level} · עוד ${intoNext} XP לרמה ${level + 1}`}
+              className="flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] rounded-full"
             >
-              <Zap size={13} strokeWidth={2.5} style={{ color: 'var(--fs-accent)' }} />
               <span
-                dir="ltr"
+                aria-hidden="true"
                 style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--fs-ink)',
-                  fontVariantNumeric: 'tabular-nums',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 9999,
+                  background: 'var(--fs-surface-2)',
                 }}
               >
-                {level}
+                <Zap size={13} strokeWidth={2.5} style={{ color: 'var(--fs-accent)' }} />
+                <span
+                  dir="ltr"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: 'var(--fs-ink)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {level}
+                </span>
               </span>
-            </span>
+            </Link>
+          )}
+          <Link
+            to="/settings"
+            aria-label="הגדרות"
+            className="flex-shrink-0 flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95"
+            style={{
+              background: 'var(--fs-surface-2)',
+              borderRadius: 9999,
+              border: 'none',
+            }}
+          >
+            <Settings size={18} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />
           </Link>
-        )}
-        <Link
-          to="/settings"
-          aria-label="הגדרות"
-          className="flex-shrink-0 flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95"
-          style={{
-            background: 'var(--fs-surface-2)',
-            borderRadius: 9999,
-            border: 'none',
-          }}
-        >
-          <Settings size={18} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />
-        </Link>
+        </div>
       </div>
     </header>
   );

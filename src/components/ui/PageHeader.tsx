@@ -166,13 +166,12 @@ const PageHeader = memo<PageHeaderProps>(
       paddingTop: 'max(20px, var(--safe-block-start))',
       // Logical padding needs the direction-aware inset (tokens.css §13):
       // in RTL the inline start edge is physically on the right.
-      paddingInlineStart: 'max(20px, var(--safe-inline-start))',
-      paddingInlineEnd: 'max(20px, var(--safe-inline-end))',
+      paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
+      paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
       paddingBottom: 16,
       display: 'flex',
       alignItems: onBack ? 'center' : 'flex-end',
-      justifyContent: 'space-between',
-      gap: 12,
+      justifyContent: 'center',
     };
 
     const backButton = onBack ? (
@@ -209,25 +208,27 @@ const PageHeader = memo<PageHeaderProps>(
             paddingBottom: collapse.paddingBottom,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            {backButton}
-            <div style={{ minWidth: 0 }}>
-              {eyebrow != null && (
-                <m.div
-                  style={{
-                    ...eyebrowStyle,
-                    opacity: collapse.eyebrowOpacity,
-                    height: collapse.eyebrowHeight,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {eyebrow}
-                </m.div>
-              )}
-              <m.h1 style={{ ...titleStyle, fontSize: collapse.fontSize }}>{title}</m.h1>
+          <div className="page-header-inner">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              {backButton}
+              <div style={{ minWidth: 0 }}>
+                {eyebrow != null && (
+                  <m.div
+                    style={{
+                      ...eyebrowStyle,
+                      opacity: collapse.eyebrowOpacity,
+                      height: collapse.eyebrowHeight,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {eyebrow}
+                  </m.div>
+                )}
+                <m.h1 style={{ ...titleStyle, fontSize: collapse.fontSize }}>{title}</m.h1>
+              </div>
             </div>
+            {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
           </div>
-          {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
         </m.header>
       );
     }
@@ -240,14 +241,16 @@ const PageHeader = memo<PageHeaderProps>(
         className={divider === 'accent' && sticky ? 'page-header-edge' : undefined}
         style={shellStyle}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          {backButton}
-          <div style={{ minWidth: 0 }}>
-            {eyebrow != null && <div style={eyebrowStyle}>{eyebrow}</div>}
-            <h1 style={titleStyle}>{title}</h1>
+        <div className="page-header-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            {backButton}
+            <div style={{ minWidth: 0 }}>
+              {eyebrow != null && <div style={eyebrowStyle}>{eyebrow}</div>}
+              <h1 style={titleStyle}>{title}</h1>
+            </div>
           </div>
+          {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
         </div>
-        {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
       </header>
     );
   }

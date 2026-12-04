@@ -34,6 +34,8 @@ import { ConsentGate } from './components/consent/ConsentGate';
 import { WelcomeGuideSheet } from './components/guidance/WelcomeGuideSheet';
 import { NativePushTapBridge } from './components/push/NativePushTapBridge';
 import BottomNav from './components/ui/BottomNav';
+import { CommandPalette } from './components/ui/CommandPalette';
+import { DesktopSidebar } from './components/ui/DesktopSidebar';
 import { ToastContainer } from './components/ui/GlobalToast';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
 import { WorkoutProvider } from './components/workout/core';
@@ -49,6 +51,7 @@ import { PageErrorBoundary } from './errors/PageErrorBoundary';
 import { useCloudDataReflection } from './hooks/useCloudDataReflection';
 import { useHealthAutoImport } from './hooks/useHealthAutoImport';
 import { useIsAppAdmin } from './hooks/useIsAppAdmin';
+import { useIsDesktop } from './hooks/useMediaQuery';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useStravaAutoSync } from './hooks/useStravaAutoSync';
 import type { OnboardingData } from './pages/OnboardingFlow';
@@ -938,6 +941,10 @@ function AppShell() {
   useHealthAutoImport();
   // Guest mode hides the pending-sync banner (a guest has no cloud target).
   const { isGuest } = useAuth();
+  const isDesktop = useIsDesktop();
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
+  const closeCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
   const mainRef = useRef<HTMLElement | null>(null);
   const prevPathRef = useRef<string | null>(null);
 
@@ -948,6 +955,7 @@ function AppShell() {
     location.pathname.startsWith('/workout') ||
     location.pathname.startsWith('/cardio/log') ||
     location.pathname.startsWith('/cardio/live');
+  const showDesktopSidebar = isDesktop && !isWorkoutActive;
 
   const pageAccent = useMemo(() => getPageAccent(location.pathname), [location.pathname]);
 
@@ -1029,7 +1037,10 @@ function AppShell() {
               דילוג לתוכן הראשי
             </a>
             <div
-              className="app-shell min-h-screen min-h-[100dvh] flex flex-col"
+              className={cn(
+                'app-shell min-h-screen min-h-[100dvh] flex flex-col',
+                showDesktopSidebar && 'lg:flex-row'
+              )}
               style={{ background: 'var(--fs-bg)', color: 'var(--fs-ink)' }}
             >
               <OfflineIndicator isGuest={isGuest} />
@@ -1042,20 +1053,22 @@ function AppShell() {
               <div className="sr-only" aria-live="polite" aria-atomic="true">
                 {liveAnnouncement}
               </div>
+              {showDesktopSidebar && <DesktopSidebar onOpenCommandPalette={openCommandPalette} />}
               {/* Scroll/focus container — IS the <main> landmark. Pages that
                 previously rendered their own <main> now use <div> to avoid
                 nested-main invalid HTML (Dashboard, coach/_shared). */}
               <main
                 ref={mainRef}
                 id="main-content"
-                className={cn('flex-1 overflow-y-auto')}
+                className={cn('flex-1 min-w-0 overflow-y-auto')}
                 tabIndex={-1}
                 style={{
                   contain: 'layout style',
-                  ...(!isWorkoutActive && {
-                    paddingBottom:
-                      'calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-4))',
-                  }),
+                  ...(!isWorkoutActive &&
+                    !isDesktop && {
+                      paddingBottom:
+                        'calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-4))',
+                    }),
                 }}
               >
                 <Suspense fallback={<PageLoader variant={pageLoaderVariant(location.pathname)} />}>
@@ -1082,7 +1095,14 @@ function AppShell() {
                   )}
                 </Suspense>
               </main>
-              {!isWorkoutActive && <MemoizedBottomNav />}
+              {!isWorkoutActive && !isDesktop && <MemoizedBottomNav />}
+              {!isWorkoutActive && (
+                <CommandPalette
+                  isOpen={commandPaletteOpen}
+                  onClose={closeCommandPalette}
+                  onOpen={openCommandPalette}
+                />
+              )}
             </div>
           </PageThemeProvider>
         </GuidanceProvider>
