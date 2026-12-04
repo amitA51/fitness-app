@@ -151,15 +151,17 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
           }
         }
         setDeleteConfirm(null);
-        if (expandedExercise === index) setExpandedExercise(null);
-        else if (expandedExercise !== null && expandedExercise > index)
-          setExpandedExercise(expandedExercise - 1);
+        setExpandedExercise((prev) => {
+          if (prev === index) return null;
+          if (prev !== null && prev > index) return prev - 1;
+          return prev;
+        });
       } else {
         setDeleteConfirm(index);
         setTimeout(() => setDeleteConfirm(null), 3000);
       }
     },
-    [deleteConfirm, items, exercises, onDeleteExercise, expandedExercise]
+    [deleteConfirm, items, exercises, onDeleteExercise]
   );
 
   const toggleExpand = useCallback((index: number, e: React.MouseEvent) => {

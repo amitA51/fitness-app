@@ -54,9 +54,9 @@ export const DashboardHeader = memo(function DashboardHeader({
     <header
       className="flex items-start justify-between"
       style={{
-        paddingTop: 'max(20px, env(safe-area-inset-top, 20px))',
-        paddingLeft: 'max(20px, env(safe-area-inset-left, 20px))',
-        paddingRight: 'max(20px, env(safe-area-inset-right, 20px))',
+        paddingTop: 'max(20px, var(--safe-block-start))',
+        paddingInlineStart: 'max(20px, var(--safe-inline-start))',
+        paddingInlineEnd: 'max(20px, var(--safe-inline-end))',
         paddingBottom: 16,
         position: 'sticky',
         top: 0,

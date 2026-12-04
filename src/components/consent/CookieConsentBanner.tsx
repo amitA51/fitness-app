@@ -167,6 +167,7 @@ export function CookieConsentBanner() {
                   id="cc-necessary"
                   type="checkbox"
                   checked
+                  readOnly
                   disabled
                   style={{ width: 20, height: 20 }}
                 />

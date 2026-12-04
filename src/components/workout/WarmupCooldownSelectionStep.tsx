@@ -110,7 +110,7 @@ const SelectionStep: React.FC<SelectionStepProps> = ({
                 // melts into the surface and the selected outline vanishes
                 border: `2px solid ${item.selected ? 'var(--color-border-strong)' : 'var(--fs-surface-2)'}`,
                 cursor: 'pointer',
-                transition: 'all 150ms',
+                transition: 'background-color 150ms, border-color 150ms',
                 minHeight: 56,
               }}
               whileTap={{ scale: 0.99 }}

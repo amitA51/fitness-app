@@ -2,6 +2,7 @@
 // Dark masthead · surface body · Bricolage display + IBM Plex Mono labels.
 
 import { m } from 'framer-motion';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { memo, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -96,7 +97,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
     setCurrentDate(new Date(year, month + 1, 1));
   };
 
-  // Intensity colors — accent/surface gradient
+  // Intensity colors — graduated brand mint accent (lime --fs-signal is reserved for PRs only).
   const getIntensityStyle = (count: number): React.CSSProperties => {
     if (count === 0) {
       return { backgroundColor: 'var(--fs-surface-2)' };
@@ -105,7 +106,10 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
     const intensity = Math.min(count / maxWorkouts, 1);
 
     return {
-      backgroundColor: intensity >= 0.5 ? 'var(--fs-accent)' : 'var(--fs-signal)',
+      backgroundColor:
+        intensity >= 0.75
+          ? 'var(--fs-accent)'
+          : 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))',
     };
   };
 
@@ -167,43 +171,33 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
           <button
             type="button"
             onClick={goToPrevMonth}
+            className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-95 transition-colors transition-transform"
             style={{
-              width: 36,
-              height: 36,
+              width: 44,
+              height: 44,
+              borderRadius: 'var(--radius-full)',
               background: 'transparent',
-              border: '2px solid var(--fs-primary)',
+              border: '1px solid var(--color-border-strong)',
+              color: 'var(--fs-ink)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'background 150ms ease',
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'var(--fs-surface-2)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'transparent';
             }}
             aria-label="חודש קודם"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M6 4L10 8L6 12"
-                stroke="var(--fs-primary)"
-                strokeWidth="2"
-                strokeLinecap="square"
-              />
-            </svg>
+            {/* RTL: previous month points inline-start (right). */}
+            <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
           </button>
 
           <span
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 600,
-              fontSize: 14,
+              fontSize: 15,
               color: 'var(--fs-heading)',
               letterSpacing: '-0.01em',
-              minWidth: 140,
+              minWidth: 132,
               textAlign: 'center',
             }}
           >
@@ -214,32 +208,22 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
             type="button"
             onClick={goToNextMonth}
             aria-label="החודש הבא"
+            className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-95 transition-colors transition-transform"
             style={{
-              width: 36,
-              height: 36,
+              width: 44,
+              height: 44,
+              borderRadius: 'var(--radius-full)',
               background: 'transparent',
-              border: '2px solid var(--fs-primary)',
+              border: '1px solid var(--color-border-strong)',
+              color: 'var(--fs-ink)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'background 150ms ease',
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'var(--fs-surface-2)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'transparent';
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M6 4L10 8L6 12"
-                stroke="var(--fs-primary)"
-                strokeWidth="2"
-                strokeLinecap="square"
-              />
-            </svg>
+            {/* RTL: next month points inline-end (left). */}
+            <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -96,7 +96,7 @@ export default {
         sans: ['Assistant', 'system-ui', '-apple-system', 'sans-serif'],
         display: ['Bricolage Grotesque', 'Assistant', 'Impact', 'sans-serif'],
         condensed: ['Bricolage Grotesque', 'Assistant', 'Impact', 'sans-serif'],
-        mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
+        mono: ['IBM Plex Mono', 'Assistant', 'ui-monospace', 'monospace'],
         hebrew: ['Assistant', 'system-ui', 'sans-serif'],
       },
       fontSize: {

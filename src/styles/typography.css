@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap");
+/* Fonts are loaded asynchronously via preconnect + preload in index.html. */
 
 /* ============================================================================
    SPARKOS FITNESS — Typography System
@@ -158,78 +158,9 @@ h4,
   text-transform: none;
 }
 
-/* ============================================================================
-   FONT WEIGHT UTILITIES
-   ============================================================================ */
-
-.font-normal {
-  font-weight: var(--font-normal);
-}
-.font-medium {
-  font-weight: var(--font-medium);
-}
-.font-semibold {
-  font-weight: var(--font-semibold);
-}
-.font-bold {
-  font-weight: var(--font-bold);
-}
-.font-extrabold {
-  font-weight: var(--font-extrabold);
-}
-.font-black {
-  font-weight: var(--font-black);
-}
-
-/* ============================================================================
-   LINE HEIGHT UTILITIES
-   ============================================================================ */
-
-.leading-none {
-  line-height: 1;
-}
-.leading-tight {
-  line-height: var(--leading-tight);
-}
-.leading-snug {
-  line-height: var(--leading-snug);
-}
-.leading-normal {
-  line-height: var(--leading-normal);
-}
-.leading-relaxed {
-  line-height: var(--leading-relaxed);
-}
-
-/* ============================================================================
-   LETTER SPACING UTILITIES
-   ============================================================================ */
-
-.tracking-tighter {
-  letter-spacing: -0.04em;
-}
-.tracking-tight {
-  letter-spacing: -0.02em;
-}
-.tracking-normal {
-  letter-spacing: 0;
-}
-.tracking-wide {
-  letter-spacing: 0.05em;
-}
-.tracking-wider {
-  letter-spacing: 0.1em;
-}
-.tracking-widest {
-  letter-spacing: 0.15em;
-}
-/* Hebrew UI never uses wide tracking — these utilities are retained only for
-   Latin numeral contexts and are unreferenced in JSX (dead but harmless). */
-.tracking-editorial,
-.tracking-label,
-.tracking-ribbon {
-  letter-spacing: -0.01em;
-}
+/* Font weight, line-height, tracking, font-mono, and tabular-nums utilities
+   are provided by Tailwind's @layer utilities — keeping them unlayered here
+   previously broke responsive/state modifiers like lg:font-bold. */
 
 /* ============================================================================
    TEXT COLOR UTILITIES
@@ -317,15 +248,7 @@ h4,
   color: var(--fs-ink);
 }
 
-/* Monospace */
-.font-mono {
-  font-family: var(--font-mono);
-}
-
-/* Tabular Numbers */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+/* Monospace & tabular-nums utilities come from Tailwind @layer utilities. */
 
 /* ============================================================================
    RTL SUPPORT
@@ -364,24 +287,15 @@ h4,
 .page-dashboard h1,
 .page-dashboard .page-title {
   font-family: var(--font-display);
-  font-size: 48px;
-  font-weight: var(--font-black);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: var(--font-bold);
   letter-spacing: -0.022em;
-}
-
-.page-workout h1,
-.page-workout .page-title {
-  font-family: var(--font-display);
-  font-size: 220px;
-  font-weight: var(--font-black);
-  letter-spacing: -0.04em;
-  line-height: 0.85;
 }
 
 .page-settings h1,
 .page-settings .page-title {
   font-family: var(--font-display);
-  font-size: var(--text-display-lg);
-  font-weight: var(--font-black);
+  font-size: var(--text-display);
+  font-weight: var(--font-bold);
   letter-spacing: -0.022em;
 }

@@ -5,12 +5,6 @@ export { default as ExerciseDisplay } from './ExerciseDisplay';
 export { default as ExerciseNav } from './ExerciseNav';
 export { default as ProgressBar } from './ProgressBar';
 export { default as SetEditBottomSheet } from './SetEditBottomSheet';
-export { default as IntensityMeter, ZONES, getZoneFromIntensity } from './IntensityMeter';
-export {
-  default as PerformanceAnalytics,
-  calculateVolume,
-  formatDuration,
-} from './PerformanceAnalytics';
 
 // Exercise Library components (refactored for cleaner code)
 export { ExerciseFilter } from './ExerciseFilter';
@@ -30,7 +24,6 @@ export { default as InlineRestTimer } from './InlineRestTimer';
 export { SetProgress } from './SetProgress';
 export { StatsGrid } from './StatsGrid';
 export { SummaryExerciseList } from './SummaryExerciseList';
-export { PRHighlights } from './PRHighlights';
 
 // Handlers & hooks
 export { default as WorkoutAriaLive } from './WorkoutAriaLive';

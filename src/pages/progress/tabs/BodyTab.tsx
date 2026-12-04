@@ -33,7 +33,6 @@ import {
   type TimelinePhoto,
   flattenPhotos,
 } from '../../coach/client/PhotoTimeline';
-import { ChapterBreak } from '../components/ChapterBreak';
 import { SectionCard } from '../components/SectionCard';
 import { type SegmentOption, SegmentedControl } from '../components/SegmentedControl';
 import type { BodySubTab } from '../types';
@@ -394,7 +393,6 @@ export const BodyTab = memo(function BodyTab({
   if (hasNoBodyData && sub !== 'photos') {
     return (
       <div className="space-y-4">
-        <ChapterBreak title="גוף" />
         <SegmentedControl
           options={SUB_TABS}
           value={sub}
@@ -424,8 +422,6 @@ export const BodyTab = memo(function BodyTab({
 
   return (
     <div className="space-y-4">
-      <ChapterBreak title="גוף" />
-
       <SegmentedControl
         options={SUB_TABS}
         value={sub}

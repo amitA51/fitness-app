@@ -82,7 +82,7 @@ export default function StravaCallbackPage() {
       >
         {outcome === 'working' ? (
           <p style={{ fontFamily: 'var(--font-hebrew)', fontSize: 17, color: 'var(--fs-ink)' }}>
-            מחברים את Strava...
+            מחברים את Strava…
           </p>
         ) : (
           <>

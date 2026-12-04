@@ -25,6 +25,7 @@ import {
   translateLevel,
   translateMechanic,
 } from '../../constants/exerciseClassification';
+import { Z_INDEX } from '../../constants/zIndex';
 import { getExerciseImages } from '../../data/exerciseImages';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useIsRTL } from '../../hooks/useIsRTL';
@@ -391,7 +392,7 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
         position: 'fixed',
         inset: 0,
         background: 'var(--fs-bg)',
-        zIndex: 11000,
+        zIndex: Z_INDEX.splash,
         display: 'flex',
         flexDirection: 'column',
       }}

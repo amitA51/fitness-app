@@ -6,6 +6,7 @@ import { X as CloseIcon } from 'lucide-react';
 import type React from 'react';
 import { memo, useId, useRef, useState } from 'react';
 import { MUSCLE_FILTER_KEYS, translateMuscle } from '../../constants/muscleNames';
+import { Z_INDEX } from '../../constants/zIndex';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import * as dataService from '../../services/dataService';
 import { type CreatePersonalExerciseInput, type Exercise, createWorkoutSet } from '../../types';
@@ -114,21 +115,17 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
     color: 'var(--fs-ink)',
     outline: 'none',
     direction: 'rtl',
-    textAlign: 'right',
+    textAlign: 'start',
   };
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: modal backdrop dismiss; keyboard users use Close button or Escape
     <div
+      className="fixed inset-0 flex items-end lg:items-center justify-center lg:p-6"
       style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(11,26,43,0.6)',
+        background: 'var(--color-scrim)',
         backdropFilter: 'blur(8px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
+        zIndex: Z_INDEX.splash,
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -139,11 +136,11 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
         role="dialog"
         aria-modal="true"
         aria-label="תרגיל חדש"
+        className="w-full max-w-lg rounded-t-2xl lg:rounded-2xl overflow-hidden"
         style={{
-          width: '100%',
-          maxWidth: 480,
           background: 'var(--fs-surface)',
-          borderTop: '2px solid var(--fs-primary)',
+          border: '1px solid var(--color-border)',
+          boxShadow: 'var(--elevation-3)',
           padding: '20px 20px 0',
         }}
       >

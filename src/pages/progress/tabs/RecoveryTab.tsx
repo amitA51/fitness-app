@@ -7,7 +7,6 @@ import { getLegacyRecoveryScore } from '../../../services/bodyStatsService';
 import type { RecoveryLog } from '../../../services/bodyStatsService';
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
-import { ChapterBreak } from '../components/ChapterBreak';
 import { ReadinessReadingCard } from '../components/ReadinessReadingCard';
 import { RecoveryBar } from '../components/RecoveryBar';
 import { SectionCard } from '../components/SectionCard';
@@ -63,8 +62,6 @@ export const RecoveryTab = memo(function RecoveryTab({
 
   return (
     <div className="space-y-4">
-      <ChapterBreak title="התאוששות" />
-
       {/* Verdict line — recovery readiness leads, score tinted by its zone. */}
       {recoveryScore && (
         <VerdictLine kicker="מצב היום">
