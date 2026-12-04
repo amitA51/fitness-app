@@ -51,7 +51,14 @@ export default function Program() {
   const reduceMotion = useReducedMotion();
   const [progress, setProgress] = useState(() => startProgram());
   const [selectedWeek, setSelectedWeek] = useState<number>(() => progress.currentWeek);
-  const [expanded, setExpanded] = useState<TrainingDay | null>(null);
+  // Auto-expand the current training day on desktop so the right column shows
+  // the day's exercises right away without an extra click.
+  const [expanded, setExpanded] = useState<TrainingDay | null>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches) {
+      return TRAINING_DAYS[progress.currentDayIndex] ?? 'Upper';
+    }
+    return null;
+  });
   const [starting, setStarting] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [swaps, setSwaps] = useState<Record<string, string>>(() => getSwaps());
@@ -287,6 +294,8 @@ export default function Program() {
                           {b.weeks.map((w) => {
                             const active = w === selectedWeek;
                             const isCurrent = w === progress.currentWeek;
+                            const doneInWeek = TRAINING_DAYS.filter((dt) => isDone(w, dt)).length;
+                            const weekCompleted = doneInWeek >= TRAINING_DAYS.length;
                             return (
                               <button
                                 key={w}
@@ -296,23 +305,62 @@ export default function Program() {
                                   setExpanded(null);
                                 }}
                                 style={{
+                                  position: 'relative',
                                   flex: '0 0 auto',
                                   minWidth: 48,
                                   height: 44,
                                   borderRadius: 12,
                                   border: isCurrent
                                     ? '2px solid var(--fs-accent)'
-                                    : '1px solid var(--fs-surface-2)',
-                                  background: active ? 'var(--fs-accent)' : 'transparent',
+                                    : weekCompleted
+                                      ? '1px solid color-mix(in srgb, var(--fs-accent) 50%, var(--color-border))'
+                                      : '1px solid var(--fs-surface-2)',
+                                  background: active
+                                    ? 'var(--fs-accent)'
+                                    : weekCompleted
+                                      ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
+                                      : 'transparent',
                                   color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                                   fontWeight: 700,
                                   fontSize: 14,
                                   cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 2,
                                 }}
                                 aria-pressed={active}
-                                aria-label={`שבוע ${w}${isCurrent ? ' · השבוע הנוכחי' : ''}`}
+                                aria-label={`שבוע ${w}${isCurrent ? ' · השבוע הנוכחי' : ''}${doneInWeek > 0 ? ` · הושלמו ${doneInWeek} מתוך ${TRAINING_DAYS.length}` : ''}`}
                               >
-                                <span dir="ltr">{w}</span>
+                                <span dir="ltr" style={{ lineHeight: 1 }}>
+                                  {w}
+                                </span>
+                                {doneInWeek > 0 && (
+                                  <span
+                                    aria-hidden="true"
+                                    style={{
+                                      width: 20,
+                                      height: 3,
+                                      borderRadius: 99,
+                                      background: active
+                                        ? 'rgba(0,0,0,0.22)'
+                                        : 'var(--fs-surface-2)',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        display: 'block',
+                                        height: '100%',
+                                        width: `${Math.round((doneInWeek / TRAINING_DAYS.length) * 100)}%`,
+                                        background: active
+                                          ? 'var(--color-ink-on-accent)'
+                                          : 'var(--fs-accent)',
+                                      }}
+                                    />
+                                  </span>
+                                )}
                               </button>
                             );
                           })}

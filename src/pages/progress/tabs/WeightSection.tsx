@@ -69,190 +69,205 @@ export const WeightSection = memo(function WeightSection({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Hero stat block */}
-      {latestWeight ? (
-        <SectionCard style={{ padding: 20 }}>
-          {/* BMI needs a real height. When the height is unknown the number AND
+    <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+      <div
+        className={`space-y-4 min-w-0 ${weightEntries.length >= 2 ? 'lg:col-span-5' : 'lg:col-span-12'}`}
+      >
+        {/* Hero stat block */}
+        {latestWeight ? (
+          <SectionCard style={{ padding: 20 }}>
+            {/* BMI needs a real height. When the height is unknown the number AND
               the category are both withheld on purpose — a wrong height flips the
               health CATEGORY LABEL, not merely a digit — so the chip is not
               rendered at all. A bare "BMI —" is a label with nothing to label. */}
-          {bmi !== null && (
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 9,
-                letterSpacing: '-0.01em',
-                // Neutral data label — graded via the zone vocabulary, not lime.
-                // (--fs-signal is reserved for PR celebration.)
-                background: zoneColor('neutral'),
-                color: 'var(--color-ink-on-dark)',
-                padding: '3px 8px',
-              }}
-            >
-              BMI {bmi}
-            </span>
-          )}
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 11,
-              fontWeight: 500,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-muted)',
-              // The chip above owns this gap; with no chip there is nothing to clear.
-              marginTop: bmi !== null ? 12 : 0,
-            }}
-          >
-            משקל נוכחי · CURRENT
-          </div>
-          {/* Hero weight paired with a secondary "change this week" stat so the
-              number reads in context rather than alone. */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              gap: 16,
-              marginTop: 4,
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: 48,
-                  color: 'var(--fs-ink)',
-                  lineHeight: 0.9,
-                  direction: 'ltr',
-                  textAlign: 'start',
-                }}
-              >
-                {latestWeight.weight}
-              </div>
-              <div
+            {bmi !== null && (
+              <span
                 style={{
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  color: 'var(--fs-muted)',
+                  fontSize: 9,
                   letterSpacing: '-0.01em',
+                  // Neutral data label — graded via the zone vocabulary, not lime.
+                  // (--fs-signal is reserved for PR celebration.)
+                  background: zoneColor('neutral'),
+                  color: 'var(--color-ink-on-dark)',
+                  padding: '3px 8px',
                 }}
               >
-                KG
-              </div>
+                BMI {bmi}
+              </span>
+            )}
+            <div
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 11,
+                fontWeight: 500,
+                letterSpacing: '-0.01em',
+                color: 'var(--fs-muted)',
+                // The chip above owns this gap; with no chip there is nothing to clear.
+                marginTop: bmi !== null ? 12 : 0,
+              }}
+            >
+              משקל נוכחי
             </div>
-            {weightTrend && (
-              <div style={{ textAlign: 'end' }}>
+            {/* Hero weight paired with a secondary "change this week" stat so the
+              number reads in context rather than alone. */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                gap: 16,
+                marginTop: 4,
+              }}
+            >
+              <div>
                 <div
-                  className="kinetic-number"
-                  dir="ltr"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 600,
+                    fontSize: 48,
+                    color: 'var(--fs-ink)',
+                    lineHeight: 0.9,
+                    direction: 'ltr',
+                    textAlign: 'start',
+                  }}
+                >
+                  {latestWeight.weight}
+                </div>
+                <div
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    fontWeight: 600,
-                    fontSize: 18,
-                    lineHeight: 1,
-                    // Weight change is directional, not "good/bad" — keep it neutral
-                    // ink (a goal can be either way). Lime stays reserved for PRs.
-                    color: 'var(--fs-ink)',
-                  }}
-                >
-                  {weightTrend.change > 0 ? '+' : ''}
-                  {weightTrend.change}
-                </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 500,
+                    fontSize: 10,
                     color: 'var(--fs-muted)',
                     letterSpacing: '-0.01em',
-                    marginTop: 4,
                   }}
                 >
-                  {`שינוי · ${weightTrend.direction}`}
+                  ק״ג
                 </div>
               </div>
-            )}
-          </div>
-          {bmiCategory && (
-            <div
-              className="mt-3 inline-block"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                letterSpacing: '-0.01em',
-                // Use the category's own semantic color (set in getBMICategory),
-                // not lime — --fs-signal is reserved for PR celebration.
-                background: 'var(--fs-primary)',
-                color: bmiCategory.color,
-                padding: '4px 10px',
-              }}
-            >
-              {bmiCategory.label}
+              {weightTrend && (
+                <div style={{ textAlign: 'end' }}>
+                  <div
+                    className="kinetic-number"
+                    dir="ltr"
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 600,
+                      fontSize: 18,
+                      lineHeight: 1,
+                      // Weight change is directional, not "good/bad" — keep it neutral
+                      // ink (a goal can be either way). Lime stays reserved for PRs.
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {weightTrend.change > 0 ? '+' : ''}
+                    {weightTrend.change}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: 'var(--fs-muted)',
+                      letterSpacing: '-0.01em',
+                      marginTop: 4,
+                    }}
+                  >
+                    {`שינוי · ${weightTrend.direction}`}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </SectionCard>
-      ) : (
-        // Never weighed in: one row and one action — no hero, no empty chart.
-        <SectionCard rail={false} style={{ padding: 16 }}>
-          <div className="flex items-center gap-3">
-            <Scale
-              size={22}
-              style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
-              aria-hidden="true"
-            />
-            <p
-              style={{
-                flex: 1,
-                minWidth: 0,
-                margin: 0,
-                fontFamily: 'var(--font-body)',
-                fontSize: 15,
-                fontWeight: 600,
-                color: 'var(--fs-ink)',
-              }}
-            >
-              עדיין לא תועד משקל
-            </p>
-            <button
-              type="button"
-              onClick={onAdd}
-              className="btn-primary flex items-center gap-1.5"
-              style={{ minHeight: 44, flexShrink: 0 }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              הוסיפו משקל
-            </button>
-          </div>
-        </SectionCard>
-      )}
+            {bmiCategory && (
+              <div
+                className="mt-3 inline-block"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  letterSpacing: '-0.01em',
+                  // Use the category's own semantic color (set in getBMICategory),
+                  // not lime — --fs-signal is reserved for PR celebration.
+                  background: 'var(--fs-primary)',
+                  color: bmiCategory.color,
+                  padding: '4px 10px',
+                }}
+              >
+                {bmiCategory.label}
+              </div>
+            )}
+          </SectionCard>
+        ) : (
+          // Never weighed in: one row and one action — no hero, no empty chart.
+          <SectionCard rail={false} style={{ padding: 16 }}>
+            <div className="flex items-center gap-3">
+              <Scale
+                size={22}
+                style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+                aria-hidden="true"
+              />
+              <p
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  margin: 0,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                עדיין לא תועד משקל
+              </p>
+              <button
+                type="button"
+                onClick={onAdd}
+                className="btn-primary flex items-center gap-1.5"
+                style={{ minHeight: 44, flexShrink: 0 }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                הוסיפו משקל
+              </button>
+            </div>
+          </SectionCard>
+        )}
 
-      {/* Trend data strip — change-this-week lives in the hero, and the trailing
+        {/* Trend data strip — change-this-week lives in the hero, and the trailing
           window is already explicit in the range control + chart kicker below, so
           this strip is now a single complementary stat: the weekly average. */}
-      {weightTrend && (
-        <div className="data-strip" style={{ gridTemplateColumns: '1fr' }}>
-          <div>
-            <div className="val" style={{ direction: 'ltr', textAlign: 'start' }}>
-              {weightTrend.weeklyAvg}
-              <em>KG</em>
-            </div>
-            <div className="lbl flex items-center gap-1.5">
-              {weightTrend.direction === 'עלייה' && <TrendingUp size={11} aria-hidden="true" />}
-              {weightTrend.direction === 'ירידה' && <TrendingDown size={11} aria-hidden="true" />}
-              {weightTrend.direction === 'יציב' && <Minus size={11} aria-hidden="true" />}
-              ממוצע שבועי
+        {weightTrend && (
+          <div className="data-strip" style={{ gridTemplateColumns: '1fr' }}>
+            <div>
+              <div className="val" style={{ direction: 'ltr', textAlign: 'start' }}>
+                {weightTrend.weeklyAvg}
+                <em>ק״ג</em>
+              </div>
+              <div className="lbl flex items-center gap-1.5">
+                {weightTrend.direction === 'עלייה' && <TrendingUp size={11} aria-hidden="true" />}
+                {weightTrend.direction === 'ירידה' && <TrendingDown size={11} aria-hidden="true" />}
+                {weightTrend.direction === 'יציב' && <Minus size={11} aria-hidden="true" />}
+                ממוצע שבועי
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Converged trend chart — range control + summary-first so the trend
-          leads with meaning. The control slices the already-loaded entries by
-          date; the chart needs ≥3 points in the chosen window. */}
+        {/* Add weight action */}
+        {latestWeight && (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="btn-primary w-full flex items-center justify-center gap-2"
+            style={{ minHeight: 44 }}
+          >
+            <Plus size={18} aria-hidden="true" />
+            הוסיפו משקל
+          </button>
+        )}
+      </div>
+
+      {/* Converged trend chart — sits beside KPI column on desktop */}
       {weightEntries.length >= 2 && (
-        <div className="space-y-3">
+        <div className="space-y-3 lg:col-span-7 min-w-0">
           <SegmentedControl
             options={RANGE_OPTIONS}
             value={range}
@@ -295,19 +310,6 @@ export const WeightSection = memo(function WeightSection({
             </SectionCard>
           )}
         </div>
-      )}
-
-      {/* Add weight action */}
-      {latestWeight && (
-        <button
-          type="button"
-          onClick={onAdd}
-          className="btn-primary w-full flex items-center justify-center gap-2"
-          style={{ minHeight: 44 }}
-        >
-          <Plus size={18} aria-hidden="true" />
-          הוסיפו משקל
-        </button>
       )}
     </div>
   );

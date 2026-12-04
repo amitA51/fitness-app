@@ -70,7 +70,7 @@ function ThenAndNow({
 }) {
   return (
     <SectionCard rail={false} style={{ padding: 16, marginTop: 12 }}>
-      <h3 style={{ ...photoKicker, marginBottom: 10 }}>אז והיום · THEN & NOW</h3>
+      <h3 style={{ ...photoKicker, marginBottom: 10 }}>אז והיום</h3>
       <div dir="rtl" className="grid grid-cols-2 gap-3">
         {[first, last].map((p, i) => (
           <figure key={p.key} className="m-0 min-w-0">
@@ -230,7 +230,7 @@ const PhotoSection = memo(function PhotoSection() {
   if (loading) {
     return (
       <SectionCard rail={false} style={{ padding: 16 }}>
-        <h3 style={{ ...photoKicker, marginBottom: 12 }}>תמונות התקדמות · PROGRESS</h3>
+        <h3 style={{ ...photoKicker, marginBottom: 12 }}>תמונות התקדמות</h3>
         <div className="grid grid-cols-3 gap-2" role="status" aria-busy="true" aria-label="טוען">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
@@ -294,7 +294,7 @@ const PhotoSection = memo(function PhotoSection() {
     <div className="space-y-3">
       <SectionCard rail={false} style={{ padding: 16 }}>
         <div className="flex items-baseline justify-between gap-2" style={{ marginBottom: 12 }}>
-          <h3 style={photoKicker}>תמונות התקדמות · PROGRESS</h3>
+          <h3 style={photoKicker}>תמונות התקדמות</h3>
           <span style={{ ...photoKicker, fontSize: 9 }} dir="ltr">
             {photos.length}
           </span>

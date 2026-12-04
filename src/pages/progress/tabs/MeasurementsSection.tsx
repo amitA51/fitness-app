@@ -52,7 +52,7 @@ export const MeasurementsSection = memo(function MeasurementsSection({
         </h2>
 
         {latestMeasurement ? (
-          <div>
+          <div className="divide-y divide-[var(--fs-surface-2)] lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-3">
             {Object.entries(MEASUREMENT_LABELS).map(([key, label]) => {
               const curr = latestMeasurement[key as keyof BodyMeasurement] as number | undefined;
               const prevVal = prev?.[key as keyof BodyMeasurement] as number | undefined;
@@ -60,8 +60,7 @@ export const MeasurementsSection = memo(function MeasurementsSection({
               return (
                 <div
                   key={key}
-                  className="flex items-center justify-between"
-                  style={{ padding: '14px 0', borderBottom: '1px solid var(--fs-surface-2)' }}
+                  className="flex items-center justify-between py-3.5 lg:px-4 lg:py-3.5 lg:rounded-xl lg:bg-[var(--fs-surface-2)]"
                 >
                   <span
                     style={{
@@ -75,19 +74,15 @@ export const MeasurementsSection = memo(function MeasurementsSection({
                   </span>
                   <div className="flex items-center gap-3">
                     {diff !== null && diff !== 0 && (
-                      // A measurement change is directional, not "good/bad" — a
-                      // waist drop is good, a biceps drop is not, so we never
-                      // grade it. Neutral ink on the inset surface (matching
-                      // WeightSection's deliberate neutral change). Lime stays
-                      // reserved for PR celebration.
                       <span
                         style={{
                           fontFamily: 'var(--font-mono)',
                           fontSize: 11,
                           letterSpacing: '-0.01em',
                           color: 'var(--fs-muted)',
-                          background: 'var(--fs-surface-2)',
+                          background: 'var(--fs-surface)',
                           padding: '2px 8px',
+                          borderRadius: 6,
                           direction: 'ltr',
                         }}
                       >
@@ -107,7 +102,7 @@ export const MeasurementsSection = memo(function MeasurementsSection({
                       {curr ? `${curr}` : '—'}
                     </span>
                     <span className="eyebrow" style={{ color: 'var(--fs-muted)' }}>
-                      CM
+                      ס״מ
                     </span>
                   </div>
                 </div>

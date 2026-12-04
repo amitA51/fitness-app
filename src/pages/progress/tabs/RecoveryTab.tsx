@@ -242,18 +242,18 @@ export const RecoveryTab = memo(function RecoveryTab({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Moon size={12} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
-                  <span className="eyebrow">SLEEP</span>
+                  <span className="eyebrow">שינה</span>
                 </div>
                 <div className="val">
                   {weeklyRecovery.avgSleep}
-                  <em>H</em>
+                  <em>שע׳</em>
                 </div>
                 <div className="lbl">שינה ממוצעת</div>
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Battery size={12} style={{ color: zoneColor('neutral') }} aria-hidden="true" />
-                  <span className="eyebrow">ENERGY</span>
+                  <span className="eyebrow">אנרגיה</span>
                 </div>
                 <div className="val">
                   {weeklyRecovery.avgEnergy}
@@ -264,7 +264,7 @@ export const RecoveryTab = memo(function RecoveryTab({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Dumbbell size={12} style={{ color: 'var(--fs-warn)' }} aria-hidden="true" />
-                  <span className="eyebrow">SORENESS</span>
+                  <span className="eyebrow">כאבי שרירים</span>
                 </div>
                 <div className="val">
                   {weeklyRecovery.avgSoreness}
@@ -275,7 +275,7 @@ export const RecoveryTab = memo(function RecoveryTab({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Wind size={12} style={{ color: zoneColor('neutral') }} aria-hidden="true" />
-                  <span className="eyebrow">STRESS</span>
+                  <span className="eyebrow">לחץ</span>
                 </div>
                 <div className="val">
                   {weeklyRecovery.avgStress}

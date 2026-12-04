@@ -1,11 +1,10 @@
 // ============================================================================
 // CardioPage (/cardio) — pick an activity, then start live or log it.
 // ============================================================================
-// One screen, two exits: "התחילו עכשיו" opens the live tracker (timer, and GPS
-// for outdoor activities), "רשמו פעילות שכבר עשיתם" opens the log form. The
-// activity picked last time is preselected, so a regular runner taps once.
+// Desktop uses a balanced 12-col wide split: activity tile grid + CTAs on
+// inline-start; weekly cardio KPIs + Running Coach hub on inline-end.
 
-import { ChevronLeft, Play } from 'lucide-react';
+import { Activity, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
@@ -26,7 +25,6 @@ import { ActivityPicker } from './components/ActivityPicker';
 import { pendingLiveActivity } from './live/useLiveTracker';
 import './cardio.css';
 
-/** Cardio done this week (completed sessions only): distance, time + number of efforts. */
 function useWeekCardio(): { distanceKm: number; minutes: number; count: number } {
   const { sessions } = useData();
   return useMemo(() => {
@@ -58,8 +56,6 @@ export default function CardioPage() {
     else navigate('/');
   }, [navigate]);
 
-  // Time for everything; kilometres only when a distance sport added some
-  // (a week of yoga and padel is not "0 ק״מ").
   const eyebrow =
     week.count > 0 ? (
       <span>
@@ -81,61 +77,146 @@ export default function CardioPage() {
     <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
       <PageHeader title="אירובי וספורט" eyebrow={eyebrow} onBack={goBack} />
 
-      <div className="page-shell page-shell--reading" style={{ paddingTop: 16 }}>
-        <div className="page-stack">
-          {pending && (
-            <button
-              type="button"
-              className="choice-row focus-ring"
-              data-accent="true"
-              onClick={() => navigate(`/cardio/live?activity=${pending}`)}
-            >
-              <span className="choice-row-icon" aria-hidden="true">
-                <ActivityIcon activity={pending} />
-              </span>
-              <span style={{ flex: 1, display: 'grid', gap: 2 }}>
-                <span style={{ fontWeight: 600, fontSize: 17 }}>יש אימון פעיל</span>
-                <span style={{ fontSize: 14, color: 'var(--fs-muted)' }}>
-                  {cardioActivityConfig(pending).label} · לחצו כדי להמשיך או לסיים
+      <div className="page-shell page-shell--wide" style={{ paddingTop: 16 }}>
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* Primary column (7/12): pending live banner, activity picker, and actions */}
+          <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
+            {pending && (
+              <button
+                type="button"
+                className="choice-row focus-ring"
+                data-accent="true"
+                onClick={() => navigate(`/cardio/live?activity=${pending}`)}
+              >
+                <span className="choice-row-icon" aria-hidden="true">
+                  <ActivityIcon activity={pending} />
                 </span>
-              </span>
-              <ChevronLeft size={20} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
-            </button>
-          )}
-          <CoachHubCard />
-          <ActivityPicker
-            value={activity}
-            onChange={choose}
-            top={top}
-            variant="tiles"
-            label="הפעילויות שלכם"
-          />
-        </div>
+                <span style={{ flex: 1, display: 'grid', gap: 2 }}>
+                  <span style={{ fontWeight: 600, fontSize: 17 }}>יש אימון פעיל</span>
+                  <span style={{ fontSize: 14, color: 'var(--fs-muted)' }}>
+                    {cardioActivityConfig(pending).label} · לחצו כדי להמשיך או לסיים
+                  </span>
+                </span>
+                <ChevronLeft size={20} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+              </button>
+            )}
 
-        <div className="cardio-actions" style={{ marginTop: 20 }}>
-          <button
-            type="button"
-            className="start-workout-btn focus-ring"
-            onClick={() => navigate(`/cardio/live?activity=${activity}`)}
-          >
-            <Play size={20} aria-hidden="true" />
-            התחילו עכשיו
-          </button>
-          <button
-            type="button"
-            className="cta-secondary focus-ring"
-            onClick={() => navigate(`/cardio/log?activity=${activity}`)}
-          >
-            רשמו פעילות שכבר עשיתם
-          </button>
-          <button
-            type="button"
-            className="cta-ghost focus-ring"
-            onClick={() => navigate('/progress', { state: { tab: 'workouts', subTab: 'cardio' } })}
-          >
-            גרפים, שיאים ואזורי דופק
-            <ChevronLeft size={14} aria-hidden="true" />
-          </button>
+            <ActivityPicker
+              value={activity}
+              onChange={choose}
+              top={top}
+              variant="tiles"
+              label="הפעילויות שלכם"
+            />
+
+            <div className="cardio-actions">
+              <button
+                type="button"
+                className="start-workout-btn focus-ring"
+                onClick={() => navigate(`/cardio/live?activity=${activity}`)}
+              >
+                <Play size={20} style={{ transform: 'scaleX(-1)' }} aria-hidden="true" />
+                התחילו עכשיו
+              </button>
+              <button
+                type="button"
+                className="cta-secondary focus-ring"
+                onClick={() => navigate(`/cardio/log?activity=${activity}`)}
+              >
+                רשמו פעילות שכבר עשיתם
+              </button>
+            </div>
+          </div>
+
+          {/* Secondary column (5/12): Weekly cardio summary, Running Coach, analytics link */}
+          <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
+            <section
+              aria-label="סיכום אירובי שבועי"
+              className="fs-surface-card p-5 space-y-4"
+              style={{ borderRadius: 'var(--radius-card)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Activity
+                    size={16}
+                    style={{ color: 'var(--fs-accent-text)' }}
+                    aria-hidden="true"
+                  />
+                  <h2
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: 'var(--fs-heading)',
+                      margin: 0,
+                    }}
+                  >
+                    השבוע באירובי
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="cta-ghost focus-ring"
+                  style={{ minHeight: 36, paddingInline: 8, fontSize: 12.5 }}
+                  onClick={() =>
+                    navigate('/progress', { state: { tab: 'workouts', subTab: 'cardio' } })
+                  }
+                >
+                  גרפים ושיאים
+                  <ChevronLeft size={14} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
+                  <div
+                    className="flex items-center gap-1 text-xs"
+                    style={{ color: 'var(--fs-muted)' }}
+                  >
+                    <Flame size={12} aria-hidden="true" />
+                    פעילויות
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="kinetic-number text-2xl font-bold mt-1"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                  >
+                    {week.count}
+                  </div>
+                </div>
+                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
+                  <div
+                    className="flex items-center gap-1 text-xs"
+                    style={{ color: 'var(--fs-muted)' }}
+                  >
+                    <Clock size={12} aria-hidden="true" />
+                    דקות
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="kinetic-number text-2xl font-bold mt-1"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                  >
+                    {week.minutes}
+                  </div>
+                </div>
+                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
+                  <div className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+                    {UNIT_KM}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="kinetic-number text-2xl font-bold mt-1"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-accent-text)' }}
+                  >
+                    {formatKm(week.distanceKm)}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <CoachHubCard />
+          </div>
         </div>
       </div>
     </div>

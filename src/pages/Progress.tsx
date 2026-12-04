@@ -2,7 +2,7 @@ import { AnimatePresence, m } from 'framer-motion';
 import { Activity, CloudOff, Heart, LayoutGrid, User } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { FadeIn } from '../components/motion/FadeIn';
 import { showToast } from '../components/ui/GlobalToast';
 import PageHeader from '../components/ui/PageHeader';
@@ -52,11 +52,29 @@ export default function ProgressPage() {
   // A forward navigation (e.g. finishing a workout) can request a starting tab
   // via location state; fall back to the overview for a normal visit.
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isRTL = useIsRTL();
-  const [activeTab, setActiveTab] = useState<ProgressTab>(() => {
-    const requested = (location.state as { tab?: string } | null)?.tab;
+  const [activeTab, setActiveTabState] = useState<ProgressTab>(() => {
+    const requested =
+      (location.state as { tab?: string } | null)?.tab ?? searchParams.get('tab') ?? undefined;
     return TABS.some((t) => t.key === requested) ? (requested as ProgressTab) : 'overview';
   });
+
+  const setActiveTab = useCallback(
+    (next: ProgressTab) => {
+      setActiveTabState(next);
+      setSearchParams(
+        (prev) => {
+          const updated = new URLSearchParams(prev);
+          if (next === 'overview') updated.delete('tab');
+          else updated.set('tab', next);
+          return updated;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   // Roving-tabindex arrow stepping, delegated to the shared SegmentedControl
   // helper so this tablist moves by VISUAL direction like every other one in the
@@ -72,7 +90,7 @@ export default function ProgressPage() {
       setActiveTab(next.key);
       document.getElementById(`progress-tab-${next.key}`)?.focus();
     },
-    [isRTL]
+    [isRTL, setActiveTab]
   );
   // Same-page deep links (the big-three widget lives ON this page) arrive as a
   // new location.state while already mounted — the useState initializer above
@@ -82,7 +100,7 @@ export default function ProgressPage() {
     if (requested && TABS.some((t) => t.key === requested)) {
       setActiveTab(requested as ProgressTab);
     }
-  }, [location.state]);
+  }, [location.state, setActiveTab]);
   // Dashboard "כל ההיסטוריה" deep link: land on the workouts tab with the
   // history sub-tab preselected (WorkoutsTab owns the history|strength split).
   const locationState = location.state as { subTab?: string } | null;

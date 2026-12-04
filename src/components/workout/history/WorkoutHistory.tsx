@@ -843,6 +843,7 @@ export const WorkoutHistory = memo(function WorkoutHistory({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'strength' | 'cardio'>('all');
 
   const completed = useMemo(() => selectCompleted(sessions), [sessions]);
 
@@ -934,9 +935,12 @@ export const WorkoutHistory = memo(function WorkoutHistory({
   // ── Full mode ─────────────────────────────────────────────────────────────
   const stats = computeStats(completed);
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filtered = normalizedQuery
-    ? completed.filter((s) => matchesQuery(s, normalizedQuery))
-    : completed;
+  const filtered = completed.filter((s) => {
+    if (typeFilter === 'cardio' && !isCardioSession(s)) return false;
+    if (typeFilter === 'strength' && isCardioSession(s)) return false;
+    if (normalizedQuery && !matchesQuery(s, normalizedQuery)) return false;
+    return true;
+  });
   const monthItems = buildMonthItems(filtered);
   const shouldVirtualize = filtered.length >= VIRTUALIZE_THRESHOLD;
 
@@ -953,40 +957,72 @@ export const WorkoutHistory = memo(function WorkoutHistory({
         <StatCard label="החודש" value={stats.workoutsThisMonth} />
       </div>
 
-      {/* Search */}
-      <div style={{ position: 'relative' }}>
-        <Search
-          size={16}
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            insetInlineStart: 14,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: 'var(--fs-muted)',
-            pointerEvents: 'none',
-          }}
-        />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="חיפוש לפי תרגיל או קבוצת שריר..."
-          aria-label="חיפוש אימונים"
-          style={{
-            width: '100%',
-            height: 48,
-            paddingInlineStart: 40,
-            paddingInlineEnd: 16,
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--fs-surface-2)',
-            borderRadius: 'var(--radius-xl, 16px)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 15,
-            color: 'var(--fs-ink)',
-            outline: 'none',
-          }}
-        />
+      {/* Search + quick type filters */}
+      <div className="space-y-2.5">
+        <div style={{ position: 'relative' }}>
+          <Search
+            size={16}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              insetInlineStart: 14,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--fs-muted)',
+              pointerEvents: 'none',
+            }}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="חיפוש לפי תרגיל או קבוצת שריר..."
+            aria-label="חיפוש אימונים"
+            style={{
+              width: '100%',
+              height: 48,
+              paddingInlineStart: 40,
+              paddingInlineEnd: 16,
+              background: 'var(--fs-surface)',
+              border: '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-xl, 16px)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 15,
+              color: 'var(--fs-ink)',
+              outline: 'none',
+            }}
+          />
+        </div>
+        <div className="flex items-center gap-1.5" role="group" aria-label="סינון לפי סוג אימון">
+          {(
+            [
+              { key: 'all', label: 'הכל' },
+              { key: 'strength', label: 'כוח' },
+              { key: 'cardio', label: 'אירובי' },
+            ] as const
+          ).map((chip) => {
+            const active = typeFilter === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTypeFilter(chip.key)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors focus-ring"
+                style={{
+                  minHeight: 36,
+                  background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
+                  color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                  border: active ? '1px solid var(--fs-accent)' : '1px solid var(--color-border)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Results */}
