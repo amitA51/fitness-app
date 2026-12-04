@@ -3,7 +3,7 @@
  */
 
 import { m } from 'framer-motion';
-import { AlertCircle, ArrowLeft, LogIn, Mail } from 'lucide-react';
+import { AlertCircle, ChevronRight, LogIn, Mail } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
@@ -23,6 +23,7 @@ interface SignInStepProps {
   onBack: () => void;
   onForgotPassword: () => void;
   onSuccess: () => void;
+  onSwitchToSignUp?: () => void;
   isSupabaseConfigured: boolean;
 }
 
@@ -30,6 +31,7 @@ export function SignInStep({
   onBack,
   onForgotPassword,
   onSuccess,
+  onSwitchToSignUp,
   isSupabaseConfigured,
 }: SignInStepProps) {
   const [form, setForm] = useState<SignInFormData>({
@@ -118,7 +120,7 @@ export function SignInStep({
       {/* Back button */}
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ArrowLeft size={14} />
+          <ChevronRight size={16} aria-hidden="true" />
           חזרה
         </GhostLink>
       </div>
@@ -324,7 +326,7 @@ export function SignInStep({
         </m.div>
 
         {/* Submit button */}
-        <PrimaryActionRow>
+        <PrimaryActionRow className="flex flex-col gap-3">
           <Button
             variant="editorial"
             type="submit"
@@ -334,6 +336,29 @@ export function SignInStep({
           >
             התחברות
           </Button>
+          {onSwitchToSignUp && (
+            <p
+              className="text-center m-0"
+              style={{ fontFamily: 'var(--font-body)', fontSize: 13.5, color: 'var(--fs-muted)' }}
+            >
+              חדשים כאן?{' '}
+              <button
+                type="button"
+                onClick={onSwitchToSignUp}
+                className="focus-ring font-semibold hover:underline"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '6px 4px',
+                  minHeight: 44,
+                  color: 'var(--fs-accent-text)',
+                  cursor: 'pointer',
+                }}
+              >
+                יצירת חשבון חדש
+              </button>
+            </p>
+          )}
         </PrimaryActionRow>
       </form>
     </m.div>

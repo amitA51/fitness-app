@@ -20,7 +20,7 @@ import { AnimatePresence, MotionConfig, m } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 // RTL direction note: in Hebrew, "forward/next" points LEFT and "back" points
 // RIGHT. Back button uses ChevronRight; the next/finish CTA uses ChevronLeft.
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { postOnboardingDestination, setPostOnboardingPath } from '../appOnboarding';
 import { Button } from '../components/ui/Button';
@@ -29,6 +29,7 @@ import { getBuiltInWorkoutTemplates } from '../data/builtInWorkoutTemplates';
 import { useMotionConfigMode } from '../hooks/useReducedMotion';
 import { pickFirstWorkout } from '../services/trainingProfile';
 import { JoinedCoachLine } from './onboarding/components/JoinedCoachLine';
+import { OnboardingDesktopRail } from './onboarding/components/OnboardingDesktopRail';
 import { ProgressDots } from './onboarding/components/ProgressDots';
 import { answersFrom, routeForPick } from './onboarding/firstWorkout';
 import { EquipmentStep } from './onboarding/steps/EquipmentStep';
@@ -75,10 +76,38 @@ export default function OnboardingFlow({
   // The end screen is not a question: the dots count questions only.
   const questionCount = activeSteps.filter((s) => s.id !== 'first-workout').length;
 
-  const pick = useMemo(
-    () => (isEndScreen ? pickFirstWorkout(answersFrom(data), getBuiltInWorkoutTemplates()) : null),
-    [isEndScreen, data]
+  // Live workout recommendation updates as the user answers so the desktop
+  // side rail can show their tailored first workout taking shape in real time.
+  const previewPick = useMemo(
+    () =>
+      data.persona === 'coach'
+        ? null
+        : pickFirstWorkout(answersFrom(data), getBuiltInWorkoutTemplates()),
+    [data]
   );
+  const pick = isEndScreen ? previewPick : null;
+
+  // Desktop keyboard convenience: pressing Enter inside the wizard advances
+  // when the current step is ready (unless focus is inside a button or textarea).
+  useEffect(() => {
+    if (isEndScreen || showSkipConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'button' || tag === 'textarea' || tag === 'a') return;
+      if (!canProceed()) return;
+      e.preventDefault();
+      if (isLastStep) {
+        setPostOnboardingPath(postOnboardingDestination(data, joinedCoach));
+        goNext();
+      } else {
+        goNext();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isEndScreen, showSkipConfirm, canProceed, isLastStep, data, joinedCoach, goNext]);
 
   // Where a finish lands: /my-coach for a trainee already linked to a coach,
   // /join?code= for an invite code, home otherwise. Pre-seeded BEFORE the
@@ -183,74 +212,92 @@ export default function OnboardingFlow({
           </div>
         )}
 
-        {/* Content — clears the absolute skip row (16px + 44px target). */}
-        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))] w-full max-w-xl mx-auto">
-          <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
-        </div>
-
-        {/* Progress is shown once — the labeled step dots, which carry the
-            role=progressbar a11y and the "step N of M" read. */}
-        {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
-
-        {/* Navigation - thumb zone optimized. The end screen renders its own. */}
-        {!isEndScreen && (
-          <div
-            className="px-4 pb-4 pt-2 w-full max-w-xl mx-auto"
-            style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
-          >
-            {/* Validation hint — explains why "הבא" is disabled. Polite live
-                region so screen readers announce the requirement when it changes. */}
-            <div aria-live="polite" className="min-h-[20px] mb-2 px-1">
-              {hint && (
-                <m.p
-                  id={hintId}
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--fs-muted)',
-                    textAlign: 'center',
-                    margin: 0,
-                  }}
-                >
-                  {hint}
-                </m.p>
-              )}
-            </div>
-            <div className="flex gap-3">
-              {currentStep > 0 && (
-                <Button
-                  variant="secondary"
-                  onClick={goBack}
-                  aria-label="חזרה לשלב הקודם"
-                  className="shrink-0 !px-0"
-                  style={{
-                    width: 64,
-                    height: 64,
-                    minHeight: 64,
-                    borderRadius: 'var(--radius-asymmetric)',
-                  }}
-                >
-                  <ChevronRight size={28} aria-hidden="true" />
-                </Button>
-              )}
-              <Button
-                variant="editorial"
-                onClick={handleNext}
-                disabled={!canProceed()}
-                aria-describedby={hint ? hintId : undefined}
-                fullWidth
-                className="flex-1"
-                style={{ minHeight: '56px' }}
-              >
-                {isLastStep ? 'סיום' : 'הבא'}
-                <ChevronLeft size={24} aria-hidden="true" />
-              </Button>
-            </div>
+        {/* Content + desktop live-preview side rail */}
+        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-20 lg:pb-8 lg:px-8 w-full lg:max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:items-stretch">
+          <div className="hidden lg:flex lg:col-span-4 lg:flex-col">
+            <OnboardingDesktopRail
+              activeSteps={activeSteps}
+              currentStep={currentStep}
+              data={data}
+              previewPick={previewPick}
+            />
           </div>
-        )}
+
+          <div
+            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6"
+            style={{
+              background: 'var(--fs-bg)',
+            }}
+          >
+            <div className="flex-1 overflow-hidden">
+              <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
+            </div>
+
+            {/* Progress is shown once — the labeled step dots, which carry the
+                role=progressbar a11y and the "step N of M" read. */}
+            {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
+
+            {/* Navigation - thumb zone optimized. The end screen renders its own. */}
+            {!isEndScreen && (
+              <div
+                className="px-4 pb-4 pt-2 w-full"
+                style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+              >
+                {/* Validation hint — explains why "הבא" is disabled. Polite live
+                    region so screen readers announce the requirement when it changes. */}
+                <div aria-live="polite" className="min-h-[20px] mb-2 px-1">
+                  {hint && (
+                    <m.p
+                      id={hintId}
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13,
+                        letterSpacing: '-0.01em',
+                        color: 'var(--fs-muted)',
+                        textAlign: 'center',
+                        margin: 0,
+                      }}
+                    >
+                      {hint}
+                    </m.p>
+                  )}
+                </div>
+                <div className="flex gap-3">
+                  {currentStep > 0 && (
+                    <Button
+                      variant="secondary"
+                      onClick={goBack}
+                      aria-label="חזרה לשלב הקודם"
+                      className="shrink-0 !px-0"
+                      style={{
+                        width: 64,
+                        height: 64,
+                        minHeight: 64,
+                        borderRadius: 'var(--radius-asymmetric)',
+                      }}
+                    >
+                      <ChevronRight size={28} aria-hidden="true" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="editorial"
+                    onClick={handleNext}
+                    disabled={!canProceed()}
+                    aria-describedby={hint ? hintId : undefined}
+                    fullWidth
+                    className="flex-1"
+                    style={{ minHeight: '56px' }}
+                  >
+                    {isLastStep ? 'סיום' : 'הבא'}
+                    <ChevronLeft size={24} aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       <ConfirmDialog

@@ -22,17 +22,15 @@ export function ProgressDots({ currentStep, totalSteps }: ProgressDotsProps) {
       aria-label={`שלב ${currentStep + 1} מתוך ${totalSteps}`}
     >
       {Array.from({ length: totalSteps }).map((_, i) => (
-        <m.div
+        <div
           // biome-ignore lint/suspicious/noArrayIndexKey: positional step progress dots derived from a count, never reordered
           key={i}
           aria-hidden="true"
-          layoutId={`progress-dot-${i}`}
-          className="h-2 rounded-full"
+          className="h-2 rounded-full transition-all duration-300"
           style={{
             width: i === currentStep ? '24px' : '10px',
             backgroundColor: i <= currentStep ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
           }}
-          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
         />
       ))}
     </div>

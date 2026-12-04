@@ -1,7 +1,8 @@
 import { m } from 'framer-motion';
 import { ChevronRight, Clock, Dumbbell, ListChecks, Play } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
+import { getBuiltInWorkoutTemplates } from '../../../data/builtInWorkoutTemplates';
 import { isSupabaseConfigured } from '../../../lib/supabase';
 import type { FirstWorkoutPick } from '../../../services/trainingProfile';
 import { cardioActivityConfig } from '../../../utils/cardio';
@@ -47,6 +48,11 @@ export function FirstWorkoutStep({
   // Read once: guest mode cannot change while this screen is up, and the
   // screen renders outside AuthProvider in tests.
   const [offerAccount] = useState(() => isGuestDevice() && isSupabaseConfigured());
+  const previewExercises = useMemo(() => {
+    if (!pick || pick.kind !== 'template') return [];
+    const matched = getBuiltInWorkoutTemplates().find((t) => t.id === pick.builtinId);
+    return (matched?.exercises ?? []).map((ex) => ex.name.split('|')[0]?.trim() || ex.name);
+  }, [pick]);
 
   return (
     <StepFrame direction={direction}>
@@ -107,26 +113,59 @@ export function FirstWorkoutStep({
             </div>
 
             {pick.kind === 'template' ? (
-              <div className="flex items-center gap-4 mt-4" style={meta}>
-                <span className="flex items-center gap-1.5">
-                  <ListChecks size={16} aria-hidden="true" />
-                  <span className="kinetic-number" dir="ltr">
-                    {pick.exerciseCount}
-                  </span>
-                  תרגילים
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Clock size={16} aria-hidden="true" />
-                  {/* "כ־41 דק׳": a Hebrew approximation prefix, so no Latin
-                      tilde has to survive the bidi algorithm next to a number. */}
-                  <span>
-                    כ־
+              <div className="space-y-3 mt-4">
+                <div className="flex items-center gap-4" style={meta}>
+                  <span className="flex items-center gap-1.5">
+                    <ListChecks size={16} aria-hidden="true" />
                     <span className="kinetic-number" dir="ltr">
-                      {pick.minutes}
-                    </span>{' '}
-                    דק׳
+                      {pick.exerciseCount}
+                    </span>
+                    תרגילים
                   </span>
-                </span>
+                  <span className="flex items-center gap-1.5">
+                    <Clock size={16} aria-hidden="true" />
+                    {/* "כ־41 דק׳": a Hebrew approximation prefix, so no Latin
+                        tilde has to survive the bidi algorithm next to a number. */}
+                    <span>
+                      כ־
+                      <span className="kinetic-number" dir="ltr">
+                        {pick.minutes}
+                      </span>{' '}
+                      דק׳
+                    </span>
+                  </span>
+                </div>
+                {previewExercises.length > 0 && (
+                  <div
+                    className="flex flex-wrap gap-1.5 pt-3"
+                    style={{ borderTop: '1px solid var(--color-separator)' }}
+                    aria-label="תצוגה מקדימה של תרגילים באימון"
+                  >
+                    {previewExercises.slice(0, 4).map((exName) => (
+                      <span
+                        key={exName}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium"
+                        style={{
+                          background: 'var(--fs-surface-2)',
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {exName}
+                      </span>
+                    ))}
+                    {previewExercises.length > 4 && (
+                      <span
+                        className="px-2 py-1 rounded-lg text-xs font-semibold"
+                        style={{
+                          background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                          color: 'var(--fs-accent-text)',
+                        }}
+                      >
+                        +{previewExercises.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <p className="mt-4" style={{ ...meta, margin: 0, marginTop: 16 }}>
@@ -194,7 +233,7 @@ export function FirstWorkoutStep({
               className="start-workout-btn focus-ring flex-1"
               style={{ minHeight: 56 }}
             >
-              <Play size={20} aria-hidden="true" />
+              <Play size={20} style={{ transform: 'scaleX(-1)' }} aria-hidden="true" />
               התחילו עכשיו
             </button>
           </div>

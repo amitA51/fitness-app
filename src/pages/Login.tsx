@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useBackHandler } from '../platform/useDismissible';
 import { initSupabaseAuth } from '../services/supabaseAuth';
+import { DesktopShowcase } from './login/components/DesktopShowcase';
 import { Masthead } from './login/components/Masthead';
 import {
   consumeSignUpIntent,
@@ -44,13 +45,21 @@ export default function LoginPage() {
   const [isSupabaseConfigured, setIsSupabaseConfigured] = useState(false);
 
   useEffect(() => {
+    let active = true;
     initSupabaseAuth();
-    import('../lib/supabase').then(({ isSupabaseConfigured }) => {
-      setIsSupabaseConfigured(isSupabaseConfigured());
-    });
+    import('../lib/supabase')
+      .then(({ isSupabaseConfigured }) => {
+        if (active) setIsSupabaseConfigured(isSupabaseConfigured());
+      })
+      .catch(() => {
+        if (active) setIsSupabaseConfigured(false);
+      });
     // Cleared after the first render (not inside the state initialiser, which
     // StrictMode runs twice), so the form opens once.
     consumeSignUpIntent();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSuccess = useCallback(() => {
@@ -143,50 +152,65 @@ export default function LoginPage() {
         SparkOS
       </div>
 
-      {/* Masthead */}
-      <Masthead />
+      {/* Mobile Masthead — desktop replaces it with the full editorial split showcase */}
+      <div className="lg:hidden">
+        <Masthead />
+      </div>
 
-      {/* Main content */}
+      {/* Main content — split editorial showcase + elevated auth card on desktop */}
       <main
         id="main-content"
-        className="flex-1 flex flex-col w-full lg:max-w-lg lg:mx-auto"
-        style={{ background: 'var(--fs-bg)' }}
+        className="flex-1 flex flex-col w-full lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center lg:max-w-5xl lg:mx-auto lg:px-8 lg:py-10"
       >
-        <AnimatePresence mode="wait">
-          {step === 'welcome' && (
-            <WelcomeStep
-              key="welcome"
-              onStart={handleWelcomeStart}
-              onHaveAccount={handleHaveAccount}
-            />
-          )}
-          {step === 'choice' && (
-            <ChoiceStep
-              key="choice"
-              onSignIn={handleSignIn}
-              onSignUp={handleSignUp}
-              onGuest={handleGuest}
-            />
-          )}
-          {step === 'credentials' && (
-            <SignInStep
-              key="signin"
-              onBack={handleBack}
-              onForgotPassword={handleForgotPassword}
-              onSuccess={handleSuccess}
-              isSupabaseConfigured={isSupabaseConfigured}
-            />
-          )}
-          {step === 'new-user-form' && (
-            <SignUpStep
-              key="signup"
-              onBack={handleBack}
-              onSuccess={handleSuccess}
-              isSupabaseConfigured={isSupabaseConfigured}
-            />
-          )}
-          {step === 'forgot-password' && <ForgotPasswordStep key="forgot" onBack={handleBack} />}
-        </AnimatePresence>
+        <div className="hidden lg:block lg:col-span-6">
+          <DesktopShowcase />
+        </div>
+
+        <div
+          className="flex-1 flex flex-col w-full lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:min-h-[540px] lg:shadow-lg"
+          style={{
+            background: 'var(--fs-surface)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
+          <AnimatePresence mode="wait">
+            {step === 'welcome' && (
+              <WelcomeStep
+                key="welcome"
+                onStart={handleWelcomeStart}
+                onHaveAccount={handleHaveAccount}
+              />
+            )}
+            {step === 'choice' && (
+              <ChoiceStep
+                key="choice"
+                onSignIn={handleSignIn}
+                onSignUp={handleSignUp}
+                onGuest={handleGuest}
+              />
+            )}
+            {step === 'credentials' && (
+              <SignInStep
+                key="signin"
+                onBack={handleBack}
+                onForgotPassword={handleForgotPassword}
+                onSuccess={handleSuccess}
+                onSwitchToSignUp={handleSignUp}
+                isSupabaseConfigured={isSupabaseConfigured}
+              />
+            )}
+            {step === 'new-user-form' && (
+              <SignUpStep
+                key="signup"
+                onBack={handleBack}
+                onSuccess={handleSuccess}
+                onSwitchToSignIn={handleSignIn}
+                isSupabaseConfigured={isSupabaseConfigured}
+              />
+            )}
+            {step === 'forgot-password' && <ForgotPasswordStep key="forgot" onBack={handleBack} />}
+          </AnimatePresence>
+        </div>
       </main>
 
       {/* Footer */}

@@ -3,7 +3,7 @@
  */
 
 import { m } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Check, Mail } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Mail } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { Button } from '../../../components/ui/Button';
@@ -140,7 +140,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
     <m.div key="forgot" {...slideFromLeft} className="flex flex-col">
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ArrowLeft size={14} />
+          <ChevronRight size={16} aria-hidden="true" />
           חזרה
         </GhostLink>
       </div>

@@ -3,7 +3,7 @@
  */
 
 import { m } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Mail, MailOpen, User, UserPlus } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Mail, MailOpen, User, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
@@ -24,6 +24,7 @@ interface SignUpStepProps {
   onBack: () => void;
   /** The account is ready and signed in — same exit as a successful sign-in. */
   onSuccess: () => void;
+  onSwitchToSignIn?: () => void;
   isSupabaseConfigured: boolean;
 }
 
@@ -33,7 +34,12 @@ const RESEND_FAILED_TEXT = 'השליחה נכשלה. נסו שוב בעוד רג
 const RESEND_COOLDOWN_SECONDS = 30;
 const RESEND_TICK_MS = 1000;
 
-export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpStepProps) {
+export function SignUpStep({
+  onBack,
+  onSuccess,
+  onSwitchToSignIn,
+  isSupabaseConfigured,
+}: SignUpStepProps) {
   const [form, setForm] = useState<SignUpFormData>({
     fullName: '',
     email: '',
@@ -294,7 +300,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
       {/* Back button */}
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ArrowLeft size={14} />
+          <ChevronRight size={16} aria-hidden="true" />
           חזרה
         </GhostLink>
       </div>
@@ -417,6 +423,36 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
               enterKeyHint="next"
               showStrength
             />
+            {form.password.length > 0 && (
+              <ul
+                aria-label="דרישות סיסמה"
+                className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 px-1 list-none m-0"
+              >
+                {[
+                  { ok: form.password.length >= 8, label: 'לפחות 8 תווים' },
+                  { ok: /[a-zA-Z\u0590-\u05FF]/.test(form.password), label: 'אות אחת' },
+                  { ok: /[0-9]/.test(form.password), label: 'ספרה אחת' },
+                ].map((rule) => (
+                  <li
+                    key={rule.label}
+                    className="inline-flex items-center gap-1.5 text-xs"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontWeight: rule.ok ? 600 : 400,
+                      color: rule.ok ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                    }}
+                  >
+                    <Check
+                      size={12}
+                      strokeWidth={rule.ok ? 3 : 2}
+                      style={{ opacity: rule.ok ? 1 : 0.4 }}
+                      aria-hidden="true"
+                    />
+                    {rule.label}
+                  </li>
+                ))}
+              </ul>
+            )}
           </m.div>
 
           <m.div variants={staggerItem}>
@@ -466,7 +502,7 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
         </m.div>
 
         {/* Submit button */}
-        <PrimaryActionRow>
+        <PrimaryActionRow className="flex flex-col gap-3">
           <Button
             variant="editorial"
             type="submit"
@@ -476,6 +512,29 @@ export function SignUpStep({ onBack, onSuccess, isSupabaseConfigured }: SignUpSt
           >
             יצירת חשבון
           </Button>
+          {onSwitchToSignIn && (
+            <p
+              className="text-center m-0"
+              style={{ fontFamily: 'var(--font-body)', fontSize: 13.5, color: 'var(--fs-muted)' }}
+            >
+              כבר יש לכם חשבון?{' '}
+              <button
+                type="button"
+                onClick={onSwitchToSignIn}
+                className="focus-ring font-semibold hover:underline"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '6px 4px',
+                  minHeight: 44,
+                  color: 'var(--fs-accent-text)',
+                  cursor: 'pointer',
+                }}
+              >
+                התחברות
+              </button>
+            </p>
+          )}
         </PrimaryActionRow>
       </form>
     </m.div>
