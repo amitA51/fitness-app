@@ -119,6 +119,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
                 <button
                   type="button"
+                  aria-label="הפחתת משקל"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -147,7 +148,8 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                   value={tempWeight}
                   onChange={(e) => {
                     e.stopPropagation();
-                    setTempWeight(Number(e.target.value) || 0);
+                    const parsed = Number(e.target.value);
+                    setTempWeight(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
                   }}
                   onClick={(e) => e.stopPropagation()}
                   style={{
@@ -167,6 +169,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                 />
                 <button
                   type="button"
+                  aria-label="הגדלת משקל"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -213,6 +216,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
                 <button
                   type="button"
+                  aria-label="הפחתת חזרות"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -241,7 +245,8 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                   value={tempReps}
                   onChange={(e) => {
                     e.stopPropagation();
-                    setTempReps(Number(e.target.value) || 0);
+                    const parsed = Number(e.target.value);
+                    setTempReps(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
                   }}
                   onClick={(e) => e.stopPropagation()}
                   style={{
@@ -261,6 +266,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                 />
                 <button
                   type="button"
+                  aria-label="הגדלת חזרות"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -347,121 +353,135 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '8px 12px',
+          gap: 8,
+          padding: '4px 8px',
           background: isCompleted ? 'var(--color-success-muted)' : 'var(--fs-surface)',
           border: `1px solid ${isCompleted ? 'var(--color-success)' : 'var(--fs-surface-2)'}`,
           borderRadius: 12,
-          cursor: 'pointer',
           direction: 'rtl',
         }}
-        role="button"
-        tabIndex={0}
-        onClick={handleStartEdit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleStartEdit(e as unknown as React.MouseEvent);
-          }
-        }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {isCompleted && (
-            <CheckCheckIcon style={{ width: 16, height: 16, color: 'var(--color-check)' }} />
-          )}
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 13,
-              color: 'var(--fs-heading)',
-            }}
-          >
-            סט {setIndex + 1}
-          </span>
-          {!isCompleted && (
+        <button
+          type="button"
+          onClick={handleStartEdit}
+          aria-label={`עריכת סט ${setIndex + 1}: ${set.weight || 0} ק״ג כפול ${set.reps || 0} חזרות`}
+          style={{
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '4px',
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            textAlign: 'start',
+          }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {isCompleted && (
+              <CheckCheckIcon style={{ width: 16, height: 16, color: 'var(--color-check)' }} />
+            )}
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 9,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 13,
+                color: 'var(--fs-heading)',
               }}
             >
-              (טרם הושלם)
+              סט {setIndex + 1}
             </span>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, direction: 'ltr' }}>
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 15,
-              color: 'var(--fs-heading)',
-            }}
-          >
-            {set.weight || 0}
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                color: 'var(--fs-muted)',
-                marginRight: 2,
-              }}
-            >
-              kg
-            </span>
-          </span>
-          <span style={{ color: 'var(--fs-muted)', fontSize: 12 }}>×</span>
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 15,
-              color: 'var(--fs-heading)',
-            }}
-          >
-            {set.reps || 0}
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                color: 'var(--fs-muted)',
-                marginRight: 2,
-              }}
-            >
-              reps
-            </span>
-          </span>
-          <EditIcon style={{ width: 14, height: 14, color: 'var(--fs-muted)' }} />
-          {canDelete && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              aria-label={deleteConfirm ? 'אישור מחיקת סט' : 'מחיקת סט'}
-              style={{
-                width: 28,
-                height: 28,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: deleteConfirm ? 'rgba(196,43,43,0.12)' : 'transparent',
-                border: 'none',
-                borderRadius: 12,
-                cursor: 'pointer',
-              }}
-            >
-              <TrashIcon
+            {!isCompleted && (
+              <span
                 style={{
-                  width: 14,
-                  height: 14,
-                  color: deleteConfirm ? 'var(--fs-warn)' : 'var(--fs-muted)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 9,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-muted)',
                 }}
-              />
-            </button>
-          )}
-        </div>
+              >
+                (טרם הושלם)
+              </span>
+            )}
+          </span>
+
+          <span style={{ display: 'flex', alignItems: 'center', gap: 12, direction: 'ltr' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 15,
+                color: 'var(--fs-heading)',
+              }}
+            >
+              {set.weight || 0}
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  color: 'var(--fs-muted)',
+                  marginRight: 2,
+                }}
+              >
+                kg
+              </span>
+            </span>
+            <span style={{ color: 'var(--fs-muted)', fontSize: 12 }}>×</span>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 15,
+                color: 'var(--fs-heading)',
+              }}
+            >
+              {set.reps || 0}
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  color: 'var(--fs-muted)',
+                  marginRight: 2,
+                }}
+              >
+                reps
+              </span>
+            </span>
+            <EditIcon
+              aria-hidden="true"
+              style={{ width: 14, height: 14, color: 'var(--fs-muted)' }}
+            />
+          </span>
+        </button>
+
+        {canDelete && (
+          <button
+            type="button"
+            onClick={handleDelete}
+            aria-label={deleteConfirm ? 'אישור מחיקת סט' : 'מחיקת סט'}
+            style={{
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: deleteConfirm ? 'rgba(196,43,43,0.12)' : 'transparent',
+              border: 'none',
+              borderRadius: 12,
+              cursor: 'pointer',
+            }}
+          >
+            <TrashIcon
+              aria-hidden="true"
+              style={{
+                width: 14,
+                height: 14,
+                color: deleteConfirm ? 'var(--fs-warn)' : 'var(--fs-muted)',
+              }}
+            />
+          </button>
+        )}
       </div>
     );
   }

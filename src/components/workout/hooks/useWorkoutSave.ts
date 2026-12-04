@@ -4,7 +4,7 @@
 // + error flags) and exposes the confirm-finish handler. The component wires the
 // returned state/setters into its overlays exactly as before.
 import type React from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { showToast } from '../../../components/ui/GlobalToast';
 import { trackFunnel } from '../../../services/analytics/funnel';
@@ -316,9 +316,10 @@ export function useWorkoutSave({
     templateId,
   ]);
 
-  // Keep the retry ref pointing at the latest handler (render-phase assignment,
-  // same pattern as sessionRef in WorkoutSummary).
-  retryFinishRef.current = handleConfirmFinish;
+  // Keep the retry ref pointing at the latest handler without mutating during render.
+  useLayoutEffect(() => {
+    retryFinishRef.current = handleConfirmFinish;
+  }, [handleConfirmFinish]);
 
   // User answered the short-session ask. "Record" whitelists this session and
   // immediately re-runs the save (one tap total); "discard" behaves exactly

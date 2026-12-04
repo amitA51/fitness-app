@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { Check, ImagePlus, MessageSquare, Play, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { VerdictLine, VerdictNumber } from '../components/insights/VerdictLine';
 import { PushRationaleCard } from '../components/push/PushRationaleCard';
@@ -94,15 +94,13 @@ function useLocalAck(): {
 
   const toggleAck = useCallback(
     (id: string) => {
-      setAcked((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        persist(next);
-        return next;
-      });
+      const next = new Set(acked);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      setAcked(next);
+      persist(next);
     },
-    [persist]
+    [acked, persist]
   );
 
   const isAcked = useCallback((id: string) => acked.has(id), [acked]);
@@ -926,7 +924,9 @@ function CheckInForm({ onSaved }: { onSaved: () => void }) {
   // Mirror the latest staged set so the unmount cleanup revokes the real URLs
   // (a [] effect would otherwise capture the initial empty array and leak them).
   const photosRef = useRef(photos);
-  photosRef.current = photos;
+  useLayoutEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
 
   // Revoke any outstanding object URLs on unmount to avoid leaking them.
   useEffect(() => {
@@ -953,11 +953,9 @@ function CheckInForm({ onSaved }: { onSaved: () => void }) {
   };
 
   const removePhoto = (index: number) => {
-    setPhotos((prev) => {
-      const target = prev[index];
-      if (target) URL.revokeObjectURL(target.url);
-      return prev.filter((_, i) => i !== index);
-    });
+    const target = photos[index];
+    if (target) URL.revokeObjectURL(target.url);
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
     setPhotoError(null);
   };
 

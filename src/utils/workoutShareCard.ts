@@ -26,6 +26,11 @@ export interface WorkoutShareStats {
 const CARD_W = 1080;
 const CARD_H = 1350;
 
+const SHARE_DATE_FORMATTER =
+  typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function'
+    ? new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' })
+    : null;
+
 function readToken(name: string, fallback: string): string {
   try {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -120,7 +125,9 @@ export async function renderWorkoutShareCard(
     const date = opts?.date ?? new Date();
     let dateLine = '';
     try {
-      dateLine = new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' }).format(date);
+      dateLine = SHARE_DATE_FORMATTER
+        ? SHARE_DATE_FORMATTER.format(date)
+        : date.toLocaleDateString();
     } catch {
       dateLine = date.toLocaleDateString();
     }

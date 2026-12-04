@@ -1,5 +1,5 @@
 import { m } from 'framer-motion';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useCountUp } from '../../hooks/useCountUp';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWorkoutStreak } from '../../hooks/useWorkoutStreak';
@@ -32,8 +32,8 @@ export const WorkoutStreak = memo(function WorkoutStreak({ sessions }: WorkoutSt
   const currentRef = useRef<HTMLSpanElement>(null);
   const bestRef = useRef<HTMLSpanElement>(null);
 
-  const lastSeenRef = useRef<number>(readLastSeenStreak());
-  const shouldAnimate = streak.current > lastSeenRef.current;
+  const [lastSeen] = useState<number>(readLastSeenStreak);
+  const shouldAnimate = streak.current > lastSeen;
   const glowEnabled = shouldAnimate && !reduced;
 
   useEffect(() => {

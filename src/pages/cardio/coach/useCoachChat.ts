@@ -2,7 +2,7 @@
 // the chat survives leaving the screen), the question in flight, and a failed
 // question that can be sent again.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { humanizeAIError } from '../../../services/ai/errorMessages';
 import { type CoachTurn, askRunningCoach } from '../../../services/ai/runningCoach';
 import { logger } from '../../../utils/logger';
@@ -56,7 +56,9 @@ export function useCoachChat(getBrief: () => string): CoachChat {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const turnsRef = useRef(turns);
-  turnsRef.current = turns;
+  useLayoutEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
   const askingRef = useRef(false);
   const mounted = useRef(true);
 

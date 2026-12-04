@@ -42,13 +42,11 @@ export const CalorieHero = memo(function CalorieHero({
   // Count FROM the previously displayed value (re-tweens on each meal log). A
   // small scale-pop on settle rewards each new log; useCountUp's pop honors
   // prefers-reduced-motion (snaps to final value, no pop).
-  const prevCaloriesRef = useRef(0);
   useCountUp(numberRef, consumed, {
-    from: prevCaloriesRef.current,
+    fromPrevious: true,
     format: formatThousands,
     pop: true,
   });
-  prevCaloriesRef.current = consumed;
 
   return (
     <div className="block-hero section-spotlight magnetic-card glass-surface scrim-noise fade-rise-in">

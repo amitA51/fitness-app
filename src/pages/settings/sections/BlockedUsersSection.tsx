@@ -69,25 +69,25 @@ export function BlockedUsersSection() {
     load();
   }, [load]);
 
-  const handleUnblock = useCallback(async (userId: string) => {
-    setPendingId(userId);
-    setRowError(null);
-    // Optimistic removal — snapshot first so we can restore on failure.
-    let removed: BlockedUser | undefined;
-    setUsers((prev) => {
-      removed = prev.find((u) => u.userId === userId);
-      return prev.filter((u) => u.userId !== userId);
-    });
+  const handleUnblock = useCallback(
+    async (userId: string) => {
+      setPendingId(userId);
+      setRowError(null);
+      // Optimistic removal — snapshot first so we can restore on failure.
+      const removed = users.find((u) => u.userId === userId);
+      setUsers((prev) => prev.filter((u) => u.userId !== userId));
 
-    const { error } = await unblockUser(userId);
-    setPendingId(null);
-    if (error) {
-      // Restore the row at its original position is overkill; re-appending keeps
-      // it visible so the user can retry. Order is not load-bearing here.
-      setUsers((prev) => (removed ? [...prev, removed] : prev));
-      setRowError('ביטול החסימה נכשל. נסו שוב.');
-    }
-  }, []);
+      const { error } = await unblockUser(userId);
+      setPendingId(null);
+      if (error) {
+        // Restore the row at its original position is overkill; re-appending keeps
+        // it visible so the user can retry. Order is not load-bearing here.
+        setUsers((prev) => (removed ? [...prev, removed] : prev));
+        setRowError('ביטול החסימה נכשל. נסו שוב.');
+      }
+    },
+    [users]
+  );
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (loadState === 'loading') {

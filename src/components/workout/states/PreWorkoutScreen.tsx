@@ -303,7 +303,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                 type="button"
                 onClick={handleCancel}
                 aria-label="סגירה וחזרה למסך הבית"
-                className="focus-ring hover:bg-white/20 active:bg-white/25 active:scale-95 transition-all"
+                className="focus-ring hover:bg-white/20 active:bg-white/25 active:scale-95 transition-[background-color,transform]"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

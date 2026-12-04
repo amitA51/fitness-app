@@ -8,7 +8,7 @@
 // Respects prefers-reduced-motion by snapping to the final value.
 // ============================================================================
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { DUR, EASE, FRAMER_EASE } from '../lib/motionTokens';
 import { formatInt } from '../utils/formatThousands';
@@ -23,6 +23,8 @@ interface CountUpOptions {
   ease?: string;
   /** Value to count FROM. Default 0. Pass the previous value to re-tween. */
   from?: number;
+  /** When true, automatically re-tween from the previous committed value. */
+  fromPrevious?: boolean;
   /** Start delay in seconds. */
   delay?: number;
   /** Set false to skip animating (snaps to final value). Default true. */
@@ -84,14 +86,20 @@ export function useCountUp(
     format = formatInt,
     ease = EASE.out,
     from = 0,
+    fromPrevious = false,
     delay = 0,
     enabled = true,
     pop = false,
   } = options;
 
+  const previousValueRef = useRef(from);
+
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+
+    const startValue = fromPrevious ? previousValueRef.current : from;
+    previousValueRef.current = value;
 
     const finalValue = Math.round(value);
     if (reduced || !enabled || duration <= 0) {
@@ -105,7 +113,7 @@ export function useCountUp(
     let frameId: number | null = null;
     let popAnimation: Animation | null = null;
 
-    element.textContent = format(Math.round(from));
+    element.textContent = format(Math.round(startValue));
 
     const popOnSettle = () => {
       if (!pop || typeof element.animate !== 'function') return;
@@ -134,7 +142,7 @@ export function useCountUp(
       }
 
       const progress = Math.min(1, (now - startAt) / durationMs);
-      const current = from + (value - from) * easing(progress);
+      const current = startValue + (value - startValue) * easing(progress);
       element.textContent = format(Math.round(current));
 
       if (progress < 1) {
@@ -151,5 +159,5 @@ export function useCountUp(
       if (frameId !== null) cancelAnimationFrame(frameId);
       popAnimation?.cancel();
     };
-  }, [delay, duration, ease, enabled, format, from, pop, reduced, ref, value]);
+  }, [delay, duration, ease, enabled, format, from, fromPrevious, pop, reduced, ref, value]);
 }

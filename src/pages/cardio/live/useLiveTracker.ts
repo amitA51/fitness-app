@@ -6,7 +6,7 @@
 // session is written to localStorage as it goes: a reload, a crash or a killed
 // app reopens on the same run instead of losing it.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CardioActivity, CardioSplit } from '../../../types';
 import { cardioActivityConfig } from '../../../utils/cardio';
 import { logger } from '../../../utils/logger';
@@ -140,17 +140,16 @@ export function useLiveTracker(
   requestedActivity: CardioActivity,
   onSplit?: (split: CardioSplit) => void
 ): LiveTracker {
-  const restoredRef = useRef<LiveSnapshot | null>(readSnapshot());
+  const [initialSnapshot] = useState<LiveSnapshot | null>(() => readSnapshot());
   const [snap, setSnap] = useState<LiveSnapshot>(
     () =>
-      restoredRef.current ??
+      initialSnapshot ??
       freshSnapshot(requestedActivity, cardioActivityConfig(requestedActivity).gps)
   );
   const [gps, setGps] = useState<GpsStatus>('off');
   const [now, setNow] = useState(() => Date.now());
 
   const snapRef = useRef(snap);
-  snapRef.current = snap;
   // The track is folded synchronously per fix (two fixes can land before a
   // re-render), so it lives in a ref and is mirrored into the snapshot.
   const trackRef = useRef<TrackState>(snap.track);
@@ -160,20 +159,27 @@ export function useLiveTracker(
   const endedRef = useRef(false);
   const lastPersistRef = useRef(0);
   const onSplitRef = useRef(onSplit);
-  onSplitRef.current = onSplit;
+
+  useLayoutEffect(() => {
+    snapRef.current = snap;
+  }, [snap]);
+
+  useLayoutEffect(() => {
+    onSplitRef.current = onSplit;
+  }, [onSplit]);
 
   /** Apply an update, persisting immediately on phase changes. */
   const update = useCallback((fn: (s: LiveSnapshot) => LiveSnapshot) => {
-    setSnap((prev) => {
-      const next = fn(prev);
-      const t = Date.now();
-      if (endedRef.current) return next;
-      if (next.phase !== prev.phase || t - lastPersistRef.current >= PERSIST_EVERY_MS) {
-        lastPersistRef.current = t;
-        writeSnapshot(next);
-      }
-      return next;
-    });
+    const prev = snapRef.current;
+    const next = fn(prev);
+    snapRef.current = next;
+    setSnap(next);
+    if (endedRef.current) return;
+    const t = Date.now();
+    if (next.phase !== prev.phase || t - lastPersistRef.current >= PERSIST_EVERY_MS) {
+      lastPersistRef.current = t;
+      writeSnapshot(next);
+    }
   }, []);
 
   // Clock: re-render every second while the session is live.
@@ -334,7 +340,9 @@ export function useLiveTracker(
     clearLiveSnapshot();
     samplesRef.current = [];
     trackRef.current = EMPTY_TRACK;
-    setSnap(freshSnapshot(requestedActivity, cardioActivityConfig(requestedActivity).gps));
+    const fresh = freshSnapshot(requestedActivity, cardioActivityConfig(requestedActivity).gps);
+    snapRef.current = fresh;
+    setSnap(fresh);
   }, [requestedActivity]);
 
   /** The session was saved: forget it for good (no flush may bring it back). */
@@ -371,7 +379,7 @@ export function useLiveTracker(
     splits: snap.track.splits,
     startedAt: snap.startedAt,
     finishedAt: snap.finishedAt,
-    restored: restoredRef.current !== null,
+    restored: initialSnapshot !== null,
     start,
     pause,
     resume,

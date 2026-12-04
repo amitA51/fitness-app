@@ -1,7 +1,7 @@
 // useWorkoutTimer - Isolated timer hook that updates locally without parent re-renders
 // This is CRITICAL for fixing the button responsiveness issue
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { webPlatform } from '../../../platform/web';
 import { playDing } from '../../../utils/audio';
 import { HAPTIC_PATTERNS } from '../../../utils/haptics';
@@ -109,7 +109,9 @@ export function useRestTimer(
   // Latest next-set body kept in a ref so the screen-off scheduler reads it
   // without re-subscribing the visibility effect every time the hint changes.
   const nextSetBodyRef = useRef<string | undefined>(nextSetBody);
-  nextSetBodyRef.current = nextSetBody;
+  useLayoutEffect(() => {
+    nextSetBodyRef.current = nextSetBody;
+  }, [nextSetBody]);
 
   // ── SCREEN-OFF REST-END NOTIFICATION ──────────────────────────────────────
   // When rest is running and the document goes hidden (screen off / app

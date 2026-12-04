@@ -18,7 +18,7 @@ import {
   NotebookPen,
   Sparkles,
 } from 'lucide-react';
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { translateEquipment } from '../../constants/equipmentNames';
 import {
   translateForce,
@@ -272,7 +272,9 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
   // re-running on that change would wipe the "נשמר" confirmation the user just
   // earned — and could clobber their in-progress edits.
   const noteRef = useRef(note);
-  noteRef.current = note;
+  useLayoutEffect(() => {
+    noteRef.current = note;
+  }, [note]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `note` is read via ref on purpose (see above)
   useEffect(() => {
     if (!isOpen) return;

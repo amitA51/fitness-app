@@ -195,7 +195,10 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             inputMode="decimal"
                             step="0.25"
                             value={tempWeight}
-                            onChange={(e) => setTempWeight(Number(e.target.value))}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              setTempWeight(Number.isFinite(val) ? Math.max(0, val) : 0);
+                            }}
                             onClick={(e) => e.stopPropagation()}
                             aria-label="משקל בקילוגרמים"
                             style={{
@@ -256,7 +259,10 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             type="number"
                             inputMode="numeric"
                             value={tempReps}
-                            onChange={(e) => setTempReps(Number(e.target.value))}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              setTempReps(Number.isFinite(val) ? Math.max(0, val) : 0);
+                            }}
                             onClick={(e) => e.stopPropagation()}
                             aria-label="מספר חזרות"
                             style={{

@@ -234,6 +234,25 @@ export function endOfDayInTz(date: Date, tz: string): Date {
  * @param opts - Optional `Intl.DateTimeFormat` overrides (incl. `locale`).
  * @returns A localized date string, or `''` if `date` is invalid.
  */
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+const MAX_DTF_CACHE = 64;
+
+function getCachedDateTimeFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  const cached = dtfCache.get(key);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat(locale, options);
+  if (dtfCache.size >= MAX_DTF_CACHE) {
+    const oldest = dtfCache.keys().next().value;
+    if (oldest !== undefined) dtfCache.delete(oldest);
+  }
+  dtfCache.set(key, formatter);
+  return formatter;
+}
+
 export function formatDate(
   date: Date,
   tz: string,
@@ -243,7 +262,7 @@ export function formatDate(
   const zone = resolveTimeZone(tz);
   const { locale, ...rest } = opts ?? {};
   try {
-    return new Intl.DateTimeFormat(locale ?? DEFAULT_LOCALE, {
+    return getCachedDateTimeFormat(locale ?? DEFAULT_LOCALE, {
       timeZone: zone,
       day: 'numeric',
       month: 'short',
@@ -277,7 +296,7 @@ export function formatTime(
   const zone = resolveTimeZone(tz);
   const { locale, ...rest } = opts ?? {};
   try {
-    return new Intl.DateTimeFormat(locale ?? DEFAULT_LOCALE, {
+    return getCachedDateTimeFormat(locale ?? DEFAULT_LOCALE, {
       timeZone: zone,
       hour: '2-digit',
       minute: '2-digit',

@@ -167,9 +167,9 @@ export function EditSessionSheet({
   onSaved,
   initial,
 }: EditSessionSheetProps) {
-  const [title, setTitle] = useState(initial?.notes ?? '');
-  const [date, setDate] = useState(initial?.date ?? todayStr());
-  const [durationMin, setDurationMin] = useState(minutesText(initial?.duration));
+  const [title, setTitle] = useState(() => initial?.notes ?? '');
+  const [date, setDate] = useState(() => initial?.date ?? todayStr());
+  const [durationMin, setDurationMin] = useState(() => minutesText(initial?.duration));
   const [exercises, setExercises] = useState<EditableExercise[]>(() =>
     toEditableExercises(initial)
   );

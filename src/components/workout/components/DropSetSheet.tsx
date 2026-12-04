@@ -201,7 +201,10 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     inputMode="decimal"
                     step="0.5"
                     value={leg.weight || 0}
-                    onChange={(e) => updateLeg(index, 'weight', Number(e.target.value))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      updateLeg(index, 'weight', Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     style={numberInput}
                     aria-label={`משקל מקטע ${index + 1}`}
                   />
@@ -239,7 +242,10 @@ const DropSetSheet = memo<DropSetSheetProps>(
                     type="number"
                     inputMode="numeric"
                     value={leg.reps || 0}
-                    onChange={(e) => updateLeg(index, 'reps', Number(e.target.value))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      updateLeg(index, 'reps', Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     style={numberInput}
                     aria-label={`חזרות מקטע ${index + 1}`}
                   />

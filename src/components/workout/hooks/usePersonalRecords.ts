@@ -1,5 +1,5 @@
 // usePersonalRecords - Hook for PR tracking and celebration
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getAllWorkoutSessions } from '../../../services/dataService';
 import {
   type PersonalRecord,
@@ -68,16 +68,15 @@ export function usePersonalRecords(
   // arrives with already-completed sets — those were celebrated when they
   // happened (and may be stale by hours); re-announcing them on restore is a
   // false positive. Only sets completed AFTER mount can celebrate.
-  const seededRef = useRef(false);
-  if (!seededRef.current) {
-    seededRef.current = true;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally seed once from initial mount exercises
+  useLayoutEffect(() => {
     for (const exercise of exercises) {
       const setKey = lastCompletedSetKey(exercise);
       if (setKey) {
         seenSetKeyByExerciseRef.current.set(resolveExerciseKey(exercise), setKey);
       }
     }
-  }
+  }, []);
 
   // Load PRs from history on mount
   useEffect(() => {

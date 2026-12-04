@@ -11,6 +11,7 @@
 // no-op in dev unless devOptions.enabled, so it never fights Vite's HMR socket.
 
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useEffect, useRef } from 'react';
 import { Z_INDEX } from '../../constants/zIndex';
 
 // Re-check for a new deployment during long-lived sessions so a user who keeps
@@ -18,21 +19,33 @@ import { Z_INDEX } from '../../constants/zIndex';
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
 export function PWAUpdatePrompt() {
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+  }, []);
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      const id = setInterval(() => {
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current);
+      }
+      intervalRef.current = setInterval(() => {
         // Guard: only poll when online and the SW isn't already installing.
         if (registration.installing || !navigator.onLine) return;
         registration.update().catch(() => {
           // Network hiccup — the next interval (or reload) retries.
         });
       }, UPDATE_CHECK_INTERVAL_MS);
-      // Best-effort cleanup if the SW is ever unregistered in this session.
-      return () => clearInterval(id);
     },
   });
 

@@ -51,12 +51,12 @@ export function EditNutritionSheet({
   onSaved,
   initial,
 }: EditNutritionSheetProps) {
-  const [date, setDate] = useState(initial?.date ?? todayStr());
-  const [calories, setCalories] = useState(numStr(initial?.calories));
-  const [protein, setProtein] = useState(numStr(initial?.protein));
-  const [carbs, setCarbs] = useState(numStr(initial?.carbs));
-  const [fat, setFat] = useState(numStr(initial?.fat));
-  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [date, setDate] = useState(() => initial?.date ?? todayStr());
+  const [calories, setCalories] = useState(() => numStr(initial?.calories));
+  const [protein, setProtein] = useState(() => numStr(initial?.protein));
+  const [carbs, setCarbs] = useState(() => numStr(initial?.carbs));
+  const [fat, setFat] = useState(() => numStr(initial?.fat));
+  const [notes, setNotes] = useState(() => initial?.notes ?? '');
   // Per-field errors so each message renders under ITS field — a date error
   // under the calories input points the coach at the wrong control.
   const [dateError, setDateError] = useState<string | null>(null);

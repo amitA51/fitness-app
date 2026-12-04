@@ -1,5 +1,5 @@
 import { Check, NotebookPen } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 
 interface InlineExerciseNoteProps {
   note?: string;
@@ -18,9 +18,10 @@ export const InlineExerciseNote = memo(function InlineExerciseNote({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note);
 
-  useEffect(() => {
+  const openEditor = () => {
     setDraft(note);
-  }, [note]);
+    setEditing(true);
+  };
 
   const commit = () => {
     const trimmed = draft.trim();
@@ -89,7 +90,7 @@ export const InlineExerciseNote = memo(function InlineExerciseNote({
   return (
     <button
       type="button"
-      onClick={() => setEditing(true)}
+      onClick={openEditor}
       className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-start transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
       style={{
         minHeight: 38,

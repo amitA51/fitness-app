@@ -90,9 +90,7 @@ export const AddMealModal = memo(function AddMealModal({
   // Count-up the running calorie total in the save CTA, re-tweening from the
   // previous total each time a food/serving changes. Reduced-motion snaps.
   const totalRef = useRef<HTMLSpanElement>(null);
-  const prevTotalRef = useRef(0);
-  useCountUp(totalRef, totalMacros.calories, { from: prevTotalRef.current, pop: true });
-  prevTotalRef.current = totalMacros.calories;
+  useCountUp(totalRef, totalMacros.calories, { fromPrevious: true, pop: true });
 
   return (
     <>

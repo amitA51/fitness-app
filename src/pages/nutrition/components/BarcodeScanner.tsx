@@ -146,6 +146,7 @@ export const BarcodeScanner = memo(function BarcodeScanner({
       } catch {
         /* play() interrupted by close — cleanup stops the tracks */
       }
+      if (cancelled) return;
       let detecting = false;
       intervalId = window.setInterval(async () => {
         const v = videoRef.current;

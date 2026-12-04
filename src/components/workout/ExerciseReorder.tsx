@@ -64,12 +64,10 @@ const ExerciseReorder: React.FC<ExerciseReorderProps> = ({
   }, [supersetGroups]);
 
   const toggleSupersetMode = useCallback(() => {
-    setSupersetMode((prev) => {
-      const next = !prev;
-      if (!next) setSelectedIds([]);
-      return next;
-    });
-  }, []);
+    const next = !supersetMode;
+    setSupersetMode(next);
+    if (!next) setSelectedIds([]);
+  }, [supersetMode]);
 
   const toggleSelection = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));

@@ -26,7 +26,7 @@ export function ProgressDots({ currentStep, totalSteps }: ProgressDotsProps) {
           // biome-ignore lint/suspicious/noArrayIndexKey: positional step progress dots derived from a count, never reordered
           key={i}
           aria-hidden="true"
-          className="h-2 rounded-full transition-all duration-300"
+          className="h-2 rounded-full transition-[width,background-color] duration-300"
           style={{
             width: i === currentStep ? '24px' : '10px',
             backgroundColor: i <= currentStep ? 'var(--fs-accent)' : 'var(--fs-surface-2)',

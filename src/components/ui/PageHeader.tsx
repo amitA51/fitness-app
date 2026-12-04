@@ -113,7 +113,9 @@ function useEdgeScrolled(sticky: boolean): boolean {
       const next = y > 8;
       setScrolled((prev) => (prev === next ? prev : next));
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+    };
   }, [sticky, scrollY]);
 
   return scrolled;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SAVED_FLASH_MS } from '../types';
 
 /**
@@ -53,7 +53,9 @@ export function useAutosave<T>(
 ): { saveNow: (value: T) => void; saveDebounced: (value: T) => void; saved: boolean } {
   const { saved, flash } = useSavedFlash();
   const persistRef = useRef(persist);
-  persistRef.current = persist;
+  useLayoutEffect(() => {
+    persistRef.current = persist;
+  }, [persist]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const runSave = useCallback(

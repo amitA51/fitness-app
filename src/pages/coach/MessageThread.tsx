@@ -135,20 +135,21 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
   }, []);
 
   // Persist a new custom phrase (de-duped, capped). Best-effort write.
-  const addCustomReply = useCallback((phrase: string) => {
-    const trimmed = phrase.trim();
-    if (!trimmed) return;
-    setCustomReplies((prev) => {
-      if (prev.includes(trimmed) || SEED_QUICK_REPLIES.includes(trimmed)) return prev;
-      const next = [trimmed, ...prev].slice(0, MAX_CUSTOM_REPLIES);
+  const addCustomReply = useCallback(
+    (phrase: string) => {
+      const trimmed = phrase.trim();
+      if (!trimmed) return;
+      if (customReplies.includes(trimmed) || SEED_QUICK_REPLIES.includes(trimmed)) return;
+      const next = [trimmed, ...customReplies].slice(0, MAX_CUSTOM_REPLIES);
+      setCustomReplies(next);
       try {
         localStorage.setItem(QUICK_REPLY_STORAGE_KEY, JSON.stringify(next));
       } catch {
         // Storage unavailable (private mode / quota) — keep the in-session list.
       }
-      return next;
-    });
-  }, []);
+    },
+    [customReplies]
+  );
 
   // Collapse the auto-grown composer back to one row after a successful send.
   useEffect(() => {

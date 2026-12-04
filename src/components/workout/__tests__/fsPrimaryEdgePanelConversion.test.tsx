@@ -169,8 +169,8 @@ describe('SetEditRow edit panel: the eight landed --fs-edge edges', () => {
         onDeleteSet={vi.fn()}
       />
     );
-    // The collapsed row is the edit trigger (role="button", onClick=startEdit).
-    const row = container.querySelector('[role="button"]');
+    // The collapsed row's edit button opens the inline edit panel.
+    const row = container.querySelector('button[aria-label^="עריכת סט"]');
     expect(row).not.toBeNull();
     fireEvent.click(row as HTMLElement);
     return container;

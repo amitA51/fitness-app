@@ -752,12 +752,11 @@ const VirtualizedItems = memo(function VirtualizedItems({
     let childObserver: MutationObserver | undefined;
 
     if (scrollEl && typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(measure);
-      sizeObserver = observer;
+      sizeObserver = new ResizeObserver(measure);
       const observeSiblings = () => {
-        observer.disconnect();
-        observer.observe(scrollEl);
-        for (const child of Array.from(scrollEl.children)) observer.observe(child);
+        sizeObserver?.disconnect();
+        sizeObserver?.observe(scrollEl);
+        for (const child of Array.from(scrollEl.children)) sizeObserver?.observe(child);
       };
       observeSiblings();
 

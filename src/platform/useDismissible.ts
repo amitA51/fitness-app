@@ -2,7 +2,7 @@
 // Hooks that put an open overlay / a screen's back action on the dismiss stack
 // ============================================================================
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { type DismissLayer, registerDismissible } from './dismissStack';
 
 function useRegistration(
@@ -14,7 +14,9 @@ function useRegistration(
   // Latest callback without re-registering: re-registering would move the
   // entry to the top of the stack on every parent render.
   const actionRef = useRef(action);
-  actionRef.current = action;
+  useLayoutEffect(() => {
+    actionRef.current = action;
+  }, [action]);
   const enabled = active && action !== undefined;
 
   useEffect(() => {

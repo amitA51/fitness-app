@@ -1,6 +1,6 @@
 // Workout Provider - Main provider component with all workout logic
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useImmerReducer } from 'use-immer';
 import { useOptionalSettings } from '../../../contexts/SettingsContext';
 import { webPlatform } from '../../../platform/web';
@@ -205,7 +205,9 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
   // provider above it (error-boundary fallbacks, focused unit tests).
   const appSettingsContext = useOptionalSettings();
   const appSettingsContextRef = useRef(appSettingsContext);
-  appSettingsContextRef.current = appSettingsContext;
+  useLayoutEffect(() => {
+    appSettingsContextRef.current = appSettingsContext;
+  }, [appSettingsContext]);
 
   // Load saved state or create new.
   //
@@ -307,7 +309,9 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
 
   // State ref for effects that need current state without re-subscribing
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   // ============================================================
   // PERSISTENCE

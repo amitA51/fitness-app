@@ -124,12 +124,11 @@ const VirtualizedExerciseItems = ({
     let childObserver: MutationObserver | undefined;
 
     if (scrollElement && typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(measure);
-      sizeObserver = observer;
+      sizeObserver = new ResizeObserver(measure);
       const observeSiblings = () => {
-        observer.disconnect();
-        observer.observe(scrollElement);
-        for (const child of Array.from(scrollElement.children)) observer.observe(child);
+        sizeObserver?.disconnect();
+        sizeObserver?.observe(scrollElement);
+        for (const child of Array.from(scrollElement.children)) sizeObserver?.observe(child);
       };
       observeSiblings();
 
