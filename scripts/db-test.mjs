@@ -15,7 +15,8 @@
 // ============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const CONTAINER = 'sparkos-dbtest';
@@ -33,6 +34,7 @@ const SETUP = [
   'supabase/migrations/20260726120000_sync_integrity.sql',
   'supabase/migrations/20260726130000_rate_limit_atomic.sql',
   'supabase/migrations/20260726140000_community_write_rpcs.sql',
+  'supabase/migrations/20261029000400_push_devices.sql',
 ];
 
 /** Each is applied to a fresh transaction and must print "ALL ASSERTIONS PASSED". */
@@ -52,6 +54,152 @@ const SUITES_WITH_FIXTURES = [
     suite: 'supabase/tests/sync_lww_guard_test.sql',
   },
 ];
+
+/**
+ * pgTAP-style suites (plan() ... finish(), written for `supabase test db`). The
+ * plain postgres image has no pgTAP, so PGTAP_SHIM_SQL below defines the subset
+ * these files call, and the output is read as TAP: every planned assertion must
+ * print "ok N" and none "not ok". Other pgTAP files in supabase/tests need
+ * tables this chain does not create (coach_clients, profiles, ...) and are not
+ * listed yet.
+ */
+const PGTAP_SUITES = ['supabase/tests/20261029000400_push_devices_test.sql'];
+
+/**
+ * Applied once before PGTAP_SUITES:
+ *  1. auth.users gets the columns Supabase has and the pgTAP files insert
+ *     (instance_id, aud, role).
+ *  2. auth.uid() reads `request.jwt.claims` ->> 'sub' as Supabase's does, after
+ *     the older `request.jwt.claim.sub` the stub (and the other suites) use.
+ *  3. plan / ok / is / lives_ok / throws_ok / finish: the pgTAP functions the
+ *     suites call, with pgTAP's output ("1..N", "ok N - ...", "not ok N - ...").
+ *     State lives in session settings, so any role (authenticated, anon) can
+ *     run an assertion without a table grant. SECURITY INVOKER (the default):
+ *     the SQL under test runs with the caller's privileges, which is what the
+ *     42501 assertions check.
+ */
+const PGTAP_SHIM_SQL = String.raw`
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS instance_id uuid;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS aud text;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS role text;
+
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(
+    NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid;
+$$;
+
+CREATE OR REPLACE FUNCTION public.plan(p_count integer)
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('tap.planned', p_count::text, false);
+  PERFORM set_config('tap.run', '0', false);
+  PERFORM set_config('tap.failed', '0', false);
+  RETURN '1..' || p_count;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ok(p_pass boolean, p_description text DEFAULT '')
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE
+  v_run integer := COALESCE(NULLIF(current_setting('tap.run', true), ''), '0')::integer + 1;
+BEGIN
+  PERFORM set_config('tap.run', v_run::text, false);
+  IF p_pass IS TRUE THEN
+    RETURN 'ok ' || v_run || ' - ' || COALESCE(p_description, '');
+  END IF;
+  PERFORM set_config(
+    'tap.failed',
+    (COALESCE(NULLIF(current_setting('tap.failed', true), ''), '0')::integer + 1)::text,
+    false
+  );
+  RETURN 'not ok ' || v_run || ' - ' || COALESCE(p_description, '');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is(p_have anyelement, p_want anyelement, p_description text DEFAULT '')
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE
+  v_line text := public.ok(p_have IS NOT DISTINCT FROM p_want, p_description);
+BEGIN
+  IF v_line LIKE 'not ok%' THEN
+    v_line := v_line || E'\n# have: ' || COALESCE(p_have::text, 'NULL')
+      || E'\n# want: ' || COALESCE(p_want::text, 'NULL');
+  END IF;
+  RETURN v_line;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.lives_ok(p_sql text, p_description text DEFAULT '')
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN public.ok(false, p_description) || E'\n# died: ' || SQLSTATE || ' ' || SQLERRM;
+  END;
+  RETURN public.ok(true, p_description);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.throws_ok(
+  p_sql text,
+  p_errcode text,
+  p_errmsg text DEFAULT NULL,
+  p_description text DEFAULT ''
+)
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN OTHERS THEN
+    IF (p_errcode IS NULL OR SQLSTATE = p_errcode) AND (p_errmsg IS NULL OR SQLERRM = p_errmsg) THEN
+      RETURN public.ok(true, p_description);
+    END IF;
+    RETURN public.ok(false, p_description) || E'\n# caught: ' || SQLSTATE || ' ' || SQLERRM
+      || E'\n# wanted: ' || COALESCE(p_errcode, 'any') || ' ' || COALESCE(p_errmsg, '');
+  END;
+  RETURN public.ok(false, p_description) || E'\n# no exception thrown';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.finish()
+RETURNS SETOF text LANGUAGE plpgsql AS $$
+DECLARE
+  v_planned integer := NULLIF(current_setting('tap.planned', true), '')::integer;
+  v_run integer := COALESCE(NULLIF(current_setting('tap.run', true), ''), '0')::integer;
+  v_failed integer := COALESCE(NULLIF(current_setting('tap.failed', true), ''), '0')::integer;
+BEGIN
+  IF v_planned IS DISTINCT FROM v_run THEN
+    RETURN NEXT '# Looks like you planned ' || COALESCE(v_planned::text, 'no') || ' tests but ran ' || v_run;
+  END IF;
+  IF v_failed > 0 THEN
+    RETURN NEXT '# Looks like you failed ' || v_failed || ' test(s) of ' || v_run;
+  END IF;
+END;
+$$;
+`;
+
+/**
+ * Reads psql's output of a pgTAP suite. Passes only when the plan line is
+ * there, exactly that many "ok N" lines were printed, none "not ok", and
+ * finish() reported nothing.
+ */
+function readTap(output) {
+  const plan = /^\s*1\.\.(\d+)\s*$/m.exec(output);
+  const planned = plan ? Number(plan[1]) : null;
+  const passed = (output.match(/^\s*ok \d+/gm) ?? []).length;
+  const failed = (output.match(/^\s*not ok \d+/gm) ?? []).length;
+  const complaints = /^\s*# Looks like you/m.test(output);
+  return {
+    planned,
+    passed,
+    failed,
+    ok: planned !== null && passed === planned && failed === 0 && !complaints,
+  };
+}
 
 function docker(args, { capture = true } = {}) {
   const result = spawnSync('docker', args, {
@@ -84,15 +232,7 @@ function requireDocker() {
 
 function startPostgres() {
   cleanup();
-  const run = docker([
-    'run',
-    '-d',
-    '--name',
-    CONTAINER,
-    '-e',
-    'POSTGRES_PASSWORD=test',
-    IMAGE,
-  ]);
+  const run = docker(['run', '-d', '--name', CONTAINER, '-e', 'POSTGRES_PASSWORD=test', IMAGE]);
   if (run.status !== 0) fail(`could not start ${IMAGE}: ${run.stderr.trim()}`);
 
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -164,6 +304,24 @@ for (const entry of SUITES_WITH_FIXTURES) {
   }
   console.log(`[db:test] PASS ${path.basename(entry.suite)}`);
   passed++;
+}
+
+if (PGTAP_SUITES.length > 0) {
+  const shim = path.join(os.tmpdir(), 'sparkos-dbtest-pgtap-shim.sql');
+  writeFileSync(shim, PGTAP_SHIM_SQL);
+  apply(shim, { label: 'pgTAP shim' });
+  for (const suite of PGTAP_SUITES) {
+    const output = apply(suite, { label: 'suite' });
+    const tap = readTap(output);
+    if (!tap.ok) {
+      console.error(output);
+      fail(
+        `${path.basename(suite)}: ${tap.passed} ok / ${tap.failed} not ok of ${tap.planned ?? 'no'} planned`
+      );
+    }
+    console.log(`[db:test] PASS ${path.basename(suite)} (${tap.passed}/${tap.planned} pgTAP)`);
+    passed++;
+  }
 }
 
 // Idempotency: every migration must survive a second application.

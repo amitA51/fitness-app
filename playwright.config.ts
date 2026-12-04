@@ -44,7 +44,9 @@ export default defineConfig({
 
   /* Global artifacts captured per test. */
   use: {
-    baseURL: 'http://localhost:4173',
+    /* PW_BASE_URL lets an isolated run use its own port, e.g. a worktree's
+       `vite preview --port 3169` with PW_SKIP_WEBSERVER=1. */
+    baseURL: process.env.PW_BASE_URL || 'http://localhost:4173',
 
     /* Per-action cap (click / fill / press / hover). Playwright's default is 0 =
        NO TIMEOUT, so a click on an element that never becomes actionable hangs

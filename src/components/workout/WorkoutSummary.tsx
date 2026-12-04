@@ -33,7 +33,7 @@ import { triggerHapticEffect, vibratePattern } from '../../utils/haptics';
 import { logger } from '../../utils/logger';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import { formatDuration } from '../../utils/workoutFormatters';
-import { computeSessionStats, setVolume } from '../../utils/workoutMath';
+import { computeSessionStats } from '../../utils/workoutMath';
 import { type WorkoutShareStats, shareWorkoutCard } from '../../utils/workoutShareCard';
 import { cardioEffortText } from '../cardio/CardioEffortLine';
 import { MuscleMap } from '../fitness/MuscleMap';
@@ -303,30 +303,23 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         const prevSession = previousSessions[0];
         if (!prevSession) return;
 
-        const prevEx = prevSession.exercises || [];
-        const prevWorkingSets = prevEx.flatMap((ex) => (ex.sets || []).filter((s) => !s.isWarmup));
-        const prevVolume = prevWorkingSets.reduce(
-          (sum, s) => (s.completedAt ? sum + setVolume(s) : sum),
-          0
-        );
+        // Both sides go through the same rule as the header and tiles
+        // (computeSessionStats, warm-ups excluded), so every number on the
+        // summary counts sets and volume the same way.
+        const prevStats = computeSessionStats(prevSession, { excludeWarmup: true });
+        const prevVolume = prevStats.totalVolume;
         // Minutes from the canonical duration (SECONDS), matching computeStats.
         const prevDuration =
           prevSession.duration && prevSession.duration > 0
             ? Math.round(prevSession.duration / 60)
             : 0;
-        const prevSets = prevWorkingSets.filter((s) => s.completedAt).length;
+        const prevSets = prevStats.totalSets;
 
-        const currentEx = session.exercises || [];
-        const currentWorkingSets = currentEx.flatMap((ex) =>
-          (ex.sets || []).filter((s) => !s.isWarmup)
-        );
-        const currentVolume = currentWorkingSets.reduce(
-          (sum, s) => (s.completedAt ? sum + setVolume(s) : sum),
-          0
-        );
+        const currentStats = computeSessionStats(session, { excludeWarmup: true });
+        const currentVolume = currentStats.totalVolume;
         const currentDuration =
           session.duration && session.duration > 0 ? Math.round(session.duration / 60) : 0;
-        const currentSets = currentWorkingSets.filter((s) => s.completedAt).length;
+        const currentSets = currentStats.totalSets;
 
         setComparison({
           prevVolume,

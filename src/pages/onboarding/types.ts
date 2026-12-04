@@ -69,6 +69,21 @@ export interface OnboardingProps {
    * honoring the skip dialog's promise that it can be completed later.
    */
   onSkip: (data: OnboardingData) => void;
+  /**
+   * The coach this account already joined (an invite accepted before
+   * onboarding, or an existing link on this account). Set: the who-are-you
+   * question is answered, the screen says who they are linked to, and the
+   * flow ends on /my-coach. AppRouter decides it before the flow mounts.
+   */
+  joinedCoach?: JoinedCoach | null;
+}
+
+/** What onboarding knows about a coach the account is already linked to. */
+export interface JoinedCoach {
+  /** Public name for "מחוברים ל...", or null when it could not be read. */
+  name: string | null;
+  /** The coach already planned a workout or program for this trainee. */
+  hasPlan: boolean;
 }
 
 export type OnboardingStepId =
@@ -113,7 +128,26 @@ export const COACH_STEPS: OnboardingStep[] = [{ id: 'who' }, { id: 'about' }];
  */
 export const INVITED_STEPS: OnboardingStep[] = STEPS.filter((s) => s.id !== 'first-workout');
 
-export function stepsFor(data: Pick<OnboardingData, 'persona' | 'inviteCode'>): OnboardingStep[] {
+/**
+ * Already linked to a coach, who has planned nothing yet (the usual case right
+ * after an invite is accepted): the invite answered who-are-you, so that
+ * question goes. The rest stays, ending on a first workout, because until the
+ * coach sends a plan the trainee has nothing else to start with.
+ */
+export const JOINED_STEPS: OnboardingStep[] = STEPS.filter((s) => s.id !== 'who');
+
+/**
+ * Already linked, and the coach has planned training: the coach answers what
+ * to train, so only the name (and the optional weight and height the coach
+ * sees) is asked.
+ */
+export const JOINED_PLANNED_STEPS: OnboardingStep[] = [{ id: 'about' }];
+
+export function stepsFor(
+  data: Pick<OnboardingData, 'persona' | 'inviteCode'>,
+  joined?: JoinedCoach | null
+): OnboardingStep[] {
+  if (joined) return joined.hasPlan ? JOINED_PLANNED_STEPS : JOINED_STEPS;
   if (data.persona === 'coach') return COACH_STEPS;
   if (data.persona === 'invited' && data.inviteCode.trim() !== '') return INVITED_STEPS;
   return STEPS;

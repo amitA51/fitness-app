@@ -108,3 +108,58 @@ export const clearInviteContinuation = (): void => {
   }
   notifyContinuationChanged();
 };
+
+// ---- After the invite: "you joined this coach" -----------------------------
+//
+// A brand-new account accepts its invite BEFORE it has done onboarding, and the
+// app shell (with its toast host) unmounts the moment the continuation above is
+// cleared. This marker carries the join across that swap, so onboarding can skip
+// the who-are-you question and say who the trainee is linked to. Onboarding
+// clears it when it finishes. It names its account, and a different account
+// never reads it, so a shared phone cannot show one user's coach to another.
+
+/** localStorage key of the joined-coach marker. */
+export const JOINED_COACH_KEY = 'sparkos_joined_coach_v1';
+
+export interface JoinedCoachMarker {
+  userId: string;
+  coachId: string;
+  /** The coach's public name, or null when it could not be read. */
+  coachName: string | null;
+}
+
+/** Record that `userId` just joined a coach. Best-effort, never throws. */
+export const rememberJoinedCoach = (marker: JoinedCoachMarker): void => {
+  if (typeof window === 'undefined' || !marker.userId) return;
+  try {
+    window.localStorage.setItem(JOINED_COACH_KEY, JSON.stringify(marker));
+  } catch {
+    // Storage full or blocked: onboarding then asks the who question as before.
+  }
+};
+
+/** The marker for `userId`, or null (none, malformed, or another account's). */
+export const getJoinedCoach = (userId: string | null | undefined): JoinedCoachMarker | null => {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(JOINED_COACH_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { userId: owner, coachId, coachName } = parsed as Record<string, unknown>;
+    if (owner !== userId || typeof coachId !== 'string') return null;
+    const name = typeof coachName === 'string' && coachName.trim() ? coachName.trim() : null;
+    return { userId, coachId, coachName: name };
+  } catch {
+    return null;
+  }
+};
+
+export const clearJoinedCoach = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(JOINED_COACH_KEY);
+  } catch {
+    // Best-effort only.
+  }
+};

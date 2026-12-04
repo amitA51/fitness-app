@@ -6,7 +6,7 @@
 // RLS hides other coaches' invite rows, and the function is the trusted place
 // to validate the code, enforce seats, and record consent atomically.
 
-import type { CoachInvite } from '../../types/coach';
+import type { CoachClient, CoachInvite, Profile } from '../../types/coach';
 import { logger } from '../../utils/logger';
 import { isNativePlatform } from '../../utils/platform';
 import { PUBLIC_SITE_ORIGIN } from '../../utils/publicSite';
@@ -47,6 +47,9 @@ export const createInvite = async (email?: string): Promise<CoachInvite> => {
         coach_id: user.id,
         email: email?.trim() || null,
         code,
+        // The column default, sent explicitly: the screen offers share / copy
+        // only on a 'pending' row, so the returned row must carry it.
+        status: 'pending',
         expires_at: expiresAt,
       })
       .select('*')
@@ -174,3 +177,143 @@ export const inviteLink = (code: string): string => {
   const origin = isNativePlatform() ? PUBLIC_SITE_ORIGIN : window.location.origin;
   return `${origin}/join?code=${encodeURIComponent(code)}`;
 };
+
+/**
+ * The message a coach sends a new trainee: the link (opens the join screen
+ * with the code filled in) and the code itself, for someone who installs the
+ * app first and types it there.
+ */
+export const inviteMessage = (code: string): string =>
+  [
+    'הצטרפו אליי ל-SparkOS Fitness, כדי שאוכל ללוות את האימונים שלכם.',
+    `להצטרפות: ${inviteLink(code)}`,
+    `קוד ההזמנה: ${code}`,
+  ].join('\n');
+
+/** WhatsApp's own share link: opens WhatsApp with the invite message ready to send. */
+export const whatsAppInviteUrl = (code: string): string =>
+  `https://wa.me/?text=${encodeURIComponent(inviteMessage(code))}`;
+
+// ---- Names for trainees with no display name -------------------------------
+// A trainee who never set a name showed as "מתאמן" on every row, so five of
+// them could not be told apart. The coach can already read one thing they
+// know each trainee by: the label they typed on the invite the trainee
+// accepted (the edge function stamps client_id on it). The trainee's account
+// email is NOT used: it lives in auth.users, and sharing it was never part of
+// the trainee's consent.
+
+/** The invite columns the fallback reads. */
+export interface InviteLabelRow {
+  client_id: string | null;
+  email: string | null;
+  created_at?: string | null;
+}
+
+/** One coach_clients link, for the order trainees joined in. */
+export interface JoinOrderRow {
+  client_id: string;
+  created_at?: string | null;
+}
+
+/** "dana.cohen@gmail.com" -> "dana.cohen"; anything that is not an email -> null. */
+const emailLocalPart = (value: string): string | null =>
+  /^([^\s@]+)@[^\s@]+\.[^\s@]+$/.exec(value)?.[1] ?? null;
+
+/**
+ * What a coach can recognise a nameless trainee by: the invite's label as the
+ * coach typed it, or the part before the @ when the label is an email, else
+ * "מתאמן <N>" with N = the order the trainee joined in.
+ */
+export function fallbackClientName(
+  inviteLabel: string | null | undefined,
+  joinNumber: number
+): string {
+  const label = inviteLabel?.trim() ?? '';
+  if (label) return emailLocalPart(label) ?? label;
+  return `מתאמן ${joinNumber}`;
+}
+
+const isBlank = (value: string | null | undefined): boolean => !value?.trim();
+
+/**
+ * Give every client whose profile has no display name a fallback one (see
+ * fallbackClientName). N counts ALL of the coach's links, oldest first, so a
+ * trainee keeps the same number on the home screen, the roster and the paused
+ * list. Clients with a name are returned untouched.
+ */
+export function applyFallbackNames(
+  clients: CoachClient[],
+  invites: readonly InviteLabelRow[],
+  links: readonly JoinOrderRow[]
+): CoachClient[] {
+  const labelByClient = new Map<string, string>();
+  const newestFirst = [...invites].sort((a, b) =>
+    String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))
+  );
+  for (const inv of newestFirst) {
+    if (!inv.client_id || isBlank(inv.email) || labelByClient.has(inv.client_id)) continue;
+    labelByClient.set(inv.client_id, inv.email?.trim() ?? '');
+  }
+  const joinNumber = new Map<string, number>();
+  const oldestFirst = [...links].sort((a, b) =>
+    String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''))
+  );
+  for (const link of oldestFirst) {
+    if (!joinNumber.has(link.client_id)) joinNumber.set(link.client_id, joinNumber.size + 1);
+  }
+  // A client missing from `links` (it should not happen) is numbered after them.
+  for (const c of clients) {
+    if (!joinNumber.has(c.clientId)) joinNumber.set(c.clientId, joinNumber.size + 1);
+  }
+  return clients.map((c) => {
+    if (!isBlank(c.clientProfile?.displayName)) return c;
+    const displayName = fallbackClientName(
+      labelByClient.get(c.clientId),
+      joinNumber.get(c.clientId) ?? 1
+    );
+    const profile: Profile = c.clientProfile ?? {
+      id: c.clientId,
+      displayName: null,
+      avatarUrl: null,
+      role: 'trainee',
+    };
+    return { ...c, clientProfile: { ...profile, displayName } };
+  });
+}
+
+/**
+ * applyFallbackNames with the coach's own invites and links read from the
+ * server (RLS: coach_invites_all_own, coach_clients own rows). No read at all
+ * when every client has a name. Best-effort: on a read error the clients are
+ * still numbered, by the order of the list given.
+ */
+export async function withFallbackNames(clients: CoachClient[]): Promise<CoachClient[]> {
+  if (!clients.some((c) => isBlank(c.clientProfile?.displayName))) return clients;
+  const byList: JoinOrderRow[] = clients.map((c) => ({
+    client_id: c.clientId,
+    created_at: c.createdAt ?? null,
+  }));
+  try {
+    const supabase = requireClient();
+    const user = await getCurrentUser();
+    if (!user) return applyFallbackNames(clients, [], byList);
+    const [invites, links] = await Promise.all([
+      supabase
+        .from('coach_invites')
+        .select('client_id, email, created_at')
+        .eq('coach_id', user.id)
+        .not('client_id', 'is', null),
+      supabase.from('coach_clients').select('client_id, created_at').eq('coach_id', user.id),
+    ]);
+    if (invites.error) throw new Error(invites.error.message);
+    if (links.error) throw new Error(links.error.message);
+    return applyFallbackNames(
+      clients,
+      (invites.data ?? []) as InviteLabelRow[],
+      (links.data ?? []) as JoinOrderRow[]
+    );
+  } catch (e) {
+    logger.db.error('withFallbackNames failed', e);
+    return applyFallbackNames(clients, [], byList);
+  }
+}

@@ -58,6 +58,10 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     // (dataService). Both belong to the account, like onboarding_completed.
     'coach_intent',
     'builtin_template_releases_v1',
+    // Invite join (T-163, authContinuation JOINED_COACH_KEY): "this account
+    // joined coach X", read by onboarding. Holds the coach's name, so a
+    // sign-out mid-onboarding must not leave it for the next account.
+    'sparkos_joined_coach_v1',
   ] as const,
   localStorageKeyPrefixes: [
     'ai_tutorial_',

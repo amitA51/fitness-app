@@ -72,6 +72,7 @@ import {
   getMySchedule,
   reconcileScheduleOnSessionSave,
   scheduleProgramWeek,
+  undoScheduleSkip,
 } from '../scheduleService';
 
 function queueResult(data: unknown, error: unknown = null) {
@@ -215,6 +216,36 @@ describe('reconcileScheduleOnSessionSave', () => {
       })
     ).resolves.toBeUndefined();
     expect(mocks.captured.updates).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// undoScheduleSkip
+// ---------------------------------------------------------------------------
+
+describe('undoScheduleSkip', () => {
+  it('puts a skipped row back to planned, scoped to skipped rows of the owner', async () => {
+    queueResult(null, null);
+
+    const result = await undoScheduleSkip('sched-1');
+
+    expect(result.error).toBeNull();
+    expect(mocks.captured.updates).toEqual([
+      { status: 'planned', completed_at: null, session_id: null, updated_by: 'user-self' },
+    ]);
+    const builder = mocks.mockFrom.mock.results[0]?.value as { eq: ReturnType<typeof vi.fn> };
+    expect(builder.eq.mock.calls).toEqual([
+      ['id', 'sched-1'],
+      // Never reopens a workout that is done.
+      ['status', 'skipped'],
+      ['user_id', 'user-self'],
+    ]);
+  });
+
+  it('reports a failed write instead of throwing', async () => {
+    queueResult(null, { message: 'network' });
+
+    await expect(undoScheduleSkip('sched-1')).resolves.toEqual({ error: 'network' });
   });
 });
 

@@ -45,6 +45,9 @@ const LOG = path.join(OUT, 'fake-supabase.log');
 /** Visible copy that means a screen failed: load errors and the error boundaries. */
 const ERROR_COPY = /לא ניתן לטעון|משהו השתבש|אירעה שגיאה|טעינת ההודעות נכשלה|נכשל/;
 
+/** Onboarding's who-are-you question, which an invited trainee must never see. */
+const PERSONA_QUESTION = 'איך תשתמשו באפליקציה?';
+
 const TRAINEE: FakePersona = {
   id: TRAINEE_ID,
   email: TRAINEE_EMAIL,
@@ -462,12 +465,23 @@ test('invite link: a new user signs up and lands linked', async ({ page, pageErr
     signedIn: false,
     onboardingDone: false,
   });
+  // Flags the who-are-you question the moment it is ever in the page: the
+  // invite answered it, so a joined trainee must never be shown it (T-163).
+  await page.addInitScript((question) => {
+    const w = window as unknown as { __sawPersonaQuestion?: boolean };
+    new MutationObserver(() => {
+      if (document.body?.textContent?.includes(question)) w.__sawPersonaQuestion = true;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, PERSONA_QUESTION);
   await page.goto(`/join?code=${INVITE_CODE}`);
   await settle(page);
   await expect(page.locator('h1').first()).toHaveText('הוזמנתם להתחבר למאמן');
   await shoot(page, '16-join-signed-out');
   await page.getByRole('button', { name: 'הרשמה / התחברות' }).click();
   await page.waitForTimeout(800);
+  // The sign-in screen remembers the invite (T-162 finding 9).
+  await expect(page.getByText('קוד ההזמנה מהמאמן מחכה לכם.')).toBeVisible();
+  await expect(page.getByText(INVITE_CODE, { exact: true })).toBeVisible();
   await shoot(page, '17-login');
 
   // Into the sign-up form ("הרשמה / יצירת חשבון חדש" on the choice screen).
@@ -488,7 +502,38 @@ test('invite link: a new user signs up and lands linked', async ({ page, pageErr
     15_000
   );
   expect(fake.tables.coach_invites?.[0]?.status).toBe('accepted');
-  await page.waitForTimeout(1_200);
+
+  // Onboarding opens on the goal, says who they are linked to, and never asks
+  // who-are-you again.
+  const linked = page.getByText(`מחוברים ל${COACH_NAME}`);
+  await expect(linked).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('מה המטרה שלכם?')).toBeVisible();
+  await page.waitForTimeout(400);
   await shoot(page, '19-after-join');
+  // goals, interests, schedule, equipment: skipped with "הבא".
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole('button', { name: /^הבא/ }).click();
+    await page.waitForTimeout(250);
+  }
+  await page.getByLabel('שם', { exact: true }).fill(NEW_TRAINEE_NAME);
+  await expect(linked).toBeVisible();
+  await shoot(page, '20-onboarding-about');
+  await page.getByRole('button', { name: /^הבא/ }).click();
+  await expect(page.getByRole('button', { name: 'אחר כך' })).toBeVisible();
+  await expect(linked).toBeVisible();
+  await page.waitForTimeout(400);
+  await shoot(page, '21-onboarding-first-workout');
+  await page.getByRole('button', { name: 'אחר כך' }).click();
+
+  // It ends on "המאמן שלי", with the coach on it.
+  await expect(page).toHaveURL(/\/my-coach$/, { timeout: 10_000 });
+  await settle(page);
+  await expect(page.locator('h1').first()).toHaveText('המאמן שלי');
+  await expect(page.getByText(COACH_NAME).first()).toBeVisible({ timeout: 10_000 });
+  await shoot(page, '22-my-coach-after-join');
+  const sawPersona = await page.evaluate(
+    () => (window as unknown as { __sawPersonaQuestion?: boolean }).__sawPersonaQuestion === true
+  );
+  expect(sawPersona, 'the who-are-you question was never on screen').toBe(false);
   await expectHealthy(page, pageErrors);
 });

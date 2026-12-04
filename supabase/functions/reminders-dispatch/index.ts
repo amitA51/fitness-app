@@ -18,8 +18,17 @@
 // TZ: schedule.time has no timezone; this app is Israel-only, so "now" is
 // evaluated in Asia/Jerusalem (matches how the client fires in local time).
 //
+// CHANNELS: Web Push to browser subscriptions (push_subscriptions, VAPID; the
+// payload is encrypted end to end, so it carries the reminder title/body) AND,
+// since batch 50, APNs to the trainee's iPhones (push_devices, ./iphone.ts).
+// The iPhone notice is CONTENT-FREE: Apple can read APNs payloads, so it only
+// says "תזכורת מהמאמן" and the app shows the reminder itself. Either channel
+// may be unconfigured; with neither the function fails closed (500).
+//
 // Secrets (set once):
 //   supabase secrets set CRON_SECRET=...  VAPID_PUBLIC_KEY=...  VAPID_PRIVATE_KEY=...  VAPID_SUBJECT=mailto:you@app
+//   supabase secrets set APNS_KEY_P8=... APNS_KEY_ID=... APNS_TEAM_ID=... APNS_ENV=sandbox|production
+//   (the same four APNs secrets coach-push-send reads; any missing -> iPhones skipped)
 // Deploy:
 //   supabase functions deploy reminders-dispatch --no-verify-jwt
 // ============================================================================
@@ -30,6 +39,8 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // @ts-expect-error remote ESM import (Deno)
 import webpush from 'https://esm.sh/web-push@3.6.7';
+import { readApnsConfig } from '../_shared/apns.ts';
+import { sendReminderToIphones } from './iphone.ts';
 
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
@@ -98,7 +109,9 @@ Deno.serve(async (req: Request) => {
   const VAPID_PUBLIC = env('VAPID_PUBLIC_KEY');
   const VAPID_PRIVATE = env('VAPID_PRIVATE_KEY');
   const VAPID_SUBJECT = env('VAPID_SUBJECT') || 'mailto:admin@sparkos.app';
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return json({ ok: false, error: 'no_vapid' }, 500);
+  const hasVapid = Boolean(VAPID_PUBLIC && VAPID_PRIVATE);
+  const apns = readApnsConfig(env);
+  if (!hasVapid && !apns) return json({ ok: false, error: 'no_vapid' }, 500);
 
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
   const t = israelNow(new Date());
@@ -117,9 +130,10 @@ Deno.serve(async (req: Request) => {
     return true;
   });
 
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
+  if (hasVapid) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 
   let sent = 0;
+  let ios = 0;
   let dispatched = 0;
 
   for (const r of due as ReminderRow[]) {
@@ -128,10 +142,13 @@ Deno.serve(async (req: Request) => {
     const deliveryKey = `${r.id}:${t.date}T${t.hhmm}`;
     const { data: claim, error: claimErr } = await admin
       .from('reminder_deliveries')
-      .upsert({ reminder_id: r.id, delivery_key: deliveryKey }, {
-        onConflict: 'delivery_key',
-        ignoreDuplicates: true,
-      })
+      .upsert(
+        { reminder_id: r.id, delivery_key: deliveryKey },
+        {
+          onConflict: 'delivery_key',
+          ignoreDuplicates: true,
+        }
+      )
       .select('id');
     if (claimErr || !claim || claim.length === 0) continue; // already dispatched
     dispatched++;
@@ -149,36 +166,67 @@ Deno.serve(async (req: Request) => {
     }
     if (targets.length === 0) continue;
 
-    const payload = JSON.stringify({
-      title: r.title,
-      body: r.body ?? '',
-      url: '/my-coach',
-      // Stable per-reminder-per-day tag so a client-side local notification for
-      // the same reminder coalesces with this push instead of double-showing.
-      tag: `reminder:${r.id}:${t.date}`,
-    });
+    if (hasVapid) {
+      const payload = JSON.stringify({
+        title: r.title,
+        body: r.body ?? '',
+        url: '/my-coach',
+        // Stable per-reminder-per-day tag so a client-side local notification for
+        // the same reminder coalesces with this push instead of double-showing.
+        tag: `reminder:${r.id}:${t.date}`,
+      });
 
-    const { data: subs } = await admin
-      .from('push_subscriptions')
-      .select('id, endpoint, keys')
-      .in('user_id', targets);
+      const { data: subs } = await admin
+        .from('push_subscriptions')
+        .select('id, endpoint, keys')
+        .in('user_id', targets);
 
-    await Promise.all(
-      (subs ?? []).map(
-        async (sub: { id: string; endpoint: string; keys: Record<string, string> }) => {
-          try {
-            await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
-            sent++;
-          } catch (err) {
-            const status = (err as { statusCode?: number }).statusCode;
-            if (status === 404 || status === 410) {
-              await admin.from('push_subscriptions').delete().eq('id', sub.id);
+      await Promise.all(
+        (subs ?? []).map(
+          async (sub: { id: string; endpoint: string; keys: Record<string, string> }) => {
+            try {
+              await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
+              sent++;
+            } catch (err) {
+              const status = (err as { statusCode?: number }).statusCode;
+              if (status === 404 || status === 410) {
+                await admin.from('push_subscriptions').delete().eq('id', sub.id);
+              }
             }
           }
-        }
-      )
-    );
+        )
+      );
+    }
+
+    // iPhones: APNs directly, the fixed "תזכורת מהמאמן" only (./iphone.ts).
+    // r.title / r.body are deliberately not passed: Apple could read them.
+    if (apns) {
+      const outcome = await sendReminderToIphones(targets, apns, {
+        listDevices: async (userIds) => {
+          const { data, error: readError } = await admin
+            .from('push_devices')
+            .select('id, token')
+            .in('user_id', userIds)
+            .eq('platform', 'ios');
+          return { devices: data ?? [], error: readError ? String(readError.message) : null };
+        },
+        fetch,
+        nowSeconds: () => Math.floor(Date.now() / 1000),
+        removeDevice: async (id) => {
+          await admin.from('push_devices').delete().eq('id', id);
+        },
+      });
+      ios += outcome.sent;
+      if (outcome.readError) {
+        console.error('[reminders-dispatch] push_devices read failed:', outcome.readError);
+      } else if (outcome.failed > 0) {
+        console.error(
+          `[reminders-dispatch] APNs: ${outcome.failed} failed, ${outcome.removedIds.length} removed:`,
+          outcome.reasons.join(', ')
+        );
+      }
+    }
   }
 
-  return json({ ok: true, due: due.length, dispatched, sent }, 200);
+  return json({ ok: true, due: due.length, dispatched, sent: sent + ios, ios }, 200);
 });

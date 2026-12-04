@@ -68,9 +68,9 @@ export const translateForce = (key?: string | null): string =>
 export const LEVEL_KEYS: readonly ExerciseLevel[] = ['beginner', 'intermediate', 'expert'] as const;
 
 const LEVEL_HE: Record<ExerciseLevel, string> = {
-  beginner: 'מתחיל',
+  beginner: 'מתחילים',
   intermediate: 'בינוני',
-  expert: 'מתקדם',
+  expert: 'מתקדמים',
 };
 
 export const translateLevel = (key?: string | null): string =>

@@ -10,6 +10,7 @@ import { EASE_OUT } from '../../components/motion/easings';
 import { Button } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { showToast } from '../../components/ui/GlobalToast';
+import { Z_INDEX } from '../../constants/zIndex';
 import { useAuth } from '../../contexts/AuthContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
@@ -29,6 +30,17 @@ function autoGrow(el: HTMLTextAreaElement): void {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
 }
+
+/**
+ * Sticky shell header for this screen only: the CoachPage <header> whose next
+ * sibling holds the thread. Opaque so bubbles scroll under it, not through it.
+ */
+const THREAD_HEADER_CSS = `header:has(+ div [data-message-thread]) {
+  position: sticky;
+  top: 0;
+  z-index: ${Z_INDEX.sticky};
+  background: var(--fs-bg);
+}`;
 
 // ── Quick-reply chips (coach view) ──────────────────────────────────────────────
 // Seeded Hebrew phrases the coach taps to INSERT into the composer (never auto-
@@ -292,6 +304,13 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
 
   return (
     <CoachPage title={threadTitle}>
+      {/* Keeps the shell header (name + back button) on screen. The window
+          scrolls the thread and the scroll jumps to the newest message, which
+          used to carry the header out of view even with 4 messages (T-162 #3).
+          CoachPage (./_shared) owns the <header>; this rule pins only the one
+          whose page holds a thread. With @capacitor/keyboard resize:'native'
+          the view shrinks above the keyboard and the header stays at its top. */}
+      <style>{THREAD_HEADER_CSS}</style>
       {/* Stable live region — must be outside any container that can unmount.
           Announces incoming messages to screen readers without visual change. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -300,6 +319,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
       {/* Pad the scroll area so the last bubble / empty state clears the fixed
           composer below (its height + iOS home-indicator inset). */}
       <div
+        data-message-thread=""
         className="flex flex-col gap-2"
         style={{ minHeight: '50dvh', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}
       >

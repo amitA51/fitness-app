@@ -20,8 +20,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { type Page, test as base, expect } from '@playwright/test';
-import { CLIENT, GROUP_ID } from './fixtures/coachFixtures';
-import { type FakeSupabase, installFakeCoach } from './fixtures/fakeSupabase';
+import {
+  CLIENT,
+  COACH_EMAIL,
+  COACH_ID,
+  COACH_NAME,
+  GROUP_ID,
+  buildEmptyCoachFixtures,
+} from './fixtures/coachFixtures';
+import { type FakeSupabase, installFakeCoach, installFakeUser } from './fixtures/fakeSupabase';
 
 const BASE_URL = process.env.COACH_WALK_BASE_URL ?? 'http://127.0.0.1:3153';
 // The walk empties this folder of PNGs first, so a later task points it at its
@@ -34,9 +41,24 @@ const LOG = path.join(OUT, 'fake-supabase.log');
 /** Visible copy that means a screen failed: load errors and the error boundaries. */
 const ERROR_COPY = /לא ניתן לטעון|משהו השתבש|אירעה שגיאה|טעינת ההודעות נכשלה/;
 
-const test = base.extend<{ fake: FakeSupabase; pageErrors: string[] }>({
+const test = base.extend<{ fake: FakeSupabase; emptyCoach: FakeSupabase; pageErrors: string[] }>({
   fake: async ({ context }, use, testInfo) => {
     const fake = await installFakeCoach(context, { logFile: LOG, label: testInfo.title });
+    await use(fake);
+    if (fake.unknown.length > 0) {
+      await testInfo.attach('unknown-calls', { body: fake.unknown.join('\n') });
+    }
+  },
+  // The same coach, approved minutes ago: no trainees, programs or invites.
+  emptyCoach: async ({ context }, use, testInfo) => {
+    const now = Date.now();
+    const fake = await installFakeUser(context, {
+      logFile: LOG,
+      label: testInfo.title,
+      now,
+      persona: { id: COACH_ID, email: COACH_EMAIL, name: COACH_NAME, role: 'coach' },
+      tables: buildEmptyCoachFixtures(now),
+    });
     await use(fake);
     if (fake.unknown.length > 0) {
       await testInfo.attach('unknown-calls', { body: fake.unknown.join('\n') });
@@ -184,6 +206,16 @@ const CHECKS: Record<string, (page: Page) => Promise<void>> = {
   groups: async (page) => {
     await expect(page.getByText('Groups', { exact: true })).toHaveCount(0);
   },
+  // T-170: the trainee with no display name is "מתאמן 5" (the fifth link the
+  // coach made), not one of several identical "מתאמן" rows.
+  clients: async (page) => {
+    await expect(page.getByText('מתאמן 5', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('מתאמן', { exact: true })).toHaveCount(0);
+  },
+  // T-170: the newest pending invite says how to send it.
+  invites: async (page) => {
+    await expect(page.getByRole('button', { name: 'שליחה בוואטסאפ' })).toBeVisible();
+  },
 };
 
 for (const [route, name] of SCREENS) {
@@ -222,4 +254,151 @@ test('program builder', async ({ page, fake, pageErrors }) => {
   await page.waitForTimeout(800);
   await shoot(page, 'program-builder');
   await expectHealthy(page, pageErrors);
+});
+
+// ---- A brand-new coach (T-170) ---------------------------------------------
+
+/** What the walk saw leave the app: clipboard writes, share sheets, opened URLs. */
+interface Outbox {
+  copied: string[];
+  shared: Array<{ title?: string; text?: string; url?: string }>;
+  opened: string[];
+}
+
+/** Record clipboard / share / window.open instead of touching the OS. */
+async function captureOutbox(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const box = { copied: [] as string[], shared: [] as unknown[], opened: [] as string[] };
+    (window as unknown as { __outbox: typeof box }).__outbox = box;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          box.copied.push(text);
+        },
+        readText: async () => '',
+      },
+    });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: unknown) => {
+        box.shared.push(data);
+      },
+    });
+    window.open = ((url?: string | URL) => {
+      box.opened.push(String(url ?? ''));
+      return null;
+    }) as typeof window.open;
+  });
+}
+
+const outbox = (page: Page): Promise<Outbox> =>
+  page.evaluate(() => (window as unknown as { __outbox: Outbox }).__outbox);
+
+/** Text of the page's <main> (the screen, without the bottom nav). */
+const screenText = (page: Page): Promise<string> =>
+  page.locator('main').first().innerText({ timeout: 4_000 });
+
+/**
+ * A coach with nobody yet must not be shown a count of nobody: no lone 0, no
+ * "0%", no "0/5". Digits that are part of a bigger number (10, 2026) are fine.
+ */
+function expectNoZeros(text: string, where: string): void {
+  // Soft: one screen failing the bar still lets the walk shoot the rest.
+  expect
+    .soft(text.match(/(?<![\d.,:/])0(?![\d.,:])/)?.[0] ?? null, `no zero on ${where}`)
+    .toBeNull();
+}
+
+/** The bar for an empty screen: exactly one button that does the next step. */
+async function expectOneAction(page: Page, name: string, where: string): Promise<void> {
+  await expect
+    .soft(
+      page.locator('main').getByRole('button', { name, exact: true }),
+      `one "${name}" on ${where}`
+    )
+    .toHaveCount(1);
+}
+
+test('empty coach: first ten minutes', async ({ page, emptyCoach, pageErrors }) => {
+  expect(emptyCoach.host).toContain('supabase');
+  await captureOutbox(page);
+
+  // 1. Coach home, nobody linked yet: one line, one invite button, no
+  //    shortcuts to screens that are empty, no "0/5".
+  await open(page, '/coach');
+  await shoot(page, 'empty-home');
+  await expectHealthy(page, pageErrors);
+  expectNoZeros(await screenText(page), 'coach home');
+  await expectOneAction(page, 'הזמנת מתאמן', 'coach home');
+  await expect.soft(page.getByRole('button', { name: 'קבוצות' })).toHaveCount(0);
+
+  // 2. Invite the first trainee, and send it on WhatsApp.
+  await page.locator('main').getByRole('button', { name: 'הזמנת מתאמן' }).click();
+  await expect(page).toHaveURL(/\/coach\/invites$/);
+  await settle(page);
+  await shoot(page, 'empty-invites');
+  await expectHealthy(page, pageErrors);
+  expectNoZeros(await screenText(page), 'invites');
+  await expectOneAction(page, 'יצירת קוד הזמנה', 'invites');
+
+  await page.getByRole('textbox', { name: 'שם או תזכורת למתאמן' }).fill('דנה מהבוקר');
+  await page.getByRole('button', { name: 'יצירת קוד הזמנה' }).click();
+  await expect.poll(() => emptyCoach.tables.coach_invites?.length ?? 0).toBe(1);
+  const code = String(emptyCoach.tables.coach_invites?.[0]?.code ?? '');
+  expect(code).toMatch(/^[A-Z0-9]{8}$/);
+  const whatsApp = page.getByRole('button', { name: 'שליחה בוואטסאפ' });
+  await expect(whatsApp).toBeVisible();
+  await page.waitForTimeout(400);
+  await shoot(page, 'empty-invite-created');
+  await expectHealthy(page, pageErrors);
+
+  await whatsApp.click();
+  await page
+    .getByRole('button', { name: `העתקת הקוד ${code}` })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'העתקת הקישור' }).first().click();
+  await page.getByRole('button', { name: 'שיתוף ההזמנה' }).first().click();
+  await expect.poll(async () => (await outbox(page)).shared.length).toBe(1);
+  const sent = await outbox(page);
+  const link = `/join?code=${code}`;
+  expect(sent.opened, 'WhatsApp opened once').toHaveLength(1);
+  const waUrl = new URL(sent.opened[0] ?? '');
+  expect(waUrl.origin).toBe('https://wa.me');
+  const waText = waUrl.searchParams.get('text') ?? '';
+  expect(waText, 'the WhatsApp message has the link').toContain(link);
+  expect(waText, 'the WhatsApp message has the code').toContain(`: ${code}`);
+  expect(sent.copied).toEqual([code, expect.stringContaining(link)]);
+  expect(sent.shared[0]?.text ?? '').toContain(link);
+  expect(sent.shared[0]?.text ?? '').toContain(`: ${code}`);
+
+  // 3. The program library, empty, then the first program.
+  await open(page, '/coach/programs');
+  await shoot(page, 'empty-programs');
+  await expectHealthy(page, pageErrors);
+  await expect.soft(page.getByRole('button', { name: 'תוכנית חדשה' })).toHaveCount(0);
+  await expectOneAction(page, 'בניית תוכנית', 'programs');
+  await page.getByRole('button', { name: 'בניית תוכנית' }).click();
+  await page.getByLabel('שם התוכנית').fill('תוכנית ראשונה');
+  await page.getByRole('button', { name: 'הוסיפו תרגיל' }).first().click();
+  await page.getByLabel('שם תרגיל').first().fill('סקוואט');
+  await page.waitForTimeout(300);
+  await shoot(page, 'empty-program-builder');
+  await page.getByRole('button', { name: 'שמרו בספרייה' }).click();
+  await expect.poll(() => emptyCoach.tables.coach_program_templates?.length ?? 0).toBe(1);
+  await page.getByRole('button', { name: 'סגירה', exact: true }).first().click();
+  await expect(page.locator('main').getByText('תוכנית ראשונה').first()).toBeVisible();
+  await settle(page);
+  await shoot(page, 'empty-programs-first');
+  await expectHealthy(page, pageErrors);
+
+  // 4. The roster, still empty (the trainee has not joined): one line, one
+  //    invite button, no search box or sort row over an empty list.
+  await open(page, '/coach/clients');
+  await shoot(page, 'empty-roster');
+  await expectHealthy(page, pageErrors);
+  expectNoZeros(await screenText(page), 'roster');
+  await expectOneAction(page, 'הזמנת מתאמן', 'roster');
+  await expect.soft(page.getByRole('textbox', { name: 'חיפוש מתאמן לפי שם' })).toHaveCount(0);
 });

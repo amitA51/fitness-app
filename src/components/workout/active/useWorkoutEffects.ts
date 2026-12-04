@@ -2,12 +2,46 @@ import { useEffect, useRef } from 'react';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { getPersonalExercises, getWorkoutTemplate } from '../../../services/dataService';
 import { normalizeExerciseName } from '../../../services/prService';
-import type { Exercise, WorkoutSettings } from '../../../types';
+import type { Exercise, WorkoutSettings, WorkoutTemplateExercise } from '../../../types';
 import { createWorkoutSet } from '../../../types';
 import { cardioSnapshot } from '../../../utils/cardio';
 import { triggerHaptic } from '../../../utils/haptics';
 import { type ExerciseModeLike, isTimedHoldExercise } from '../core/exerciseModes';
 import type { WorkoutAction } from '../core/workoutTypes';
+
+/** A usable positive load in kg, else 0. Template JSON may carry null / NaN / negatives. */
+const positiveKg = (value: number | null | undefined): number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+
+/**
+ * The load a template prescribes for working set `index`: that set's own
+ * stored weight when positive, else the exercise-level `targetWeight`, else 0
+ * (the trainee decides). Warm-up sets never take it; they stay at 0.
+ *
+ * Shared by both template-start paths (this runner and the exercise selector's
+ * template tab) so a template opens with the same numbers either way.
+ */
+export function prescribedSetWeight(
+  ex: Pick<WorkoutTemplateExercise, 'targetWeight' | 'sets'>,
+  index: number
+): number {
+  return positiveKg(ex.sets?.[index]?.weight) || positiveKg(ex.targetWeight);
+}
+
+/**
+ * The explicit load set for the whole exercise (`targetWeight > 0`), else
+ * undefined. Only the coach's ProgramBuilder writes a positive `targetWeight`
+ * (the template editor, "save as template", the built-ins and the program
+ * catalogue all write null), so this is what marks a coach's prescription on
+ * the live exercise: the set screen names its source and the app's own
+ * progression chip steps aside for it.
+ */
+export function prescribedTargetWeight(
+  ex: Pick<WorkoutTemplateExercise, 'targetWeight'>
+): number | undefined {
+  const kg = positiveKg(ex.targetWeight);
+  return kg > 0 ? kg : undefined;
+}
 
 /**
  * How each library exercise is performed (hold / bodyweight), keyed by its
@@ -150,11 +184,12 @@ export function useWorkoutEffects({
             // tapped "add set" three times and retyped the reps, per exercise.
             //
             // A pre-created set is a PLAN, never a result: createWorkoutSet
-            // defaults to isCompleted:false / completedAt:null and the weight is
-            // 0, so these sets are invisible to every completed-set count, volume
-            // sum and finish-dialog total (all of which gate on completion), and
-            // `reps` is only the target the set-logging UI pre-fills. It sizes the
-            // progress spine ("הבא · סט 1 מתוך 4") and nothing else.
+            // defaults to isCompleted:false / completedAt:null, so these sets are
+            // invisible to every completed-set count, volume sum, PR check and
+            // finish-dialog total (all of which gate on completion), even when the
+            // template pre-fills a weight. `reps` and `weight` are only the target
+            // the set-logging UI starts from. It sizes the progress spine
+            // ("הבא · סט 1 מתוך 4") and nothing else.
             const setCount = Math.max(1, ex.targetSets ?? ex.sets?.length ?? 1);
             // A cardio exercise is logged as time + distance: no rep target.
             const cardio = cardioSnapshot({ name: ex.name, exerciseName: ex.exerciseName });
@@ -178,8 +213,17 @@ export function useWorkoutEffects({
             // excluded from working-set tallies, PR detection, and volume. Regular
             // templates keep their original single working-set-only behavior.
             const warmupCount = isProgram ? (ex.programExtras?.warmupSets ?? 0) : 0;
-            const workingSets = Array.from({ length: setCount }, () =>
-              createWorkoutSet({ reps, weight: 0, ...(timed ? { duration: holdSec } : {}) })
+            // Prescribed load (coach's ProgramBuilder, or the weights a template
+            // stored per set). Working sets only: warmups are ramp-ups at 0, and
+            // cardio is logged as time + distance, never a load.
+            const isCardio = !!cardio.trackingType;
+            const targetWeight = isCardio ? undefined : prescribedTargetWeight(ex);
+            const workingSets = Array.from({ length: setCount }, (_, i) =>
+              createWorkoutSet({
+                reps,
+                weight: isCardio ? 0 : prescribedSetWeight(ex, i),
+                ...(timed ? { duration: holdSec } : {}),
+              })
             );
             const warmupSets = Array.from({ length: warmupCount }, () =>
               createWorkoutSet({ reps: 0, weight: 0, isWarmup: true })
@@ -202,6 +246,7 @@ export function useWorkoutEffects({
               ...(mode.equipment ? { equipment: mode.equipment } : {}),
               ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
               ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
+              ...(targetWeight ? { targetWeight } : {}),
             };
             loaded.push(exercise);
           }

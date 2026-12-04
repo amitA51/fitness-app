@@ -26,6 +26,7 @@ import {
   getClientsRoster,
   getSeatUsage,
   listClients,
+  withFallbackNames,
 } from '../../services/coach';
 import { triggerHapticIntensity } from '../../utils/haptics';
 import { CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
@@ -49,11 +50,17 @@ export default function CoachHome() {
     error,
     reload,
   } = useAsyncData<RosterEntry[]>(
-    () => listClients('active').then((clients) => getClientsRoster(clients)),
+    () =>
+      listClients('active')
+        .then(withFallbackNames)
+        .then((clients) => getClientsRoster(clients)),
     []
   );
   const { data: seats } = useAsyncData(() => getSeatUsage(), { used: 0, limit: 0, full: false });
   const unread = useUnreadMessages();
+  // A coach with nobody linked yet gets the getting-started card and nothing
+  // else: no quick links to empty screens, no second invite button, no "0/5".
+  const hasClients = rows.length > 0;
 
   // Command-center signals: unread-per-client, recent check-ins, today's plan.
   // ONE batched fetch per source via the shared hook (no N+1); while loading,
@@ -117,9 +124,10 @@ export default function CoachHome() {
   }, [anyAttentionTrained, reducedMotion]);
 
   // Hide the seat subtitle until it is meaningful — avoids a "0/0 מושבים" flash
-  // before getSeatUsage resolves; the digits render LTR inside the RTL header.
+  // before getSeatUsage resolves, and a "0/5" to a coach with nobody yet; the
+  // digits render LTR inside the RTL header.
   const seatSubtitle =
-    seats.limit > 0 ? (
+    seats.limit > 0 && seats.used > 0 ? (
       <>
         <bdi dir="ltr">
           {seats.used}/{seats.limit}
@@ -130,7 +138,7 @@ export default function CoachHome() {
 
   if (coachLoading) {
     return (
-      <CoachPage title="מרכז המאמן" subtitle="Coaching" hideBack>
+      <CoachPage title="מרכז המאמן" hideBack>
         <ListSkeleton rows={4} />
       </CoachPage>
     );
@@ -142,39 +150,43 @@ export default function CoachHome() {
       subtitle={seatSubtitle}
       hideBack
       actions={
-        <Button
-          variant="primary"
-          size="icon"
-          aria-label="הזמנת מתאמן"
-          onClick={() => navigate('/coach/invites')}
-          className="shrink-0"
-          style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
-        >
-          <UserPlus size={18} aria-hidden="true" />
-        </Button>
+        hasClients ? (
+          <Button
+            variant="primary"
+            size="icon"
+            aria-label="הזמנת מתאמן"
+            onClick={() => navigate('/coach/invites')}
+            className="shrink-0"
+            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
+          >
+            <UserPlus size={18} aria-hidden="true" />
+          </Button>
+        ) : undefined
       }
     >
       {/* Quick links */}
-      <Section>
-        <div className="grid grid-cols-3 gap-2 mb-2">
-          <QuickLink
-            icon={<UserPlus size={18} />}
-            label="הזמנות"
-            onClick={() => navigate('/coach/invites')}
-          />
-          <QuickLink
-            icon={<Users size={18} />}
-            label="קבוצות"
-            onClick={() => navigate('/coach/groups')}
-          />
-          <QuickLink
-            icon={<MessageSquare size={18} />}
-            label="הודעות"
-            onClick={() => navigate('/coach/messages')}
-            badge={unread}
-          />
-        </div>
-      </Section>
+      {hasClients && (
+        <Section>
+          <div className="grid grid-cols-3 gap-2 mb-2">
+            <QuickLink
+              icon={<UserPlus size={18} />}
+              label="הזמנות"
+              onClick={() => navigate('/coach/invites')}
+            />
+            <QuickLink
+              icon={<Users size={18} />}
+              label="קבוצות"
+              onClick={() => navigate('/coach/groups')}
+            />
+            <QuickLink
+              icon={<MessageSquare size={18} />}
+              label="הודעות"
+              onClick={() => navigate('/coach/messages')}
+              badge={unread}
+            />
+          </div>
+        </Section>
+      )}
 
       {loading ? (
         <Section title="דורשים טיפול היום">
@@ -185,7 +197,10 @@ export default function CoachHome() {
           <SectionError onRetry={reload} />
         </Section>
       ) : rows.length === 0 ? (
-        <CoachEmptyState onInvite={() => navigate('/coach/invites')} />
+        <CoachEmptyState
+          onInvite={() => navigate('/coach/invites')}
+          onBuildProgram={() => navigate('/coach/programs')}
+        />
       ) : (
         <>
           {/* ממתינים לתשובה — answering a message is the highest-frequency triage
@@ -275,30 +290,36 @@ export default function CoachHome() {
 }
 
 // ── Coach empty state ──────────────────────────────────────────────────────────
-// A composed "ראשית" (getting-started) lockup for a coach with zero clients:
-// three numbered steps that show HOW the platform works, then a prominent
-// invite CTA. Replaces the generic EmptyState so the first-run screen guides
-// instead of just stating emptiness. FadeIn honors prefers-reduced-motion.
+// What a coach with zero clients sees: one line saying what to do, three short
+// numbered steps showing how the platform works, ONE primary action (invite)
+// and a quieter second one for a coach who builds a program first. FadeIn
+// honors prefers-reduced-motion.
 
 const ONBOARD_STEPS: readonly { icon: React.ReactNode; title: string; body: string }[] = [
   {
     icon: <UserPlus size={18} aria-hidden="true" />,
     title: 'הזמינו מתאמן',
-    body: 'שלחו קוד הזמנה — ההצטרפות לוקחת פחות מדקה.',
+    body: 'שלחו קוד וקישור בוואטסאפ.',
   },
   {
     icon: <Dumbbell size={18} aria-hidden="true" />,
     title: 'בנו תוכנית',
-    body: 'הרכיבו תוכנית אימון או יעד תזונה ושייכו אותם למתאמן.',
+    body: 'תוכנית אחת אפשר לשייך לכל מתאמן.',
   },
   {
     icon: <LineChart size={18} aria-hidden="true" />,
     title: 'עקבו אחר ההתקדמות',
-    body: 'צ׳ק-אינים, אימונים ומדדים מתעדכנים אצלכם בזמן אמת.',
+    body: 'האימונים והצ׳ק-אינים של המתאמנים מגיעים אליכם.',
   },
 ];
 
-function CoachEmptyState({ onInvite }: { onInvite: () => void }) {
+function CoachEmptyState({
+  onInvite,
+  onBuildProgram,
+}: {
+  onInvite: () => void;
+  onBuildProgram: () => void;
+}) {
   return (
     <Section>
       <FadeIn>
@@ -321,7 +342,7 @@ function CoachEmptyState({ onInvite }: { onInvite: () => void }) {
               margin: 0,
             }}
           >
-            ראשית — שלושה צעדים
+            בואו נתחיל
           </h2>
           <p
             style={{
@@ -332,7 +353,7 @@ function CoachEmptyState({ onInvite }: { onInvite: () => void }) {
               margin: '6px 0 18px',
             }}
           >
-            עדיין אין מתאמנים מחוברים. כך מתחילים — בשלושה צעדים.
+            הזמינו את המתאמן הראשון. ההצטרפות לוקחת פחות מדקה.
           </p>
 
           <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 14 }}>
@@ -405,6 +426,16 @@ function CoachEmptyState({ onInvite }: { onInvite: () => void }) {
         style={{ minHeight: 48 }}
       >
         הזמנת מתאמן
+      </Button>
+      <Button
+        variant="ghost"
+        fullWidth
+        icon={<Dumbbell size={18} aria-hidden="true" />}
+        onClick={onBuildProgram}
+        className="mt-2"
+        style={{ minHeight: 48 }}
+      >
+        בניית תוכנית
       </Button>
     </Section>
   );

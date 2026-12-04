@@ -20,9 +20,9 @@ describe('splitInstructionSteps', () => {
   });
 
   it('splits a Hebrew comma-separated cue into ordered steps', () => {
-    expect(splitInstructionSteps('הורד מוט לאמצע החזה, דחוף למעלה בלי לנעול.')).toEqual([
-      'הורד מוט לאמצע החזה',
-      'דחוף למעלה בלי לנעול',
+    expect(splitInstructionSteps('הורידו את המוט לאמצע החזה, דחפו למעלה בלי לנעול.')).toEqual([
+      'הורידו את המוט לאמצע החזה',
+      'דחפו למעלה בלי לנעול',
     ]);
   });
 

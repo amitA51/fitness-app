@@ -25,6 +25,7 @@ import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import { EmbeddedTemplatePicker } from '../../templates/EmbeddedTemplatePicker';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import ExerciseLibraryTab from '../ExerciseLibraryTab';
+import { prescribedSetWeight, prescribedTargetWeight } from '../active/useWorkoutEffects';
 
 const makeExerciseId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -166,6 +167,9 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
       triggerHaptic('success');
 
       const exercises: Exercise[] = template.exercises.map((ex) => {
+        // Same weight rule as the runner's template start (prescribedSetWeight):
+        // the set's own stored weight, else the coach's targetWeight, else 0.
+        const targetWeight = prescribedTargetWeight(ex);
         const exercise: Exercise = {
           id: makeExerciseId(),
           name: ex.name,
@@ -173,10 +177,13 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
           targetRestTime: ex.targetRestTime || 90,
           sets:
             ex.sets && ex.sets.length > 0
-              ? ex.sets.map((s) => createWorkoutSet({ reps: s.reps || 0, weight: s.weight || 0 }))
+              ? ex.sets.map((s, i) =>
+                  createWorkoutSet({ reps: s.reps || 0, weight: prescribedSetWeight(ex, i) })
+                )
               : Array(4)
                   .fill(null)
-                  .map(() => createWorkoutSet({ reps: 0, weight: 0 })),
+                  .map((_, i) => createWorkoutSet({ reps: 0, weight: prescribedSetWeight(ex, i) })),
+          ...(targetWeight ? { targetWeight } : {}),
         };
         return exercise;
       });

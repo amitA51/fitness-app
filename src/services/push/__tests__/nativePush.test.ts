@@ -6,6 +6,8 @@ import {
   RATIONALE_REOFFER_MS,
   acceptPushRationale,
   declinePushRationale,
+  disableNativePush,
+  getNativePushStatus,
   installPushTapHandler,
   isSafeInternalPath,
   refreshPushRegistration,
@@ -198,6 +200,90 @@ describe('sign-out removes the token', () => {
     await removeNativePushDevice();
     expect(db.from).not.toHaveBeenCalled();
     expect(plugin.unregister).not.toHaveBeenCalled();
+  });
+});
+
+describe('Settings switch (T-167)', () => {
+  it('status: unsupported off iOS or signed out, blocked when iOS says no', async () => {
+    env.platform = 'android';
+    expect(await getNativePushStatus()).toBe('unsupported');
+    env.platform = 'ios';
+    env.user = null;
+    expect(await getNativePushStatus()).toBe('unsupported');
+    env.user = { id: 'user-1' };
+    usePlugin(makePlugin({ permission: 'denied' }));
+    expect(await getNativePushStatus()).toBe('blocked');
+  });
+
+  it('status: off after "not now", on after enabling', async () => {
+    declinePushRationale();
+    expect(await getNativePushStatus()).toBe('off');
+    expect(await acceptPushRationale()).toEqual({ ok: true });
+    usePlugin(makePlugin({ permission: 'granted' }));
+    expect(await getNativePushStatus()).toBe('on');
+  });
+
+  it('off deletes this device row, keeps the account signed in, and the card never asks again', async () => {
+    await acceptPushRationale();
+    usePlugin(makePlugin({ permission: 'granted' }));
+    await disableNativePush(1_800_000_000_000);
+    expect(db.from).toHaveBeenCalledWith('push_devices');
+    expect(db.eq).toHaveBeenCalledWith('token', SAVED_TOKEN);
+    expect(localStorage.getItem(PUSH_TOKEN_KEY)).toBeNull();
+    expect(plugin.unregister).not.toHaveBeenCalled();
+    expect(await getNativePushStatus()).toBe('off');
+    // Not even after the two weeks a "not now" waits.
+    expect(await shouldOfferPushRationale(1_800_000_000_000 + RATIONALE_REOFFER_MS + 1)).toBe(
+      false
+    );
+    // And the silent refresh does not bring the device back.
+    db.rpc.mockClear();
+    expect(await refreshPushRegistration()).toEqual({ ok: false, error: 'not_accepted' });
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it('off drops the APNs registration on the device when the server delete fails', async () => {
+    await acceptPushRationale();
+    db.eq.mockResolvedValue({ error: { message: 'offline' } });
+    await disableNativePush();
+    expect(plugin.unregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('on again after off registers this device again', async () => {
+    await acceptPushRationale();
+    await disableNativePush();
+    db.rpc.mockClear();
+    expect(await acceptPushRationale()).toEqual({ ok: true });
+    expect(db.rpc).toHaveBeenCalledWith('register_push_device', { p_token: SAVED_TOKEN });
+    expect(localStorage.getItem(PUSH_TOKEN_KEY)).toBe(SAVED_TOKEN);
+  });
+
+  it('off waits for a registration in flight, so the token is not saved back after the delete', async () => {
+    let finishRpc: (value: { error: null }) => void = () => undefined;
+    db.rpc.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRpc = resolve;
+        })
+    );
+    const enabling = acceptPushRationale();
+    const disabling = disableNativePush();
+    await vi.waitFor(() => expect(db.rpc).toHaveBeenCalledTimes(1));
+    expect(db.eq).not.toHaveBeenCalled();
+    finishRpc({ error: null });
+    await enabling;
+    await disabling;
+    expect(db.eq).toHaveBeenCalledWith('token', SAVED_TOKEN);
+    expect(localStorage.getItem(PUSH_TOKEN_KEY)).toBeNull();
+  });
+
+  it('does nothing outside the iPhone app', async () => {
+    env.platform = 'web';
+    env.native = false;
+    localStorage.setItem(PUSH_TOKEN_KEY, SAVED_TOKEN);
+    await disableNativePush();
+    expect(db.from).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PUSH_TOKEN_KEY)).toBe(SAVED_TOKEN);
   });
 });
 

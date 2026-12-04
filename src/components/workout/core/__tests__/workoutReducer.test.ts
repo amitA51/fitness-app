@@ -1492,6 +1492,25 @@ describe('workoutReducer', () => {
       expect(ex.sets).toHaveLength(1);
     });
 
+    it('drops the coach-prescribed weight with the old movement, keeping typed weights', () => {
+      const ex = mkProgramEx();
+      const baseSet = ex.sets![0]!;
+      ex.targetWeight = 82.5;
+      ex.sets = [
+        { ...baseSet, id: 's-1', weight: 82.5 },
+        { ...baseSet, id: 's-2', weight: 70 },
+        { ...baseSet, id: 's-3', weight: 82.5, isWarmup: true },
+      ];
+      const state = createInitialState([ex], 0, mkSettings());
+      const next = apply(state, {
+        type: 'SWAP_EXERCISE',
+        payload: { exerciseId: 'ex-1', newName: ALT1 },
+      });
+      const swapped = next.exercises[0]!;
+      expect(swapped.targetWeight).toBeUndefined();
+      expect((swapped.sets ?? []).map((s) => s.weight)).toEqual([0, 70, 82.5]);
+    });
+
     it('carries the new movement metadata when a library swap supplies it', () => {
       // Start on a Chest movement with its own muscle map, equipment + guidance,
       // then swap to a Back movement from the library: every reference field must

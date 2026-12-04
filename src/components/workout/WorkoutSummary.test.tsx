@@ -182,3 +182,44 @@ describe('WorkoutSummary — Hebrew count agreement', () => {
     expect(subtitle).toHaveTextContent('4 סטים');
   });
 });
+
+// ============================================================================
+// Header and tiles show the same totals.
+// T-162 saw header "2 סטים · 40 ק״ג" over tiles "20 ק״ג" / "סטים 1". Both read
+// the same computeStats() result; the screenshot caught the tiles' count-up
+// mid-roll (the aria snapshot of the same screen read 40 / 2). With motion
+// reduced the count-up snaps, so these pin the settled numbers: completed
+// working sets only — a warm-up set counts neither as a set nor as volume.
+// ============================================================================
+describe('WorkoutSummary — header and tiles agree', () => {
+  const sessionWithWarmup = () =>
+    makeSession([
+      {
+        ...makeExercise('bench', 'Bench Press', 'Chest'),
+        sets: [{ ...makeSet(1, 10, 20), isWarmup: true }, makeSet(2, 8, 60), makeSet(3, 8, 60)],
+      },
+      makeSingleSetExercise('fly', 'Cable Fly'),
+    ]);
+
+  it('counts completed working sets and their volume in the header', async () => {
+    renderSummary(sessionWithWarmup());
+
+    const header = await screen.findByText(
+      (_, el) => el?.tagName === 'P' && /תרגילים/.test(el.textContent ?? '')
+    );
+    // 2 + 1 working sets; the 10 × 20 warm-up is not counted.
+    expect(header.textContent).toContain('3 סטים');
+    // 60×8 + 60×8 + 60×8 = 1,440 kg; the warm-up would have made it 1,640.
+    expect(header.textContent).toMatch(/1,?440 ק"ג/);
+  });
+
+  it('shows the same set count and volume on the tiles', async () => {
+    renderSummary(sessionWithWarmup());
+
+    const setsLabel = await screen.findByText('סטים', { selector: 'div' });
+    expect(setsLabel.previousElementSibling?.textContent).toBe('3');
+    // The volume number (hero or tile, depending on whether PRs were earned).
+    expect(screen.getAllByText(/^1,?440$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^1,?640$/)).toBeNull();
+  });
+});

@@ -4,7 +4,7 @@
 // Sends a Web Push notification to a target user's registered devices so a
 // coach reminder/message reaches them when the app is CLOSED, and (batch 49)
 // the same notice to the target's iPhones through Apple's APNs directly
-// (./apns.ts, no Firebase). Authorization (./policy.ts): the caller is an
+// (../_shared/apns.ts, no Firebase). Authorization (./policy.ts): the caller is an
 // ACTIVE coach of the target, an ACTIVE client of the target (a trainee
 // replying to their coach), or the target themselves.
 //
@@ -24,11 +24,12 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 // @ts-expect-error remote ESM import (Deno)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { consumeRateLimits } from '../_shared/rateLimit.ts';
 // @ts-expect-error remote ESM import (Deno)
 import webpush from 'https://esm.sh/web-push@3.6.7';
-import { buildApnsPayload, readApnsConfig, sendApnsToDevices } from './apns.ts';
-import { authorizePush } from './policy.ts';
+import { readApnsConfig, sendApnsToDevices } from '../_shared/apns.ts';
+import { consumeRateLimits } from '../_shared/rateLimit.ts';
+import { buildApnsPayload } from './apns.ts';
+import { authorizePush, isInternalPushPath } from './policy.ts';
 
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
@@ -98,12 +99,10 @@ Deno.serve(async (req: Request) => {
   // the app's own name and icon. Absolute URLs are now rejected rather than
   // silently rewritten, so a caller sending one gets a clear error instead of a
   // notification that quietly points somewhere else.
+  // Also rejects a control character, a backslash, or anything that could be
+  // parsed as a scheme (./policy.ts isInternalPushPath, unit-tested).
   const rawUrl = String(payload.url ?? '/');
-  if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || rawUrl.length > 300) {
-    return json({ ok: false, error: 'invalid_url' }, 400, req);
-  }
-  // Reject anything that could be parsed as a scheme or a control character.
-  if (/[\u0000-\u001f\\]|^\/\s*\w+:/.test(rawUrl)) {
+  if (!isInternalPushPath(rawUrl)) {
     return json({ ok: false, error: 'invalid_url' }, 400, req);
   }
   const url = rawUrl;
@@ -120,8 +119,18 @@ Deno.serve(async (req: Request) => {
     const quota = await consumeRateLimits(
       admin,
       [
-        { bucket: 'coach_push_sender_hour', subject: caller.id, windowSeconds: 3600, maxEvents: 60 },
-        { bucket: 'coach_push_sender_day', subject: caller.id, windowSeconds: 86_400, maxEvents: 300 },
+        {
+          bucket: 'coach_push_sender_hour',
+          subject: caller.id,
+          windowSeconds: 3600,
+          maxEvents: 60,
+        },
+        {
+          bucket: 'coach_push_sender_day',
+          subject: caller.id,
+          windowSeconds: 86_400,
+          maxEvents: 300,
+        },
         {
           bucket: 'coach_push_target_day',
           subject: `${caller.id}:${targetUserId}`,

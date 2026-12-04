@@ -10,8 +10,10 @@ import {
   clearInviteContinuation,
   getPendingInviteCode,
   rememberInviteContinuation,
+  rememberJoinedCoach,
 } from '../services/authContinuation';
 import { type AcceptResult, acceptInvite } from '../services/coach';
+import { peekLinkedCoach } from '../services/coach/invitePeek';
 import { withTimeout } from '../utils/withTimeout';
 import { inviteErrorMessage } from './coach/useAcceptInvite';
 
@@ -123,6 +125,7 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
 
 function AuthenticatedJoinPage({ code }: { code: string }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { isCoach, loading: coachLoading } = useCoach();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -140,23 +143,38 @@ function AuthenticatedJoinPage({ code }: { code: string }) {
   }, []);
 
   const handleResult = useCallback(
-    (res: AcceptResult) => {
+    async (res: AcceptResult) => {
       if (joinedRef.current) return;
       if (res.ok) {
         joinedRef.current = true;
+        trackFunnel('coach_invite_accepted');
+        // A brand-new account has not done onboarding yet, and clearing the
+        // continuation below hands the screen to it, unmounting the app shell
+        // and its toast host. Leave onboarding a note of who was joined, with
+        // the coach's name when it can be read in time (PEEK_WAIT_MS).
+        const firstRun = localStorage.getItem('onboarding_completed') !== 'true';
+        if (firstRun && user) {
+          const coach = await peekLinkedCoach({ coachId: res.coachId });
+          rememberJoinedCoach({
+            userId: user.id,
+            coachId: res.coachId ?? coach?.coachId ?? '',
+            coachName: coach?.name ?? null,
+          });
+        }
         // The continuation has been consumed: clear it so the router stops
         // redirecting back to /join and a brand-new account can reach onboarding.
         // Done even when a late answer lands after the user left this screen.
         clearInviteContinuation();
-        trackFunnel('coach_invite_accepted');
-        showToast('התחברתם למאמן', 'success');
+        // Onboarding says "מחוברים ל..." itself; the toast is for an account
+        // that stays in the app shell.
+        if (!firstRun) showToast('התחברתם למאמן', 'success');
         // Only move the user if they are still here; never yank them elsewhere.
         if (mountedRef.current) navigate('/my-coach', { replace: true });
       } else if (mountedRef.current) {
         setError(inviteErrorMessage(res.error));
       }
     },
-    [navigate]
+    [navigate, user]
   );
 
   // Single accept path, callable from both the auto-run effect and the retry CTA.
@@ -177,11 +195,12 @@ function AuthenticatedJoinPage({ code }: { code: string }) {
     const request = pendingRef.current;
     try {
       const res = await withTimeout(request, ACCEPT_WAIT_MS, 'acceptInvite');
+      // The spinner stays up while a successful join reads the coach's name.
+      await handleResult(res);
       if (mountedRef.current) setBusy(false);
-      handleResult(res);
     } catch {
       void request.then((late) => {
-        if (late.ok) handleResult(late);
+        if (late.ok) void handleResult(late);
       });
       if (!mountedRef.current) return;
       setBusy(false);

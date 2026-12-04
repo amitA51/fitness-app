@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { logger } from '../../utils/logger';
-import { DEFAULT_ONBOARDING, type OnboardingData, type OnboardingStep, stepsFor } from './types';
+import {
+  DEFAULT_ONBOARDING,
+  type JoinedCoach,
+  type OnboardingData,
+  type OnboardingStep,
+  stepsFor,
+} from './types';
 
 /**
  * Is `value` a plain data object, i.e. something that may legitimately be
@@ -25,7 +31,10 @@ function isOnboardingUpdates(value: unknown): value is Partial<OnboardingData> {
   return proto === Object.prototype || proto === null;
 }
 
-export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) {
+export function useOnboardingWizard(
+  onComplete: (data: OnboardingData) => void,
+  joined: JoinedCoach | null = null
+) {
   const [currentStep, setCurrentStep] = useState(() => {
     try {
       const saved = sessionStorage.getItem('onboarding_step');
@@ -39,20 +48,28 @@ export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) 
   // sliding in from the forward (inline-start) side.
   const [direction, setDirection] = useState(1);
   const [data, setData] = useState<OnboardingData>(() => {
+    // A joined trainee has answered who-are-you through the invite: they are a
+    // trainee with a coach. No code is kept, since the invite is already used
+    // and sending it to /join again would fail.
+    const joinedAnswer: Partial<OnboardingData> = joined
+      ? { persona: 'invited', inviteCode: '' }
+      : {};
     try {
       const saved = sessionStorage.getItem('onboarding_draft');
-      return saved ? { ...DEFAULT_ONBOARDING, ...JSON.parse(saved) } : DEFAULT_ONBOARDING;
+      const draft = saved ? { ...DEFAULT_ONBOARDING, ...JSON.parse(saved) } : DEFAULT_ONBOARDING;
+      return { ...draft, ...joinedAnswer };
     } catch {
-      return DEFAULT_ONBOARDING;
+      return { ...DEFAULT_ONBOARDING, ...joinedAnswer };
     }
   });
 
-  // The step list depends on the who-are-you answer only (types.ts stepsFor):
-  // a coach-to-be skips the trainee questions, an invite code skips the first
-  // workout. All indexing below runs against it.
+  // The step list depends on the who-are-you answer (types.ts stepsFor), or on
+  // the coach the account already joined: a coach-to-be skips the trainee
+  // questions, an invite code skips the first workout, a joined trainee skips
+  // who-are-you. All indexing below runs against it.
   const activeSteps: OnboardingStep[] = useMemo(
-    () => stepsFor({ persona: data.persona, inviteCode: data.inviteCode }),
-    [data.persona, data.inviteCode]
+    () => stepsFor({ persona: data.persona, inviteCode: data.inviteCode }, joined),
+    [data.persona, data.inviteCode, joined]
   );
 
   // A draft persisted by an older (longer) step list can hold an index past the
@@ -108,14 +125,14 @@ export function useOnboardingWizard(onComplete: (data: OnboardingData) => void) 
       if (merge) setData(next);
       // Read the list for the data AFTER the merge: a who-are-you answer passed
       // through here can change which list the next index points into.
-      const steps = stepsFor(next);
+      const steps = stepsFor(next, joined);
       if (safeStep < steps.length - 1) {
         setCurrentStep(safeStep + 1);
       } else {
         onComplete(next);
       }
     },
-    [safeStep, data, onComplete]
+    [safeStep, data, onComplete, joined]
   );
 
   const goBack = useCallback(() => {

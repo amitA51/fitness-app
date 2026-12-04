@@ -4,20 +4,23 @@
 // Response and crypto.subtle, the same APIs Deno gives the edge function.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  APNS_ALERT_TEXT,
   APNS_JWT_MAX_AGE_SECONDS,
   APNS_TOPIC,
   type ApnsConfig,
-  buildApnsPayload,
   createApnsJwt,
   getApnsJwt,
   readApnsConfig,
   resetApnsJwtCache,
   sendApnsToDevices,
+} from '../../../../supabase/functions/_shared/apns';
+import {
+  APNS_ALERT_TEXT,
+  buildApnsPayload,
 } from '../../../../supabase/functions/coach-push-send/apns';
 import {
   type ActiveLinkLookup,
   authorizePush,
+  isInternalPushPath,
 } from '../../../../supabase/functions/coach-push-send/policy';
 
 const COACH = '00000000-0000-0000-0000-0000000000c1';
@@ -106,6 +109,51 @@ describe('authorizePush (coach-push-send auth rule)', () => {
       ok: false,
       error: 'unavailable',
     });
+  });
+});
+
+// coach-push-send/index.ts used one regex for this, /[\u0000-\u001f\\]|^\/\s*\w+:/,
+// which biome refuses (noControlCharactersInRegex). The rewrite is a char-code
+// loop; these tests pin it to EXACTLY the old accept/reject decision. The old
+// regex is rebuilt at runtime so the test file does not trip the same rule.
+describe('isInternalPushPath (tap target check, was a control-char regex)', () => {
+  const OLD_PATTERN = new RegExp(
+    `[${String.fromCharCode(0)}-${String.fromCharCode(0x1f)}\\\\]|^\\/\\s*\\w+:`
+  );
+  const oldCheck = (url: string): boolean =>
+    url.startsWith('/') && !url.startsWith('//') && url.length <= 300 && !OLD_PATTERN.test(url);
+
+  it('decides exactly like the old regex for every ASCII code unit, start and middle', () => {
+    const units = [...Array.from({ length: 0x80 }, (_, i) => i), 0xa0, 0x2028, 0xfeff, 0xd83d];
+    for (const code of units) {
+      const ch = String.fromCharCode(code);
+      for (const url of [`/a${ch}b`, `/${ch}`, `/messages/x${ch}`, `${ch}/a`]) {
+        expect(isInternalPushPath(url), JSON.stringify(url)).toBe(oldCheck(url));
+      }
+    }
+  });
+
+  it.each([
+    ['/coach/messages/abc', true],
+    ['/my-coach', true],
+    ['/', true],
+    ['/coach/a:b', true],
+    ['/a:b', false],
+    ['//evil.example', false],
+    ['https://evil.example', false],
+    ['/ javascript:alert(1)', false],
+    ['/javascript:alert(1)', false],
+    ['/\\evil', false],
+    ['/line\nbreak', false],
+    ['/tab\there', false],
+    [`/${String.fromCharCode(0)}`, false],
+    [`/${String.fromCharCode(0x1f)}`, false],
+    [`/${String.fromCharCode(0x7f)}`, true],
+    [`/${'a'.repeat(299)}`, true],
+    [`/${'a'.repeat(300)}`, false],
+  ])('isInternalPushPath(%j) is %s', (url, expected) => {
+    expect(isInternalPushPath(url)).toBe(expected);
+    expect(oldCheck(url)).toBe(expected);
   });
 });
 

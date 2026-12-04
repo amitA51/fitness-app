@@ -9028,3 +9028,16 @@ Briefs: `plans/briefs/batch-49/` (COMMON.md + T-157..T-162).
 - T-160 iPhone push via APNs, no Firebase, Android excluded; built up to the owner's key — status: dispatched
 - T-161 full e2e suite from an isolated worktree at 127bbdb, STALE vs REAL triage — status: dispatched
 - T-162 trainee-with-coach walk (fake backend) incl. end-to-end proof that a planned workout becomes done — status: dispatched
+
+- status: done (5c53eb7, 198 files). Lead gates: verify clean (999), vitest 318 files / 3105 tests, build:release OK, Android assembleDebug OK (firebase 0), coach + trainee walks 22/22, e2e 42/42 Desktop Chrome (settings-s20 excluded, too slow).
+
+## Batch 50 — 2026-10-29 13:05 (base 5c53eb7)
+Briefs: `plans/briefs/batch-50/` (COMMON.md + T-163..T-170).
+- T-163 invite join: no second persona question, "מחוברים ל<מאמן>", sign-in remembers the invite — status: dispatched
+- T-164 coach prescribes weight (ProgramBuilder kg field; runner pre-fills; plan sets never counted) — status: dispatched
+- T-165 coached trainee home puts the coach's workout first; unread on "המאמן שלי"; coach-list errors not shown as "no coach" — status: dispatched
+- T-166 offline finish still marks the plan done (durable reconcile), undo skip, summary totals agree — status: dispatched
+- T-167 reminders-dispatch -> APNs, Settings iPhone push switch, db-test list, thread header stays visible — status: dispatched
+- T-168 exercise instructions + leftovers to the plural voice — status: dispatched
+- T-169 e2e gate: settings-s20 under 5 min, both projects, PW_BASE_URL, isolated worktree at 5c53eb7 — status: dispatched
+- T-170 brand-new coach's first ten minutes (empty fixture walk) + roster name fallback — status: dispatched

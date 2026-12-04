@@ -36,7 +36,10 @@ export type MutationType =
   | 'ai:update'
   | 'ai:delete'
   | 'water:create'
-  | 'water:delete';
+  | 'water:delete'
+  // Mark a coach-planned workout done for a session finished while the server
+  // could not be reached. Payload: ScheduleReconcileInput (keyed by session id).
+  | 'schedule:reconcile';
 
 interface QueuedMutation {
   id: string;
@@ -750,6 +753,15 @@ async function getSyncFn(type: MutationType, payload: unknown, userId: string) {
       return async () => {
         const { deleteCloudWaterEntry } = await import('./waterService');
         await deleteCloudWaterEntry(userId, payload as string);
+      };
+    case 'schedule:reconcile':
+      // Throws on failure, so a transient one stays queued. Idempotent: a row
+      // already carrying this session id is not touched (see the service).
+      return async () => {
+        const { reconcileScheduleForSession } = await import('./coach/scheduleService');
+        await reconcileScheduleForSession(
+          payload as Parameters<typeof reconcileScheduleForSession>[0]
+        );
       };
     default:
       return null;

@@ -54,7 +54,8 @@ function templateExercise(
     muscleGroup: muscle,
     targetSets: sets,
     targetReps: reps,
-    // The coach's program builder writes no prescribed weight (ProgramBuilder.tsx).
+    // No prescribed weight in this fixture. The program builder can write one
+    // since batch 50 (ProgramBuilder.tsx "ק״ג" field, T-164); blank stays null.
     targetWeight: null,
     restSeconds: 90,
     order,

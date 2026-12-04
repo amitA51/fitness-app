@@ -1,4 +1,5 @@
 import type { OnboardingData } from './pages/OnboardingFlow';
+import type { JoinedCoach } from './pages/onboarding/types';
 import { markWelcomeSeen } from './services/guidanceService';
 import { safeJsonParse } from './utils/safeJson';
 
@@ -22,13 +23,26 @@ const TRAINEE_FIRST_ACTION = '/';
 export const COACH_INTENT_KEY = 'coach_intent';
 
 /**
- * The route a freshly-onboarded user should land on so onboarding ends in a
- * real first action instead of a static recap. A trainee who typed a coach's
- * invite code goes to `/join?code=` (JoinPage reads `code`) to accept it; every
- * other user lands on the home FirstRunHero. Coach surfaces are reached via the
- * server-assigned role, never from onboarding.
+ * Where a trainee who already joined a coach ends onboarding. "המאמן שלי" names
+ * the coach, holds the plan, the messages and the weekly check-in, so it is the
+ * screen that shows the link is real. Home would open on the first-run hero,
+ * which offers a template of its own and competes with the coach.
  */
-export function postOnboardingDestination(data: OnboardingData): string {
+export const JOINED_FIRST_ACTION = '/my-coach';
+
+/**
+ * The route a freshly-onboarded user should land on so onboarding ends in a
+ * real first action instead of a static recap. A trainee already linked to a
+ * coach goes to `/my-coach`. A trainee who typed a coach's invite code goes to
+ * `/join?code=` (JoinPage reads `code`) to accept it; every other user lands on
+ * the home FirstRunHero. Coach surfaces are reached via the server-assigned
+ * role, never from onboarding.
+ */
+export function postOnboardingDestination(
+  data: OnboardingData,
+  joined: JoinedCoach | null = null
+): string {
+  if (joined) return JOINED_FIRST_ACTION;
   const code = data.persona === 'invited' ? data.inviteCode.trim() : '';
   if (code) return `/join?code=${encodeURIComponent(code)}`;
   return TRAINEE_FIRST_ACTION;
@@ -131,16 +145,17 @@ function isFilled(value: unknown): boolean {
 // saveOnboardingData this never writes empty sentinels into the saved profile,
 // so a half-completed wizard yields a partial — but truthful — profile that the
 // user can finish in Settings later (the skip dialog's promise).
-export function savePartialOnboardingData(data: OnboardingData) {
+export function savePartialOnboardingData(data: OnboardingData, joined: JoinedCoach | null = null) {
   // Keep the raw draft so re-entering onboarding / hydration can resume it.
   // It also carries the training answers (interests, days, length, equipment)
   // that services/trainingProfile and normalizeProfile read.
   localStorage.setItem('onboarding_data', JSON.stringify(data));
   writeCoachIntent(data.persona);
-  // A skip that still lands on /join (invite code typed) must not open the
-  // welcome guide over the invite screen either. A plain skip lands on home,
-  // where the guide is still the help this user has not had.
-  if (postOnboardingDestination(data) !== TRAINEE_FIRST_ACTION) markWelcomeSeen();
+  // A skip that still lands on /join (invite code typed) or on /my-coach (coach
+  // already joined) must not open the welcome guide over that screen either. A
+  // plain skip lands on home, where the guide is still the help this user has
+  // not had.
+  if (postOnboardingDestination(data, joined) !== TRAINEE_FIRST_ACTION) markWelcomeSeen();
 
   const profile: Record<string, unknown> = {};
   if (isFilled(data.name)) profile.name = data.name;

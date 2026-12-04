@@ -11,10 +11,47 @@ vi.mock('../../utils/publicSite', () => ({
 }));
 
 import {
+  JOINED_COACH_KEY,
   clearInviteContinuation,
+  clearJoinedCoach,
   getInviteConfirmationRedirectUrl,
+  getJoinedCoach,
   rememberInviteContinuation,
+  rememberJoinedCoach,
 } from '../authContinuation';
+
+describe('joined-coach marker', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('is read back only by the account that joined', () => {
+    rememberJoinedCoach({ userId: 'u1', coachId: 'c1', coachName: ' יעל כהן ' });
+    expect(getJoinedCoach('u1')).toEqual({ userId: 'u1', coachId: 'c1', coachName: 'יעל כהן' });
+    expect(getJoinedCoach('u2')).toBeNull();
+    expect(getJoinedCoach(null)).toBeNull();
+  });
+
+  it('keeps the join when the name could not be read', () => {
+    rememberJoinedCoach({ userId: 'u1', coachId: 'c1', coachName: null });
+    expect(getJoinedCoach('u1')?.coachName).toBeNull();
+  });
+
+  it('ignores a malformed value instead of throwing', () => {
+    localStorage.setItem(JOINED_COACH_KEY, '{not json');
+    expect(getJoinedCoach('u1')).toBeNull();
+    localStorage.setItem(JOINED_COACH_KEY, JSON.stringify({ userId: 'u1' }));
+    expect(getJoinedCoach('u1')).toBeNull();
+  });
+
+  it('is gone after clearJoinedCoach, and survives clearing the invite continuation', () => {
+    rememberJoinedCoach({ userId: 'u1', coachId: 'c1', coachName: 'יעל' });
+    clearInviteContinuation();
+    expect(getJoinedCoach('u1')).not.toBeNull();
+    clearJoinedCoach();
+    expect(getJoinedCoach('u1')).toBeNull();
+  });
+});
 
 describe('getInviteConfirmationRedirectUrl', () => {
   beforeEach(() => {

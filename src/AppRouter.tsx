@@ -53,11 +53,16 @@ import { useReducedMotion } from './hooks/useReducedMotion';
 import { useStravaAutoSync } from './hooks/useStravaAutoSync';
 import type { OnboardingData } from './pages/OnboardingFlow';
 import { hasSignUpIntent, markWelcomeSeen } from './pages/login/firstLaunch';
+import type { JoinedCoach } from './pages/onboarding/types';
 import { trackFunnel } from './services/analytics/funnel';
 import {
   INVITE_CONTINUATION_CHANGED_EVENT,
+  type JoinedCoachMarker,
+  clearJoinedCoach,
+  getJoinedCoach,
   getPendingInviteRedirect,
 } from './services/authContinuation';
+import { peekLinkedCoach } from './services/coach/invitePeek';
 import { trackPageView } from './services/eventTracker';
 
 import type { PersonalItem } from './types';
@@ -178,12 +183,23 @@ export function routeSlideOffset(isBack: boolean): number {
 
 export function AppRouter() {
   const { status, user, clearGuest } = useAuth();
+  const userId = user?.id ?? null;
   const [onboardingDone, setOnboardingDone] = useState<boolean>(
     () => localStorage.getItem('onboarding_completed') === 'true'
   );
   const [pendingInviteRedirect, setPendingInviteRedirect] = useState<string | null>(() =>
     getPendingInviteRedirect()
   );
+  // An invite this account accepted before onboarding (JoinPage writes it).
+  const [joinedMarker, setJoinedMarker] = useState<JoinedCoachMarker | null>(() =>
+    getJoinedCoach(userId)
+  );
+  // The server's answer to "is this account already linked to a coach?", asked
+  // once per account before onboarding opens (null coach = asked, none).
+  const [accountCoach, setAccountCoach] = useState<{
+    userId: string;
+    coach: JoinedCoach | null;
+  } | null>(null);
 
   // Local storage is wiped before a different account is exposed. Refresh
   // router state in the same tick so in-memory onboarding state cannot bridge
@@ -192,6 +208,7 @@ export function AppRouter() {
     const refreshLocalAuthState = () => {
       setOnboardingDone(localStorage.getItem('onboarding_completed') === 'true');
       setPendingInviteRedirect(getPendingInviteRedirect());
+      setJoinedMarker(getJoinedCoach(userId));
     };
     window.addEventListener('auth:local-data-cleared', refreshLocalAuthState);
     window.addEventListener(INVITE_CONTINUATION_CHANGED_EVENT, refreshLocalAuthState);
@@ -199,17 +216,52 @@ export function AppRouter() {
       window.removeEventListener('auth:local-data-cleared', refreshLocalAuthState);
       window.removeEventListener(INVITE_CONTINUATION_CHANGED_EVENT, refreshLocalAuthState);
     };
-  }, []);
+  }, [userId]);
 
   // Re-read local auth-scoped state whenever the signed-in identity changes.
-  // `user?.id` is intentionally a trigger rather than a value the body reads:
-  // the auth transition wipes localStorage for a different account, so router
+  // The auth transition wipes localStorage for a different account, so router
   // state captured for the previous user must be re-derived at that exact point.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: identity change is the trigger, by design
   useEffect(() => {
     setOnboardingDone(localStorage.getItem('onboarding_completed') === 'true');
     setPendingInviteRedirect(getPendingInviteRedirect());
-  }, [user?.id]);
+    setJoinedMarker(getJoinedCoach(userId));
+  }, [userId]);
+
+  // A signed-in account that reaches onboarding with no invite of its own may
+  // still have a coach (joined on another device, or before a reinstall). Ask
+  // once, capped (invitePeek PEEK_WAIT_MS), so the who-are-you question is not
+  // put to a trainee whose coach is already waiting.
+  const needsAccountCoachCheck =
+    status === 'authenticated' &&
+    userId !== null &&
+    !onboardingDone &&
+    !pendingInviteRedirect &&
+    !joinedMarker &&
+    accountCoach?.userId !== userId;
+
+  useEffect(() => {
+    if (!needsAccountCoachCheck || userId === null) return;
+    let live = true;
+    void peekLinkedCoach({ checkPlan: true }).then((found) => {
+      if (!live) return;
+      setAccountCoach({
+        userId,
+        coach: found ? { name: found.name, hasPlan: found.hasPlan } : null,
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [needsAccountCoachCheck, userId]);
+
+  const joinedCoach = useMemo<JoinedCoach | null>(() => {
+    if (joinedMarker && joinedMarker.userId === userId) {
+      // Accepted seconds ago: the coach cannot have planned anything yet.
+      return { name: joinedMarker.coachName, hasPlan: false };
+    }
+    if (accountCoach && accountCoach.userId === userId) return accountCoach.coach;
+    return null;
+  }, [joinedMarker, accountCoach, userId]);
 
   // An account has been used on this device: from now on a sign-out returns
   // to the sign-in choice, never to the first-launch welcome.
@@ -273,6 +325,8 @@ export function AppRouter() {
       // `persona` is the who-are-you answer (solo / invited / coach): an intent,
       // never a role, and the number the coach-marketing funnel needs.
       trackFunnel('onboarding_completed', { role: 'trainee', persona: data.persona || 'solo' });
+      // The join has been shown and used: onboarding does not run again.
+      clearJoinedCoach();
       setOnboardingDone(true);
       // A guest who tapped "שמרו את ההתקדמות בחשבון" on the first-workout
       // screen: the answers are saved above, then guest mode is left so the
@@ -282,14 +336,18 @@ export function AppRouter() {
     [status, clearGuest]
   );
 
-  const handleOnboardingSkip = useCallback((data: OnboardingData) => {
-    // The skip dialog promises "you can complete this in settings later", so we
-    // must not throw away what the user already typed. Persist only the valid,
-    // non-empty fields (mirroring the complete path), then mark onboarding done.
-    savePartialOnboardingData(data);
-    localStorage.setItem('onboarding_completed', 'true');
-    setOnboardingDone(true);
-  }, []);
+  const handleOnboardingSkip = useCallback(
+    (data: OnboardingData) => {
+      // The skip dialog promises "you can complete this in settings later", so we
+      // must not throw away what the user already typed. Persist only the valid,
+      // non-empty fields (mirroring the complete path), then mark onboarding done.
+      savePartialOnboardingData(data, joinedCoach);
+      localStorage.setItem('onboarding_completed', 'true');
+      clearJoinedCoach();
+      setOnboardingDone(true);
+    },
+    [joinedCoach]
+  );
 
   if (status === 'loading') {
     return <PageLoader />;
@@ -346,11 +404,17 @@ export function AppRouter() {
   }
 
   // Authenticated invite recipients must reach /join before onboarding; the
-  // invite is consumed there and clearing it returns new accounts to onboarding.
+  // invite is consumed there and clearing it returns new accounts to onboarding,
+  // which then knows the coach they joined (joinedCoach).
   if (!onboardingDone && !pendingInviteRedirect) {
+    if (needsAccountCoachCheck) return <PageLoader />;
     return (
       <Suspense fallback={<PageLoader />}>
-        <OnboardingFlow onComplete={handleOnboardingComplete} onSkip={handleOnboardingSkip} />
+        <OnboardingFlow
+          onComplete={handleOnboardingComplete}
+          onSkip={handleOnboardingSkip}
+          joinedCoach={joinedCoach}
+        />
       </Suspense>
     );
   }
@@ -826,7 +890,7 @@ function NotFound() {
             margin: '10px 0 0',
           }}
         >
-          ייתכן שהדף הוסר, השתנה, או שהקישור ששותף איתך אינו תקין יותר.
+          ייתכן שהדף הוסר, השתנה, או שהקישור ששותף אתכם אינו תקין יותר.
         </p>
       </div>
       <button
@@ -1046,7 +1110,7 @@ function WorkoutPlaceholder() {
             className="flex-center h-64"
             role="status"
             aria-live="polite"
-            aria-label="טוען את מסך האימון"
+            aria-label="מסך האימון נטען"
           >
             <div
               className="w-8 h-8 animate-spin"

@@ -237,8 +237,13 @@ export const listCoachAssignments = async (
   return (data ?? []).map(toAssignment);
 };
 
-/** The current trainee's inbox — direct + group assignments (RLS-scoped). */
-export const listMyAssignments = async (): Promise<Assignment[]> => {
+/**
+ * The current trainee's inbox — direct + group assignments (RLS-scoped).
+ * `throwOnError` lets a screen tell a failed read from an empty inbox.
+ */
+export const listMyAssignments = async (opts?: {
+  throwOnError?: boolean;
+}): Promise<Assignment[]> => {
   const supabase = requireClient();
   // A signed-out guest has no inbox by definition — the RLS-scoped read would
   // only come back 401. Same early-return contract as listCoachAssignments so
@@ -254,6 +259,7 @@ export const listMyAssignments = async (): Promise<Assignment[]> => {
     .order('created_at', { ascending: false });
   if (error) {
     logger.db.error('listMyAssignments failed', error);
+    if (opts?.throwOnError) throw new Error(error.message);
     return [];
   }
   return (data ?? []).map(toAssignment);

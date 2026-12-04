@@ -40,7 +40,7 @@ export const CONDITIONING_EXERCISES: CatalogExercise[] = [
     defaultSets: 1,
     notes: 'קרדיו לכל הגוף שגם מעמיס את הגב - החזר הכי גבוה לזמן.',
     tutorialText:
-      'הסדר תמיד רגליים, גב, ידיים: דחפו ברגליים, הטו את הגו אחורה ורק אז משכו את הידית לחזה. בחזרה - הפוך.',
+      'הסדר תמיד רגליים, גב, ידיים: דחפו ברגליים, הטו את הגו אחורה ורק אז משכו את הידית לחזה. בחזרה - בסדר הפוך.',
     secondaryMuscles: ['Lats', 'Quads', 'Biceps'],
     equipment: 'machine',
   },

@@ -155,7 +155,7 @@ describe('exercise library filtering', () => {
 
     await user.click(screen.getByRole('button', { name: 'סינון' }));
     const levelGroup = await screen.findByRole('group', { name: 'סינון לפי רמת קושי' });
-    await user.click(within(levelGroup).getByRole('button', { name: 'מתקדם' }));
+    await user.click(within(levelGroup).getByRole('button', { name: 'מתקדמים' }));
 
     const names = visibleNames();
     expect(names).toHaveLength(1);
@@ -210,7 +210,7 @@ describe('exercise library filtering', () => {
     await user.click(screen.getByRole('button', { name: 'רגליים' }));
     await user.click(screen.getByRole('button', { name: 'סינון' }));
     const levelGroup = await screen.findByRole('group', { name: 'סינון לפי רמת קושי' });
-    await user.click(within(levelGroup).getByRole('button', { name: 'מתקדם' }));
+    await user.click(within(levelGroup).getByRole('button', { name: 'מתקדמים' }));
 
     // Generic "clear the filter" is unhelpful once several conditions are stacked.
     expect(await screen.findByText(/הסינון צר מדי/)).toBeInTheDocument();

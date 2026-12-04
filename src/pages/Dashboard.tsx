@@ -41,7 +41,10 @@ import { useCoach } from '../contexts/CoachContext';
 import { useData } from '../contexts/DataContext';
 import { useFitnessInsights } from '../hooks/fitness/useFitnessInsights';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
+import { getCoachLinkState } from '../services/coach/messageService';
 import { listMyCoaches } from '../services/coach/relationshipService';
+import { type ScheduledWorkout, getMySchedule } from '../services/coach/scheduleService';
 import { onWorkoutSaved } from '../services/dataEvents';
 import { TRAINING_DAYS, getProgress } from '../services/programProgressService';
 import { getCurrentUser } from '../services/supabaseAuth';
@@ -52,10 +55,128 @@ import {
 } from '../services/trainingProfile';
 import { getWorkoutTemplates } from '../services/workoutDb';
 import type { WorkoutTemplate } from '../types';
+import { toLocalDateStr } from '../utils/dateUtils';
 import { logger } from '../utils/logger';
 
 // The embedded week strip shows the current week only — no week paging.
 const noop = () => {};
+
+// ── The coach's plan, as the home screen needs it ─────────────────────────────
+// A coached trainee's home answers "what does my coach want from me": today's
+// coach workout leads, else the next one the coach planned. Self-guided users
+// (most users) never trigger the schedule read — the cached coach-link probe
+// (shared with the unread badge and TodaysWorkoutCard) answers "nobody" first.
+
+/** How far ahead the home looks for the coach's next planned workout. */
+const COACH_PLAN_LOOKAHEAD_DAYS = 14;
+
+interface CoachPlan {
+  /** An active coach link is KNOWN. Unknown (offline, failed probe) reads as false. */
+  coached: boolean;
+  /** This trainee's schedule rows from today on, oldest first. */
+  rows: readonly ScheduledWorkout[];
+}
+
+const NO_COACH_PLAN: CoachPlan = { coached: false, rows: [] };
+
+function useCoachPlan(refreshKey = 0): CoachPlan {
+  const [plan, setPlan] = useState<CoachPlan>(NO_COACH_PLAN);
+
+  useEffect(() => {
+    // refreshKey triggers a deliberate re-read when a skip or undo lands.
+    void refreshKey;
+    let active = true;
+    const load = async () => {
+      try {
+        const link = await getCoachLinkState();
+        // Unknown: keep what we had (the home stays as it was).
+        if (!active || link === null) return;
+        if (link.coachIds.length === 0) {
+          setPlan(NO_COACH_PLAN);
+          return;
+        }
+        const now = new Date();
+        const until = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + COACH_PLAN_LOOKAHEAD_DAYS - 1
+        );
+        // getMySchedule answers [] on a failed read: the calm state, not an error.
+        const rows = await getMySchedule(toLocalDateStr(now), toLocalDateStr(until));
+        if (active) setPlan({ coached: true, rows });
+      } catch (err) {
+        logger.db.warn('Coach plan for home could not be read (non-fatal)', err);
+      }
+    };
+    const onLinkStateChange = () => void load();
+    void load();
+    // A coach link made or ended on this device, or a failed probe that now has
+    // an answer: read the plan again.
+    window.addEventListener(COACH_LINK_STATE_EVENT, onLinkStateChange);
+    return () => {
+      active = false;
+      window.removeEventListener(COACH_LINK_STATE_EVENT, onLinkStateChange);
+    };
+  }, [refreshKey]);
+
+  return plan;
+}
+
+type CoachFocus =
+  | { kind: 'today'; title: string | null }
+  | { kind: 'next'; title: string | null; date: string }
+  | { kind: 'none' };
+
+/**
+ * What the coach planned that the home should point at.
+ *   today — a planned coach workout today AND TodaysWorkoutCard is showing it
+ *           (its own signal), so its start button can be the one primary action.
+ *           A card that failed or is still loading must not lose the page its
+ *           start button, so a row alone is not enough.
+ *   next  — nothing left to do today: the next planned workout, if any.
+ *   none  — not coached, nothing planned, or today's card is not up yet.
+ */
+function pickCoachFocus(plan: CoachPlan, cardShowsToday: boolean, today: string): CoachFocus {
+  if (!plan.coached) return { kind: 'none' };
+  const planned = plan.rows.filter((r) => r.status === 'planned');
+  const todayRow = planned.find((r) => r.scheduledDate === today);
+  if (todayRow) {
+    return cardShowsToday
+      ? { kind: 'today', title: todayRow.title?.trim() || null }
+      : { kind: 'none' };
+  }
+  const next = planned.find((r) => r.scheduledDate > today);
+  if (!next) return { kind: 'none' };
+  return { kind: 'next', title: next.title?.trim() || null, date: next.scheduledDate };
+}
+
+/** A workout name inside a Hebrew sentence keeps its own direction (FSI…PDI). */
+const isolate = (text: string): string => `\u2068${text}\u2069`;
+
+/** When a future YYYY-MM-DD is, as a trainee says it: מחר / ביום שלישי / ב־5 בנובמבר. */
+function upcomingDayLabel(dateKey: string, now: Date): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const date = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((date.getTime() - startOfToday.getTime()) / 86_400_000);
+  if (days === 1) return 'מחר';
+  if (days > 1 && days < 7) return `ב${date.toLocaleDateString('he-IL', { weekday: 'long' })}`;
+  return `ב־${date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}`;
+}
+
+/** The masthead line for a coach focus, or null to keep the usual one. */
+function coachHeaderLine(focus: CoachFocus, now: Date): string | null {
+  if (focus.kind === 'today') {
+    return focus.title ? `היום: ${isolate(focus.title)} מהמאמן` : 'היום: אימון מהמאמן';
+  }
+  if (focus.kind === 'next') {
+    const when = upcomingDayLabel(focus.date, now);
+    return focus.title
+      ? `האימון הבא מהמאמן: ${isolate(focus.title)}, ${when}`
+      : `האימון הבא מהמאמן: ${when}`;
+  }
+  return null;
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -123,9 +244,28 @@ export default function Dashboard() {
   const hasAnySession = completedSessions.length > 0;
   // Show the dashboard-shaped skeleton only on the first mount-load.
   const showSkeleton = dataLoading && !hasLoadedOnce.current;
+
+  // ProgramCard vs TodaysWorkoutCard: exactly ONE "next workout" block. The
+  // coach-scheduled card reports when it actually has something for today, and
+  // the self-guided program card stands down for as long as it does.
+  const [hasCoachSchedule, setHasCoachSchedule] = useState(false);
+  const handleScheduleChange = useCallback((has: boolean) => setHasCoachSchedule(has), []);
+  // Bumped when the trainee skips today's coach workout or undoes the skip, so
+  // the home's own plan read follows at once (T-165 follow-up).
+  const [coachPlanKey, setCoachPlanKey] = useState(0);
+  const handleCoachScheduleChanged = useCallback(() => setCoachPlanKey((k) => k + 1), []);
+
+  // A coached trainee with the coach's workout planned today: that card's start
+  // button is the one primary action. The mint start slab and the first-run hero
+  // (whose mint "בחרו תבנית מוכנה" was louder than the coach's own start) step
+  // down to one quiet line, and the masthead names the coach's workout.
+  const coachPlan = useCoachPlan(coachPlanKey);
+  const coachFocus = pickCoachFocus(coachPlan, hasCoachSchedule, toLocalDateStr(new Date()));
+  const coachLeadsToday = coachFocus.kind === 'today';
+
   // The zero-session first-run hero owns the start CTA + explanation; when it is
   // showing, the masthead start CTA above would be a second identical mint button.
-  const showFirstRunHero = !showSkeleton && !insightsError && !hasAnySession;
+  const showFirstRunHero = !showSkeleton && !insightsError && !hasAnySession && !coachLeadsToday;
 
   const sortedTemplates = useMemo(() => {
     return [...templates.filter((t) => t.isFavorite), ...templates.filter((t) => !t.isFavorite)];
@@ -234,18 +374,15 @@ export default function Dashboard() {
   );
 
   // A returning trainee reads a fact in the masthead ("אימון אחרון אתמול · 3
-  // אימונים השבוע"); first-run keeps the onboarding instruction.
-  const headerLine = hasAnySession ? headerSubtitle(homeStats) : null;
-
-  // ProgramCard vs TodaysWorkoutCard: exactly ONE "next workout" block. The
-  // coach-scheduled card reports when it actually has something for today, and
-  // the self-guided program card stands down for as long as it does.
-  const [hasCoachSchedule, setHasCoachSchedule] = useState(false);
-  const handleScheduleChange = useCallback((has: boolean) => setHasCoachSchedule(has), []);
+  // אימונים השבוע"); first-run keeps the onboarding instruction. A coached
+  // trainee reads the coach's plan instead: today's workout, else the next one.
+  const headerLine =
+    coachHeaderLine(coachFocus, new Date()) ?? (hasAnySession ? headerSubtitle(homeStats) : null);
 
   // The novice hint is onboarding, not furniture — it retires once the trainee
-  // has clearly learned the flow.
-  const showNoviceHint = hasAnySession && completedSessions.length < 3;
+  // has clearly learned the flow. It points at the start slab, which is not
+  // there while the coach's workout leads.
+  const showNoviceHint = hasAnySession && completedSessions.length < 3 && !coachLeadsToday;
 
   return (
     <div
@@ -325,11 +462,28 @@ export default function Dashboard() {
           {/* 0. The coach's workout for today, when one is scheduled — the most
               specific answer to "what do I do today", so it leads. Renders
               nothing for guests, self-guided users and on any load error. */}
-          <TodaysWorkoutCard onHasScheduleChange={handleScheduleChange} />
+          <TodaysWorkoutCard
+            onHasScheduleChange={handleScheduleChange}
+            onScheduleChanged={handleCoachScheduleChanged}
+          />
 
           {/* 1. Primary CTA — opens the start-workout choice sheet. Suppressed on
-              first-run (FirstRunHero owns the start action). */}
-          {!showFirstRunHero && (
+              first-run (FirstRunHero owns the start action). While the coach's
+              workout leads (the card above), it is one quiet line instead. */}
+          {!showFirstRunHero && coachLeadsToday && (
+            <button
+              type="button"
+              onClick={openStartSheet}
+              className="cta-ghost focus-ring"
+              aria-haspopup="dialog"
+              aria-expanded={isStartSheetOpen}
+              style={{ width: '100%', gap: 6 }}
+            >
+              בחירת אימון אחר
+              <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+            </button>
+          )}
+          {!showFirstRunHero && !coachLeadsToday && (
             <button
               type="button"
               onClick={openStartSheet}
@@ -402,11 +556,14 @@ export default function Dashboard() {
               {/* A coach-to-be has just finished onboarding with zero workouts:
                   this is exactly when the coach-account path matters most. */}
               {hasCoachIntent && <CoachIntentEntry />}
-              <FirstRunHero
-                onStartTemplate={goToTemplates}
-                onStartEmpty={handleEmptyWorkout}
-                onCardio={handleCardio}
-              />
+              {!coachLeadsToday && (
+                <FirstRunHero
+                  onStartTemplate={goToTemplates}
+                  onStartEmpty={handleEmptyWorkout}
+                  onCardio={handleCardio}
+                  hasCoach={coachPlan.coached}
+                />
+              )}
             </>
           ) : (
             renderPopulatedBody()
@@ -581,6 +738,7 @@ const FirstRunHero = memo(function FirstRunHero({
   onStartTemplate,
   onStartEmpty,
   onCardio,
+  hasCoach = false,
 }: {
   /** Recommended path: open template library with ready exercises. */
   onStartTemplate: () => void;
@@ -588,6 +746,8 @@ const FirstRunHero = memo(function FirstRunHero({
   onStartEmpty: () => void;
   /** Runners: the cardio screen. */
   onCardio: () => void;
+  /** Already linked to a coach: the "יש לכם קוד מאמן?" link asks nothing of them. */
+  hasCoach?: boolean;
 }) {
   return (
     <FadeIn>
@@ -737,14 +897,16 @@ const FirstRunHero = memo(function FirstRunHero({
           <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
         </button>
 
-        <Link
-          to="/my-coach"
-          className="cta-ghost focus-ring"
-          style={{ width: '100%', textDecoration: 'none' }}
-        >
-          יש לכם קוד מאמן?
-          <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-        </Link>
+        {!hasCoach && (
+          <Link
+            to="/my-coach"
+            className="cta-ghost focus-ring"
+            style={{ width: '100%', textDecoration: 'none' }}
+          >
+            יש לכם קוד מאמן?
+            <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+          </Link>
+        )}
       </section>
     </FadeIn>
   );
@@ -853,7 +1015,9 @@ const FindCoachCard = memo(function FindCoachCard() {
       try {
         const user = await getCurrentUser();
         if (!user) return; // guests can't accept an invite — don't prompt
-        const coaches = await listMyCoaches('active');
+        // throwOnError: a failed read lands in the catch below (stay hidden)
+        // instead of reading as "no coach" and prompting a coached trainee.
+        const coaches = await listMyCoaches('active', { throwOnError: true });
         if (!cancelled) setShow(coaches.length === 0);
       } catch {
         // Offline / unconfigured / lookup error — stay hidden.

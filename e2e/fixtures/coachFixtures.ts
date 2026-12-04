@@ -692,3 +692,46 @@ export function buildCoachFixtures(now: number = Date.now()): Tables {
     ],
   };
 }
+
+/**
+ * A coach approved a few minutes ago: only the rows approval writes
+ * (`admin_assign_coach` / `become_coach`): profiles.role = 'coach', a
+ * coach_profiles row with no business name, and the free 5-seat subscription.
+ * No trainees, no programs, no invites, no groups, no messages. Every table
+ * the full fixture knows is present and empty, so the walk logs no UNKNOWN
+ * table for a read that is simply empty.
+ */
+export function buildEmptyCoachFixtures(now: number = Date.now()): Tables {
+  const tables: Tables = {};
+  for (const name of Object.keys(buildCoachFixtures(now))) tables[name] = [];
+  const approved = now - 10 * 60_000;
+  tables.profiles = [profile(COACH_ID, COACH_NAME, 'coach', approved)];
+  tables.coach_profiles = [
+    {
+      id: COACH_ID,
+      business_name: null,
+      bio: null,
+      settings: {},
+      created_at: iso(approved),
+      updated_at: iso(approved),
+    },
+  ];
+  tables.coach_subscriptions = [
+    {
+      coach_id: COACH_ID,
+      plan: 'free',
+      seat_limit: 5,
+      status: 'active',
+      created_at: iso(approved),
+    },
+  ];
+  tables.user_age_verification = [
+    {
+      user_id: COACH_ID,
+      age_verified: true,
+      parental_consent_status: 'not_required',
+      created_at: iso(approved),
+    },
+  ];
+  return tables;
+}

@@ -22,6 +22,7 @@ import {
   listClients,
   sendBulkMessage,
   setClientStatus,
+  withFallbackNames,
 } from '../../services/coach';
 import type { CoachClient } from '../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
@@ -52,7 +53,10 @@ export default function CoachClients() {
     error,
     reload,
   } = useAsyncData<RosterEntry[]>(
-    () => listClients('active').then((clients) => getClientsRoster(clients)),
+    () =>
+      listClients('active')
+        .then(withFallbackNames)
+        .then((clients) => getClientsRoster(clients)),
     []
   );
   const { data: seats, reload: reloadSeats } = useAsyncData(() => getSeatUsage(), {
@@ -64,7 +68,7 @@ export default function CoachClients() {
   // paused trainee vanished for good, although the pause dialog promises the
   // coach can bring them back at any time.
   const { data: paused, reload: reloadPaused } = useAsyncData<CoachClient[]>(
-    () => listClients('paused'),
+    () => listClients('paused').then(withFallbackNames),
     []
   );
   const [resumingId, setResumingId] = useState<string | null>(null);
@@ -198,10 +202,10 @@ export default function CoachClients() {
     setActiveBucket(null);
   };
 
-  // Hide the seat subtitle until meaningful (avoid a "0/0 מושבים" flash); digits
-  // render LTR inside the RTL header.
+  // Hide the seat subtitle until meaningful (avoid a "0/0 מושבים" flash, and a
+  // "0/5" to a coach with nobody yet); digits render LTR inside the RTL header.
   const seatSubtitle =
-    seats.limit > 0 ? (
+    seats.limit > 0 && seats.used > 0 ? (
       <>
         <bdi dir="ltr">
           {seats.used}/{seats.limit}
@@ -237,15 +241,17 @@ export default function CoachClients() {
                 <CheckSquare size={18} aria-hidden="true" />
               </Button>
             ))}
-          <Button
-            variant="primary"
-            size="icon"
-            aria-label="הזמנת מתאמן"
-            onClick={() => navigate('/coach/invites')}
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
-          >
-            <UserPlus size={18} aria-hidden="true" />
-          </Button>
+          {rows.length > 0 && (
+            <Button
+              variant="primary"
+              size="icon"
+              aria-label="הזמנת מתאמן"
+              onClick={() => navigate('/coach/invites')}
+              style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
+            >
+              <UserPlus size={18} aria-hidden="true" />
+            </Button>
+          )}
         </div>
       }
     >
@@ -259,16 +265,18 @@ export default function CoachClients() {
             />
           </div>
         )}
-        <div className="mb-2">
-          <Input
-            type="text"
-            dir="rtl"
-            placeholder="חיפוש לפי שם…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="חיפוש מתאמן לפי שם"
-          />
-        </div>
+        {rows.length > 0 && (
+          <div className="mb-2">
+            <Input
+              type="text"
+              dir="rtl"
+              placeholder="חיפוש לפי שם…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="חיפוש מתאמן לפי שם"
+            />
+          </div>
+        )}
         {allTags.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
             {allTags.map((tag) => {
@@ -302,17 +310,19 @@ export default function CoachClients() {
             })}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-          <SortButton active={sort === 'attention'} onClick={() => setSort('attention')}>
-            תשומת לב
-          </SortButton>
-          <SortButton active={sort === 'name'} onClick={() => setSort('name')}>
-            שם
-          </SortButton>
-          <SortButton active={sort === 'activity'} onClick={() => setSort('activity')}>
-            פעילות אחרונה
-          </SortButton>
-        </div>
+        {rows.length > 0 && (
+          <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
+            <SortButton active={sort === 'attention'} onClick={() => setSort('attention')}>
+              תשומת לב
+            </SortButton>
+            <SortButton active={sort === 'name'} onClick={() => setSort('name')}>
+              שם
+            </SortButton>
+            <SortButton active={sort === 'activity'} onClick={() => setSort('activity')}>
+              פעילות אחרונה
+            </SortButton>
+          </div>
+        )}
         {!loading && !error && rows.length > 0 && hasFilter && (
           <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
             <span
@@ -337,7 +347,7 @@ export default function CoachClients() {
           <EmptyState
             illustration="generic"
             title="עדיין אין מתאמנים מחוברים"
-            description="הזמינו מתאמן דרך כפתור ההזמנה למעלה."
+            description="שלחו הזמנה בוואטסאפ. מתאמנים שיצטרפו יופיעו כאן."
             action={{ label: 'הזמנת מתאמן', onClick: () => navigate('/coach/invites') }}
           />
         ) : filtered.length === 0 ? (

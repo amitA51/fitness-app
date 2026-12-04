@@ -151,9 +151,14 @@ export const setClientStatus = async (
 
 // ---- Trainee side ----------------------------------------------------------
 
-/** The coaches linked to the current user (trainee's "My Coach" view). */
+/**
+ * The coaches linked to the current user (trainee's "My Coach" view).
+ * Pass `throwOnError` where a failed read must not read as "no coach": the
+ * screen then shows its error state instead of the connect-a-coach form.
+ */
 export const listMyCoaches = async (
-  status: CoachClient['status'] | 'all' = 'active'
+  status: CoachClient['status'] | 'all' = 'active',
+  opts?: { throwOnError?: boolean }
 ): Promise<CoachClient[]> => {
   const supabase = requireClient();
   const user = await getCurrentUser();
@@ -165,6 +170,7 @@ export const listMyCoaches = async (
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {
     logger.db.error('listMyCoaches failed', error);
+    if (opts?.throwOnError) throw new Error(error.message);
     return [];
   }
   return (data ?? []).map(toCoachClient);

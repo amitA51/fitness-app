@@ -23,36 +23,28 @@ export interface ComparisonData {
 // ============================================================
 // COUNT-UP VALUE
 // ----------------------------------------------------------------------------
-// RAF-driven rolling number (useCountUp writes to textContent — no React
-// re-render). Replaces the old setInterval AnimatedCounter which forced ~40
-// re-renders per counter. The number span is dir="ltr" so the thousands
-// separator never gets reordered by the surrounding RTL Hebrew, and the JSX
-// renders the final value as the SSR / screen-reader fallback.
+// Static supporting number. The three small tiles used to roll up from 0 over
+// ~1.8 s while the header line above already printed the totals, so for that
+// second the screen disagreed with itself (T-162 screen 06, T-166). Only the
+// hero keeps the count-up. The number span is dir="ltr" so the thousands
+// separator never gets reordered by the surrounding RTL Hebrew.
 // ============================================================
 
-interface CountUpValueProps {
+interface StaticValueProps {
   value: number;
   suffix?: string;
-  delay?: number;
   format?: (value: number) => string;
 }
 
-const CountUpValue: React.FC<CountUpValueProps> = memo(
-  ({ value, suffix = '', delay = 0, format = formatInt }) => {
-    const ref = useRef<HTMLSpanElement>(null);
-    useCountUp(ref, value, { delay, format, ease: EASE.out });
-
-    return (
-      <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <span ref={ref} dir="ltr">
-          {format(value)}
-        </span>
-        {suffix}
-      </span>
-    );
-  }
+const StaticValue: React.FC<StaticValueProps> = memo(
+  ({ value, suffix = '', format = formatInt }) => (
+    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <span dir="ltr">{format(value)}</span>
+      {suffix}
+    </span>
+  )
 );
-CountUpValue.displayName = 'CountUpValue';
+StaticValue.displayName = 'StaticValue';
 
 // ============================================================
 // COMPARISON BADGE
@@ -196,47 +188,45 @@ interface StatCardProps {
 // as secondary. Entrance is driven by the StatsGrid master timeline (scoped
 // .js-stat-cell selector); the card renders at its final position and the
 // timeline tweens it in.
-const StatCard: React.FC<StatCardProps> = memo(
-  ({ label, value, suffix, delay = 0, format = formatInt }) => {
-    return (
+const StatCard: React.FC<StatCardProps> = memo(({ label, value, suffix, format = formatInt }) => {
+  return (
+    <div
+      className="js-stat-cell"
+      style={{
+        padding: '12px 10px',
+        background: 'var(--fs-surface-2)',
+        border: '1px solid var(--fs-steel)',
+        borderRadius: '16px 12px 16px 12px',
+        textAlign: 'center',
+      }}
+    >
       <div
-        className="js-stat-cell"
         style={{
-          padding: '12px 10px',
-          background: 'var(--fs-surface-2)',
-          border: '1px solid var(--fs-steel)',
-          borderRadius: '16px 12px 16px 12px',
-          textAlign: 'center',
+          fontFamily: 'var(--font-display)',
+          fontWeight: 700,
+          fontSize: 24,
+          color: 'var(--fs-heading)',
+          letterSpacing: '-0.02em',
+          lineHeight: 1,
+          fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <div
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 24,
-            color: 'var(--fs-heading)',
-            letterSpacing: '-0.02em',
-            lineHeight: 1,
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          <CountUpValue value={value} suffix={suffix} delay={delay} format={format} />
-        </div>
-        <div
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 9,
-            letterSpacing: '-0.01em',
-            color: 'var(--fs-muted)',
-            marginTop: 6,
-          }}
-        >
-          {label}
-        </div>
+        <StaticValue value={value} suffix={suffix} format={format} />
       </div>
-    );
-  }
-);
+      <div
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 9,
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+          marginTop: 6,
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+});
 StatCard.displayName = 'StatCard';
 
 // ============================================================

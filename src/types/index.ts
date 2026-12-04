@@ -345,6 +345,8 @@ export interface ActiveExercise extends ExerciseCatalogEntry {
   tempo?: string;
   defaultRestTime?: number;
   targetRestTime?: number;
+  /** Coach-prescribed working load in kg (if explicitly set in ProgramBuilder). */
+  targetWeight?: number;
   tutorialText?: string;
   programExtras?: ProgramExtras;
   isCompleted?: boolean;

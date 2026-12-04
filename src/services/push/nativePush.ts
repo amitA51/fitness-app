@@ -17,6 +17,9 @@
 //     stored copy, and the call refreshes last_seen on the server.
 //   * Sign-out removes this device's row (removeNativePushDevice) while the
 //     session is still valid.
+//   * Settings -> התראות has the way back (T-167): on = acceptPushRationale(),
+//     off = disableNativePush() (deletes this device's row; the card then
+//     never asks again, only the switch turns it back on).
 // The plugin's JS package is never imported: like every other plugin here it is
 // reached by name through loadCapacitorPlugin, so the web bundle stays free of it.
 // ============================================================================
@@ -77,7 +80,13 @@ export type PushRegisterResult =
     };
 
 interface RationaleDecision {
-  decision: 'accepted' | 'declined';
+  /**
+   * accepted: "הפעלת התראות" on the card or the Settings switch turned on.
+   * declined: "לא עכשיו" on the card, offered again after two weeks.
+   * disabled: the Settings switch turned off. The card never asks again;
+   * only the switch turns it back on.
+   */
+  decision: 'accepted' | 'declined' | 'disabled';
   at: number;
 }
 
@@ -97,7 +106,9 @@ const readDecision = (): RationaleDecision | null => {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<RationaleDecision>;
     if (
-      (parsed.decision === 'accepted' || parsed.decision === 'declined') &&
+      (parsed.decision === 'accepted' ||
+        parsed.decision === 'declined' ||
+        parsed.decision === 'disabled') &&
       typeof parsed.at === 'number'
     ) {
       return { decision: parsed.decision, at: parsed.at };
@@ -215,7 +226,7 @@ const runExclusive = (task: () => Promise<PushRegisterResult>): Promise<PushRegi
 export const shouldOfferPushRationale = async (now: number = Date.now()): Promise<boolean> => {
   if (!isNativePushPlatform()) return false;
   const decision = readDecision();
-  if (decision?.decision === 'accepted') return false;
+  if (decision?.decision === 'accepted' || decision?.decision === 'disabled') return false;
   if (decision?.decision === 'declined' && now - decision.at < RATIONALE_REOFFER_MS) return false;
   if (!(await isSignedIn())) return false;
   const plugin = await loadPlugin();
@@ -270,8 +281,39 @@ export const declinePushRationale = (now: number = Date.now()): void => {
 };
 
 // ---------------------------------------------------------------------------
-// Sign-out
+// Removing this device (sign-out, Settings switch off)
 // ---------------------------------------------------------------------------
+
+/** Deletes this device's push_devices row under the user's own RLS (3 s cap). */
+const deleteDeviceRow = async (token: string): Promise<boolean> => {
+  if (!isSupabaseConfigured() || !supabase) return false;
+  try {
+    return await Promise.race([
+      supabase
+        .from('push_devices')
+        .delete()
+        .eq('token', token)
+        .then(({ error }) => !error),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), SIGN_OUT_TIMEOUT_MS)),
+    ]);
+  } catch (err) {
+    logger.app.warn('push_devices delete failed', err);
+    return false;
+  }
+};
+
+/**
+ * The server could not be told: drop the APNs registration on the device, so
+ * this phone stops receiving notices (Apple then answers 410 and the sender
+ * deletes the row).
+ */
+const unregisterOnDevice = async (): Promise<void> => {
+  try {
+    await (await loadPlugin())?.unregister();
+  } catch (err) {
+    logger.app.warn('APNs unregister failed', err);
+  }
+};
 
 /**
  * Sign-out hook. Call BEFORE the session is dropped: the delete runs under the
@@ -286,29 +328,56 @@ export const removeNativePushDevice = async (): Promise<void> => {
   const token = readStoredToken();
   forgetLocalPushState();
   if (!token) return;
-
-  let deleted = false;
-  if (isSupabaseConfigured() && supabase) {
-    try {
-      const outcome = await Promise.race([
-        supabase
-          .from('push_devices')
-          .delete()
-          .eq('token', token)
-          .then(({ error }) => !error),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), SIGN_OUT_TIMEOUT_MS)),
-      ]);
-      deleted = outcome;
-    } catch (err) {
-      logger.app.warn('push_devices delete on sign-out failed', err);
-    }
-  }
+  const deleted = await deleteDeviceRow(token);
   if (deleted || !isNativePushPlatform()) return;
+  await unregisterOnDevice();
+};
+
+// ---------------------------------------------------------------------------
+// Settings switch (NotificationsSection) — the way back after "לא עכשיו"
+// ---------------------------------------------------------------------------
+
+/**
+ * unsupported: not the iOS app, signed out, or no plugin (the row is hidden).
+ * blocked: notifications are off in iOS Settings; iOS will not prompt again.
+ * on: accepted, allowed by iOS, and this device's token is saved.
+ */
+export type NativePushStatus = 'unsupported' | 'blocked' | 'on' | 'off';
+
+export const getNativePushStatus = async (): Promise<NativePushStatus> => {
+  if (!isNativePushPlatform()) return 'unsupported';
+  if (!(await isSignedIn())) return 'unsupported';
+  const plugin = await loadPlugin();
+  if (!plugin) return 'unsupported';
+  let receive: PushPermission;
   try {
-    await (await loadPlugin())?.unregister();
-  } catch (err) {
-    logger.app.warn('APNs unregister on sign-out failed', err);
+    receive = (await plugin.checkPermissions()).receive;
+  } catch {
+    return 'unsupported';
   }
+  if (receive === 'denied') return 'blocked';
+  const accepted = readDecision()?.decision === 'accepted';
+  return accepted && receive === 'granted' && readStoredToken() ? 'on' : 'off';
+};
+
+/**
+ * The switch turned off: this device's row is deleted (the server stops
+ * sending to it) and the rationale card will not ask again. The account stays
+ * signed in. Turning the switch on again is acceptPushRationale().
+ */
+export const disableNativePush = async (now: number = Date.now()): Promise<void> => {
+  if (!isNativePushPlatform()) return;
+  // A registration still in flight would save the token again after the delete.
+  if (inFlight) await inFlight.catch(() => undefined);
+  writeDecision('disabled', now);
+  const token = readStoredToken();
+  try {
+    localStorage.removeItem(PUSH_TOKEN_KEY);
+  } catch {
+    // Nothing else to do.
+  }
+  if (!token) return;
+  if (!(await deleteDeviceRow(token))) await unregisterOnDevice();
 };
 
 // ---------------------------------------------------------------------------

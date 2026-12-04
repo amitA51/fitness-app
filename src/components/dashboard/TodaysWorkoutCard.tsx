@@ -19,6 +19,7 @@ import {
   type ScheduledWorkout,
   getTodaysScheduledWorkouts,
   markScheduleStatus,
+  undoScheduleSkip,
 } from '../../services/coach/scheduleService';
 import { getCurrentUser } from '../../services/supabaseAuth';
 import { prepareTemplateForStart } from '../../services/supabaseSyncOrchestrator';
@@ -64,6 +65,13 @@ const START_ERROR_TEXT = 'לא הצלחנו לטעון את האימון. בדק
 
 /** A skip that did not reach the server: the coach still sees the workout as planned. */
 const SKIP_ERROR_TEXT = 'הדילוג לא נשמר. בדקו את החיבור ונסו שוב.';
+
+/** Shown after a skip lands, with a "ביטול" action: a mis-tap must not stick. */
+const SKIPPED_TEXT = 'דילגתם על האימון';
+const UNDO_LABEL = 'ביטול';
+/** How long the undo stays on screen. Long enough to notice a mis-tap in a gym. */
+const UNDO_WINDOW_MS = 6000;
+const UNDO_ERROR_TEXT = 'ביטול הדילוג לא נשמר. בדקו את החיבור ונסו שוב.';
 
 interface RowProps {
   item: ScheduledWorkout;
@@ -189,9 +197,19 @@ export interface TodaysWorkoutCardProps {
    * coach's plan wins, since it is the one someone else is expecting today.
    */
   onHasScheduleChange?: (hasSchedule: boolean) => void;
+  /**
+   * Called after the trainee skips today's coach workout or undoes that skip
+   * (the write landed and the card re-read its rows). Home re-reads its own
+   * coach plan so the masthead and the quiet start line follow at once instead
+   * of still pointing at a workout that is now skipped.
+   */
+  onScheduleChanged?: () => void;
 }
 
-export function TodaysWorkoutCard({ onHasScheduleChange }: TodaysWorkoutCardProps = {}) {
+export function TodaysWorkoutCard({
+  onHasScheduleChange,
+  onScheduleChanged,
+}: TodaysWorkoutCardProps = {}) {
   const navigate = useNavigate();
   const [userId, setUserId] = useState<string | null>(null);
   const [items, setItems] = useState<ScheduledWorkout[]>([]);
@@ -306,6 +324,31 @@ export function TodaysWorkoutCard({ onHasScheduleChange }: TodaysWorkoutCardProp
     [navigate]
   );
 
+  // Undo a skip: back to planned, so the coach sees it as still to do. Runs
+  // even when the card has unmounted (the toast outlives it); only the state
+  // updates are skipped then.
+  const handleUndoSkip = useCallback(
+    async (item: ScheduledWorkout) => {
+      if (mountedRef.current) setBusyId(item.id);
+      try {
+        const { error } = await undoScheduleSkip(item.id);
+        if (error) {
+          logger.db.warn('Failed to undo a skipped scheduled workout', error);
+          showToast(UNDO_ERROR_TEXT, 'error');
+          return;
+        }
+        await load();
+        onScheduleChanged?.();
+      } catch (e) {
+        logger.db.warn('Failed to undo a skipped scheduled workout', e);
+        showToast(UNDO_ERROR_TEXT, 'error');
+      } finally {
+        if (mountedRef.current) setBusyId(null);
+      }
+    },
+    [load, onScheduleChanged]
+  );
+
   const handleSkip = useCallback(
     async (item: ScheduledWorkout) => {
       setBusyId(item.id);
@@ -319,6 +362,13 @@ export function TodaysWorkoutCard({ onHasScheduleChange }: TodaysWorkoutCardProp
           return;
         }
         await load();
+        onScheduleChanged?.();
+        // A mis-tap on "דלגו" used to mark the coach's workout skipped for good.
+        showToast(SKIPPED_TEXT, {
+          variant: 'info',
+          duration: UNDO_WINDOW_MS,
+          action: { label: UNDO_LABEL, onClick: () => void handleUndoSkip(item) },
+        });
       } catch (e) {
         logger.db.warn('Failed to skip scheduled workout', e);
         showToast(SKIP_ERROR_TEXT, 'error');
@@ -326,7 +376,7 @@ export function TodaysWorkoutCard({ onHasScheduleChange }: TodaysWorkoutCardProp
         if (mountedRef.current) setBusyId(null);
       }
     },
-    [load]
+    [load, handleUndoSkip, onScheduleChanged]
   );
 
   // Only a RESOLVED, non-empty schedule counts as "the coach owns today" — a

@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => ({
   subscribeToUserTable: vi.fn(() => () => {}),
   prepareTemplateForStart: vi.fn(async () => 'local' as const),
   markScheduleStatus: vi.fn(async (): Promise<{ error: string | null }> => ({ error: null })),
+  undoScheduleSkip: vi.fn(async (): Promise<{ error: string | null }> => ({ error: null })),
   showToast: vi.fn(),
+  /** Status the next schedule read returns for the one row. */
+  status: 'planned' as 'planned' | 'skipped' | 'done',
 }));
 
 vi.mock('../ui/GlobalToast', () => ({ showToast: mocks.showToast }));
@@ -42,12 +45,13 @@ vi.mock('../../services/coach/scheduleService', () => ({
       assignmentId: null,
       scheduledDate: '2026-10-22',
       title: 'רגליים',
-      status: 'planned',
+      status: mocks.status,
       sessionId: null,
       completedAt: null,
     },
   ],
   markScheduleStatus: mocks.markScheduleStatus,
+  undoScheduleSkip: mocks.undoScheduleSkip,
 }));
 vi.mock('../../services/supabaseSyncOrchestrator', () => ({
   prepareTemplateForStart: mocks.prepareTemplateForStart,
@@ -66,19 +70,79 @@ const renderCard = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.linkState = { coachIds: ['coach-1'] };
+  mocks.status = 'planned';
   mocks.prepareTemplateForStart.mockResolvedValue('local');
-  mocks.markScheduleStatus.mockResolvedValue({ error: null });
+  mocks.markScheduleStatus.mockImplementation(async () => {
+    mocks.status = 'skipped';
+    return { error: null };
+  });
+  mocks.undoScheduleSkip.mockImplementation(async () => {
+    mocks.status = 'planned';
+    return { error: null };
+  });
 });
 
+/** The action of the "דילגתם על האימון" toast, as the user would tap it. */
+const undoAction = (): (() => void) => {
+  const call = mocks.showToast.mock.calls.find(([text]) => text === 'דילגתם על האימון');
+  const options = call?.[1] as { action?: { label: string; onClick: () => void } } | undefined;
+  if (!options?.action) throw new Error('no undo offered');
+  expect(options.action.label).toBe('ביטול');
+  return options.action.onClick;
+};
+
 describe('TodaysWorkoutCard', () => {
-  it('marks the workout skipped', async () => {
+  it('marks the workout skipped and offers to undo it', async () => {
     const user = userEvent.setup();
     renderCard();
 
     await user.click(await screen.findByRole('button', { name: 'דלגו על רגליים' }));
 
     await waitFor(() => expect(mocks.markScheduleStatus).toHaveBeenCalledWith('w1', 'skipped'));
-    expect(mocks.showToast).not.toHaveBeenCalled();
+    expect(await screen.findByText('דולג')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.showToast).toHaveBeenCalledWith(
+        'דילגתם על האימון',
+        expect.objectContaining({ variant: 'info', duration: 6000 })
+      )
+    );
+    expect(mocks.undoScheduleSkip).not.toHaveBeenCalled();
+  });
+
+  it('undo puts the workout back to planned', async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(await screen.findByRole('button', { name: 'דלגו על רגליים' }));
+    await screen.findByText('דולג');
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalled());
+
+    act(() => undoAction()());
+
+    await waitFor(() => expect(mocks.undoScheduleSkip).toHaveBeenCalledWith('w1'));
+    // Start and skip are offered again.
+    expect(await screen.findByRole('button', { name: 'התחילו את רגליים' })).toBeEnabled();
+    expect(screen.queryByText('דולג')).toBeNull();
+  });
+
+  it('says so when the undo did not reach the server', async () => {
+    mocks.undoScheduleSkip.mockResolvedValueOnce({ error: 'network' });
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(await screen.findByRole('button', { name: 'דלגו על רגליים' }));
+    await screen.findByText('דולג');
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalled());
+
+    act(() => undoAction()());
+
+    await waitFor(() =>
+      expect(mocks.showToast).toHaveBeenCalledWith(
+        'ביטול הדילוג לא נשמר. בדקו את החיבור ונסו שוב.',
+        'error'
+      )
+    );
+    expect(screen.getByText('דולג')).toBeInTheDocument();
   });
 
   it('says so when the skip did not reach the server', async () => {
@@ -97,6 +161,8 @@ describe('TodaysWorkoutCard', () => {
     );
     // The row is still offered: start and skip are both there to try again.
     expect(screen.getByRole('button', { name: 'דלגו על רגליים' })).toBeEnabled();
+    // No undo is offered for a skip that never happened.
+    expect(mocks.showToast).not.toHaveBeenCalledWith('דילגתם על האימון', expect.anything());
   });
   it('starts at once when the workout is ready', async () => {
     const user = userEvent.setup();

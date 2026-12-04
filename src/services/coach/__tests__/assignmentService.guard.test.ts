@@ -82,3 +82,24 @@ describe('listMyAssignments auth guard', () => {
     expect(out[0]?.templateId).toBe('t1');
   });
 });
+
+describe('listMyAssignments failed read (T-165)', () => {
+  it('keeps returning [] by default, for the callers that treat a failure as nothing', async () => {
+    mocks.resultQueue.push({ data: null, error: { message: 'network down' } });
+
+    await expect(listMyAssignments()).resolves.toEqual([]);
+  });
+
+  it('throws with throwOnError, so MyCoach can show its error state instead of an empty inbox', async () => {
+    mocks.resultQueue.push({ data: null, error: { message: 'network down' } });
+
+    await expect(listMyAssignments({ throwOnError: true })).rejects.toThrow('network down');
+  });
+
+  it('still returns [] for a signed-out caller with throwOnError (no inbox is not an error)', async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    await expect(listMyAssignments({ throwOnError: true })).resolves.toEqual([]);
+    expect(mocks.mockFrom).not.toHaveBeenCalled();
+  });
+});

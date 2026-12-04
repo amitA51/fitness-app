@@ -53,16 +53,19 @@ export default function CoachPrograms() {
       title="ספריית התוכניות"
       onBack={() => navigate('/coach')}
       actions={
-        <Button
-          variant="primary"
-          size="icon"
-          aria-label="תוכנית חדשה"
-          onClick={() => setBuilderOpen(true)}
-          className="shrink-0"
-          style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
-        >
-          <Plus size={18} aria-hidden="true" />
-        </Button>
+        // An empty library has its own button below; one action is enough.
+        !loading && (error || templates.length > 0) ? (
+          <Button
+            variant="primary"
+            size="icon"
+            aria-label="תוכנית חדשה"
+            onClick={() => setBuilderOpen(true)}
+            className="shrink-0"
+            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
+          >
+            <Plus size={18} aria-hidden="true" />
+          </Button>
+        ) : undefined
       }
     >
       <Section title="התוכניות שלי">
@@ -75,7 +78,7 @@ export default function CoachPrograms() {
             illustration="generic"
             title="עדיין אין תוכניות בספרייה"
             description="בנו תוכנית פעם אחת ושייכו אותה לכל מתאמן או קבוצה בלחיצה."
-            action={{ label: 'תוכנית חדשה', onClick: () => setBuilderOpen(true) }}
+            action={{ label: 'בניית תוכנית', onClick: () => setBuilderOpen(true) }}
           />
         ) : (
           templates.map((tpl) => {

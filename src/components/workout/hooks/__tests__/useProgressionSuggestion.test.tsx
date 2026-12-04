@@ -237,6 +237,34 @@ describe('useProgressionSuggestion', () => {
     expect(result.current).toMatchObject({ kind: 'hold', weight: 50, reps: 12 });
   });
 
+  it('yields to a coach-prescribed weight: the coach’s number wins, no competing chip', async () => {
+    mockedGetSessions.mockResolvedValue([
+      session('2026-09-01', 'Goblet Squat', sets(20, [10, 10, 10])),
+      session('2026-09-04', 'Goblet Squat', sets(20, [10, 10, 10])),
+    ]);
+    // Same history that yields "↑ 22 ק״ג" in the first test of this block.
+    const initialProps: { prescribedWeight?: number } = { prescribedWeight: 18 };
+    const { result, rerender } = renderHook(
+      ({ prescribedWeight }: { prescribedWeight?: number }) =>
+        useProgressionSuggestion({
+          exerciseName: 'Goblet Squat',
+          equipment: 'dumbbell',
+          repRange: undefined,
+          workingSets: 3,
+          prescribedWeight,
+        }),
+      { initialProps }
+    );
+    await waitFor(() => expect(mockedGetSessions).toHaveBeenCalled());
+    // Let the history land; the chip must still stay away.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current).toBeNull();
+
+    // Without a prescription the very same history brings the chip back.
+    rerender({ prescribedWeight: undefined });
+    await waitFor(() => expect(result.current).toMatchObject({ kind: 'increase', weight: 22 }));
+  });
+
   it('stays null when the read fails', async () => {
     mockedGetSessions.mockRejectedValue(new Error('idb down'));
     const { result } = renderHook(() =>

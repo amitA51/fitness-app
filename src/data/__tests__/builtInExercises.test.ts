@@ -53,6 +53,50 @@ describe('built-in exercise catalog', () => {
     expect(englishOnly).toEqual([]);
   });
 
+  it('addresses the user in the plural voice, never masculine singular', () => {
+    // The tutorial is read mid-workout by every trainee, so "שמור על הגב" would
+    // speak to half of them in the wrong gender. Only unambiguous forms are listed:
+    // words that are also nouns in gym Hebrew (מתח, צעד, לחץ) are left out.
+    const singular = [
+      'הורד',
+      'דחוף',
+      'משוך',
+      'שמור',
+      'כווץ',
+      'הרם',
+      'החזק',
+      'כופף',
+      'שכב',
+      'הארך',
+      'תלה',
+      'כרע',
+      'בעט',
+      'פצל',
+      'הטה',
+      'סובב',
+      'השתמש',
+      'שלוט',
+      'נשוף',
+      'התחל',
+      'חזור',
+      'בצע',
+      'הפרד',
+      'תתן',
+      'אתה',
+      'שלך',
+      'מולך',
+      'כלפייך',
+      'מאחוריך',
+    ];
+    const pattern = new RegExp(
+      `(?<![\\u05D0-\\u05EA])ו?(${singular.join('|')})(?![\\u05D0-\\u05EA])`
+    );
+    const offenders = catalog
+      .flatMap((exercise) => [exercise.tutorialText ?? '', exercise.notes ?? ''])
+      .filter((text) => pattern.test(text));
+    expect(offenders).toEqual([]);
+  });
+
   it('classifies every exercise so the library can sort and filter it', () => {
     const unclassified = catalog
       .filter((exercise) => !exercise.mechanic || !exercise.level || !exercise.primaryMuscle)

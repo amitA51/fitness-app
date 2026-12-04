@@ -1,4 +1,6 @@
 import { Bell } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
@@ -6,6 +8,13 @@ import { SettingsToggle } from '../../../components/ui/SettingsToggle';
 import { useWorkoutReminderSchedule } from '../../../hooks/useWorkoutReminderSchedule';
 import { isPushSupported } from '../../../services/coach/pushService';
 import type { NotificationConfig } from '../../../services/notificationService';
+import {
+  type NativePushStatus,
+  acceptPushRationale,
+  disableNativePush,
+  getNativePushStatus,
+  isNativePushPlatform,
+} from '../../../services/push/nativePush';
 import { isNativePlatform } from '../../../utils/platform';
 import { Divider } from '../components/Divider';
 import { SavedIndicator } from '../components/SavedIndicator';
@@ -48,6 +57,9 @@ export function NotificationsSection({
   // PushManager in the WebView) it was a permanently disabled switch telling a
   // phone user their "browser" was the problem.
   const showPush = signedIn && isPushSupported();
+  // The iPhone app has no Web Push (no PushManager in WKWebView); it gets its
+  // own APNs switch instead. Signed-in only: the device row is per account.
+  const showNativePush = signedIn && !showPush && isNativePushPlatform();
 
   const schedule = useWorkoutReminderSchedule(notificationConfig);
   const remindersOn = notificationConfig.workoutReminderEnabled;
@@ -173,7 +185,11 @@ export function NotificationsSection({
           </>
         )}
 
-        <SettingsRow icon={<Bell size={15} />} label="התראה על שיא אישי" divider={showPush}>
+        <SettingsRow
+          icon={<Bell size={15} />}
+          label="התראה על שיא אישי"
+          divider={showPush || showNativePush}
+        >
           <SettingsToggle
             checked={notificationConfig.prNotificationEnabled}
             onChange={() => toggleNotification('prNotificationEnabled')}
@@ -182,49 +198,136 @@ export function NotificationsSection({
         </SettingsRow>
 
         {showPush && (
-          <div className="flex flex-col">
-            <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
-              <div
-                className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
-                style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
-              >
-                <Bell size={15} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: '15px',
-                    fontWeight: 500,
-                    color: 'var(--fs-ink)',
-                    display: 'block',
-                  }}
-                >
-                  התראות בזמן אמת
-                </span>
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: '13px',
-                    color: 'var(--fs-muted)',
-                    display: 'block',
-                    marginTop: '2px',
-                  }}
-                >
-                  הודעות ושיוכים מהמאמן גם כשהאפליקציה סגורה
-                </span>
-              </div>
-              <div className="shrink-0 self-center">
-                <SettingsToggle
-                  checked={pushEnabled}
-                  onChange={togglePush}
-                  label="התראות בזמן אמת"
-                />
-              </div>
-            </div>
-          </div>
+          <RealtimePushRow
+            hint="הודעות ושיוכים מהמאמן גם כשהאפליקציה סגורה"
+            checked={pushEnabled}
+            onChange={togglePush}
+          />
         )}
+
+        {showNativePush && <IphonePushRow />}
       </SettingsCard>
     </div>
+  );
+}
+
+const HINT_STYLE = {
+  fontFamily: 'var(--font-body)',
+  fontSize: '13px',
+  color: 'var(--fs-muted)',
+  display: 'block',
+} as const;
+
+/** The two-line "התראות בזמן אמת" row: browser Web Push, or the iPhone app. */
+function RealtimePushRow({
+  hint,
+  checked,
+  onChange,
+  disabled = false,
+  children,
+}: {
+  hint: string;
+  checked: boolean;
+  onChange: () => void | Promise<void>;
+  disabled?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
+        <div
+          className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
+          style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
+        >
+          <Bell size={15} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <span
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '15px',
+              fontWeight: 500,
+              color: 'var(--fs-ink)',
+              display: 'block',
+            }}
+          >
+            התראות בזמן אמת
+          </span>
+          <span style={{ ...HINT_STYLE, marginTop: '2px' }}>{hint}</span>
+        </div>
+        <div className="shrink-0 self-center">
+          <SettingsToggle
+            checked={checked}
+            onChange={() => void onChange()}
+            label="התראות בזמן אמת"
+            disabled={disabled}
+          />
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The iPhone app's switch (APNs, services/push/nativePush). Without it, a user
+ * who answered "לא עכשיו" on the in-app card had no way back. On = the card's
+ * own accept path (iOS prompt the first time, then register this device); off
+ * = this device is removed from the server's list.
+ */
+function IphonePushRow() {
+  const [status, setStatus] = useState<NativePushStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void getNativePushStatus().then((next) => {
+      if (alive) setStatus(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (status === null || status === 'unsupported') return null;
+  const on = status === 'on';
+
+  const toggle = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (on) {
+        await disableNativePush();
+        setStatus('off');
+        return;
+      }
+      const result = await acceptPushRationale();
+      if (result.ok) setStatus('on');
+      else if (result.error === 'denied') setStatus('blocked');
+      else setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <RealtimePushRow
+      hint="נעדכן אתכם כשמגיעה הודעה או תזכורת, גם כשהאפליקציה סגורה. ההתראה לא מציגה את התוכן."
+      checked={on}
+      onChange={toggle}
+      disabled={busy}
+    >
+      {(status === 'blocked' || failed) && (
+        <div className="ps-4 pe-4 pb-3">
+          <span role="alert" style={HINT_STYLE}>
+            {status === 'blocked'
+              ? 'ההתראות חסומות באייפון. אפשר לאשר אותן בהגדרות המכשיר, במסך ההתראות של האפליקציה.'
+              : 'ההפעלה לא הצליחה. בדקו את החיבור ונסו שוב.'}
+          </span>
+        </div>
+      )}
+    </RealtimePushRow>
   );
 }

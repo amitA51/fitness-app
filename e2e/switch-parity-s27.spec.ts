@@ -80,7 +80,9 @@ async function openApp(
 ) {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
-    baseURL: 'http://localhost:4173',
+    // A hand-made context does not inherit the config's baseURL; take the
+    // project's, so PW_BASE_URL (an isolated run on its own port) reaches here.
+    baseURL: test.info().project.use.baseURL ?? 'http://localhost:4173',
     locale: 'he-IL',
     timezoneId: 'Asia/Jerusalem',
     serviceWorkers: 'block',

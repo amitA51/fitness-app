@@ -459,6 +459,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       equipment: equipment ?? exercise.equipment,
       repRange: exercise.programExtras?.repRange,
       workingSets: workingTotal,
+      prescribedWeight: exercise.targetWeight,
     });
     const showSuggestion = suggestion !== null && !activeIsWarmup && !cardioActivity && !timedHold;
     const suggestionApplied =
@@ -483,6 +484,20 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     // virtual slot past the end), so we swap the input cards for a clear
     // "completed" panel instead of showing a confusing empty SET n+1/n.
     const isExerciseComplete = totalSets > 0 && completedSetsCount >= totalSets;
+
+    // The load on screen is still the coach's untouched prescription: say so,
+    // once, small. It goes away as soon as the trainee changes the number, on a
+    // warmup (which never takes the prescription) and once the exercise is done.
+    const coachWeight =
+      typeof exercise.targetWeight === 'number' && exercise.targetWeight > 0
+        ? exercise.targetWeight
+        : undefined;
+    const showCoachWeightMark =
+      coachWeight !== undefined &&
+      !isExerciseComplete &&
+      !activeIsWarmup &&
+      !cardioActivity &&
+      currentSet.weight === coachWeight;
 
     const isInSuperset = useMemo(() => {
       if (!exercise?.id || supersetGroups.length === 0) return false;
@@ -776,6 +791,27 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               >
                 {exercise.name || 'תרגיל ללא שם'}
               </span>
+              {showCoachWeightMark && (
+                <span
+                  data-testid="coach-weight-mark"
+                  style={{
+                    flexShrink: 0,
+                    padding: '3px 9px',
+                    borderRadius: 9999,
+                    background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    letterSpacing: '-0.01em',
+                    // Text-safe accent ink in both themes.
+                    color: 'var(--fs-link)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  משקל מהמאמן
+                </span>
+              )}
               {prInfo && (
                 <span
                   style={{

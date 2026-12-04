@@ -10,7 +10,7 @@
 //   3. every chip is a 44px target with a Hebrew accessible name.
 // ============================================================================
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationConfig } from '../../../../services/notificationService';
@@ -30,6 +30,21 @@ vi.mock('../../../../services/localRemindersSync', () => ({
 const push = vi.hoisted(() => ({ supported: false }));
 vi.mock('../../../../services/coach/pushService', () => ({
   isPushSupported: () => push.supported,
+}));
+
+// iPhone push (APNs). The real module reaches for the Capacitor plugin.
+const iphone = vi.hoisted(() => ({
+  platform: false,
+  status: 'off' as 'unsupported' | 'blocked' | 'on' | 'off',
+  getNativePushStatus: vi.fn(),
+  acceptPushRationale: vi.fn(),
+  disableNativePush: vi.fn(),
+}));
+vi.mock('../../../../services/push/nativePush', () => ({
+  isNativePushPlatform: () => iphone.platform,
+  getNativePushStatus: () => iphone.getNativePushStatus(),
+  acceptPushRationale: () => iphone.acceptPushRationale(),
+  disableNativePush: () => iphone.disableNativePush(),
 }));
 
 const config = (overrides: Partial<NotificationConfig> = {}): NotificationConfig => ({
@@ -62,9 +77,110 @@ const renderSection = (overrides: Partial<NotificationConfig> = {}, signedIn = f
 beforeEach(() => {
   localStorage.clear();
   push.supported = false;
+  iphone.platform = false;
+  iphone.status = 'off';
+  iphone.getNativePushStatus.mockReset().mockImplementation(async () => iphone.status);
+  iphone.acceptPushRationale.mockReset().mockResolvedValue({ ok: true });
+  iphone.disableNativePush.mockReset().mockResolvedValue(undefined);
   requestReminderPermission.mockReset();
   requestReminderPermission.mockResolvedValue('granted');
   syncReminders.mockClear();
+});
+
+// T-167: on the iPhone app there is no Web Push, so the row above never shows
+// there. A user who said "לא עכשיו" on the in-app card had no way back.
+describe('NotificationsSection · iPhone push switch', () => {
+  const SWITCH = { name: 'התראות בזמן אמת' };
+
+  it('is absent outside the iPhone app, even signed in', () => {
+    iphone.platform = false;
+    renderSection({}, true);
+    expect(screen.queryByRole('switch', SWITCH)).toBeNull();
+    expect(iphone.getNativePushStatus).not.toHaveBeenCalled();
+  });
+
+  it('is absent for a guest in the iPhone app', () => {
+    iphone.platform = true;
+    renderSection({}, false);
+    expect(screen.queryByRole('switch', SWITCH)).toBeNull();
+    expect(iphone.getNativePushStatus).not.toHaveBeenCalled();
+  });
+
+  it('is absent when the plugin is missing (status unsupported)', async () => {
+    iphone.platform = true;
+    iphone.status = 'unsupported';
+    renderSection({}, true);
+    await waitFor(() => expect(iphone.getNativePushStatus).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('switch', SWITCH)).toBeNull();
+  });
+
+  it('after "not now": off, and turning it on runs the card accept path', async () => {
+    iphone.platform = true;
+    iphone.status = 'off';
+    renderSection({}, true);
+
+    const sw = await screen.findByRole('switch', SWITCH);
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(sw);
+
+    expect(iphone.acceptPushRationale).toHaveBeenCalledTimes(1);
+    expect(iphone.disableNativePush).not.toHaveBeenCalled();
+    expect(await screen.findByRole('switch', SWITCH)).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('when on, turning it off removes this device', async () => {
+    iphone.platform = true;
+    iphone.status = 'on';
+    renderSection({}, true);
+
+    const sw = await screen.findByRole('switch', SWITCH);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(sw);
+
+    expect(iphone.disableNativePush).toHaveBeenCalledTimes(1);
+    expect(iphone.acceptPushRationale).not.toHaveBeenCalled();
+    expect(await screen.findByRole('switch', SWITCH)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('explains where to allow them when iOS Settings blocks notifications', async () => {
+    iphone.platform = true;
+    iphone.status = 'blocked';
+    renderSection({ workoutReminderEnabled: false }, true);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ההתראות חסומות באייפון');
+    expect(screen.getByRole('switch', SWITCH)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('a refusal at the iOS prompt leaves it off and explains why', async () => {
+    iphone.platform = true;
+    iphone.acceptPushRationale.mockResolvedValue({ ok: false, error: 'denied' });
+    renderSection({ workoutReminderEnabled: false }, true);
+
+    await userEvent.click(await screen.findByRole('switch', SWITCH));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ההתראות חסומות באייפון');
+    expect(screen.getByRole('switch', SWITCH)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('a failed save leaves it off with a retry hint', async () => {
+    iphone.platform = true;
+    iphone.acceptPushRationale.mockResolvedValue({ ok: false, error: 'save_failed' });
+    renderSection({ workoutReminderEnabled: false }, true);
+
+    await userEvent.click(await screen.findByRole('switch', SWITCH));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('בדקו את החיבור ונסו שוב');
+    expect(screen.getByRole('switch', SWITCH)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('never shows next to the browser row', () => {
+    iphone.platform = true;
+    push.supported = true;
+    renderSection({}, true);
+    expect(screen.getAllByRole('switch', SWITCH)).toHaveLength(1);
+    expect(iphone.getNativePushStatus).not.toHaveBeenCalled();
+  });
 });
 
 // T-142: the coach-push row used to render for everyone. A guest's tap could

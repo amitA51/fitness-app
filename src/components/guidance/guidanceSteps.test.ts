@@ -41,7 +41,7 @@ describe('guidanceSteps — step 1 names controls the first-run home really rend
 
   it('does not point at the masthead CTA, which first-run home suppresses', () => {
     // The suppression is the reason the old copy misled: guard first, then copy.
-    expect(DASHBOARD_SOURCE).toContain('{!showFirstRunHero && (');
+    expect(DASHBOARD_SOURCE).toMatch(/\{!showFirstRunHero\s*&&/);
     expect(STEP_ONE?.body).not.toContain('התחל אימון');
     expect(FIRST_RUN_HERO_SOURCE).not.toContain('התחל אימון');
   });

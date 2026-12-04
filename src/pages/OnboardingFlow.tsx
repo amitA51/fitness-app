@@ -28,6 +28,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { getBuiltInWorkoutTemplates } from '../data/builtInWorkoutTemplates';
 import { useMotionConfigMode } from '../hooks/useReducedMotion';
 import { pickFirstWorkout } from '../services/trainingProfile';
+import { JoinedCoachLine } from './onboarding/components/JoinedCoachLine';
 import { ProgressDots } from './onboarding/components/ProgressDots';
 import { answersFrom, routeForPick } from './onboarding/firstWorkout';
 import { EquipmentStep } from './onboarding/steps/EquipmentStep';
@@ -43,7 +44,11 @@ import { useOnboardingWizard } from './onboarding/useOnboardingWizard';
 // Re-export types for consumers
 export type { OnboardingData, OnboardingProps } from './onboarding/types';
 
-export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) {
+export default function OnboardingFlow({
+  onComplete,
+  onSkip,
+  joinedCoach = null,
+}: OnboardingProps) {
   const {
     currentStep,
     stepId,
@@ -55,7 +60,7 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
     goBack,
     canProceed,
     validationHint,
-  } = useOnboardingWizard(onComplete);
+  } = useOnboardingWizard(onComplete, joinedCoach);
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
   // True while "התחילו עכשיו" resolves the template's stored id (IndexedDB).
   const [starting, setStarting] = useState(false);
@@ -75,11 +80,12 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
     [isEndScreen, data]
   );
 
-  // Where a finish lands: /join?code= for an invite code, home otherwise.
-  // Pre-seeded BEFORE the finish so the BrowserRouter that mounts right after
-  // reads it (setPostOnboardingPath).
+  // Where a finish lands: /my-coach for a trainee already linked to a coach,
+  // /join?code= for an invite code, home otherwise. Pre-seeded BEFORE the
+  // finish so the BrowserRouter that mounts right after reads it
+  // (setPostOnboardingPath).
   const finish = (updates?: Partial<OnboardingData>) => {
-    setPostOnboardingPath(postOnboardingDestination({ ...data, ...updates }));
+    setPostOnboardingPath(postOnboardingDestination({ ...data, ...updates }, joinedCoach));
     goNext(updates);
   };
 
@@ -142,29 +148,38 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
         }}
         dir="rtl"
       >
-        {/* Skip — every question screen. The end screen has its own "אחר כך". */}
-        {!isEndScreen && (
-          <div className="absolute top-0 inset-x-0 p-4 z-10 pt-[calc(1rem+env(safe-area-inset-top))]">
-            <button
-              type="button"
-              onClick={() => setShowSkipConfirm(true)}
-              className="focus-ring"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 14,
-                fontWeight: 600,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                minHeight: '44px',
-                minWidth: '44px',
-                paddingInline: 8,
-              }}
-            >
-              דלגו
-            </button>
+        {/* Top row: skip on every question screen (the end screen has its own
+            "אחר כך"), and for a trainee who joined a coach, the line that says
+            so, on every screen. */}
+        {(!isEndScreen || joinedCoach) && (
+          <div className="absolute top-0 inset-x-0 p-4 z-10 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center gap-3">
+            {!isEndScreen && (
+              <button
+                type="button"
+                onClick={() => setShowSkipConfirm(true)}
+                className="focus-ring shrink-0"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em',
+                  color: 'var(--fs-muted)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  minHeight: '44px',
+                  minWidth: '44px',
+                  paddingInline: 8,
+                }}
+              >
+                דלגו
+              </button>
+            )}
+            {joinedCoach && (
+              <div className="ms-auto min-w-0">
+                <JoinedCoachLine name={joinedCoach.name} />
+              </div>
+            )}
           </div>
         )}
 
@@ -247,8 +262,9 @@ export default function OnboardingFlow({ onComplete, onSkip }: OnboardingProps) 
         cancelLabel="נמשיך"
         onConfirm={() => {
           setShowSkipConfirm(false);
-          // An invite code typed before skipping still reaches /join.
-          setPostOnboardingPath(postOnboardingDestination(data));
+          // An invite code typed before skipping still reaches /join, and a
+          // joined trainee still lands on /my-coach.
+          setPostOnboardingPath(postOnboardingDestination(data, joinedCoach));
           // Thread the partial wizard data through so whatever the user already
           // typed is preserved (the dialog promises they can finish later).
           onSkip(data);

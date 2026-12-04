@@ -43,11 +43,11 @@ describe('ExerciseCard classification', () => {
   it('badges a level only when it is beyond beginner', () => {
     const { unmount } = render(<ExerciseCard exercise={build()} onClick={vi.fn()} />);
     // Two thirds of the catalog is beginner, so labelling it would be noise.
-    expect(screen.queryByText('מתחיל')).not.toBeInTheDocument();
+    expect(screen.queryByText('מתחילים')).not.toBeInTheDocument();
     unmount();
 
     render(<ExerciseCard exercise={build({ level: 'expert' })} onClick={vi.fn()} />);
-    expect(screen.getByText('מתקדם')).toBeInTheDocument();
+    expect(screen.getByText('מתקדמים')).toBeInTheDocument();
   });
 
   it('gives screen readers the same classification the card shows', () => {

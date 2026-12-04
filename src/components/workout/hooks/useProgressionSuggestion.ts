@@ -46,6 +46,12 @@ export interface ProgressionSuggestionInput {
   repRange: string | undefined;
   /** Working sets planned for this exercise today. */
   workingSets: number;
+  /**
+   * The coach's explicit load for this exercise (live `exercise.targetWeight`).
+   * When set, the coach's plan wins: no competing chip. The sets already open
+   * at that load, and every set can still be changed by hand.
+   */
+  prescribedWeight?: number;
 }
 
 /** Top of a prescribed rep range: "8-10" → 10, "~6–8" → 8, "12" → 12, "AMRAP" → null. */
@@ -148,12 +154,16 @@ export function useProgressionSuggestion({
   equipment,
   repRange,
   workingSets,
+  prescribedWeight,
 }: ProgressionSuggestionInput): ProgressionSuggestion | null {
   const sessions = useRecentSessions(exerciseName);
   const prescribedReps = parseRepRangeTop(repRange);
+  // Even a reps-only verdict carries the lifter's own history load, so a tap
+  // would quietly replace the coach's number. Nothing to offer here.
+  const coachPrescribed = typeof prescribedWeight === 'number' && prescribedWeight > 0;
 
   return useMemo(() => {
-    if (!sessions || !exerciseName) return null;
+    if (coachPrescribed || !sessions || !exerciseName) return null;
     const verdict = calculateProgression({
       // Ids are minted fresh every workout; the engine matches history by name.
       exerciseId: '',
@@ -165,7 +175,7 @@ export function useProgressionSuggestion({
       prescribedReps,
     });
     return toProgressionSuggestion(verdict);
-  }, [sessions, exerciseName, equipment, prescribedReps, workingSets]);
+  }, [coachPrescribed, sessions, exerciseName, equipment, prescribedReps, workingSets]);
 }
 
 export default useProgressionSuggestion;

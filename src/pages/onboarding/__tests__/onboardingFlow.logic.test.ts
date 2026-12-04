@@ -9,7 +9,15 @@ import { hasSeenWelcome } from '../../../services/guidanceService';
 import { readAthleteProfile } from '../../../services/intelligence/profile';
 import { getTrainingInterests, leadsWithCardio } from '../../../services/trainingProfile';
 import type { OnboardingData } from '../types';
-import { COACH_STEPS, DEFAULT_ONBOARDING, INVITED_STEPS, STEPS, stepsFor } from '../types';
+import {
+  COACH_STEPS,
+  DEFAULT_ONBOARDING,
+  INVITED_STEPS,
+  JOINED_PLANNED_STEPS,
+  JOINED_STEPS,
+  STEPS,
+  stepsFor,
+} from '../types';
 
 // The onboarding logic: which steps each who-are-you answer walks, where a
 // finished wizard lands, and — the rule from types.ts — that every answer is
@@ -76,6 +84,41 @@ describe('the step lists', () => {
     expect(ids).not.toContain('welcome');
     expect(ids).not.toContain('complete');
     expect(ids).not.toContain('role');
+  });
+
+  it('joined a coach who planned nothing: no who-are-you, the rest ends on a first workout', () => {
+    const joined = { name: 'יעל', hasPlan: false };
+    expect(stepsFor(base({}), joined)).toBe(JOINED_STEPS);
+    expect(JOINED_STEPS.map((s) => s.id)).toEqual([
+      'goals',
+      'interests',
+      'schedule',
+      'equipment',
+      'about',
+      'first-workout',
+    ]);
+    // The joined answer wins over whatever the draft says.
+    expect(stepsFor(base({ persona: 'coach' }), joined)).toBe(JOINED_STEPS);
+  });
+
+  it('joined a coach who already planned training: the name only', () => {
+    expect(stepsFor(base({}), { name: null, hasPlan: true })).toBe(JOINED_PLANNED_STEPS);
+    expect(JOINED_PLANNED_STEPS.map((s) => s.id)).toEqual(['about']);
+  });
+});
+
+describe('postOnboardingDestination for a joined trainee', () => {
+  it('lands on /my-coach, never on /join with an already used code', () => {
+    const joined = { name: 'יעל', hasPlan: false };
+    expect(postOnboardingDestination(base({}), joined)).toBe('/my-coach');
+    expect(
+      postOnboardingDestination(base({ persona: 'invited', inviteCode: 'AB12CD' }), joined)
+    ).toBe('/my-coach');
+  });
+
+  it('a joined skip suppresses the welcome guide (it lands on /my-coach, not home)', () => {
+    savePartialOnboardingData(base({}), { name: 'יעל', hasPlan: false });
+    expect(hasSeenWelcome()).toBe(true);
   });
 });
 

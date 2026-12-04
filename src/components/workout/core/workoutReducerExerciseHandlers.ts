@@ -245,6 +245,18 @@ export const exerciseReducer = (draft: WorkoutState, action: WorkoutAction): voi
       if (exercise.programExtras) {
         exercise.programExtras.alternatives = nextAlternatives;
       }
+      // A coach's prescribed weight (T-164) is a load for the ORIGINAL movement:
+      // 82.5 kg on a barbell press is not a dumbbell press. Drop it with the
+      // movement: unlogged working sets still holding that exact weight go back
+      // to 0 (the "last time" ghost then shows for the new movement), and the
+      // "משקל מהמאמן" mark disappears. A weight the trainee already typed stays.
+      const prescribed = exercise.targetWeight;
+      if (typeof prescribed === 'number' && prescribed > 0) {
+        for (const s of exercise.sets ?? []) {
+          if (!s.isWarmup && !s.completedAt && s.weight === prescribed) s.weight = 0;
+        }
+        exercise.targetWeight = undefined;
+      }
       break;
     }
   }

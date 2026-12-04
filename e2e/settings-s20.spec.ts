@@ -18,10 +18,25 @@
  * because the scrolling box is the inner `#main-content`, not the document.
  *
  * Run: npx playwright test e2e/settings-s20.spec.ts --project="Desktop Chrome"
+ *
+ * Default run = the BEHAVIOUR part (A, B, C): every assertion, no PNG, no JSON,
+ * about 2 minutes for both projects. The screenshot capture (the PNGs + pixel
+ * census in A/B/C, and the capture-only s23 / s26 / T-092 tests) is opt-in:
+ *   S20_CAPTURE=1 npx playwright test e2e/settings-s20.spec.ts --project="Desktop Chrome"
+ * The capture sets its own 390/1280 viewports and writes fixed file names, so it
+ * runs on Desktop Chrome only (a Mobile run would overwrite the same files).
  */
 import { expect, test } from '@playwright/test';
 
 const OUT = 'visual-qa';
+
+/** Opt-in screenshot capture. Off = assert behaviour only. */
+const CAPTURE = process.env.S20_CAPTURE === '1';
+const CAPTURE_ONLY = 'screenshot capture: opt-in with S20_CAPTURE=1, Desktop Chrome only';
+
+/* The PWA service worker keeps its `workbox-expiration` database open forever,
+   which is what made wipe() hang (see wipe). Nothing here needs offline. */
+test.use({ serviceWorkers: 'block' });
 
 const COMBOS = [
   { id: 'light', dark: false, hc: false },
@@ -101,26 +116,42 @@ async function palette(buf: Buffer): Promise<{
 // ── fixture ────────────────────────────────────────────────────────────────
 
 /** Wipe localStorage AND every IndexedDB store: a persisted in-progress
- *  workout has previously hijacked a capture and photographed set logging. */
+ *  workout has previously hijacked a capture and photographed set logging.
+ *
+ *  It used to hang: with the service worker allowed, `workbox-expiration` is
+ *  held open, its delete fired `blocked` once (counted as done) and stayed
+ *  pending, and the NEXT wipe's delete queued behind it and never fired
+ *  anything, so the evaluate sat out the whole test timeout (24 min in T-161).
+ *  The file now blocks the service worker, `blocked` is no longer "done", and
+ *  a delete still unfinished after 5 s fails here, naming the database. */
 async function wipe(page: Page): Promise<void> {
   await page.goto('/');
-  await page.evaluate(async () => {
+  const stuck = await page.evaluate(async () => {
     localStorage.clear();
     sessionStorage.clear();
     const dbs = (await indexedDB.databases?.()) ?? [];
-    await Promise.all(
+    const left = await Promise.all(
       dbs.map(
         (d) =>
-          new Promise<void>((resolve) => {
-            if (!d.name) return resolve();
-            const req = indexedDB.deleteDatabase(d.name);
-            req.onsuccess = () => resolve();
-            req.onerror = () => resolve();
-            req.onblocked = () => resolve();
+          new Promise<string | null>((resolve) => {
+            const name = d.name;
+            if (!name) return resolve(null);
+            const timer = setTimeout(() => resolve(name), 5000);
+            const req = indexedDB.deleteDatabase(name);
+            req.onsuccess = () => {
+              clearTimeout(timer);
+              resolve(null);
+            };
+            req.onerror = () => {
+              clearTimeout(timer);
+              resolve(null);
+            };
           })
       )
     );
+    return left.filter((n): n is string => n !== null);
   });
+  expect(stuck, 'every IndexedDB database must delete within 5 s').toEqual([]);
 }
 
 async function seedGuest(page: Page): Promise<void> {
@@ -217,6 +248,7 @@ async function shootEl(
   name: string,
   meta: Record<string, unknown>
 ): Promise<void> {
+  if (!CAPTURE) return;
   const el = locator.first();
   await el.scrollIntoViewIfNeeded().catch(() => {});
   const buf = await el.screenshot({ path: `${OUT}/${name}.png` });
@@ -317,9 +349,15 @@ async function auditSettings(page: Page, combo: string, vp: string) {
 }
 
 async function flush(tag: string): Promise<void> {
+  if (!CAPTURE) return;
   const fs = await import('node:fs');
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(`${OUT}/s20-${tag}.json`, JSON.stringify(MEASURE, null, 2), 'utf8');
+}
+
+/** Viewport screenshot, only when capturing. */
+async function snap(page: Page, path: string): Promise<void> {
+  if (CAPTURE) await page.screenshot({ path });
 }
 
 // ===========================================================================
@@ -499,7 +537,7 @@ for (const vp of VIEWPORTS) {
       timeout: 15_000,
     });
     await record('01-in-workout', { flow });
-    await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-01-workout-hc-off.png` });
+    await snap(page, `${OUT}/s20-rt-${vp.tag}-01-workout-hc-off.png`);
 
     // ── the in-workout settings overlay, מתקדם tab ─────────────────────────
     // The overflow trigger exists in the DOM on the warm-up screen too, where a
@@ -551,7 +589,7 @@ for (const vp of VIEWPORTS) {
       overlayAriaChecked: await overlaySwitch.getAttribute('aria-checked'),
       overlayGeom,
     });
-    await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-02-overlay-advanced-before.png` });
+    await snap(page, `${OUT}/s20-rt-${vp.tag}-02-overlay-advanced-before.png`);
     expect(await overlaySwitch.getAttribute('aria-checked'), 'HC starts OFF').toBe('false');
 
     // ── toggle ניגודיות גבוהה ON inside the workout ────────────────────────
@@ -560,7 +598,7 @@ for (const vp of VIEWPORTS) {
     await record('03-overlay-hc-toggled-on', {
       overlayAriaChecked: await overlaySwitch.getAttribute('aria-checked'),
     });
-    await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-03-overlay-hc-on.png` });
+    await snap(page, `${OUT}/s20-rt-${vp.tag}-03-overlay-hc-on.png`);
     expect(await overlaySwitch.getAttribute('aria-checked')).toBe('true');
     expect((await htmlState(page)).highContrast, 'app must render high contrast now').toBe(true);
 
@@ -568,7 +606,7 @@ for (const vp of VIEWPORTS) {
     await page.getByRole('button', { name: 'סגירה' }).first().click({ force: true });
     await page.waitForTimeout(900);
     await record('04-overlay-closed');
-    await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-04-workout-hc-on.png` });
+    await snap(page, `${OUT}/s20-rt-${vp.tag}-04-workout-hc-on.png`);
 
     // ── leave the workout (discard), then SOFT-navigate to Settings ────────
     await overflow.first().click({ force: true });
@@ -586,7 +624,7 @@ for (const vp of VIEWPORTS) {
     }
     await page.waitForTimeout(1500);
     await record('05-left-workout', { flow });
-    await page.screenshot({ path: `${OUT}/s20-rt-${vp.tag}-05-after-leaving-workout.png` });
+    await snap(page, `${OUT}/s20-rt-${vp.tag}-05-after-leaving-workout.png`);
 
     // In-app (client-side) navigation, NOT a reload: a reload would re-read the
     // store and could mask a live divergence between the two writers.
@@ -617,12 +655,14 @@ for (const vp of VIEWPORTS) {
       combo: 'light-hc',
       vp: vp.tag,
     });
-    await page
-      .locator('div')
-      .filter({ has: hcSwitch })
-      .last()
-      .screenshot({ path: `${OUT}/s20-rt-${vp.tag}-06b-hc-row.png` })
-      .catch(() => {});
+    if (CAPTURE) {
+      await page
+        .locator('div')
+        .filter({ has: hcSwitch })
+        .last()
+        .screenshot({ path: `${OUT}/s20-rt-${vp.tag}-06b-hc-row.png` })
+        .catch(() => {});
+    }
     expect(
       await hcSwitch.getAttribute('aria-checked'),
       'Settings must READ the in-workout high-contrast change'
@@ -641,12 +681,14 @@ for (const vp of VIEWPORTS) {
       combo: 'dark-hc',
       vp: vp.tag,
     });
-    await page
-      .locator('div')
-      .filter({ has: hcSwitch })
-      .last()
-      .screenshot({ path: `${OUT}/s20-rt-${vp.tag}-07b-hc-row.png` })
-      .catch(() => {});
+    if (CAPTURE) {
+      await page
+        .locator('div')
+        .filter({ has: hcSwitch })
+        .last()
+        .screenshot({ path: `${OUT}/s20-rt-${vp.tag}-07b-hc-row.png` })
+        .catch(() => {});
+    }
 
     const after = await htmlState(page);
     expect(await hcSwitch.getAttribute('aria-checked'), 'HC survives the dark toggle').toBe('true');
@@ -664,6 +706,7 @@ for (const vp of VIEWPORTS) {
     await record('08-after-reload');
     expect(await htmlState(page)).toMatchObject({ dark: true, highContrast: true });
 
+    if (!CAPTURE) return;
     const fs = await import('node:fs');
     fs.mkdirSync(OUT, { recursive: true });
     fs.writeFileSync(
@@ -1073,6 +1116,7 @@ async function frameGroup(
 // so they must run in the same worker.
 test.describe('s23 capture', () => {
   test.describe.configure({ mode: 'serial' });
+  test.skip(({ isMobile }) => !CAPTURE || isMobile, CAPTURE_ONLY);
 
   // =========================================================================
   // 1) Settings, 4 theme states x 2 widths — full scroll stitch (the two unseen
@@ -1708,7 +1752,9 @@ async function s26Open(
 ) {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
-    baseURL: 'http://localhost:4173',
+    // A hand-made context does not inherit the config's baseURL; take the
+    // project's, so PW_BASE_URL (an isolated run on its own port) reaches here.
+    baseURL: test.info().project.use.baseURL ?? 'http://localhost:4173',
     locale: 'he-IL',
     timezoneId: 'Asia/Jerusalem',
     serviceWorkers: 'block',
@@ -1750,15 +1796,16 @@ async function s26Open(
   return { context, page };
 }
 
-/** Open every `מתקדם` expander so nothing stays hidden behind one. */
+/** Open every collapsed disclosure so nothing stays hidden behind one. Since
+ *  T-142 the data group's trigger reads "גיבוי, פרטיות ומחיקה", not `מתקדם`,
+ *  and it holds the analytics switch g2 photographs. */
 async function s26ExpandAdvanced(page: Page): Promise<number> {
-  const triggers = page.getByRole('button', { name: /מתקדם/ });
+  const triggers = page.locator('#main-content button[aria-expanded]');
   const n = await triggers.count().catch(() => 0);
   for (let i = 0; i < n; i++) {
-    await triggers
-      .nth(i)
-      .click({ force: true, timeout: 3000 })
-      .catch(() => {});
+    const t = triggers.nth(i);
+    if ((await t.getAttribute('aria-expanded').catch(() => null)) !== 'false') continue;
+    await t.click({ force: true, timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(220);
   }
   await page.waitForTimeout(400);
@@ -1794,7 +1841,8 @@ async function s26TagDarkChip(page: Page) {
 // ── GROUP 1: the /settings screen, four theme states x 390 and 1280 ────────
 
 for (const vp of VIEWPORTS) {
-  test(`s26 g1 — settings screen, 4 theme states @ ${vp.tag}`, async ({ browser }) => {
+  test(`s26 g1 — settings screen, 4 theme states @ ${vp.tag}`, async ({ browser, isMobile }) => {
+    test.skip(!CAPTURE || isMobile, CAPTURE_ONLY);
     test.setTimeout(240_000);
 
     for (const combo of COMBOS) {
@@ -1842,7 +1890,11 @@ for (const vp of VIEWPORTS) {
 // ── GROUP 2: the two just-changed controls, cropped, all four states ───────
 
 for (const vp of VIEWPORTS) {
-  test(`s26 g2 — dark-mode icon chip + analytics switch @ ${vp.tag}`, async ({ browser }) => {
+  test(`s26 g2 — dark-mode icon chip + analytics switch @ ${vp.tag}`, async ({
+    browser,
+    isMobile,
+  }) => {
+    test.skip(!CAPTURE || isMobile, CAPTURE_ONLY);
     test.setTimeout(300_000);
 
     for (const combo of COMBOS) {
@@ -1929,6 +1981,9 @@ for (const vp of VIEWPORTS) {
 // At 1280 the bottomSheet content is `w-full max-w-lg` (512px) and centred
 // where it used to be full-bleed; the dialog rect makes that measurable.
 
+/** The exercise picker's search field. */
+const PICKER_SEARCH = 'input[aria-label="חיפוש לפי שם, שריר או ציוד"]';
+
 /** Drive a fresh guest into a live workout. Returns the flow actually taken. */
 async function s26EnterWorkout(page: Page): Promise<{ reached: boolean; flow: string[] }> {
   const flow: string[] = [];
@@ -1954,6 +2009,14 @@ async function s26EnterWorkout(page: Page): Promise<{ reached: boolean; flow: st
       3000
     );
     if (await overflow.first().isVisible().catch(() => false)) break;
+    // The catalog opens on cardio rows (time/distance, no weight field), so the
+    // numpad sheet had no trigger: search a strength family first.
+    const search = page.locator(PICKER_SEARCH).first();
+    if (await search.isVisible().catch(() => false)) {
+      await search.fill('לחיצת').catch(() => {});
+      await page.waitForTimeout(1100);
+      flow.push('search');
+    }
     const rows = page.locator('[role="listitem"]');
     if ((await rows.count()) > 1) {
       for (const idx of [0, 1]) await tryClick(rows.nth(idx), `pick:row${idx}`, 500);
@@ -1975,7 +2038,8 @@ async function s26EnterWorkout(page: Page): Promise<{ reached: boolean; flow: st
 }
 
 for (const vp of VIEWPORTS) {
-  test(`s26 g3 — five bottom sheets, light + dark @ ${vp.tag}`, async ({ browser }) => {
+  test(`s26 g3 — five bottom sheets, light + dark @ ${vp.tag}`, async ({ browser, isMobile }) => {
+    test.skip(!CAPTURE || isMobile, CAPTURE_ONLY);
     test.setTimeout(600_000);
 
     for (const combo of COMBOS.filter((c) => !c.hc)) {
@@ -2092,7 +2156,8 @@ for (const vp of VIEWPORTS) {
 }
 
 test.afterAll(async () => {
-  await flushS26();
+  // Without the capture this would overwrite a real s26-measure.json with [].
+  if (CAPTURE) await flushS26();
 });
 
 // ===========================================================================
@@ -2337,6 +2402,17 @@ async function t092StartWorkout(page: Page): Promise<{ ok: boolean; note: string
   }
   if (!started) return { ok: false, note: 'no empty-workout CTA found on /workout' };
 
+  // First catalog cards are cardio (no `משקל:` target): search a strength family.
+  const search = page.locator(PICKER_SEARCH).first();
+  if (
+    await search
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    await search.fill('לחיצת').catch(() => {});
+    await page.waitForTimeout(1100);
+  }
   const card = page.locator('.exercise-card').first();
   const gotPicker = await card
     .waitFor({ state: 'visible', timeout: 20_000 })
@@ -2350,6 +2426,12 @@ async function t092StartWorkout(page: Page): Promise<{ ok: boolean; note: string
     await confirm.click({ force: true }).catch(() => {});
   }
   await page.waitForTimeout(2800);
+  // A starting workout shows a warm-up screen first.
+  const warmup = page.getByRole('button', { name: /דלגו? על חימום/ }).first();
+  if (await warmup.isVisible().catch(() => false)) {
+    await warmup.click({ force: true, timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+  }
 
   const weight = page.locator('button[aria-label^="משקל:"]').first();
   const ok = await weight.isVisible().catch(() => false);
@@ -2385,6 +2467,7 @@ async function t092CompleteOneSet(page: Page): Promise<string | null> {
 
 test.describe('T-092 capture', () => {
   test.describe.configure({ mode: 'serial', retries: 0 });
+  test.skip(({ isMobile }) => !CAPTURE || isMobile, CAPTURE_ONLY);
 
   // -------------------------------------------------------------------------
   // g1 (HIGHEST PRIORITY) — the five newly `.page-shell`-capped routes, at

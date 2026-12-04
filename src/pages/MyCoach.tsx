@@ -13,11 +13,11 @@ import EmptyState from '../components/ui/EmptyState';
 import { showToast } from '../components/ui/GlobalToast';
 import { Input } from '../components/ui/Input';
 import { Textarea } from '../components/ui/Textarea';
-import { NUTRITION_TRAINEE_UI_ENABLED } from '../constants/featureFlags';
 import { useAuth } from '../contexts/AuthContext';
 import {
   type ProgramDayRef,
   disconnectCoach,
+  getUnreadCount,
   listCheckIns,
   listMyAssignments,
   listMyCoaches,
@@ -28,7 +28,7 @@ import {
   uploadCheckInPhotos,
 } from '../services/coach';
 import { listGroupThreads } from '../services/coach/groupMessageService';
-import type { Assignment, GroupThreadSummary } from '../types/coach';
+import type { Assignment, CoachClient, GroupThreadSummary } from '../types/coach';
 import { getWeekStart, toLocalDateStr } from '../utils/dateUtils';
 import { logger } from '../utils/logger';
 import {
@@ -114,23 +114,102 @@ function useLocalAck(): {
 // coaches — scroll the coaches list into view so they can pick a thread.
 const COACHES_LIST_ANCHOR = 'coaches';
 
+/** "<N> הודעות שלא נקראו", in the singular for one message. */
+const unreadLabel = (n: number): string =>
+  n === 1 ? 'הודעה אחת שלא נקראה' : `${n} הודעות שלא נקראו`;
+
+/**
+ * Unread messages per coach thread. Same source as the bottom-nav badge
+ * (getUnreadCount), asked for one known thread at a time, so it skips the links
+ * lookup: one head-count query per coach, usually one. A failed count is 0 (no
+ * badge), never an error on the page. Re-read on mount, which also covers the
+ * return from a thread (a separate route).
+ */
+function useUnreadByCoach(
+  userId: string | null,
+  coaches: readonly CoachClient[]
+): Record<string, number> {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const coachIdsKey = coaches.map((c) => c.coachId).join(',');
+
+  useEffect(() => {
+    if (!userId || coachIdsKey === '') {
+      setCounts({});
+      return;
+    }
+    let active = true;
+    const ids = coachIdsKey.split(',');
+    void Promise.all(
+      ids.map(async (coachId) => {
+        const n = await getUnreadCount([{ coachId, clientId: userId }]).catch(() => 0);
+        return [coachId, n] as const;
+      })
+    ).then((entries) => {
+      if (active) setCounts(Object.fromEntries(entries));
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, coachIdsKey]);
+
+  return counts;
+}
+
+/**
+ * Count pill on the coach row's message icon. Same tokens and shape as the
+ * coach side (rosterPrimitives): --btn-primary-* inverts per theme, so it reads
+ * on light and dark. The number is in the button's accessible name, so the pill
+ * itself is hidden from screen readers.
+ */
+function UnreadBadge({ count }: { count: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="coach-unread-badge"
+      style={{
+        position: 'absolute',
+        top: -7,
+        insetInlineEnd: -9,
+        minWidth: 16,
+        height: 16,
+        padding: '0 4px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'var(--btn-primary-bg)',
+        color: 'var(--btn-primary-text)',
+        fontFamily: 'var(--font-mono)',
+        fontSize: 9,
+        fontWeight: 700,
+        fontVariantNumeric: 'tabular-nums',
+        borderRadius: 999,
+        lineHeight: 1,
+      }}
+    >
+      <span dir="ltr">{count > 9 ? '9+' : count}</span>
+    </span>
+  );
+}
+
 export default function MyCoach() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const coachesAnchorRef = useRef<HTMLDivElement>(null);
+  // throwOnError: a failed read must reach SectionError below, not read as
+  // "עדיין אין לכם מאמן" plus the connect form.
   const {
     data: coaches,
     loading: coachesLoading,
     error: coachesError,
     reload,
-  } = useAsyncData(() => listMyCoaches('active'), []);
+  } = useAsyncData(() => listMyCoaches('active', { throwOnError: true }), []);
   const {
     data: assignments,
     loading: aLoading,
     error: assignmentsError,
     reload: reloadAssignments,
-  } = useAsyncData(() => listMyAssignments(), []);
+  } = useAsyncData(() => listMyAssignments({ throwOnError: true }), []);
   const {
     data: groups,
     loading: groupsLoading,
@@ -144,6 +223,7 @@ export default function MyCoach() {
   // Bumped by the check-in form on save, so the status line above it re-reads.
   const [checkInsSaved, setCheckInsSaved] = useState(0);
   const { isAcked, toggleAck } = useLocalAck();
+  const unreadByCoach = useUnreadByCoach(user?.id ?? null, coaches);
 
   // coachId → display name, for stamping the sending coach on each card.
   const coachNameById = new Map(
@@ -223,6 +303,10 @@ export default function MyCoach() {
   };
 
   const isConnected = coaches.length > 0;
+  // Only a read that SUCCEEDED may say "no coach". While loading, or after a
+  // failed read, the connect form stays away: SectionError below says what
+  // happened, and a trainee on a bad connection is not told to connect again.
+  const knownNoCoach = !coachesLoading && !coachesError && !isConnected;
 
   // Connect-a-coach is the hero for a trainee with NO coach yet; once connected
   // it's a rare "add another" action, so it drops to the bottom and the page
@@ -267,7 +351,7 @@ export default function MyCoach() {
       }}
     >
       {/* New trainee: connect is the hero, up top. Connected: see bottom. */}
-      {!isConnected && connectSection}
+      {knownNoCoach && connectSection}
 
       {/* Additive status lead — for a connected trainee, a one-line "so what":
           did this week's check-in go in yet, framed against the active coach. It
@@ -298,34 +382,44 @@ export default function MyCoach() {
               description="הזינו למעלה את קוד ההזמנה שקיבלתם מהמאמן."
             />
           ) : (
-            coaches.map((c) => (
-              <ListRow
-                key={c.id}
-                label={c.coachProfile?.displayName ?? 'מאמן'}
-                meta={`מחובר מאז ${formatDate(c.consentAt ?? c.createdAt)}`}
-                trailing={
-                  <div className="flex gap-2 items-center">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="שליחת הודעה למאמן"
-                      onClick={() => navigate(`/my-coach/messages/${c.coachId}`)}
-                      className="shrink-0"
-                    >
-                      <MessageSquare size={15} aria-hidden="true" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      style={{ color: 'var(--fs-muted)' }}
-                      onClick={() => setDisconnectId(c.id)}
-                    >
-                      ניתוק
-                    </Button>
-                  </div>
-                }
-              />
-            ))
+            coaches.map((c) => {
+              const unread = unreadByCoach[c.coachId] ?? 0;
+              return (
+                <ListRow
+                  key={c.id}
+                  label={c.coachProfile?.displayName ?? 'מאמן'}
+                  meta={`מחובר מאז ${formatDate(c.consentAt ?? c.createdAt)}`}
+                  trailing={
+                    <div className="flex gap-2 items-center">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                          unread > 0
+                            ? `שליחת הודעה למאמן, ${unreadLabel(unread)}`
+                            : 'שליחת הודעה למאמן'
+                        }
+                        onClick={() => navigate(`/my-coach/messages/${c.coachId}`)}
+                        className="shrink-0"
+                      >
+                        <span style={{ position: 'relative', display: 'inline-flex' }}>
+                          <MessageSquare size={15} aria-hidden="true" />
+                          {unread > 0 && <UnreadBadge count={unread} />}
+                        </span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        style={{ color: 'var(--fs-muted)' }}
+                        onClick={() => setDisconnectId(c.id)}
+                      >
+                        ניתוק
+                      </Button>
+                    </div>
+                  }
+                />
+              );
+            })
           )}
         </Section>
       </div>
@@ -380,10 +474,13 @@ export default function MyCoach() {
                 g.unread > 0 ? (
                   <span
                     dir="ltr"
-                    aria-label={`${g.unread} הודעות שלא נקראו`}
+                    aria-label={unreadLabel(g.unread)}
                     style={{
-                      background: 'var(--fs-primary)',
-                      color: 'var(--fs-accent)',
+                      // --btn-primary-*, not --fs-primary: that one stays
+                      // near-black in dark mode and the pill vanished (the
+                      // coach inbox had the same fix).
+                      background: 'var(--btn-primary-bg)',
+                      color: 'var(--btn-primary-text)',
                       borderRadius: 999,
                       fontFamily: 'var(--font-mono)',
                       fontSize: 11,
@@ -404,27 +501,10 @@ export default function MyCoach() {
         </Section>
       ) : null}
 
-      {/* A check-in goes to the coach ("only your coach can see the photos"):
-          with no active coach it would go to nobody, so it is not offered. */}
-      {isConnected && <CheckInForm onSaved={() => setCheckInsSaved((n) => n + 1)} />}
-
-      <Section title="היסטוריית שיוכים">
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            color: 'var(--fs-muted)',
-            lineHeight: 1.6,
-            marginBottom: 12,
-          }}
-        >
-          {/* While the nutrition screen is hidden (NUTRITION_TRAINEE_UI_ENABLED,
-              see constants/featureFlags.ts) this sentence must not send trainees
-              to a screen they cannot open. Flipping the flag restores it. */}
-          {NUTRITION_TRAINEE_UI_ENABLED
-            ? 'תוכניות האימון מופיעות במסך האימון, ויעדי התזונה במסך התזונה. כאן מרוכזת היסטוריית כל מה שהמאמן שלח אליך.'
-            : 'תוכניות האימון מופיעות במסך האימון. כאן מרוכזת היסטוריית כל מה שהמאמן שלח אליך.'}
-        </p>
+      {/* What the coach sent (a program to start, a note to read) comes before
+          the weekly check-in form: it is what the coach expects to be seen, and
+          the long form used to push it a screen and a half down. */}
+      <Section title="מה המאמן שלח">
         {aLoading ? (
           <ListSkeleton rows={3} />
         ) : assignmentsError ? (
@@ -432,7 +512,7 @@ export default function MyCoach() {
         ) : assignments.length === 0 ? (
           <EmptyState
             illustration="notes"
-            title="אין המלצות או שיוכים עדיין"
+            title="המאמן עדיין לא שלח דבר"
             description="כשהמאמן ישלח תוכנית או המלצה, היא תופיע כאן."
           />
         ) : (
@@ -440,7 +520,9 @@ export default function MyCoach() {
             <AssignmentCard
               key={a.id}
               assignment={a}
-              coachName={coachNameById.get(a.coachId) ?? 'מאמן'}
+              // With one coach the row above already names them; "מאת" on every
+              // card only repeats it. It names the sender when there are several.
+              coachName={coaches.length > 1 ? (coachNameById.get(a.coachId) ?? 'מאמן') : null}
               days={resolveProgramDays(a, user?.id ?? '')}
               starting={startingId === a.id}
               acked={isAcked(a.id)}
@@ -450,6 +532,10 @@ export default function MyCoach() {
           ))
         )}
       </Section>
+
+      {/* A check-in goes to the coach ("only your coach can see the photos"):
+          with no active coach it would go to nobody, so it is not offered. */}
+      {isConnected && <CheckInForm onSaved={() => setCheckInsSaved((n) => n + 1)} />}
 
       {/* Demoted "add another coach" — only once the trainee already has one. */}
       {isConnected && connectSection}
@@ -476,7 +562,8 @@ export default function MyCoach() {
 
 interface AssignmentCardProps {
   assignment: Assignment;
-  coachName: string;
+  /** The sending coach, shown as "מאת …"; null hides the line (one coach). */
+  coachName: string | null;
   days: ProgramDayRef[];
   starting: boolean;
   acked: boolean;
@@ -551,17 +638,19 @@ function AssignmentCard({
           >
             {KIND_LABEL[a.kind]} · {formatDate(a.createdAt)}
           </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 500,
-              color: 'var(--fs-muted)',
-              marginTop: 2,
-            }}
-          >
-            מאת <bdi>{coachName}</bdi>
-          </div>
+          {coachName !== null && (
+            <div
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--fs-muted)',
+                marginTop: 2,
+              }}
+            >
+              מאת <bdi>{coachName}</bdi>
+            </div>
+          )}
 
           {/* Free-text note body for note/announcement kinds. */}
           {typeof a.payload.text === 'string' && a.payload.text.trim() !== '' && (

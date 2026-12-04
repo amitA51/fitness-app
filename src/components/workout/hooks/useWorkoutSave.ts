@@ -267,11 +267,13 @@ export function useWorkoutSave({
       // Best-effort: reconcile a coach-scheduled workout to "done" if this
       // completed session matches one planned for today. Dynamic import keeps
       // the coach service out of the workout bundle; never blocks the save.
+      // Offline or unreachable, the service queues it and the offline queue
+      // replays it on reconnect; the end time is passed so the coach sees when
+      // the workout was finished, not when the retry landed.
       const reconcileInput = sessionReconcileInput(session, templateId);
+      const scheduleInput = { ...reconcileInput, completedAt: session.endTime };
       void import('../../../services/coach/scheduleService')
-        .then(({ reconcileScheduleOnSessionSave }) =>
-          reconcileScheduleOnSessionSave(reconcileInput)
-        )
+        .then(({ reconcileScheduleOnSessionSave }) => reconcileScheduleOnSessionSave(scheduleInput))
         .catch(() => undefined);
 
       // Best-effort: advance the built-in 12-week program if this completed
