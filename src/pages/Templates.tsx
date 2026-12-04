@@ -114,7 +114,7 @@ export default function Templates() {
               <m.button
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowCreateModal(true)}
-                className="cta-secondary sm:w-auto sm:px-6 shrink-0"
+                className="cta-secondary sm:!w-auto sm:px-6 shrink-0"
                 aria-label="יצירת תבנית חדשה"
               >
                 <Plus size={18} strokeWidth={2.25} />

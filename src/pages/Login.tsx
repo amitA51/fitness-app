@@ -167,7 +167,7 @@ export default function LoginPage() {
         </div>
 
         <div
-          className="flex-1 flex flex-col w-full lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:min-h-[540px] lg:shadow-lg"
+          className="flex-1 flex flex-col w-full lg:flex-none lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:py-4 lg:shadow-lg"
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--color-border)',

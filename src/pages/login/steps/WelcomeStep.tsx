@@ -97,8 +97,8 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
           ))}
         </m.ul>
 
-        {/* Pushes the actions into the thumb zone. */}
-        <div className="flex-1 min-h-6" aria-hidden="true" />
+        {/* Pushes the actions into the thumb zone on mobile; stays compact on desktop. */}
+        <div className="flex-1 min-h-6 lg:flex-none lg:h-8" aria-hidden="true" />
 
         <PrimaryActionRow className="flex flex-col gap-4">
           <m.button
@@ -119,6 +119,12 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
           >
             כבר יש לי חשבון
           </m.button>
+          <p
+            className="hidden lg:block text-center text-xs pt-1 m-0"
+            style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+          >
+            מתחילים תוך דקה · שמירה מקומית מיידית, סנכרון לענן מתי שתרצו
+          </p>
         </PrimaryActionRow>
       </m.div>
     </m.div>

@@ -19,14 +19,19 @@ const DASHBOARD_SOURCE = readFileSync(
   'utf8'
 );
 
+const DASHBOARD_CARDS_SOURCE = readFileSync(
+  join(__dirname, '..', 'dashboard', 'DashboardCards.tsx'),
+  'utf8'
+);
+
 /** The FirstRunHero block only — the markup a zero-session home renders. */
 const FIRST_RUN_HERO_SOURCE = (() => {
-  const start = DASHBOARD_SOURCE.indexOf('const FirstRunHero = memo(');
-  const end = DASHBOARD_SOURCE.indexOf('const DashboardSkeleton = memo(');
+  const start = DASHBOARD_CARDS_SOURCE.indexOf('export const FirstRunHero = memo(');
+  const end = DASHBOARD_CARDS_SOURCE.indexOf('export const DashboardSkeleton = memo(');
   if (start < 0 || end <= start) {
-    throw new Error('FirstRunHero block not found in Dashboard.tsx — update this test');
+    throw new Error('FirstRunHero block not found in DashboardCards.tsx — update this test');
   }
-  return DASHBOARD_SOURCE.slice(start, end);
+  return DASHBOARD_CARDS_SOURCE.slice(start, end);
 })();
 
 const STEP_ONE = GUIDANCE_STEPS[0];

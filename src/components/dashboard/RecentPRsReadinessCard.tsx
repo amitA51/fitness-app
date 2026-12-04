@@ -20,9 +20,21 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
   onOpenStrength,
 }: RecentPRsReadinessCardProps) {
   const topPRs = useMemo(() => {
-    return [...allPRs]
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 2);
+    const sorted = [...allPRs].sort((a, b) => {
+      const timeDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (timeDiff !== 0) return timeDiff;
+      return b.weight - a.weight;
+    });
+    const seen = new Set<string>();
+    const unique: PersonalRecord[] = [];
+    for (const pr of sorted) {
+      const key = (pr.exerciseName.split('|')[0] ?? pr.exerciseName).trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(pr);
+      if (unique.length >= 2) break;
+    }
+    return unique;
   }, [allPRs]);
 
   const readyMuscles = useMemo(() => {
