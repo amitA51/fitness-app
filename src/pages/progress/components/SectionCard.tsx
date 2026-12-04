@@ -77,6 +77,7 @@ export const AdvancedSection = memo(function AdvancedSection({
   children,
   id,
   label = 'מתקדם',
+  defaultOpen = false,
   defaultOpenOnDesktop = false,
   contentClassName = 'space-y-4',
 }: {
@@ -84,6 +85,8 @@ export const AdvancedSection = memo(function AdvancedSection({
   /** Unique id — the panel gets `${id}-panel` for aria-controls. */
   id: string;
   label?: string;
+  /** Start expanded regardless of viewport (e.g. deep-linked via hash). */
+  defaultOpen?: boolean;
   /** On desktop (>= 1024px), start expanded so wide monitors show full analytics immediately. */
   defaultOpenOnDesktop?: boolean;
   /** Optional grid/layout classes for the expanded content container. */
@@ -91,7 +94,8 @@ export const AdvancedSection = memo(function AdvancedSection({
 }) {
   const isDesktop = useIsDesktop();
   const [userToggle, setUserToggle] = useState<boolean | null>(null);
-  const open = userToggle !== null ? userToggle : defaultOpenOnDesktop && isDesktop;
+  const open =
+    userToggle !== null ? userToggle : defaultOpen || (defaultOpenOnDesktop && isDesktop);
 
   return (
     <div>

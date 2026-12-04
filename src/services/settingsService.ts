@@ -257,8 +257,70 @@ const LEDGERED_BACKUP_STORES = new Set<string>([
 
 interface BackupShape {
   version?: string;
+  exportDate?: string;
   data?: Record<string, unknown>;
   settings?: Record<string, unknown>;
+}
+
+export interface BackupPreview {
+  exportDate: string | null;
+  sessions: number;
+  templates: number;
+  bodyWeight: number;
+  nutritionLogs: number;
+  totalRecords: number;
+  settingsCount: number;
+}
+
+/**
+ * Dry-run validation + summary of a JSON backup file before restoring.
+ * Throws the same Hebrew errors as {@link importFullBackup} for malformed or
+ * non-SparkOS files so the confirmation dialog only opens on a verified backup.
+ */
+export function inspectBackupPreview(text: string): BackupPreview {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('הקובץ אינו קובץ גיבוי תקין (JSON שגוי).');
+  }
+  const backup = parsed as BackupShape;
+  if (
+    typeof backup !== 'object' ||
+    backup === null ||
+    typeof backup.data !== 'object' ||
+    backup.data === null ||
+    Array.isArray(backup.data)
+  ) {
+    throw new Error('הקובץ אינו גיבוי של SparkOS.');
+  }
+
+  const countArray = (key: string): number => {
+    const rows = backup.data?.[key];
+    return Array.isArray(rows) ? rows.length : 0;
+  };
+
+  let totalRecords = 0;
+  for (const key of Object.keys(BACKUP_DATA_TO_STORE)) {
+    totalRecords += countArray(key);
+  }
+
+  let settingsCount = 0;
+  if (backup.settings && typeof backup.settings === 'object' && !Array.isArray(backup.settings)) {
+    for (const key of Object.keys(BACKUP_SETTINGS_TO_LS)) {
+      if (typeof backup.settings[key] === 'string') settingsCount++;
+    }
+  }
+
+  return {
+    exportDate: typeof backup.exportDate === 'string' ? backup.exportDate : null,
+    sessions: countArray('sessions'),
+    templates: countArray('templates'),
+    bodyWeight: countArray('bodyWeight'),
+    nutritionLogs: countArray('nutritionLogs'),
+    totalRecords,
+    settingsCount,
+  };
 }
 
 /**

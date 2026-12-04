@@ -29,6 +29,7 @@ export function SettingsGroup({
 }) {
   return (
     <section
+      className="scroll-mt-24"
       style={{ marginBottom: 'var(--space-10, 40px)' }}
       aria-labelledby={`settings-group-${encodeURIComponent(title)}`}
     >
