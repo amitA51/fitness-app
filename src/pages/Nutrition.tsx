@@ -124,7 +124,7 @@ export default function NutritionPage() {
         }
       />
 
-      <div className="page-shell page-stack" style={{ paddingTop: 8 }}>
+      <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 8 }}>
         {/* Day axis — the control that scopes every number below it, placed first
           so the viewed day frames the calorie/macro/meal data (not after it). */}
         <DateNavigator
@@ -137,182 +137,214 @@ export default function NutritionPage() {
         {/* First-visit hint at the top of the nutrition body */}
         <div>
           <CoachMark hintKey="hintNutrition">
-            לחצו &quot;הוספת ארוחה&quot; למטה — רשמו מה אכלתם. המים והקלוריות מתעדכנים מיד למעלה.
+            לחצו &quot;הוספת ארוחה&quot; — רשמו מה אכלתם או תארו את הארוחה ב-AI. המים והקלוריות
+            מתעדכנים מיד.
           </CoachMark>
         </div>
 
-        {isLoading ? (
-          <div className="px-5 mt-4" role="status" aria-busy="true" aria-label="טוען נתוני תזונה">
-            <SkeletonBox height={150} borderRadius="lg" className="mb-0" />
-            <div className="grid grid-cols-3 gap-px mt-px">
-              <SkeletonBox height={96} />
-              <SkeletonBox height={96} />
-              <SkeletonBox height={96} />
-            </div>
-          </div>
-        ) : loadError ? (
-          // Load failure used to leave a permanent skeleton — show an explicit
-          // error with a retry path instead.
-          <div className="px-5 mt-4">
-            <Card variant="elevated" asymmetric style={{ padding: 16 }}>
-              <div className="flex flex-col items-center py-8 text-center gap-3">
-                <CloudOff size={28} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                <p style={{ fontSize: 14, color: 'var(--fs-muted)', margin: 0 }}>
-                  טעינת נתוני התזונה נכשלה
-                </p>
-                <button
-                  type="button"
-                  onClick={() => retryLoad()}
-                  className="btn-primary"
-                  style={{ minHeight: 44 }}
-                >
-                  נסו שוב
-                </button>
+        {/* Responsive 2-column desktop split: sticky telemetry column (inline-start)
+            paired with the meal log / food library / presets workspace (inline-end).
+            Single-column mobile order is preserved naturally. */}
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start space-y-5 lg:space-y-0">
+          {/* Summary & hydration column */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4 min-w-0">
+            {isLoading ? (
+              <div role="status" aria-busy="true" aria-label="טוען נתוני תזונה">
+                <SkeletonBox height={150} borderRadius="lg" className="mb-0" />
+                <div className="grid grid-cols-3 gap-px mt-px">
+                  <SkeletonBox height={96} />
+                  <SkeletonBox height={96} />
+                  <SkeletonBox height={96} />
+                </div>
               </div>
-            </Card>
-          </div>
-        ) : (
-          <Stagger>
-            <StaggerItem>
-              <CalorieHero
-                calories={todayMacros.calories}
-                goal={macroGoals.calories}
-                coachTarget={coachTarget}
-                isToday={isToday}
-                onEditGoals={() => setShowGoalsEditor(true)}
-              />
-            </StaggerItem>
-
-            <StaggerItem>
-              <MacroStrip
-                todayMacros={todayMacros}
-                macroGoals={macroGoals}
-                proteinPct={proteinPct}
-                carbsPct={carbsPct}
-                fatPct={fatPct}
-              />
-            </StaggerItem>
-          </Stagger>
-        )}
-
-        <WaterTracker selectedDate={selectedDate} isToday={isToday} />
-
-        {/* Editorial Tab Bar — self-labeling (יומן / מזון / ארוחות), so no extra
-          umbrella heading above it. */}
-        <div className="px-5 pt-4 pb-3">
-          <div
-            className="flex gap-1"
-            style={{ borderBottom: '2px solid var(--fs-primary)' }}
-            role="tablist"
-            aria-label="תזונה"
-          >
-            {TABS.map((tab, idx) => (
-              <button
-                type="button"
-                key={tab.key}
-                role="tab"
-                id={`nutrition-tab-${tab.key}`}
-                aria-selected={activeTab === tab.key}
-                aria-controls={`nutrition-panel-${tab.key}`}
-                tabIndex={activeTab === tab.key ? 0 : -1}
-                onClick={() => setActiveTab(tab.key)}
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`tab-item ${activeTab === tab.key ? 'active' : ''} flex items-center gap-1.5`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tab Content */}
-        <div className="px-5">
-          <AnimatePresence mode="sync">
-            {activeTab === 'log' && (
-              <m.div
-                key="log"
-                id="nutrition-panel-log"
-                role="tabpanel"
-                aria-labelledby="nutrition-tab-log"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-              >
-                {isLoading ? (
-                  <MealLogSkeleton />
-                ) : loadError ? null : todayEntries.length === 0 ? (
-                  // On loadError the journal stays blank — the error card above
-                  // owns the message; an "אין ארוחות עדיין" empty state would lie.
-                  <EmptyMealState onAdd={() => setShowAddMeal(true)} />
-                ) : (
-                  <GroupedMealLog
-                    entries={todayEntries}
-                    onDelete={handleDeleteEntry}
-                    onRepeat={handleRepeatEntry}
+            ) : loadError ? (
+              // Load failure used to leave a permanent skeleton — show an explicit
+              // error with a retry path instead.
+              <Card variant="elevated" asymmetric style={{ padding: 16 }}>
+                <div className="flex flex-col items-center py-8 text-center gap-3">
+                  <CloudOff size={28} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                  <p style={{ fontSize: 14, color: 'var(--fs-muted)', margin: 0 }}>
+                    טעינת נתוני התזונה נכשלה
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => retryLoad()}
+                    className="btn-primary"
+                    style={{ minHeight: 44 }}
+                  >
+                    נסו שוב
+                  </button>
+                </div>
+              </Card>
+            ) : (
+              <Stagger>
+                <StaggerItem>
+                  <CalorieHero
+                    calories={todayMacros.calories}
+                    goal={macroGoals.calories}
+                    coachTarget={coachTarget}
+                    isToday={isToday}
+                    onEditGoals={() => setShowGoalsEditor(true)}
                   />
-                )}
-              </m.div>
+                </StaggerItem>
+
+                <StaggerItem>
+                  <MacroStrip
+                    todayMacros={todayMacros}
+                    macroGoals={macroGoals}
+                    proteinPct={proteinPct}
+                    carbsPct={carbsPct}
+                    fatPct={fatPct}
+                  />
+                </StaggerItem>
+              </Stagger>
             )}
 
-            {activeTab === 'library' && (
-              <m.div
-                key="library"
-                id="nutrition-panel-library"
-                role="tabpanel"
-                aria-labelledby="nutrition-tab-library"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-              >
-                <FoodLibrary
-                  foods={filteredFoods}
-                  onAddFood={handleLibraryAdd}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  isLoading={isLoading}
-                />
-              </m.div>
-            )}
+            <WaterTracker selectedDate={selectedDate} isToday={isToday} />
 
-            {activeTab === 'presets' && (
-              <m.div
-                key="presets"
-                id="nutrition-panel-presets"
-                role="tabpanel"
-                aria-labelledby="nutrition-tab-presets"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="space-y-3"
+            {/* Desktop primary CTA — replaces the floating mobile FAB on wide screens */}
+            <button
+              type="button"
+              onClick={() => setShowAddMeal(true)}
+              className="hidden lg:flex w-full items-center justify-center gap-2 focus-ring"
+              style={{
+                minHeight: 48,
+                padding: '12px 20px',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--fs-accent)',
+                color: 'var(--color-ink-on-accent)',
+                border: 'none',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 700,
+                fontSize: 15,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+              הוספת ארוחה
+            </button>
+          </div>
+
+          {/* Journal, food library, presets & 7-day trends workspace */}
+          <div className="lg:col-span-7 space-y-4 min-w-0">
+            {/* Editorial Tab Bar — self-labeling (יומן / מזון / ארוחות), so no extra
+              umbrella heading above it. */}
+            <div className="pt-1 pb-2">
+              <div
+                className="flex gap-1"
+                style={{ borderBottom: '2px solid var(--fs-primary)' }}
+                role="tablist"
+                aria-label="תזונה"
               >
-                {presets.map((preset) => (
-                  <MealPresetCard
-                    key={preset.id}
-                    preset={preset}
-                    onSelect={(m) => handleQuickPreset(preset, m)}
-                  />
+                {TABS.map((tab, idx) => (
+                  <button
+                    type="button"
+                    key={tab.key}
+                    role="tab"
+                    id={`nutrition-tab-${tab.key}`}
+                    aria-selected={activeTab === tab.key}
+                    aria-controls={`nutrition-panel-${tab.key}`}
+                    tabIndex={activeTab === tab.key ? 0 : -1}
+                    onClick={() => setActiveTab(tab.key)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    className={`tab-item ${activeTab === tab.key ? 'active' : ''} flex items-center gap-1.5`}
+                  >
+                    {tab.icon}
+                    {tab.label}
+                  </button>
                 ))}
-              </m.div>
-            )}
-          </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Tab Content */}
+            <div>
+              <AnimatePresence mode="sync">
+                {activeTab === 'log' && (
+                  <m.div
+                    key="log"
+                    id="nutrition-panel-log"
+                    role="tabpanel"
+                    aria-labelledby="nutrition-tab-log"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {isLoading ? (
+                      <MealLogSkeleton />
+                    ) : loadError ? null : todayEntries.length === 0 ? (
+                      // On loadError the journal stays blank — the error card above
+                      // owns the message; an "אין ארוחות עדיין" empty state would lie.
+                      <EmptyMealState onAdd={() => setShowAddMeal(true)} />
+                    ) : (
+                      <GroupedMealLog
+                        entries={todayEntries}
+                        onDelete={handleDeleteEntry}
+                        onRepeat={handleRepeatEntry}
+                      />
+                    )}
+                  </m.div>
+                )}
+
+                {activeTab === 'library' && (
+                  <m.div
+                    key="library"
+                    id="nutrition-panel-library"
+                    role="tabpanel"
+                    aria-labelledby="nutrition-tab-library"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <FoodLibrary
+                      foods={filteredFoods}
+                      onAddFood={handleLibraryAdd}
+                      searchQuery={searchQuery}
+                      onSearchChange={setSearchQuery}
+                      isLoading={isLoading}
+                    />
+                  </m.div>
+                )}
+
+                {activeTab === 'presets' && (
+                  <m.div
+                    key="presets"
+                    id="nutrition-panel-presets"
+                    role="tabpanel"
+                    aria-labelledby="nutrition-tab-presets"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-3"
+                  >
+                    {presets.map((preset) => (
+                      <MealPresetCard
+                        key={preset.id}
+                        preset={preset}
+                        onSelect={(m) => handleQuickPreset(preset, m)}
+                      />
+                    ))}
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* The last 7 days are history, not today: one closed disclosure keeps
+                both charts one tap away without two full-size cards under the log.
+                Children unmount while closed. */}
+            <AdvancedSection id="nutrition-history" label="7 הימים האחרונים">
+              <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
+              <WaterHistoryChart waterHistory={waterHistory} />
+            </AdvancedSection>
+          </div>
         </div>
 
-        {/* The last 7 days are history, not today: one closed disclosure keeps
-            both charts one tap away without two full-size cards under the log.
-            Children unmount while closed. */}
-        <AdvancedSection id="nutrition-history" label="7 הימים האחרונים">
-          <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
-          <WaterHistoryChart waterHistory={waterHistory} />
-        </AdvancedSection>
-
-        {/* FAB */}
+        {/* Mobile FAB (hidden on desktop where the inline CTA takes over) */}
         <m.button
           onClick={() => setShowAddMeal(true)}
-          className="fixed bottom-24 z-40 flex items-center justify-center accent-glow"
+          className="fixed bottom-24 z-40 flex lg:hidden items-center justify-center accent-glow"
           style={{
             width: '56px',
             height: '56px',

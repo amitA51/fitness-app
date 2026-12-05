@@ -48,6 +48,7 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     'app_locale',
     'ai_share_consent_v1',
     'ai_share_consent_running_v1',
+    'ai_share_consent_nutrition_v1',
     // Running: settings, goal, last activity, and a live run still in progress.
     'cardio_prefs_v1',
     'running_goal_v1',

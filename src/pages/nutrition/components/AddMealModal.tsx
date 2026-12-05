@@ -1,6 +1,6 @@
 import { useCountUp } from '@/hooks/useCountUp';
 import { m } from 'framer-motion';
-import { Barcode, Check } from 'lucide-react';
+import { Barcode, Check, Sparkles } from 'lucide-react';
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import { MACRO_COLORS } from '../../../constants/nutrition';
@@ -9,6 +9,7 @@ import { calcFoodMacros } from '../../../services/nutritionService';
 import type { FoodItem, MealType } from '../../../types';
 import { useSearchFoods } from '../hooks/useSearchFoods';
 import { getRecentFoods } from '../recentFoods';
+import { AiMealParser } from './AiMealParser';
 import { BarcodeScanner } from './BarcodeScanner';
 import { FoodSearchInput } from './shared/FoodSearchInput';
 import { MacroGrid } from './shared/MacroGrid';
@@ -51,6 +52,7 @@ export const AddMealModal = memo(function AddMealModal({
   // (BarcodeDetector, Chrome/Android) only decides whether the sheet shows a
   // live viewfinder or manual barcode entry alone (iOS Safari).
   const [showScanner, setShowScanner] = useState(false);
+  const [showAiParser, setShowAiParser] = useState(false);
   const [cameraSupported, setCameraSupported] = useState(false);
   useEffect(() => {
     let active = true;
@@ -71,6 +73,15 @@ export const AddMealModal = memo(function AddMealModal({
       if (servings !== 1) onServingsChange(food.id, servings - 1);
     },
     [onAddFood, onServingsChange]
+  );
+
+  const handleAiFoodsAdd = useCallback(
+    (items: FoodItem[]) => {
+      for (const item of items) {
+        onAddFood(item);
+      }
+    },
+    [onAddFood]
   );
   const totalMacros = selectedFoods.reduce(
     (acc, f) => {
@@ -100,6 +111,7 @@ export const AddMealModal = memo(function AddMealModal({
         // route this sheet's close to the scanner so one Esc doesn't close both.
         onClose={showScanner ? () => setShowScanner(false) : onClose}
         title="הוספת ארוחה"
+        desktopSize="lg"
         footer={
           <m.button
             onClick={onSave}
@@ -286,6 +298,38 @@ export const AddMealModal = memo(function AddMealModal({
             </div>
             <m.button
               type="button"
+              onClick={() => setShowAiParser((prev) => !prev)}
+              whileTap={{ scale: 0.98 }}
+              aria-expanded={showAiParser}
+              aria-label="תיאור ארוחה עם AI"
+              style={{
+                minWidth: 48,
+                minHeight: 48,
+                paddingInline: 12,
+                flexShrink: 0,
+                borderRadius: 14,
+                backgroundColor: showAiParser
+                  ? 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface-2))'
+                  : 'var(--fs-surface-2)',
+                border: showAiParser
+                  ? '1px solid var(--fs-accent)'
+                  : '1px solid var(--fs-surface-2)',
+                color: 'var(--fs-accent-2)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              <Sparkles size={17} aria-hidden="true" />
+              <span>AI</span>
+            </m.button>
+            <m.button
+              type="button"
               onClick={() => setShowScanner(true)}
               whileTap={{ scale: 0.98 }}
               aria-label={cameraSupported ? 'סריקת ברקוד' : 'הזנת ברקוד'}
@@ -306,6 +350,10 @@ export const AddMealModal = memo(function AddMealModal({
               <Barcode size={20} aria-hidden="true" />
             </m.button>
           </div>
+
+          {showAiParser && (
+            <AiMealParser onAddFoods={handleAiFoodsAdd} onClose={() => setShowAiParser(false)} />
+          )}
 
           {searchQuery.trim() && foods.length === 0 ? (
             <div
