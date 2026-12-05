@@ -245,9 +245,6 @@ export default defineConfig({
           if (pkg === 'framer-motion') {
             return 'framer';
           }
-          if (pkg === 'gsap' || pkg.startsWith('@gsap/')) {
-            return 'gsap';
-          }
           if (pkg === 'lucide-react') {
             return 'icons';
           }

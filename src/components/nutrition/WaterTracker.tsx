@@ -1,7 +1,6 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { gsap, useGSAP } from '@/lib/gsap';
 import { fireSparks } from '@/lib/gsapSparks';
-import { DUR, EASE } from '@/lib/motionTokens';
+import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
 import { zoneColor } from '@/utils/zoneColor';
 import { Droplets, Minus, Plus } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -105,85 +104,82 @@ export const WaterTracker = memo(function WaterTracker({
   // 'good' zone (accent), never --fs-signal (lime, reserved for PR celebration).
   const goalReachedColor = zoneColor('good');
 
-  // Water level fills smoothly to the current amount. Increases (a fresh add)
-  // get a satisfying overshoot rise; everything else (mount, date change,
-  // removal) eases in/out cleanly. Reduced motion snaps to the final width.
-  useGSAP(
-    () => {
-      const fill = fillRef.current;
-      if (!fill) return;
+  // Track fill direction so increases get a pop overshoot and removals ease out.
+  const [fillTransition, setFillTransition] = useState<string>('none');
 
-      if (reduced) {
-        gsap.set(fill, { width: `${pct}%` });
-        prevPctRef.current = pct;
-        return;
-      }
-
-      const prev = prevPctRef.current;
-      const isIncrease = prev !== null && pct > prev;
+  useEffect(() => {
+    if (reduced) {
+      setFillTransition('none');
       prevPctRef.current = pct;
-
-      gsap.to(fill, {
-        width: `${pct}%`,
-        duration: isIncrease ? DUR.base : DUR.fast,
-        ease: isIncrease ? EASE.pop : EASE.out,
-      });
-    },
-    { scope: sparkContainerRef, dependencies: [pct, reduced] }
-  );
+      return;
+    }
+    const prev = prevPctRef.current;
+    const isIncrease = prev !== null && pct > prev;
+    prevPctRef.current = pct;
+    const ease = isIncrease ? FRAMER_EASE.pop : FRAMER_EASE.out;
+    const dur = isIncrease ? DUR.base : DUR.fast;
+    setFillTransition(`width ${dur}s cubic-bezier(${ease.join(', ')})`);
+  }, [pct, reduced]);
 
   // Add-a-glass feedback: a tiny droplet splash at the fill's leading edge plus
   // a quick pop on the glasses count. Skipped on first run and reduced motion.
-  useGSAP(
-    () => {
-      if (addTick === 0 || reduced) return;
+  useEffect(() => {
+    if (addTick === 0 || reduced) return;
 
-      const count = countRef.current;
-      if (count) {
-        gsap.fromTo(
-          count,
-          { scale: 1 },
-          {
-            scale: 1.22,
-            duration: DUR.micro,
-            ease: EASE.popHard,
-            yoyo: true,
-            repeat: 1,
-            transformOrigin: 'center',
-          }
-        );
-      }
+    const count = countRef.current;
+    let popAnim: Animation | null = null;
+    if (count && typeof count.animate === 'function') {
+      popAnim = count.animate(
+        [
+          { transform: 'scale(1)', offset: 0 },
+          { transform: 'scale(1.22)', offset: 0.5 },
+          { transform: 'scale(1)', offset: 1 },
+        ],
+        {
+          duration: DUR.micro * 2 * 1000,
+          easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
+          fill: 'none',
+        }
+      );
+    }
 
-      const container = sparkContainerRef.current;
-      const fill = fillRef.current;
-      if (!container || !fill) return;
+    const container = sparkContainerRef.current;
+    const fill = fillRef.current;
+    if (!container || !fill) {
+      return () => {
+        popAnim?.cancel();
+      };
+    }
 
-      // Origin = the fill's leading (growing) edge. In RTL the fill is anchored
-      // to the right and grows left, so its left edge leads; LTR is mirrored.
-      const isRTL = document.dir === 'rtl';
-      const containerRect = container.getBoundingClientRect();
-      const fillRect = fill.getBoundingClientRect();
-      const edgeX = isRTL ? fillRect.left : fillRect.right;
+    // Origin = the fill's leading (growing) edge. In RTL the fill is anchored
+    // to the right and grows left, so its left edge leads; LTR is mirrored.
+    const isRTL = document.dir === 'rtl';
+    const containerRect = container.getBoundingClientRect();
+    const fillRect = fill.getBoundingClientRect();
+    const edgeX = isRTL ? fillRect.left : fillRect.right;
 
-      fireSparks(container, {
-        count: 8,
-        colors: DROPLET_COLORS,
-        originX: edgeX - containerRect.left,
-        originY: fillRect.top - containerRect.top + fillRect.height / 2,
-        // Arc up out of the bar, then gravity pulls the droplets back down.
-        angleMin: 240,
-        angleMax: 300,
-        minVelocity: 120,
-        maxVelocity: 260,
-        gravity: 700,
-        sizeMin: 4,
-        sizeMax: 8,
-        duration: 0.8,
-        mixedShapes: false,
-      });
-    },
-    { scope: sparkContainerRef, dependencies: [addTick, reduced] }
-  );
+    const burst = fireSparks(container, {
+      count: 8,
+      colors: DROPLET_COLORS,
+      originX: edgeX - containerRect.left,
+      originY: fillRect.top - containerRect.top + fillRect.height / 2,
+      // Arc up out of the bar, then gravity pulls the droplets back down.
+      angleMin: 240,
+      angleMax: 300,
+      minVelocity: 120,
+      maxVelocity: 260,
+      gravity: 700,
+      sizeMin: 4,
+      sizeMax: 8,
+      duration: 0.8,
+      mixedShapes: false,
+    });
+
+    return () => {
+      popAnim?.cancel();
+      burst?.kill();
+    };
+  }, [addTick, reduced]);
 
   const handleAdd = useCallback(async () => {
     triggerHapticEffect('tap', 'light');
@@ -291,7 +287,8 @@ export const WaterTracker = memo(function WaterTracker({
             className="fs-progress-fill"
             style={{
               height: '100%',
-              width: 0,
+              width: `${pct}%`,
+              transition: reduced ? 'none' : fillTransition,
               // Goal reached → 'good' (accent), not lime. The default
               // .fs-progress-fill is already accent, so this is a no-op visually
               // but makes the on-track semantics explicit and lime-free.

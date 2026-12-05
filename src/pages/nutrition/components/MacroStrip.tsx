@@ -1,10 +1,9 @@
 import { useCountUp } from '@/hooks/useCountUp';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { gsap, useGSAP } from '@/lib/gsap';
-import { DUR, EASE } from '@/lib/motionTokens';
+import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
 import { zoneColor } from '@/utils/zoneColor';
 import { Beef, Droplets, Wheat } from 'lucide-react';
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { MacroNutrients } from '../../../types';
 
 interface MacroStripProps {
@@ -26,8 +25,17 @@ export const MacroStrip = memo(function MacroStrip({
   fatPct,
 }: MacroStripProps) {
   const reduced = useReducedMotion();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [mounted, setMounted] = useState(false);
+
+  // Trigger staggered CSS scaleX reveal after first paint (reduced motion starts settled).
+  useEffect(() => {
+    if (reduced) {
+      setMounted(true);
+      return;
+    }
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, [reduced]);
 
   // One ref per macro (fixed order: protein, carbs, fat) so the hook count is
   // stable. The number counts up to its current gram value on mount/update.
@@ -80,40 +88,8 @@ export const MacroStrip = memo(function MacroStrip({
     ]
   );
 
-  // Bars draw to their value with a staggered scaleX. RTL: transformOrigin is on
-  // the logical start edge ('right center' for this dir:'rtl' app) so the fill
-  // grows from the right. Reduced motion snaps to the final state.
-  useGSAP(
-    () => {
-      const bars = barRefs.current.filter((b): b is HTMLDivElement => b !== null);
-      if (bars.length === 0) return;
-
-      const target = (i: number): number => (macroStrip[i]?.pct ?? 0) / 100;
-
-      if (reduced) {
-        bars.forEach((bar, i) => {
-          gsap.set(bar, { scaleX: target(i), transformOrigin: 'right center' });
-        });
-        return;
-      }
-
-      gsap.fromTo(
-        bars,
-        { scaleX: 0, transformOrigin: 'right center' },
-        {
-          scaleX: (i: number) => target(i),
-          duration: DUR.base,
-          ease: EASE.reveal,
-          stagger: STAGGER,
-        }
-      );
-    },
-    { scope: rootRef, dependencies: [proteinPct, carbsPct, fatPct, reduced] }
-  );
-
   return (
     <div
-      ref={rootRef}
       className="mx-0"
       style={{
         display: 'grid',
@@ -178,14 +154,14 @@ export const MacroStrip = memo(function MacroStrip({
             </div>
             <div className="mt-2 fs-progress-track" style={{ height: '4px' }}>
               <div
-                ref={(el) => {
-                  barRefs.current[i] = el;
-                }}
                 className="fs-progress-fill"
                 style={{
                   height: '100%',
                   transformOrigin: 'right center',
-                  transform: 'scaleX(0)',
+                  transform: `scaleX(${reduced || mounted ? Math.max(0, Math.min(1, m.pct / 100)) : 0})`,
+                  transition: reduced
+                    ? 'none'
+                    : `transform ${DUR.base}s cubic-bezier(${FRAMER_EASE.reveal.join(', ')}) ${i * STAGGER}s`,
                   // Token-bar carries the zone grade: on-track = good (accent,
                   // the .fs-progress-fill default), over = attention (warn).
                   background: isOver ? tone : undefined,

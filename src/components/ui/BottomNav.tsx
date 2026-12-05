@@ -19,6 +19,7 @@ import { useCoach } from '../../contexts/CoachContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
+import { DUR, FRAMER_EASE } from '../../lib/motionTokens';
 import { readStoredAuthSession } from '../../lib/supabase';
 import { getCoachLinkState } from '../../services/coach';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
@@ -26,21 +27,7 @@ import { triggerHapticEffect } from '../../utils/haptics';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { Sheet } from './Sheet';
 
-// Lazy GSAP handle — loaded on first interaction so the ~28KB gsap chunk stays
-// out of the critical initial bundle (BottomNav is always mounted). Until it
-// resolves, the pill snaps instantly via direct DOM styles (no animation).
-type GsapModule = typeof import('../../lib/gsap');
-let gsapModulePromise: Promise<GsapModule> | null = null;
-function loadGsap(): Promise<GsapModule> {
-  if (!gsapModulePromise) gsapModulePromise = import('../../lib/gsap');
-  return gsapModulePromise;
-}
-
-// Local copies of the few motion tokens this component animates with. Inlined
-// (not imported from lib/gsap) so reading them never eagerly pulls the gsap
-// chunk into the initial bundle — they're just primitive values.
-const DUR = { micro: 0.16, fast: 0.3, base: 0.6 } as const;
-const EASE = { popHard: 'back.out(3)', slide: 'power3.inOut' } as const;
+const SLIDE_EASE = 'cubic-bezier(0.645, 0.045, 0.355, 1)';
 
 // ============================================================================
 // BottomNav — 5 fixed tabs + a "More" sheet, branched by role.
@@ -354,19 +341,18 @@ function BottomNav() {
     return isMoreActive ? 'more' : undefined;
   }, [activeMainPath, isMoreActive]);
 
-  // Whether GSAP has loaded yet. Before it does, pill moves snap instantly via
-  // direct DOM styles (no animation); after, transitions flow smoothly.
-  const gsapRef = useRef<GsapModule | null>(null);
-
-  // Snap the pill to the active slot with plain DOM styles — no library needed.
+  // Snap or glide the pill to the active slot with plain DOM styles — zero library.
   // Measuring physical getBoundingClientRect is RTL-correct for free: the browser
   // already laid the tabs out right→left, so the pill lands in the right place
-  // with no sign flipping. Returns the measured box (or null if no active slot).
-  const snapPillToActive = useCallback(() => {
+  // with no sign flipping.
+  const placePillAtActive = useCallback((animatePill: boolean) => {
     const ul = ulRef.current;
     const pill = pillRef.current;
     if (!ul || !pill) return null;
     const slot = ul.querySelector<HTMLElement>('[data-nav-slot][data-active="true"]');
+    pill.style.transition = animatePill
+      ? `transform ${DUR.fast}s ${SLIDE_EASE}, width ${DUR.fast}s ${SLIDE_EASE}, height ${DUR.fast}s ${SLIDE_EASE}, opacity ${DUR.micro}s ease`
+      : 'none';
     if (!slot) {
       pill.style.opacity = '0';
       return null;
@@ -379,83 +365,66 @@ function BottomNav() {
     pill.style.height = `${box.height}px`;
     pill.style.opacity = '1';
     pill.style.visibility = 'visible';
-    return box;
+    return slot;
   }, []);
 
   // Flow the shared pill to the active slot. First paint and reduced-motion snap
-  // instantly; once GSAP has loaded (first interaction), subsequent route changes
-  // animate the flow + a small icon pop.
+  // instantly; subsequent route changes glide via CSS transition + WAAPI icon pop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeKey is the route-change trigger; the body reads the active slot from the DOM, so it must re-run when activeKey changes.
   useLayoutEffect(() => {
-    const g = gsapRef.current;
-    const pill = pillRef.current;
-    const ul = ulRef.current;
+    const shouldAnimate = !reduced && !firstRunRef.current;
+    const slot = placePillAtActive(shouldAnimate);
+    firstRunRef.current = false;
+    if (!shouldAnimate || !slot) return;
 
-    if (reduced || firstRunRef.current || !g || !pill || !ul) {
-      snapPillToActive();
-      firstRunRef.current = false;
-      return;
-    }
-
-    const slot = ul.querySelector<HTMLElement>('[data-nav-slot][data-active="true"]');
-    if (!slot) {
-      g.gsap.to(pill, { autoAlpha: 0, duration: DUR.micro });
-      return;
-    }
-    const u = ul.getBoundingClientRect();
-    const b = slot.getBoundingClientRect();
-    const box = { x: b.left - u.left, y: b.top - u.top, width: b.width, height: b.height };
-    g.gsap.to(pill, { ...box, autoAlpha: 1, duration: DUR.fast, ease: EASE.slide });
     const icon = slot.querySelector<SVGElement>('[data-nav-icon]');
-    if (icon) {
-      g.gsap.fromTo(
-        icon,
-        { scale: 1 },
-        { scale: 1.12, duration: DUR.micro, ease: EASE.popHard, yoyo: true, repeat: 1 }
+    if (icon && typeof icon.animate === 'function') {
+      const anim = icon.animate(
+        [
+          { transform: 'scale(1)', offset: 0 },
+          { transform: 'scale(1.12)', offset: 0.5 },
+          { transform: 'scale(1)', offset: 1 },
+        ],
+        {
+          duration: DUR.micro * 2 * 1000,
+          easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
+          fill: 'none',
+        }
       );
+      return () => {
+        anim.cancel();
+      };
     }
-  }, [activeKey, reduced, snapPillToActive]);
+  }, [activeKey, reduced, placePillAtActive]);
 
   // Re-measure when the viewport resizes or webfonts load (Hebrew mono labels
   // shift width on font swap, which would desync the pill). Snap-only — no anim.
   useEffect(() => {
-    const remeasure = () => snapPillToActive();
+    const remeasure = () => placePillAtActive(false);
     window.addEventListener('resize', remeasure);
     if (typeof document !== 'undefined' && 'fonts' in document) {
       document.fonts.ready.then(remeasure).catch(() => {});
     }
     return () => window.removeEventListener('resize', remeasure);
-  }, [snapPillToActive]);
+  }, [placePillAtActive]);
 
-  // Badge pop only when the unread count INCREASES (not on every render). Needs
-  // GSAP; before it loads, the badge simply appears (no pop).
+  // Badge pop only when the unread count INCREASES (not on every render).
   useEffect(() => {
     const increased = unread > prevUnreadRef.current;
     prevUnreadRef.current = unread;
-    const g = gsapRef.current;
-    if (reduced || !increased || !g) return;
+    if (reduced || !increased) return;
     const badge = ulRef.current?.querySelector<HTMLElement>('.js-nav-badge');
-    if (badge) {
-      g.gsap.fromTo(
-        badge,
-        { scale: 0.6 },
-        { scale: 1, duration: DUR.base, ease: 'back.out(2.5)', clearProps: 'scale' }
-      );
+    if (badge && typeof badge.animate === 'function') {
+      const anim = badge.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1)' }], {
+        duration: DUR.base * 1000,
+        easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
+        fill: 'none',
+      });
+      return () => {
+        anim.cancel();
+      };
     }
   }, [unread, reduced]);
-
-  // Lazy-load GSAP on the first interaction anywhere in the nav, so the ~28KB
-  // gsap chunk never blocks initial paint. Reduced-motion users skip it entirely.
-  const ensureGsap = useCallback(() => {
-    if (reduced || gsapRef.current) return;
-    loadGsap()
-      .then((mod) => {
-        gsapRef.current = mod;
-      })
-      .catch(() => {
-        /* animation is purely cosmetic — snap fallback stays in effect */
-      });
-  }, [reduced]);
 
   // The "עוד" sheet, grouped into labeled sections so the eye can triage
   // "my training" vs "coach & community" vs "account" instead of scanning one
@@ -578,13 +547,10 @@ function BottomNav() {
       >
         <ul
           ref={ulRef}
-          onPointerDown={ensureGsap}
-          onPointerEnter={ensureGsap}
           className="relative flex justify-around items-center min-h-16 max-w-md mx-auto px-1"
           style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)' }}
         >
-          {/* Shared flowing pill underlay — positioned instantly via DOM styles on
-              first paint; GSAP (lazy-loaded on first interaction) animates the flow. */}
+          {/* Shared flowing pill underlay — snaps on first paint, glides via CSS transition on tab switches. */}
           <div
             ref={pillRef}
             aria-hidden="true"

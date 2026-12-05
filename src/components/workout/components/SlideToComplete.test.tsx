@@ -1,40 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import SlideToComplete from './SlideToComplete';
 
-// SlideToComplete pulls in GSAP, the spark burst, and haptics. None of that is
-// relevant to the pointer-down focus behaviour under test, so stub them out to
-// keep the test isolated and free of canvas/animation side effects.
-// GSAP is stubbed, but the timeline must run its `.add()` callbacks SYNCHRONOUSLY
-// so the default-path finish() (which calls onComplete inside the timeline) is
-// exercised. useGSAP is dependency-gated via useEffect (like @gsap/react) so it
-// runs only when finishTick changes — running it on every render would loop.
-vi.mock('../../../lib/gsap', () => {
-  const makeTimeline = () => {
-    const tl: Record<string, unknown> = {};
-    const chain = () => tl;
-    tl.to = chain;
-    tl.fromTo = chain;
-    tl.set = chain;
-    tl.add = (fn: unknown) => {
-      if (typeof fn === 'function') (fn as () => void)();
-      return tl;
-    };
-    return tl;
-  };
-  return {
-    DUR: { fast: 0, micro: 0, slow: 0 },
-    EASE: { pop: 'none', out: 'none', popHard: 'none' },
-    gsap: { set: vi.fn(), timeline: () => makeTimeline() },
-    useGSAP: (cb: () => void, config?: { dependencies?: unknown[] }) => {
-      // biome-ignore lint/correctness/useExhaustiveDependencies: deps mirror the real hook's array.
-      useEffect(() => {
-        cb();
-      }, config?.dependencies ?? []);
-    },
-  };
-});
+// Stub spark burst and haptics so the tests stay isolated and deterministic.
 vi.mock('../../../lib/gsapSparks', () => ({ fireSparks: vi.fn() }));
 vi.mock('../../../utils/haptics', () => ({
   triggerHaptic: vi.fn(),

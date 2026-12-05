@@ -1,7 +1,6 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { gsap, useGSAP } from '@/lib/gsap';
-import { DUR, EASE } from '@/lib/motionTokens';
-import { memo, useId, useMemo, useRef } from 'react';
+import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
+import { memo, useEffect, useId, useMemo, useRef } from 'react';
 
 // Line draw-on duration (seconds). Uses the shared DUR.count token so this
 // matches GlowAreaChart's line draw — both chart surfaces draw at one speed.
@@ -95,47 +94,79 @@ export const GradientSparkline = memo(function GradientSparkline({
   const areaRef = useRef<SVGPathElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
 
-  // Draw the line on mount via hand-rolled strokeDashoffset (no DrawSVGPlugin),
+  // Draw the line on mount via hand-rolled strokeDashoffset + WAAPI (zero GSAP),
   // fade the gradient fill in trailing the line, then pop the end dot.
   // SVG viewBox space draws oldest -> newest; not mirrored for RTL.
-  useGSAP(
-    () => {
-      const line = lineRef.current;
-      const area = areaRef.current;
-      const dot = dotRef.current;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run stroke draw when SVG path geometry changes
+  useEffect(() => {
+    const line = lineRef.current;
+    const area = areaRef.current;
+    const dot = dotRef.current;
 
-      // Reduced motion: snap to final visible state, no tween.
-      if (prefersReduced) {
-        if (line) gsap.set(line, { strokeDasharray: 'none', strokeDashoffset: 0 });
-        if (area) gsap.set(area, { opacity: 1 });
-        if (dot) gsap.set(dot, { scale: 1, opacity: 1 });
-        return;
+    if (prefersReduced) {
+      if (line) {
+        line.style.strokeDasharray = 'none';
+        line.style.strokeDashoffset = '0';
       }
-
-      if (!line) return;
-
-      const length = line.getTotalLength();
-      gsap.set(line, { strokeDasharray: length, strokeDashoffset: length });
-      if (area) gsap.set(area, { opacity: 0 });
-      if (dot) gsap.set(dot, { scale: 0, opacity: 0, transformOrigin: 'center center' });
-
-      const tl = gsap.timeline();
-      tl.to(line, {
-        strokeDashoffset: 0,
-        duration: LINE_DRAW_DURATION,
-        ease: EASE.reveal,
-      });
-      if (area) {
-        // Trail the line: start the fill fade-in partway through the draw.
-        tl.to(area, { opacity: 1, duration: DUR.base, ease: EASE.out }, LINE_DRAW_DURATION * 0.45);
-      }
+      if (area) area.style.opacity = '1';
       if (dot) {
-        // Pop the end/last point at the end of the draw.
-        tl.to(dot, { scale: 1, opacity: 1, duration: DUR.fast, ease: EASE.pop }, '>-0.05');
+        dot.style.opacity = '1';
+        dot.style.transform = 'scale(1)';
       }
-    },
-    { scope: rootRef, dependencies: [linePath, areaPath, prefersReduced] }
-  );
+      return;
+    }
+
+    if (!line || typeof line.getTotalLength !== 'function' || typeof line.animate !== 'function') {
+      return;
+    }
+
+    const anims: Animation[] = [];
+    const length = line.getTotalLength();
+    line.style.strokeDasharray = String(length);
+    line.style.strokeDashoffset = String(length);
+
+    anims.push(
+      line.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }], {
+        duration: LINE_DRAW_DURATION * 1000,
+        easing: `cubic-bezier(${FRAMER_EASE.reveal.join(', ')})`,
+        fill: 'forwards',
+      })
+    );
+
+    if (area && typeof area.animate === 'function') {
+      anims.push(
+        area.animate([{ opacity: 0 }, { opacity: 1 }], {
+          delay: LINE_DRAW_DURATION * 0.45 * 1000,
+          duration: DUR.base * 1000,
+          easing: `cubic-bezier(${FRAMER_EASE.out.join(', ')})`,
+          fill: 'both',
+        })
+      );
+    }
+
+    if (dot && typeof dot.animate === 'function') {
+      dot.style.transformOrigin = 'center center';
+      dot.style.transformBox = 'fill-box';
+      anims.push(
+        dot.animate(
+          [
+            { opacity: 0, transform: 'scale(0)' },
+            { opacity: 1, transform: 'scale(1)' },
+          ],
+          {
+            delay: Math.max(0, (LINE_DRAW_DURATION - 0.05) * 1000),
+            duration: DUR.fast * 1000,
+            easing: `cubic-bezier(${FRAMER_EASE.pop.join(', ')})`,
+            fill: 'both',
+          }
+        )
+      );
+    }
+
+    return () => {
+      for (const a of anims) a.cancel();
+    };
+  }, [linePath, areaPath, prefersReduced]);
 
   if (data.length === 0) {
     return (

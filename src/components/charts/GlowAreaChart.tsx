@@ -1,6 +1,5 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { gsap, useGSAP } from '@/lib/gsap';
-import { DUR, EASE } from '@/lib/motionTokens';
+import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
 import type React from 'react';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
@@ -254,88 +253,128 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   const axisRef = useRef<SVGGElement>(null);
   const tailRef = useRef<SVGCircleElement>(null);
 
-  useGSAP(
-    () => {
-      const lineEl = linePathRef.current;
-      if (!lineEl) return;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run stroke draw when SVG path geometry changes
+  useEffect(() => {
+    const lineEl = linePathRef.current;
+    if (!lineEl) return;
 
-      const areaEl = areaPathRef.current;
-      const gridLines = gridRef.current ? Array.from(gridRef.current.children) : [];
-      const axisLabels = axisRef.current
-        ? Array.from(axisRef.current.querySelectorAll('text'))
-        : [];
-      const tailEl = tailRef.current;
+    const areaEl = areaPathRef.current;
+    const gridLines = gridRef.current ? (Array.from(gridRef.current.children) as SVGElement[]) : [];
+    const axisLabels = axisRef.current ? Array.from(axisRef.current.querySelectorAll('text')) : [];
+    const tailEl = tailRef.current;
 
-      // Reduced motion: snap straight to the final composed state, no draw.
-      if (reduced) {
-        gsap.set(lineEl, {
-          strokeDasharray: 'none',
-          strokeDashoffset: 0,
-          opacity: 1,
-        });
-        if (areaEl) gsap.set(areaEl, { opacity: 1 });
-        if (gridLines.length) gsap.set(gridLines, { opacity: 1 });
-        if (axisLabels.length) gsap.set(axisLabels, { opacity: 1 });
-        if (tailEl) gsap.set(tailEl, { opacity: 1, scale: 1 });
-        return;
-      }
-
-      // Hand-rolled stroke draw via getTotalLength + strokeDashoffset (no DrawSVG).
-      const length = lineEl.getTotalLength();
-      gsap.set(lineEl, {
-        strokeDasharray: length,
-        strokeDashoffset: length,
-        opacity: 1,
-      });
-      if (areaEl) gsap.set(areaEl, { opacity: 0 });
-      if (gridLines.length) gsap.set(gridLines, { opacity: 0 });
-      if (axisLabels.length) gsap.set(axisLabels, { opacity: 0 });
-      if (tailEl)
-        gsap.set(tailEl, {
-          opacity: 0,
-          scale: 0,
-          transformOrigin: '50% 50%',
-        });
-
-      const tl = gsap.timeline();
-      // Gridlines stagger in underneath everything.
-      if (gridLines.length) {
-        tl.to(gridLines, { opacity: 1, duration: DUR.fast, stagger: 0.08, ease: EASE.out }, 0);
-      }
-      // Line draws oldest -> newest (path starts at the leftmost/oldest point).
-      tl.to(lineEl, { strokeDashoffset: 0, duration: DUR.count, ease: EASE.reveal }, 0.05);
-      // Gradient area fades in trailing the line.
-      if (areaEl) {
-        tl.to(areaEl, { opacity: 1, duration: DUR.base, ease: EASE.out }, 0.35);
-      }
-      // Axis labels fade last.
-      if (axisLabels.length) {
-        tl.to(axisLabels, { opacity: 1, duration: DUR.fast, stagger: 0.05, ease: EASE.out }, 0.7);
-      }
-      // Forecast tail point: pop in, then gentle infinite pulse.
+    if (reduced) {
+      lineEl.style.strokeDasharray = 'none';
+      lineEl.style.strokeDashoffset = '0';
+      lineEl.style.opacity = '1';
+      if (areaEl) areaEl.style.opacity = '1';
+      for (const gl of gridLines) gl.style.opacity = '1';
+      for (const lbl of axisLabels) lbl.style.opacity = '1';
       if (tailEl) {
-        tl.to(tailEl, { opacity: 1, scale: 1, duration: DUR.fast, ease: EASE.pop }, 0.75);
-        tl.to(
-          tailEl,
-          {
-            scale: 1.55,
-            opacity: 0.45,
-            duration: DUR.slow,
-            ease: 'sine.inOut',
-            repeat: -1,
-            yoyo: true,
-            transformOrigin: '50% 50%',
-          },
-          '>'
+        tailEl.style.opacity = '1';
+        tailEl.style.transform = 'scale(1)';
+      }
+      return;
+    }
+
+    if (typeof lineEl.getTotalLength !== 'function' || typeof lineEl.animate !== 'function') {
+      return;
+    }
+
+    const anims: Animation[] = [];
+    const easeOut = `cubic-bezier(${FRAMER_EASE.out.join(', ')})`;
+    const easeReveal = `cubic-bezier(${FRAMER_EASE.reveal.join(', ')})`;
+    const easePop = `cubic-bezier(${FRAMER_EASE.pop.join(', ')})`;
+
+    // Hand-rolled stroke draw via getTotalLength + WAAPI strokeDashoffset.
+    const length = lineEl.getTotalLength();
+    lineEl.style.strokeDasharray = String(length);
+    lineEl.style.strokeDashoffset = String(length);
+    lineEl.style.opacity = '1';
+
+    gridLines.forEach((gl, i) => {
+      if (typeof gl.animate === 'function') {
+        anims.push(
+          gl.animate([{ opacity: 0 }, { opacity: 1 }], {
+            delay: i * 80,
+            duration: DUR.fast * 1000,
+            easing: easeOut,
+            fill: 'both',
+          })
         );
       }
+    });
 
-      return () => {
-        tl.kill();
-      };
-    },
-    { scope: rootRef, dependencies: [linePath, reduced] }
-  );
+    anims.push(
+      lineEl.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }], {
+        delay: 50,
+        duration: DUR.count * 1000,
+        easing: easeReveal,
+        fill: 'forwards',
+      })
+    );
+
+    if (areaEl && typeof areaEl.animate === 'function') {
+      anims.push(
+        areaEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+          delay: 350,
+          duration: DUR.base * 1000,
+          easing: easeOut,
+          fill: 'both',
+        })
+      );
+    }
+
+    axisLabels.forEach((lbl, i) => {
+      if (typeof lbl.animate === 'function') {
+        anims.push(
+          lbl.animate([{ opacity: 0 }, { opacity: 1 }], {
+            delay: 700 + i * 50,
+            duration: DUR.fast * 1000,
+            easing: easeOut,
+            fill: 'both',
+          })
+        );
+      }
+    });
+
+    if (tailEl && typeof tailEl.animate === 'function') {
+      tailEl.style.transformOrigin = '50% 50%';
+      tailEl.style.transformBox = 'fill-box';
+      const pop = tailEl.animate(
+        [
+          { opacity: 0, transform: 'scale(0)' },
+          { opacity: 1, transform: 'scale(1)' },
+        ],
+        {
+          delay: 750,
+          duration: DUR.fast * 1000,
+          easing: easePop,
+          fill: 'both',
+        }
+      );
+      anims.push(pop);
+
+      const pulse = tailEl.animate(
+        [
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0.45, transform: 'scale(1.55)' },
+        ],
+        {
+          delay: 750 + DUR.fast * 1000,
+          duration: DUR.slow * 1000,
+          easing: 'ease-in-out',
+          iterations: Number.POSITIVE_INFINITY,
+          direction: 'alternate',
+        }
+      );
+      anims.push(pulse);
+    }
+
+    return () => {
+      for (const a of anims) a.cancel();
+    };
+  }, [linePath, reduced]);
 
   const pointerHandlers = interactive
     ? {

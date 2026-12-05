@@ -35,45 +35,10 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LazyMotion, domAnimation } from 'framer-motion';
-import { useEffect } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { WorkoutSet } from '../../../types';
 
-// GSAP, sparks, haptics and reduced-motion are irrelevant to a static inline
-// style read, and pull canvas/animation side effects into jsdom. Stub them --
-// same shape the SlideToComplete and WorkoutSummary suites already establish.
-vi.mock('../../../lib/gsap', () => {
-  const tween = { kill: () => {} };
-  const makeTimeline = () => {
-    const tl: Record<string, unknown> = {};
-    const chain = () => tl;
-    tl.to = chain;
-    tl.fromTo = chain;
-    tl.set = chain;
-    tl.add = (fn: unknown) => {
-      if (typeof fn === 'function') (fn as () => void)();
-      return tl;
-    };
-    return tl;
-  };
-  return {
-    DUR: { fast: 0, micro: 0, base: 0, slow: 0, count: 0 },
-    EASE: { pop: 'none', out: 'none', popHard: 'none' },
-    gsap: {
-      to: () => tween,
-      set: vi.fn(),
-      delayedCall: () => ({ kill: () => {} }),
-      killTweensOf: () => {},
-      timeline: () => makeTimeline(),
-    },
-    useGSAP: (cb: () => void, config?: { dependencies?: unknown[] }) => {
-      // biome-ignore lint/correctness/useExhaustiveDependencies: deps mirror the real hook's array.
-      useEffect(() => {
-        cb();
-      }, config?.dependencies ?? []);
-    },
-  };
-});
+// Sparks, haptics and reduced-motion are irrelevant to a static inline style read.
 vi.mock('../../../lib/gsapSparks', () => ({ fireSparks: vi.fn() }));
 vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../../utils/haptics', () => ({

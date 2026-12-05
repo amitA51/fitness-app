@@ -3,7 +3,6 @@
 
 import { useCountUp } from '@/hooks/useCountUp';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { gsap, useGSAP } from '@/lib/gsap';
 import { fireSparks } from '@/lib/gsapSparks';
 import { DUR } from '@/lib/motionTokens';
 import { levelFromXp } from '@/utils/workoutLevels';
@@ -382,44 +381,46 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   // the default mint-family palette — lime stays exclusive to the PR moment.
   const isPrCelebration = prsCount > 0;
   const hasCelebration = isPrCelebration || isFirstSession || streakMilestone !== null;
-  useGSAP(
-    () => {
-      if (reduced || !isOpen || !hasCelebration) return;
-      const cont = mastheadRef.current;
-      if (!cont) return;
-      const head = headlineRef.current;
-      let originX = cont.clientWidth / 2;
-      let originY = cont.clientHeight / 2;
-      if (head) {
-        const cr = cont.getBoundingClientRect();
-        const hr = head.getBoundingClientRect();
-        originX = hr.left - cr.left + hr.width / 2;
-        originY = hr.top - cr.top + hr.height / 2;
-      }
-      // Resolve the lime token at runtime (no hardcoded hex) so the burst stays
-      // on-brand in both modes. Only the PR moment gets the lime palette.
-      let prColors: string[] | undefined;
-      if (isPrCelebration) {
-        const signal = getComputedStyle(cont).getPropertyValue('--fs-signal').trim();
-        if (signal) prColors = [signal, '#F5F1EB', signal];
-      }
-      gsap.delayedCall(SPARKS_DELAY, () => {
-        fireSparks(cont, {
-          count: 18,
-          ...(prColors ? { colors: prColors } : {}),
-          originX,
-          originY,
-          angleMin: 240,
-          angleMax: 300,
-          minVelocity: 220,
-          maxVelocity: 420,
-          gravity: 700,
-          duration: 1.1,
-        });
+  useEffect(() => {
+    if (reduced || !isOpen || !hasCelebration) return;
+    const cont = mastheadRef.current;
+    if (!cont) return;
+    const head = headlineRef.current;
+    let originX = cont.clientWidth / 2;
+    let originY = cont.clientHeight / 2;
+    if (head) {
+      const cr = cont.getBoundingClientRect();
+      const hr = head.getBoundingClientRect();
+      originX = hr.left - cr.left + hr.width / 2;
+      originY = hr.top - cr.top + hr.height / 2;
+    }
+    // Resolve the lime token at runtime (no hardcoded hex) so the burst stays
+    // on-brand in both modes. Only the PR moment gets the lime palette.
+    let prColors: string[] | undefined;
+    if (isPrCelebration) {
+      const signal = getComputedStyle(cont).getPropertyValue('--fs-signal').trim();
+      if (signal) prColors = [signal, '#F5F1EB', signal];
+    }
+    let burst: ReturnType<typeof fireSparks> = null;
+    const timer = window.setTimeout(() => {
+      burst = fireSparks(cont, {
+        count: 18,
+        ...(prColors ? { colors: prColors } : {}),
+        originX,
+        originY,
+        angleMin: 240,
+        angleMax: 300,
+        minVelocity: 220,
+        maxVelocity: 420,
+        gravity: 700,
+        duration: 1.1,
       });
-    },
-    { scope: rootRef, dependencies: [isOpen, hasCelebration, isPrCelebration, reduced] }
-  );
+    }, SPARKS_DELAY * 1000);
+    return () => {
+      window.clearTimeout(timer);
+      burst?.kill();
+    };
+  }, [isOpen, hasCelebration, isPrCelebration, reduced]);
 
   return (
     <ModalOverlay

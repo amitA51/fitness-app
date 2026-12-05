@@ -1,46 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { LazyMotion, domAnimation } from 'framer-motion';
-import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../../types';
 
-// WorkoutSummary pulls in GSAP, the spark burst, and haptics — none of which is
-// relevant to the muscles-worked recap render under test. Stub them out (the
-// SlideToComplete suite establishes this same pattern) so the render is free of
-// animation/canvas side effects and deterministic. useGSAP mirrors the real
-// dependency-gated hook so any registered callback still runs once.
-vi.mock('../../lib/gsap', () => {
-  const tween = { kill: () => {} };
-  return {
-    DUR: { fast: 0, micro: 0, base: 0, slow: 0, count: 0 },
-    EASE: { out: 'none', pop: 'none', popHard: 'none' },
-    formatInt: (v: number) => String(Math.round(v)),
-    gsap: {
-      to: () => tween,
-      set: () => {},
-      delayedCall: () => ({ kill: () => {} }),
-      killTweensOf: () => {},
-      timeline: () => {
-        const tl: Record<string, unknown> = {};
-        const chain = () => tl;
-        tl.to = chain;
-        tl.fromTo = chain;
-        tl.set = chain;
-        tl.add = (fn: unknown) => {
-          if (typeof fn === 'function') (fn as () => void)();
-          return tl;
-        };
-        return tl;
-      },
-    },
-    useGSAP: (cb: () => void, config?: { dependencies?: unknown[] }) => {
-      // biome-ignore lint/correctness/useExhaustiveDependencies: deps mirror the real hook's array.
-      useEffect(() => {
-        cb();
-      }, config?.dependencies ?? []);
-    },
-  };
-});
+// Stub the spark burst and haptics so the render is deterministic and free of side effects.
 vi.mock('../../lib/gsapSparks', () => ({ fireSparks: vi.fn() }));
 vi.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../utils/haptics', () => ({

@@ -12,9 +12,8 @@ import { type AnimationPlaybackControls, animate } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { gsap, useGSAP } from '../../../lib/gsap';
 import { fireSparks } from '../../../lib/gsapSparks';
-import { DUR, EASE } from '../../../lib/motionTokens';
+import { DUR, FRAMER_EASE } from '../../../lib/motionTokens';
 import { triggerHaptic, triggerHapticEffect } from '../../../utils/haptics';
 
 interface SlideToCompleteProps {
@@ -282,66 +281,99 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
     [cancelHold, stopSnap]
   );
 
-  // GSAP fling + spark stamp, fired when finishTick advances (after the render
-  // that sets isFlinging, so the React transform is already off the thumb).
-  useGSAP(
-    () => {
-      if (finishTick === 0 || prefersReducedMotion) return;
-      const thumb = thumbRef.current;
-      const track = trackRef.current;
-      if (!thumb || !track) return;
+  // Fling + spark stamp driven by WAAPI (zero GSAP), fired when finishTick
+  // advances (after isFlinging lifts React's inline transform). onComplete runs
+  // at lock-in so the next set is never gated on the cosmetic tail.
+  useEffect(() => {
+    if (finishTick === 0 || prefersReducedMotion) return;
+    const thumb = thumbRef.current;
+    const track = trackRef.current;
+    if (!thumb || !track) return;
 
-      const target = maxOffsetRef.current * sign;
-      const overshoot = 6 * sign;
-      const thumbCenter = TRACK_PAD + THUMB_SIZE / 2 + maxOffsetRef.current;
+    const target = maxOffsetRef.current * sign;
+    const overshoot = 6 * sign;
+    const thumbCenter = TRACK_PAD + THUMB_SIZE / 2 + maxOffsetRef.current;
+    const fromX = flingFromRef.current * sign;
 
-      gsap.set(thumb, { x: flingFromRef.current * sign });
-
-      const tl = gsap.timeline();
-      tl.to(thumb, {
-        x: target + overshoot,
-        duration: DUR.fast,
-        ease: EASE.pop,
-      })
-        .to(thumb, { x: target, duration: DUR.micro, ease: EASE.out })
-        // Lock-in: unblock the next set early, let the cosmetics play out after.
-        .add(() => {
-          fireSparks(track, {
-            count: 12,
-            originX: isRTL ? track.clientWidth - thumbCenter : thumbCenter,
-            originY: TRACK_HEIGHT / 2,
-            minVelocity: 160,
-            maxVelocity: 340,
-            gravity: 700,
-            sizeMin: 4,
-            sizeMax: 8,
-            duration: 0.7,
-          });
-          onComplete();
-        }, '>-0.04')
-        .fromTo(
-          checkRef.current,
-          { scale: 0 },
-          { scale: 1.15, duration: DUR.micro, ease: EASE.popHard },
-          '<'
+    const anims: Animation[] = [];
+    if (typeof thumb.animate === 'function') {
+      anims.push(
+        thumb.animate(
+          [
+            { transform: `translateX(${fromX}px)`, offset: 0 },
+            { transform: `translateX(${target + overshoot}px)`, offset: 0.72 },
+            { transform: `translateX(${target}px)`, offset: 1 },
+          ],
+          {
+            duration: (DUR.fast + DUR.micro) * 1000,
+            easing: `cubic-bezier(${FRAMER_EASE.pop.join(', ')})`,
+            fill: 'forwards',
+          }
         )
-        .to(checkRef.current, { scale: 1, duration: 0.1, ease: EASE.out })
-        .to(
-          fillRef.current,
-          { filter: 'brightness(1.6)', duration: 0.06, yoyo: true, repeat: 1 },
-          '<'
+      );
+    }
+
+    const burst = fireSparks(track, {
+      count: 12,
+      originX: isRTL ? track.clientWidth - thumbCenter : thumbCenter,
+      originY: TRACK_HEIGHT / 2,
+      minVelocity: 160,
+      maxVelocity: 340,
+      gravity: 700,
+      sizeMin: 4,
+      sizeMax: 8,
+      duration: 0.7,
+    });
+    onComplete();
+
+    if (checkRef.current && typeof checkRef.current.animate === 'function') {
+      anims.push(
+        checkRef.current.animate(
+          [
+            { transform: 'scale(0)', offset: 0 },
+            { transform: 'scale(1.15)', offset: 0.65 },
+            { transform: 'scale(1)', offset: 1 },
+          ],
+          {
+            duration: (DUR.micro + 0.1) * 1000,
+            easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
+            fill: 'none',
+          }
         )
-        .add(() => {
-          gsap.set(thumb, { clearProps: 'transform' });
-          writeOffset(0);
-          setIsComplete(false);
-          setIsFlinging(false);
-          // Re-arm for the next set: the commit's cosmetic tail has played out.
-          finishedRef.current = false;
-        });
-    },
-    { dependencies: [finishTick], scope: trackRef }
-  );
+      );
+    }
+
+    if (fillRef.current && typeof fillRef.current.animate === 'function') {
+      anims.push(
+        fillRef.current.animate(
+          [
+            { filter: 'brightness(1)', offset: 0 },
+            { filter: 'brightness(1.6)', offset: 0.5 },
+            { filter: 'brightness(1)', offset: 1 },
+          ],
+          { duration: 120, easing: 'ease-out' }
+        )
+      );
+    }
+
+    const resetTimer = window.setTimeout(
+      () => {
+        for (const a of anims) a.cancel();
+        writeOffset(0);
+        setIsComplete(false);
+        setIsFlinging(false);
+        // Re-arm for the next set: the commit's cosmetic tail has played out.
+        finishedRef.current = false;
+      },
+      Math.round((DUR.fast + DUR.micro) * 1000)
+    );
+
+    return () => {
+      window.clearTimeout(resetTimer);
+      for (const a of anims) a.cancel();
+      burst?.kill();
+    };
+  }, [finishTick, isRTL, onComplete, prefersReducedMotion, sign, writeOffset]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || isComplete) return;
