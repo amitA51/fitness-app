@@ -40,9 +40,10 @@ test.describe('Smoke — unauthenticated landing', () => {
     // The page must have a non-empty, meaningful title.
     await expect(page).toHaveTitle(/.+/);
 
-    // The brand masthead tagline is the most stable fixture on the login screen.
-    // It is rendered immediately (no auth required) and is unique on the page.
-    const tagline = page.getByText('כתבו סטים. ראו התקדמות.');
+    // The brand tagline is rendered on both viewports: mobile masthead ("כתבו סטים.
+    // ראו התקדמות.") and DesktopShowcase H1 ("כתבו סטים. ראו התקדמות אמיתית.").
+    // Filter to visible elements because the mobile masthead is hidden on lg+.
+    const tagline = page.getByText(/כתבו סטים/).locator('visible=true').first();
     await expect(tagline).toBeVisible({ timeout: 10_000 });
 
     // At least one launch action button must be reachable.

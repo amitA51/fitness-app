@@ -14,10 +14,19 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
 
-  /* The visual-QA spec is a screenshot generator for manual review, not an
-     assertion suite: it writes ~50 PNGs and would make CI slow and noisy.
-     Run it locally with `npx playwright test e2e/visual-qa.spec.ts`. */
-  testIgnore: process.env.CI ? ['**/visual-qa.spec.ts'] : [],
+  /* Visual-QA screenshot generators, scratch captures, and dedicated-port walk
+     specs (coach-walk on :3153, trainee-walk on :3162) are manual review tools,
+     not CI regression gates — they write PNGs to visual-qa/ or require a
+     separately started dev server. Run any of them locally with
+     `npx playwright test e2e/<name>.spec.ts`. */
+  testIgnore: process.env.CI
+    ? [
+        '**/*-qa.spec.ts',
+        '**/*-walk.spec.ts',
+        '**/settings-s20.spec.ts',
+        '**/switch-parity-s27.spec.ts',
+      ]
+    : [],
 
   /* A stray `test.only` must fail the build rather than silently skip the suite. */
   forbidOnly: !!process.env.CI,

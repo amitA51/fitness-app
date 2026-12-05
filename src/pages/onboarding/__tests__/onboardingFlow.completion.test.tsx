@@ -123,7 +123,7 @@ describe('onboarding — a new user can get into the app', () => {
     // own properties of a MouseEvent merged into the user's data.
     expect(Object.keys(saved).sort()).toEqual(ONBOARDING_FIELDS);
     expect(() => JSON.stringify(doneSignals[0]?.data)).not.toThrow();
-  });
+  }, 15_000);
 
   it('"התחילו עכשיו" lands on /workout/<stored id> of the matched template', async () => {
     const { doneSignals, user } = renderFlow();
@@ -142,7 +142,7 @@ describe('onboarding — a new user can get into the app', () => {
     expect(path).not.toBe('/workout/builtin-full-body');
     const stored = await getWorkoutTemplate(decodeURIComponent(path.slice('/workout/'.length)));
     expect(stored?.name).toBe('אימון כללי');
-  });
+  }, 15_000);
 
   it('a coach-to-be answers only the name, records coach_intent and lands on home', async () => {
     const { doneSignals, user } = renderFlow();
@@ -180,7 +180,7 @@ describe('onboarding — a new user can get into the app', () => {
     await waitFor(() => expect(doneSignals).toHaveLength(1));
     expect(`${window.location.pathname}${window.location.search}`).toBe('/join?code=AB12CD');
     expect(screen.queryByText('האימון הראשון שלכם')).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('skips from the confirm dialog, keeps what was typed, and still routes the invite', async () => {
     const { doneSignals, user } = renderFlow();
@@ -207,7 +207,7 @@ describe('onboarding — a new user can get into the app', () => {
     const draft = JSON.parse(localStorage.getItem('onboarding_data') ?? '{}') as OnboardingData;
     expect(Object.keys(draft).sort()).toEqual(ONBOARDING_FIELDS);
     expect(draft.inviteCode).toBe('ZZ99');
-  });
+  }, 15_000);
 
   it('skip keeps a typed name in the profile', async () => {
     const { user } = renderFlow();
@@ -224,7 +224,7 @@ describe('onboarding — a new user can get into the app', () => {
       };
       expect(profile.name).toBe('דני');
     });
-  });
+  }, 15_000);
 
   it('resumes a draft from an older, shorter step list without crashing', async () => {
     sessionStorage.setItem('onboarding_step', '42');

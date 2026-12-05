@@ -69,7 +69,7 @@ for (const theme of ['light', 'dark'] as const) {
     await shoot(page, '06-about', theme);
     await next(page);
 
-    await expect(page.getByText('האימון הראשון שלכם')).toBeVisible();
+    await expect(page.getByText('האימון הראשון שלכם', { exact: true })).toBeVisible();
     await shoot(page, '07-first-workout', theme);
 
     await page.getByRole('button', { name: /התחילו עכשיו/ }).click();

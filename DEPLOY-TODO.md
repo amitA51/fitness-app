@@ -145,18 +145,17 @@ Migrations ו-Edge Functions נפרסו מול הפרויקט החי `qxhgmqxiom
       מכשירים, למחוק במכשיר אחד בזמן שהשני offline, ולוודא שאין דריסה או
       החייאה. הלוגיקה אומתה מול Postgres, המסלול המלא לא.
 - [ ] **מדיניות retention ל-tombstones** — כרגע הם נשמרים לנצח.
-- [ ] שלושה מסעות E2E מסומנים `test.fixme` (auth+sync, workout, paywall) —
-      דורשים פרויקט Supabase לבדיקות עם seed.
+- [ ] מסע E2E מאומת מול Supabase אמיתי (`e2e/journeys/auth-cloud-sync.spec.ts` + רכישה מדומה ב-`paywall-entitlement.spec.ts`) — דורשים פרויקט Supabase לבדיקות עם seed (מסעות guest ב-`workout-start-save-summary.spec.ts` ו-`/paywall` guard הופעלו).
 - [ ] רצפות coverage עדיין `20%/37%` ב-`vitest.config.ts`.
 - [ ] `reminders-dispatch` דורש `CRON_SECRET`, VAPID ו-cron ידני ב-`pg_cron`.
 - [ ] ייצוא DSAR מלא (הייצוא הנוכחי קורא IndexedDB/localStorage בלבד).
 - [x] מעבר guest→cloud הוא כפתור ידני ב-Settings ולא בחירה אחרי הרשמה.
       נסגר 2026-10-29 (סבב 47, T-147): הנתונים עוברים אוטומטית בהרשמה, והמשתמש רואה על כך הודעה.
-- [ ] `record_consent` מקבל `is_minor` / `guardian_ack` **מהלקוח** במקום
-      לגזור אותם מטבלת הגיל בשרת.
+- [x] `record_consent` מקבל `is_minor` / `guardian_ack` **מהלקוח** במקום
+      לגזור אותם מטבלת הגיל בשרת — תוקן במיגרציה החדשה `supabase/migrations/20261204000000_record_consent_server_minor.sql` (כולל תיקון כותרת `user-agent` עם מקף ובדיקת pgTAP). **יש להחיל בפרודקשן מול Supabase.**
 - [ ] אחראי/ת נגישות מזוהה בשם בהצהרה (יש הערת `OWNER ACTION` בקוד),
       ובדיקה ידנית עם NVDA/JAWS/VoiceOver/TalkBack.
-- [ ] `bbtProgram.generated` — chunk של ~218kB שנטען מוקדם מדי.
+- [x] `bbtProgram.generated` — כבר נטען בעצלנות (`loadProgramCatalog` ב-`src/services/programCatalogService.ts` + צ׳אנק נפרד `bbt-program-*.js`).
 
 ---
 
