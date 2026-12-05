@@ -341,216 +341,219 @@ export default function PaywallScreen() {
         </h1>
       </header>
 
-      {/* ── Hero ── */}
-      <section className="px-5 py-8 flex flex-col items-center text-center gap-3">
-        <div
-          className="flex items-center justify-center w-16 h-16 mb-1"
-          style={{
-            borderRadius: 'var(--radius-asymmetric)',
-            background: 'var(--fs-accent)',
-          }}
-          aria-hidden="true"
-        >
-          <Sparkles size={32} style={{ color: 'var(--color-ink-on-accent)' }} strokeWidth={2} />
-        </div>
-        <h2
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 26,
-            color: 'var(--fs-ink)',
-            margin: 0,
-          }}
-        >
-          התקדמו באימון לרמה הבאה
-        </h2>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '15px',
-            color: 'var(--fs-muted)',
-            maxWidth: 320,
-            lineHeight: 1.6,
-            margin: 0,
-          }}
-        >
-          כל הכלים שצריך כדי להתאמן חכם יותר, לעקוב אחרי ההתקדמות ולהגיע ליעדים מהר יותר.
-        </p>
-      </section>
-
-      {/* ── Plan comparison table ── */}
-      <section className="px-4 pb-6">
-        <table
-          dir="rtl"
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            borderRadius: 'var(--radius-asymmetric)',
-            border: '1px solid var(--color-separator)',
-            background: 'var(--fs-surface)',
-            overflow: 'hidden',
-          }}
-        >
-          <caption className="sr-only">השוואת תכונות בין המסלול החינמי למסלול פרו</caption>
-          {/* Column headers */}
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--color-separator)' }}>
-              <th
-                scope="col"
-                style={{
-                  padding: 'var(--space-4)',
-                  paddingBottom: 'var(--space-3)',
-                  textAlign: 'start',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                תכונה
-              </th>
-              <th
-                scope="col"
-                style={{
-                  padding: 'var(--space-4) 0 var(--space-3)',
-                  width: '1%',
-                  minWidth: 72,
-                }}
-              >
-                <div className="flex flex-col items-center">
-                  <PlanBadge variant="free" />
-                </div>
-              </th>
-              <th
-                scope="col"
-                style={{
-                  padding: 'var(--space-4) 0 var(--space-3)',
-                  width: '1%',
-                  minWidth: 72,
-                }}
-              >
-                <div className="flex flex-col items-center">
-                  <PlanBadge variant="pro" />
-                </div>
-              </th>
-            </tr>
-          </thead>
-
-          {/* Feature rows */}
-          <tbody>
-            {FEATURE_ROWS.map((row, idx) => (
-              <tr
-                key={row.key}
-                style={{
-                  borderBottom:
-                    idx < FEATURE_ROWS.length - 1 ? '1px solid var(--color-separator)' : 'none',
-                }}
-              >
-                <td style={{ padding: 'var(--space-3) var(--space-4)' }}>
-                  <div className="flex flex-col gap-0.5">
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {row.label}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: '12px',
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      {row.description}
-                    </span>
-                  </div>
-                </td>
-                <td style={{ padding: 'var(--space-3) 0', width: '1%', minWidth: 72 }}>
-                  <div className="flex items-center justify-center">
-                    <FeatureCheck value={row.freeValue} isPro={false} />
-                  </div>
-                </td>
-                <td style={{ padding: 'var(--space-3) 0', width: '1%', minWidth: 72 }}>
-                  <div className="flex items-center justify-center">
-                    <FeatureCheck value={row.proValue} isPro={true} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {/* ── Purchase path ── */}
-      {/* Renders only when billing is live (release flag + an active server
-          price). Until then it returns null and the waitlist below is the CTA,
-          which keeps the screen honest instead of showing a dead buy button. */}
-      <PurchasePanel onAvailabilityChange={handleAvailability} />
-
-      {/* ── Pricing note ── */}
-      {canPurchase === false && (
-        <section className="px-5 pb-4 flex flex-col items-center gap-2">
+      {/* ── Content container (reading-capped on desktop) ── */}
+      <div className="page-shell page-shell--reading flex-1">
+        {/* ── Hero ── */}
+        <section className="py-8 flex flex-col items-center text-center gap-3">
           <div
-            className="flex items-center gap-2 px-4 py-3 w-full"
+            className="flex items-center justify-center w-16 h-16 mb-1"
             style={{
               borderRadius: 'var(--radius-asymmetric)',
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--color-separator)',
+              background: 'var(--fs-accent)',
+            }}
+            aria-hidden="true"
+          >
+            <Sparkles size={32} style={{ color: 'var(--color-ink-on-accent)' }} strokeWidth={2} />
+          </div>
+          <h2
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 600,
+              fontSize: 26,
+              color: 'var(--fs-ink)',
+              margin: 0,
             }}
           >
-            {/* Raw --fs-accent here was 1.65:1 on --fs-surface-2 in light — the
+            התקדמו באימון לרמה הבאה
+          </h2>
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '15px',
+              color: 'var(--fs-muted)',
+              maxWidth: 320,
+              lineHeight: 1.6,
+              margin: 0,
+            }}
+          >
+            כל הכלים שצריך כדי להתאמן חכם יותר, לעקוב אחרי ההתקדמות ולהגיע ליעדים מהר יותר.
+          </p>
+        </section>
+
+        {/* ── Plan comparison table ── */}
+        <section className="pb-6">
+          <table
+            dir="rtl"
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              borderRadius: 'var(--radius-asymmetric)',
+              border: '1px solid var(--color-separator)',
+              background: 'var(--fs-surface)',
+              overflow: 'hidden',
+            }}
+          >
+            <caption className="sr-only">השוואת תכונות בין המסלול החינמי למסלול פרו</caption>
+            {/* Column headers */}
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--color-separator)' }}>
+                <th
+                  scope="col"
+                  style={{
+                    padding: 'var(--space-4)',
+                    paddingBottom: 'var(--space-3)',
+                    textAlign: 'start',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    letterSpacing: '-0.01em',
+                    color: 'var(--fs-muted)',
+                  }}
+                >
+                  תכונה
+                </th>
+                <th
+                  scope="col"
+                  style={{
+                    padding: 'var(--space-4) 0 var(--space-3)',
+                    width: '1%',
+                    minWidth: 72,
+                  }}
+                >
+                  <div className="flex flex-col items-center">
+                    <PlanBadge variant="free" />
+                  </div>
+                </th>
+                <th
+                  scope="col"
+                  style={{
+                    padding: 'var(--space-4) 0 var(--space-3)',
+                    width: '1%',
+                    minWidth: 72,
+                  }}
+                >
+                  <div className="flex flex-col items-center">
+                    <PlanBadge variant="pro" />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+
+            {/* Feature rows */}
+            <tbody>
+              {FEATURE_ROWS.map((row, idx) => (
+                <tr
+                  key={row.key}
+                  style={{
+                    borderBottom:
+                      idx < FEATURE_ROWS.length - 1 ? '1px solid var(--color-separator)' : 'none',
+                  }}
+                >
+                  <td style={{ padding: 'var(--space-3) var(--space-4)' }}>
+                    <div className="flex flex-col gap-0.5">
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: '14px',
+                          fontWeight: 600,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {row.label}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: '12px',
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        {row.description}
+                      </span>
+                    </div>
+                  </td>
+                  <td style={{ padding: 'var(--space-3) 0', width: '1%', minWidth: 72 }}>
+                    <div className="flex items-center justify-center">
+                      <FeatureCheck value={row.freeValue} isPro={false} />
+                    </div>
+                  </td>
+                  <td style={{ padding: 'var(--space-3) 0', width: '1%', minWidth: 72 }}>
+                    <div className="flex items-center justify-center">
+                      <FeatureCheck value={row.proValue} isPro={true} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        {/* ── Purchase path ── */}
+        {/* Renders only when billing is live (release flag + an active server
+          price). Until then it returns null and the waitlist below is the CTA,
+          which keeps the screen honest instead of showing a dead buy button. */}
+        <PurchasePanel onAvailabilityChange={handleAvailability} />
+
+        {/* ── Pricing note ── */}
+        {canPurchase === false && (
+          <section className="pb-4 flex flex-col items-center gap-2">
+            <div
+              className="flex items-center gap-2 px-4 py-3 w-full"
+              style={{
+                borderRadius: 'var(--radius-asymmetric)',
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-separator)',
+              }}
+            >
+              {/* Raw --fs-accent here was 1.65:1 on --fs-surface-2 in light — the
                 surviving third of the waitlist defect in
                 reports/04-A11Y-RTL-HEBREW.md:45 (its text and border were already
                 moved to --fs-muted / --color-separator). This is the accent used
                 AS A MARK on a light surface, not ink on an accent fill, so it
                 takes --fs-accent-text (4.81:1). Dark and both HC states re-point
                 that token at --fs-accent, so they stay byte-identical. */}
-            <Zap
-              size={16}
-              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-              aria-hidden="true"
-            />
-            <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '13px',
-                color: 'var(--fs-muted)',
-                lineHeight: 1.5,
-              }}
-            >
-              מנוי הפרימיום יושק בקרוב. הצטרפו לרשימת ההמתנה וקבלו גישה מוקדמת.
-            </span>
-          </div>
-        </section>
-      )}
+              <Zap
+                size={16}
+                style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                aria-hidden="true"
+              />
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '13px',
+                  color: 'var(--fs-muted)',
+                  lineHeight: 1.5,
+                }}
+              >
+                מנוי הפרימיום יושק בקרוב. הצטרפו לרשימת ההמתנה וקבלו גישה מוקדמת.
+              </span>
+            </div>
+          </section>
+        )}
 
-      {/* ── CTA ── */}
-      {canPurchase === false && (
-        <section
-          className="px-5 pb-safe-bottom flex flex-col items-center gap-3"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--space-6))' }}
-        >
-          <WaitlistCta state={waitlistState} errorMessage={errorMessage} onJoin={handleJoin} />
-          {waitlistState !== 'joined' && (
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '12px',
-                color: 'var(--fs-muted)',
-                margin: 0,
-                textAlign: 'center',
-              }}
-            >
-              ביטול בכל עת. ללא התחייבות.
-            </p>
-          )}
-        </section>
-      )}
+        {/* ── CTA ── */}
+        {canPurchase === false && (
+          <section
+            className="pb-safe-bottom flex flex-col items-center gap-3"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--space-6))' }}
+          >
+            <WaitlistCta state={waitlistState} errorMessage={errorMessage} onJoin={handleJoin} />
+            {waitlistState !== 'joined' && (
+              <p
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '12px',
+                  color: 'var(--fs-muted)',
+                  margin: 0,
+                  textAlign: 'center',
+                }}
+              >
+                ביטול בכל עת. ללא התחייבות.
+              </p>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

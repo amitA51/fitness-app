@@ -2,35 +2,29 @@
 // MY COACH — trainee view: assignments inbox, coaches, consent management
 // ============================================================================
 
-import { Check, ImagePlus, MessageSquare, Play, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, MessageSquare, Play } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { VerdictLine, VerdictNumber } from '../components/insights/VerdictLine';
 import { PushRationaleCard } from '../components/push/PushRationaleCard';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import { showToast } from '../components/ui/GlobalToast';
 import { Input } from '../components/ui/Input';
-import { Textarea } from '../components/ui/Textarea';
 import { useAuth } from '../contexts/AuthContext';
 import {
   type ProgramDayRef,
   disconnectCoach,
   getUnreadCount,
-  listCheckIns,
   listMyAssignments,
   listMyCoaches,
   resolveProgramDays,
-  submitCheckIn,
   subscribeToAssignments,
-  updateCheckInPhotos,
-  uploadCheckInPhotos,
 } from '../services/coach';
 import { listGroupThreads } from '../services/coach/groupMessageService';
 import type { Assignment, CoachClient, GroupThreadSummary } from '../types/coach';
-import { getWeekStart, toLocalDateStr } from '../utils/dateUtils';
 import { logger } from '../utils/logger';
+import { CheckInForm, CheckInStatusLead } from './coach/CheckInForm';
 import {
   CoachPage,
   ListRow,
@@ -367,176 +361,187 @@ export default function MyCoach() {
       {/* iPhone only, and only once there is a coach to hear from (T-160). */}
       {isConnected && <PushRationaleCard audience="trainee" />}
 
-      <div id={COACHES_LIST_ANCHOR} ref={coachesAnchorRef} style={{ scrollMarginTop: 16 }}>
-        <Section title="המאמנים שלי">
-          {coachesLoading ? (
-            <ListSkeleton rows={2} />
-          ) : coachesError ? (
-            <SectionError onRetry={reload} />
-          ) : coaches.length === 0 ? (
-            <EmptyState
-              illustration="generic"
-              title="עדיין אין לכם מאמן"
-              description="הזינו למעלה את קוד ההזמנה שקיבלתם מהמאמן."
-            />
-          ) : (
-            coaches.map((c) => {
-              const unread = unreadByCoach[c.coachId] ?? 0;
-              return (
-                <ListRow
-                  key={c.id}
-                  label={c.coachProfile?.displayName ?? 'מאמן'}
-                  meta={`מחובר מאז ${formatDate(c.consentAt ?? c.createdAt)}`}
-                  trailing={
-                    <div className="flex gap-2 items-center">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={
-                          unread > 0
-                            ? `שליחת הודעה למאמן, ${unreadLabel(unread)}`
-                            : 'שליחת הודעה למאמן'
-                        }
-                        onClick={() => navigate(`/my-coach/messages/${c.coachId}`)}
-                        className="shrink-0"
-                      >
-                        <span style={{ position: 'relative', display: 'inline-flex' }}>
-                          <MessageSquare size={15} aria-hidden="true" />
-                          {unread > 0 && <UnreadBadge count={unread} />}
-                        </span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        style={{ color: 'var(--fs-muted)' }}
-                        onClick={() => setDisconnectId(c.id)}
-                      >
-                        ניתוק
-                      </Button>
-                    </div>
-                  }
+      {/* Desktop 2-column split when connected: coaches/groups/assignments on inline-start,
+          sticky weekly check-in & add-coach form on inline-end. Mobile preserves single-column order. */}
+      <div className={isConnected ? 'lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start' : undefined}>
+        <div className={isConnected ? 'lg:col-span-7 min-w-0' : undefined}>
+          <div id={COACHES_LIST_ANCHOR} ref={coachesAnchorRef} style={{ scrollMarginTop: 16 }}>
+            <Section title="המאמנים שלי">
+              {coachesLoading ? (
+                <ListSkeleton rows={2} />
+              ) : coachesError ? (
+                <SectionError onRetry={reload} />
+              ) : coaches.length === 0 ? (
+                <EmptyState
+                  illustration="generic"
+                  title="עדיין אין לכם מאמן"
+                  description="הזינו למעלה את קוד ההזמנה שקיבלתם מהמאמן."
                 />
-              );
-            })
-          )}
-        </Section>
-      </div>
+              ) : (
+                coaches.map((c) => {
+                  const unread = unreadByCoach[c.coachId] ?? 0;
+                  return (
+                    <ListRow
+                      key={c.id}
+                      label={c.coachProfile?.displayName ?? 'מאמן'}
+                      meta={`מחובר מאז ${formatDate(c.consentAt ?? c.createdAt)}`}
+                      trailing={
+                        <div className="flex gap-2 items-center">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={
+                              unread > 0
+                                ? `שליחת הודעה למאמן, ${unreadLabel(unread)}`
+                                : 'שליחת הודעה למאמן'
+                            }
+                            onClick={() => navigate(`/my-coach/messages/${c.coachId}`)}
+                            className="shrink-0"
+                          >
+                            <span style={{ position: 'relative', display: 'inline-flex' }}>
+                              <MessageSquare size={15} aria-hidden="true" />
+                              {unread > 0 && <UnreadBadge count={unread} />}
+                            </span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            style={{ color: 'var(--fs-muted)' }}
+                            onClick={() => setDisconnectId(c.id)}
+                          >
+                            ניתוק
+                          </Button>
+                        </div>
+                      }
+                    />
+                  );
+                })
+              )}
+            </Section>
+          </div>
 
-      {/* הקבוצות שלי — show only when groups exist; invisible to non-grouped trainees */}
-      {groupsLoading && coaches.length > 0 ? (
-        <Section title="הקבוצות שלי">
-          <ListSkeleton rows={2} />
-        </Section>
-      ) : groupsError && coaches.length > 0 ? (
-        <Section title="הקבוצות שלי">
-          <SectionError onRetry={reloadGroups} />
-        </Section>
-      ) : groups.length > 0 ? (
-        <Section title="הקבוצות שלי">
-          {groups.map((g) => (
-            <ListRow
-              key={g.groupId}
-              label={g.name}
-              metaNode={
-                <div
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 12,
-                    color: 'var(--fs-muted)',
-                    marginTop: 2,
-                    display: 'flex',
-                    gap: 8,
-                    alignItems: 'baseline',
-                  }}
-                >
-                  {g.lastBody && (
-                    <span
-                      dir="auto"
+          {/* הקבוצות שלי — show only when groups exist; invisible to non-grouped trainees */}
+          {groupsLoading && coaches.length > 0 ? (
+            <Section title="הקבוצות שלי">
+              <ListSkeleton rows={2} />
+            </Section>
+          ) : groupsError && coaches.length > 0 ? (
+            <Section title="הקבוצות שלי">
+              <SectionError onRetry={reloadGroups} />
+            </Section>
+          ) : groups.length > 0 ? (
+            <Section title="הקבוצות שלי">
+              {groups.map((g) => (
+                <ListRow
+                  key={g.groupId}
+                  label={g.name}
+                  metaNode={
+                    <div
                       style={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 12,
+                        color: 'var(--fs-muted)',
+                        marginTop: 2,
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'baseline',
                       }}
                     >
-                      {g.lastBody.length > 60 ? `${g.lastBody.slice(0, 60)}…` : g.lastBody}
-                    </span>
-                  )}
-                  <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    {formatDate(g.lastAt)}
-                  </span>
-                </div>
-              }
-              trailing={
-                g.unread > 0 ? (
-                  <span
-                    dir="ltr"
-                    aria-label={unreadLabel(g.unread)}
-                    style={{
-                      // --btn-primary-*, not --fs-primary: that one stays
-                      // near-black in dark mode and the pill vanished (the
-                      // coach inbox had the same fix).
-                      background: 'var(--btn-primary-bg)',
-                      color: 'var(--btn-primary-text)',
-                      borderRadius: 999,
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      minWidth: 20,
-                      textAlign: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {g.unread}
-                  </span>
-                ) : undefined
-              }
-              onClick={() => navigate(`/my-coach/groups/${g.groupId}/chat`)}
-            />
-          ))}
-        </Section>
-      ) : null}
+                      {g.lastBody && (
+                        <span
+                          dir="auto"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {g.lastBody.length > 60 ? `${g.lastBody.slice(0, 60)}…` : g.lastBody}
+                        </span>
+                      )}
+                      <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        {formatDate(g.lastAt)}
+                      </span>
+                    </div>
+                  }
+                  trailing={
+                    g.unread > 0 ? (
+                      <span
+                        dir="ltr"
+                        aria-label={unreadLabel(g.unread)}
+                        style={{
+                          // --btn-primary-*, not --fs-primary: that one stays
+                          // near-black in dark mode and the pill vanished (the
+                          // coach inbox had the same fix).
+                          background: 'var(--btn-primary-bg)',
+                          color: 'var(--btn-primary-text)',
+                          borderRadius: 999,
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          minWidth: 20,
+                          textAlign: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {g.unread}
+                      </span>
+                    ) : undefined
+                  }
+                  onClick={() => navigate(`/my-coach/groups/${g.groupId}/chat`)}
+                />
+              ))}
+            </Section>
+          ) : null}
 
-      {/* What the coach sent (a program to start, a note to read) comes before
-          the weekly check-in form: it is what the coach expects to be seen, and
-          the long form used to push it a screen and a half down. */}
-      <Section title="מה המאמן שלח">
-        {aLoading ? (
-          <ListSkeleton rows={3} />
-        ) : assignmentsError ? (
-          <SectionError onRetry={reloadAssignments} />
-        ) : assignments.length === 0 ? (
-          <EmptyState
-            illustration="notes"
-            title="המאמן עדיין לא שלח דבר"
-            description="כשהמאמן ישלח תוכנית או המלצה, היא תופיע כאן."
-          />
-        ) : (
-          assignments.map((a) => (
-            <AssignmentCard
-              key={a.id}
-              assignment={a}
-              // With one coach the row above already names them; "מאת" on every
-              // card only repeats it. It names the sender when there are several.
-              coachName={coaches.length > 1 ? (coachNameById.get(a.coachId) ?? 'מאמן') : null}
-              days={resolveProgramDays(a, user?.id ?? '')}
-              starting={startingId === a.id}
-              acked={isAcked(a.id)}
-              onStart={(templateId) => startProgram(a, templateId)}
-              onToggleAck={() => toggleAck(a.id)}
-            />
-          ))
+          {/* What the coach sent (a program to start, a note to read) comes before
+              the weekly check-in form: it is what the coach expects to be seen, and
+              the long form used to push it a screen and a half down. */}
+          <Section title="מה המאמן שלח">
+            {aLoading ? (
+              <ListSkeleton rows={3} />
+            ) : assignmentsError ? (
+              <SectionError onRetry={reloadAssignments} />
+            ) : assignments.length === 0 ? (
+              <EmptyState
+                illustration="notes"
+                title="המאמן עדיין לא שלח דבר"
+                description="כשהמאמן ישלח תוכנית או המלצה, היא תופיע כאן."
+              />
+            ) : (
+              assignments.map((a) => (
+                <AssignmentCard
+                  key={a.id}
+                  assignment={a}
+                  // With one coach the row above already names them; "מאת" on every
+                  // card only repeats it. It names the sender when there are several.
+                  coachName={coaches.length > 1 ? (coachNameById.get(a.coachId) ?? 'מאמן') : null}
+                  days={resolveProgramDays(a, user?.id ?? '')}
+                  starting={startingId === a.id}
+                  acked={isAcked(a.id)}
+                  onStart={(templateId) => startProgram(a, templateId)}
+                  onToggleAck={() => toggleAck(a.id)}
+                />
+              ))
+            )}
+          </Section>
+        </div>
+
+        {/* Side column on desktop (sticky): weekly check-in + add another coach */}
+        {isConnected && (
+          <div className="lg:col-span-5 lg:sticky lg:top-20 min-w-0">
+            {/* A check-in goes to the coach ("only your coach can see the photos"):
+                with no active coach it would go to nobody, so it is not offered. */}
+            <CheckInForm onSaved={() => setCheckInsSaved((n) => n + 1)} />
+
+            {/* Demoted "add another coach" — only once the trainee already has one. */}
+            {connectSection}
+          </div>
         )}
-      </Section>
-
-      {/* A check-in goes to the coach ("only your coach can see the photos"):
-          with no active coach it would go to nobody, so it is not offered. */}
-      {isConnected && <CheckInForm onSaved={() => setCheckInsSaved((n) => n + 1)} />}
-
-      {/* Demoted "add another coach" — only once the trainee already has one. */}
-      {isConnected && connectSection}
+      </div>
 
       <ConfirmDialog
         isOpen={disconnectId !== null}
@@ -771,385 +776,5 @@ function MacroLine({ payload }: { payload: Record<string, unknown> }) {
         </>
       )}
     </span>
-  );
-}
-
-// ── Weekly check-in status lead ──────────────────────────────────────────────
-// An additive "so what" line at the top of the connected-trainee view: it states
-// whether THIS week's check-in is already in, derived from the trainee's own
-// check-in history (listCheckIns) compared against the current Sunday-start week.
-// Copy is plain, gender-neutral plural Hebrew (the app's default voice — cf.
-// "העלו עומס"); the driving count renders as a tinted LTR VerdictNumber. Tone is
-// carried only by the number's zone, never lime. It NEVER fabricates a status:
-// while loading or on error it renders nothing, leaving the check-in form below
-// as the single source of truth.
-
-interface CheckInStatusLeadProps {
-  userId: string;
-  coachName: string;
-  /** Changes when a check-in was just saved below: re-read without a flash. */
-  refreshKey: number;
-}
-
-function CheckInStatusLead({ userId, coachName, refreshKey }: CheckInStatusLeadProps) {
-  const {
-    data: checkIns,
-    loading,
-    error,
-    refreshSilent,
-  } = useAsyncData(() => listCheckIns(userId), []);
-
-  // The line read the history once on mount, so right after a saved check-in
-  // it still said nothing was sent this week. The first value is the mount
-  // read itself.
-  const seenKey = useRef(refreshKey);
-  useEffect(() => {
-    if (seenKey.current === refreshKey) return;
-    seenKey.current = refreshKey;
-    refreshSilent();
-  }, [refreshKey, refreshSilent]);
-
-  // Silent until we have real data — additive, never a false status above the page.
-  if (loading || error) return null;
-
-  // Current week boundary as a local YYYY-MM-DD string. CheckIn.date is also a
-  // local YYYY-MM-DD, so a lexicographic compare is an exact, timezone-safe
-  // "is this date in the current (Sunday-start) week?" test — no Date parsing.
-  const weekStartStr = toLocalDateStr(getWeekStart(new Date()));
-  const submittedThisWeek = checkIns.filter((c) => c.date >= weekStartStr).length;
-
-  // State 1 — done this week: at least one check-in dated within the current week.
-  if (submittedThisWeek > 0) {
-    return (
-      <VerdictLine kicker="צ׳ק-אין שבועי" className="mb-6">
-        שלחתם השבוע <VerdictNumber value={submittedThisWeek} zone="good" />{' '}
-        {submittedThisWeek === 1 ? 'צ׳ק-אין' : 'צ׳ק-אינים'} אל <bdi>{coachName}</bdi>. אפשר להוסיף
-        עוד עדכון בכל רגע.
-      </VerdictLine>
-    );
-  }
-
-  // State 2 — has history but nothing this week: gentle nudge, attention zone.
-  if (checkIns.length > 0) {
-    return (
-      <VerdictLine kicker="צ׳ק-אין שבועי" className="mb-6">
-        עדיין לא שלחתם צ׳ק-אין השבוע. עדכנו את <bdi>{coachName}</bdi> כדי שהמעקב יישאר מדויק.
-      </VerdictLine>
-    );
-  }
-
-  // State 3 — no check-ins at all: first-time framing, neutral zone (no judgment).
-  return (
-    <VerdictLine kicker="צ׳ק-אין שבועי" className="mb-6">
-      טרם שלחתם צ׳ק-אין. הצ׳ק-אין הראשון נותן ל<bdi>{coachName}</bdi> תמונת מצב להתאמת התוכנית.
-    </VerdictLine>
-  );
-}
-
-const MAX_CHECKIN_PHOTOS = 4;
-
-/** A staged (not-yet-uploaded) photo: the source file plus its preview URL. */
-interface StagedPhoto {
-  file: File;
-  url: string;
-}
-
-/** A 1–5 rating row (mood / energy) — five ≥44×44 single-select buttons.
- *  Module-level (not nested in CheckInForm) so typing in the form's inputs
- *  doesn't remount the buttons on every keystroke. */
-function RatingSelector({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (value: number) => void;
-}) {
-  // The two rows look identical, so each needs its name on screen, not only
-  // for a screen reader.
-  const labelId = useId();
-  return (
-    <div className="mb-3">
-      <span
-        id={labelId}
-        className="block mb-2"
-        style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
-          fontWeight: 600,
-          color: 'var(--fs-muted)',
-        }}
-      >
-        {label}
-      </span>
-      <div className="flex gap-2" role="group" aria-labelledby={labelId}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onChange(n)}
-            aria-label={`${label} ${n} מתוך 5`}
-            aria-pressed={value === n}
-            className="flex-1 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              background: value === n ? 'var(--fs-primary)' : 'var(--fs-surface)',
-              color: value === n ? 'var(--fs-accent)' : 'var(--fs-muted)',
-              border: '1px solid var(--fs-surface-2)',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CheckInForm({ onSaved }: { onSaved: () => void }) {
-  const [weight, setWeight] = useState('');
-  const [mood, setMood] = useState<number | null>(null);
-  const [energy, setEnergy] = useState<number | null>(null);
-  const [notes, setNotes] = useState('');
-  const [photos, setPhotos] = useState<StagedPhoto[]>([]);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  // Mirror the latest staged set so the unmount cleanup revokes the real URLs
-  // (a [] effect would otherwise capture the initial empty array and leak them).
-  const photosRef = useRef(photos);
-  useLayoutEffect(() => {
-    photosRef.current = photos;
-  }, [photos]);
-
-  // Revoke any outstanding object URLs on unmount to avoid leaking them.
-  useEffect(() => {
-    return () => {
-      for (const p of photosRef.current) URL.revokeObjectURL(p.url);
-    };
-  }, []);
-
-  const addFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    setPhotoError(null);
-    const incoming = Array.from(fileList);
-    const room = MAX_CHECKIN_PHOTOS - photos.length;
-    if (room <= 0) {
-      setPhotoError(`אפשר לצרף עד ${MAX_CHECKIN_PHOTOS} תמונות`);
-      return;
-    }
-    const accepted = incoming.slice(0, room).map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }));
-    if (incoming.length > room) setPhotoError(`אפשר לצרף עד ${MAX_CHECKIN_PHOTOS} תמונות`);
-    setPhotos((prev) => [...prev, ...accepted]);
-  };
-
-  const removePhoto = (index: number) => {
-    const target = photos[index];
-    if (target) URL.revokeObjectURL(target.url);
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
-    setPhotoError(null);
-  };
-
-  const submit = async () => {
-    setBusy(true);
-    const { error, id } = await submitCheckIn({
-      weight: weight ? Number(weight) : null,
-      mood,
-      energy,
-      notes,
-    });
-    if (error) {
-      setBusy(false);
-      showToast('שמירת הצ׳ק-אין נכשלה', 'error');
-      return;
-    }
-
-    // Upload photos AFTER the row exists (path needs its id). A per-photo
-    // failure is surfaced inline but never blocks the saved check-in itself.
-    if (id && photos.length > 0) {
-      const { refs, errors } = await uploadCheckInPhotos(
-        id,
-        photos.map((p) => p.file)
-      );
-      if (refs.length > 0) {
-        // Check the link result so uploaded blobs aren't silently orphaned from
-        // the check-in row.
-        const { error: linkErr } = await updateCheckInPhotos(id, refs);
-        if (linkErr) setPhotoError('שמירת התמונות נכשלה');
-      }
-      if (errors.length > 0) setPhotoError('חלק מהתמונות לא הועלו');
-    }
-
-    setBusy(false);
-    for (const p of photos) URL.revokeObjectURL(p.url);
-    setWeight('');
-    setMood(null);
-    setEnergy(null);
-    setNotes('');
-    setPhotos([]);
-    setPhotoError(null);
-    showToast('הצ׳ק-אין נשמר', 'success');
-    onSaved();
-  };
-
-  return (
-    <Section title="צ׳ק-אין שבועי">
-      <div className="mb-3">
-        <Input
-          label="משקל"
-          type="number"
-          inputMode="decimal"
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-          placeholder="0.0"
-          aria-label="משקל"
-          unit='ק"ג'
-        />
-      </div>
-      {/* Mood + energy: two identical 1–5 selectors (see RatingSelector). */}
-      <RatingSelector label="מצב רוח" value={mood} onChange={setMood} />
-      <RatingSelector label="אנרגיה" value={energy} onChange={setEnergy} />
-      <div className="mb-3">
-        <Textarea
-          label="הערות"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          placeholder="איך עבר השבוע?"
-          aria-label="הערות צ׳ק-אין"
-        />
-      </div>
-
-      {/* תמונות התקדמות — file input visually replaced by a 44px+ labelled button */}
-      <div className="mb-4">
-        <span
-          className="block mb-2"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
-            fontWeight: 600,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          תמונות התקדמות
-        </span>
-
-        {/* The native input stays in the DOM (keyboard/SR reach it) but is hidden;
-            the labelled button below triggers it. */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          capture="environment"
-          className="sr-only"
-          aria-label="הוספת תמונות התקדמות"
-          onChange={(e) => {
-            addFiles(e.target.files);
-            // Allow re-picking the same file after a remove.
-            e.target.value = '';
-          }}
-        />
-
-        {photos.length > 0 && (
-          <div className="grid grid-cols-4 gap-2 mb-2">
-            {photos.map((p, i) => (
-              <div
-                key={p.url}
-                className="relative"
-                style={{
-                  aspectRatio: '1 / 1',
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--fs-surface-2)',
-                }}
-              >
-                <img
-                  src={p.url}
-                  alt={`תמונת התקדמות ${i + 1}`}
-                  className="w-full h-full"
-                  style={{ objectFit: 'cover' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(i)}
-                  aria-label={`הסרת תמונה ${i + 1}`}
-                  className="absolute active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                  style={{
-                    top: 2,
-                    insetInlineEnd: 2,
-                    width: 28,
-                    height: 28,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'var(--fs-primary)',
-                    color: 'var(--color-ink-on-dark)',
-                    border: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {photos.length < MAX_CHECKIN_PHOTOS && (
-          <Button
-            variant="secondary"
-            fullWidth
-            icon={<ImagePlus size={16} aria-hidden="true" />}
-            onClick={() => fileInputRef.current?.click()}
-            style={{ minHeight: 44 }}
-          >
-            הוספת תמונות התקדמות
-          </Button>
-        )}
-
-        {/* Inline error BELOW the control — not a toast (field-level). */}
-        {photoError && (
-          <p
-            role="alert"
-            className="mt-2"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-warn)',
-            }}
-          >
-            {photoError}
-          </p>
-        )}
-
-        <p
-          className="mt-2"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-            lineHeight: 1.5,
-          }}
-        >
-          התמונות פרטיות — רק המאמן שלך יכול לצפות בהן. אפשר לצרף עד{' '}
-          <span dir="ltr">{MAX_CHECKIN_PHOTOS}</span> תמונות.
-        </p>
-      </div>
-
-      <Button variant="primary" fullWidth isLoading={busy} onClick={submit}>
-        שמירת צ׳ק-אין
-      </Button>
-    </Section>
   );
 }

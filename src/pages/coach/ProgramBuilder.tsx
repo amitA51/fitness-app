@@ -27,119 +27,28 @@ import {
 import { getPersonalExercises } from '../../services/exerciseDb';
 import type { PersonalExercise, WorkoutTemplate, WorkoutTemplateExercise } from '../../types';
 import type { CoachProgramTemplate, ProgramTemplateDay } from '../../types/coach';
-import { cardioActivityConfig, resolveCardioActivity } from '../../utils/cardio';
-
-interface ProgramExercise {
-  exerciseName: string;
-  /** Canonical library id when the name matches a known exercise, else ''. */
-  exerciseId: string;
-  targetMuscle: string;
-  /** Raw string while editing — empties are allowed mid-edit; coerced in buildTemplate/validation. */
-  sets: string;
-  reps: string;
-  /** Strength rows: optional prescribed load in kg. Blank = the trainee decides. */
-  weight?: string;
-  /** Cardio rows (treadmill, run…): target minutes / km replace sets × reps. */
-  minutes?: string;
-  km?: string;
-}
-
-/**
- * A library-template row as this builder writes it: the shared shape plus the
- * optional prescribed load (kg). `coach_program_templates.days` is a JSON
- * column, so the extra key round-trips as-is.
- */
-type LibraryTemplateRow = ProgramTemplateDay['exercises'][number] & { weight?: number };
-
-/** The prescribed load stored on a saved library row, if it has a usable one. */
-const libraryRowWeight = (row: ProgramTemplateDay['exercises'][number]): number | undefined =>
-  'weight' in row && typeof row.weight === 'number' && Number.isFinite(row.weight) && row.weight > 0
-    ? row.weight
-    : undefined;
-
-interface ProgramDay {
-  name: string;
-  exercises: ProgramExercise[];
-}
-
-const DEFAULT_SETS = '3';
-const DEFAULT_REPS = '10';
-/** Floor applied when a raw sets/reps field is blank or non-positive at build time. */
-const MIN_COUNT = 1;
-/** Scheduling step bounds — how many consecutive weeks a program may be placed for. */
-const MIN_SCHEDULE_WEEKS = 1;
-const MAX_SCHEDULE_WEEKS = 12;
-const DEFAULT_SCHEDULE_WEEKS = '4';
-const DAYS_PER_WEEK = 7;
-
-const freshDays = (): ProgramDay[] => [{ name: 'יום A', exercises: [] }];
-
-/** Build a local YYYY-MM-DD string without UTC conversion (avoids timezone bug). */
-const toLocalDateStr = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
-
-/** Add `days` whole days to a YYYY-MM-DD string (local calendar math). */
-const addDaysStr = (dateStr: string, days: number): string => {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const base = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-  base.setDate(base.getDate() + days);
-  return toLocalDateStr(base);
-};
-
-/** The next Sunday strictly after today — the default week-start for scheduling. */
-const nextSundayStr = (now: Date = new Date()): string => {
-  const d = new Date(now);
-  d.setDate(d.getDate() + ((DAYS_PER_WEEK - d.getDay()) % DAYS_PER_WEEK || DAYS_PER_WEEK));
-  return toLocalDateStr(d);
-};
-
-/** Coerce a raw sets/reps string to a positive integer, falling back to a floor. */
-const toCount = (raw: string): number => {
-  const n = Math.floor(Number(raw));
-  return Number.isFinite(n) && n > 0 ? n : MIN_COUNT;
-};
-
-/** A cardio row's optional target: positive number, else undefined. */
-const toTarget = (raw: string | undefined): number | undefined => {
-  const n = Number((raw ?? '').replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-};
-
-const isCardioRow = (ex: { exerciseName: string }): boolean =>
-  resolveCardioActivity({ exerciseName: ex.exerciseName.trim() }) !== null;
-
-/** Swim and row distances are typed in metres, everything else in km. */
-const rowInMetres = (exerciseName: string): boolean => {
-  const activity = resolveCardioActivity({ exerciseName: exerciseName.trim() });
-  return activity !== null && cardioActivityConfig(activity).distanceUnit === 'm';
-};
-
-/** The row's typed distance (km or m) → km. */
-const rowDistanceKm = (ex: { exerciseName: string; km?: string }): number | undefined => {
-  const typed = toTarget(ex.km);
-  if (typed === undefined) return undefined;
-  return rowInMetres(ex.exerciseName) ? typed / 1000 : typed;
-};
-
-/** Stored km → the text the row shows (metres for swim / row). */
-const rowDistanceText = (exerciseName: string, km: number | undefined): string => {
-  if (!km) return '';
-  return rowInMetres(exerciseName) ? String(Math.round(km * 1000)) : String(km);
-};
-
-/** Immutably swap two items in an array; returns the same array reference when out of range. */
-const swap = <T,>(items: T[], a: number, b: number): T[] => {
-  if (a < 0 || b < 0 || a >= items.length || b >= items.length) return items;
-  const next = [...items];
-  const tmp = next[a];
-  next[a] = next[b] as T;
-  next[b] = tmp as T;
-  return next;
-};
+import {
+  DAYS_PER_WEEK,
+  DEFAULT_REPS,
+  DEFAULT_SCHEDULE_WEEKS,
+  DEFAULT_SETS,
+  type LibraryTemplateRow,
+  MAX_SCHEDULE_WEEKS,
+  MIN_SCHEDULE_WEEKS,
+  type ProgramDay,
+  type ProgramExercise,
+  addDaysStr,
+  freshDays,
+  isCardioRow,
+  libraryRowWeight,
+  nextSundayStr,
+  rowDistanceKm,
+  rowDistanceText,
+  rowInMetres,
+  swap,
+  toCount,
+  toTarget,
+} from './programBuilderUtils';
 
 export default function ProgramBuilder({
   clientId,
@@ -927,206 +836,216 @@ export default function ProgramBuilder({
         </p>
       )}
 
-      {days.map((day, dayIdx) => {
-        const isInvalid = invalidDayIdx === dayIdx;
-        return (
-          <section
-            // biome-ignore lint/suspicious/noArrayIndexKey: days are append/remove without stable IDs
-            key={dayIdx}
-            ref={(el) => {
-              dayRefs.current[dayIdx] = el;
-            }}
-            // aria-invalid is unsupported on a section/group, so screen readers
-            // ignored the flagged-day signal (and the red border alone fails
-            // WCAG 1.4.1). Convey day identity + invalid state through the
-            // group's accessible name instead.
-            role="group"
-            aria-label={`${day.name?.trim() || `יום ${dayIdx + 1}`}${
-              isInvalid ? ' — לא תקין: צריך שם ולפחות תרגיל אחד' : ''
-            }`}
-            className="mb-5 p-4"
-            style={{
-              background: 'var(--fs-surface-2)',
-              border: `1px solid ${isInvalid ? 'var(--fs-warn)' : 'var(--fs-surface-2)'}`,
-            }}
-          >
-            <div className="flex items-end gap-2 mb-3">
-              <div className="flex-1">
-                <Input
-                  label="שם היום"
-                  value={day.name}
-                  onChange={(e) => updateDayName(dayIdx, e.target.value)}
-                />
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => moveDay(dayIdx, -1)}
-                aria-label="העבר יום למעלה"
-                disabled={dayIdx === 0}
-                className="shrink-0"
-              >
-                <ChevronUp size={16} aria-hidden="true" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => moveDay(dayIdx, 1)}
-                aria-label="העבר יום למטה"
-                disabled={dayIdx === days.length - 1}
-                className="shrink-0"
-              >
-                <ChevronDown size={16} aria-hidden="true" />
-              </Button>
-              {days.length > 1 && (
+      <div
+        className={
+          days.length > 1 ? 'grid grid-cols-1 lg:grid-cols-2 lg:gap-4 lg:items-start' : undefined
+        }
+      >
+        {days.map((day, dayIdx) => {
+          const isInvalid = invalidDayIdx === dayIdx;
+          return (
+            <section
+              // biome-ignore lint/suspicious/noArrayIndexKey: days are append/remove without stable IDs
+              key={dayIdx}
+              ref={(el) => {
+                dayRefs.current[dayIdx] = el;
+              }}
+              // aria-invalid is unsupported on a section/group, so screen readers
+              // ignored the flagged-day signal (and the red border alone fails
+              // WCAG 1.4.1). Convey day identity + invalid state through the
+              // group's accessible name instead.
+              role="group"
+              aria-label={`${day.name?.trim() || `יום ${dayIdx + 1}`}${
+                isInvalid ? ' — לא תקין: צריך שם ולפחות תרגיל אחד' : ''
+              }`}
+              className="mb-5 p-4"
+              style={{
+                background: 'var(--fs-surface-2)',
+                border: `1px solid ${isInvalid ? 'var(--fs-warn)' : 'var(--fs-surface-2)'}`,
+              }}
+            >
+              <div className="flex items-end gap-2 mb-3">
+                <div className="flex-1">
+                  <Input
+                    label="שם היום"
+                    value={day.name}
+                    onChange={(e) => updateDayName(dayIdx, e.target.value)}
+                  />
+                </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => removeDay(dayIdx)}
-                  aria-label="הסרת היום"
+                  onClick={() => moveDay(dayIdx, -1)}
+                  aria-label="העבר יום למעלה"
+                  disabled={dayIdx === 0}
                   className="shrink-0"
                 >
-                  <Trash2 size={16} aria-hidden="true" />
+                  <ChevronUp size={16} aria-hidden="true" />
                 </Button>
-              )}
-            </div>
-
-            {day.exercises.map((ex, exIdx) => (
-              // Two lines: name + reorder/remove on top, the prescription under it.
-              // Name, sets, reps, kg and three 44px buttons on ONE line left the
-              // name field a few px wide on a 390px phone.
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: exercises are append/remove without stable IDs
-                key={exIdx}
-                className="mb-3"
-              >
-                <div className="flex items-end gap-2">
-                  <div className="flex-1 min-w-0">
-                    <Input
-                      list="coach-exercise-library"
-                      value={ex.exerciseName}
-                      onChange={(e) => setExerciseName(dayIdx, exIdx, e.target.value)}
-                      placeholder="שם תרגיל"
-                      aria-label="שם תרגיל"
-                    />
-                  </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => moveDay(dayIdx, 1)}
+                  aria-label="העבר יום למטה"
+                  disabled={dayIdx === days.length - 1}
+                  className="shrink-0"
+                >
+                  <ChevronDown size={16} aria-hidden="true" />
+                </Button>
+                {days.length > 1 && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => moveExercise(dayIdx, exIdx, -1)}
-                    aria-label="העבר תרגיל למעלה"
-                    disabled={exIdx === 0}
+                    onClick={() => removeDay(dayIdx)}
+                    aria-label="הסרת היום"
                     className="shrink-0"
                   >
-                    <ChevronUp size={14} aria-hidden="true" />
+                    <Trash2 size={16} aria-hidden="true" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => moveExercise(dayIdx, exIdx, 1)}
-                    aria-label="העבר תרגיל למטה"
-                    disabled={exIdx === day.exercises.length - 1}
-                    className="shrink-0"
-                  >
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => removeExercise(dayIdx, exIdx)}
-                    aria-label="הסרת התרגיל"
-                    className="shrink-0"
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </Button>
-                </div>
-                <div className="flex items-end gap-2 mt-2">
-                  {isCardioRow(ex) ? (
-                    <>
-                      <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
-                        <Input
-                          label="דקות"
-                          type="number"
-                          inputMode="numeric"
-                          dir="ltr"
-                          value={ex.minutes ?? ''}
-                          onChange={(e) =>
-                            updateExercise(dayIdx, exIdx, { minutes: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
-                        <Input
-                          label={rowInMetres(ex.exerciseName) ? 'מטרים' : 'ק״מ'}
-                          type="number"
-                          inputMode="decimal"
-                          dir="ltr"
-                          value={ex.km ?? ''}
-                          onChange={(e) => updateExercise(dayIdx, exIdx, { km: e.target.value })}
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
-                        <Input
-                          label="סטים"
-                          type="number"
-                          inputMode="numeric"
-                          dir="ltr"
-                          value={ex.sets}
-                          onChange={(e) => updateExercise(dayIdx, exIdx, { sets: e.target.value })}
-                        />
-                      </div>
-                      <span
-                        style={{ color: 'var(--fs-muted)', fontSize: 12, paddingBottom: 14 }}
-                        aria-hidden="true"
-                      >
-                        ×
-                      </span>
-                      <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
-                        <Input
-                          label="חזרות"
-                          type="number"
-                          inputMode="numeric"
-                          dir="ltr"
-                          value={ex.reps}
-                          onChange={(e) => updateExercise(dayIdx, exIdx, { reps: e.target.value })}
-                        />
-                      </div>
-                      {/* Optional prescribed load. Blank = the trainee decides. */}
-                      <div style={{ width: 72, minHeight: 44 }} className="shrink-0">
-                        <Input
-                          label="ק״ג"
-                          type="number"
-                          inputMode="decimal"
-                          step="any"
-                          min={0}
-                          dir="ltr"
-                          value={ex.weight ?? ''}
-                          onChange={(e) =>
-                            updateExercise(dayIdx, exIdx, { weight: e.target.value })
-                          }
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
+                )}
               </div>
-            ))}
 
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Plus size={14} />}
-              onClick={() => addExercise(dayIdx)}
-              className="mt-2"
-            >
-              הוסיפו תרגיל
-            </Button>
-          </section>
-        );
-      })}
+              {day.exercises.map((ex, exIdx) => (
+                // Two lines: name + reorder/remove on top, the prescription under it.
+                // Name, sets, reps, kg and three 44px buttons on ONE line left the
+                // name field a few px wide on a 390px phone.
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: exercises are append/remove without stable IDs
+                  key={exIdx}
+                  className="mb-3"
+                >
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1 min-w-0">
+                      <Input
+                        list="coach-exercise-library"
+                        value={ex.exerciseName}
+                        onChange={(e) => setExerciseName(dayIdx, exIdx, e.target.value)}
+                        placeholder="שם תרגיל"
+                        aria-label="שם תרגיל"
+                      />
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => moveExercise(dayIdx, exIdx, -1)}
+                      aria-label="העבר תרגיל למעלה"
+                      disabled={exIdx === 0}
+                      className="shrink-0"
+                    >
+                      <ChevronUp size={14} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => moveExercise(dayIdx, exIdx, 1)}
+                      aria-label="העבר תרגיל למטה"
+                      disabled={exIdx === day.exercises.length - 1}
+                      className="shrink-0"
+                    >
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeExercise(dayIdx, exIdx)}
+                      aria-label="הסרת התרגיל"
+                      className="shrink-0"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <div className="flex items-end gap-2 mt-2">
+                    {isCardioRow(ex) ? (
+                      <>
+                        <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
+                          <Input
+                            label="דקות"
+                            type="number"
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={ex.minutes ?? ''}
+                            onChange={(e) =>
+                              updateExercise(dayIdx, exIdx, { minutes: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
+                          <Input
+                            label={rowInMetres(ex.exerciseName) ? 'מטרים' : 'ק״מ'}
+                            type="number"
+                            inputMode="decimal"
+                            dir="ltr"
+                            value={ex.km ?? ''}
+                            onChange={(e) => updateExercise(dayIdx, exIdx, { km: e.target.value })}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
+                          <Input
+                            label="סטים"
+                            type="number"
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={ex.sets}
+                            onChange={(e) =>
+                              updateExercise(dayIdx, exIdx, { sets: e.target.value })
+                            }
+                          />
+                        </div>
+                        <span
+                          style={{ color: 'var(--fs-muted)', fontSize: 12, paddingBottom: 14 }}
+                          aria-hidden="true"
+                        >
+                          ×
+                        </span>
+                        <div style={{ width: 64, minHeight: 44 }} className="shrink-0">
+                          <Input
+                            label="חזרות"
+                            type="number"
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={ex.reps}
+                            onChange={(e) =>
+                              updateExercise(dayIdx, exIdx, { reps: e.target.value })
+                            }
+                          />
+                        </div>
+                        {/* Optional prescribed load. Blank = the trainee decides. */}
+                        <div style={{ width: 72, minHeight: 44 }} className="shrink-0">
+                          <Input
+                            label="ק״ג"
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min={0}
+                            dir="ltr"
+                            value={ex.weight ?? ''}
+                            onChange={(e) =>
+                              updateExercise(dayIdx, exIdx, { weight: e.target.value })
+                            }
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => addExercise(dayIdx)}
+                className="mt-2"
+              >
+                הוסיפו תרגיל
+              </Button>
+            </section>
+          );
+        })}
+      </div>
 
       <Button
         variant="secondary"
