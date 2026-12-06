@@ -6,6 +6,21 @@
 
 ---
 
+## הקשחת אבטחה, DSAR, AI SSE ותחזוקת Tombstones (נוסף 06.12.2026)
+
+- [ ] להחיל 3 migrations חדשות **לפני** פריסת ה-Edge Functions המעודכנות:
+      - `supabase/migrations/20261206000000_security_coach_push_dob_hardening.sql` (`accept_coach_invite` אטומי, ניתוק מאמן קסקדי, הקשחת RLS ל-`reminders`/`assignments`, נעילת `user_id` ב-`water_logs`/`workout_schedule`, נעילת תאריך לידה לקטינים, הגבלת דומיינים ב-`push_subscriptions`, הגבלת תמונות קהילה ל-Storage)
+      - `supabase/migrations/20261206000100_billing_coach_seats_projection.sql` (גזירת `scope` מ-`billing_prices` והשתקפות מושבי מאמן ל-`coach_subscriptions`)
+      - `supabase/migrations/20261206000200_tombstone_retention_pruning.sql` (ניקוי שבועי אוטומטי של tombstones בני >90 יום)
+- [ ] לפרוס Edge Functions מעודכנות וחדשה:
+      - `ai-chat` (`verify_jwt = true` — עבר ל-`auth.getUser()`, מצבי שרת ו-SSE streaming)
+      - `account-export` (`verify_jwt = true` — **חדש**, ייצוא DSAR מלא מהענן + קישורים חתומים ל-Storage)
+      - `account-delete`, `billing-checkout`, `coach-invite-accept`, `coach-push-send`, `strava` (כולן עם `verify_jwt = true`, `_shared/cors` כולל Capacitor, body caps ו-timeouts)
+      - `billing-webhook`, `reminders-dispatch` (**`--no-verify-jwt`**; `reminders-dispatch` עבר ל-`timingSafeEqual` וסינון קשרי מאמן פעילים)
+- [ ] לאמת ש-`support@sparkos.fitness` פעילה (או לעדכן פרטי רכז/ת נגישות רשמיים ב-`src/pages/AccessibilityStatement.tsx`).
+
+---
+
 ## יציבות השרת (נוסף 22.10.2026)
 
 בסיס הנתונים החי נחנק כ-12 שעות ברצף כי שני יומנים פנימיים (`cron.job_run_details`,

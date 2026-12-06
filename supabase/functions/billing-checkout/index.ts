@@ -23,6 +23,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 // @ts-expect-error remote ESM import (Deno)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
 import {
   BillingConfigError,
   corsHeaders,
@@ -30,8 +31,12 @@ import {
   getAdapter,
   isAllowedRedirect,
   json,
+  matchesProvider,
 } from '../_shared/billingAdapter.ts';
+import { readBoundedJson } from '../_shared/http.ts';
 import { consumeRateLimits } from '../_shared/rateLimit.ts';
+
+const MAX_BODY_BYTES = 16 * 1024;
 
 interface PriceRow {
   price_key: string;
@@ -55,14 +60,20 @@ Deno.serve(async (req: Request) => {
   const SUPABASE_URL = env('SUPABASE_URL');
   const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
   const ANON_KEY = env('SUPABASE_ANON_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) {
+    console.error('[billing-checkout] missing required environment configuration');
+    return json({ ok: false, error: 'billing_not_configured' }, 503, req);
+  }
 
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: userData } = await userClient.auth.getUser();
-  const caller = userData?.user;
-  if (!caller) return json({ ok: false, error: 'unauthenticated' }, 401, req);
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) {
+    return json(
+      { ok: false, error: auth.status === 503 ? 'billing_not_configured' : 'unauthenticated' },
+      auth.status,
+      req
+    );
+  }
+  const caller = auth.user;
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
@@ -77,20 +88,39 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: 'rate_limited' }, rateVerdict.unavailable ? 503 : 429, req);
   }
 
-  let priceKey = '';
+  const parsed = await readBoundedJson<{ priceKey?: unknown; quantity?: unknown }>(
+    req,
+    MAX_BODY_BYTES
+  );
+  if (!parsed.ok) {
+    return json(
+      { ok: false, error: parsed.status === 413 ? 'payload_too_large' : 'bad_request' },
+      parsed.status,
+      req
+    );
+  }
+  const body = parsed.data;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    typeof body.priceKey !== 'string' ||
+    body.priceKey.length === 0 ||
+    body.priceKey.length > 64
+  ) {
+    return json({ ok: false, error: 'bad_request' }, 400, req);
+  }
+  const priceKey = body.priceKey;
   let quantity = 1;
-  try {
-    const body = (await req.json()) as { priceKey?: unknown; quantity?: unknown };
-    if (typeof body.priceKey !== 'string' || body.priceKey.length === 0 || body.priceKey.length > 64) {
+  if (body.quantity !== undefined) {
+    if (
+      typeof body.quantity !== 'number' ||
+      !Number.isInteger(body.quantity) ||
+      body.quantity < 1 ||
+      body.quantity > 500
+    ) {
       return json({ ok: false, error: 'bad_request' }, 400, req);
     }
-    priceKey = body.priceKey;
-    if (typeof body.quantity === 'number' && Number.isInteger(body.quantity)) {
-      // Clamp: seats are the only reason quantity > 1, and never unbounded.
-      quantity = Math.min(Math.max(body.quantity, 1), 500);
-    }
-  } catch {
-    return json({ ok: false, error: 'bad_request' }, 400, req);
+    quantity = body.quantity;
   }
 
   // Price is resolved SERVER-side. A client cannot name its own amount.
@@ -106,7 +136,7 @@ Deno.serve(async (req: Request) => {
   }
   const price = priceData as PriceRow | null;
   if (!price || !price.is_active) return json({ ok: false, error: 'unknown_price' }, 404, req);
-  if (price.provider !== adapter.key) {
+  if (!matchesProvider(price.provider, adapter.key)) {
     console.error('[billing-checkout] price provider mismatch', {
       price: price.provider,
       adapter: adapter.key,
@@ -114,7 +144,30 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: 'billing_not_configured' }, 503, req);
   }
 
-  const appOrigin = (env('ALLOWED_ORIGIN').split(',')[0] ?? '').trim();
+  const priceScope: 'consumer' | 'coach' = price.scope === 'coach' ? 'coach' : 'consumer';
+
+  // Consumer plans are always single-seat; reject arbitrary quantity tampering.
+  if (priceScope === 'consumer' && quantity !== 1) {
+    return json({ ok: false, error: 'bad_request' }, 400, req);
+  }
+
+  // Coach plans may only be purchased by verified coach accounts.
+  if (priceScope === 'coach') {
+    const { data: profileData, error: profileError } = await admin
+      .from('profiles')
+      .select('role')
+      .eq('id', caller.id)
+      .maybeSingle();
+    if (profileError) {
+      console.error('[billing-checkout] profile role check failed:', profileError.message);
+      return json({ ok: false, error: 'provider_unavailable' }, 503, req);
+    }
+    if ((profileData as { role?: string } | null)?.role !== 'coach') {
+      return json({ ok: false, error: 'forbidden' }, 403, req);
+    }
+  }
+
+  const appOrigin = (env('ALLOWED_ORIGIN').split(',')[0] ?? '').trim().replace(/\/+$/, '');
   const successUrl = `${appOrigin}/paywall?checkout=success`;
   const cancelUrl = `${appOrigin}/paywall?checkout=cancelled`;
   if (!isAllowedRedirect(successUrl) || !isAllowedRedirect(cancelUrl)) {
@@ -127,6 +180,7 @@ Deno.serve(async (req: Request) => {
       userId: caller.id,
       email: caller.email ?? null,
       priceKey: price.price_key,
+      scope: priceScope,
       providerPriceId: price.provider_price_id,
       quantity,
       successUrl,

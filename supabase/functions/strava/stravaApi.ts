@@ -8,8 +8,11 @@
 // API reference: https://developers.strava.com/docs/reference/
 // ============================================================================
 
+import { fetchWithTimeout } from '../_shared/http.ts';
+
 const OAUTH_URL = 'https://www.strava.com/oauth';
 const API_URL = 'https://www.strava.com/api/v3';
+const STRAVA_TIMEOUT_MS = 10_000;
 
 /** Strava's largest page. */
 export const PAGE_SIZE = 200;
@@ -73,7 +76,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 async function call(url: string, init: RequestInit): Promise<unknown> {
-  const res = await fetch(url, init);
+  const res = await fetchWithTimeout(url, init, STRAVA_TIMEOUT_MS);
   if (res.status === 401) throw new StravaError('unauthorized', `strava ${res.status}`);
   if (res.status === 429) throw new StravaError('rate_limited', 'strava 429');
   if (res.status === 404) throw new StravaError('not_found', 'strava 404');
@@ -140,10 +143,14 @@ export async function refreshTokens(
 
 /** Revoke the app's access on Strava's side. Best effort — the row is deleted either way. */
 export async function deauthorize(accessToken: string): Promise<void> {
-  await fetch(`${OAUTH_URL}/deauthorize`, {
-    method: 'POST',
-    body: new URLSearchParams({ access_token: accessToken }),
-  }).catch(() => undefined);
+  await fetchWithTimeout(
+    `${OAUTH_URL}/deauthorize`,
+    {
+      method: 'POST',
+      body: new URLSearchParams({ access_token: accessToken }),
+    },
+    STRAVA_TIMEOUT_MS
+  ).catch(() => undefined);
 }
 
 function summaryOf(raw: Json): ActivitySummary | null {

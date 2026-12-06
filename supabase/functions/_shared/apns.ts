@@ -166,12 +166,17 @@ export interface ApnsDevice {
   token: string;
 }
 
+/** Outbound HTTP timeout per APNs request so a stalled connection cannot hang an isolate. */
+export const APNS_TIMEOUT_MS = 10_000;
+
 export interface ApnsSendDeps {
   /** The global fetch in the edge function; injected so tests need no network. */
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   nowSeconds: () => number;
   /** Deletes a push_devices row Apple says is dead. */
   removeDevice: (id: string) => Promise<void>;
+  /** Optional per-request timeout in ms (defaults to APNS_TIMEOUT_MS). */
+  timeoutMs?: number;
 }
 
 export interface ApnsSendOutcome {
@@ -217,6 +222,7 @@ export async function sendApnsToDevices(
 
   const host = APNS_HOSTS[config.environment];
   const body = JSON.stringify(payload);
+  const timeoutMs = deps.timeoutMs ?? APNS_TIMEOUT_MS;
 
   await Promise.all(
     usable.map(async (device) => {
@@ -231,6 +237,7 @@ export async function sendApnsToDevices(
             'content-type': 'application/json',
           },
           body,
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (res.status === 200) {
           outcome.sent++;
@@ -246,9 +253,10 @@ export async function sendApnsToDevices(
           // ExpiredProviderToken / InvalidProviderToken: sign a new one next time.
           resetApnsJwtCache();
         }
-      } catch {
+      } catch (err) {
         outcome.failed++;
-        outcome.reasons.push('network');
+        const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+        outcome.reasons.push(isTimeout ? 'timeout' : 'network');
       }
     })
   );

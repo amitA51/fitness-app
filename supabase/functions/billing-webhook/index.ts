@@ -28,7 +28,11 @@ import {
   WebhookVerificationError,
   env,
   getAdapter,
+  providerAliases,
 } from '../_shared/billingAdapter.ts';
+import { readBoundedText } from '../_shared/http.ts';
+
+const MAX_WEBHOOK_BYTES = 256 * 1024;
 
 /** Webhooks are server-to-server: no CORS, and no body echoed back. */
 const reply = (body: unknown, status: number): Response =>
@@ -54,9 +58,13 @@ Deno.serve(async (req: Request) => {
     return reply({ ok: false, error: 'server_misconfigured' }, 503);
   }
 
-  // Raw text, never re-serialised JSON: every HMAC scheme signs exact bytes.
-  const rawBody = await req.text();
-  if (rawBody.length > 1_000_000) return reply({ ok: false, error: 'payload_too_large' }, 413);
+  // Streamed raw text under a strict 256 KB cap: prevents chunked-encoding OOM
+  // DoS and preserves exact bytes for HMAC verification.
+  const bodyResult = await readBoundedText(req, MAX_WEBHOOK_BYTES);
+  if (!bodyResult.ok) {
+    return reply({ ok: false, error: bodyResult.error }, bodyResult.status);
+  }
+  const rawBody = bodyResult.text;
 
   let event: Awaited<ReturnType<typeof adapter.parseWebhook>>;
   try {
@@ -79,6 +87,7 @@ Deno.serve(async (req: Request) => {
   if (!event) return reply({ ok: true, ignored: true }, 200);
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+  const parsedPayload = JSON.parse(rawBody);
 
   // Idempotency gate. `processed_at` separates "we have seen this event" from
   // "we have finished applying it": a retry of a half-finished event must be
@@ -91,7 +100,7 @@ Deno.serve(async (req: Request) => {
       provider: adapter.key,
       external_id: event.eventId,
       event_type: event.eventType,
-      payload: JSON.parse(rawBody),
+      payload: parsedPayload,
     })
     .select('id')
     .maybeSingle();
@@ -138,21 +147,28 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Resolve the internal price key. Prefer the echoed custom_data, fall back to
-  // a lookup by the provider's price id so a checkout made outside the app
-  // (e.g. a manual provider-side subscription) still maps to a plan.
-  let priceKey = event.priceKey;
-  if (!priceKey && event.providerPriceId) {
+  // Resolve the internal price row authoritatively from billing_prices so scope
+  // always comes from our catalogue, never solely from echoed custom_data.
+  let priceRow: { price_key: string; scope: string } | null = null;
+  if (event.priceKey) {
     const { data } = await admin
       .from('billing_prices')
-      .select('price_key')
-      .eq('provider', adapter.key)
+      .select('price_key, scope')
+      .eq('price_key', event.priceKey)
+      .maybeSingle();
+    priceRow = (data as { price_key: string; scope: string } | null) ?? null;
+  }
+  if (!priceRow && event.providerPriceId) {
+    const { data } = await admin
+      .from('billing_prices')
+      .select('price_key, scope')
+      .in('provider', providerAliases(adapter.key))
       .eq('provider_price_id', event.providerPriceId)
       .maybeSingle();
-    priceKey = (data as { price_key?: string } | null)?.price_key ?? null;
+    priceRow = (data as { price_key: string; scope: string } | null) ?? null;
   }
 
-  if (!priceKey) {
+  if (!priceRow) {
     console.error('[billing-webhook] no price mapping for event', {
       eventType: event.eventType,
       providerPriceId: event.providerPriceId,
@@ -161,19 +177,22 @@ Deno.serve(async (req: Request) => {
     return reply({ ok: false, error: 'unmapped_price' }, 200);
   }
 
+  const authoritativeScope: 'consumer' | 'coach' =
+    priceRow.scope === 'coach' ? 'coach' : 'consumer';
+
   const { data: applyData, error: applyError } = await admin.rpc('billing_apply_subscription', {
     p_user_id: event.userId,
-    p_scope: event.scope,
+    p_scope: authoritativeScope,
     p_provider: adapter.key,
     p_provider_subscription_id: event.providerSubscriptionId,
-    p_price_key: priceKey,
+    p_price_key: priceRow.price_key,
     p_status: event.status,
     p_quantity: event.quantity,
     p_current_period_start: event.currentPeriodStart,
     p_current_period_end: event.currentPeriodEnd,
     p_cancel_at_period_end: event.cancelAtPeriodEnd,
     p_event_at: event.eventAt,
-    p_snapshot: JSON.parse(rawBody),
+    p_snapshot: parsedPayload,
   });
 
   if (applyError) {

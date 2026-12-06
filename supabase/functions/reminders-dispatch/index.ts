@@ -40,10 +40,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // @ts-expect-error remote ESM import (Deno)
 import webpush from 'https://esm.sh/web-push@3.6.7';
 import { readApnsConfig } from '../_shared/apns.ts';
+import { timingSafeEqual } from '../_shared/auth.ts';
+import { fetchWithTimeout } from '../_shared/http.ts';
+import { isAllowedPushEndpoint } from '../_shared/pushValidation.ts';
 import { sendReminderToIphones } from './iphone.ts';
 
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
+
+const PUSH_TIMEOUT_MS = 10_000;
 
 const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
@@ -90,6 +95,7 @@ function israelNow(now: Date): IsraelNow {
 
 interface ReminderRow {
   id: string;
+  coach_id: string;
   client_id: string | null;
   group_id: string | null;
   title: string;
@@ -97,13 +103,22 @@ interface ReminderRow {
   schedule: { time?: string; days?: number[]; date?: string } | null;
 }
 
+// @ts-expect-error Deno global
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
 
   const SECRET = env('CRON_SECRET');
   if (!SECRET) return json({ ok: false, error: 'no_secret' }, 500); // fail closed
-  if (req.headers.get('x-dispatch-secret') !== SECRET) {
+  const providedSecret = req.headers.get('x-dispatch-secret') ?? '';
+  if (!timingSafeEqual(providedSecret, SECRET)) {
     return json({ ok: false, error: 'forbidden' }, 403);
+  }
+
+  const SUPABASE_URL = env('SUPABASE_URL');
+  const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    console.error('[reminders-dispatch] missing required Supabase environment configuration');
+    return json({ ok: false, error: 'server_misconfigured' }, 503);
   }
 
   const VAPID_PUBLIC = env('VAPID_PUBLIC_KEY');
@@ -113,15 +128,18 @@ Deno.serve(async (req: Request) => {
   const apns = readApnsConfig(env);
   if (!hasVapid && !apns) return json({ ok: false, error: 'no_vapid' }, 500);
 
-  const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY);
   const t = israelNow(new Date());
 
   // Candidate reminders: same minute-of-day. Day/date constraints filtered below.
   const { data: candidates, error } = await admin
     .from('reminders')
-    .select('id, client_id, group_id, title, body, schedule')
+    .select('id, coach_id, client_id, group_id, title, body, schedule')
     .eq('schedule->>time', t.hhmm);
-  if (error) return json({ ok: false, error: error.message }, 500);
+  if (error) {
+    console.error('[reminders-dispatch] reminders query failed:', error.message);
+    return json({ ok: false, error: 'reminders_query_failed' }, 500);
+  }
 
   const due = (candidates ?? []).filter((r: ReminderRow) => {
     const s = r.schedule ?? {};
@@ -137,6 +155,46 @@ Deno.serve(async (req: Request) => {
   let dispatched = 0;
 
   for (const r of due as ReminderRow[]) {
+    if (!r.coach_id) continue;
+
+    // Resolve candidate target users: a single client, or every member of a group.
+    let candidateTargets: string[] = [];
+    if (r.client_id) {
+      candidateTargets = [r.client_id];
+    } else if (r.group_id) {
+      const { data: members, error: membersErr } = await admin
+        .from('client_group_members')
+        .select('client_id')
+        .eq('group_id', r.group_id);
+      if (membersErr) {
+        console.error('[reminders-dispatch] group members query failed:', membersErr.message);
+        continue;
+      }
+      candidateTargets = (members ?? []).map((m: { client_id: string }) => m.client_id);
+    }
+    if (candidateTargets.length === 0) continue;
+
+    // Enforce active coaching relationship: disconnected/paused trainees must
+    // never receive pushes from a former coach's stale reminders.
+    const { data: activeLinks, error: activeLinksErr } = await admin
+      .from('coach_clients')
+      .select('client_id')
+      .eq('coach_id', r.coach_id)
+      .eq('status', 'active')
+      .in('client_id', candidateTargets);
+    if (activeLinksErr) {
+      console.error(
+        '[reminders-dispatch] active coach_clients lookup failed:',
+        activeLinksErr.message
+      );
+      continue;
+    }
+    const activeSet = new Set(
+      (activeLinks ?? []).map((row: { client_id: string }) => row.client_id)
+    );
+    const targets = candidateTargets.filter((id) => activeSet.has(id));
+    if (targets.length === 0) continue;
+
     // Claim this (reminder, minute) exactly once. A conflict means another run
     // already handled it — skip without sending.
     const deliveryKey = `${r.id}:${t.date}T${t.hhmm}`;
@@ -152,19 +210,6 @@ Deno.serve(async (req: Request) => {
       .select('id');
     if (claimErr || !claim || claim.length === 0) continue; // already dispatched
     dispatched++;
-
-    // Resolve target users: a single client, or every member of a group.
-    let targets: string[] = [];
-    if (r.client_id) {
-      targets = [r.client_id];
-    } else if (r.group_id) {
-      const { data: members } = await admin
-        .from('client_group_members')
-        .select('client_id')
-        .eq('group_id', r.group_id);
-      targets = (members ?? []).map((m: { client_id: string }) => m.client_id);
-    }
-    if (targets.length === 0) continue;
 
     if (hasVapid) {
       const payload = JSON.stringify({
@@ -184,8 +229,14 @@ Deno.serve(async (req: Request) => {
       await Promise.all(
         (subs ?? []).map(
           async (sub: { id: string; endpoint: string; keys: Record<string, string> }) => {
+            if (!isAllowedPushEndpoint(sub.endpoint)) {
+              console.warn('[reminders-dispatch] skipping disallowed push endpoint:', sub.id);
+              return;
+            }
             try {
-              await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
+              await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, {
+                timeout: PUSH_TIMEOUT_MS,
+              });
               sent++;
             } catch (err) {
               const status = (err as { statusCode?: number }).statusCode;
@@ -210,11 +261,12 @@ Deno.serve(async (req: Request) => {
             .eq('platform', 'ios');
           return { devices: data ?? [], error: readError ? String(readError.message) : null };
         },
-        fetch,
+        fetch: (u, init) => fetchWithTimeout(u, init, PUSH_TIMEOUT_MS),
         nowSeconds: () => Math.floor(Date.now() / 1000),
         removeDevice: async (id) => {
           await admin.from('push_devices').delete().eq('id', id);
         },
+        timeoutMs: PUSH_TIMEOUT_MS,
       });
       ios += outcome.sent;
       if (outcome.readError) {

@@ -27,6 +27,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // @ts-expect-error remote ESM import (Deno)
 import webpush from 'https://esm.sh/web-push@3.6.7';
 import { readApnsConfig, sendApnsToDevices } from '../_shared/apns.ts';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
+import { buildCorsHeaders } from '../_shared/cors.ts';
+import { fetchWithTimeout, readBoundedJson } from '../_shared/http.ts';
+import { isAllowedPushEndpoint } from '../_shared/pushValidation.ts';
 import { consumeRateLimits } from '../_shared/rateLimit.ts';
 import { buildApnsPayload } from './apns.ts';
 import { authorizePush, isInternalPushPath } from './policy.ts';
@@ -34,38 +38,28 @@ import { authorizePush, isInternalPushPath } from './policy.ts';
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
 
-// SECURITY: do NOT hardcode the production origin as a default. If
-// ALLOWED_ORIGIN is unset we fall back to localhost-only (dev) so a
-// misconfigured deploy fails CLOSED for browsers (cross-origin requests get
-// 'null'), consistent with ai-chat. Set ALLOWED_ORIGIN in prod secrets.
-const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
-
-function corsHeaders(req: Request): Record<string, string> {
-  const raw = env('ALLOWED_ORIGIN');
-  const allowed = (raw ? raw.split(',') : DEFAULT_ORIGINS).map((s) => s.trim()).filter(Boolean);
-  const origin = req.headers.get('origin') ?? '';
-  return {
-    'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : 'null',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    Vary: 'Origin',
-  };
-}
+const MAX_BODY_BYTES = 16 * 1024;
+const PUSH_TIMEOUT_MS = 10_000;
 
 const json = (body: unknown, status: number, req: Request): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders(req) },
+    headers: { 'Content-Type': 'application/json', ...buildCorsHeaders(req) },
   });
 
 // @ts-expect-error Deno global
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405, req);
 
   const SUPABASE_URL = env('SUPABASE_URL');
   const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
   const ANON_KEY = env('SUPABASE_ANON_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) {
+    console.error('[coach-push-send] missing required environment configuration');
+    return json({ ok: false, error: 'unavailable' }, 503, req);
+  }
+
   const VAPID_PUBLIC = env('VAPID_PUBLIC_KEY');
   const VAPID_PRIVATE = env('VAPID_PRIVATE_KEY');
   const VAPID_SUBJECT = env('VAPID_SUBJECT') || 'mailto:admin@sparkos.app';
@@ -73,17 +67,31 @@ Deno.serve(async (req: Request) => {
   const apns = readApnsConfig(env);
   if (!hasVapid && !apns) return json({ ok: false, error: 'no_vapid' }, 500, req);
 
-  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-  });
-  const { data: userData } = await userClient.auth.getUser();
-  const caller = userData?.user;
-  if (!caller) return json({ ok: false, error: 'unauthenticated' }, 401, req);
+  const authResult = await requireAuthenticatedUser(req);
+  if (!authResult.ok) {
+    return json(
+      { ok: false, error: authResult.status === 503 ? 'unavailable' : 'unauthenticated' },
+      authResult.status,
+      req
+    );
+  }
+  const caller = authResult.user;
 
-  let payload: { targetUserId?: string; title?: string; body?: string; url?: string };
-  try {
-    payload = await req.json();
-  } catch {
+  const parsed = await readBoundedJson<{
+    targetUserId?: unknown;
+    title?: unknown;
+    body?: unknown;
+    url?: unknown;
+  }>(req, MAX_BODY_BYTES);
+  if (!parsed.ok) {
+    return json(
+      { ok: false, error: parsed.status === 413 ? 'payload_too_large' : 'invalid' },
+      parsed.status,
+      req
+    );
+  }
+  const payload = parsed.data;
+  if (!payload || typeof payload !== 'object') {
     return json({ ok: false, error: 'invalid' }, 400, req);
   }
   const targetUserId = String(payload.targetUserId ?? '');
@@ -111,38 +119,49 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
-  // Send quota. Without one, a coach account can push to every client repeatedly;
-  // notifications are the most intrusive channel the product has. Per-sender and
-  // per-recipient, so neither a broadcast nor a single-target hammer gets through.
-  // Self-notifications (reminders the user set) are exempt from the sender cap.
-  if (targetUserId !== caller.id) {
-    const quota = await consumeRateLimits(
-      admin,
-      [
-        {
-          bucket: 'coach_push_sender_hour',
-          subject: caller.id,
-          windowSeconds: 3600,
-          maxEvents: 60,
-        },
-        {
-          bucket: 'coach_push_sender_day',
-          subject: caller.id,
-          windowSeconds: 86_400,
-          maxEvents: 300,
-        },
-        {
-          bucket: 'coach_push_target_day',
-          subject: `${caller.id}:${targetUserId}`,
-          windowSeconds: 86_400,
-          maxEvents: 10,
-        },
-      ],
-      '[coach-push-send]'
-    );
-    if (!quota.allowed) {
-      return json({ ok: false, error: 'rate_limited' }, quota.unavailable ? 503 : 429, req);
-    }
+  // Send quota. Without one, an account can hammer outbound Web Push / APNs
+  // requests repeatedly. Cross-user pushes have per-sender and per-target caps;
+  // self-pushes have their own dedicated ceiling so they are never unthrottled.
+  const quotaRules =
+    targetUserId === caller.id
+      ? [
+          {
+            bucket: 'coach_push_self_hour',
+            subject: caller.id,
+            windowSeconds: 3600,
+            maxEvents: 20,
+          },
+          {
+            bucket: 'coach_push_self_day',
+            subject: caller.id,
+            windowSeconds: 86_400,
+            maxEvents: 60,
+          },
+        ]
+      : [
+          {
+            bucket: 'coach_push_sender_hour',
+            subject: caller.id,
+            windowSeconds: 3600,
+            maxEvents: 60,
+          },
+          {
+            bucket: 'coach_push_sender_day',
+            subject: caller.id,
+            windowSeconds: 86_400,
+            maxEvents: 300,
+          },
+          {
+            bucket: 'coach_push_target_day',
+            subject: `${caller.id}:${targetUserId}`,
+            windowSeconds: 86_400,
+            maxEvents: 10,
+          },
+        ];
+
+  const quota = await consumeRateLimits(admin, quotaRules, '[coach-push-send]');
+  if (!quota.allowed) {
+    return json({ ok: false, error: 'rate_limited' }, quota.unavailable ? 503 : 429, req);
   }
 
   // Authorize: self-push, or an ACTIVE coach<->client link in either direction.
@@ -176,8 +195,14 @@ Deno.serve(async (req: Request) => {
 
       await Promise.all(
         subs.map(async (s: { endpoint: string; keys: Record<string, string>; id: string }) => {
+          if (!isAllowedPushEndpoint(s.endpoint)) {
+            console.warn('[coach-push-send] skipping disallowed push endpoint:', s.id);
+            return;
+          }
           try {
-            await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body);
+            await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, {
+              timeout: PUSH_TIMEOUT_MS,
+            });
             sent++;
           } catch (err) {
             // 404/410 => subscription gone; clean it up.
@@ -208,11 +233,12 @@ Deno.serve(async (req: Request) => {
         buildApnsPayload(auth.direction, url),
         apns,
         {
-          fetch,
+          fetch: (u, init) => fetchWithTimeout(u, init, PUSH_TIMEOUT_MS),
           nowSeconds: () => Math.floor(Date.now() / 1000),
           removeDevice: async (id) => {
             await admin.from('push_devices').delete().eq('id', id);
           },
+          timeoutMs: PUSH_TIMEOUT_MS,
         }
       );
       ios = outcome.sent;

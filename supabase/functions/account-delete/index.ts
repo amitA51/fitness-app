@@ -34,34 +34,20 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 // @ts-expect-error remote ESM import (Deno)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
+import { buildCorsHeaders } from '../_shared/cors.ts';
+import { readBoundedJson } from '../_shared/http.ts';
 import { consumeRateLimits } from '../_shared/rateLimit.ts';
 
 // @ts-expect-error Deno global
 const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
 
-// Same fail-closed CORS posture as coach-invite-accept: without ALLOWED_ORIGIN a
-// misconfigured deploy only serves localhost, never a wildcard.
-const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
-
-function corsHeaders(req: Request): Record<string, string> {
-  const raw = env('ALLOWED_ORIGIN');
-  const allowed = (raw ? raw.split(',') : DEFAULT_ORIGINS).map((s) => s.trim()).filter(Boolean);
-  const origin = req.headers.get('origin') ?? '';
-  const headers: Record<string, string> = {
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    Vary: 'Origin',
-  };
-  // Omit the header entirely for disallowed origins rather than echoing the
-  // literal string "null", which an opaque origin can match.
-  if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
-  return headers;
-}
+const MAX_BODY_BYTES = 16 * 1024;
 
 const json = (body: unknown, status: number, req: Request): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders(req) },
+    headers: { 'Content-Type': 'application/json', ...buildCorsHeaders(req) },
   });
 
 /** Buckets that namespace objects by `${uid}/`. Keep in sync with the client. */
@@ -103,7 +89,7 @@ async function listUserObjects(
 
 // @ts-expect-error Deno global
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405, req);
 
   const SUPABASE_URL = env('SUPABASE_URL');
@@ -114,14 +100,16 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: 'delete_failed' }, 503, req);
   }
 
-  // 1. Identify the caller from their own JWT.
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: userData } = await userClient.auth.getUser();
-  const caller = userData?.user;
-  if (!caller) return json({ ok: false, error: 'unauthenticated' }, 401, req);
+  // 1. Identify the caller from their own JWT (verified via GoTrue).
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) {
+    return json(
+      { ok: false, error: auth.status === 503 ? 'delete_failed' : 'unauthenticated' },
+      auth.status,
+      req
+    );
+  }
+  const caller = auth.user;
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
@@ -138,14 +126,19 @@ Deno.serve(async (req: Request) => {
   }
 
   // 2. Typed confirmation, verified against the JWT claim rather than the body.
-  let confirmEmail = '';
-  try {
-    const body = (await req.json()) as { confirmEmail?: unknown };
-    if (typeof body.confirmEmail !== 'string') return json({ ok: false, error: 'bad_request' }, 400, req);
-    confirmEmail = body.confirmEmail.trim().toLowerCase();
-  } catch {
+  const parsed = await readBoundedJson<{ confirmEmail?: unknown }>(req, MAX_BODY_BYTES);
+  if (!parsed.ok) {
+    return json(
+      { ok: false, error: parsed.status === 413 ? 'payload_too_large' : 'bad_request' },
+      parsed.status,
+      req
+    );
+  }
+  const body = parsed.data;
+  if (!body || typeof body !== 'object' || typeof body.confirmEmail !== 'string') {
     return json({ ok: false, error: 'bad_request' }, 400, req);
   }
+  const confirmEmail = body.confirmEmail.trim().toLowerCase();
 
   const callerEmail = (caller.email ?? '').trim().toLowerCase();
   if (!callerEmail || confirmEmail !== callerEmail) {

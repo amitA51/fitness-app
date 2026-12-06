@@ -26,6 +26,9 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { type SupabaseClient, createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
+import { buildCorsHeaders, getWebAllowedOrigins } from '../_shared/cors.ts';
+import { getTrustedClientIp, readBoundedJson } from '../_shared/http.ts';
 import { consumeRateLimits } from '../_shared/rateLimit.ts';
 import {
   type ActivityDetail,
@@ -42,9 +45,8 @@ import {
 
 const env = (k: string): string => Deno.env.get(k) ?? '';
 
-// Same fail-closed CORS posture as coach-invite-accept: without ALLOWED_ORIGIN
-// only the local dev servers are allowed.
-const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
+const MAX_BODY_BYTES = 256 * 1024;
+const MAX_SCOPE_LENGTH = 200;
 
 const CALLBACK_PATH = '/strava/callback';
 const STATE_TTL_MS = 15 * 60 * 1000;
@@ -83,25 +85,10 @@ interface ConnectionRow {
   last_sync_at: string | null;
 }
 
-function allowedOrigins(): string[] {
-  const raw = env('ALLOWED_ORIGIN');
-  return (raw ? raw.split(',') : DEFAULT_ORIGINS).map((s) => s.trim()).filter(Boolean);
-}
-
-function corsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') ?? '';
-  return {
-    'Access-Control-Allow-Origin': allowedOrigins().includes(origin) ? origin : 'null',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    Vary: 'Origin',
-  };
-}
-
 const json = (body: unknown, status: number, req: Request): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders(req) },
+    headers: { 'Content-Type': 'application/json', ...buildCorsHeaders(req) },
   });
 
 const creds = () => ({
@@ -165,7 +152,7 @@ async function start(admin: SupabaseClient, userId: string, body: Json, req: Req
   } catch {
     return json({ ok: false, error: 'invalid' }, 400, req);
   }
-  if (!allowedOrigins().includes(redirect.origin) || redirect.pathname !== CALLBACK_PATH) {
+  if (!getWebAllowedOrigins().includes(redirect.origin) || redirect.pathname !== CALLBACK_PATH) {
     return json({ ok: false, error: 'invalid' }, 400, req);
   }
   const state = crypto.randomUUID();
@@ -195,7 +182,7 @@ async function start(admin: SupabaseClient, userId: string, body: Json, req: Req
 }
 
 async function exchange(admin: SupabaseClient, body: Json, req: Request) {
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() || 'unknown';
+  const ip = getTrustedClientIp(req);
   const verdict = await consumeRateLimits(
     admin,
     [{ bucket: 'strava_exchange_ip', subject: ip, windowSeconds: 60, maxEvents: 20 }],
@@ -208,7 +195,13 @@ async function exchange(admin: SupabaseClient, body: Json, req: Request) {
   const code = String(body.code ?? '');
   const state = String(body.state ?? '');
   const scope = String(body.scope ?? '');
-  if (!code || code.length > 200 || !state || state.length > 100) {
+  if (
+    !code ||
+    code.length > 200 ||
+    !state ||
+    state.length > 100 ||
+    scope.length > MAX_SCOPE_LENGTH
+  ) {
     return json({ ok: false, error: 'invalid' }, 400, req);
   }
   // Without an activity scope there is nothing to import — the athlete
@@ -462,31 +455,48 @@ async function disconnect(admin: SupabaseClient, userId: string, req: Request) {
 // ---------------------------------------------------------------------------
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405, req);
   if (!creds().clientId || !creds().clientSecret) {
     return json({ ok: false, error: 'not_configured' }, 503, req);
   }
 
-  let body: Json;
-  try {
-    body = (await req.json()) as Json;
-  } catch {
+  const SUPABASE_URL = env('SUPABASE_URL');
+  const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
+  const ANON_KEY = env('SUPABASE_ANON_KEY');
+  if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) {
+    console.error('[strava] missing required environment configuration');
+    return json({ ok: false, error: 'not_configured' }, 503, req);
+  }
+
+  const parsed = await readBoundedJson<Json>(req, MAX_BODY_BYTES);
+  if (!parsed.ok) {
+    return json(
+      { ok: false, error: parsed.status === 413 ? 'payload_too_large' : 'invalid' },
+      parsed.status,
+      req
+    );
+  }
+  const body = parsed.data;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return json({ ok: false, error: 'invalid' }, 400, req);
   }
   const action = String(body.action ?? '');
-  const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY);
   let userId: string | undefined;
 
   try {
     if (action === 'exchange') return await exchange(admin, body, req);
 
-    const userClient = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
-      global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-    });
-    const { data: userData } = await userClient.auth.getUser();
-    userId = userData?.user?.id;
-    if (!userId) return json({ ok: false, error: 'unauthenticated' }, 401, req);
+    const auth = await requireAuthenticatedUser(req);
+    if (!auth.ok) {
+      return json(
+        { ok: false, error: auth.status === 503 ? 'not_configured' : 'unauthenticated' },
+        auth.status,
+        req
+      );
+    }
+    userId = auth.user.id;
 
     const verdict = await consumeRateLimits(
       admin,

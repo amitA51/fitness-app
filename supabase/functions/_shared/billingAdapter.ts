@@ -16,13 +16,47 @@
 // and the app stays on the honest pre-launch waitlist paywall.
 // ============================================================================
 
+import { timingSafeEqual } from './auth.ts';
+import { buildCorsHeaders, getWebAllowedOrigins } from './cors.ts';
+import { fetchWithTimeout } from './http.ts';
+
+export { timingSafeEqual };
+
+const BILLING_FETCH_TIMEOUT_MS = 10_000;
+const BILLING_CORS_HEADERS =
+  'authorization, x-client-info, apikey, content-type, paddle-signature';
+
 // @ts-expect-error Deno global
 export const env = (k: string): string => (Deno.env.get(k) ?? '') as string;
+
+/**
+ * Normalize short provider names to the canonical entitlements.source values
+ * (`web_paddle`, `web_stripe`) so `billing_sync_entitlement()` never stores NULL.
+ */
+export function normalizeBillingProvider(provider: string): string {
+  const key = provider.trim().toLowerCase();
+  if (key === 'paddle') return 'web_paddle';
+  if (key === 'stripe') return 'web_stripe';
+  return key;
+}
+
+/** Provider key aliases to match catalogue rows regardless of short vs canonical name. */
+export function providerAliases(provider: string): string[] {
+  const normalized = normalizeBillingProvider(provider);
+  if (normalized === 'web_paddle') return ['web_paddle', 'paddle'];
+  if (normalized === 'web_stripe') return ['web_stripe', 'stripe'];
+  return [normalized];
+}
+
+export function matchesProvider(priceProvider: string, adapterKey: string): boolean {
+  return normalizeBillingProvider(priceProvider) === normalizeBillingProvider(adapterKey);
+}
 
 export interface CheckoutRequest {
   userId: string;
   email: string | null;
   priceKey: string;
+  scope: 'consumer' | 'coach';
   providerPriceId: string;
   quantity: number;
   /** Absolute URL to return to on success. Validated against ALLOWED_ORIGIN. */
@@ -71,14 +105,6 @@ export interface BillingAdapter {
 export class BillingConfigError extends Error {}
 export class WebhookVerificationError extends Error {}
 
-/** Constant-time comparison so signature checks do not leak timing information. */
-export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -104,27 +130,31 @@ export async function hmacSha256Hex(secret: string, message: string): Promise<st
 // The custom_data we send at checkout is echoed back on every event, which is
 // how a webhook is attributed to a Supabase user id.
 const paddleAdapter: BillingAdapter = {
-  key: 'paddle',
+  key: 'web_paddle',
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutResult> {
     const apiKey = env('PADDLE_API_KEY');
     const apiBase = env('PADDLE_API_BASE') || 'https://api.paddle.com';
     if (!apiKey) throw new BillingConfigError('PADDLE_API_KEY is not set');
 
-    const response = await fetch(`${apiBase}/transactions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await fetchWithTimeout(
+      `${apiBase}/transactions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          items: [{ price_id: req.providerPriceId, quantity: req.quantity }],
+          customer: req.email ? { email: req.email } : undefined,
+          // Echoed back on every webhook: user attribution + secondary scope metadata.
+          custom_data: { user_id: req.userId, price_key: req.priceKey, scope: req.scope },
+          checkout: { url: req.successUrl },
+        }),
       },
-      body: JSON.stringify({
-        items: [{ price_id: req.providerPriceId, quantity: req.quantity }],
-        customer: req.email ? { email: req.email } : undefined,
-        // Echoed back on every webhook: the only trustworthy user attribution.
-        custom_data: { user_id: req.userId, price_key: req.priceKey },
-        checkout: { url: req.successUrl },
-      }),
-    });
+      BILLING_FETCH_TIMEOUT_MS
+    );
 
     if (!response.ok) {
       // Never forward the provider body to the browser (P2-07 in the audit).
@@ -218,6 +248,7 @@ const paddleAdapter: BillingAdapter = {
 
 const ADAPTERS: Record<string, BillingAdapter> = {
   paddle: paddleAdapter,
+  web_paddle: paddleAdapter,
 };
 
 /**
@@ -225,26 +256,14 @@ const ADAPTERS: Record<string, BillingAdapter> = {
  * treat null as `billing_not_configured` rather than failing open.
  */
 export function getAdapter(): BillingAdapter | null {
-  const key = env('BILLING_PROVIDER').trim().toLowerCase();
+  const key = normalizeBillingProvider(env('BILLING_PROVIDER'));
   if (!key) return null;
   return ADAPTERS[key] ?? null;
 }
 
-/** Shared, fail-closed CORS. Mirrors account-delete / coach-invite-accept. */
+/** Shared, fail-closed CORS (including native Capacitor origins). */
 export function corsHeaders(req: Request, methods = 'POST, OPTIONS'): Record<string, string> {
-  const raw = env('ALLOWED_ORIGIN');
-  const allowed = (raw ? raw.split(',') : ['http://localhost:5173', 'http://localhost:4173'])
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const origin = req.headers.get('origin') ?? '';
-  const headers: Record<string, string> = {
-    'Access-Control-Allow-Methods': methods,
-    'Access-Control-Allow-Headers':
-      'authorization, x-client-info, apikey, content-type, paddle-signature',
-    Vary: 'Origin',
-  };
-  if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
-  return headers;
+  return buildCorsHeaders(req, methods, BILLING_CORS_HEADERS);
 }
 
 export const json = (body: unknown, status: number, req: Request): Response =>
@@ -253,12 +272,9 @@ export const json = (body: unknown, status: number, req: Request): Response =>
     headers: { 'Content-Type': 'application/json', ...corsHeaders(req) },
   });
 
-/** Only allow redirect targets on our own configured origins. */
+/** Only allow redirect targets on our own configured web origins. */
 export function isAllowedRedirect(url: string): boolean {
-  const raw = env('ALLOWED_ORIGIN');
-  const allowed = (raw ? raw.split(',') : ['http://localhost:5173', 'http://localhost:4173'])
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const allowed = getWebAllowedOrigins();
   try {
     return allowed.includes(new URL(url).origin);
   } catch {
