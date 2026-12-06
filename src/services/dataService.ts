@@ -5,6 +5,13 @@
 // with components that import from dataService
 
 import { readJsonStorage, writeJsonStorage } from '../utils/safeJson';
+import {
+  convertBuiltInToWorkoutTemplate,
+  createWorkoutTemplate,
+  getBuiltInWorkoutTemplateReleases,
+  getWorkoutTemplateCount,
+  getWorkoutTemplates,
+} from './workoutDb';
 
 export {
   getWorkoutTemplates,
@@ -61,14 +68,6 @@ const writeOfferedReleases = (ids: Iterable<string>): void => {
 let templateSeedingPass: Promise<void> | null = null;
 
 const seedBuiltInTemplateReleases = async (): Promise<void> => {
-  const {
-    getWorkoutTemplates,
-    getWorkoutTemplateCount,
-    createWorkoutTemplate,
-    getBuiltInWorkoutTemplateReleases,
-    convertBuiltInToWorkoutTemplate,
-  } = await import('./workoutDb');
-
   // A store with no row at all (a new device, a sign-out or "delete my data"
   // wipe, which clears IndexedDB but not this record) is a fresh library.
   const fresh = (await getWorkoutTemplateCount()) === 0;

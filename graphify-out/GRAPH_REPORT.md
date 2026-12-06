@@ -1,16 +1,16 @@
 # Graph Report - fitness-app  (2026-12-06)
 
 ## Corpus Check
-- 1830 files · ~8,338,845 words
+- 1540 files · ~1,339,268 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 23882 nodes · 52247 edges · 1157 communities (1061 shown, 96 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 182 edges (avg confidence: 0.8)
+- 21097 nodes · 48890 edges · 879 communities (789 shown, 90 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 172 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6be2a356`
+- Built from commit: `b7d7946c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -74,7 +74,6 @@
 - [[_COMMUNITY_Community 56|Community 56]]
 - [[_COMMUNITY_Community 57|Community 57]]
 - [[_COMMUNITY_Community 58|Community 58]]
-- [[_COMMUNITY_Community 59|Community 59]]
 - [[_COMMUNITY_Community 60|Community 60]]
 - [[_COMMUNITY_Community 61|Community 61]]
 - [[_COMMUNITY_Community 62|Community 62]]
@@ -187,6 +186,8 @@
 - [[_COMMUNITY_Community 169|Community 169]]
 - [[_COMMUNITY_Community 170|Community 170]]
 - [[_COMMUNITY_Community 171|Community 171]]
+- [[_COMMUNITY_Community 172|Community 172]]
+- [[_COMMUNITY_Community 174|Community 174]]
 - [[_COMMUNITY_Community 175|Community 175]]
 - [[_COMMUNITY_Community 182|Community 182]]
 - [[_COMMUNITY_Community 183|Community 183]]
@@ -335,7 +336,6 @@
 - [[_COMMUNITY_Community 332|Community 332]]
 - [[_COMMUNITY_Community 333|Community 333]]
 - [[_COMMUNITY_Community 334|Community 334]]
-- [[_COMMUNITY_Community 335|Community 335]]
 - [[_COMMUNITY_Community 336|Community 336]]
 - [[_COMMUNITY_Community 337|Community 337]]
 - [[_COMMUNITY_Community 338|Community 338]]
@@ -350,8 +350,6 @@
 - [[_COMMUNITY_Community 347|Community 347]]
 - [[_COMMUNITY_Community 348|Community 348]]
 - [[_COMMUNITY_Community 349|Community 349]]
-- [[_COMMUNITY_Community 350|Community 350]]
-- [[_COMMUNITY_Community 351|Community 351]]
 - [[_COMMUNITY_Community 352|Community 352]]
 - [[_COMMUNITY_Community 353|Community 353]]
 - [[_COMMUNITY_Community 354|Community 354]]
@@ -365,7 +363,6 @@
 - [[_COMMUNITY_Community 362|Community 362]]
 - [[_COMMUNITY_Community 363|Community 363]]
 - [[_COMMUNITY_Community 364|Community 364]]
-- [[_COMMUNITY_Community 365|Community 365]]
 - [[_COMMUNITY_Community 366|Community 366]]
 - [[_COMMUNITY_Community 367|Community 367]]
 - [[_COMMUNITY_Community 368|Community 368]]
@@ -394,7 +391,6 @@
 - [[_COMMUNITY_Community 392|Community 392]]
 - [[_COMMUNITY_Community 393|Community 393]]
 - [[_COMMUNITY_Community 394|Community 394]]
-- [[_COMMUNITY_Community 395|Community 395]]
 - [[_COMMUNITY_Community 396|Community 396]]
 - [[_COMMUNITY_Community 397|Community 397]]
 - [[_COMMUNITY_Community 398|Community 398]]
@@ -413,33 +409,27 @@
 - [[_COMMUNITY_Community 411|Community 411]]
 - [[_COMMUNITY_Community 412|Community 412]]
 - [[_COMMUNITY_Community 413|Community 413]]
-- [[_COMMUNITY_Community 414|Community 414]]
 - [[_COMMUNITY_Community 415|Community 415]]
 - [[_COMMUNITY_Community 416|Community 416]]
-- [[_COMMUNITY_Community 417|Community 417]]
 - [[_COMMUNITY_Community 418|Community 418]]
 - [[_COMMUNITY_Community 419|Community 419]]
 - [[_COMMUNITY_Community 420|Community 420]]
 - [[_COMMUNITY_Community 421|Community 421]]
 - [[_COMMUNITY_Community 422|Community 422]]
-- [[_COMMUNITY_Community 423|Community 423]]
 - [[_COMMUNITY_Community 424|Community 424]]
 - [[_COMMUNITY_Community 425|Community 425]]
 - [[_COMMUNITY_Community 426|Community 426]]
 - [[_COMMUNITY_Community 427|Community 427]]
 - [[_COMMUNITY_Community 428|Community 428]]
-- [[_COMMUNITY_Community 429|Community 429]]
 - [[_COMMUNITY_Community 430|Community 430]]
 - [[_COMMUNITY_Community 431|Community 431]]
 - [[_COMMUNITY_Community 432|Community 432]]
-- [[_COMMUNITY_Community 433|Community 433]]
 - [[_COMMUNITY_Community 434|Community 434]]
 - [[_COMMUNITY_Community 435|Community 435]]
 - [[_COMMUNITY_Community 437|Community 437]]
 - [[_COMMUNITY_Community 438|Community 438]]
 - [[_COMMUNITY_Community 439|Community 439]]
 - [[_COMMUNITY_Community 440|Community 440]]
-- [[_COMMUNITY_Community 441|Community 441]]
 - [[_COMMUNITY_Community 442|Community 442]]
 - [[_COMMUNITY_Community 443|Community 443]]
 - [[_COMMUNITY_Community 444|Community 444]]
@@ -448,9 +438,6 @@
 - [[_COMMUNITY_Community 447|Community 447]]
 - [[_COMMUNITY_Community 448|Community 448]]
 - [[_COMMUNITY_Community 449|Community 449]]
-- [[_COMMUNITY_Community 450|Community 450]]
-- [[_COMMUNITY_Community 451|Community 451]]
-- [[_COMMUNITY_Community 452|Community 452]]
 - [[_COMMUNITY_Community 453|Community 453]]
 - [[_COMMUNITY_Community 454|Community 454]]
 - [[_COMMUNITY_Community 455|Community 455]]
@@ -469,21 +456,17 @@
 - [[_COMMUNITY_Community 468|Community 468]]
 - [[_COMMUNITY_Community 469|Community 469]]
 - [[_COMMUNITY_Community 470|Community 470]]
-- [[_COMMUNITY_Community 471|Community 471]]
 - [[_COMMUNITY_Community 472|Community 472]]
 - [[_COMMUNITY_Community 473|Community 473]]
 - [[_COMMUNITY_Community 474|Community 474]]
 - [[_COMMUNITY_Community 475|Community 475]]
-- [[_COMMUNITY_Community 476|Community 476]]
 - [[_COMMUNITY_Community 477|Community 477]]
 - [[_COMMUNITY_Community 478|Community 478]]
 - [[_COMMUNITY_Community 479|Community 479]]
 - [[_COMMUNITY_Community 480|Community 480]]
 - [[_COMMUNITY_Community 481|Community 481]]
 - [[_COMMUNITY_Community 482|Community 482]]
-- [[_COMMUNITY_Community 483|Community 483]]
 - [[_COMMUNITY_Community 484|Community 484]]
-- [[_COMMUNITY_Community 485|Community 485]]
 - [[_COMMUNITY_Community 486|Community 486]]
 - [[_COMMUNITY_Community 487|Community 487]]
 - [[_COMMUNITY_Community 488|Community 488]]
@@ -504,28 +487,15 @@
 - [[_COMMUNITY_Community 503|Community 503]]
 - [[_COMMUNITY_Community 504|Community 504]]
 - [[_COMMUNITY_Community 505|Community 505]]
-- [[_COMMUNITY_Community 506|Community 506]]
-- [[_COMMUNITY_Community 507|Community 507]]
 - [[_COMMUNITY_Community 508|Community 508]]
 - [[_COMMUNITY_Community 509|Community 509]]
-- [[_COMMUNITY_Community 510|Community 510]]
-- [[_COMMUNITY_Community 511|Community 511]]
 - [[_COMMUNITY_Community 512|Community 512]]
-- [[_COMMUNITY_Community 513|Community 513]]
-- [[_COMMUNITY_Community 514|Community 514]]
-- [[_COMMUNITY_Community 515|Community 515]]
 - [[_COMMUNITY_Community 516|Community 516]]
-- [[_COMMUNITY_Community 517|Community 517]]
-- [[_COMMUNITY_Community 518|Community 518]]
-- [[_COMMUNITY_Community 519|Community 519]]
 - [[_COMMUNITY_Community 520|Community 520]]
 - [[_COMMUNITY_Community 521|Community 521]]
 - [[_COMMUNITY_Community 522|Community 522]]
-- [[_COMMUNITY_Community 523|Community 523]]
 - [[_COMMUNITY_Community 524|Community 524]]
 - [[_COMMUNITY_Community 525|Community 525]]
-- [[_COMMUNITY_Community 526|Community 526]]
-- [[_COMMUNITY_Community 527|Community 527]]
 - [[_COMMUNITY_Community 528|Community 528]]
 - [[_COMMUNITY_Community 529|Community 529]]
 - [[_COMMUNITY_Community 530|Community 530]]
@@ -541,77 +511,29 @@
 - [[_COMMUNITY_Community 542|Community 542]]
 - [[_COMMUNITY_Community 543|Community 543]]
 - [[_COMMUNITY_Community 544|Community 544]]
-- [[_COMMUNITY_Community 545|Community 545]]
-- [[_COMMUNITY_Community 546|Community 546]]
-- [[_COMMUNITY_Community 547|Community 547]]
-- [[_COMMUNITY_Community 548|Community 548]]
 - [[_COMMUNITY_Community 549|Community 549]]
 - [[_COMMUNITY_Community 550|Community 550]]
 - [[_COMMUNITY_Community 551|Community 551]]
 - [[_COMMUNITY_Community 552|Community 552]]
-- [[_COMMUNITY_Community 553|Community 553]]
-- [[_COMMUNITY_Community 554|Community 554]]
 - [[_COMMUNITY_Community 555|Community 555]]
 - [[_COMMUNITY_Community 556|Community 556]]
 - [[_COMMUNITY_Community 557|Community 557]]
 - [[_COMMUNITY_Community 558|Community 558]]
 - [[_COMMUNITY_Community 559|Community 559]]
 - [[_COMMUNITY_Community 560|Community 560]]
-- [[_COMMUNITY_Community 561|Community 561]]
-- [[_COMMUNITY_Community 562|Community 562]]
 - [[_COMMUNITY_Community 563|Community 563]]
 - [[_COMMUNITY_Community 564|Community 564]]
 - [[_COMMUNITY_Community 565|Community 565]]
-- [[_COMMUNITY_Community 566|Community 566]]
 - [[_COMMUNITY_Community 567|Community 567]]
-- [[_COMMUNITY_Community 568|Community 568]]
-- [[_COMMUNITY_Community 569|Community 569]]
-- [[_COMMUNITY_Community 570|Community 570]]
-- [[_COMMUNITY_Community 571|Community 571]]
-- [[_COMMUNITY_Community 572|Community 572]]
-- [[_COMMUNITY_Community 573|Community 573]]
-- [[_COMMUNITY_Community 574|Community 574]]
-- [[_COMMUNITY_Community 575|Community 575]]
-- [[_COMMUNITY_Community 576|Community 576]]
-- [[_COMMUNITY_Community 577|Community 577]]
-- [[_COMMUNITY_Community 578|Community 578]]
-- [[_COMMUNITY_Community 579|Community 579]]
-- [[_COMMUNITY_Community 580|Community 580]]
-- [[_COMMUNITY_Community 581|Community 581]]
-- [[_COMMUNITY_Community 582|Community 582]]
-- [[_COMMUNITY_Community 583|Community 583]]
-- [[_COMMUNITY_Community 584|Community 584]]
-- [[_COMMUNITY_Community 585|Community 585]]
-- [[_COMMUNITY_Community 586|Community 586]]
-- [[_COMMUNITY_Community 587|Community 587]]
-- [[_COMMUNITY_Community 588|Community 588]]
-- [[_COMMUNITY_Community 589|Community 589]]
-- [[_COMMUNITY_Community 590|Community 590]]
-- [[_COMMUNITY_Community 591|Community 591]]
-- [[_COMMUNITY_Community 592|Community 592]]
-- [[_COMMUNITY_Community 593|Community 593]]
-- [[_COMMUNITY_Community 594|Community 594]]
 - [[_COMMUNITY_Community 595|Community 595]]
-- [[_COMMUNITY_Community 596|Community 596]]
 - [[_COMMUNITY_Community 597|Community 597]]
 - [[_COMMUNITY_Community 598|Community 598]]
 - [[_COMMUNITY_Community 599|Community 599]]
 - [[_COMMUNITY_Community 600|Community 600]]
 - [[_COMMUNITY_Community 601|Community 601]]
 - [[_COMMUNITY_Community 602|Community 602]]
-- [[_COMMUNITY_Community 603|Community 603]]
 - [[_COMMUNITY_Community 604|Community 604]]
 - [[_COMMUNITY_Community 605|Community 605]]
-- [[_COMMUNITY_Community 606|Community 606]]
-- [[_COMMUNITY_Community 607|Community 607]]
-- [[_COMMUNITY_Community 608|Community 608]]
-- [[_COMMUNITY_Community 609|Community 609]]
-- [[_COMMUNITY_Community 610|Community 610]]
-- [[_COMMUNITY_Community 611|Community 611]]
-- [[_COMMUNITY_Community 612|Community 612]]
-- [[_COMMUNITY_Community 613|Community 613]]
-- [[_COMMUNITY_Community 614|Community 614]]
-- [[_COMMUNITY_Community 615|Community 615]]
 - [[_COMMUNITY_Community 616|Community 616]]
 - [[_COMMUNITY_Community 617|Community 617]]
 - [[_COMMUNITY_Community 618|Community 618]]
@@ -620,156 +542,41 @@
 - [[_COMMUNITY_Community 621|Community 621]]
 - [[_COMMUNITY_Community 622|Community 622]]
 - [[_COMMUNITY_Community 623|Community 623]]
-- [[_COMMUNITY_Community 624|Community 624]]
-- [[_COMMUNITY_Community 625|Community 625]]
-- [[_COMMUNITY_Community 626|Community 626]]
-- [[_COMMUNITY_Community 627|Community 627]]
-- [[_COMMUNITY_Community 628|Community 628]]
-- [[_COMMUNITY_Community 629|Community 629]]
-- [[_COMMUNITY_Community 630|Community 630]]
-- [[_COMMUNITY_Community 631|Community 631]]
-- [[_COMMUNITY_Community 632|Community 632]]
-- [[_COMMUNITY_Community 633|Community 633]]
-- [[_COMMUNITY_Community 634|Community 634]]
-- [[_COMMUNITY_Community 635|Community 635]]
-- [[_COMMUNITY_Community 636|Community 636]]
 - [[_COMMUNITY_Community 637|Community 637]]
 - [[_COMMUNITY_Community 638|Community 638]]
-- [[_COMMUNITY_Community 639|Community 639]]
-- [[_COMMUNITY_Community 640|Community 640]]
-- [[_COMMUNITY_Community 641|Community 641]]
 - [[_COMMUNITY_Community 642|Community 642]]
 - [[_COMMUNITY_Community 643|Community 643]]
 - [[_COMMUNITY_Community 644|Community 644]]
-- [[_COMMUNITY_Community 645|Community 645]]
 - [[_COMMUNITY_Community 646|Community 646]]
-- [[_COMMUNITY_Community 647|Community 647]]
 - [[_COMMUNITY_Community 648|Community 648]]
-- [[_COMMUNITY_Community 649|Community 649]]
 - [[_COMMUNITY_Community 650|Community 650]]
-- [[_COMMUNITY_Community 651|Community 651]]
 - [[_COMMUNITY_Community 652|Community 652]]
 - [[_COMMUNITY_Community 653|Community 653]]
 - [[_COMMUNITY_Community 654|Community 654]]
-- [[_COMMUNITY_Community 655|Community 655]]
 - [[_COMMUNITY_Community 656|Community 656]]
-- [[_COMMUNITY_Community 657|Community 657]]
-- [[_COMMUNITY_Community 658|Community 658]]
 - [[_COMMUNITY_Community 659|Community 659]]
 - [[_COMMUNITY_Community 660|Community 660]]
 - [[_COMMUNITY_Community 661|Community 661]]
 - [[_COMMUNITY_Community 662|Community 662]]
-- [[_COMMUNITY_Community 663|Community 663]]
 - [[_COMMUNITY_Community 664|Community 664]]
-- [[_COMMUNITY_Community 665|Community 665]]
 - [[_COMMUNITY_Community 666|Community 666]]
 - [[_COMMUNITY_Community 667|Community 667]]
 - [[_COMMUNITY_Community 668|Community 668]]
 - [[_COMMUNITY_Community 669|Community 669]]
-- [[_COMMUNITY_Community 670|Community 670]]
-- [[_COMMUNITY_Community 671|Community 671]]
-- [[_COMMUNITY_Community 672|Community 672]]
-- [[_COMMUNITY_Community 673|Community 673]]
-- [[_COMMUNITY_Community 674|Community 674]]
-- [[_COMMUNITY_Community 675|Community 675]]
 - [[_COMMUNITY_Community 676|Community 676]]
 - [[_COMMUNITY_Community 677|Community 677]]
 - [[_COMMUNITY_Community 678|Community 678]]
-- [[_COMMUNITY_Community 679|Community 679]]
-- [[_COMMUNITY_Community 680|Community 680]]
-- [[_COMMUNITY_Community 681|Community 681]]
-- [[_COMMUNITY_Community 682|Community 682]]
-- [[_COMMUNITY_Community 683|Community 683]]
-- [[_COMMUNITY_Community 684|Community 684]]
-- [[_COMMUNITY_Community 685|Community 685]]
-- [[_COMMUNITY_Community 686|Community 686]]
-- [[_COMMUNITY_Community 687|Community 687]]
-- [[_COMMUNITY_Community 688|Community 688]]
-- [[_COMMUNITY_Community 689|Community 689]]
-- [[_COMMUNITY_Community 690|Community 690]]
-- [[_COMMUNITY_Community 691|Community 691]]
-- [[_COMMUNITY_Community 692|Community 692]]
-- [[_COMMUNITY_Community 693|Community 693]]
-- [[_COMMUNITY_Community 694|Community 694]]
-- [[_COMMUNITY_Community 695|Community 695]]
-- [[_COMMUNITY_Community 696|Community 696]]
 - [[_COMMUNITY_Community 697|Community 697]]
-- [[_COMMUNITY_Community 698|Community 698]]
-- [[_COMMUNITY_Community 699|Community 699]]
-- [[_COMMUNITY_Community 700|Community 700]]
-- [[_COMMUNITY_Community 701|Community 701]]
-- [[_COMMUNITY_Community 702|Community 702]]
-- [[_COMMUNITY_Community 703|Community 703]]
 - [[_COMMUNITY_Community 704|Community 704]]
-- [[_COMMUNITY_Community 705|Community 705]]
-- [[_COMMUNITY_Community 706|Community 706]]
-- [[_COMMUNITY_Community 707|Community 707]]
-- [[_COMMUNITY_Community 708|Community 708]]
 - [[_COMMUNITY_Community 709|Community 709]]
-- [[_COMMUNITY_Community 710|Community 710]]
-- [[_COMMUNITY_Community 711|Community 711]]
-- [[_COMMUNITY_Community 712|Community 712]]
-- [[_COMMUNITY_Community 713|Community 713]]
-- [[_COMMUNITY_Community 714|Community 714]]
-- [[_COMMUNITY_Community 715|Community 715]]
-- [[_COMMUNITY_Community 716|Community 716]]
-- [[_COMMUNITY_Community 717|Community 717]]
-- [[_COMMUNITY_Community 718|Community 718]]
-- [[_COMMUNITY_Community 719|Community 719]]
-- [[_COMMUNITY_Community 720|Community 720]]
-- [[_COMMUNITY_Community 721|Community 721]]
-- [[_COMMUNITY_Community 722|Community 722]]
-- [[_COMMUNITY_Community 723|Community 723]]
-- [[_COMMUNITY_Community 724|Community 724]]
-- [[_COMMUNITY_Community 725|Community 725]]
-- [[_COMMUNITY_Community 726|Community 726]]
-- [[_COMMUNITY_Community 727|Community 727]]
-- [[_COMMUNITY_Community 728|Community 728]]
-- [[_COMMUNITY_Community 729|Community 729]]
-- [[_COMMUNITY_Community 730|Community 730]]
-- [[_COMMUNITY_Community 731|Community 731]]
-- [[_COMMUNITY_Community 732|Community 732]]
-- [[_COMMUNITY_Community 733|Community 733]]
-- [[_COMMUNITY_Community 734|Community 734]]
-- [[_COMMUNITY_Community 735|Community 735]]
-- [[_COMMUNITY_Community 736|Community 736]]
-- [[_COMMUNITY_Community 737|Community 737]]
-- [[_COMMUNITY_Community 738|Community 738]]
-- [[_COMMUNITY_Community 739|Community 739]]
-- [[_COMMUNITY_Community 740|Community 740]]
-- [[_COMMUNITY_Community 741|Community 741]]
-- [[_COMMUNITY_Community 742|Community 742]]
-- [[_COMMUNITY_Community 743|Community 743]]
-- [[_COMMUNITY_Community 744|Community 744]]
-- [[_COMMUNITY_Community 745|Community 745]]
-- [[_COMMUNITY_Community 746|Community 746]]
-- [[_COMMUNITY_Community 747|Community 747]]
-- [[_COMMUNITY_Community 748|Community 748]]
-- [[_COMMUNITY_Community 749|Community 749]]
-- [[_COMMUNITY_Community 750|Community 750]]
-- [[_COMMUNITY_Community 751|Community 751]]
-- [[_COMMUNITY_Community 752|Community 752]]
-- [[_COMMUNITY_Community 753|Community 753]]
-- [[_COMMUNITY_Community 754|Community 754]]
-- [[_COMMUNITY_Community 755|Community 755]]
 - [[_COMMUNITY_Community 756|Community 756]]
 - [[_COMMUNITY_Community 757|Community 757]]
 - [[_COMMUNITY_Community 758|Community 758]]
-- [[_COMMUNITY_Community 759|Community 759]]
-- [[_COMMUNITY_Community 760|Community 760]]
-- [[_COMMUNITY_Community 761|Community 761]]
-- [[_COMMUNITY_Community 762|Community 762]]
-- [[_COMMUNITY_Community 763|Community 763]]
-- [[_COMMUNITY_Community 764|Community 764]]
 - [[_COMMUNITY_Community 765|Community 765]]
-- [[_COMMUNITY_Community 766|Community 766]]
 - [[_COMMUNITY_Community 767|Community 767]]
 - [[_COMMUNITY_Community 768|Community 768]]
 - [[_COMMUNITY_Community 769|Community 769]]
 - [[_COMMUNITY_Community 770|Community 770]]
-- [[_COMMUNITY_Community 771|Community 771]]
-- [[_COMMUNITY_Community 772|Community 772]]
-- [[_COMMUNITY_Community 773|Community 773]]
 - [[_COMMUNITY_Community 774|Community 774]]
 - [[_COMMUNITY_Community 775|Community 775]]
 - [[_COMMUNITY_Community 776|Community 776]]
@@ -778,25 +585,11 @@
 - [[_COMMUNITY_Community 779|Community 779]]
 - [[_COMMUNITY_Community 780|Community 780]]
 - [[_COMMUNITY_Community 781|Community 781]]
-- [[_COMMUNITY_Community 782|Community 782]]
-- [[_COMMUNITY_Community 783|Community 783]]
-- [[_COMMUNITY_Community 784|Community 784]]
-- [[_COMMUNITY_Community 785|Community 785]]
-- [[_COMMUNITY_Community 786|Community 786]]
-- [[_COMMUNITY_Community 787|Community 787]]
-- [[_COMMUNITY_Community 788|Community 788]]
-- [[_COMMUNITY_Community 789|Community 789]]
-- [[_COMMUNITY_Community 790|Community 790]]
-- [[_COMMUNITY_Community 791|Community 791]]
-- [[_COMMUNITY_Community 792|Community 792]]
-- [[_COMMUNITY_Community 793|Community 793]]
-- [[_COMMUNITY_Community 794|Community 794]]
 - [[_COMMUNITY_Community 795|Community 795]]
 - [[_COMMUNITY_Community 796|Community 796]]
 - [[_COMMUNITY_Community 809|Community 809]]
 - [[_COMMUNITY_Community 817|Community 817]]
 - [[_COMMUNITY_Community 818|Community 818]]
-- [[_COMMUNITY_Community 819|Community 819]]
 - [[_COMMUNITY_Community 820|Community 820]]
 - [[_COMMUNITY_Community 821|Community 821]]
 - [[_COMMUNITY_Community 822|Community 822]]
@@ -809,19 +602,13 @@
 - [[_COMMUNITY_Community 829|Community 829]]
 - [[_COMMUNITY_Community 830|Community 830]]
 - [[_COMMUNITY_Community 831|Community 831]]
-- [[_COMMUNITY_Community 832|Community 832]]
 - [[_COMMUNITY_Community 833|Community 833]]
 - [[_COMMUNITY_Community 834|Community 834]]
 - [[_COMMUNITY_Community 835|Community 835]]
 - [[_COMMUNITY_Community 836|Community 836]]
-- [[_COMMUNITY_Community 837|Community 837]]
 - [[_COMMUNITY_Community 838|Community 838]]
 - [[_COMMUNITY_Community 839|Community 839]]
 - [[_COMMUNITY_Community 840|Community 840]]
-- [[_COMMUNITY_Community 841|Community 841]]
-- [[_COMMUNITY_Community 842|Community 842]]
-- [[_COMMUNITY_Community 843|Community 843]]
-- [[_COMMUNITY_Community 844|Community 844]]
 - [[_COMMUNITY_Community 845|Community 845]]
 - [[_COMMUNITY_Community 846|Community 846]]
 - [[_COMMUNITY_Community 847|Community 847]]
@@ -840,8 +627,6 @@
 - [[_COMMUNITY_Community 860|Community 860]]
 - [[_COMMUNITY_Community 861|Community 861]]
 - [[_COMMUNITY_Community 862|Community 862]]
-- [[_COMMUNITY_Community 863|Community 863]]
-- [[_COMMUNITY_Community 864|Community 864]]
 - [[_COMMUNITY_Community 865|Community 865]]
 - [[_COMMUNITY_Community 866|Community 866]]
 - [[_COMMUNITY_Community 867|Community 867]]
@@ -856,7 +641,6 @@
 - [[_COMMUNITY_Community 876|Community 876]]
 - [[_COMMUNITY_Community 877|Community 877]]
 - [[_COMMUNITY_Community 878|Community 878]]
-- [[_COMMUNITY_Community 879|Community 879]]
 - [[_COMMUNITY_Community 880|Community 880]]
 - [[_COMMUNITY_Community 881|Community 881]]
 - [[_COMMUNITY_Community 882|Community 882]]
@@ -864,7 +648,6 @@
 - [[_COMMUNITY_Community 884|Community 884]]
 - [[_COMMUNITY_Community 885|Community 885]]
 - [[_COMMUNITY_Community 886|Community 886]]
-- [[_COMMUNITY_Community 887|Community 887]]
 - [[_COMMUNITY_Community 888|Community 888]]
 - [[_COMMUNITY_Community 889|Community 889]]
 - [[_COMMUNITY_Community 890|Community 890]]
@@ -878,7 +661,6 @@
 - [[_COMMUNITY_Community 902|Community 902]]
 - [[_COMMUNITY_Community 904|Community 904]]
 - [[_COMMUNITY_Community 905|Community 905]]
-- [[_COMMUNITY_Community 908|Community 908]]
 - [[_COMMUNITY_Community 909|Community 909]]
 - [[_COMMUNITY_Community 910|Community 910]]
 - [[_COMMUNITY_Community 911|Community 911]]
@@ -890,7 +672,6 @@
 - [[_COMMUNITY_Community 917|Community 917]]
 - [[_COMMUNITY_Community 918|Community 918]]
 - [[_COMMUNITY_Community 919|Community 919]]
-- [[_COMMUNITY_Community 920|Community 920]]
 - [[_COMMUNITY_Community 921|Community 921]]
 - [[_COMMUNITY_Community 922|Community 922]]
 - [[_COMMUNITY_Community 923|Community 923]]
@@ -898,10 +679,7 @@
 - [[_COMMUNITY_Community 925|Community 925]]
 - [[_COMMUNITY_Community 926|Community 926]]
 - [[_COMMUNITY_Community 927|Community 927]]
-- [[_COMMUNITY_Community 928|Community 928]]
-- [[_COMMUNITY_Community 929|Community 929]]
 - [[_COMMUNITY_Community 930|Community 930]]
-- [[_COMMUNITY_Community 931|Community 931]]
 - [[_COMMUNITY_Community 932|Community 932]]
 - [[_COMMUNITY_Community 933|Community 933]]
 - [[_COMMUNITY_Community 934|Community 934]]
@@ -921,7 +699,6 @@
 - [[_COMMUNITY_Community 948|Community 948]]
 - [[_COMMUNITY_Community 949|Community 949]]
 - [[_COMMUNITY_Community 950|Community 950]]
-- [[_COMMUNITY_Community 951|Community 951]]
 - [[_COMMUNITY_Community 952|Community 952]]
 - [[_COMMUNITY_Community 953|Community 953]]
 - [[_COMMUNITY_Community 954|Community 954]]
@@ -930,7 +707,6 @@
 - [[_COMMUNITY_Community 957|Community 957]]
 - [[_COMMUNITY_Community 958|Community 958]]
 - [[_COMMUNITY_Community 959|Community 959]]
-- [[_COMMUNITY_Community 960|Community 960]]
 - [[_COMMUNITY_Community 961|Community 961]]
 - [[_COMMUNITY_Community 962|Community 962]]
 - [[_COMMUNITY_Community 963|Community 963]]
@@ -941,7 +717,6 @@
 - [[_COMMUNITY_Community 968|Community 968]]
 - [[_COMMUNITY_Community 969|Community 969]]
 - [[_COMMUNITY_Community 970|Community 970]]
-- [[_COMMUNITY_Community 971|Community 971]]
 - [[_COMMUNITY_Community 972|Community 972]]
 - [[_COMMUNITY_Community 973|Community 973]]
 - [[_COMMUNITY_Community 974|Community 974]]
@@ -952,17 +727,8 @@
 - [[_COMMUNITY_Community 979|Community 979]]
 - [[_COMMUNITY_Community 980|Community 980]]
 - [[_COMMUNITY_Community 981|Community 981]]
-- [[_COMMUNITY_Community 982|Community 982]]
-- [[_COMMUNITY_Community 983|Community 983]]
-- [[_COMMUNITY_Community 984|Community 984]]
-- [[_COMMUNITY_Community 985|Community 985]]
-- [[_COMMUNITY_Community 986|Community 986]]
-- [[_COMMUNITY_Community 987|Community 987]]
 - [[_COMMUNITY_Community 988|Community 988]]
-- [[_COMMUNITY_Community 989|Community 989]]
-- [[_COMMUNITY_Community 990|Community 990]]
 - [[_COMMUNITY_Community 991|Community 991]]
-- [[_COMMUNITY_Community 992|Community 992]]
 - [[_COMMUNITY_Community 993|Community 993]]
 - [[_COMMUNITY_Community 994|Community 994]]
 - [[_COMMUNITY_Community 995|Community 995]]
@@ -971,8 +737,6 @@
 - [[_COMMUNITY_Community 1008|Community 1008]]
 - [[_COMMUNITY_Community 1010|Community 1010]]
 - [[_COMMUNITY_Community 1011|Community 1011]]
-- [[_COMMUNITY_Community 1012|Community 1012]]
-- [[_COMMUNITY_Community 1013|Community 1013]]
 - [[_COMMUNITY_Community 1014|Community 1014]]
 - [[_COMMUNITY_Community 1015|Community 1015]]
 - [[_COMMUNITY_Community 1016|Community 1016]]
@@ -987,24 +751,18 @@
 - [[_COMMUNITY_Community 1025|Community 1025]]
 - [[_COMMUNITY_Community 1026|Community 1026]]
 - [[_COMMUNITY_Community 1027|Community 1027]]
-- [[_COMMUNITY_Community 1028|Community 1028]]
-- [[_COMMUNITY_Community 1029|Community 1029]]
 - [[_COMMUNITY_Community 1030|Community 1030]]
 - [[_COMMUNITY_Community 1031|Community 1031]]
-- [[_COMMUNITY_Community 1032|Community 1032]]
 - [[_COMMUNITY_Community 1033|Community 1033]]
 - [[_COMMUNITY_Community 1034|Community 1034]]
 - [[_COMMUNITY_Community 1035|Community 1035]]
 - [[_COMMUNITY_Community 1036|Community 1036]]
 - [[_COMMUNITY_Community 1037|Community 1037]]
 - [[_COMMUNITY_Community 1038|Community 1038]]
-- [[_COMMUNITY_Community 1039|Community 1039]]
 - [[_COMMUNITY_Community 1040|Community 1040]]
 - [[_COMMUNITY_Community 1041|Community 1041]]
-- [[_COMMUNITY_Community 1042|Community 1042]]
 - [[_COMMUNITY_Community 1043|Community 1043]]
 - [[_COMMUNITY_Community 1044|Community 1044]]
-- [[_COMMUNITY_Community 1045|Community 1045]]
 - [[_COMMUNITY_Community 1046|Community 1046]]
 - [[_COMMUNITY_Community 1047|Community 1047]]
 - [[_COMMUNITY_Community 1048|Community 1048]]
@@ -1012,8 +770,6 @@
 - [[_COMMUNITY_Community 1050|Community 1050]]
 - [[_COMMUNITY_Community 1051|Community 1051]]
 - [[_COMMUNITY_Community 1052|Community 1052]]
-- [[_COMMUNITY_Community 1053|Community 1053]]
-- [[_COMMUNITY_Community 1054|Community 1054]]
 - [[_COMMUNITY_Community 1055|Community 1055]]
 - [[_COMMUNITY_Community 1056|Community 1056]]
 - [[_COMMUNITY_Community 1057|Community 1057]]
@@ -1032,11 +788,9 @@
 - [[_COMMUNITY_Community 1131|Community 1131]]
 - [[_COMMUNITY_Community 1132|Community 1132]]
 - [[_COMMUNITY_Community 1133|Community 1133]]
-- [[_COMMUNITY_Community 1134|Community 1134]]
 - [[_COMMUNITY_Community 1136|Community 1136]]
 - [[_COMMUNITY_Community 1139|Community 1139]]
 - [[_COMMUNITY_Community 1140|Community 1140]]
-- [[_COMMUNITY_Community 1141|Community 1141]]
 - [[_COMMUNITY_Community 1142|Community 1142]]
 - [[_COMMUNITY_Community 1143|Community 1143]]
 - [[_COMMUNITY_Community 1147|Community 1147]]
@@ -1073,7 +827,6 @@
 - [[_COMMUNITY_Community 1231|Community 1231]]
 - [[_COMMUNITY_Community 1232|Community 1232]]
 - [[_COMMUNITY_Community 1234|Community 1234]]
-- [[_COMMUNITY_Community 1236|Community 1236]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `_()` - 447 edges
@@ -1083,8 +836,8 @@
 5. `_()` - 329 edges
 6. `_` - 264 edges
 7. `_` - 264 edges
-8. `WorkoutSession` - 175 edges
-9. `getCurrentUser()` - 163 edges
+8. `WorkoutSession` - 176 edges
+9. `getCurrentUser()` - 161 edges
 10. `$` - 158 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -1092,34 +845,34 @@
   docs/VISION.md → DESIGN.md
 - `collectSourceFiles()` --calls--> `join()`  [INFERRED]
   src/contexts/__tests__/defaultWorkoutSettingsSingleDefinition.test.ts → android/app/src/main/assets/public/assets/supabase-CrcKudes.js
-- `authStorageKey()` --calls--> `join()`  [INFERRED]
-  e2e/admin-qa.spec.ts → android/app/src/main/assets/public/assets/supabase-CrcKudes.js
 - `tinyPng()` --calls--> `chunk()`  [INFERRED]
   e2e/trainee-walk.spec.ts → src/services/coach/assignmentService.ts
 - `ts()` --calls--> `t()`  [EXTRACTED]
   ios/App/App/public/assets/ActiveWorkoutNew-CYR6viVI.js → android/app/src/main/assets/public/assets/muscleNames-D2Okmz_v.js
+- `yn()` --calls--> `t()`  [EXTRACTED]
+  ios/App/App/public/assets/ActiveWorkoutNew-CYR6viVI.js → android/app/src/main/assets/public/assets/muscleNames-D2Okmz_v.js
 
 ## Import Cycles
+- 2-file cycle: `src/services/push/nativePush.ts -> src/services/supabaseAuth.ts -> src/services/push/nativePush.ts`
+- 2-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
+- 2-file cycle: `src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
 - 2-file cycle: `src/services/cloudMerge.ts -> src/services/sessionDb.ts -> src/services/cloudMerge.ts`
 - 2-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
-- 2-file cycle: `src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
-- 2-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
-- 2-file cycle: `src/services/push/nativePush.ts -> src/services/supabaseAuth.ts -> src/services/push/nativePush.ts`
 - 3-file cycle: `src/pages/onboarding/types.ts -> src/services/trainingProfile.ts -> src/services/intelligence/profile.ts -> src/pages/onboarding/types.ts`
 - 3-file cycle: `src/services/offline-queue/syncDispatch.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts -> src/services/offline-queue/syncDispatch.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
 - 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
-- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/sessionDb.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/syncEngine.ts -> src/services/offlineQueue.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
 - 3-file cycle: `src/services/bodyStatsService.ts -> src/services/supabaseSync.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
-- 3-file cycle: `src/services/authSessionTransition.ts -> src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/authSessionTransition.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSync.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
-- 3-file cycle: `src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/templateDb.ts -> src/services/supabaseSync.ts`
 - 3-file cycle: `src/services/exerciseDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/exerciseDb.ts`
-- 4-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
-- 4-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/workoutDb.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
+- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/sessionDb.ts`
+- 3-file cycle: `src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/templateDb.ts -> src/services/supabaseSync.ts`
+- 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
+- 3-file cycle: `src/services/authSessionTransition.ts -> src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/authSessionTransition.ts`
+- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
+- 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
+- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/syncEngine.ts -> src/services/offlineQueue.ts`
+- 4-file cycle: `src/services/offline-queue/syncDispatch.ts -> src/services/supabaseSync.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts -> src/services/offline-queue/syncDispatch.ts`
+- 4-file cycle: `src/services/offline-queue/syncDispatch.ts -> src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts -> src/services/offline-queue/syncDispatch.ts`
+- 4-file cycle: `src/services/offline-queue/syncDispatch.ts -> src/services/sessionDb.ts -> src/services/syncEngine.ts -> src/services/offlineQueue.ts -> src/services/offline-queue/syncDispatch.ts`
 
 ## Hyperedges (group relationships)
 - **AI Chat Request Flow** — ai_integration_remoteprovider, ai_integration_withpersona, ai_integration_edge_function, ai_integration_openrouter, ai_integration_contextbuilder [EXTRACTED 0.90]
@@ -1135,27 +888,27 @@
 - **AI Service Layer (config, core, contextBuilder, edge function)** — src_services_ai_config, src_services_ai_core, src_services_ai_contextbuilder, functions_ai_chat_index [EXTRACTED 0.95]
 - **Supabase Security Hardening (RLS optimize, composite indexes, WITH CHECK)** — supabase_migration_rls_optimize, supabase_migration_composite_indexes, supabase_migration_with_check, supabase_schema_sql [EXTRACTED 0.90]
 
-## Communities (1157 total, 96 thin omitted)
+## Communities (879 total, 90 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (209): c, d, k(), l, m(), p(), u(), y() (+201 more)
+Nodes (282): c, d, k(), l, m(), p(), u(), y() (+274 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.05
-Nodes (54): CommentRow(), CommentRowProps, CommentSheet(), CommentSheetProps, ComposerProps, relativeTime(), TOPIC_FILTERS, addComment() (+46 more)
+Cohesion: 0.06
+Nodes (51): CommentRow(), CommentRowProps, CommentSheet(), CommentSheetProps, ComposerProps, relativeTime(), CommunityFeed(), TOPIC_FILTERS (+43 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.05
-Nodes (52): isImprovement(), isLowerBetter(), MEASUREMENT_LABELS, MeasurementDelta, measurementDeltas(), trendRangeLabel(), VOLUME_WEEK_LABELS, volumeTrendPoints() (+44 more)
+Nodes (53): WeeklyDebriefCard, RingProgress, RingProgressProps, RingVariant, BIG_THREE_ALIASES, BigThreeCard, BigThreeEntry, CalorieHeroProps (+45 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.10
-Nodes (34): ChoiceCard(), ChoiceCardProps, ChoiceChip(), ChoiceChipProps, GroupLabel(), StepFrame(), MobileInput, MobileInputProps (+26 more)
+Cohesion: 0.07
+Nodes (50): ChoiceCard(), ChoiceCardProps, ChoiceChip(), ChoiceChipProps, GroupLabel(), StepFrame(), MobileInput, MobileInputProps (+42 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.02
-Nodes (234): hn, Ht(), os(), ra, _s(), zn(), _(), A() (+226 more)
+Nodes (272): zn(), _(), A(), b(), C(), D(), E(), G() (+264 more)
 
 ### Community 5 - "Community 5"
 Cohesion: 0.12
@@ -1163,91 +916,91 @@ Nodes (16): Coach Platform RLS Policies, Completed-Set Dual Flag (completedAt vs
 
 ### Community 6 - "Community 6"
 Cohesion: 0.02
-Nodes (134): ar, ba, bn, br, Bt(), ca, cn, cr (+126 more)
+Nodes (154): ar, ba, bn, br, Bt(), ca, cn, cr (+146 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.02
-Nodes (110): CoachProvider(), useCoach(), useIsAppAdmin(), AuthenticatedJoinPage(), AccessibilityStatement, AiCoachPage, CardioLivePage, CardioLogPage (+102 more)
+Cohesion: 0.03
+Nodes (76): CoachProvider(), useCoach(), useOptionalSettings(), WorkoutProvider(), PageErrorBoundary, PageErrorBoundaryProps, PageErrorBoundaryState, useIsAppAdmin() (+68 more)
 
 ### Community 8 - "Community 8"
-Cohesion: 0.02
-Nodes (102): _(), Ae, applyTransformOptsToQuery(), as, at, b(), c, clone() (+94 more)
+Cohesion: 0.01
+Nodes (132): _(), Ae, ajax(), appendParams(), applyTransformOptsToQuery(), as, at, b() (+124 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.05
-Nodes (62): I(), S(), E(), I(), E(), se, ac(), bs() (+54 more)
+Cohesion: 0.06
+Nodes (49): ActiveScheduleContext, TopExerciseEntry, DURATION_OPTIONS, EQUIPMENT_OPTIONS, GOAL_OPTIONS, MUSCLE_TO_COARSE, SmartWorkoutBuilderSheet, SmartWorkoutBuilderSheetProps (+41 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.03
-Nodes (133): ErrorShape, httpStatusOf(), isRetriableError(), isTransientError(), NON_RETRIABLE_STATUS, RETRIABLE_SQLSTATES, TRANSIENT_POSTGREST_CODES, clearDeadLetterStore() (+125 more)
+Cohesion: 0.06
+Nodes (47): WeeklyDebriefOptions, AdvicePhase, isPlanHeading(), PLAN_HEADINGS, PlateauActionSheet, PlateauActionSheetProps, stripMarkdownLine(), buildDeloadTemplateInput() (+39 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.06
-Nodes (51): round1(), LIST_KICKER_STYLE, STEPPER_BTN_STYLE, BarcodeScanner, BarcodeScannerProps, HINT_STYLE, INLINE_ERROR_STYLE, KICKER_STYLE (+43 more)
+Cohesion: 0.03
+Nodes (148): round1(), AddMealModal, AddMealModalProps, LIST_KICKER_STYLE, STEPPER_BTN_STYLE, BarcodeScanner, BarcodeScannerProps, HINT_STYLE (+140 more)
 
 ### Community 12 - "Community 12"
 Cohesion: 0.01
-Nodes (111): _(), Ae, ajax(), applyTransformOptsToQuery(), as, at, b(), batchSend() (+103 more)
+Nodes (132): _(), Ae, ajax(), appendParams(), applyTransformOptsToQuery(), as, at, b() (+124 more)
 
 ### Community 13 - "Community 13"
-Cohesion: 0.05
-Nodes (59): isOnWorkoutRoute(), usePreWorkoutIntent(), useWorkoutHandlers(), useWorkoutKeyboardShortcuts(), UseWorkoutKeyboardShortcutsParams, useWorkoutDispatch(), emptyStringArray, useExerciseSuggestions() (+51 more)
+Cohesion: 0.10
+Nodes (34): DEFAULT_SETTINGS, ENGLISH_NUMBERS, HEBREW_NUMBERS, useAudioBeep(), UseAudioBeepOptions, useVoiceCountdown(), UseVoiceCountdownOptions, UseVoiceCountdownReturn (+26 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.02
-Nodes (242): _(), A(), b(), C(), D(), E(), f(), g() (+234 more)
+Nodes (250): _(), A(), b(), C(), D(), E(), f(), g() (+242 more)
 
 ### Community 15 - "Community 15"
-Cohesion: 0.07
-Nodes (43): isCardioActivity(), CardioLivePage(), GPS_TEXT, applyFix(), douglasPeucker(), EMPTY_TRACK, finalSplit(), FixVerdict (+35 more)
+Cohesion: 0.05
+Nodes (52): E(), se, w, ad(), bs(), bt, Dt(), ea() (+44 more)
 
 ### Community 16 - "Community 16"
-Cohesion: 0.01
-Nodes (115): _(), Ae, ajax(), appendParams(), applyTransformOptsToQuery(), as, at, b() (+107 more)
+Cohesion: 0.02
+Nodes (115): _(), Ae, ajax(), applyTransformOptsToQuery(), as, at, b(), batchSend() (+107 more)
 
 ### Community 17 - "Community 17"
 Cohesion: 0.04
 Nodes (47): 1.1 TypeScript Strict Mode, 1.2 ניקוי console.log, 1.3 פיצול קבצים גדולים, 1.4 הסרת Zustand הלא בשימוש, 2.1 חיבור useFitnessInsights ל-Dashboard, 2.2 חיבור useWorkoutHistoryHub ל-History, 2.3 חיבור supabaseSync ל-Settings, 2.4 איחוד recoveryService עם bodyStatsService (+39 more)
 
 ### Community 18 - "Community 18"
-Cohesion: 0.11
-Nodes (23): CardioEffortLineProps, CardioEffort, EditableExercise, cleanAnswer(), Phase, RunAiReview(), RunAiReviewProps, RUNNING_COACH_RULES (+15 more)
+Cohesion: 0.14
+Nodes (23): invokePublicFunction(), bodyText, formatWhen(), LoadState, StravaSection(), fetchWithTimeout(), call(), ackStravaActivities() (+15 more)
 
 ### Community 19 - "Community 19"
-Cohesion: 0.02
-Nodes (143): ar, ba, bn, br, Bt(), ca, cn, cr (+135 more)
+Cohesion: 0.01
+Nodes (219): ar, ba, bn, br, Bt(), ca, cn, cr (+211 more)
 
 ### Community 20 - "Community 20"
 Cohesion: 0.04
 Nodes (43): 10. DESIGN TOKENS REFERENCE, 11. FILES TO MODIFY, 12. NEW ELEMENT: NextUpStrip, 1. PROGRESS BAR, 2. HEADER, 3. REST TIMER (conditional), 4. EXERCISE CARD, 5. SCROLLABLE CONTENT (+35 more)
 
 ### Community 21 - "Community 21"
-Cohesion: 0.02
-Nodes (116): g, l, c, b, j, m, $, b (+108 more)
+Cohesion: 0.01
+Nodes (177): g, o(), r(), s(), c(), ee(), K(), oe() (+169 more)
 
 ### Community 22 - "Community 22"
-Cohesion: 0.03
-Nodes (179): w, n, a(), c(), i, o(), s, c() (+171 more)
+Cohesion: 0.02
+Nodes (223): $t, Xr(), w, n, a(), c(), i, o() (+215 more)
 
 ### Community 23 - "Community 23"
-Cohesion: 0.06
-Nodes (31): EditableSet, CardioSetInputsProps, DropSetSheet, DropSetSheetProps, fieldLabel, numberInput, stepBtn, chip (+23 more)
+Cohesion: 0.05
+Nodes (37): TabBar(), ActionChip, ActionChipProps, AlternativesSheet, DropSetSheet, ExerciseDisplay, IntervalTimer, RPEPicker (+29 more)
 
 ### Community 24 - "Community 24"
-Cohesion: 0.22
-Nodes (11): contrastOn(), declaration(), grabber(), luminance(), resolveInBlock(), Rgba, SHEET_FILL_DARK, SHEET_FILL_HC (+3 more)
+Cohesion: 0.09
+Nodes (30): Ar(), Bt(), cd(), Cn(), cu(), de(), el(), en() (+22 more)
 
 ### Community 25 - "Community 25"
 Cohesion: 0.03
-Nodes (168): w, n, a(), c(), i, o(), s, c() (+160 more)
+Nodes (157): w, n, a(), c(), i, o(), s, c() (+149 more)
 
 ### Community 26 - "Community 26"
-Cohesion: 0.04
-Nodes (95): at, ct, _e, et, gt, it, Je(), jt (+87 more)
+Cohesion: 0.08
+Nodes (43): buildOfflineLoadHint(), buildOfflineRationale(), buildSwapPrompt(), callWithAbortGuard(), cleanOneLine(), ExerciseSwapInput, extractJsonObject(), filterSwapCandidates() (+35 more)
 
 ### Community 27 - "Community 27"
-Cohesion: 0.03
-Nodes (106): g, ee(), J(), Q(), b, j, m, $ (+98 more)
+Cohesion: 0.06
+Nodes (42): ee(), J(), Q(), qe, v, cl, fe(), kf() (+34 more)
 
 ### Community 28 - "Community 28"
 Cohesion: 0.10
@@ -1266,48 +1019,48 @@ Cohesion: 0.13
 Nodes (13): 03: ביקורת Apple-style ומוכנות מכירה, Before | After | Why, IMPLEMENTATION BACKLOG, P0: חוסמים מכירה, P1: נדרש לפני השקה מסחרית, P2: שדרוג Apple-style אגרסיבי, כיוון עיצוב יעד: Apple-style אגרסיבי אך מרוסן, מה כבר ברמה גבוהה (+5 more)
 
 ### Community 32 - "Community 32"
-Cohesion: 0.04
-Nodes (69): assignProgramToGroup(), AssignProgramToGroupInput, AssignProgramToGroupResult, chunk(), createAssignment(), NewAssignment, ProgramDayInput, resolveProgramDays() (+61 more)
+Cohesion: 0.03
+Nodes (113): calculateStrengthProgression(), getAllExerciseNames(), getLastWorkoutSummary(), getMuscleGroupDaysSince(), LastWorkoutSummary, MuscleGroupLastTrained, ProgressDelta, StrengthProgressPoint (+105 more)
 
 ### Community 33 - "Community 33"
-Cohesion: 0.07
-Nodes (41): RUN_TYPE_LABELS, ActivityIcon, ICONS, CardioDetail(), CardioDetailProps, CardioDetailView(), CardioDetailViewProps, cardioShareText() (+33 more)
+Cohesion: 0.03
+Nodes (108): BY_ID, CARDIO_ACTIVITIES, CARDIO_DISCIPLINE_ORDER, CARDIO_GROUPS, cardioActivityConfig, CardioGroup, CATALOG_NAMES, DEFAULT_TOP_ACTIVITIES (+100 more)
 
 ### Community 34 - "Community 34"
 Cohesion: 0.04
-Nodes (72): e, c, i(), ae, d, f, i, x (+64 more)
+Nodes (90): e, at, bt, et, ht, it, Je, jt() (+82 more)
 
 ### Community 35 - "Community 35"
 Cohesion: 0.06
-Nodes (45): AIProgressionContext, calculateAverageRPE(), calculateConsistency(), calculateExerciseVolume(), calculateProgression(), calculateRPEDelta(), DEFAULT_PROFILE, exerciseNameKey() (+37 more)
+Nodes (44): AIProgressionContext, calculateAverageRPE(), calculateConsistency(), calculateExerciseVolume(), calculateProgression(), calculateRPEDelta(), DEFAULT_PROFILE, exerciseNameKey() (+36 more)
 
 ### Community 36 - "Community 36"
-Cohesion: 0.08
-Nodes (42): formatKm(), HrZonesCard(), ZONES, MileageSafetyCard, ZONE_META, OtherCardioCard(), OtherCardioCardProps, Row (+34 more)
+Cohesion: 0.03
+Nodes (122): PaceStyle, RUN_TYPE_LABELS, ActivityIcon, CardioDetail(), CardioDetailView(), CardioEditSheet(), cardioShareText(), CardioEffortLine (+114 more)
 
 ### Community 37 - "Community 37"
 Cohesion: 0.08
-Nodes (35): CommunityFeed(), HABIT_HAPTIC_PATTERNS, LUXURY_HAPTIC_PATTERNS, usePullToRefresh(), UsePullToRefreshOptions, WorkoutPrefsSection(), impact, load() (+27 more)
+Nodes (38): PlanSetRow, PlanSetRowProps, StepperField, StepperFieldProps, HapticFeedback, HABIT_HAPTIC_PATTERNS, LUXURY_HAPTIC_PATTERNS, UsePullToRefreshOptions (+30 more)
 
 ### Community 39 - "Community 39"
 Cohesion: 0.02
-Nodes (174): Jt, qn(), Wn, o(), r(), s(), at, bt (+166 more)
+Nodes (107): a, s, t(), n(), o(), r(), s(), s() (+99 more)
 
 ### Community 40 - "Community 40"
 Cohesion: 0.08
 Nodes (23): compilerOptions, allowImportingTsExtensions, baseUrl, isolatedModules, jsx, lib, module, moduleResolution (+15 more)
 
 ### Community 41 - "Community 41"
-Cohesion: 0.05
-Nodes (71): buildCardioSummary(), CardioDisciplineTotals, CardioTotals, dayKeyBefore(), daysAgoOf(), daysAgoText(), describeCardioForPrompt(), distanceText() (+63 more)
+Cohesion: 0.04
+Nodes (75): buildCardioSummary(), CardioDisciplineTotals, CardioTotals, dayKeyBefore(), daysAgoOf(), daysAgoText(), describeCardioForPrompt(), distanceText() (+67 more)
 
 ### Community 42 - "Community 42"
 Cohesion: 0.08
 Nodes (26): devDependencies, autoprefixer, @axe-core/playwright, @axe-core/react, @biomejs/biome, fake-indexeddb, jsdom, @playwright/test (+18 more)
 
 ### Community 43 - "Community 43"
-Cohesion: 0.06
-Nodes (40): LevelCard, ComparisonData, ExerciseSummaryItem, ExerciseSummaryItemData, ExerciseSummaryItemProps, SummaryExerciseList, SummaryExerciseListProps, fireSparks() (+32 more)
+Cohesion: 0.03
+Nodes (70): CoachMessages(), GroupsPanel(), panelId(), PersonalPanel(), PreviewMeta(), Tab, TAB_LABELS, tabId() (+62 more)
 
 ### Community 44 - "Community 44"
 Cohesion: 0.05
@@ -1315,23 +1068,23 @@ Nodes (35): backlog ממוין לביצוע, P0-1: אין commerce path או ent
 
 ### Community 45 - "Community 45"
 Cohesion: 0.03
-Nodes (69): _(), Ar(), as(), at(), Bd(), Bh, Br(), Bt() (+61 more)
+Nodes (67): _(), Ah(), at(), Bh, bm(), Br(), ch(), cm() (+59 more)
 
 ### Community 46 - "Community 46"
-Cohesion: 0.08
-Nodes (51): cardioDiscipline, invokePublicFunction(), getAllWorkoutSessions(), call(), ackStravaActivities(), call(), disconnectStrava(), fetchNewStravaActivities() (+43 more)
+Cohesion: 0.10
+Nodes (37): RecentEffort, cardioDiscipline, getLatestBodyWeight(), getAllWorkoutSessions(), fetchStravaDetails(), StravaCallError, activityForStrava(), caloriesOf() (+29 more)
 
 ### Community 47 - "Community 47"
-Cohesion: 0.08
-Nodes (38): DEFAULT_VALUE, ScrollContainerContext, ScrollContainerContextValue, ScrollContainerProvider(), ScrollContainerProviderProps, useScrollContainer(), AppPlugin, BackAction (+30 more)
+Cohesion: 0.11
+Nodes (28): AppPlugin, BackAction, BackButtonEvent, BackContext, decideBack(), findTopOverlay(), HOME_PATHS, installBackButton() (+20 more)
 
 ### Community 48 - "Community 48"
-Cohesion: 0.05
-Nodes (66): buildOfflineLoadHint(), buildOfflineRationale(), buildSwapPrompt(), callWithAbortGuard(), cleanOneLine(), ExerciseSwapInput, extractJsonObject(), filterSwapCandidates() (+58 more)
+Cohesion: 0.09
+Nodes (25): checkMissedWorkouts(), closeRestEndNotification(), DEFAULT_CONFIG, getNotificationConfig(), requestNotificationPermission(), saveNotificationConfig(), showMissedWorkoutAlert(), showNotification() (+17 more)
 
 ### Community 49 - "Community 49"
 Cohesion: 0.03
-Nodes (187): hasJoinedWaitlist(), joinWaitlist(), subscribeToUserTable(), syncTemplatesFromCloud(), isSupabaseConfigured(), mergeBodyWeightFromCloud(), mergeBodyMeasurementsFromCloud(), mergeLedgeredRecords() (+179 more)
+Nodes (164): ReportData, AuditedWriteParams, ClientActivity, ClientBodyWeightInput, ClientNutritionInput, reflectRows(), isSupabaseConfigured(), mergeBodyWeightFromCloud() (+156 more)
 
 ### Community 50 - "Community 50"
 Cohesion: 0.05
@@ -1342,76 +1095,72 @@ Cohesion: 0.18
 Nodes (11): Dual Disconnected Offline-Sync Subsystems (A1), Non-Atomic clear+put Replace (A2 data loss), Writes Resolve Before tx.oncomplete (C1), Code Review 01 — Storage/IndexedDB, UTC-vs-Local Date Window Bug (Y1), AI Timeout AbortController Doesn't Cancel Request, Unsanitized User Input in AI Prompts (injection), Code Review 03 — Domain & AI Services (+3 more)
 
 ### Community 52 - "Community 52"
-Cohesion: 0.07
-Nodes (53): getLastWorkoutSummary(), getMuscleGroupDaysSince(), CARDIO_MUSCLE_KEYS, computeSessionVolume(), countsTowardMuscleWork(), filterByWeeks(), formatLocalDateStr(), getISOWeek() (+45 more)
+Cohesion: 0.06
+Nodes (41): ExerciseCard, ExerciseCardProps, ExerciseName(), hasHebrew(), NAME_PRIMARY_STYLE, NAME_SECONDARY_STYLE, NAME_SOLO_STYLE, renderExerciseName() (+33 more)
 
 ### Community 53 - "Community 53"
 Cohesion: 0.03
-Nodes (67): _(), Ah(), at(), Bh, bm(), Br(), ch(), cm() (+59 more)
+Nodes (68): _(), al(), Ar(), at(), Bh, Br(), Bt(), cd() (+60 more)
 
 ### Community 54 - "Community 54"
-Cohesion: 0.11
-Nodes (21): binaryEncode(), cloneRequestState(), containedBy(), contains(), delete(), encode(), explain(), from() (+13 more)
+Cohesion: 0.12
+Nodes (26): Ah(), bm(), ch(), cm(), dh(), dm(), fh(), fm() (+18 more)
 
 ### Community 55 - "Community 55"
 Cohesion: 0.07
-Nodes (55): readActiveScheduleContext(), computeProgramView(), kicker(), ProgramCard(), ProgramView, BBT_PROGRAM, BbtDay, BbtExercise (+47 more)
+Nodes (54): computeProgramView(), kicker(), ProgramCard(), ProgramView, BBT_PROGRAM, BbtDay, BbtExercise, BbtProgram (+46 more)
 
 ### Community 56 - "Community 56"
-Cohesion: 0.05
-Nodes (36): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+28 more)
+Cohesion: 0.04
+Nodes (38): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+30 more)
 
 ### Community 57 - "Community 57"
-Cohesion: 0.06
-Nodes (44): UseWorkoutEffectsOptions, UseWorkoutHandlersOptions, WorkoutSettingsOverlay, WorkoutSettingsOverlaysProps, DEFAULT_SETTINGS, DEFAULT_WORKOUT_SETTINGS, loadStoredSettings(), mergeSettings() (+36 more)
+Cohesion: 0.09
+Nodes (30): ChipSelector, Divider(), GOALS, GoalSelector, labelStyle, REST_TIME_OPTIONS, RestTimeSelector, SectionHeader (+22 more)
 
 ### Community 58 - "Community 58"
 Cohesion: 0.05
 Nodes (37): 10. Dashboard — `src/components/dashboard/`, 11.1 IndexedDB (`sparkos-fitness-db`, v6), 11.2 Supabase (`supabase/schema.sql`), 11.3 `localStorage` keys (the full list), 11. Data & Storage Map, 12. Types — `src/types/index.ts`, 13. Utilities — `src/utils/`, 14. Constants & Styles (+29 more)
 
 ### Community 60 - "Community 60"
-Cohesion: 0.06
-Nodes (61): bodyWeightKg(), connectHealth(), disconnectHealth(), EMPTY, fetchWorkouts(), getHealthStatus(), HealthConnectError, HealthImportResult (+53 more)
+Cohesion: 0.07
+Nodes (57): cardioEffortsOf(), bodyWeightKg(), connectHealth(), disconnectHealth(), EMPTY, fetchWorkouts(), getHealthStatus(), HealthConnectError (+49 more)
 
 ### Community 61 - "Community 61"
 Cohesion: 0.11
 Nodes (18): noAutofocus, useSemanticElements, noForEach, useOptionalChain, noUnusedImports, noUnusedVariables, useExhaustiveDependencies, rules (+10 more)
 
 ### Community 62 - "Community 62"
-Cohesion: 0.04
-Nodes (74): RecentCheckInFlags, Adherence, attentionRank(), cardioLastWeeks(), classifyStanding(), ClientsRosterOptions, ClientStatusLevel, computeAdherence() (+66 more)
+Cohesion: 0.03
+Nodes (96): RecentCheckInFlags, Adherence, attentionRank(), cardioLastWeeks(), classifyStanding(), ClientOverviewRow, ClientsRosterOptions, ClientStatusLevel (+88 more)
 
 ### Community 63 - "Community 63"
 Cohesion: 0.04
-Nodes (37): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+29 more)
+Nodes (38): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+30 more)
 
 ### Community 64 - "Community 64"
-Cohesion: 0.03
-Nodes (30): canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger(), heartbeatTimeout() (+22 more)
+Cohesion: 0.04
+Nodes (19): channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger(), heartbeatTimeout(), isConnected() (+11 more)
 
 ### Community 65 - "Community 65"
 Cohesion: 0.07
 Nodes (11): ar(), Bt(), dr(), Hr(), lr(), nr(), pr(), sr() (+3 more)
-
-### Community 66 - "Community 66"
-Cohesion: 0.04
-Nodes (48): applyCheckInReadiness(), bucketRank(), ClientOverviewRow, RosterBucket, rosterBucketMeta(), RosterEntry, RosterStanding, StatusDotShape (+40 more)
 
 ### Community 67 - "Community 67"
 Cohesion: 0.12
 Nodes (30): annulus(), anySvg, bar(), BRAND, crossX(), diag(), glyphA(), glyphK() (+22 more)
 
 ### Community 68 - "Community 68"
-Cohesion: 0.03
-Nodes (127): c(), l(), u(), w(), g(), _e(), Ze(), c() (+119 more)
+Cohesion: 0.02
+Nodes (149): c(), l(), u(), w(), g(), _e(), Ze(), c() (+141 more)
 
 ### Community 69 - "Community 69"
 Cohesion: 0.07
 Nodes (11): ar(), Bt(), dr(), Hr(), lr(), nr(), pr(), sr() (+3 more)
 
 ### Community 70 - "Community 70"
-Cohesion: 0.03
-Nodes (116): PlateauActionSheet, WeeklyDebriefCard, GlowAreaMarker, RingProgress, RingProgressProps, RingVariant, BIG_THREE_ALIASES, BigThreeCard (+108 more)
+Cohesion: 0.05
+Nodes (63): ChartSummary(), ChartSummaryNumber(), ChartSummaryProps, HistoryRow, WeeklyRhythmCard, WorkoutHistory, MuscleVolumeLandmarks, bestSetOfExercise() (+55 more)
 
 ### Community 71 - "Community 71"
 Cohesion: 0.07
@@ -1422,8 +1171,8 @@ Cohesion: 0.22
 Nodes (8): Accessibility & Inclusion, Anti-references, Brand Personality, Design Principles, Product, Product Purpose, Register, Users
 
 ### Community 73 - "Community 73"
-Cohesion: 0.16
-Nodes (17): PriceRow, ADAPTERS, BillingAdapter, BillingConfigError, CheckoutRequest, CheckoutResult, corsHeaders(), env() (+9 more)
+Cohesion: 0.13
+Nodes (23): PriceRow, ADAPTERS, BillingAdapter, BillingConfigError, CheckoutRequest, CheckoutResult, corsHeaders(), env() (+15 more)
 
 ### Community 74 - "Community 74"
 Cohesion: 0.17
@@ -1431,23 +1180,23 @@ Nodes (16): fs-accent-rail Containment-Only Status, Anti-Slop Audit 2026-06-02, 
 
 ### Community 75 - "Community 75"
 Cohesion: 0.05
-Nodes (70): ActionRow(), Divider(), IconBox(), IconBoxProps, SavedIndicator(), SettingsGroup(), SettingsSelect(), SettingsSelectProps (+62 more)
+Nodes (69): ActionRow(), Divider(), IconBox(), IconBoxProps, SavedIndicator(), SettingsGroup(), SettingsSelect(), SettingsSelectProps (+61 more)
 
 ### Community 76 - "Community 76"
-Cohesion: 0.05
-Nodes (47): RecentEffort, BY_ID, CARDIO_ACTIVITIES, CARDIO_DISCIPLINE_LABELS, CARDIO_GROUPS, CardioGroup, CATALOG_NAME_TO_ACTIVITY, CATALOG_NAMES (+39 more)
+Cohesion: 0.08
+Nodes (34): CARDIO_DISCIPLINE_LABELS, ValueWithUnit, buildReportRange(), buildShareSummary(), cardioTotalParts, cardioTotalText(), computeCardioSummary(), computeNutritionSummary() (+26 more)
 
 ### Community 77 - "Community 77"
 Cohesion: 0.04
-Nodes (27): cancelRefEvent(), cancelTimeout(), connect(), connectWithFallback(), destroy(), disconnect(), Ee, hasReceived() (+19 more)
+Nodes (26): cancelTimeout(), canPush(), disconnect(), Ee, hasReceived(), I(), inPendingSyncState(), isMember() (+18 more)
 
 ### Community 78 - "Community 78"
-Cohesion: 0.25
-Nodes (20): dayKeyInTz(), DayKeyParts, dayKeyToStartOfDay(), DEFAULT_LOCALE, dtfCache, endOfDayInTz(), FALLBACK_TIME_ZONE, formatDate() (+12 more)
+Cohesion: 0.07
+Nodes (38): Bubble(), MESSAGES, WorkoutAriaLive(), MonoTimer, OverflowMenu, WorkoutHeader, WorkoutHeaderProps, SettingsProvider() (+30 more)
 
 ### Community 79 - "Community 79"
-Cohesion: 0.05
-Nodes (40): DraftConflictDialog, DraftConflictDialogProps, InlineRestTimer, InlineRestTimerProps, QUICK_RIR_OPTIONS, REST_PRESETS_SEC, MESSAGES, WorkoutAriaLive() (+32 more)
+Cohesion: 0.03
+Nodes (94): WaterHistoryChartProps, QUICK_ADD_AMOUNTS_ML, WaterTracker, WaterTrackerProps, AIConversationLike, AIMessageLike, mergeAIConversationsFromCloud(), mergeGenericRecords() (+86 more)
 
 ### Community 80 - "Community 80"
 Cohesion: 0.14
@@ -1458,16 +1207,16 @@ Cohesion: 0.29
 Nodes (8): SparkOS Coding Standards, Immer Immutable Update Pattern, No any / Typed Props Rule, Supabase Sync Handoff Notes, Hybrid Persistence Model (IDB + Supabase), Persistence Sync Contract (IDB-first, user_id, syncWithRetry), supabaseSync Type Drift vs Canonical Types, Explicit Wire-Shape Mappers (no unsafe casts)
 
 ### Community 82 - "Community 82"
-Cohesion: 0.11
-Nodes (12): BestSet, DeltaChip(), DeltaChipProps, DeltaDir, DeltaTone, isEffectiveSet(), sessionAvgRpe(), sessionVolume() (+4 more)
+Cohesion: 0.07
+Nodes (44): isPushSupported(), subscribeToPush(), unsubscribeFromPush(), urlBase64ToUint8Array(), VAPID_PUBLIC_KEY, useWorkoutReminderSchedule(), acceptPushRationale(), declinePushRationale() (+36 more)
 
 ### Community 83 - "Community 83"
-Cohesion: 0.11
-Nodes (12): BODY_TEXT_STYLE, LegalDocPageProps, PAGE_SUBTITLE_STYLE, PAGE_TITLE_STYLE, SECTION_HEADING_STYLE, COACH_TERMS_DOC, LEGAL_DOCS, LegalDoc (+4 more)
+Cohesion: 0.12
+Nodes (14): BODY_TEXT_STYLE, LegalDocPageProps, PAGE_SUBTITLE_STYLE, PAGE_TITLE_STYLE, SECTION_HEADING_STYLE, COACH_TERMS_DOC, LEGAL_DOCS, LegalDoc (+6 more)
 
 ### Community 84 - "Community 84"
-Cohesion: 0.04
-Nodes (67): AiAnswerReport, FUNNEL_EVENTS, FunnelEvent, FunnelProps, trackFunnel(), CardioLogPage(), useBodyWeightKg(), isPushSupported() (+59 more)
+Cohesion: 0.10
+Nodes (17): SliderInput, AddMeasurementModal, AddRecoveryModal, Rating, AddWeightModal, SaveButton(), motionProps, ProgressPage() (+9 more)
 
 ### Community 85 - "Community 85"
 Cohesion: 0.06
@@ -1514,20 +1263,20 @@ Cohesion: 0.12
 Nodes (5): ie(), je(), ne(), S(), w()
 
 ### Community 97 - "Community 97"
-Cohesion: 0.07
-Nodes (25): buildCardioSession(), buildExercises(), toEditableExercises(), run(), session(), cardio(), gymWithTreadmill(), NOW (+17 more)
+Cohesion: 0.06
+Nodes (34): CATALOG_NAME_TO_ACTIVITY, blankSet(), buildExercises(), EditableExercise, EditableSet, EditSessionSheet(), EditSessionSheetProps, minutesText() (+26 more)
 
 ### Community 98 - "Community 98"
-Cohesion: 0.08
-Nodes (26): 1.12 `eventTracker.ts`, 1.1 `indexedDBCore.ts`, 1.2 `workoutDb.ts`, 1.4 `workoutService.ts`, 1.5 `personalItemsDb.ts`, 1.6 `prService.ts`, 1.7 `progressionService.ts`, 1.8 `aiProgressionService.ts` (+18 more)
+Cohesion: 0.07
+Nodes (28): 1.11 `exportService.ts`, 1.12 `eventTracker.ts`, 1.2 `workoutDb.ts`, 1.3 `dataService.ts`, 1.4 `workoutService.ts`, 1.5 `personalItemsDb.ts`, 1.6 `prService.ts`, 1.7 `progressionService.ts` (+20 more)
 
 ### Community 99 - "Community 99"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
+Cohesion: 0.07
+Nodes (30): isOnWorkoutRoute(), usePreWorkoutIntent(), useWorkoutEffects(), useWorkoutHandlers(), useWorkoutKeyboardShortcuts(), UseWorkoutKeyboardShortcutsParams, emptyStringArray, useExerciseSuggestions() (+22 more)
 
 ### Community 100 - "Community 100"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
+Cohesion: 0.09
+Nodes (37): r, ea, l, xe, Af(), bn(), ca(), cf (+29 more)
 
 ### Community 101 - "Community 101"
 Cohesion: 0.15
@@ -1535,7 +1284,7 @@ Nodes (28): D, F(), I, k(), M(), N, S(), T() (+20 more)
 
 ### Community 102 - "Community 102"
 Cohesion: 0.06
-Nodes (31): fmtCount(), fmtNum(), WorkoutBottomBar(), WorkoutBottomBarProps, DesktopExerciseRail, DesktopExerciseRailProps, DesktopSetTable, DesktopSetTableProps (+23 more)
+Nodes (31): DEFAULT_VALUE, ScrollContainerContext, ScrollContainerContextValue, ScrollContainerProvider(), ScrollContainerProviderProps, useScrollContainer(), appAdminByUser, AppAdminProbe() (+23 more)
 
 ### Community 103 - "Community 103"
 Cohesion: 0.17
@@ -1546,8 +1295,8 @@ Cohesion: 0.14
 Nodes (25): btn, IntervalTimer(), IntervalTimerProps, MODES, PHASE_LABEL, clockElapsedMs(), completedRounds(), INTERVAL_MODE_LABEL (+17 more)
 
 ### Community 105 - "Community 105"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
+Cohesion: 0.09
+Nodes (28): acceptErrorFromStatus(), acceptInvite(), AcceptResult, applyFallbackNames(), createInvite(), emailLocalPart(), fallbackClientName(), generateCode() (+20 more)
 
 ### Community 106 - "Community 106"
 Cohesion: 0.06
@@ -1562,8 +1311,8 @@ Cohesion: 0.06
 Nodes (12): de, E, ee(), he(), ht, l(), me, qe (+4 more)
 
 ### Community 109 - "Community 109"
-Cohesion: 0.27
-Nodes (8): cmToInches(), displayWeight(), inchesToCm(), kgToLbs(), lbsToKg(), toDisplayWeight(), toStorageWeight(), UnitSystem
+Cohesion: 0.08
+Nodes (25): AdminErrorCode, AdminResult, AdminUser, AdminUserRole, asString(), isNotAppAdmin(), listAdminUsers(), Row (+17 more)
 
 ### Community 110 - "Community 110"
 Cohesion: 0.33
@@ -1578,8 +1327,8 @@ Cohesion: 0.10
 Nodes (20): 01 — עיצוב ומערכת עיצוב · תיק עבודה לסוכן Design, D-10 · "card soup" — Medium→L, D-11 · 4 משפחות גופנים — Low, D-12 · spacing לא עקבי — Low, D-13 · SkeletonLoader radii=0 — Low, D-1 · Contrast נכשל ב-WCAG AA (light mode) — **Critical**, D-2 · Dark mode primary button בלתי נראה — High, D-3 · ה"גנריות" — eyebrow מונוטוני (הגורם מס' 1 לתחושת "AI") — High (+12 more)
 
 ### Community 114 - "Community 114"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
+Cohesion: 0.15
+Nodes (27): buildWeeklyDebriefBrief(), buildWorkoutDebriefBrief(), calcSessionWorkingVolume(), clearCachedWeeklyDebrief(), clearCachedWorkoutDebrief(), ExerciseSummary, getCachedWeeklyDebrief(), getCachedWorkoutDebrief() (+19 more)
 
 ### Community 115 - "Community 115"
 Cohesion: 0.07
@@ -1602,12 +1351,12 @@ Cohesion: 0.07
 Nodes (25): 12.1 Tone — PASS ✅, 12.2 Good examples — PASS ✅ (present or very similar), 12.3 Forbidden phrases — PASS ✅ (NONE found), 13. Accessibility — ISSUES ⚠️, Active Workout (special checklist), ADDITIONAL NOTES, AUDIT 3: Spec Behavioral Compliance — Final Report, Dashboard (+17 more)
 
 ### Community 120 - "Community 120"
-Cohesion: 0.05
-Nodes (47): buttons, fontSizes, 11px, 12px, 13px, 15px, 18px, 28px (+39 more)
+Cohesion: 0.12
+Nodes (24): FATIGUE_BANDS, LoadRecommendation, ReadinessBand, readinessBandFromFatigue(), recommendationFromFatigue(), RECOVERY_BANDS, calculateMuscleRecovery(), calculateTrainingLoad() (+16 more)
 
 ### Community 122 - "Community 122"
 Cohesion: 0.29
-Nodes (7): 2.10 [`src/errors/RootErrorBoundary.tsx`](src/errors/RootErrorBoundary.tsx), 2.16 [`src/styles/typography.css`](src/styles/typography.css), 2. File-by-File Analysis, Issues, Issues, Quality Score: 6.5/10, Quality Score: 7/10
+Nodes (7): 2.10 [`src/errors/RootErrorBoundary.tsx`](src/errors/RootErrorBoundary.tsx), 2.7 [`src/constants/zIndex.ts`](src/constants/zIndex.ts), 2. File-by-File Analysis, Issues, Issues, Quality Score: 6/10, Quality Score: 7/10
 
 ### Community 123 - "Community 123"
 Cohesion: 0.07
@@ -1615,11 +1364,11 @@ Nodes (26): 0. איפה אנחנו עומדים מול ה-Table Stakes, 1.1 מד
 
 ### Community 124 - "Community 124"
 Cohesion: 0.03
-Nodes (67): CoachMessages(), GroupsPanel(), panelId(), PersonalPanel(), PreviewMeta(), Tab, TAB_LABELS, tabId() (+59 more)
+Nodes (84): TabLoadingBar(), BUSINESS_NAME_ERRORS, CoachRequestCard(), CoachRequestCardProps, LoadState, textStyle, COACH_REQUEST_LIMITS, CoachRequestFieldErrors (+76 more)
 
 ### Community 125 - "Community 125"
-Cohesion: 0.22
-Nodes (8): COMMON, diagnoses, INV_SCHEMA, INVESTIGATORS, meta, repairLog, SYMPTOM, VERIFY_SCHEMA
+Cohesion: 0.11
+Nodes (22): DEFAULT_SETTINGS, loadStoredSettings(), mergeSettings(), SettingsContext, systemPrefersDark(), A11yPrefs, collectSourceFiles(), DECLARATION (+14 more)
 
 ### Community 126 - "Community 126"
 Cohesion: 0.22
@@ -1630,8 +1379,8 @@ Cohesion: 0.33
 Nodes (6): updatedAt Missing Breaks Conflict Resolution (T1/S3), CSV Formula Injection in exportService, getCurrentUser() Network Round-Trip Per Write, Last-Write-Wins Overwrites Newer Edits, syncEngine Retry Queue Unrecoverable (Critical), Code Review 02 — Sync/Cloud/Auth
 
 ### Community 128 - "Community 128"
-Cohesion: 0.27
-Nodes (12): GuidanceContext, GuidanceContextValue, GuidanceProvider(), clearFlag(), dismissHint(), GUIDANCE_KEYS, hasSeenWelcome(), isHintDismissed() (+4 more)
+Cohesion: 0.08
+Nodes (34): JoinedCoachLine(), joinedLinePrefix(), GuidanceContext, GuidanceContextValue, COACH_STEPS, DEFAULT_ONBOARDING, INVITED_STEPS, JOINED_PLANNED_STEPS (+26 more)
 
 ### Community 129 - "Community 129"
 Cohesion: 0.08
@@ -1642,20 +1391,20 @@ Cohesion: 0.17
 Nodes (12): Merge-Sync Conflict Resolution (timestamp-based), Improvement & Upgrade Roadmap, Israeli Market Specifics, Plate Calculator Feature, Incremental/Delta Sync + Unified Sync Engine, ROADMAP (upgrade priorities), Logger Utility (namespaced, dev/prod), VISION — Athletic Index (alternate direction) (+4 more)
 
 ### Community 131 - "Community 131"
-Cohesion: 0.25
-Nodes (7): builds, COMMON, GROUPS, meta, repairLog, SCHEMA, VERIFY_SCHEMA
+Cohesion: 0.08
+Nodes (19): AddExerciseButtonProps, CATEGORY_LABELS, categoryOptions, ExerciseForm(), ExerciseFormData, ExerciseFormProps, muscleGroupOptions, baseFormData (+11 more)
 
 ### Community 132 - "Community 132"
-Cohesion: 0.25
-Nodes (7): COMMON, FIX_SCHEMA, fixes, GROUPS, meta, repairLog, VERIFY_SCHEMA
+Cohesion: 0.11
+Nodes (12): BestSet, DeltaChip(), DeltaChipProps, DeltaDir, DeltaTone, isEffectiveSet(), sessionAvgRpe(), sessionVolume() (+4 more)
 
 ### Community 133 - "Community 133"
-Cohesion: 0.25
-Nodes (7): AGENTS, COMMON, fixes, meta, repairLog, SCHEMA, VERIFY_SCHEMA
+Cohesion: 0.15
+Nodes (18): createPkceAuthClient(), AppPlugin, AuthCallback, BrowserPlugin, finishNativeSignIn(), installNativeAuthCallback(), NativeOAuthProvider, parseAuthCallback() (+10 more)
 
 ### Community 134 - "Community 134"
 Cohesion: 0.01
-Nodes (308): c, d, k(), l, m(), p(), u(), y() (+300 more)
+Nodes (339): er(), hn, Ht(), os(), ra, _s(), us(), vs() (+331 more)
 
 ### Community 135 - "Community 135"
 Cohesion: 0.25
@@ -1663,19 +1412,19 @@ Nodes (7): compilerOptions, allowSyntheticDefaultImports, composite, module, mod
 
 ### Community 136 - "Community 136"
 Cohesion: 0.02
-Nodes (111): a, s, t(), n(), o(), r(), s(), an() (+103 more)
+Nodes (159): Jt, qn(), Wn, at, ct, _e, et, gt (+151 more)
 
 ### Community 137 - "Community 137"
-Cohesion: 0.07
-Nodes (46): backVisible, bubbles, headerBottom, headerFound, headerPosition, headerTop, maxScroll, scrollerIsMain (+38 more)
+Cohesion: 0.12
+Nodes (15): o(), r(), s(), b, c, g, h, j (+7 more)
 
 ### Community 138 - "Community 138"
-Cohesion: 0.05
-Nodes (47): buttons, fontSizes, 11px, 12px, 13px, 15px, 18px, 28px (+39 more)
+Cohesion: 0.13
+Nodes (11): appendParams(), endpointURL(), gr(), ir, match(), mr(), processResponse(), protocol() (+3 more)
 
 ### Community 139 - "Community 139"
-Cohesion: 0.05
-Nodes (47): buttons, fontSizes, 11px, 12px, 13px, 15px, 18px, 28px (+39 more)
+Cohesion: 0.23
+Nodes (14): bodyOf(), columnPredicate(), empty(), filtersOf(), handleAuth(), handleRest(), handleStorage(), json() (+6 more)
 
 ### Community 140 - "Community 140"
 Cohesion: 0.08
@@ -1706,8 +1455,8 @@ Cohesion: 0.40
 Nodes (6): Dual Data Path (coachApi online vs trainee local-first), Coach Mode (coach manages many trainees), Coach Platform — Next Steps (Agent Handoff), Coaching Platform Implementation Plan (Coach Mode), RLS Helpers is_coach_of / is_client_of, Project Definition (Israeli RTL Fitness + Coach Layer)
 
 ### Community 147 - "Community 147"
-Cohesion: 0.09
-Nodes (41): firstStrengthWeekMs(), sessionCardioTotals(), computeHomeStats(), DatedRecord, displayExerciseName(), headerSubtitle(), HomeStats, HomeStatsInput (+33 more)
+Cohesion: 0.03
+Nodes (93): WorkoutSummary, WorkoutSummaryView(), WorkoutSummaryViewProps, isStrengthCandidate(), BICEP_NAME_PATTERNS, buildCoachingVerdict(), CANONICAL_MUSCLE_ORDER, canonicalizeVolumeMuscle() (+85 more)
 
 ### Community 148 - "Community 148"
 Cohesion: 0.33
@@ -1715,15 +1464,15 @@ Nodes (6): Kinetic Number (tabular-nums LTR), GSAP Animation Suite, src/lib/gsap
 
 ### Community 149 - "Community 149"
 Cohesion: 0.11
-Nodes (19): 1.11 `webVitals.ts`, 1.4 `recoveryService.ts`, 1.5 `waterService.ts`, 1.7 `supabaseAuth.ts`, 1.9 `offlineQueue.ts`, 1. Per-File Analysis, Architectural Concerns, Architectural Concerns (+11 more)
+Nodes (19): 1.11 `webVitals.ts`, 1.1 `analyticsService.ts`, 1.3 `bodyStatsService.ts`, 1.4 `recoveryService.ts`, 1.6 `trainingLoadService.ts`, 1. Per-File Analysis, Architectural Concerns, Architectural Concerns (+11 more)
 
 ### Community 150 - "Community 150"
-Cohesion: 0.05
-Nodes (47): buttons, fontSizes, 11px, 12px, 13px, 15px, 18px, 28px (+39 more)
+Cohesion: 0.15
+Nodes (8): clearRestEndNotification, dispatch, hasNotificationPermission, onVisibilityChange, playDing, requestNotificationPermission, showRestEndNotification, visibilityCbs
 
 ### Community 151 - "Community 151"
-Cohesion: 0.33
-Nodes (5): BUG, meta, PROMPT, ROOTCAUSE, VERIFY_SCHEMA
+Cohesion: 0.26
+Nodes (7): c, d, h(), l, o, r, s
 
 ### Community 152 - "Community 152"
 Cohesion: 0.33
@@ -1734,64 +1483,72 @@ Cohesion: 0.12
 Nodes (15): ⚠️ Blind Spots (completeness critic — what this audit did NOT cover), Comprehensive Code Audit — SparkOS Fitness App, Executive Summary, False-positive caution, Health Score: **72 / 100**, Lenses / agents used, 🔴 P0 — CRITICAL (fix before multi-device users hit them), 🟠 P1 — HIGH (+7 more)
 
 ### Community 154 - "Community 154"
-Cohesion: 0.10
-Nodes (42): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+34 more)
+Cohesion: 0.08
+Nodes (49): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+41 more)
 
 ### Community 155 - "Community 155"
 Cohesion: 0.15
 Nodes (13): 2.10 `src/services/aiProgressionService.ts` — AI Progression (302 lines), 2.11 `src/services/aiWorkoutInsightService.ts` — Workout Insights (29 lines), 2.12 `supabase/functions/ai-chat/index.ts` — Edge Function (409 lines), 2.1 `src/services/ai.ts` — Legacy Facade (74 lines), 2.2 `src/services/ai/config.ts` — AI Config (99 lines), 2.3 `src/services/ai/core.ts` — Core Provider (350 lines), 2.4 `src/services/ai/chat.ts` — Chat Service (115 lines), 2.5 `src/services/ai/contextBuilder.ts` — Context Assembly (141 lines) (+5 more)
 
 ### Community 156 - "Community 156"
-Cohesion: 0.06
-Nodes (44): al(), au(), bn(), bp(), Do(), ds(), du(), ep() (+36 more)
+Cohesion: 0.10
+Nodes (21): al(), au(), Do(), du(), Fl(), Fo(), fu(), Gc() (+13 more)
 
 ### Community 157 - "Community 157"
-Cohesion: 0.05
-Nodes (45): bodyTabs-big, bodyTabs-real, combo, consoleErrors, primaryPressed, background, boxShadow, color (+37 more)
+Cohesion: 0.21
+Nodes (8): AppLocale, Direction, directionFor(), LocaleContext, LocaleContextValue, LocaleProvider(), RTL_LOCALES, useLocale()
 
 ### Community 158 - "Community 158"
-Cohesion: 0.40
-Nodes (4): CONTEXT, meta, PROMPT, VERIFY_SCHEMA
+Cohesion: 0.20
+Nodes (5): WorkoutHeaderSectionProps, InlineRestTimer, InlineRestTimerProps, QUICK_RIR_OPTIONS, REST_PRESETS_SEC
 
 ### Community 159 - "Community 159"
-Cohesion: 0.40
-Nodes (4): AREAS, COMMON, meta, SCHEMA
+Cohesion: 0.36
+Nodes (8): dateDaysAgo(), exercise(), fullHistory(), NOW, RECOMMENDATION_TEXT, recoveryLog(), session(), set()
 
 ### Community 160 - "Community 160"
 Cohesion: 0.53
 Nodes (4): name, organization_id, organization_slug, ref
 
 ### Community 161 - "Community 161"
-Cohesion: 0.03
-Nodes (76): GroupThread(), MessageThread(), GoalsEditor, AuthProvider(), useAuth(), DataProvider(), EntitlementProvider(), useGuidance() (+68 more)
+Cohesion: 0.09
+Nodes (13): AppAdminState, adminState, auth, adminState, adminState, adminState, flushUnsyncedSessions, getDeadLetterCount (+5 more)
 
 ### Community 162 - "Community 162"
-Cohesion: 0.03
-Nodes (100): toProfile(), getMyProfile(), getProfilesByIds(), updateMyCoachProfile(), updateMyProfile(), deviceOnline(), likelyConnected(), useCloudSync() (+92 more)
+Cohesion: 0.02
+Nodes (148): AiAnswerReport, toProfile(), getMyProfile(), getProfilesByIds(), updateMyCoachProfile(), updateMyProfile(), AUTH_NOTICE_TEXT, AuthContext (+140 more)
 
 ### Community 163 - "Community 163"
 Cohesion: 0.10
 Nodes (19): 03 — אבטחה · תיק עבודה לסוכן Security, S-10 · `getUnreadCount` חוצה threads — Low, S-11 · `impeccable` dep לא בשימוש — Low, S-12 · CSP `unsafe-inline` ל-styles — Low, S-1 · `ecc-universal` — supply-chain — **Critical**, S-2 · `coach_clients` INSERT עוקף invite — High, S-3 · `messages` INSERT ללא קשר פעיל — High, S-4 · `coach_clients` UPDATE — שינוי כל עמודה — Medium (+11 more)
 
 ### Community 164 - "Community 164"
-Cohesion: 0.08
-Nodes (36): isTimedHoldExercise(), resolveActiveSet(), DurableSnapshot, DATA_ACTIONS, EXERCISE_ACTIONS, MODAL_ACTIONS, SET_ACTIONS, TIMER_ACTIONS (+28 more)
+Cohesion: 0.02
+Nodes (191): loadLibraryModes(), materializeTemplateExercises(), positiveKg(), prescribedSetWeight(), prescribedTargetWeight(), UseWorkoutEffectsOptions, UseWorkoutHandlersOptions, fmtNum() (+183 more)
 
 ### Community 165 - "Community 165"
-Cohesion: 0.06
-Nodes (37): GhostLink(), GhostLinkProps, PrimaryActionRow(), useConsentBannerHeight(), EASE_IN, EASE_OUT, staggerContainer, ForgotPasswordFormData (+29 more)
+Cohesion: 0.05
+Nodes (48): GhostLink(), GhostLinkProps, PrimaryActionRow(), useConsentBannerHeight(), EASE_IN, EASE_OUT, staggerContainer, ForgotPasswordFormData (+40 more)
 
 ### Community 167 - "Community 167"
-Cohesion: 0.07
-Nodes (27): cloneRequestState(), containedBy(), contains(), delete(), explain(), from(), ilikeAllOf(), ilikeAnyOf() (+19 more)
+Cohesion: 0.08
+Nodes (26): cloneRequestState(), containedBy(), contains(), delete(), explain(), fr(), from(), Ft() (+18 more)
 
 ### Community 169 - "Community 169"
 Cohesion: 0.02
-Nodes (154): g(), c(), d(), i(), s(), u(), t(), $() (+146 more)
+Nodes (141): vs(), b, f(), g, j, k(), N(), p (+133 more)
+
+### Community 172 - "Community 172"
+Cohesion: 0.22
+Nodes (5): AuthProvider(), { auth, device, pullAllData }, Listener, Probe(), unreachable
+
+### Community 174 - "Community 174"
+Cohesion: 0.39
+Nodes (8): IdRecord, RecoveryLogRecord, remapCurrentConversationPointer(), rewriteRecoveryLogs(), rewriteStoreIds(), runNormalizationPass(), safeGetFlag(), safeSetFlag()
 
 ### Community 182 - "Community 182"
-Cohesion: 0.06
-Nodes (50): ActiveScheduleContext, TopExerciseEntry, DURATION_OPTIONS, EQUIPMENT_OPTIONS, GOAL_OPTIONS, MUSCLE_TO_COARSE, SmartWorkoutBuilderSheet, SmartWorkoutBuilderSheetProps (+42 more)
+Cohesion: 0.25
+Nodes (7): blocks, days, level, source, title, totalWeeks, weeklySplit
 
 ### Community 183 - "Community 183"
 Cohesion: 0.09
@@ -1802,8 +1559,8 @@ Cohesion: 0.06
 Nodes (32): 06 — ליבת האימון (Workout Core), `ActiveWorkoutNew.tsx`, CORE, `core/index.tsx`, `core/OverlayErrorBoundary.tsx`, `core/WorkoutContext.tsx`, `core/WorkoutProvider.tsx`, `core/workoutReducer.ts` (+24 more)
 
 ### Community 186 - "Community 186"
-Cohesion: 0.07
-Nodes (40): buildReportRange(), buildShareSummary(), cardioTotalParts, cardioTotalText(), computeCardioSummary(), computeNutritionSummary(), computeTrainingSummary(), computeWeightTrend() (+32 more)
+Cohesion: 0.05
+Nodes (45): findCalorieTarget(), ReportRange, ClientData, buildAriaLabel(), buildSummaryLine(), toLocalDateKey(), WEEKDAY_LETTER, WeekGrid() (+37 more)
 
 ### Community 187 - "Community 187"
 Cohesion: 0.10
@@ -1842,8 +1599,8 @@ Cohesion: 0.12
 Nodes (15): 1.1 `App.tsx` still mixes multiple responsibilities, 1.2 Login and onboarding routes are not wrapped in `PageErrorBoundary`, 1.3 Workout placeholder route still lacks page-level protection, 1.4 `PageThemeContext` should be checked against the current product direction, 1.5 `RestTimerOverlay` should be re-checked for actual use, 1. Verified current issues, 2.1 CSS duplication between `global.css` and `components.css`, 2.2 `workoutDb` / service split work (+7 more)
 
 ### Community 196 - "Community 196"
-Cohesion: 0.12
-Nodes (16): 2.10 [`TemplateQuickStart.tsx`](src/components/dashboard/TemplateQuickStart.tsx) — 244 lines, 2.11 [`WeeklyGrid.tsx`](src/components/dashboard/WeeklyGrid.tsx) — 212 lines, 2.12 [`WeeklyStatsBlock.tsx`](src/components/dashboard/WeeklyStatsBlock.tsx) — 186 lines, 2.13 [`WorkoutStreak.tsx`](src/components/dashboard/WorkoutStreak.tsx) — 112 lines, 2.1 [`AIInsightCard.tsx`](src/components/dashboard/AIInsightCard.tsx) — 334 lines, 2.2 [`ChapterBreak.tsx`](src/components/dashboard/ChapterBreak.tsx) — 40 lines, 2.3 [`DashboardHeader.tsx`](src/components/dashboard/DashboardHeader.tsx) — 112 lines, 2.4 [`ForecastNudge.tsx`](src/components/dashboard/ForecastNudge.tsx) — 81 lines (+8 more)
+Cohesion: 0.14
+Nodes (14): 2.10 [`TemplateQuickStart.tsx`](src/components/dashboard/TemplateQuickStart.tsx) — 244 lines, 2.11 [`WeeklyGrid.tsx`](src/components/dashboard/WeeklyGrid.tsx) — 212 lines, 2.12 [`WeeklyStatsBlock.tsx`](src/components/dashboard/WeeklyStatsBlock.tsx) — 186 lines, 2.13 [`WorkoutStreak.tsx`](src/components/dashboard/WorkoutStreak.tsx) — 112 lines, 2.1 [`AIInsightCard.tsx`](src/components/dashboard/AIInsightCard.tsx) — 334 lines, 2.2 [`ChapterBreak.tsx`](src/components/dashboard/ChapterBreak.tsx) — 40 lines, 2.3 [`DashboardHeader.tsx`](src/components/dashboard/DashboardHeader.tsx) — 112 lines, 2.4 [`ForecastNudge.tsx`](src/components/dashboard/ForecastNudge.tsx) — 81 lines (+6 more)
 
 ### Community 197 - "Community 197"
 Cohesion: 0.12
@@ -1866,8 +1623,8 @@ Cohesion: 0.12
 Nodes (14): 0. HOW TO WORK (read first — non-negotiable), 1. WHAT'S ALREADY DONE (committed on master, all green), 2. WHAT REMAINS — do in this order, 3. DECISIONS ALREADY MADE BY THE USER (don't re-ask), 3a. TOOLING NOTE, 4. FINAL VERIFICATION (before declaring the whole plan done), §E3 — flip `noExplicitAny` to error  (NEEDS THE USER; 2 minutes), Earlier refactor work (from the original plan): (+6 more)
 
 ### Community 202 - "Community 202"
-Cohesion: 0.12
-Nodes (15): 2.1 CRUD vs Business Logic Separation, 2.2 Consistency of Patterns, 2.3 Duplicate Code Across Services, 2.4 Supabase Sync Reliability & Conflict Resolution, 2.5 Offline Queue Robustness, 2.6 Error Handling Consistency, 2.7 Test Coverage Gaps, 2. Cross-Cutting Analysis (+7 more)
+Cohesion: 0.25
+Nodes (7): 3. Prioritized Recommendations, P0 — Critical (Fix immediately), P1 — High (Fix this sprint), P2 — Medium (Fix next sprint), P3 — Low (Backlog), Review 04 — Services Domain Layer, Table of Contents
 
 ### Community 203 - "Community 203"
 Cohesion: 0.14
@@ -1878,16 +1635,16 @@ Cohesion: 0.13
 Nodes (13): 10. המלצת חבילות (טיוטה לדיון — §3), 11. הצעדים הבאים (אחרי אישור המסמך), 1. החזון בשורה אחת, 2. קהל יעד, 3. מודל עסקי, 4. שכבת מאמן ↔ מתאמן (לב המוצר), 5. סדר עדיפויות (לפי החלטת הבעלים), 6. טכנולוגיה (+5 more)
 
 ### Community 205 - "Community 205"
-Cohesion: 0.05
-Nodes (45): bodyTabs-big, bodyTabs-real, combo, consoleErrors, primaryPressed, background, boxShadow, color (+37 more)
+Cohesion: 0.32
+Nodes (7): fireSparks(), randomBetween(), resolveSparkColors(), SPARK_COLORS, SPARK_TOKEN_NAMES, SparkBurstHandle, SparkBurstOptions
 
 ### Community 206 - "Community 206"
 Cohesion: 0.14
 Nodes (14): 5.10 [`fitness/useProgressionRecommendation.ts`](src/hooks/fitness/useProgressionRecommendation.ts) — 309 lines, 5.11 [`fitness/useWorkoutHistoryHub.ts`](src/hooks/fitness/useWorkoutHistoryHub.ts) — 98 lines, 5.1 [`useCelebration.ts`](src/hooks/useCelebration.ts) — 66 lines, 5.2 [`useFocusTrap.ts`](src/hooks/useFocusTrap.ts) — 178 lines, 5.3 [`useHaptics.ts`](src/hooks/useHaptics.ts) — 223 lines, 5.4 [`useMobileKeyboard.ts`](src/hooks/useMobileKeyboard.ts) — 240 lines, 5.5 [`usePullToRefresh.ts`](src/hooks/usePullToRefresh.ts) — 64 lines, 5.6 [`useReducedMotion.ts`](src/hooks/useReducedMotion.ts) — 3 lines (+6 more)
 
 ### Community 207 - "Community 207"
-Cohesion: 0.09
-Nodes (31): EquipmentAccess, ExperienceLevel, PrimaryGoal, CARDIO_INTEREST_ACTIVITY, estimateTemplateMinutes(), FirstWorkoutAnswers, getDeclaredDaysPerWeek(), getTrainingInterests() (+23 more)
+Cohesion: 0.08
+Nodes (37): BuiltInTemplateExercise, BuiltInTemplateRelease, BuiltInWorkoutTemplate, getBuiltInWorkoutTemplateReleases(), homeTemplates(), originalTemplates(), row(), EquipmentAccess (+29 more)
 
 ### Community 208 - "Community 208"
 Cohesion: 0.17
@@ -1902,12 +1659,12 @@ Cohesion: 0.10
 Nodes (19): 0. TL;DR, 1. Architecture recap, 2.1. Broken user_id in festoreService (CRITICAL), 2.2. Four services were not syncing at all (CRITICAL), 2.3. Type/shape mismatches that Postgres would reject (HIGH), 2.4. Recovery schema was missing columns (MEDIUM), 2.5. personal_items was writing to a non-existent table, 2. What was fixed on 2026-04-22 (+11 more)
 
 ### Community 211 - "Community 211"
-Cohesion: 0.11
-Nodes (34): fetchWithTimeout(), accessTokenFor(), ack(), allowedOrigins(), ConnectionRow, corsHeaders(), creds(), DEFAULT_ORIGINS (+26 more)
+Cohesion: 0.12
+Nodes (30): accessTokenFor(), ack(), ConnectionRow, creds(), details(), disconnect(), dropTokens(), env() (+22 more)
 
 ### Community 212 - "Community 212"
-Cohesion: 0.14
-Nodes (13): 1. UI Primitives, 7.1 [`builtInExercises.ts`](src/data/builtInExercises.ts) — 1123 lines, 7.2 [`workoutPrograms.ts`](src/data/workoutPrograms.ts) — 721 lines, 7. Data Files, 9. Recommendations Summary, Appendix: File Size Summary, Critical (Fix Now), High Priority (Next Sprint) (+5 more)
+Cohesion: 0.18
+Nodes (10): 1. UI Primitives, 2. Dashboard Components, 7.1 [`builtInExercises.ts`](src/data/builtInExercises.ts) — 1123 lines, 7.2 [`workoutPrograms.ts`](src/data/workoutPrograms.ts) — 721 lines, 7. Data Files, Appendix: File Size Summary, Overview, Overview (+2 more)
 
 ### Community 213 - "Community 213"
 Cohesion: 0.13
@@ -1923,7 +1680,7 @@ Nodes (11): 3. Recurring Patterns & Anti-Patterns, 4. Priority Recommendations, 
 
 ### Community 216 - "Community 216"
 Cohesion: 0.03
-Nodes (118): AssignBox(), AssignmentsBox(), KIND_LABEL, ACTION_LABEL, AuditBox(), AuditListProps, entryMeta(), TABLE_LABEL (+110 more)
+Nodes (133): AssignBox(), AssignmentsBox(), KIND_LABEL, ACTION_LABEL, AuditBox(), AuditListProps, TABLE_LABEL, isImprovement() (+125 more)
 
 ### Community 217 - "Community 217"
 Cohesion: 0.12
@@ -1934,8 +1691,8 @@ Cohesion: 0.07
 Nodes (28): P0-1 — קונסולידציית תור הסנכרון לאופליין, P0-2 — Last-write-wins דורס עריכות בין מכשירים, P0-3 — הסרת תלות `ecc-universal` (supply-chain red flag), P0-4 — סוויטת בדיקות לא דטרמיניסטית + אימוג'י ב-JoinPage, P0 — חוסמי פרודקשן (חובה לפני שחרור), P1-1 — טיפול עקבי בתאריכים (UTC מול מקומי), P1-2 — web-vitals הוא no-op בפרודקשן, P1-3 — וירטואליזציה ל-WorkoutHistoryList (+20 more)
 
 ### Community 220 - "Community 220"
-Cohesion: 0.05
-Nodes (45): bodyTabs-big, bodyTabs-real, combo, consoleErrors, primaryPressed, background, boxShadow, color (+37 more)
+Cohesion: 0.48
+Nodes (4): Row, acceptInvite(), FakeDb, fkColumnFromHint()
 
 ### Community 221 - "Community 221"
 Cohesion: 0.18
@@ -1958,8 +1715,8 @@ Cohesion: 0.18
 Nodes (11): 3.1 [`supabase/schema.sql`](supabase/schema.sql) — Main Database Schema, 3.2 [`supabase/migrations/20260524120000_optimize_rls_auth_uid.sql`](supabase/migrations/20260524120000_optimize_rls_auth_uid.sql) — RLS Optimization, 3.3 [`supabase/migrations/20260524120100_add_composite_indexes.sql`](supabase/migrations/20260524120100_add_composite_indexes.sql) — Composite Indexes, 3.4 [`supabase/migrations/20260526000000_add_with_check_to_update_policies.sql`](supabase/migrations/20260526000000_add_with_check_to_update_policies.sql) — WITH CHECK Policies, 3. Supabase Schema & Migrations, Functions & Triggers, Indexes, Migration Safety Assessment (+3 more)
 
 ### Community 226 - "Community 226"
-Cohesion: 0.05
-Nodes (63): calculateStrengthProgression(), getAllExerciseNames(), LastWorkoutSummary, MuscleGroupLastTrained, ProgressDelta, StrengthProgressPoint, ForecastData, GlowAreaChart (+55 more)
+Cohesion: 0.15
+Nodes (11): BuildContextExtras, RecentPREntry, WorkoutSummaryData, AnalyticsSummary, BatchedPRChecker, PersonalRecord, cardStyle, GroupedPRs (+3 more)
 
 ### Community 227 - "Community 227"
 Cohesion: 0.20
@@ -1970,8 +1727,8 @@ Cohesion: 0.20
 Nodes (10): C1. Volume formula duplicated (~12+ sites), C2. `generateId` duplicated (4 sites, different behavior), C3. Dual haptic systems, C4. Triple button components, C5. DumbbellIcon duplicated inline, C6. WorkoutSummary stats duplicated, C7. Hooks not memoized → unnecessary re-renders, C8. PageThemeContext — all pages share one accent (+2 more)
 
 ### Community 229 - "Community 229"
-Cohesion: 0.06
-Nodes (49): createPkceAuthClient(), installBackButton(), isIosDevice(), preventIosFocusZoom(), withNoFocusZoom(), ensureReminderChannel(), LocalNotificationsLike, PermissionState (+41 more)
+Cohesion: 0.07
+Nodes (41): WorkoutReminderSchedule, isIosDevice(), preventIosFocusZoom(), withNoFocusZoom(), ReminderRequest, ensureReminderChannel(), LocalNotificationsLike, PermissionState (+33 more)
 
 ### Community 230 - "Community 230"
 Cohesion: 0.20
@@ -2001,10 +1758,6 @@ Nodes (9): 3.1 [`ActivityRings.tsx`](src/components/charts/ActivityRings.tsx) �
 Cohesion: 0.25
 Nodes (8): [High] Bug — Last-write-wins תמיד מעדיף את הענן ודורס עריכות חדשות שלא נמשכו, [High] Bug — `syncUserSetting` מייצר id חדש כשחסר → שורות כפולות ללא גבול, [High] Performance — משיכת טבלה מלאה ו-push לכל רשומה ללא pagination/batching, [Low] Code Quality — `pullAllData` חסר את guard ה-`isSupabaseConfigured` שיש ל-`syncAllData`, [Low] Code Quality — ערוצי Realtime נשמרים ב-`Map` גלובלי למודול, [Medium] Bug — `created_at` נדרס בכל update, [Medium] Bug — `success: true` מוחזר גם כשהרבה pushes/merges נכשלו, `src/services/supabaseSync.ts`
 
-### Community 237 - "Community 237"
-Cohesion: 0.05
-Nodes (45): bodyTabs-big, bodyTabs-real, combo, consoleErrors, primaryPressed, background, boxShadow, color (+37 more)
-
 ### Community 238 - "Community 238"
 Cohesion: 0.22
 Nodes (7): Coach Platform — Architecture & Security, Data path (the key split), Deploy checklist, Edge functions (trusted server logic), Reminders & Web Push, Security model (RLS is the boundary), Surfaces
@@ -2030,8 +1783,8 @@ Cohesion: 0.22
 Nodes (8): 1. Executive Summary, 4. Priority Action Items, 🔴 Critical (Fix Immediately), 🟠 High (Fix Soon), 🔵 Low (Polish), 🟡 Medium (Improve), Review 02 — Contexts & Workout State Engine, Table of Contents
 
 ### Community 244 - "Community 244"
-Cohesion: 0.05
-Nodes (13): cancelRefEvent(), destroy(), disconnect(), Ee, I(), remove(), resend(), reset() (+5 more)
+Cohesion: 0.04
+Nodes (21): cancelRefEvent(), close(), closeAndRetry(), connect(), connectWithFallback(), destroy(), disconnect(), Ee (+13 more)
 
 ### Community 245 - "Community 245"
 Cohesion: 0.25
@@ -2046,12 +1799,12 @@ Cohesion: 0.18
 Nodes (9): 01 — שכבת אחסון IndexedDB ושירותי נתונים, D1. Seeding סדרתי עם cloud sync לכל פריט, D2. בדיקת ה-seed גזעית (double-seed), E1. אירוע גלובלי לא מטופס וללא payload, `src/services/dataEvents.ts`, `src/services/dataService.ts`, `src/services/workoutDb.ts`, W1. Barrel של `export *` מסתכן בהתנגשויות שמות שקטות (+1 more)
 
 ### Community 248 - "Community 248"
-Cohesion: 0.04
-Nodes (49): FilteredSwapCandidates, SmartSwapSuggestion, FilteredWorkoutCatalog, GeneratedExercise, DeleteConfirmDialog(), DeleteConfirmDialogProps, ExerciseCard, ExerciseCardProps (+41 more)
+Cohesion: 0.05
+Nodes (29): FilteredSwapCandidates, SmartSwapSuggestion, FilteredWorkoutCatalog, GeneratedExercise, DeleteConfirmDialog(), DeleteConfirmDialogProps, ExerciseList, ExerciseListItemProps (+21 more)
 
 ### Community 249 - "Community 249"
-Cohesion: 0.12
-Nodes (20): ACCESSORY_EXERCISES, ATHLETIC_EXERCISES, BAND_EXERCISES, CALISTHENICS_EXERCISES, CONDITIONING_EXERCISES, CORE_EXERCISES, FUNCTIONAL_GEAR_EXERCISES, GLUTE_EXERCISES (+12 more)
+Cohesion: 0.09
+Nodes (27): BuiltInRelease, CARDIO_RELEASE_2026_10, CatalogEntry, RELEASES, STATIC_BUILT_IN_EXERCISES, ACCESSORY_EXERCISES, ATHLETIC_EXERCISES, BAND_EXERCISES (+19 more)
 
 ### Community 250 - "Community 250"
 Cohesion: 0.29
@@ -2083,7 +1836,7 @@ Nodes (7): 9. NOTIFICATIONS & REMINDERS, Creative / Premium, Critical, Current S
 
 ### Community 258 - "Community 258"
 Cohesion: 0.11
-Nodes (38): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+30 more)
+Nodes (39): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+31 more)
 
 ### Community 259 - "Community 259"
 Cohesion: 0.29
@@ -2098,8 +1851,8 @@ Cohesion: 0.11
 Nodes (17): 10. Decide `WorkoutSession.title` concept ✅ DONE (notes-only model; ClientSessionInput shim removed; writers mirror notes→title), 1. Atomic `set_group_members` RPC ✅ DONE, 2. `coach-invite-accept` edge function should emit `'already'` ✅ DONE (v5 deployed), 3. Server-side seat enforcement on invite creation ✅ DONE (BEFORE INSERT trigger), 4. `getClientWeekAdherence` → error state ✅ DONE (throws via throwOnError readers; WeekGrid+StreakStrip SectionError fire), 5. QR-code invite dialog ✅ DONE (qrcode.react + Sheet), 6. Roster signal chips on `CoachClients` ✅ DONE (shared useRosterSignals + RowSignalChips in rosterPrimitives), 7. Messaging: "load earlier" + preview/unread aggregate ✅ DONE (getThreadPage/getGroupThreadPage + coach_thread_summaries/group_thread_summaries RPCs with JS fallback) (+9 more)
 
 ### Community 262 - "Community 262"
-Cohesion: 0.06
-Nodes (42): WorkoutDebriefCard, computeSessionStats(), CardioEffortLine, cardioEffortOf(), cardioEffortsOf(), isCardioSession(), sessionName(), withHealthMeasurements() (+34 more)
+Cohesion: 0.03
+Nodes (80): computeSessionStats(), cardioEffortOf(), isCardioSession(), CommunityTopic, POST_TOPICS, PostComposer(), PostComposerProps, PostSubmitResult (+72 more)
 
 ### Community 263 - "Community 263"
 Cohesion: 0.33
@@ -2126,8 +1879,8 @@ Cohesion: 0.06
 Nodes (39): 1 — Interruptibility: FAIL, two separate ways, 1. `prefers-reduced-transparency` IS handled — the brief says it is not, 1. `SlideToComplete` — the hot path, 2. Bottom sheets, 2 — Pointer-down response: PASS, and genuinely good, 2. The stale glass selector list is real — but it is at `tokens.css:672`, not `components.css:1472`, 2a. The canonical path — `ModalOverlay` / `<Sheet>`, 2b. The four sheets that bypass it (+31 more)
 
 ### Community 269 - "Community 269"
-Cohesion: 0.11
-Nodes (6): e(), gr(), rr(), tr(), ur(), wr()
+Cohesion: 0.14
+Nodes (5): e(), rr(), tr(), ur(), wr()
 
 ### Community 271 - "Community 271"
 Cohesion: 0.33
@@ -2170,28 +1923,24 @@ Cohesion: 0.33
 Nodes (6): 2.13 [`core/index.tsx`](src/components/workout/core/index.tsx), 2.2 [`DataContext.tsx`](src/contexts/DataContext.tsx), 2.5 [`contexts/index.ts`](src/contexts/index.ts), 2. File-by-File Analysis, Issues, Quality Assessment
 
 ### Community 281 - "Community 281"
-Cohesion: 0.02
-Nodes (142): initAI(), CardioSummary, Conversation, createConversation(), getAllConversations(), getCurrentConversation(), getOrCreateConversation(), sendMessage() (+134 more)
-
-### Community 283 - "Community 283"
-Cohesion: 0.14
-Nodes (7): BACK_BUTTON_STYLE, BODY_TEXT_STYLE, MUTED_TEXT_STYLE, PAGE_SUBTITLE_STYLE, PAGE_TITLE_STYLE, SECTION_HEADING_STYLE, openA11yWidget()
+Cohesion: 0.03
+Nodes (149): clearConversation(), Conversation, createConversation(), deleteConversation(), getAllConversations(), getCurrentConversation(), getOrCreateConversation(), sendMessage() (+141 more)
 
 ### Community 284 - "Community 284"
-Cohesion: 0.05
-Nodes (17): cancelRefEvent(), connect(), connectWithFallback(), destroy(), disconnect(), Ee, I(), remove() (+9 more)
+Cohesion: 0.04
+Nodes (21): cancelRefEvent(), close(), closeAndRetry(), connect(), connectWithFallback(), destroy(), disconnect(), Ee (+13 more)
 
 ### Community 285 - "Community 285"
 Cohesion: 0.05
 Nodes (39): Batch 16 — dispatched 2026-08-28 18:31. Amit: "תריץ את שניהם במקביל" — cleanup AND onboarding together., Batch 16 queue, now evidence-led, Competitor evidence I gathered MYSELF (2026-08-28, web) — do not re-research, Deliberately NOT in batch 14, Ground truth I verified MYSELF before writing these briefs — do not re-derive, His three asks, verbatim intent, ⚠️ IT FOUND A LIVE CONSEQUENCE I FAILED TO PLAN FOR — and it is a UX dead end, ⚠️ ITS BIGGEST FINDING — I CHECKED IT MYSELF, AND IT IS HALF RIGHT (+31 more)
 
 ### Community 286 - "Community 286"
-Cohesion: 0.06
-Nodes (8): cardStyle, ProgressSkeleton, Screen, getRadiusStyle(), RADIUS_MAP, screenSkeletonMap, SkeletonBox(), SkeletonProps
+Cohesion: 0.05
+Nodes (17): cardStyle, ProgressSkeleton, HealthImportResult, bodyText, formatWhen(), HealthCard(), HealthSection(), importResultText() (+9 more)
 
 ### Community 287 - "Community 287"
-Cohesion: 0.03
-Nodes (68): FoodLibrary, FoodLibraryProps, FoodLibrarySkeleton, NoSearchResults, SearchPrompt, CoachIntentEntry, DashboardSkeleton, FindCoachCard (+60 more)
+Cohesion: 0.07
+Nodes (37): listMyAssignments(), coachDisplayName(), coachHasPlan(), LinkedCoach, localDate(), peekLinkedCoach(), listMyCoaches(), addDays() (+29 more)
 
 ### Community 288 - "Community 288"
 Cohesion: 0.40
@@ -2214,8 +1963,8 @@ Cohesion: 0.40
 Nodes (5): [Low] Bug — race של read-modify-write יכול להפיל אירועים, [Low] Code Quality — parsing JSON לא עקבי, [Low] Security — אין guardrail על תוכן `props`, [Medium] Performance — parse מלא + stringify מלא בכל אירוע, `src/services/eventTracker.ts`
 
 ### Community 293 - "Community 293"
-Cohesion: 0.09
-Nodes (43): Aa(), ai(), ba(), Bu(), ca(), ci(), cs(), da() (+35 more)
+Cohesion: 0.08
+Nodes (48): Aa(), ai(), ba(), Bu(), ca(), ci(), cs(), da() (+40 more)
 
 ### Community 294 - "Community 294"
 Cohesion: 0.48
@@ -2226,8 +1975,8 @@ Cohesion: 0.13
 Nodes (14): 2.1 IDB Schema Design & Versioning, 2.2 CRUD vs Business Logic Separation, 2.3 Error Handling Consistency, 2.4 Duplicate Code Across Services, 2.5 Test Coverage Gaps, 2. Cross-Cutting Analysis, 3. Prioritized Recommendations, P0 — Critical (Fix Immediately) (+6 more)
 
 ### Community 296 - "Community 296"
-Cohesion: 0.09
-Nodes (37): BuildContextExtras, RecentPREntry, PR_TYPE_LABEL, PRCelebrationBanner(), PRCelebrationBannerProps, lastCompletedSetKey(), resolveExerciseKey(), usePersonalRecords() (+29 more)
+Cohesion: 0.05
+Nodes (39): WorkoutDebriefCard, ComparisonData, ExerciseSummaryItem, ExerciseSummaryItemData, ExerciseSummaryItemProps, SummaryExerciseList, SummaryExerciseListProps, resolveExerciseKey() (+31 more)
 
 ### Community 297 - "Community 297"
 Cohesion: 0.12
@@ -2254,8 +2003,8 @@ Cohesion: 0.20
 Nodes (8): דו"ח סריקה עמוקה — מה עוד כדאי לשפר (2026-06-07), ✅ מה שנבדק ונמצא תקין, סדר ביצוע מומלץ, 🔴 עדיפות 1 — אבטחה (ממצאי advisors חיים), 🟠 עדיפות 2 — השלמות מאמן (הפער האחרון לחוויה מלאה), 🟡 עדיפות 3 — איכות קוד (ממצאי הסריקה), 🟢 עדיפות 4 — ביצועים (נתוני bundle אמיתיים), 🔵 עדיפות 5 — Backlog מוצרי קיים (מהתוכניות והזיכרון)
 
 ### Community 305 - "Community 305"
-Cohesion: 0.08
-Nodes (48): Aa(), ai(), ba(), Bu(), ca(), ci(), cs(), da() (+40 more)
+Cohesion: 0.09
+Nodes (43): Aa(), ai(), ba(), Bu(), ca(), ci(), cs(), da() (+35 more)
 
 ### Community 306 - "Community 306"
 Cohesion: 0.09
@@ -2263,15 +2012,11 @@ Nodes (42): ae(), bi(), bn(), ce(), co(), e(), eu(), fp() (+34 more)
 
 ### Community 307 - "Community 307"
 Cohesion: 0.06
-Nodes (59): listCoachAssignments(), AuditEntry, listAudit(), Row, loadReportData(), getClientWeekAdherence(), auditedWrite(), AuditedWriteParams (+51 more)
+Nodes (52): AuditEntry, listAudit(), Row, writeAudit(), listCoachNotes(), auditedWrite(), computeTotalVolume(), createClientSession() (+44 more)
 
 ### Community 308 - "Community 308"
-Cohesion: 0.24
-Nodes (9): TipsSection(), TipsSectionProps, Evidence, EVIDENCE_LABELS, RUNNING_TIPS, RunningTip, TIP_TOPIC_LABELS, tipsFor() (+1 more)
-
-### Community 309 - "Community 309"
 Cohesion: 0.10
-Nodes (31): BUILT_INS, clearGates(), coach108(), Control, Db108Template, discardWorkout(), dismissCoach(), find() (+23 more)
+Nodes (24): AiEntitlementDecision, AiTaskMode, ALLOWED_MODELS, ChatMessage, ChatRequest, checkAiEntitlement(), checkRateLimit(), clampNumber() (+16 more)
 
 ### Community 310 - "Community 310"
 Cohesion: 0.05
@@ -2319,7 +2064,7 @@ Nodes (4): DONE & verified, NOT DONE — require the running-app visual-verifica
 
 ### Community 324 - "Community 324"
 Cohesion: 0.05
-Nodes (50): Backlog after batch 33, Batch 14 — PLANNED, not yet dispatched. Amit: hide the nutrition area, reversibly., Batch 19 — dispatched 2026-08-29 21:15. Amit: "תחליט אתה... רק שתיהיה תוצאה מצוינת.", Batch 29 — dispatched 2026-08-30 10:22. Amit: "תתקן ותעשה מה שצריך אני סומך אלייך"., Batch 30 CLOSED — committed `73c128a`, pushed. Batch 31 dispatched 2026-08-30 11:26., Batch 30 — THE CAPTURE ROUND. Dispatched 2026-08-30 10:48. Amit: "תעשה כל מה שאתה חושב"., Batch 32 — dispatched 2026-08-30 12:12. THE THING WE HAVE NEVER DONE., Batch 33 — dispatched 2026-08-30 13:04. THE BLOCKER. One worker. (+42 more)
+Nodes (47): Batch 14 — PLANNED, not yet dispatched. Amit: hide the nutrition area, reversibly., Batch 19 — dispatched 2026-08-29 21:15. Amit: "תחליט אתה... רק שתיהיה תוצאה מצוינת.", Batch 29 — dispatched 2026-08-30 10:22. Amit: "תתקן ותעשה מה שצריך אני סומך אלייך"., Batch 30 CLOSED — committed `73c128a`, pushed. Batch 31 dispatched 2026-08-30 11:26., Batch 32 — dispatched 2026-08-30 12:12. THE THING WE HAVE NEVER DONE., Batch 33 — dispatched 2026-08-30 13:04. THE BLOCKER. One worker., Batch 35 — THE SECOND HALF OF THE JOURNEY. One worker, debugged harness., Batch 36 — make the finish step ANSWERABLE. Narrow, not a journey. (+39 more)
 
 ### Community 325 - "Community 325"
 Cohesion: 0.13
@@ -2342,16 +2087,12 @@ Cohesion: 0.22
 Nodes (7): Anti-patterns verdict, Combined UX Critique — Sparkos Fitness (src/pages), Design Health Score (Nielsen 0-4), Minor observations, Persona red flags, Priority issues, Questions
 
 ### Community 332 - "Community 332"
-Cohesion: 0.10
-Nodes (21): al(), au(), Do(), du(), Fl(), Fo(), fu(), Gc() (+13 more)
+Cohesion: 0.08
+Nodes (34): au(), bp(), Do(), du(), ep(), Fl(), Fo(), fu() (+26 more)
 
 ### Community 333 - "Community 333"
 Cohesion: 0.14
 Nodes (13): Foundation Block (weeks 1–5), Legs (Hypertrophy Focus), Legs (Hypertrophy Focus), Lower (Strength Focus), Lower (Strength Focus), Pull (Hypertrophy Focus), Pull (Hypertrophy Focus), Push (Hypertrophy Focus) (+5 more)
-
-### Community 335 - "Community 335"
-Cohesion: 0.17
-Nodes (11): CATALOG, db, dbByKey, englishPart(), HERE, matched, OUT, parseCatalog() (+3 more)
 
 ### Community 336 - "Community 336"
 Cohesion: 0.13
@@ -2409,25 +2150,17 @@ Nodes (4): web-design-guidelines, computedHash, source, sourceType
 Cohesion: 0.67
 Nodes (3): B1. אין אינדקס `date` → סריקה מלאה + מיון JS, B2. אין ולידציה ב-`saveBodyWeight`, `src/services/bodyWeightDb.ts`
 
-### Community 350 - "Community 350"
-Cohesion: 0.06
-Nodes (40): listMyAssignments(), coachDisplayName(), coachHasPlan(), LinkedCoach, localDate(), peekLinkedCoach(), acceptErrorFromStatus(), acceptInvite() (+32 more)
-
-### Community 351 - "Community 351"
-Cohesion: 0.07
-Nodes (43): AiAnswerFooter(), AiAnswerFooterProps, ReportState, rowStyle, AiShareScope, CONSENT_KEYS, grantAiShareConsent(), hasAiShareConsent() (+35 more)
-
 ### Community 352 - "Community 352"
-Cohesion: 0.06
-Nodes (35): AiConsentScope, fitContext(), withPersona(), AIConfig, AIProvider, AiTaskMode, currentProvider, delay() (+27 more)
+Cohesion: 0.02
+Nodes (128): AiAnswerFooter(), AiAnswerFooterProps, ReportState, rowStyle, AiConsentScope, AiShareScope, CONSENT_KEYS, grantAiShareConsent() (+120 more)
 
 ### Community 354 - "Community 354"
-Cohesion: 0.05
-Nodes (41): CompareViewProps, LightboxProps, PhotoCardProps, PhotoTimeline(), TimelinePhoto, CoachNote, createCheckInFlags(), getPhotoUrls() (+33 more)
+Cohesion: 0.04
+Nodes (55): CompareViewProps, flattenPhotos(), Lightbox(), LightboxProps, PhotoCard(), PhotoCardProps, PhotoTimeline(), TimelinePhoto (+47 more)
 
 ### Community 355 - "Community 355"
-Cohesion: 0.10
-Nodes (38): ae(), bi(), ce(), co(), e(), eu(), fp(), gi() (+30 more)
+Cohesion: 0.09
+Nodes (42): ae(), bi(), bn(), ce(), co(), e(), eu(), fp() (+34 more)
 
 ### Community 356 - "Community 356"
 Cohesion: 0.67
@@ -2439,7 +2172,7 @@ Nodes (11): אזורי זמן ותאריכים מותאמים אישית, גיש
 
 ### Community 358 - "Community 358"
 Cohesion: 0.05
-Nodes (35): ActionChip, ActionChipProps, AlternativesSheet, CHIP_TONE, coachPillBase, coachPillStrong, DropSetSheet, ExerciseDisplay (+27 more)
+Nodes (57): announce(), fillDisplayNameOnce(), filledKey(), hasFilled(), isUnsetDisplayName(), markFilled(), normalizeName(), onDisplayNameUpdated() (+49 more)
 
 ### Community 359 - "Community 359"
 Cohesion: 0.67
@@ -2465,10 +2198,6 @@ Nodes (3): 2.5 [`src/constants/index.ts`](src/constants/index.ts), Issues, Quali
 Cohesion: 0.67
 Nodes (3): 2.6 [`src/constants/workoutConstants.ts`](src/constants/workoutConstants.ts), Issues, Quality Score: 8/10
 
-### Community 365 - "Community 365"
-Cohesion: 0.67
-Nodes (3): 2.7 [`src/constants/zIndex.ts`](src/constants/zIndex.ts), Issues, Quality Score: 6/10
-
 ### Community 366 - "Community 366"
 Cohesion: 0.18
 Nodes (11): אימות גיל (Age Verification), גישה טכנית, מאמץ והערכה, מודל נתונים, מצב יעד, מצב נוכחי, סיכונים, סקיל לשימוש (+3 more)
@@ -2482,12 +2211,12 @@ Cohesion: 0.14
 Nodes (35): $(), ae(), applyPatches(), B(), C(), ce(), constructor(), createDraft() (+27 more)
 
 ### Community 369 - "Community 369"
-Cohesion: 0.05
-Nodes (46): BillingPrice, CHECKOUT_ERROR_ALIASES, CheckoutError, checkoutErrorMessage(), createCheckout(), formatPrice(), isBillingLive(), KNOWN_CHECKOUT_ERRORS (+38 more)
+Cohesion: 0.04
+Nodes (63): FUNNEL_EVENTS, FunnelEvent, FunnelProps, trackFunnel(), BillingPrice, CHECKOUT_ERROR_ALIASES, CheckoutError, checkoutErrorMessage() (+55 more)
 
 ### Community 370 - "Community 370"
-Cohesion: 0.09
-Nodes (32): note(), Row, Tables, acceptInvite(), b64url(), bodyOf(), CHILD_FK, COACH_PERSONA (+24 more)
+Cohesion: 0.12
+Nodes (20): fakeTrainee(), Tables, b64url(), CHILD_FK, COACH_PERSONA, CONSENT, CORS, FakeCoachOptions (+12 more)
 
 ### Community 371 - "Community 371"
 Cohesion: 0.17
@@ -2523,7 +2252,7 @@ Nodes (3): graphify, gstack (recommended), Hebrew-first skills (installed global
 
 ### Community 381 - "Community 381"
 Cohesion: 0.10
-Nodes (27): APNS_ALERT_TEXT, APNS_HOSTS, ApnsConfig, ApnsDevice, ApnsEnvironment, ApnsPayload, ApnsSendDeps, ApnsSendOutcome (+19 more)
+Nodes (28): APNS_ALERT_TEXT, APNS_HOSTS, ApnsConfig, ApnsDevice, ApnsEnvironment, ApnsPayload, ApnsSendDeps, ApnsSendOutcome (+20 more)
 
 ### Community 385 - "Community 385"
 Cohesion: 0.18
@@ -2534,8 +2263,8 @@ Cohesion: 0.18
 Nodes (11): גישה טכנית, מאמץ והערכה, מודל נתונים, מצב יעד, מצב נוכחי, סיכונים, סקיל לשימוש, קבצים (+3 more)
 
 ### Community 390 - "Community 390"
-Cohesion: 0.04
-Nodes (78): loadLibraryModes(), materializeTemplateExercises(), positiveKg(), prescribedSetWeight(), prescribedTargetWeight(), cardioSnapshot(), CreateTemplateModal(), CreateTemplateModalProps (+70 more)
+Cohesion: 0.11
+Nodes (21): TemplateCard, TemplateCardProps, TemplateList(), TemplateListProps, ErrorState(), LoadingState(), useMountWhileOpen(), createWorkoutTemplate (+13 more)
 
 ### Community 391 - "Community 391"
 Cohesion: 0.18
@@ -2550,12 +2279,8 @@ Cohesion: 0.22
 Nodes (7): Environment, Fix, in priority order (land each with a test before starting the next), Gates, Ownership, Report, T-132 — Close the silent-write family for real: the six defects of the final sweep, Why
 
 ### Community 394 - "Community 394"
-Cohesion: 0.08
-Nodes (44): af(), ao(), bf(), bp(), cf(), df(), Dl(), ef() (+36 more)
-
-### Community 395 - "Community 395"
-Cohesion: 0.06
-Nodes (15): ColorSample, COMBOS, Locator, MEASURE, Page, Rect, Rgb, S23 (+7 more)
+Cohesion: 0.10
+Nodes (34): af(), ao(), bf(), cf(), df(), Dl(), Dt(), ef() (+26 more)
 
 ### Community 396 - "Community 396"
 Cohesion: 0.14
@@ -2566,12 +2291,12 @@ Cohesion: 0.06
 Nodes (32): 1. Card inventory, in render order, 2. Data provenance, per card, 3. The readiness / מוכנות score, precisely, 4. Zero-state behaviour — brand-new user, zero completed workouts, 5. Redundancy — the same fact, more than once, 6. Path to starting a workout, Always in the tree, Branch A — zero completed sessions (+24 more)
 
 ### Community 398 - "Community 398"
-Cohesion: 0.08
-Nodes (31): AiEntitlementDecision, AiTaskMode, ALLOWED_MODELS, authorize(), buildCorsHeaders(), ChatMessage, ChatRequest, checkAiEntitlement() (+23 more)
+Cohesion: 0.07
+Nodes (30): json(), StorageEntry, USER_STORAGE_BUCKETS, buildSignedMediaLinks(), EXPORT_TABLES, fetchTableRows(), isMissingTableError(), json() (+22 more)
 
 ### Community 399 - "Community 399"
-Cohesion: 0.11
-Nodes (16): FakePersona, buildTraineeFixtures(), iso(), message(), profile(), templateExercise(), TODAY_EXERCISES, LOG (+8 more)
+Cohesion: 0.57
+Nodes (6): buildTraineeFixtures(), iso(), message(), profile(), templateExercise(), TODAY_EXERCISES
 
 ### Community 400 - "Community 400"
 Cohesion: 0.18
@@ -2625,29 +2350,21 @@ Nodes (27): D, F(), I, k(), M(), N, S(), T() (+19 more)
 Cohesion: 0.13
 Nodes (20): buildReminderApnsPayload(), ReminderIphoneDeps, ReminderIphoneOutcome, sendReminderToIphones(), APNS_HOSTS, ApnsConfig, ApnsDevice, ApnsEnvironment (+12 more)
 
-### Community 414 - "Community 414"
-Cohesion: 0.18
-Nodes (10): CATALOG, CLASSIFICATION, dryRun, HERE, lines, missingFromFile, output, seen (+2 more)
-
 ### Community 415 - "Community 415"
 Cohesion: 0.22
 Nodes (7): Controller, Data categories, purposes & lawful bases, Data-subject rights — how they are fulfilled (already implemented), Follow-ups before production, Records of Processing Activities (ROPA) & Sub-processors, Retention, Sub-processors
 
 ### Community 416 - "Community 416"
-Cohesion: 0.33
+Cohesion: 0.27
 Nodes (11): build_col_map(), clean(), detect_meta(), fix_spacing_artifacts(), main(), parse_page(), Parse "The Bodybuilding Transformation System (Intermediate/Advanced)" PDF into, The embedded font splits some glyphs (z, q, certain caps) with stray     spaces (+3 more)
-
-### Community 417 - "Community 417"
-Cohesion: 0.06
-Nodes (36): new-home-390, docH, fold, items, new-nutrition-390, docH, fold, items (+28 more)
 
 ### Community 418 - "Community 418"
 Cohesion: 0.33
 Nodes (6): 1. [`src/pages/Dashboard.tsx`](src/pages/Dashboard.tsx) — 909 lines, Accessibility, Architectural Concerns, Code Quality Issues, Data Fetching Pattern, Hebrew/RTL
 
 ### Community 419 - "Community 419"
-Cohesion: 0.11
-Nodes (32): af(), ao(), bf(), cf(), df(), Dl(), ef(), F() (+24 more)
+Cohesion: 0.08
+Nodes (44): af(), ao(), bf(), bp(), cf(), df(), Dl(), ef() (+36 more)
 
 ### Community 420 - "Community 420"
 Cohesion: 0.33
@@ -2661,16 +2378,12 @@ Nodes (5): Native (Capacitor) setup — iOS + Android, One-time install (on macO
 Cohesion: 0.20
 Nodes (8): 1. איך מריצים את הרּיוויו (שערי איכות), 2. הקומיטים לסקירה (מקובצים לפי נושא), 3. ✅ צ'קליסט סקירה ממוקד (מה לוודא), 4. ⚠️ שינויים ויזואליים **מכוונים** (לא רגרסיות — אל תחזירו אחורה), 5. 🚫 אל תתקנו — נדחו בכוונה (false positives / YAGNI מאומתים), 6. 📋 פתוח / לעשות בהמשך (TODO), 7. המלצת זרימת רּיוויו לסשן הבא, קוד-רּיוויו — ברנץ' UX Overhaul Loop (2026-06-21)
 
-### Community 423 - "Community 423"
-Cohesion: 0.25
-Nodes (7): blocks, days, level, source, title, totalWeeks, weeklySplit
-
 ### Community 424 - "Community 424"
-Cohesion: 0.08
-Nodes (17): binaryDecode(), binaryEncode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), encode(), fr() (+9 more)
+Cohesion: 0.09
+Nodes (13): binaryDecode(), binaryEncode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), encode(), j (+5 more)
 
 ### Community 425 - "Community 425"
-Cohesion: 0.61
+Cohesion: 0.52
 Nodes (6): classify_muscle(), he(), js(), low_reps(), main(), rest_seconds()
 
 ### Community 426 - "Community 426"
@@ -2685,10 +2398,6 @@ Nodes (32): ac(), as(), Bd(), cc(), dc(), Dd(), ec(), es() (+24 more)
 Cohesion: 0.09
 Nodes (28): a(), ai(), ar, cl(), cr(), dl(), fl(), gl() (+20 more)
 
-### Community 429 - "Community 429"
-Cohesion: 0.53
-Nodes (4): available, checked_at, install_url, path
-
 ### Community 430 - "Community 430"
 Cohesion: 0.33
 Nodes (6): 5. [`src/pages/Progress.tsx`](src/pages/Progress.tsx) — 3,259 lines ⚠️ CRITICAL, Accessibility, Architectural Concerns, Code Quality Issues, Data Fetching Pattern, Hebrew/RTL
@@ -2700,10 +2409,6 @@ Nodes (30): 1. Inventory — every user-visible AI-coach surface, 2. Classificat
 ### Community 432 - "Community 432"
 Cohesion: 0.08
 Nodes (6): an(), ce(), ln, on, rn, sn
-
-### Community 433 - "Community 433"
-Cohesion: 0.07
-Nodes (33): useWorkoutSettings, loadAppSettings(), persist(), persistState(), WorkoutProvider(), writeVerified(), createInitialState(), DataAction (+25 more)
 
 ### Community 434 - "Community 434"
 Cohesion: 0.33
@@ -2725,10 +2430,6 @@ Nodes (28): ⚠️ A RESIDUAL HOLE IT NAMED AND COULD NOT CLOSE — MY RULING BE
 Cohesion: 0.08
 Nodes (27): 1.10 `FS-PRIMARY-EXPOSURE.md` — sites that are SAFE and must not be swept: all confirmed **STILL-OPEN as SAFE**, 1.1 `MOTION-GESTURE-AUDIT.md` — its own fix list says "Nothing below has been applied". Seven of eleven items have been applied. **WRONG**, 1.2 `SlideToComplete` "Zero velocity handling" — **WRONG**, 1.3 The four bypass sheets and `NumpadOverlay` — **CLOSED**, all five, 1.4 The exercise swipe, "the biggest single violation" — **CLOSED**, 1.5 `reports/04` P1 contrast — both sites **CLOSED**, 1.6 `reports/04` P1 Tabs RTL — **half closed, and the half that is open is the trap**, 1.7 `FS-PRIMARY-EXPOSURE.md` §4c — the adjacent defect it warns Batch 3 about is already fixed. **CLOSED** (+19 more)
 
-### Community 441 - "Community 441"
-Cohesion: 0.13
-Nodes (15): duration, raw, sets, volume, numbers, finishDialog, progress, summary (+7 more)
-
 ### Community 442 - "Community 442"
 Cohesion: 0.09
 Nodes (28): a(), ai(), ar, cl(), cr(), dl(), fl(), gl() (+20 more)
@@ -2738,8 +2439,8 @@ Cohesion: 0.33
 Nodes (6): 4.1 שם הכיוון, 4.2 משפט עיצובי, 4.3 תחושה רצויה, 4.4 חתימה ויזואלית, 4.5 מה הופך את זה לייחודי, 4. זהות ויזואלית
 
 ### Community 444 - "Community 444"
-Cohesion: 0.06
-Nodes (49): useWorkoutReminderSchedule(), WorkoutReminderSchedule, acceptPushRationale(), declinePushRationale(), deleteDeviceRow(), disableNativePush(), forgetLocalPushState(), getNativePushStatus() (+41 more)
+Cohesion: 0.12
+Nodes (15): o(), r(), s(), b, c, g, h, j (+7 more)
 
 ### Community 445 - "Community 445"
 Cohesion: 0.07
@@ -2760,10 +2461,6 @@ Nodes (17): bn(), bs, cn(), ei(), fn, gs(), n, o (+9 more)
 ### Community 449 - "Community 449"
 Cohesion: 0.18
 Nodes (11): argv, collect(), CPU, DEV, dismissOverlays(), IDLE_MS, now(), OUT (+3 more)
-
-### Community 452 - "Community 452"
-Cohesion: 0.08
-Nodes (41): PaceStyle, formatSpeed(), paceByStyle(), pad2(), acsmRunningMet(), acsmWalkingMet(), byEffort(), cardioMet() (+33 more)
 
 ### Community 453 - "Community 453"
 Cohesion: 0.07
@@ -2794,19 +2491,19 @@ Cohesion: 0.06
 Nodes (29): 0. What exists in the repo today (read 2026-10-29, HEAD `b81e381`), 1.1 What the plugin does on iOS (verified in source, 2026-10-29), 1.2 Android side effect of installing this plugin (important for the privacy promise), 1.3 iOS project changes, 1.4 What our server needs (Supabase Edge Function), 1.5 What Apple sees, and how to keep message text away from Apple, 1. iPhone: APNs directly, no Firebase, no Google account, 2.1 Comparison table (+21 more)
 
 ### Community 460 - "Community 460"
-Cohesion: 0.14
-Nodes (27): ac(), cc(), dc(), ec(), es(), fc(), gs(), hc() (+19 more)
+Cohesion: 0.11
+Nodes (32): ac(), as(), Bd(), cc(), dc(), Dd(), ec(), es() (+24 more)
 
 ### Community 461 - "Community 461"
-Cohesion: 0.02
-Nodes (106): WorkoutSummary, WorkoutSummaryView(), WorkoutSummaryViewProps, workoutCalories(), hook, CHIP_TONE, formatSuggestionDelta(), ProgressionChip() (+98 more)
+Cohesion: 0.07
+Nodes (33): hook, chip, increase, mkSet(), previous, renderDisplay(), CHIP_TONE, formatSuggestionDelta() (+25 more)
 
 ### Community 462 - "Community 462"
-Cohesion: 0.07
-Nodes (34): writeAudit(), addDays(), deleteScheduledWorkout(), getMySchedule(), getTodaysScheduledWorkouts(), isDeviceOffline(), markScheduleStatus(), reconcileError() (+26 more)
+Cohesion: 0.17
+Nodes (10): b, c, d, f, m, o, p, u (+2 more)
 
 ### Community 463 - "Community 463"
-Cohesion: 0.12
+Cohesion: 0.10
 Nodes (19): catch(), constructor(), cs(), ds(), execute(), fetchRequest(), finally(), fs() (+11 more)
 
 ### Community 464 - "Community 464"
@@ -2822,8 +2519,8 @@ Cohesion: 0.09
 Nodes (21): 0. Method, and what is verified vs inferred, 1. The steps, in order, 2. Every field collected, classified, 3. Shortest honest path to a first logged workout, 4. Where a user can be lost, 5. What happens to someone who quits halfway, 6. Keep / cut / defer, 7. Hebrew copy check (+13 more)
 
 ### Community 467 - "Community 467"
-Cohesion: 0.18
-Nodes (4): a, K(), s, W()
+Cohesion: 0.21
+Nodes (3): a, K(), s
 
 ### Community 468 - "Community 468"
 Cohesion: 0.08
@@ -2834,12 +2531,8 @@ Cohesion: 0.40
 Nodes (5): 9.1 Code Duplication, 9.2 Naming Misleading, 9.3 Module Dependency Graph, 9.4 Missing Abstractions, 9. Architectural Concerns
 
 ### Community 470 - "Community 470"
-Cohesion: 0.13
-Nodes (11): $(), B(), G, get(), h(), i, L(), st() (+3 more)
-
-### Community 471 - "Community 471"
-Cohesion: 0.15
-Nodes (13): cards, cardsAfter, commits, domNodesAfter, found, longestTaskMs, longTaskMs, longTasks (+5 more)
+Cohesion: 0.11
+Nodes (12): $(), B(), G, get(), h(), i, L(), P (+4 more)
 
 ### Community 472 - "Community 472"
 Cohesion: 0.26
@@ -2857,10 +2550,6 @@ Nodes (5): Error details, Instructions, Page snapshot, Test info, Test source
 Cohesion: 0.33
 Nodes (5): Error details, Instructions, Page snapshot, Test info, Test source
 
-### Community 476 - "Community 476"
-Cohesion: 0.10
-Nodes (20): consoleErrors, findings, notes, notReached, p1e_workoutFromMine, exercisesSeen, landedOn, left (+12 more)
-
 ### Community 477 - "Community 477"
 Cohesion: 0.10
 Nodes (19): 1. SAVING A WORKOUT — what does the user SEE when the save fails?, 1a. The second, weaker finish path, 2. NETWORK LOST MID-WORKOUT — and can a logged workout ever be LOST?, 3. A SYNC PUSH IS REJECTED BY THE SERVER, 4. A READ RETURNS 401 OR 403, 5. SILENT SWALLOWS ON USER-DATA PATHS, CAN A LOGGED WORKOUT BE LOST? YES. Three ways., DEFECT-2a — the 12-hour draft expiry silently deletes an unfinished workout (+11 more)
@@ -2874,8 +2563,8 @@ Cohesion: 0.10
 Nodes (7): es(), In(), ns(), qn(), ts(), tt(), Wn()
 
 ### Community 480 - "Community 480"
-Cohesion: 0.14
-Nodes (5): e(), rr(), tr(), ur(), wr()
+Cohesion: 0.09
+Nodes (10): e(), gr(), ir, mr(), qr(), rr(), tr(), ur() (+2 more)
 
 ### Community 481 - "Community 481"
 Cohesion: 0.40
@@ -2885,17 +2574,9 @@ Nodes (5): 4. [`src/pages/Nutrition.tsx`](src/pages/Nutrition.tsx) — 1,599 lin
 Cohesion: 0.40
 Nodes (5): 6. [`src/pages/Settings.tsx`](src/pages/Settings.tsx) — 2,001 lines, Accessibility, Architectural Concerns, Code Quality Issues, Hebrew/RTL
 
-### Community 483 - "Community 483"
-Cohesion: 0.15
-Nodes (13): cards, cardsAfter, commits, domNodesAfter, found, longestTaskMs, longTaskMs, longTasks (+5 more)
-
 ### Community 484 - "Community 484"
 Cohesion: 0.10
 Nodes (7): es(), In(), ns(), qn(), ts(), tt(), Wn()
-
-### Community 485 - "Community 485"
-Cohesion: 0.33
-Nodes (9): config, firstrun-390-light, home-1280-dark, home-1280-light, home-390-dark, home-390-light, pageErrors, settings-reminders-390-dark (+1 more)
 
 ### Community 486 - "Community 486"
 Cohesion: 0.40
@@ -2910,8 +2591,8 @@ Cohesion: 0.10
 Nodes (18): 10. Per-working-set targets — value: medium, size: M, 11. Reminder-time UI + a single source of truth for defaults — value: medium, size: S, 12. Deload as a visible plan event, not just a per-exercise verdict — value: medium, size: M, 1. Wire the existing progression engine into the workout — value: very high, size: S, 2. Notifications are structurally impossible in the Android build — value: very high, size: S, 3. No local reminder scheduler — the reminder toggle is a placebo — value: high, size: M, 4. Android home-screen widget — value: high, size: L, 5. Equipment-aware loading — value: high, size: S (+10 more)
 
 ### Community 489 - "Community 489"
-Cohesion: 0.07
-Nodes (30): activeTrapStack, FocusTrapOptions, getFocusableElements(), hasNonZeroRect(), useFocusTrap(), ExerciseReorder(), ActiveStepProps, Action (+22 more)
+Cohesion: 0.11
+Nodes (20): ActiveStepProps, Action, DEFAULT_COOLDOWN, DEFAULT_WARMUP, formatTime(), reducer(), RoutineItem, State (+12 more)
 
 ### Community 490 - "Community 490"
 Cohesion: 0.09
@@ -2930,8 +2611,8 @@ Cohesion: 0.29
 Nodes (7): 8. [`src/pages/WorkoutDetail.tsx`](src/pages/WorkoutDetail.tsx) — 1,176 lines, 9. [`src/pages/index.ts`](src/pages/index.ts) — 10 lines, Accessibility, Architectural Concerns, Code Quality Issues, File-by-File Analysis, Hebrew/RTL
 
 ### Community 494 - "Community 494"
-Cohesion: 0.10
-Nodes (38): AccessibilityWidget(), AccessibilityWidgetProps, CONTRAST_LABELS, LINE_SPACING_LABELS, ToggleTileProps, A11Y_BOOTSTRAP_TOGGLES, A11Y_VERSION, applyA11yPrefsToDocument() (+30 more)
+Cohesion: 0.09
+Nodes (41): AccessibilityWidget(), AccessibilityWidgetProps, CONTRAST_LABELS, LINE_SPACING_LABELS, ToggleTileProps, Listener, notifyIfChanged(), A11Y_BOOTSTRAP_TOGGLES (+33 more)
 
 ### Community 495 - "Community 495"
 Cohesion: 0.11
@@ -2954,8 +2635,8 @@ Cohesion: 0.33
 Nodes (3): DISABLED_RULES, PUBLIC_ROUTES, WCAG_TAGS
 
 ### Community 500 - "Community 500"
-Cohesion: 0.05
-Nodes (85): askRunningCoach(), cleanQuestion(), COACH_RULES, fitContext(), goalLine(), paceRange(), pct(), recentRunsLines() (+77 more)
+Cohesion: 0.03
+Nodes (133): askRunningCoach(), cleanQuestion(), COACH_RULES, fitContext(), goalLine(), paceRange(), pct(), recentRunsLines() (+125 more)
 
 ### Community 501 - "Community 501"
 Cohesion: 0.08
@@ -2970,20 +2651,12 @@ Cohesion: 0.40
 Nodes (5): 7. [`src/pages/Templates.tsx`](src/pages/Templates.tsx) — 1,143 lines, Accessibility, Architectural Concerns, Code Quality Issues, Hebrew/RTL
 
 ### Community 504 - "Community 504"
-Cohesion: 0.18
-Nodes (4): d(), deleteCacheAndMetadata(), j, T
+Cohesion: 0.17
+Nodes (5): d(), deleteCacheAndMetadata(), j, T, W()
 
 ### Community 505 - "Community 505"
-Cohesion: 0.17
-Nodes (11): DEPLOY-TODO — מה חייב לקרות בפריסה הבאה, rollback, Strava — ייבוא ריצות מהגרמין (נפרס 21.10.2026), החלטות שלך, חייבים, יציבות השרת (נוסף 22.10.2026), פקודות לבדיקה מקומית (לא נוגעות בפרודקשן), שלב 0–2 — בוצע ב-28.07.2026 (+3 more)
-
-### Community 506 - "Community 506"
-Cohesion: 0.20
-Nodes (10): steps, cardCount, commitsPerCardTap, confirmed, goal, hasStepper, pickerDomNodes, started (+2 more)
-
-### Community 507 - "Community 507"
-Cohesion: 0.20
-Nodes (10): steps, cardCount, commitsPerCardTap, confirmed, goal, hasStepper, pickerDomNodes, started (+2 more)
+Cohesion: 0.15
+Nodes (12): DEPLOY-TODO — מה חייב לקרות בפריסה הבאה, rollback, Strava — ייבוא ריצות מהגרמין (נפרס 21.10.2026), החלטות שלך, הקשחת אבטחה, DSAR, AI SSE ותחזוקת Tombstones (נוסף 06.12.2026), חייבים, יציבות השרת (נוסף 22.10.2026), פקודות לבדיקה מקומית (לא נוגעות בפרודקשן) (+4 more)
 
 ### Community 508 - "Community 508"
 Cohesion: 0.11
@@ -2993,45 +2666,17 @@ Nodes (16): 1. Coverage, 2. Findings, worst first, 3. Gate output, 4. Not covere
 Cohesion: 0.11
 Nodes (16): 1 · Verdict, 2 · Coverage — explicit, 3 · Method verification, before any verdict, 4 · The headline question — trigger contrast in default light, 5 · Findings, 6 · The two previously-unseen groups — judgement, 7 · The expanded state, 8 · What the pixels prove vs. what I infer (+8 more)
 
-### Community 510 - "Community 510"
-Cohesion: 0.22
-Nodes (9): restTimerIdle, commits, commitsPerSec, longTaskMs, longTasks, renderedPerCommit, seconds, topRendered (+1 more)
-
-### Community 513 - "Community 513"
-Cohesion: 0.22
-Nodes (9): setCompleted, stepperTaps, totals, activeWorkout, domNodes, heapMB, jsKB, longTaskMs (+1 more)
-
-### Community 514 - "Community 514"
-Cohesion: 0.22
-Nodes (9): setLoggingIdle, commits, commitsPerSec, longTaskMs, longTasks, renderedPerCommit, seconds, topRendered (+1 more)
-
-### Community 517 - "Community 517"
-Cohesion: 0.22
-Nodes (9): restTimerIdle, commits, commitsPerSec, longTaskMs, longTasks, renderedPerCommit, seconds, topRendered (+1 more)
-
-### Community 518 - "Community 518"
-Cohesion: 0.22
-Nodes (9): setCompleted, stepperTaps, totals, activeWorkout, domNodes, heapMB, jsKB, longTaskMs (+1 more)
-
-### Community 519 - "Community 519"
-Cohesion: 0.22
-Nodes (9): setLoggingIdle, commits, commitsPerSec, longTaskMs, longTasks, renderedPerCommit, seconds, topRendered (+1 more)
-
 ### Community 520 - "Community 520"
 Cohesion: 0.11
 Nodes (16): 1. Verdict, 2. Method check (mandatory, done before any new figure), 3. Findings, 4. Detail behind the PASS verdicts, 5. Commands run, 6. Could not determine, F1 — Page title stranded 196–272 px outside its own content column. Severity: MEDIUM, F2 — 259 px notch in the top band, on Settings and public profile only. Severity: LOW (+8 more)
 
 ### Community 521 - "Community 521"
-Cohesion: 0.17
-Nodes (7): LOG, NEW_TRAINEE, openHome(), settle(), test, tinyPng(), TRAINEE
+Cohesion: 0.15
+Nodes (8): LOG, NEW_TRAINEE, openHome(), settle(), test, tinyPng(), TRAINEE, FakePersona
 
 ### Community 522 - "Community 522"
 Cohesion: 0.13
 Nodes (6): bi(), eo, ho, pi(), ta(), va()
-
-### Community 523 - "Community 523"
-Cohesion: 0.15
-Nodes (10): chan(), COMBOS, Locator, lum(), MEASURE, Page, parseRgb(), ratio() (+2 more)
 
 ### Community 524 - "Community 524"
 Cohesion: 0.12
@@ -3041,17 +2686,9 @@ Nodes (16): Batch 42 — CLOSE THE FAMILY. Amit: "תתקן הכל ותעשה כ�
 Cohesion: 0.12
 Nodes (16): Batch 4 — dispatched 2026-08-28 11:47. Amit's ruling: **DELETE what does not help.**, Follow-ups T-012 surfaced and deliberately did NOT touch (batch 5), Host trap learned here — put it in every future dispatch review, Lead decisions, Ownership map — these three sets are disjoint, verified against a real glob, RTL audit the lead ran across all of `src/components/workout/**`, Shell trap learned here, [T-010] Home screen — ACCEPTED on evidence 2026-08-28 12:15 (+8 more)
 
-### Community 526 - "Community 526"
-Cohesion: 0.48
-Nodes (5): base, cpuThrottle, dev, routes, scenarios
-
-### Community 527 - "Community 527"
-Cohesion: 0.48
-Nodes (5): base, cpuThrottle, dev, routes, scenarios
-
 ### Community 528 - "Community 528"
-Cohesion: 0.03
-Nodes (90): computePoints(), computeYDomain(), GlowAreaChartProps, XY, YDomain, GradientSparkline, GradientSparklineProps, PointXY (+82 more)
+Cohesion: 0.05
+Nodes (44): computePoints(), computeYDomain(), GlowAreaChart, GlowAreaChartProps, GlowAreaMarker, GlowAreaPoint, anchorYsFromPath(), Geometry (+36 more)
 
 ### Community 529 - "Community 529"
 Cohesion: 0.12
@@ -3105,22 +2742,6 @@ Nodes (13): bodyStatsService.ts, Findings, Not determined, Note for the lead: `s
 Cohesion: 0.14
 Nodes (14): 4. (A) BLOCKERS — launching to regular USERS, A10. Missing JS chunks return `index.html` with HTTP 200, and the SW caches that HTML for 30 days, A11. No database backups, and the Supabase plan tier is unverified, A12. Nothing monitors the site or the database, A13. Health data is consented to via one bundled ToS checkbox, A1. Signing up destroys all guest data, A2. Zero production error telemetry (four compounding defects), A3. Transactional email cannot work — password reset is the only way back into an account (+6 more)
 
-### Community 545 - "Community 545"
-Cohesion: 0.05
-Nodes (49): coachClientsBody, coachHasClientRow, combo, consoleErrors, restVsEmpty, trainedVsEmpty, trainedVsRest, bg (+41 more)
-
-### Community 546 - "Community 546"
-Cohesion: 0.05
-Nodes (49): coachClientsBody, coachHasClientRow, combo, consoleErrors, restVsEmpty, trainedVsEmpty, trainedVsRest, bg (+41 more)
-
-### Community 547 - "Community 547"
-Cohesion: 0.05
-Nodes (49): coachClientsBody, coachHasClientRow, combo, consoleErrors, restVsEmpty, trainedVsEmpty, trainedVsRest, bg (+41 more)
-
-### Community 548 - "Community 548"
-Cohesion: 0.05
-Nodes (49): coachClientsBody, coachHasClientRow, combo, consoleErrors, restVsEmpty, trainedVsEmpty, trainedVsRest, bg (+41 more)
-
 ### Community 549 - "Community 549"
 Cohesion: 0.15
 Nodes (13): Batch 34 — THE REST OF THE JOURNEY. One worker., Both journey specs deliberately LEFT UNTRACKED, ⚠️⚠️ DO NOT READ THE 14:15–14:16 FRAMES AS FINDINGS — THE WORKER INVALIDATED THAT RUN ITSELF, ⚠️⚠️ EIGHTH TIMEOUT. THE ROOT CAUSE IS NOW UNAMBIGUOUS AND I AM SPLITTING THE JOB., NOT REACHED — and this is the honest gap, Noted, not filed, ✅ P1 — THE PRODUCT'S CORE JOB WORKS, AND THE NUMBERS ARE TRUE, State — MINE, 14:37 (+5 more)
@@ -3136,14 +2757,6 @@ Nodes (6): bi(), eo, ho, pi(), ta(), va()
 ### Community 552 - "Community 552"
 Cohesion: 0.15
 Nodes (13): 6. (C) BLOCKERS — CHARGING MONEY, C10. Dunning, retries and card-updater must be built by you, C11. Coach seats cannot be sold end-to-end, C12–C18. Smaller but hard gates before the first real charge, C1. There is no legal seller, C2. No automatic receipt (קבלה) on every payment and renewal, C3. No homepage cancellation link, and `cancelAtPeriodEnd` is legally insufficient, C4. No 14-day cooling-off refund path (+5 more)
-
-### Community 553 - "Community 553"
-Cohesion: 0.15
-Nodes (12): meta, bundle, capturedAt, captureMethod, colorSampling, isolation, labelling, note (+4 more)
-
-### Community 554 - "Community 554"
-Cohesion: 0.15
-Nodes (13): אימון כללי, בטן + ליבה, גב + זרועות, חזה + כתפיים, רגליים, p1a_builtIns, cardExerciseCounts, db (+5 more)
 
 ### Community 556 - "Community 556"
 Cohesion: 0.22
@@ -3165,14 +2778,6 @@ Nodes (12): Batch 26 — THE CAPTURE ROUND. Dispatched 2026-08-30 00:40. Tree cl
 Cohesion: 0.17
 Nodes (12): Batch 37 — ALL THREE ACCEPTED 2026-08-30 15:58. Five defects closed., Batch 37 — FIX ALL FIVE. Amit: "תתקן את כל החמישה". Dispatched 2026-08-30 15:42., ⭐ I ANSWERED TWO OF THE FIVE MYSELF FROM CODE — one is now a fix, one corrects my own report, Ownership map — disjoint, verified by grep. NOBODY holds the browser or the build., [T-102] The duration — ACCEPTED. **The diagnosis is the valuable part.**, [T-102] The duration that disagrees with itself + the config gap that hid nine timeouts, [T-103] The two misleading dialogs — ACCEPTED., [T-103] Two dialogs that mislead the user, one of them about losing data (+4 more)
 
-### Community 561 - "Community 561"
-Cohesion: 0.28
-Nodes (11): consoleErrors, findings, loggedSets, notes, notReached, pageErrors, startedAt, steps (+3 more)
-
-### Community 562 - "Community 562"
-Cohesion: 0.24
-Nodes (11): channelLum(), contrast(), luminance(), palette(), r1(), shootEl(), t092Flush(), t092Record() (+3 more)
-
 ### Community 563 - "Community 563"
 Cohesion: 0.22
 Nodes (9): ⚠️ AND THE STALL WAS A HARNESS MISS — it said so rather than filing a false blocker, Findings — 2 MEDIUM, 1 LOW, all real, ⚠️⚠️ IT RETRACTED TWO OF ITS OWN HIGH FINDINGS BEFORE I COULD READ THEM, Not covered, stated honestly, P3 — getting out, State — MINE, 15:35, [T-101] ACCEPTED 2026-08-30 15:35. ⭐ **THE JOURNEY IS CLOSED. THE NUMBERS ARE TRUE.**, ⭐ THE ANSWER — and I confirmed 787 with my own eyes on both frames (+1 more)
@@ -3185,129 +2790,13 @@ Nodes (11): Backlog changes from batch 31, Batch 31 — dispatched 2026-08-30 11
 Cohesion: 0.19
 Nodes (5): cs(), ga, ha(), ua(), uo()
 
-### Community 566 - "Community 566"
-Cohesion: 0.27
-Nodes (9): { body, toc }, escapeHtml(), inline(), markdown, page(), renderMarkdown(), slugify(), splitRow() (+1 more)
-
 ### Community 567 - "Community 567"
-Cohesion: 0.08
-Nodes (25): GUIDANCE_STEPS, GuidanceStep, DASHBOARD_CARDS_SOURCE, DASHBOARD_SOURCE, FIRST_RUN_HERO_SOURCE, useDismissible(), BlurLevel, blurPxMap (+17 more)
-
-### Community 568 - "Community 568"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 569 - "Community 569"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 570 - "Community 570"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 571 - "Community 571"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 572 - "Community 572"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 573 - "Community 573"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 574 - "Community 574"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 575 - "Community 575"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 576 - "Community 576"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 577 - "Community 577"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 578 - "Community 578"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 579 - "Community 579"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 580 - "Community 580"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 581 - "Community 581"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 582 - "Community 582"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 583 - "Community 583"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 584 - "Community 584"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 585 - "Community 585"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 586 - "Community 586"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 587 - "Community 587"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 588 - "Community 588"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 589 - "Community 589"
-Cohesion: 0.18
-Nodes (11): h2, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 590 - "Community 590"
-Cohesion: 0.18
-Nodes (11): subtitle, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 591 - "Community 591"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 592 - "Community 592"
-Cohesion: 0.18
-Nodes (10): meta, capturedAt, captureMethod, colorSampling, foldPx, note, scrollContainer, spec (+2 more)
-
-### Community 593 - "Community 593"
-Cohesion: 0.30
-Nodes (10): consoleErrors, findings, notes, pageErrors, probes, startedAt, taps, timeline (+2 more)
-
-### Community 594 - "Community 594"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-2
+Cohesion: 0.05
+Nodes (34): DraftConflictDialog, DraftConflictDialogProps, SupersetPickerExercise, SupersetPickerProps, activeTrapStack, FocusTrapOptions, getFocusableElements(), hasNonZeroRect() (+26 more)
 
 ### Community 595 - "Community 595"
 Cohesion: 0.08
-Nodes (38): r, w(), ea, ha, l, oe, bn(), ca() (+30 more)
-
-### Community 596 - "Community 596"
-Cohesion: 0.18
-Nodes (11): p1b_fromBuiltIn, currentExercise, drawerOrder, expectedOrder, landedOn, left, liveReached, orderMatches (+3 more)
+Nodes (37): r, w(), ea, ha, l, oe, bn(), ca() (+29 more)
 
 ### Community 597 - "Community 597"
 Cohesion: 0.13
@@ -3333,10 +2822,6 @@ Nodes (10): Batch 23 — dispatched 2026-08-29 23:05. Autonomous. Tree clean at 
 Cohesion: 0.20
 Nodes (10): Batch 24 — dispatched 2026-08-29 23:41. Autonomous. Tree clean at `81082ef`., Ownership map — disjoint, with an explicit stop-and-report guard where I cannot pre-verify, Sequencing, decided rather than defaulted, [T-073] The s23 verdict — ACCEPTED 2026-08-30 00:09. `reports/visual-qa-s23.md`, 406 lines, [T-073] The s23 verdict — settle the trigger fix in the theme that was failing, [T-074] Token sweep Batch 1 — ACCEPTED on evidence 2026-08-29 23:54. **MY GATES OWED** (2 workers live), [T-074] Token sweep, Batch 1 — introduce the two new pairs, [T-075] Five sheets bypass the good drag-to-dismiss (+2 more)
 
-### Community 603 - "Community 603"
-Cohesion: 0.20
-Nodes (10): ⚠️ FINDING 1 — I CONFIRMED THE AUDIT'S OPEN RISK, AND IT IS WORSE THAN A THIRD WRITER, ⚠️ FINDING 2 — the `DateTimeSection` deletion really is as small as the audit said, Full autonomy. Tree clean at `6adaec4`, `master` untouched at `3bf1f7f`., Ownership map — disjoint, verified against the clean tree, [T-057] The bug that destroys a setting and then syncs the destruction, [T-058] Rebuild Settings on the audit's facts, [T-059] The verdict the screenshot round never wrote, [T-060] A coach's phone fires their clients' reminders at the coach (+2 more)
-
 ### Community 604 - "Community 604"
 Cohesion: 0.13
 Nodes (7): c(), d, l(), n(), p, r(), s()
@@ -3344,46 +2829,6 @@ Nodes (7): c(), d, l(), n(), p, r(), s()
 ### Community 605 - "Community 605"
 Cohesion: 0.18
 Nodes (9): 10. Open questions — who must answer, and why it matters, 11. One-line summary of the honest position, 1. Verdicts, 2. What is already DONE — do not redo this work, 3. Corrections applied from fact-checking, 7. (D) Important, not blocking, 8. (E) Explicit non-goals for v1, SparkOS Fitness — Launch Decision Document (+1 more)
-
-### Community 606 - "Community 606"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 607 - "Community 607"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 608 - "Community 608"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 609 - "Community 609"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 610 - "Community 610"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 611 - "Community 611"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 612 - "Community 612"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 613 - "Community 613"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 614 - "Community 614"
-Cohesion: 0.22
-Nodes (9): S1, combos, consoleErrors, S2, combos, consoleErrors, S3, combos (+1 more)
-
-### Community 615 - "Community 615"
-Cohesion: 0.33
-Nodes (9): consoleErrors, findings, notes, pageErrors, screens, startedAt, taps, timeline (+1 more)
 
 ### Community 616 - "Community 616"
 Cohesion: 0.31
@@ -3417,58 +2862,6 @@ Nodes (7): Already covered (audit-before-build confirmed, do NOT rebuild), Findi
 Cohesion: 0.25
 Nodes (3): args, REQUIRED, warnOnly
 
-### Community 624 - "Community 624"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 625 - "Community 625"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 626 - "Community 626"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 627 - "Community 627"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 628 - "Community 628"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 629 - "Community 629"
-Cohesion: 0.25
-Nodes (8): fontSizes, 10px, 11px, 12px, 13px, 14px, 15px, 36px
-
-### Community 630 - "Community 630"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 631 - "Community 631"
-Cohesion: 0.25
-Nodes (8): fontSizes, 10px, 11px, 12px, 13px, 14px, 15px, 36px
-
-### Community 632 - "Community 632"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 633 - "Community 633"
-Cohesion: 0.25
-Nodes (8): fontSizes, 10px, 11px, 12px, 13px, 14px, 15px, 36px
-
-### Community 634 - "Community 634"
-Cohesion: 0.39
-Nodes (7): buttons, ring, rowCount, rowGap, rowH, rowPitch, step
-
-### Community 635 - "Community 635"
-Cohesion: 0.25
-Nodes (8): fontSizes, 10px, 11px, 12px, 13px, 14px, 15px, 36px
-
-### Community 636 - "Community 636"
-Cohesion: 0.25
-Nodes (8): p1cd_myTemplate, addedChips, cardAfterCreate, countAfterEdit, countAfterReturn, createLandedOn, dbAfterReturn, toast
-
 ### Community 637 - "Community 637"
 Cohesion: 0.17
 Nodes (19): usePWAInstall(), UsePWAInstallResult, DesktopSidebarInstallButton, PWAInstallCard, BeforeInstallPromptEvent, buildSnapshot(), cachedSnapshot, detectInstalled() (+11 more)
@@ -3477,13 +2870,9 @@ Nodes (19): usePWAInstall(), UsePWAInstallResult, DesktopSidebarInstallButton, P
 Cohesion: 0.25
 Nodes (6): 1. Create the keystore (owner only, once), 2. Create `android/keystore.properties`, 3. Build the signed AAB, 4. Verify it really is signed, Android release signing, If `keystore.properties` is missing
 
-### Community 641 - "Community 641"
-Cohesion: 0.06
-Nodes (28): ay(), cy(), gy(), iy(), ny(), oy(), wy(), a (+20 more)
-
 ### Community 642 - "Community 642"
-Cohesion: 0.09
-Nodes (37): r, c, ea, xe, Af(), bn(), ca(), cf (+29 more)
+Cohesion: 0.10
+Nodes (31): CardioSummary, AIContext, buildContext(), computeTopExercises(), DataSufficiency, EQUIPMENT_HE, extractPainAndNoteSignals(), extractRecentPRs() (+23 more)
 
 ### Community 643 - "Community 643"
 Cohesion: 0.13
@@ -3493,93 +2882,57 @@ Nodes (7): c(), d, l(), n(), p, r(), s()
 Cohesion: 0.50
 Nodes (4): ⚠️⚠️ ONBOARDING CANNOT BE COMPLETED. AND THE SKIP BUTTON IS DEAD TOO., Scope, swept by me — the family, not the symbol, [T-097] The usage test — ⏱ TIMED OUT, and it found the most important defect in 32 batches, ⚠️ THIS IS OUR OWN BUG, FROM BATCH 21, AND I OWN IT
 
-### Community 645 - "Community 645"
-Cohesion: 0.07
-Nodes (27): AIChatOptions, AIErrorCode, AIMessage, ChatMessage, formatRateLimitMessage(), humanizeAIError(), MESSAGES, CoachTurn (+19 more)
-
 ### Community 646 - "Community 646"
-Cohesion: 0.08
-Nodes (35): BICEP_NAME_PATTERNS, buildCoachingVerdict(), CANONICAL_MUSCLE_ORDER, canonicalizeVolumeMuscle(), CanonicalMuscleGroup, classifyVolumeZone(), computeVolumeLandmarks(), ComputeVolumeLandmarksOptions (+27 more)
-
-### Community 647 - "Community 647"
-Cohesion: 0.08
-Nodes (26): CardioEditSheet(), parseClock(), parseDecimal(), todayIso(), CardioEntryForm, CardioFormInitial, CardioFormValues, distanceToKm() (+18 more)
+Cohesion: 0.14
+Nodes (7): BACK_BUTTON_STYLE, BODY_TEXT_STYLE, MUTED_TEXT_STYLE, PAGE_SUBTITLE_STYLE, PAGE_TITLE_STYLE, SECTION_HEADING_STYLE, openA11yWidget()
 
 ### Community 648 - "Community 648"
-Cohesion: 0.09
-Nodes (30): emitChangeFor(), emitChangesForTables(), EmittableTable, PendingReflection, REFLECTED_TABLES, ReflectedTable, reflectRows(), CrossTabEventMessage (+22 more)
-
-### Community 649 - "Community 649"
-Cohesion: 0.09
-Nodes (31): AIError, getAIProvider(), buildGroundingLibrary(), clamp(), extractCoreTokens(), extractPercentTokens(), groundFoodItemWithLibrary(), isAiMealParserAvailable() (+23 more)
+Cohesion: 0.06
+Nodes (49): CreateTemplateModal(), CreateTemplateModalProps, DraftTemplateExercise, MUSCLE_FILTERS, TemplateExerciseInput, getPersonalExercises, convertBuiltInToWorkoutTemplate(), emitChangesForTables() (+41 more)
 
 ### Community 650 - "Community 650"
 Cohesion: 0.06
 Nodes (37): noAutofocus, useSemanticElements, noForEach, useOptionalChain, noUnusedImports, noUnusedVariables, useExhaustiveDependencies, formatter (+29 more)
 
-### Community 651 - "Community 651"
-Cohesion: 0.10
-Nodes (30): AdvicePhase, isPlanHeading(), PLAN_HEADINGS, stripMarkdownLine(), buildDeloadTemplateInput(), buildPlateauBrief(), createDeloadTemplateFromRecent(), DELOAD_USER_PROMPT (+22 more)
-
 ### Community 652 - "Community 652"
-Cohesion: 0.07
-Nodes (19): useAiAvailability(), englishOf(), EXERCISE_IMAGE_PATHS, getExerciseImage(), getExerciseImages(), accentCard, AskPanelAuthBoundary, card (+11 more)
+Cohesion: 0.18
+Nodes (10): BACK, Ellipse, FRONT, MuscleMapProps, Rect, Shape, KEY_TO_REGIONS, MuscleRegion (+2 more)
 
 ### Community 653 - "Community 653"
-Cohesion: 0.11
-Nodes (27): resolveCardioActivity(), cardioExerciseName(), isCardioRow(), LibraryTemplateRow, ProgramDay, ProgramExercise, rowDistanceKm(), rowDistanceText() (+19 more)
+Cohesion: 0.04
+Nodes (61): CoachOfflineError, Row, toAssignment(), toCoachClient(), toCoachProfile(), toProgramTemplate(), toSubscription(), templateToEditableDays() (+53 more)
 
 ### Community 654 - "Community 654"
-Cohesion: 0.13
-Nodes (26): b, f(), g, j, k(), N(), p, v() (+18 more)
-
-### Community 655 - "Community 655"
-Cohesion: 0.13
-Nodes (26): b, f(), g, j, k(), N(), p, v() (+18 more)
+Cohesion: 0.11
+Nodes (30): b, f(), g, j, k(), N(), p, v() (+22 more)
 
 ### Community 656 - "Community 656"
 Cohesion: 0.10
-Nodes (17): ExportCalendarButton(), ExportCalendarButtonProps, DayCard(), DayCardProps, shortDate(), STATUS_META, TemplatePickerSheet(), WeekDay (+9 more)
-
-### Community 657 - "Community 657"
-Cohesion: 0.32
-Nodes (6): consoleErrors, steps, viewport, height, tag, width
-
-### Community 658 - "Community 658"
-Cohesion: 0.40
-Nodes (6): cropRect(), frameGroup(), sampleColors(), scrollport(), setScrollTop(), stitchScrollport()
+Nodes (18): ExportCalendarButton(), ExportCalendarButtonProps, DayCard(), DayCardProps, ScheduleCalendar(), shortDate(), STATUS_META, TemplatePickerSheet() (+10 more)
 
 ### Community 659 - "Community 659"
-Cohesion: 0.07
-Nodes (27): CARD_STYLE, DIVIDER, LegalLinksSection(), LINKS, ROW_STYLE, partsOf(), switchOf(), contrastRatio() (+19 more)
+Cohesion: 0.08
+Nodes (25): contrastOn(), declaration(), grabber(), luminance(), resolveInBlock(), Rgba, SHEET_FILL_DARK, SHEET_FILL_HC (+17 more)
 
 ### Community 660 - "Community 660"
-Cohesion: 0.14
-Nodes (19): AdminErrorCode, AdminResult, AdminUser, AdminUserRole, asString(), isNotAppAdmin(), listAdminUsers(), Row (+11 more)
+Cohesion: 0.21
+Nodes (5): englishOf(), EXERCISE_IMAGE_PATHS, getExerciseImage(), getExerciseImages(), TAB_IDS
 
 ### Community 661 - "Community 661"
 Cohesion: 0.33
 Nodes (6): 9. Sequenced plan, M0 — "Stop the bleeding" (the site is already live), M1 — Free closed pilot, ~20 invited Hebrew users, M2 — Public free launch (open signups, strangers), M3 — First real coach with real clients, M4 — Take money
 
 ### Community 662 - "Community 662"
-Cohesion: 0.09
-Nodes (30): Ar(), Bt(), cd(), Cn(), cu(), de(), el(), en() (+22 more)
-
-### Community 663 - "Community 663"
-Cohesion: 0.09
-Nodes (21): flattenPhotos(), Lightbox(), PhotoCard(), arrowKeyTargetIndex(), INDICATOR_SPRING, SegmentedControl, SegmentedControlProps, SegmentOption (+13 more)
+Cohesion: 0.25
+Nodes (8): Batch 30 — THE CAPTURE ROUND. Dispatched 2026-08-30 10:48. Amit: "תעשה כל מה שאתה חושב"., Consequence, stated plainly: the set-logging screen is photographed HALF FIXED, Ownership map, [T-092] Photograph two batches of arithmetic, [T-093] The defect family a --fs-primary sweep walks straight past, The five rules that cost five dead capture rounds — all in the brief, none optional, The measurement-JSON gap is fixed STRUCTURALLY, not as a step, Why capture comes BEFORE the four remaining token sites — I am applying my own rule to myself
 
 ### Community 664 - "Community 664"
-Cohesion: 0.15
-Nodes (17): completedToday(), todayKey(), WeeklyGrid, WeeklyGridProps, useWorkoutStreak(), WorkoutStreakResult, NOW, DAYS (+9 more)
-
-### Community 665 - "Community 665"
-Cohesion: 0.12
-Nodes (26): Ah(), bm(), ch(), cm(), dh(), dm(), fh(), fm() (+18 more)
+Cohesion: 0.25
+Nodes (8): 2.1 CRUD vs Business Logic Separation, 2.2 Consistency of Patterns, 2.3 Duplicate Code Across Services, 2.4 Supabase Sync Reliability & Conflict Resolution, 2.5 Offline Queue Robustness, 2.6 Error Handling Consistency, 2.7 Test Coverage Gaps, 2. Cross-Cutting Analysis
 
 ### Community 666 - "Community 666"
-Cohesion: 0.12
-Nodes (16): corsHeaders(), DEFAULT_ORIGINS, env(), json(), IsraelNow, ReminderRow, WEEKDAY_INDEX, readApnsConfig() (+8 more)
+Cohesion: 0.18
+Nodes (8): IsraelNow, ReminderRow, WEEKDAY_INDEX, timingSafeEqual(), ALLOWED_EXACT_PUSH_HOSTS, ALLOWED_PUSH_HOST_SUFFIXES, isAllowedPushEndpoint(), isValidPublicHostname()
 
 ### Community 667 - "Community 667"
 Cohesion: 0.09
@@ -3590,32 +2943,8 @@ Cohesion: 0.11
 Nodes (8): ANIMATION_PRESETS, MOTION_CURVES, SPRING_BOUNCY, SPRING_PRESETS, EmptyStateProps, FS, ILLUSTRATIONS, SIZE_CLASSES
 
 ### Community 669 - "Community 669"
-Cohesion: 0.16
-Nodes (15): EQUIPMENT_LABELS, GOAL_LABELS, OnboardingDesktopRail(), OnboardingDesktopRailProps, STEP_LABELS, COACH_STEPS, DEFAULT_ONBOARDING, INVITED_STEPS (+7 more)
-
-### Community 670 - "Community 670"
-Cohesion: 0.33
-Nodes (6): fontSizes, 12px, 13px, 14px, 15px, 36px
-
-### Community 671 - "Community 671"
-Cohesion: 0.33
-Nodes (6): fontSizes, 12px, 13px, 14px, 15px, 36px
-
-### Community 672 - "Community 672"
-Cohesion: 0.33
-Nodes (6): fontSizes, 12px, 13px, 14px, 15px, 36px
-
-### Community 673 - "Community 673"
-Cohesion: 0.33
-Nodes (6): fontSizes, 12px, 13px, 14px, 15px, 36px
-
-### Community 674 - "Community 674"
-Cohesion: 0.33
-Nodes (5): generatedAt, note, records, spec, task
-
-### Community 675 - "Community 675"
 Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-0
+Nodes (5): D(), di(), gm(), I(), M()
 
 ### Community 676 - "Community 676"
 Cohesion: 0.08
@@ -3629,313 +2958,17 @@ Nodes (11): Commands and real results, Could NOT verify (needs a real phone), Fi
 Cohesion: 0.67
 Nodes (3): 2.12 [`src/styles/tokens.css`](src/styles/tokens.css), Issues, Quality Score: 7/10
 
-### Community 679 - "Community 679"
-Cohesion: 0.05
-Nodes (49): a-home, controls, a-home-dark, controls, url, url, b-progress, controls (+41 more)
-
-### Community 680 - "Community 680"
-Cohesion: 0.40
-Nodes (4): commit, misses, readings, tag
-
-### Community 681 - "Community 681"
-Cohesion: 0.40
-Nodes (4): commit, misses, readings, tag
-
-### Community 682 - "Community 682"
-Cohesion: 0.40
-Nodes (4): commit, misses, readings, tag
-
-### Community 683 - "Community 683"
-Cohesion: 0.33
-Nodes (6): controls, exits, text, url, screens, 0-cold-launch
-
-### Community 684 - "Community 684"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-1
-
-### Community 685 - "Community 685"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-2
-
-### Community 686 - "Community 686"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-3
-
-### Community 687 - "Community 687"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 2-home
-
-### Community 688 - "Community 688"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 2-home-first-paint
-
-### Community 689 - "Community 689"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 3-hop-0
-
-### Community 690 - "Community 690"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 3-live-workout
-
-### Community 691 - "Community 691"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 4-after-set-1
-
-### Community 692 - "Community 692"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 4-after-set-2
-
-### Community 693 - "Community 693"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 6-after-reload
-
-### Community 694 - "Community 694"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 0-cold-launch
-
-### Community 695 - "Community 695"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-after-pause_workout
-
-### Community 696 - "Community 696"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-at_program
-
 ### Community 697 - "Community 697"
 Cohesion: 0.09
 Nodes (32): AgeGate(), BODY_STYLE, EYEBROW_STYLE, PANEL_STYLE, TITLE_STYLE, AgeGateContext, AgeGateContextValue, AgeGateProvider() (+24 more)
 
-### Community 698 - "Community 698"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-at_settings
-
-### Community 699 - "Community 699"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-at_templates
-
-### Community 700 - "Community 700"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-at_workout
-
-### Community 701 - "Community 701"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 10-back-blocked_workout
-
-### Community 702 - "Community 702"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-0
-
-### Community 703 - "Community 703"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-1
-
 ### Community 704 - "Community 704"
-Cohesion: 0.03
-Nodes (169): clearConversation(), deleteConversation(), syncConversation(), AddMealModalProps, FIELDS, GoalsEditorProps, isMeasured(), missingProfileFields() (+161 more)
-
-### Community 705 - "Community 705"
-Cohesion: 0.18
-Nodes (11): controls, exits, text, url, controls, exits, text, url (+3 more)
-
-### Community 706 - "Community 706"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 2-home-first-paint
-
-### Community 707 - "Community 707"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 3-hop-0
-
-### Community 708 - "Community 708"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 3-live-workout
+Cohesion: 0.02
+Nodes (164): ErrorShape, httpStatusOf(), isRetriableError(), isTransientError(), NON_RETRIABLE_STATUS, RETRIABLE_SQLSTATES, TRANSIENT_POSTGREST_CODES, clearDeadLetterStore() (+156 more)
 
 ### Community 709 - "Community 709"
 Cohesion: 0.12
 Nodes (5): ie(), je(), ne(), S(), w()
-
-### Community 710 - "Community 710"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 4-after-set-2
-
-### Community 711 - "Community 711"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 6-after-reload
-
-### Community 712 - "Community 712"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 6-after-resume-answered
-
-### Community 713 - "Community 713"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 7-finish-confirm
-
-### Community 714 - "Community 714"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 7-summary
-
-### Community 715 - "Community 715"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress
-
-### Community 716 - "Community 716"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-exit-audit
-
-### Community 717 - "Community 717"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-1-אימונים
-
-### Community 718 - "Community 718"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-2-גוף
-
-### Community 719 - "Community 719"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-3-התאוששות
-
-### Community 720 - "Community 720"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-4-tab4
-
-### Community 721 - "Community 721"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-5-tab5
-
-### Community 722 - "Community 722"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-create-modal
-
-### Community 723 - "Community 723"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-more-sheet
-
-### Community 724 - "Community 724"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-template-after-add-0
-
-### Community 725 - "Community 725"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-template-after-add-1
-
-### Community 726 - "Community 726"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-template-editor-exits
-
-### Community 727 - "Community 727"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-template-picker-0
-
-### Community 728 - "Community 728"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-template-picker-1
-
-### Community 729 - "Community 729"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-templates-after-create
-
-### Community 730 - "Community 730"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-templates
-
-### Community 731 - "Community 731"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-workout-from-template
-
-### Community 732 - "Community 732"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-workout-from-template-final
-
-### Community 733 - "Community 733"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-1
-
-### Community 734 - "Community 734"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-2
-
-### Community 735 - "Community 735"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-3
-
-### Community 736 - "Community 736"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1b-after-drawer-close
-
-### Community 737 - "Community 737"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1b-exercise-drawer
-
-### Community 738 - "Community 738"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1b-exit-audit
-
-### Community 739 - "Community 739"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1b-workout
-
-### Community 740 - "Community 740"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1c-after-create
-
-### Community 741 - "Community 741"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1c-create-sheet
-
-### Community 742 - "Community 742"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-after-add-0
-
-### Community 743 - "Community 743"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-after-add-1
-
-### Community 744 - "Community 744"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-after-save
-
-### Community 745 - "Community 745"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-editor
-
-### Community 746 - "Community 746"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-picker-0
-
-### Community 747 - "Community 747"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1d-picker-1
-
-### Community 748 - "Community 748"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1e-exit-audit
-
-### Community 749 - "Community 749"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P1e-workout
-
-### Community 750 - "Community 750"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P2f-progress
-
-### Community 751 - "Community 751"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P2f-progress-exit-audit
-
-### Community 752 - "Community 752"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P2g-after-escape-1
-
-### Community 753 - "Community 753"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P2g-after-escape-2
-
-### Community 754 - "Community 754"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, P2g-sheet-stuck
-
-### Community 755 - "Community 755"
-Cohesion: 0.40
-Nodes (5): templates-settle-0, controls, exits, text, url
 
 ### Community 756 - "Community 756"
 Cohesion: 0.47
@@ -3946,72 +2979,28 @@ Cohesion: 0.47
 Nodes (3): Test, Test, ExampleUnitTest
 
 ### Community 758 - "Community 758"
-Cohesion: 0.04
-Nodes (114): c(), f(), g(), h(), l(), s(), u(), A() (+106 more)
-
-### Community 759 - "Community 759"
-Cohesion: 0.83
-Nodes (3): both(), setTheme(), shoot()
-
-### Community 760 - "Community 760"
-Cohesion: 0.83
-Nodes (3): both(), setTheme(), shoot()
-
-### Community 761 - "Community 761"
-Cohesion: 0.83
-Nodes (3): both(), setTheme(), shoot()
-
-### Community 762 - "Community 762"
-Cohesion: 0.60
-Nodes (3): consoleErrors, results, surface
-
-### Community 763 - "Community 763"
-Cohesion: 0.60
-Nodes (3): consoleErrors, results, surface
-
-### Community 764 - "Community 764"
-Cohesion: 0.60
-Nodes (3): consoleErrors, results, surface
+Cohesion: 0.11
+Nodes (28): At(), Au(), bt, bu(), Dt(), ih(), jt(), lc() (+20 more)
 
 ### Community 765 - "Community 765"
 Cohesion: 0.48
 Nodes (4): BridgeActivity, Bundle, MainActivity, Override
-
-### Community 766 - "Community 766"
-Cohesion: 0.40
-Nodes (3): enterWizard(), setTheme(), Theme
 
 ### Community 769 - "Community 769"
 Cohesion: 0.22
 Nodes (8): aa(), ca(), ia, la(), oa(), ra(), tn, u()
 
 ### Community 770 - "Community 770"
-Cohesion: 0.13
-Nodes (14): buildSignedMediaLinks(), EXPORT_TABLES, fetchTableRows(), isMissingTableError(), json(), listUserObjects(), Row, SignedMediaItem (+6 more)
-
-### Community 771 - "Community 771"
-Cohesion: 0.22
-Nodes (12): JoinedCoachLine(), joinedLinePrefix(), JoinedCoach, getWeightGoalFromOnboarding(), isFilled(), postOnboardingDestination(), saveOnboardingData(), savePartialOnboardingData() (+4 more)
-
-### Community 772 - "Community 772"
-Cohesion: 0.13
-Nodes (11): appendParams(), endpointURL(), gr(), ir, match(), mr(), processResponse(), protocol() (+3 more)
-
-### Community 773 - "Community 773"
-Cohesion: 0.17
-Nodes (11): BACK, Ellipse, FRONT, MuscleMap(), MuscleMapProps, Rect, Shape, KEY_TO_REGIONS (+3 more)
+Cohesion: 0.40
+Nodes (5): Backlog after batch 33, Scope sweep — independent, family-wide: 6 hits, ONE defect, [T-098] The blocker — ACCEPTED 2026-08-30 13:26. **A new user can get in again.**, ⚠️ TWO CORRECTIONS TO MY OWN FINDINGS, both material, Verified baseline — 2026-08-30 13:26, MINE, on a confirmed-static tree
 
 ### Community 774 - "Community 774"
-Cohesion: 0.26
-Nodes (11): getAudioContext(), playBeep(), playDing(), playHeartbeat(), playRestEndSound(), playSetCompleteSound(), playSuccess(), playWorkoutCompleteSound() (+3 more)
+Cohesion: 0.40
+Nodes (5): 9. Recommendations Summary, Critical (Fix Now), High Priority (Next Sprint), Low Priority (Nice to Have), Medium Priority (Backlog)
 
 ### Community 775 - "Community 775"
 Cohesion: 0.14
 Nodes (13): Foundation Block (weeks 1–5), Legs (Hypertrophy Focus), Legs (Hypertrophy Focus), Lower (Strength Focus), Lower (Strength Focus), Pull (Hypertrophy Focus), Pull (Hypertrophy Focus), Push (Hypertrophy Focus) (+5 more)
-
-### Community 776 - "Community 776"
-Cohesion: 0.16
-Nodes (11): PlanSetRow, PlanSetRowProps, StepperField, StepperFieldProps, usePlanPreviousData(), buildEmptySets(), containerVariants, ExerciseSelector (+3 more)
 
 ### Community 777 - "Community 777"
 Cohesion: 0.15
@@ -4022,48 +3011,12 @@ Cohesion: 0.28
 Nodes (6): AppError, isAppError(), NotFoundError, StorageError, SyncError, ValidationError
 
 ### Community 779 - "Community 779"
-Cohesion: 0.15
-Nodes (6): LoadingSpinner(), LoadingSpinnerProps, sizeMap, SpinnerSize, SpinnerVariant, variantMap
+Cohesion: 0.50
+Nodes (4): 1.1 `indexedDBCore.ts`, Issues, Recommendations, Strengths
 
 ### Community 780 - "Community 780"
-Cohesion: 0.20
-Nodes (10): useOnboardingWizard(), OnboardingFlow(), FirstWorkoutPick, FirstWorkoutStep(), FirstWorkoutStepProps, meta, cloud, OFFER (+2 more)
-
-### Community 781 - "Community 781"
-Cohesion: 0.25
-Nodes (7): ChoiceStep(), ChoiceStepProps, OAuthProvider, offersApple(), offersGoogle(), signInWithApple, signInWithGoogle
-
-### Community 782 - "Community 782"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 783 - "Community 783"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 784 - "Community 784"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 785 - "Community 785"
-Cohesion: 0.18
-Nodes (11): timer, color, contrast, dir, fontSize, h, name, onBg (+3 more)
-
-### Community 786 - "Community 786"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 787 - "Community 787"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 788 - "Community 788"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
-
-### Community 791 - "Community 791"
-Cohesion: 0.11
-Nodes (18): atRest, blockers, composerBottom, composerTop, innerHeight, mainScrollTop, scrolledWithoutSticky, blockers (+10 more)
+Cohesion: 0.50
+Nodes (4): 1.5 `waterService.ts`, Architectural Concerns, Issues, Strengths
 
 ### Community 817 - "Community 817"
 Cohesion: 0.18
@@ -4072,10 +3025,6 @@ Nodes (9): Build, in priority order (land each with tests before starting the ne
 ### Community 818 - "Community 818"
 Cohesion: 0.33
 Nodes (6): 3.1 Context Re-render Prevention, 3.2 Workout Reducer Action Routing, 3.3 Three-Context Split (State, Dispatch, Derived), 3.4 Auto-Save Reliability & Edge Cases, 3.5 State Hydration Safety, 3. Cross-Cutting Analysis
-
-### Community 819 - "Community 819"
-Cohesion: 0.20
-Nodes (10): tokens, accent, btnBg, btnText, heading, ink, muted, primary (+2 more)
 
 ### Community 820 - "Community 820"
 Cohesion: 0.07
@@ -4125,10 +3074,6 @@ Nodes (3): 2.8 [`workoutSelectors.ts`](src/components/workout/core/workoutSelect
 Cohesion: 0.67
 Nodes (3): 2.9 [`WorkoutContext.tsx`](src/components/workout/core/WorkoutContext.tsx), Issues, Quality Assessment
 
-### Community 832 - "Community 832"
-Cohesion: 0.09
-Nodes (24): runner-home-1280, docH, fold, items, runner-nutrition-1280, docH, fold, items (+16 more)
-
 ### Community 833 - "Community 833"
 Cohesion: 0.67
 Nodes (3): 2.13 [`src/styles/global.css`](src/styles/global.css), Issues, Quality Score: 4.5/10
@@ -4139,51 +3084,31 @@ Nodes (15): ⚠️ Blind Spots (completeness critic — what this audit did NOT 
 
 ### Community 835 - "Community 835"
 Cohesion: 0.03
-Nodes (67): CoachHome(), coachLinksGeneration(), getGroupUnreadCount(), BulkSendResult, clearLinkStateRetry(), ClientThreadSummary, CoachLink, CoachLinkState (+59 more)
+Nodes (73): assignProgramToGroup(), AssignProgramToGroupInput, AssignProgramToGroupResult, chunk(), NewAssignment, ProgramDayInput, ProgramDayRef, resolveProgramDays() (+65 more)
 
 ### Community 836 - "Community 836"
 Cohesion: 0.20
 Nodes (10): HOOKS, `src/hooks/fitness/useFitnessInsights.ts`, `src/hooks/useCelebration.ts`, `src/hooks/useFocusTrap.ts`, `src/hooks/useHaptics.ts`, `src/hooks/useMobileKeyboard.ts`, `src/hooks/usePullToRefresh.ts`, `src/hooks/useReducedMotion.ts` (+2 more)
-
-### Community 837 - "Community 837"
-Cohesion: 0.04
-Nodes (60): announce(), fillDisplayNameOnce(), filledKey(), hasFilled(), isUnsetDisplayName(), markFilled(), normalizeName(), onDisplayNameUpdated() (+52 more)
 
 ### Community 838 - "Community 838"
 Cohesion: 0.08
 Nodes (23): 04 — Hooks, Utils, Contexts, Constants, Types, Errors, Data, Config, `biome.json`, CONFIG, CONTEXTS, `index.html` / `netlify.toml` / `postcss.config.js`, OTHER, `src/App.tsx`, `src/constants/*` (+15 more)
 
 ### Community 839 - "Community 839"
-Cohesion: 0.04
-Nodes (75): reAddBodyWeight(), replaceBodyWeightFromCloud(), AIConversationLike, AIMessageLike, mergeAIConversationsFromCloud(), mergeGenericRecords(), replaceAIConversationsFromCloud(), replaceBodyMeasurementsFromCloud() (+67 more)
+Cohesion: 0.50
+Nodes (4): 1.7 `supabaseAuth.ts`, Architectural Concerns, Issues, Strengths
 
 ### Community 840 - "Community 840"
 Cohesion: 0.12
 Nodes (15): 1. What changed, before -> after, 2. Files touched, 3. Commands and real results, 4. What I could NOT verify, and why, 5. Needs from others / follow-ups (ranked), Final summary (14:05), Findings before coding (affect the brief), Found while verifying, NOT fixed (pre-existing, outside the header fix) (+7 more)
-
-### Community 841 - "Community 841"
-Cohesion: 0.33
-Nodes (7): buttons, ring, rowCount, step, subtitle, missing, name
-
-### Community 842 - "Community 842"
-Cohesion: 0.33
-Nodes (7): buttons, ring, rowCount, step, subtitle, missing, name
-
-### Community 843 - "Community 843"
-Cohesion: 0.33
-Nodes (7): buttons, ring, rowCount, step, subtitle, missing, name
-
-### Community 844 - "Community 844"
-Cohesion: 0.33
-Nodes (7): buttons, ring, rowCount, step, subtitle, missing, name
 
 ### Community 845 - "Community 845"
 Cohesion: 0.27
 Nodes (7): dn, e(), gn(), i(), _n, pn(), s()
 
 ### Community 846 - "Community 846"
-Cohesion: 0.22
-Nodes (7): AppLocale, Direction, directionFor(), LocaleContext, LocaleContextValue, LocaleProvider(), RTL_LOCALES
+Cohesion: 0.03
+Nodes (68): subscribeToUserTable(), UserTableChange, GoalsEditor, DataProvider(), GuidanceProvider(), useGuidance(), ACCENT_THEME, PAGE_CLASSES (+60 more)
 
 ### Community 847 - "Community 847"
 Cohesion: 0.27
@@ -4198,28 +3123,24 @@ Cohesion: 0.13
 Nodes (13): 13 משטחים ששודרגו, 🛠️ Follow-ups מומלצים (לא חוסם, לא טופל בכוונה), `GlowAreaChart` — ציור חוזר בהחלפת טאבים, GSAP Animation Suite — סיכום עבודה ומה כדאי בהמשך, אימות, 📋 הערה על עלות, הערות סקירה ברמת "note only" (השארתי בכוונה), חוב קיים מראש (לא קשור לעבודה הזו) (+5 more)
 
 ### Community 850 - "Community 850"
-Cohesion: 0.05
-Nodes (32): binaryEncode(), cloneRequestState(), containedBy(), contains(), delete(), encode(), explain(), fr() (+24 more)
+Cohesion: 0.10
+Nodes (11): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), j, jr(), onConnMessage() (+3 more)
 
 ### Community 851 - "Community 851"
 Cohesion: 0.29
 Nodes (5): i, l, n, r, s
 
 ### Community 852 - "Community 852"
-Cohesion: 0.19
-Nodes (9): DEFAULT_PROFILE, ACTIVITY_MAP, ActivityMultiplier, calculateBMR(), calculateTDEE(), GOAL_MAP, TDEEResult, UNKNOWN_TDEE (+1 more)
+Cohesion: 0.27
+Nodes (8): ACTIVITY_MAP, ActivityMultiplier, calculateBMR(), calculateTDEE(), GOAL_MAP, TDEEResult, UNKNOWN_TDEE, WeightGoal
 
 ### Community 853 - "Community 853"
 Cohesion: 0.10
-Nodes (11): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), j, onConnMessage(), t (+3 more)
-
-### Community 855 - "Community 855"
-Cohesion: 0.06
-Nodes (9): ajax(), batchSend(), connect(), connectWithFallback(), isConnected(), poll(), Re, transportConnect() (+1 more)
+Nodes (11): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), j, jr(), onConnMessage() (+3 more)
 
 ### Community 857 - "Community 857"
-Cohesion: 0.25
-Nodes (3): PageErrorBoundary, PageErrorBoundaryProps, PageErrorBoundaryState
+Cohesion: 0.67
+Nodes (3): 2.16 [`src/styles/typography.css`](src/styles/typography.css), Issues, Quality Score: 6.5/10
 
 ### Community 858 - "Community 858"
 Cohesion: 0.06
@@ -4230,16 +3151,8 @@ Cohesion: 0.13
 Nodes (11): $(), B(), G, get(), h(), i, L(), st() (+3 more)
 
 ### Community 862 - "Community 862"
-Cohesion: 0.06
-Nodes (45): atTimeOn(), buildInactivityNudge(), buildReminderPlan(), dayAt(), daysPhrase(), DEFAULT_TIME, isNudgeWithinCooldown(), nudgeDays() (+37 more)
-
-### Community 863 - "Community 863"
-Cohesion: 0.22
-Nodes (9): fontSizes, 10px, 11px, 13px, 14px, 18px, 28px, 72px (+1 more)
-
-### Community 864 - "Community 864"
-Cohesion: 0.15
-Nodes (12): consoleErrors, crossCheck, findings, loggedSets, notes, notReached, pageErrors, startedAt (+4 more)
+Cohesion: 0.07
+Nodes (38): completedToday(), todayKey(), WeeklyGrid, WeeklyGridProps, WorkoutStreak, WorkoutStreakProps, useWorkoutStreak(), WorkoutStreakResult (+30 more)
 
 ### Community 866 - "Community 866"
 Cohesion: 0.11
@@ -4258,36 +3171,28 @@ Cohesion: 0.12
 Nodes (19): catch(), constructor(), cs(), ds(), execute(), fetchRequest(), finally(), fs() (+11 more)
 
 ### Community 871 - "Community 871"
-Cohesion: 0.09
-Nodes (25): appendParams(), catch(), constructor(), cs(), ds(), endpointURL(), execute(), fetchRequest() (+17 more)
+Cohesion: 0.12
+Nodes (19): catch(), constructor(), cs(), ds(), execute(), fetchRequest(), finally(), fs() (+11 more)
 
 ### Community 873 - "Community 873"
-Cohesion: 0.18
-Nodes (4): a, K(), s, W()
+Cohesion: 0.21
+Nodes (3): a, K(), s
 
 ### Community 874 - "Community 874"
 Cohesion: 0.40
 Nodes (4): 1. Executive Summary, Appendix: File Size Summary, Review 05 — AI Services Layer, Table of Contents
-
-### Community 879 - "Community 879"
-Cohesion: 0.22
-Nodes (9): fontSizes, 10px, 11px, 13px, 14px, 18px, 28px, 72px (+1 more)
 
 ### Community 883 - "Community 883"
 Cohesion: 0.18
 Nodes (4): a, K(), s, W()
 
 ### Community 884 - "Community 884"
-Cohesion: 0.10
-Nodes (24): AddExerciseButton(), AddExerciseButtonProps, CATEGORY_LABELS, categoryOptions, ExerciseForm(), ExerciseFormData, ExerciseFormProps, muscleGroupOptions (+16 more)
+Cohesion: 0.12
+Nodes (22): LevelCard, DashboardHeader, DashboardHeaderProps, DesktopSidebarProps, SidebarGroup, SidebarItem, clampNumber(), parseUserProfile() (+14 more)
 
 ### Community 886 - "Community 886"
 Cohesion: 0.17
 Nodes (10): Before -> after (plain words), Commands and results, Could not verify, Files touched, Needs from others / follow-ups (ranked), Precedence rule (and why), T-164 report: coach-prescribed weight per exercise, Unit 1: code reading (done) (+2 more)
-
-### Community 887 - "Community 887"
-Cohesion: 0.22
-Nodes (9): fontSizes, 10px, 11px, 13px, 14px, 18px, 28px, 54.6px (+1 more)
 
 ### Community 889 - "Community 889"
 Cohesion: 0.18
@@ -4302,8 +3207,8 @@ Cohesion: 0.21
 Nodes (15): AppPlugin, DEEP_LINK_PATHS, deepLinkPath(), FOCUSED_FLOWS, installNativeLifecycle(), NEVER_RESTORE, openDeepLink(), pickRestoreRoute() (+7 more)
 
 ### Community 895 - "Community 895"
-Cohesion: 0.18
-Nodes (4): d(), deleteCacheAndMetadata(), j, T
+Cohesion: 0.17
+Nodes (5): d(), deleteCacheAndMetadata(), j, T, W()
 
 ### Community 898 - "Community 898"
 Cohesion: 0.33
@@ -4325,13 +3230,9 @@ Nodes (18): android, includePlugins, useLegacyBridge, appId, appName, ios, conte
 Cohesion: 0.13
 Nodes (7): br(), Cr, Ht, Nt, toJSON(), Ut, vr()
 
-### Community 908 - "Community 908"
-Cohesion: 0.22
-Nodes (9): fontSizes, 10px, 11px, 13px, 14px, 18px, 28px, 54.6px (+1 more)
-
 ### Community 909 - "Community 909"
-Cohesion: 0.08
-Nodes (24): EXERCISE_CATEGORIES, BuiltInRelease, CARDIO_RELEASE_2026_10, CatalogEntry, getBUILT_IN_EXERCISES(), getBuiltInReleases(), RELEASES, STATIC_BUILT_IN_EXERCISES (+16 more)
+Cohesion: 0.29
+Nodes (8): englishOf(), SEARCH_ALIAS_KEYS, SEARCH_ALIASES, searchAliasesFor(), swapPunctuation(), catalog, normalize(), searchable()
 
 ### Community 910 - "Community 910"
 Cohesion: 0.17
@@ -4354,8 +3255,8 @@ Cohesion: 0.17
 Nodes (10): Browser check (port 3166, fake Supabase, bounded script), Commands and real results, Files touched, Needs from others / follow-ups (ranked), Not verified, T-166 report — offline finish, undo skip, summary totals, Unit 0 — reading, Unit 1 — durable, idempotent reconcile (DONE) (+2 more)
 
 ### Community 915 - "Community 915"
-Cohesion: 0.17
-Nodes (16): BTN_BASE, CookieConsentBanner(), heightListeners, zIndex, acceptAllTracking(), defaultConsent(), getTrackingConsent(), isGpcEnabled() (+8 more)
+Cohesion: 0.10
+Nodes (23): BTN_BASE, CookieConsentBanner(), heightListeners, zIndex, CARD_STYLE, DIVIDER, LegalLinksSection(), LINKS (+15 more)
 
 ### Community 916 - "Community 916"
 Cohesion: 0.22
@@ -4368,10 +3269,6 @@ Nodes (7): 1. What changed, before -> after, 2. Files touched, 3. Commands run a
 ### Community 919 - "Community 919"
 Cohesion: 0.22
 Nodes (7): 1. What changed, before -> after (plain words), 2. Files touched, 3. Commands run and real results, 4. What I could NOT verify, and why, 5. Needs from others / follow-ups (ranked), Findings before coding (checked in the code, not assumed), T-159 report: coach data that stays right as rosters grow
-
-### Community 920 - "Community 920"
-Cohesion: 0.18
-Nodes (11): controls, exits, text, url, controls, exits, text, url (+3 more)
 
 ### Community 921 - "Community 921"
 Cohesion: 0.25
@@ -4397,21 +3294,9 @@ Nodes (5): Build, Ownership, T-160 — iPhone notifications through Apple direct
 Cohesion: 0.29
 Nodes (5): Build, Ownership, T-162 — Walk the trainee who has a coach, end to end (fake backend), and fix what breaks, Verify, Why
 
-### Community 928 - "Community 928"
-Cohesion: 0.36
-Nodes (7): addMessages(), check(), iso(), measure(), OUT, RESULTS, scrollToBottom()
-
-### Community 929 - "Community 929"
-Cohesion: 0.25
-Nodes (7): blocks, days, level, source, title, totalWeeks, weeklySplit
-
 ### Community 930 - "Community 930"
 Cohesion: 0.47
 Nodes (4): loadLock(), openDb(), readLease(), writeLease()
-
-### Community 931 - "Community 931"
-Cohesion: 0.22
-Nodes (13): afterSignIn, buttons, path, settingsHeadingStill, copyVisible, errors, preCount, preText (+5 more)
 
 ### Community 932 - "Community 932"
 Cohesion: 0.33
@@ -4434,16 +3319,16 @@ Cohesion: 0.25
 Nodes (7): 1. Supabase פרודקשן (דחוף — 5 דקות), 2. חנויות (Google Play + App Store) ונגישות חוקית (IS 5568), 3. ניטור, תשלומים ו-i18n, SparkOS Fitness — Upgrade Roadmap & Next-Session Backlog, בוצע בסבב הנוכחי (2026-12-04), ממתין לך (דורש גישה לחשבונות / סודות / החלטות עסקיות ומשפטיות), סבב פיתוח הבא (משימות קוד שאפשר להמשיך עליהן אוטונומית בפעם הבאה)
 
 ### Community 939 - "Community 939"
-Cohesion: 0.38
-Nodes (6): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), onConnMessage()
+Cohesion: 0.50
+Nodes (4): 1.9 `offlineQueue.ts`, Architectural Concerns, Issues, Strengths
 
 ### Community 940 - "Community 940"
 Cohesion: 0.22
 Nodes (5): ke(), onJoin(), onLeave(), onSync(), ve
 
 ### Community 941 - "Community 941"
-Cohesion: 0.06
-Nodes (34): AnimatedValue, GhostValue, NumpadButton, NumpadOverlay, NumpadOverlayProps, PresetButton, REPS_INCREMENTS, REPS_PRESETS (+26 more)
+Cohesion: 0.12
+Nodes (12): BAR_PRESETS_KG, BAR_PRESETS_LB, FieldRow, NumericStepper, NumericStepperProps, PlateCalculatorOverlay, PlateCalculatorOverlayProps, PlateRow (+4 more)
 
 ### Community 942 - "Community 942"
 Cohesion: 0.33
@@ -4456,10 +3341,6 @@ Nodes (7): Call, callsFor(), CoreModule, lastCallFor(), PullModule, server, T0
 ### Community 944 - "Community 944"
 Cohesion: 0.20
 Nodes (8): Commands and results, Could not verify, Files touched, Findings before any change, Needs from others / follow-ups (ranked), T-170 report: a brand-new coach's first ten minutes, and trainees with no name, Unit 1: the empty-coach walk (done), Unit 2: names for trainees with no display name (done)
-
-### Community 945 - "Community 945"
-Cohesion: 0.11
-Nodes (22): corsHeaders(), DEFAULT_ORIGINS, env(), json(), StorageEntry, USER_STORAGE_BUCKETS, corsHeaders(), DEFAULT_ORIGINS (+14 more)
 
 ### Community 946 - "Community 946"
 Cohesion: 0.25
@@ -4476,14 +3357,6 @@ Nodes (9): a(), c, e, i, l(), o(), r, s (+1 more)
 ### Community 949 - "Community 949"
 Cohesion: 0.22
 Nodes (7): 0. Root cause (Build step 1), 1. What changed (plain words) — units done so far, 2. Files touched, 3. Commands and real results, 4. Not verified, and why, 5. Needs from others / follow-ups, ranked, T-163 report — a trainee who joins by invite is never asked again, and lands linked
-
-### Community 950 - "Community 950"
-Cohesion: 0.09
-Nodes (13): AppAdminState, adminState, auth, adminState, adminState, adminState, flushUnsyncedSessions, getDeadLetterCount (+5 more)
-
-### Community 951 - "Community 951"
-Cohesion: 0.16
-Nodes (12): strength-home-390, docH, fold, items, strength-nutrition-390, docH, fold, items (+4 more)
 
 ### Community 952 - "Community 952"
 Cohesion: 0.22
@@ -4512,10 +3385,6 @@ Nodes (9): a(), c, e, i, l(), o(), r, s (+1 more)
 ### Community 959 - "Community 959"
 Cohesion: 0.25
 Nodes (6): 1. What changed (before -> after, plain words), 2. Files touched, 3. Commands and real results, 4. Not verified, 5. Needs from others / follow-ups, ranked, T-165 report: coached trainee's home and "המאמן שלי" put the coach first
-
-### Community 960 - "Community 960"
-Cohesion: 0.05
-Nodes (30): useWorkoutEffects(), ConfirmExitOverlay, ExerciseReorder, ExerciseSelector, ExerciseTutorial, QuickExerciseForm, WarmupCooldownFlow, WorkoutFlowOverlaysProps (+22 more)
 
 ### Community 961 - "Community 961"
 Cohesion: 0.29
@@ -4553,10 +3422,6 @@ Nodes (5): Build, Ownership, T-168 — Exercise instructions and the remaining s
 Cohesion: 0.29
 Nodes (5): Build, Ownership, T-169 — A browser test gate that runs in minutes, on the phone viewport too, Verify, Why
 
-### Community 971 - "Community 971"
-Cohesion: 0.05
-Nodes (44): backupDateFormatter, BackupSection(), BackupSectionProps, backupTimestampFormatter, buildRestoreDescription(), formatBackupDate(), PendingRestore, AccountExportErrorCode (+36 more)
-
 ### Community 972 - "Community 972"
 Cohesion: 0.31
 Nodes (5): c(), e(), i(), n(), s()
@@ -4589,45 +3454,9 @@ Nodes (6): 2.1 ActiveWorkoutNew.tsx Composition — Is It Monolithic?, 2.2 Worko
 Cohesion: 0.31
 Nodes (5): c(), e(), i(), n(), s()
 
-### Community 982 - "Community 982"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-4
-
-### Community 983 - "Community 983"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-5
-
-### Community 984 - "Community 984"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-6
-
-### Community 985 - "Community 985"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-7
-
-### Community 986 - "Community 986"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 8-progress-tab-0-סקירה
-
-### Community 987 - "Community 987"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 9-add-missing-0
-
 ### Community 988 - "Community 988"
 Cohesion: 0.33
 Nodes (6): 7.1 Test Coverage Gaps, 7.2 Test Quality Assessment, 7.3 CI/CD Pipeline Completeness, 7.4 Supabase Schema Design Quality, 7.5 PWA Configuration Completeness, 7. Cross-Cutting Analysis
-
-### Community 989 - "Community 989"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-4
-
-### Community 990 - "Community 990"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-6
-
-### Community 992 - "Community 992"
-Cohesion: 0.40
-Nodes (5): D(), di(), gm(), I(), M()
 
 ### Community 993 - "Community 993"
 Cohesion: 0.33
@@ -4642,20 +3471,12 @@ Cohesion: 0.25
 Nodes (6): Done in code, Order, Owner steps (Amit), Sources, Still to wire in code (next session), Store launch — Google Play and the App Store
 
 ### Community 1010 - "Community 1010"
-Cohesion: 0.05
-Nodes (51): boxStyle, CoachRequestsPanelProps, dateFormat, metaStyle, monoStyle, BUSINESS_NAME_ERRORS, CoachRequestCard(), CoachRequestCardProps (+43 more)
+Cohesion: 0.09
+Nodes (32): AdminCoachRequest, asString(), CoachRequest, CoachRequestAdminResult, CoachRequestInput, CoachRequestStatus, decideCoachRequest(), getMyCoachRequest() (+24 more)
 
 ### Community 1011 - "Community 1011"
 Cohesion: 0.40
 Nodes (5): 3.1 האפליקציה היא יומן אימונים קודם כל, 3.2 המשתמש נמצא באמצע אימון, 3.3 נתונים נאספים אוטומטית כשאפשר, 3.4 לכל מסך יש תפקיד אחד ברור, 3. עקרונות מוצר
-
-### Community 1012 - "Community 1012"
-Cohesion: 0.03
-Nodes (99): c(), l(), u(), w(), c(), z(), da, la (+91 more)
-
-### Community 1013 - "Community 1013"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, A-launch
 
 ### Community 1014 - "Community 1014"
 Cohesion: 0.50
@@ -4705,14 +3526,6 @@ Nodes (4): images, info, author, version
 Cohesion: 0.40
 Nodes (5): 3.1 Type System Assessment, 3.2 Constants Organization, 3.3 Error Boundary Coverage, 3.4 CSS Architecture, 3. Cross-Cutting Analysis
 
-### Community 1028 - "Community 1028"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 2-home
-
-### Community 1029 - "Community 1029"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, B-onboarding-5
-
 ### Community 1030 - "Community 1030"
 Cohesion: 0.50
 Nodes (4): vercel-composition-patterns, computedHash, source, sourceType
@@ -4720,10 +3533,6 @@ Nodes (4): vercel-composition-patterns, computedHash, source, sourceType
 ### Community 1031 - "Community 1031"
 Cohesion: 0.67
 Nodes (3): 2.11 [`src/lib/supabase.ts`](src/lib/supabase.ts), Issues, Quality Score: 8/10
-
-### Community 1032 - "Community 1032"
-Cohesion: 0.67
-Nodes (3): 1.3 `dataService.ts`, Issues, Recommendation
 
 ### Community 1033 - "Community 1033"
 Cohesion: 0.50
@@ -4748,10 +3557,6 @@ Nodes (4): vercel-react-view-transitions, computedHash, source, sourceType
 ### Community 1038 - "Community 1038"
 Cohesion: 0.50
 Nodes (4): web-design-guidelines, computedHash, source, sourceType
-
-### Community 1039 - "Community 1039"
-Cohesion: 0.50
-Nodes (4): 1.3 `bodyStatsService.ts`, Architectural Concerns, Issues, Strengths
 
 ### Community 1040 - "Community 1040"
 Cohesion: 0.50
@@ -4789,10 +3594,6 @@ Nodes (3): 2.1 [`AuthContext.tsx`](src/contexts/AuthContext.tsx), Issues, Qualit
 Cohesion: 0.67
 Nodes (3): 1.10 `achievementService.ts`, Issues, Strengths
 
-### Community 1053 - "Community 1053"
-Cohesion: 0.67
-Nodes (3): 1.11 `exportService.ts`, Issues, Strengths
-
 ### Community 1057 - "Community 1057"
 Cohesion: 0.50
 Nodes (4): 5. Error Handling & Fallback Patterns, Error Type Hierarchy, Fallback Coverage, `humanizeAIError` Coverage
@@ -4802,8 +3603,8 @@ Cohesion: 0.40
 Nodes (5): 7.1 מובייל קודם, 7.2 אזורי מגע, 7.3 גלילה, 7.4 ניווט תחתון, 7. מובייל ו־UX
 
 ### Community 1068 - "Community 1068"
-Cohesion: 0.10
-Nodes (15): CHECKS, LOG, open(), Outbox, SCREENS, settle(), test, fakeTrainee() (+7 more)
+Cohesion: 0.14
+Nodes (8): CHECKS, LOG, open(), Outbox, SCREENS, settle(), test, CLIENT
 
 ### Community 1083 - "Community 1083"
 Cohesion: 0.18
@@ -4829,10 +3630,6 @@ Nodes (3): 2.8 [`src/errors/index.ts`](src/errors/index.ts), Issues, Quality Sco
 Cohesion: 0.40
 Nodes (5): 8. Hebrew Persona Effectiveness, Hebrew Response Parsing, Persona Design, Persona Duplication Problem, Persona Injection
 
-### Community 1134 - "Community 1134"
-Cohesion: 0.40
-Nodes (5): controls, exits, text, url, 1-onboarding-3
-
 ### Community 1136 - "Community 1136"
 Cohesion: 0.50
 Nodes (4): 1.10 `notificationService.ts`, Architectural Concerns, Issues, Strengths
@@ -4844,10 +3641,6 @@ Nodes (9): 1. What changed (before → after, in plain words), 2. Files touched,
 ### Community 1140 - "Community 1140"
 Cohesion: 0.50
 Nodes (4): 1.2 `nutritionService.ts`, Architectural Concerns, Issues, Strengths
-
-### Community 1141 - "Community 1141"
-Cohesion: 0.50
-Nodes (4): 1.6 `trainingLoadService.ts`, Architectural Concerns, Issues, Strengths
 
 ### Community 1142 - "Community 1142"
 Cohesion: 0.67
@@ -4985,29 +3778,25 @@ Nodes (5): 1. Google Play — הצהרת אפליקציות בריאות (Health
 Cohesion: 0.33
 Nodes (4): Questions (answer each with primary sources: Apple / Google / Capacitor docs, repos, dated), T-156 — Research: message notifications when the app is closed, without Firebase, Verify, Why
 
-### Community 1236 - "Community 1236"
-Cohesion: 0.50
-Nodes (4): 1.1 `analyticsService.ts`, Architectural Concerns, Issues, Strengths
-
 ## Knowledge Gaps
-- **8442 isolated node(s):** `PreToolUse`, `supabase`, `contentInset`, `useLegacyBridge`, `includePlugins` (+8437 more)
+- **6671 isolated node(s):** `supabase`, `contentInset`, `useLegacyBridge`, `includePlugins`, `launchShowDuration` (+6666 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **96 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **90 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `_()` connect `Community 16` to `Community 0`, `Community 641`, `Community 258`, `Community 642`, `Community 4`, `Community 6`, `Community 134`, `Community 136`, `Community 9`, `Community 269`, `Community 654`, `Community 655`, `Community 14`, `Community 530`, `Community 19`, `Community 21`, `Community 22`, `Community 25`, `Community 26`, `Community 154`, `Community 412`, `Community 27`, `Community 34`, `Community 39`, `Community 424`, `Community 169`, `Community 167`, `Community 937`, `Community 556`, `Community 64`, `Community 68`, `Community 69`, `Community 77`, `Community 463`, `Community 595`, `Community 101`, `Community 1012`, `Community 758`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
-- **Why does `join()` connect `Community 167` to `Community 69`, `Community 424`, `Community 77`, `Community 269`, `Community 463`, `Community 16`, `Community 57`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
-- **Why does `collectSourceFiles()` connect `Community 57` to `Community 167`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
-- **What connects `PreToolUse`, `supabase`, `contentInset` to the rest of the system?**
-  _8471 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `_()` connect `Community 16` to `Community 0`, `Community 258`, `Community 4`, `Community 134`, `Community 6`, `Community 136`, `Community 776`, `Community 138`, `Community 137`, `Community 269`, `Community 654`, `Community 14`, `Community 15`, `Community 530`, `Community 19`, `Community 21`, `Community 22`, `Community 25`, `Community 154`, `Community 27`, `Community 412`, `Community 34`, `Community 39`, `Community 424`, `Community 169`, `Community 167`, `Community 937`, `Community 556`, `Community 444`, `Community 64`, `Community 68`, `Community 69`, `Community 77`, `Community 462`, `Community 463`, `Community 595`, `Community 100`, `Community 101`, `Community 758`?**
+  _High betweenness centrality (0.131) - this node is a cross-community bridge._
+- **Why does `join()` connect `Community 167` to `Community 69`, `Community 138`, `Community 77`, `Community 269`, `Community 463`, `Community 16`, `Community 125`?**
+  _High betweenness centrality (0.118) - this node is a cross-community bridge._
+- **Why does `collectSourceFiles()` connect `Community 125` to `Community 167`?**
+  _High betweenness centrality (0.118) - this node is a cross-community bridge._
+- **What connects `supabase`, `contentInset`, `useLegacyBridge` to the rest of the system?**
+  _6701 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.010934965730131325 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.01136251358561407 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.05300207039337474 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05563093622795115 - nodes in this community are weakly interconnected._
 - **Should `Community 2` be split into smaller, more focused modules?**
-  _Cohesion score 0.049010061668289515 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.050286058416139714 - nodes in this community are weakly interconnected._

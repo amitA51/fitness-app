@@ -296,7 +296,7 @@ const TAB_CLASS =
   'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-colors transition-transform duration-75 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-sm';
 
 function BottomNav() {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const { isCoach } = useCoach();
   const { mainRef } = useScrollContainer();
@@ -349,17 +349,17 @@ function BottomNav() {
   }, [mainRef, reduced]);
 
   const isMoreActive = useMemo(
-    () => morePaths.some((p) => matchesPath(location.pathname, p)),
-    [location.pathname, morePaths]
+    () => morePaths.some((p) => matchesPath(pathname, p)),
+    [pathname, morePaths]
   );
 
   // Longest match wins so nested coach paths light the right tab
   // (/coach/clients/:id → מתאמנים, not בית which is a prefix of everything).
   const activeMainPath = useMemo(() => {
-    const matches = mainTabs.filter(({ path }) => matchesPath(location.pathname, path));
+    const matches = mainTabs.filter(({ path }) => matchesPath(pathname, path));
     if (matches.length === 0) return undefined;
     return matches.reduce((best, t) => (t.path.length > best.path.length ? t : best)).path;
-  }, [location.pathname, mainTabs]);
+  }, [pathname, mainTabs]);
 
   // Badge pop only when the unread count INCREASES (not on every render).
   useEffect(() => {
@@ -598,7 +598,7 @@ function BottomNav() {
               </span>
               <ul className="flex flex-col gap-2">
                 {group.items.map(({ path, label, icon: Icon, subtitle }) => {
-                  const isActive = matchesPath(location.pathname, path);
+                  const isActive = matchesPath(pathname, path);
                   // The unread badge rides the dedicated הודעות entry (its
                   // deep-link path varies, so key off the label, not a fixed path).
                   const showBadge = label === 'הודעות' && unread > 0;

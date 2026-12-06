@@ -1,0 +1,7 @@
+# Machine-invoked by pg_cron via pg_net, not a user JWT. Authentication for
+# this endpoint is the shared secret header `x-dispatch-secret: <CRON_SECRET>`,
+# verified via timingSafeEqual inside the function (fails closed when unset).
+# Codified here rather than passed only as a deploy flag so the setting cannot
+# drift between environments.
+[function_config]
+verify_jwt = false

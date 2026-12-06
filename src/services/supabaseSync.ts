@@ -595,11 +595,6 @@ export const deleteCloudNutritionLog = async (userId: string, id: string): Promi
 // re-exported here for backward compatibility.
 export * from './supabaseMiscSync';
 
-// ==================== REAL-TIME SYNC ====================
-// subscribeToWorkoutTemplates / subscribeToWorkoutSessions were extracted to
-// ./supabaseRealtime and are re-exported here for backward compatibility.
-export * from './supabaseRealtime';
-
 // ==================== FULL SYNC ORCHESTRATION ====================
 // syncAllData / pullAllData / testConnection were extracted to
 // ./supabaseSyncOrchestrator and are re-exported here for backward compatibility.

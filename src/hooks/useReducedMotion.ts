@@ -135,5 +135,7 @@ export const useReducedMotion = (): boolean =>
   useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
 /** Framer's `reducedMotion` prop value derived from the same combined signal. */
-export const useMotionConfigMode = (): 'always' | 'user' =>
-  useReducedMotion() ? 'always' : 'user';
+export const useMotionConfigMode = (): 'always' | 'user' => {
+  const reduced = useReducedMotion();
+  return reduced ? 'always' : 'user';
+};

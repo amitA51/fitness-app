@@ -37,7 +37,7 @@ vite.config.d.ts
 public/_preview_*.html
 
 # Program source materials — large binaries, not for git (the parsed data lives
-# in src/data/bbtProgram.generated.ts + program_extracted.json instead).
+# in src/data/bbtProgram.generated.ts + scripts/data/program_extracted.json instead).
 857318004_The_Bodybuilding_Transformation_System_Intermediate_Advanced.pdf
 sparkos video/
 
@@ -45,11 +45,13 @@ sparkos video/
 .kiro/
 .cursor/
 .claude/
+.codex/
 .agents/
 .factory/
 .commandcode/
 .openclaude/
 .codegraph/
+.impeccable/
 plugins/
 skills-lock.json
 .playwright-mcp/

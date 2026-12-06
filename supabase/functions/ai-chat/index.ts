@@ -481,11 +481,12 @@ function validateRequest(body: unknown): ChatRequest | string {
     if (!['user', 'assistant'].includes(msg.role as string)) {
       return `invalid role: ${msg.role}`;
     }
-    if (typeof msg.content !== 'string') return 'message.content must be a string';
-    if (msg.content.length > MAX_MESSAGE_CHARS) {
-      return `message content exceeds ${MAX_MESSAGE_CHARS} characters (got ${msg.content.length})`;
+    const content = msg.content;
+    if (typeof content !== 'string') return 'message.content must be a string';
+    if (content.length > MAX_MESSAGE_CHARS) {
+      return `message content exceeds ${MAX_MESSAGE_CHARS} characters (got ${content.length})`;
     }
-    totalChars += msg.content.length;
+    totalChars += content.length;
   }
   if (totalChars > MAX_TOTAL_CHARS) {
     return `conversation exceeds ${MAX_TOTAL_CHARS} characters (got ${totalChars})`;

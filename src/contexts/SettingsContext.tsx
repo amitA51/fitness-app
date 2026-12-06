@@ -290,16 +290,14 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       mirrorTimerRef.current = null;
       mirrorLocalKey('appSettings');
     }, MIRROR_DEBOUNCE_MS);
-  }, [settings]);
 
-  useEffect(() => {
     return () => {
       if (mirrorTimerRef.current !== null) {
         clearTimeout(mirrorTimerRef.current);
         mirrorTimerRef.current = null;
       }
     };
-  }, []);
+  }, [settings]);
 
   // Adopt a value written to `appSettings` from outside React instead of
   // overwriting it on the next toggle.

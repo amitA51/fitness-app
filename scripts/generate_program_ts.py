@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Generate src/data/bbtProgram.generated.ts (typed, bilingual) from program_extracted.json."""
+"""Generate src/data/bbtProgram.generated.ts (typed, bilingual) from scripts/data/program_extracted.json."""
 import json
 import re
 
-SRC = "program_extracted.json"
+SRC = "scripts/data/program_extracted.json"
 OUT = "src/data/bbtProgram.generated.ts"
 
 # --- Hebrew exercise-name map (108 unique) -------------------------------------

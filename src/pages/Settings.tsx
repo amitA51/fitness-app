@@ -63,7 +63,7 @@ const SETTINGS_NAV_GROUPS = [
 ] as const;
 
 export default function Settings() {
-  const location = useLocation();
+  const { hash, key: locationKey } = useLocation();
   const reducedMotion = useReducedMotion();
   const state = useSettingsState();
   const cloudSync = useCloudSync();
@@ -87,17 +87,17 @@ export default function Settings() {
 
   // Deep-link support (e.g. CommandPalette → /settings#backup): force-open the
   // data disclosure even if previously collapsed, and scroll respecting motion prefs.
-  const openBackupOnLoad = location.hash === '#backup';
+  const openBackupOnLoad = hash === '#backup';
 
   useEffect(() => {
-    if (location.hash !== '#backup') return;
-    // Reference location.key so repeated navigations to #backup re-trigger expansion.
-    void location.key;
+    if (hash !== '#backup') return;
+    // Reference locationKey so repeated navigations to #backup re-trigger expansion.
+    void locationKey;
     setBackupOpenSignal((n) => n + 1);
-  }, [location.hash, location.key]);
+  }, [hash, locationKey]);
 
   useEffect(() => {
-    if (location.hash !== '#backup' || backupOpenSignal === 0) return;
+    if (hash !== '#backup' || backupOpenSignal === 0) return;
     const rafId = window.requestAnimationFrame(() => {
       const target = document.getElementById('backup');
       if (target && typeof target.scrollIntoView === 'function') {
@@ -108,7 +108,7 @@ export default function Settings() {
       }
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [location.hash, backupOpenSignal, reducedMotion]);
+  }, [hash, backupOpenSignal, reducedMotion]);
 
   const handleDeleteAllData = async () => {
     setDeleteError(null);

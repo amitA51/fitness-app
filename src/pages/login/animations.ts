@@ -4,7 +4,11 @@
  */
 
 const prefersReducedMotion =
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (typeof document !== 'undefined' &&
+    document.documentElement.classList.contains('reduce-motion')) ||
+  (typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // framer-motion v12 types a cubic-bezier easing as a 4-number tuple (Easing),
 // not a general number[]. Declaring these as tuples keeps the variants well-typed.

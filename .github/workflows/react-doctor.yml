@@ -16,4 +16,4 @@ jobs:
       - uses: millionco/react-doctor@main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          diff: main
+          diff: master

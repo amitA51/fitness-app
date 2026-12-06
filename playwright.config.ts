@@ -14,17 +14,14 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
 
-  /* Visual-QA screenshot generators, scratch captures, and dedicated-port walk
-     specs (coach-walk on :3153, trainee-walk on :3162) are manual review tools,
-     not CI regression gates — they write PNGs to visual-qa/ or require a
-     separately started dev server. Run any of them locally with
-     `npx playwright test e2e/<name>.spec.ts`. */
+  /* Visual-QA screenshot generators and dedicated-port walk specs (coach-walk
+     on :3153, trainee-walk on :3162) are manual review tools, not CI regression
+     gates — they write PNGs to visual-qa/ or require a separately started dev
+     server. Run any of them locally with `npx playwright test e2e/<name>.spec.ts`. */
   testIgnore: process.env.CI
     ? [
         '**/*-qa.spec.ts',
         '**/*-walk.spec.ts',
-        '**/settings-s20.spec.ts',
-        '**/switch-parity-s27.spec.ts',
       ]
     : [],
 

@@ -12,6 +12,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { showToast } from '../components/ui/GlobalToast';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../contexts/AuthContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   type ProgramDayRef,
   disconnectCoach,
@@ -185,7 +186,8 @@ function UnreadBadge({ count }: { count: number }) {
 
 export default function MyCoach() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { hash } = useLocation();
+  const reducedMotion = useReducedMotion();
   const { user } = useAuth();
   const coachesAnchorRef = useRef<HTMLDivElement>(null);
   // throwOnError: a failed read must reach SectionError below, not read as
@@ -233,17 +235,14 @@ export default function MyCoach() {
 
   // Deep-linked from the bottom-nav chat entry (#coaches): once the coaches list
   // has rendered, bring it into view so the trainee can pick a thread. Honors
-  // reduced-motion via the smooth/auto split.
+  // both OS prefers-reduced-motion and the in-app Settings toggle.
   useEffect(() => {
-    if (location.hash !== `#${COACHES_LIST_ANCHOR}`) return;
+    if (hash !== `#${COACHES_LIST_ANCHOR}`) return;
     if (coachesLoading) return;
     const el = coachesAnchorRef.current;
     if (!el) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
-  }, [location.hash, coachesLoading]);
+    el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [hash, coachesLoading, reducedMotion]);
 
   // Start a coach-assigned program: make sure that ONE template is on this
   // device, then enter the existing ActiveWorkout flow. When called with an

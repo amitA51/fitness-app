@@ -22,10 +22,11 @@ import { type IntervalResult, intervalResultEntry } from './core/intervalTimer';
 import type { SwapLibraryMeta } from './core/workoutTypes';
 
 // Components
-import { ExerciseDisplay, ProgressBar } from './components';
 import DesktopExerciseRail from './components/DesktopExerciseRail';
 import DraftConflictDialog from './components/DraftConflictDialog';
+import ExerciseDisplay from './components/ExerciseDisplay';
 import PRCelebrationBanner from './components/PRCelebrationBanner';
+import ProgressBar from './components/ProgressBar';
 import SupersetPicker from './components/SupersetPicker';
 // Aria-live announcer for screen readers (set complete, rest start/end, PRs)
 import WorkoutAriaLive from './components/WorkoutAriaLive';

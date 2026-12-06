@@ -65,12 +65,12 @@ function readUserHeightCm(): number | null {
 export default function ProgressPage() {
   // A forward navigation (e.g. finishing a workout) can request a starting tab
   // via location state; fall back to the overview for a normal visit.
-  const location = useLocation();
+  const { state: routeState } = useLocation();
+  const navState = routeState as { tab?: string; subTab?: string; exercise?: string } | null;
   const [searchParams, setSearchParams] = useSearchParams();
   const isRTL = useIsRTL();
   const [activeTab, setActiveTabState] = useState<ProgressTab>(() => {
-    const requested =
-      (location.state as { tab?: string } | null)?.tab ?? searchParams.get('tab') ?? undefined;
+    const requested = navState?.tab ?? searchParams.get('tab') ?? undefined;
     return TABS.some((t) => t.key === requested) ? (requested as ProgressTab) : 'overview';
   });
 
@@ -110,17 +110,16 @@ export default function ProgressPage() {
   // new location.state while already mounted — the useState initializer above
   // never re-runs for those, so react to state changes here too.
   useEffect(() => {
-    const requested = (location.state as { tab?: string } | null)?.tab;
+    const requested = navState?.tab;
     if (requested && TABS.some((t) => t.key === requested)) {
       setActiveTab(requested as ProgressTab);
     }
-  }, [location.state, setActiveTab]);
+  }, [navState?.tab, setActiveTab]);
   // Dashboard "כל ההיסטוריה" deep link: land on the workouts tab with the
   // history sub-tab preselected (WorkoutsTab owns the history|strength split).
-  const locationState = location.state as { subTab?: string } | null;
   const initialSub = useMemo(
-    () => (locationState?.subTab === 'history' ? ('history' as const) : undefined),
-    [locationState?.subTab]
+    () => (navState?.subTab === 'history' ? ('history' as const) : undefined),
+    [navState?.subTab]
   );
   const {
     sessions,
@@ -391,10 +390,8 @@ export default function ProgressPage() {
                     sessions={completedSessions}
                     prs={prs}
                     isLoading={isLoading}
-                    initialSub={
-                      (location.state?.subTab as WorkoutsSubTab | undefined) ?? initialSub
-                    }
-                    initialStrengthSelection={location.state?.exercise}
+                    initialSub={(navState?.subTab as WorkoutsSubTab | undefined) ?? initialSub}
+                    initialStrengthSelection={navState?.exercise}
                   />
                 </m.div>
               )}

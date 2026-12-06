@@ -2,7 +2,7 @@
 
 This is a Hebrew RTL PWA. The following skills are installed and MUST be used when their domain comes up — invoke via the Skill tool before doing the work manually:
 
-- **hebrew-content-writer** — any time you write or edit user-visible Hebrew copy (UX text, buttons, empty states, errors, aria-labels, marketing). Complements the copy self-audit in `.Codex/rules/common/ui-preflight.md`.
+- **hebrew-content-writer** — any time you write or edit user-visible Hebrew copy (UX text, buttons, empty states, errors, aria-labels, marketing). Complements the copy self-audit in `.claude/rules/common/ui-preflight.md`.
 - **hebrew-rtl-best-practices** — any RTL/bidi layout work: direction issues, CSS logical properties, Tailwind RTL, icon mirroring, mixed Hebrew/English/numbers rendering.
 - **israeli-accessibility-compliance** — accessibility work beyond generic WCAG: IS 5568 (תקן ישראלי), Hebrew screen readers (NVDA/JAWS/VoiceOver), RTL ARIA patterns. Use for a11y audits of this app.
 - **hebrew-document-generator** — if asked to produce Hebrew PDF/DOCX/PPTX (e.g. workout reports, coach documents, invoices).

@@ -1,6 +1,6 @@
 import React from 'react';
-import { WorkoutHeader } from '../components';
 import InlineRestTimer from '../components/InlineRestTimer';
+import WorkoutHeader from '../components/WorkoutHeader';
 
 interface WorkoutHeaderSectionProps {
   startTimestamp: number;

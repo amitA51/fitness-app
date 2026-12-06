@@ -11,6 +11,7 @@
 import { ChevronDown, Link2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
 import { useWorkoutSettings } from '../hooks/useWorkoutSettings';
 import { useRestTimer } from '../hooks/useWorkoutTimer';
@@ -60,23 +61,6 @@ interface InlineRestTimerProps {
    */
   onStartNextSet?: () => void;
 }
-
-const usePrefersReducedMotion = (): boolean => {
-  const [reduced, setReduced] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-
-  return reduced;
-};
 
 const InlineRestTimer = memo<InlineRestTimerProps>(
   ({
@@ -133,7 +117,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
         ? Math.min(100, Math.max(0, ((effectiveTotalTime - timeLeft) / effectiveTotalTime) * 100))
         : hookProgress;
 
-    const prefersReduced = usePrefersReducedMotion();
+    const prefersReduced = useReducedMotion();
     const haptics = useHapticFeedback();
     // Audio cues honor voiceCountdownEnabled / countdownBeepEnabled inside these
     // helpers, so we can call them unconditionally and let settings gate output.

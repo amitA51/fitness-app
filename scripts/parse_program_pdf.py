@@ -12,7 +12,7 @@ import sys
 import pdfplumber
 
 PDF = "857318004_The_Bodybuilding_Transformation_System_Intermediate_Advanced.pdf"
-OUT_JSON = "program_extracted.json"
+OUT_JSON = "scripts/data/program_extracted.json"
 
 
 def clean(s):

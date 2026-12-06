@@ -78,14 +78,20 @@ function WelcomeGuideHost() {
   );
 }
 
-function PostAuthInviteRedirect({ location }: { location: ReturnType<typeof useLocation> }) {
+function PostAuthInviteRedirect({
+  pathname,
+  search,
+}: {
+  pathname: string;
+  search: string;
+}) {
   const navigate = useNavigate();
 
   useEffect(() => {
     const redirect = getPendingInviteRedirect();
-    if (!redirect || `${location.pathname}${location.search}` === redirect) return;
+    if (!redirect || `${pathname}${search}` === redirect) return;
     navigate(redirect, { replace: true });
-  }, [location.pathname, location.search, navigate]);
+  }, [pathname, search, navigate]);
 
   return null;
 }
@@ -95,9 +101,10 @@ export interface AppShellProps {
 }
 
 export function AppShell({ renderRoutes }: AppShellProps) {
-  const location = useLocation();
+  const routeLocation = useLocation();
+  const { pathname, search } = routeLocation;
   const navigationType = useNavigationType();
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useReducedMotion();
   const slideX = useMemo(() => routeSlideOffset(navigationType === 'POP'), [navigationType]);
   useCloudDataReflection();
   useStravaAutoSync();
@@ -122,14 +129,14 @@ export function AppShell({ renderRoutes }: AppShellProps) {
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
 
   const mainRef = useRef<HTMLElement | null>(null);
-  const liveAnnouncement = useNavigationAccessibility(location.pathname, mainRef);
+  const liveAnnouncement = useNavigationAccessibility(pathname, mainRef);
 
   const isWorkoutActive =
-    location.pathname.startsWith('/workout') ||
-    location.pathname.startsWith('/cardio/log') ||
-    location.pathname.startsWith('/cardio/live');
+    pathname.startsWith('/workout') ||
+    pathname.startsWith('/cardio/log') ||
+    pathname.startsWith('/cardio/live');
   const showDesktopSidebar = isDesktop && !isWorkoutActive;
-  const pageAccent = useMemo(() => getPageAccent(location.pathname), [location.pathname]);
+  const pageAccent = useMemo(() => getPageAccent(pathname), [pathname]);
 
   // Close the command palette if the user navigates into an active workout.
   useEffect(() => {
@@ -198,7 +205,7 @@ export function AppShell({ renderRoutes }: AppShellProps) {
   return (
     <DataProvider>
       <CoachProvider>
-        <PostAuthInviteRedirect location={location} />
+        <PostAuthInviteRedirect pathname={pathname} search={search} />
         <GuidanceProvider>
           <PageThemeProvider page={pageAccent}>
             <ScrollContainerProvider mainRef={mainRef}>
@@ -253,21 +260,19 @@ export function AppShell({ renderRoutes }: AppShellProps) {
                       }),
                   }}
                 >
-                  <Suspense
-                    fallback={<PageLoader variant={pageLoaderVariant(location.pathname)} />}
-                  >
+                  <Suspense fallback={<PageLoader variant={pageLoaderVariant(pathname)} />}>
                     <AnimatePresence mode="wait" initial={false}>
                       {reduceMotion ? (
-                        <div key={location.pathname}>{renderRoutes(location)}</div>
+                        <div key={pathname}>{renderRoutes(routeLocation)}</div>
                       ) : (
                         <m.div
-                          key={location.pathname}
+                          key={pathname}
                           initial={{ opacity: 0, x: slideX }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, transition: { duration: 0 } }}
                           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         >
-                          {renderRoutes(location)}
+                          {renderRoutes(routeLocation)}
                         </m.div>
                       )}
                     </AnimatePresence>

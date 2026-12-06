@@ -448,12 +448,14 @@ export const toCanonicalNutritionLog = (
     let fiber = 0;
     let hasFiber = false;
     for (const m of meals) {
-      calories += m.totalMacros.calories;
-      protein = round1(protein + m.totalMacros.protein);
-      carbs = round1(carbs + m.totalMacros.carbs);
-      fat = round1(fat + m.totalMacros.fat);
-      if (typeof m.totalMacros.fiber === 'number' && Number.isFinite(m.totalMacros.fiber)) {
-        fiber = round1(fiber + m.totalMacros.fiber);
+      const mealMacros = m.totalMacros;
+      calories += mealMacros.calories;
+      protein = round1(protein + mealMacros.protein);
+      carbs = round1(carbs + mealMacros.carbs);
+      fat = round1(fat + mealMacros.fat);
+      const mealFiber = mealMacros.fiber;
+      if (typeof mealFiber === 'number' && Number.isFinite(mealFiber)) {
+        fiber = round1(fiber + mealFiber);
         hasFiber = true;
       }
     }

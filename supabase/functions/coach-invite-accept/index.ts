@@ -147,27 +147,29 @@ Deno.serve(async (req: Request) => {
   }
   if (invite.coach_id === caller.id) return json({ ok: false, error: 'invalid' }, 200, req);
 
-  // Seat enforcement (clean error before the DB trigger fires).
-  const { data: sub } = await admin
-    .from('coach_subscriptions')
-    .select('seat_limit')
-    .eq('coach_id', invite.coach_id)
-    .maybeSingle();
+  // Seat enforcement + duplicate-link check run in parallel (independent reads).
+  const [{ data: sub }, { count }, { data: existing }] = await Promise.all([
+    admin
+      .from('coach_subscriptions')
+      .select('seat_limit')
+      .eq('coach_id', invite.coach_id)
+      .maybeSingle(),
+    admin
+      .from('coach_clients')
+      .select('id', { count: 'exact', head: true })
+      .eq('coach_id', invite.coach_id)
+      .eq('status', 'active'),
+    // Re-accepting a coach you're already actively linked to is NOT a new
+    // connection — tell the client so it can say "כבר מחוברים" instead of
+    // celebrating a fresh link. The invite stays pending (still usable).
+    admin
+      .from('coach_clients')
+      .select('id, status')
+      .eq('coach_id', invite.coach_id)
+      .eq('client_id', caller.id)
+      .maybeSingle(),
+  ]);
   const seatLimit = sub?.seat_limit ?? 1;
-  const { count } = await admin
-    .from('coach_clients')
-    .select('id', { count: 'exact', head: true })
-    .eq('coach_id', invite.coach_id)
-    .eq('status', 'active');
-  // Re-accepting a coach you're already actively linked to is NOT a new
-  // connection — tell the client so it can say "כבר מחוברים" instead of
-  // celebrating a fresh link. The invite stays pending (still usable).
-  const { data: existing } = await admin
-    .from('coach_clients')
-    .select('id, status')
-    .eq('coach_id', invite.coach_id)
-    .eq('client_id', caller.id)
-    .maybeSingle();
   if (existing?.status === 'active') {
     return json({ ok: false, error: 'already' }, 200, req);
   }

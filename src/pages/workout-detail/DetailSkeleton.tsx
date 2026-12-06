@@ -4,7 +4,10 @@
 
 export function DetailSkeleton() {
   return (
-    <div style={{ background: 'var(--fs-bg)', animation: 'pulse 1.5s ease-in-out infinite' }}>
+    <div
+      className="animate-pulse motion-reduce:animate-none"
+      style={{ background: 'var(--fs-bg)' }}
+    >
       <div className="px-4 pt-6">
         {/* Header skeleton */}
         <div className="flex items-center gap-4 mb-8">

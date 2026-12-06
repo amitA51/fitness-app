@@ -40,7 +40,7 @@ export default defineConfig({
       // SW sat in "waiting" forever (stale version until a manual cache clear),
       // without forcing an abrupt auto-reload in the middle of a workout.
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'robots.txt'],
+      includeAssets: ['robots.txt'],
       manifest: {
         id: '/',
         name: 'SparkOS Fitness',

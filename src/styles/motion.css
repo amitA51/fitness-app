@@ -432,3 +432,8 @@ html.reduce-motion *::after {
     animation: none;
   }
 }
+
+html.reduce-motion .fade-rise-in,
+html.reduce-motion .scale-pop-in {
+  animation: none;
+}

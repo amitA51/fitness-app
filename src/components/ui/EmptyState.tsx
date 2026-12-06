@@ -541,6 +541,8 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         @media (prefers-reduced-motion: reduce){
           .animate-emptyStateReveal,.animate-emptyStateIllustration{animation:none;opacity:1}
         }
+        html.reduce-motion .animate-emptyStateReveal,
+        html.reduce-motion .animate-emptyStateIllustration{animation:none;opacity:1}
       `}</style>
     </div>
   );

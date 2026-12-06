@@ -1,0 +1,13 @@
+{
+  "ignore": {
+    "files": [
+      "android/**",
+      "ios/**",
+      "dist/**",
+      "e2e/**",
+      "scripts/**",
+      "public/**",
+      "supabase/**"
+    ]
+  }
+}
