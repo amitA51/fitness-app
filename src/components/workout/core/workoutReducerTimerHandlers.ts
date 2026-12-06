@@ -44,14 +44,25 @@ export const timerReducer = (draft: WorkoutState, action: WorkoutAction): void =
       if (draft.restTimer.endTime !== null) {
         if (draft.restTimer.endTime <= 0) {
           // Frozen (paused): endTime encodes -remainingMs; adjust the magnitude
-          const newRemaining = Math.max(1000, -draft.restTimer.endTime + action.payload * 1000);
-          draft.restTimer.endTime = -newRemaining;
-          draft.restTimer.timeLeft = newRemaining / 1000;
+          const newRemainingMs = Math.max(1000, -draft.restTimer.endTime + action.payload * 1000);
+          const newRemainingSec = newRemainingMs / 1000;
+          draft.restTimer.endTime = -newRemainingMs;
+          draft.restTimer.timeLeft = newRemainingSec;
+          if (newRemainingSec > draft.restTimer.totalTime) {
+            draft.restTimer.totalTime = Math.ceil(newRemainingSec);
+          }
         } else {
-          // Active: adjust absolute endTime
+          // Active: adjust absolute endTime and expand totalTime only when extended past it
+          const now = Date.now();
           const next = draft.restTimer.endTime + action.payload * 1000;
-          const floor = Date.now() + 1000;
-          draft.restTimer.endTime = Math.max(next, floor);
+          const floor = now + 1000;
+          const clampedEnd = Math.max(next, floor);
+          const newRemainingSec = (clampedEnd - now) / 1000;
+          draft.restTimer.endTime = clampedEnd;
+          draft.restTimer.timeLeft = newRemainingSec;
+          if (newRemainingSec > draft.restTimer.totalTime) {
+            draft.restTimer.totalTime = Math.ceil(newRemainingSec);
+          }
         }
       }
       break;
@@ -85,9 +96,10 @@ export const timerReducer = (draft: WorkoutState, action: WorkoutAction): void =
         if (left <= 0) {
           draft.restTimer.active = false;
           draft.restTimer.endTime = null;
-          if (draft.appSettings?.workoutSettings?.hapticsEnabled) {
-            draft.pendingHaptic = 'REST_END';
-          }
+          // Always signal REST_END so WorkoutProvider independently gates
+          // vibration (hapticsEnabled && restTimerVibrate !== false) and sound
+          // (soundEnabled !== false && restTimerSound !== false).
+          draft.pendingHaptic = 'REST_END';
         }
       }
       break;

@@ -30,34 +30,53 @@ export const PullToRefreshIndicator = memo(function PullToRefreshIndicator({
   pullDistance: number;
   threshold: number;
 }) {
+  const maxPull = threshold * 1.5;
+  const clampedPull = pullDistance > 0 ? Math.min(pullDistance, maxPull) : 0;
+  const pullScaleY = maxPull > 0 ? clampedPull / maxPull : 0;
+  const spinnerScale = isRefreshing ? 1 : Math.min(pullDistance / (threshold * 0.8), 1);
+  const spinnerOffsetY = Math.max(0, clampedPull / 2 - 22);
+
   return (
     <div
       style={{
         position: 'fixed',
         top: 0,
-        left: 0,
-        right: 0,
+        insetInline: 0,
         zIndex: Z_INDEX.overlay,
-        height: pullDistance > 0 ? Math.min(pullDistance, threshold * 1.5) : 0,
+        height: maxPull,
         overflow: 'hidden',
-        transition: isPulling && !isRefreshing ? 'none' : 'height 0.3s ease',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
         pointerEvents: 'none',
       }}
     >
       <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'linear-gradient(to bottom, color-mix(in srgb, var(--fs-accent) 10%, transparent), transparent)',
+          transformOrigin: 'top center',
+          transform: `scaleY(${isRefreshing ? 0.6 : pullScaleY})`,
+          transition: isPulling && !isRefreshing ? 'none' : 'transform 0.3s ease',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
         className={`glass-surface ${pullDistance > threshold || isRefreshing ? 'accent-glow' : ''}`}
         style={{
+          position: 'relative',
           width: 44,
           height: 44,
           borderRadius: 999,
           display: 'grid',
           placeItems: 'center',
           opacity: isRefreshing ? 1 : pullDistance > 20 ? Math.min(pullDistance / threshold, 1) : 0,
-          transform: `scale(${isRefreshing ? 1 : Math.min(pullDistance / (threshold * 0.8), 1)})`,
-          transition: 'opacity 0.2s, transform 0.2s',
+          transform: `translateY(${isRefreshing ? 16 : spinnerOffsetY}px) scale(${spinnerScale})`,
+          transition:
+            isPulling && !isRefreshing ? 'opacity 0.2s' : 'opacity 0.2s, transform 0.3s ease',
           animation: isRefreshing ? 'spin 1.2s linear infinite' : 'none',
         }}
       >
@@ -135,10 +154,10 @@ export const InsightErrorChip = memo(function InsightErrorChip({
           background: 'none',
           border: 'none',
           cursor: 'pointer',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
-          color: 'var(--fs-accent-2)',
+          fontFamily: 'var(--font-body)',
+          fontSize: 13,
+          fontWeight: 600,
+          color: 'var(--fs-accent-text)',
         }}
       >
         <RefreshCw size={14} aria-hidden="true" />
@@ -186,7 +205,7 @@ export const FirstRunHero = memo(function FirstRunHero({
             height: 52,
             borderRadius: 9999,
             background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-            color: 'var(--fs-accent)',
+            color: 'var(--fs-accent-text)',
           }}
         >
           <Sparkles size={24} strokeWidth={1.75} />
@@ -215,8 +234,8 @@ export const FirstRunHero = memo(function FirstRunHero({
               margin: 0,
             }}
           >
-            התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן הטבעות, הרצף
-            והתובנות.
+            התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן התקדמות
+            השבוע, הרצף והתובנות.
           </p>
         </div>
 
@@ -235,7 +254,7 @@ export const FirstRunHero = memo(function FirstRunHero({
                   borderRadius: 999,
                   background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
                   border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent)',
-                  color: 'var(--fs-accent-2)',
+                  color: 'var(--fs-accent-text)',
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
                   fontWeight: 600,
@@ -289,7 +308,12 @@ export const FirstRunHero = memo(function FirstRunHero({
           style={{ width: '100%' }}
         >
           ריצה, יוגה, פאדל ועוד
-          <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <ChevronLeft
+            size={14}
+            aria-hidden="true"
+            className="ltr:rotate-180"
+            style={{ flexShrink: 0 }}
+          />
         </button>
 
         {!hasCoach && (
@@ -299,7 +323,12 @@ export const FirstRunHero = memo(function FirstRunHero({
             style={{ width: '100%', textDecoration: 'none' }}
           >
             יש לכם קוד מאמן?
-            <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <ChevronLeft
+              size={14}
+              aria-hidden="true"
+              className="ltr:rotate-180"
+              style={{ flexShrink: 0 }}
+            />
           </Link>
         )}
       </section>
@@ -367,12 +396,17 @@ export const CoachIntentEntry = memo(function CoachIntentEntry() {
   );
 });
 
-export const FindCoachCard = memo(function FindCoachCard() {
+export const FindCoachCard = memo(function FindCoachCard({
+  coached,
+}: {
+  /** When already known to be coached from `useCoachPlan`, skip duplicate lookup. */
+  coached?: boolean;
+} = {}) {
   const { isCoach, loading: roleLoading } = useCoach();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if (isCoach || roleLoading) {
+    if (isCoach || roleLoading || coached === true) {
       setShow(false);
       return;
     }
@@ -390,7 +424,7 @@ export const FindCoachCard = memo(function FindCoachCard() {
     return () => {
       cancelled = true;
     };
-  }, [isCoach, roleLoading]);
+  }, [isCoach, roleLoading, coached]);
 
   if (!show) return null;
 
@@ -419,7 +453,7 @@ export const FindCoachCard = memo(function FindCoachCard() {
             height: 48,
             borderRadius: 9999,
             background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-            color: 'var(--fs-accent)',
+            color: 'var(--fs-accent-text)',
             flexShrink: 0,
           }}
         >
@@ -453,6 +487,7 @@ export const FindCoachCard = memo(function FindCoachCard() {
         <ArrowLeft
           size={20}
           aria-hidden="true"
+          className="ltr:rotate-180"
           style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
         />
       </Link>
@@ -477,7 +512,12 @@ export const SectionTitle = memo(function SectionTitle({
           className="section-heading-action focus-ring"
         >
           {action.label}
-          <ChevronLeft size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <ChevronLeft
+            size={16}
+            aria-hidden="true"
+            className="ltr:rotate-180"
+            style={{ flexShrink: 0 }}
+          />
         </button>
       )}
     </div>

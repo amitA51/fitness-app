@@ -14,7 +14,14 @@ import { HE_NOUNS, pluralizeHe } from '../../../../utils/pluralizeHe';
 import { TrendChartCard } from '../../../progress/components/TrendChartCard';
 import { exerciseLabel } from '../../../progress/strengthFormat';
 import ProgramBuilder from '../../ProgramBuilder';
-import { InlineEmpty, ListRow, ListSkeleton, Section, formatDate } from '../../_shared';
+import {
+  InlineEmpty,
+  ListRow,
+  ListSkeleton,
+  Section,
+  SectionError,
+  formatDate,
+} from '../../_shared';
 import { RowIconBtn } from '../../rosterPrimitives';
 import { AssignBox } from '../AssignBox';
 import { AssignmentsBox } from '../AssignmentsBox';
@@ -24,8 +31,8 @@ import { trendRangeLabel, volumeTrendPoints } from '../clientTrends';
 import { CardioTotals, SessionCardioLine, sessionCardioView } from '../sessionCardio';
 
 const metaLineStyle = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 11,
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
   color: 'var(--fs-muted)',
 } as const;
 
@@ -87,6 +94,8 @@ interface TrainingTabProps {
   analytics: ClientAnalytics | null;
   sessions: WorkoutSession[];
   sessionsLoading: boolean;
+  sessionsError?: string | null;
+  onReloadSessions?: () => void;
   onSessionSaved: () => void;
 }
 
@@ -95,11 +104,16 @@ export function TrainingTab({
   analytics,
   sessions,
   sessionsLoading,
+  sessionsError = null,
+  onReloadSessions,
   onSessionSaved,
 }: TrainingTabProps) {
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editing, setEditing] = useState<WorkoutSession | undefined>(undefined);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const bumpRefresh = () => setRefreshKey((k) => k + 1);
 
   const openAdd = () => {
     setEditing(undefined);
@@ -127,7 +141,9 @@ export function TrainingTab({
             meta={trendRangeLabel(volumePoints, 'ק״ג') ?? undefined}
             valueUnit="ק״ג"
             htmlAxisLabels
-            icon={<BarChart3 size={14} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />}
+            icon={
+              <BarChart3 size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
+            }
             ariaLabel="מגמת נפח אימונים, 4 שבועות אחרונים"
           />
         </Section>
@@ -137,7 +153,12 @@ export function TrainingTab({
         <Section title="אירובי · 4 שבועות">
           <div
             className="px-4 py-2.5"
-            style={{ background: 'var(--fs-surface)', border: '1px solid var(--fs-surface-2)' }}
+            style={{
+              background: 'var(--fs-surface)',
+              border: '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-xl)',
+              boxShadow: 'var(--elevation-1)',
+            }}
           >
             <CardioTotals totals={cardioTotals} />
           </div>
@@ -145,12 +166,14 @@ export function TrainingTab({
       )}
 
       <Section title="יומן אימונים">
-        <ScheduleCalendar clientId={clientId} />
+        <ScheduleCalendar clientId={clientId} refreshKey={refreshKey} />
       </Section>
 
       <Section title="אימונים אחרונים">
         {sessionsLoading ? (
           <ListSkeleton rows={3} />
+        ) : sessionsError ? (
+          <SectionError onRetry={onReloadSessions ?? onSessionSaved} />
         ) : sessions.length === 0 ? (
           <InlineEmpty>אין אימונים מתועדים. אפשר להוסיף אימון ידנית למתאמן.</InlineEmpty>
         ) : (
@@ -168,18 +191,25 @@ export function TrainingTab({
       </Section>
 
       <AssignBox clientId={clientId} />
-      <AssignmentsBox clientId={clientId} />
+      <AssignmentsBox clientId={clientId} refreshKey={refreshKey} />
 
       <ProgramBuilder
         clientId={clientId}
         isOpen={builderOpen}
-        onClose={() => setBuilderOpen(false)}
+        onSaved={bumpRefresh}
+        onClose={() => {
+          setBuilderOpen(false);
+          bumpRefresh();
+        }}
       />
       <EditSessionSheet
         clientId={clientId}
         isOpen={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        onSaved={onSessionSaved}
+        onSaved={() => {
+          onSessionSaved();
+          bumpRefresh();
+        }}
         initial={editing}
       />
     </>

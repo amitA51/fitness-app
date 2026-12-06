@@ -36,9 +36,11 @@ import {
   Weight,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
+import { SkeletonBox } from '../../components/ui/SkeletonLoader';
+import DataContext from '../../contexts/DataContext';
 import {
   getPublicProfile,
   getUserAchievements,
@@ -94,6 +96,7 @@ const CARD_STYLE: React.CSSProperties = {
 
 function PageShell({ title, children }: { title: string; children: React.ReactNode }) {
   const navigate = useNavigate();
+  const insideAppShell = useContext(DataContext) !== undefined;
   // Mirror the app's back convention (MyCoach / WorkoutDetail / CoachPage): pop
   // in-app history when there is somewhere to pop to, else fall back to the
   // community feed — the list this profile is a detail of — so a cold deep-link
@@ -106,7 +109,7 @@ function PageShell({ title, children }: { title: string; children: React.ReactNo
   return (
     // The wash stays FULL-BLEED: capping the element that paints the
     // background/ambient mesh would shrink it to a 480px strip down the middle
-    // of a wide screen. The cap belongs on the <main> column below.
+    // of a wide screen. The cap belongs on the column below.
     <div
       className="min-h-screen min-h-[100dvh] ambient-mesh ambient-mesh-soft"
       style={{ background: 'var(--fs-bg)' }}
@@ -116,9 +119,12 @@ function PageShell({ title, children }: { title: string; children: React.ReactNo
       <PageHeader title={title} eyebrow="SparkOS Fitness" onBack={goBack} />
       {/* `.page-shell` (components.css) is the house content container: 480px
           max-width + margin-inline auto + 20px padding-inline + the fixed-nav
-          bottom clearance. It replaces the old `px-5` (identical 20px) and the
-          hand-rolled `pb-[max(7rem,…)]` that used to sit on the wash. */}
-      <main className="page-shell pt-6">{children}</main>
+          bottom clearance. Render <div> inside AppShell to avoid nested <main>. */}
+      {insideAppShell ? (
+        <div className="page-shell pt-6">{children}</div>
+      ) : (
+        <main className="page-shell pt-6">{children}</main>
+      )}
     </div>
   );
 }
@@ -131,44 +137,16 @@ function LoadingView() {
         {/* Avatar + name skeleton — matches the success layout shape */}
         <div style={{ ...CARD_STYLE, marginBottom: 20 }}>
           <div className="flex flex-col items-center">
-            <div
-              className="animate-pulse"
-              style={{
-                width: 96,
-                height: 96,
-                borderRadius: '50%',
-                background: 'var(--fs-surface-2)',
-                marginBottom: 14,
-              }}
-            />
-            <div
-              className="animate-pulse"
-              style={{ width: 160, height: 22, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-            />
-            <div
-              className="animate-pulse"
-              style={{
-                width: 220,
-                height: 14,
-                borderRadius: 6,
-                background: 'var(--fs-surface-2)',
-                marginTop: 12,
-              }}
-            />
+            <SkeletonBox width={96} height={96} borderRadius="full" className="mb-3.5" />
+            <SkeletonBox width={160} height={22} borderRadius="6px" />
+            <SkeletonBox width={220} height={14} borderRadius="6px" className="mt-3" />
           </div>
         </div>
         <div style={CARD_STYLE}>
-          <div
-            className="animate-pulse"
-            style={{ width: 120, height: 16, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-          />
+          <SkeletonBox width={120} height={16} borderRadius="6px" />
           <div className="mt-4 grid grid-cols-3 gap-3">
             {['s1', 's2', 's3'].map((k) => (
-              <div
-                key={k}
-                className="animate-pulse"
-                style={{ height: 96, borderRadius: 14, background: 'var(--fs-surface-2)' }}
-              />
+              <SkeletonBox key={k} height={96} borderRadius="14px" />
             ))}
           </div>
         </div>
@@ -211,9 +189,10 @@ function NotFoundView({ onRetry }: { onRetry?: () => void }) {
           <button
             type="button"
             onClick={onRetry}
-            className="active:scale-[0.98]"
+            className="focus-ring active:scale-[0.98]"
             style={{
               marginTop: 20,
+              minHeight: 44,
               padding: '10px 20px',
               borderRadius: 999,
               border: 'none',
@@ -408,7 +387,7 @@ export default function PublicProfilePage() {
               margin: 0,
             }}
           >
-            {name || 'משתמש'}
+            <bdi>{name || 'משתמש'}</bdi>
           </h2>
 
           {profile.bio?.trim() && (

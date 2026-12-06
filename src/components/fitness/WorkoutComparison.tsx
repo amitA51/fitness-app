@@ -94,10 +94,10 @@ const bestSet = (ex: WorkoutExercise): BestSet | null => {
 
 const toneClass = (tone: DeltaTone): string =>
   tone === 'positive'
-    ? 'bg-emerald-500/15 text-emerald-400'
+    ? 'bg-[var(--color-success-muted)] text-[var(--color-success-fg)]'
     : tone === 'negative'
-      ? 'bg-rose-500/15 text-rose-400'
-      : 'bg-white/5 text-[var(--color-text-secondary)]';
+      ? 'bg-[var(--color-error-muted)] text-[var(--color-error-fg)]'
+      : 'bg-[var(--fs-surface-2)] text-[var(--fs-muted)]';
 
 interface DeltaChipProps {
   label: string | null;
@@ -269,9 +269,6 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
               const prevVol = row.prevBest?.volume ?? 0;
               const diff = curVol - prevVol;
               const tone: DeltaTone = diff > 0 ? 'positive' : diff < 0 ? 'negative' : 'neutral';
-              const curTxt = row.curBest ? `${row.curBest.weight} ק״ג × ${row.curBest.reps}` : '—';
-              // Isolate the LTR weight×reps run (FSI…PDI) so the neutral × keeps
-              // the digits in order inside the otherwise-Hebrew chip label.
               const prevTxt = row.prevBest
                 ? `⁦${row.prevBest.weight} ק״ג × ${row.prevBest.reps}⁩`
                 : '—';
@@ -281,8 +278,20 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
                     {row.name}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span dir="ltr" className="text-xs font-semibold text-[var(--color-text)]">
-                      {curTxt}
+                    <span className="text-xs font-semibold text-[var(--color-text)]">
+                      {row.curBest ? (
+                        <>
+                          <span dir="ltr" className="kinetic-number">
+                            {row.curBest.weight}
+                          </span>{' '}
+                          ק״ג ×{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {row.curBest.reps}
+                          </span>
+                        </>
+                      ) : (
+                        '—'
+                      )}
                     </span>
                     <DeltaChip
                       label={row.prevBest ? `קודם ${prevTxt}` : null}

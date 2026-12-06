@@ -1,16 +1,20 @@
 // GlobalToast — Imperative toast notification system
-// Features: Auto-dismiss, slide-in animation, variant + position + duration.
+// Features: Auto-dismiss, critically-damped spring slide, swipe-to-dismiss with
+// momentum projection, variant + position + duration.
 // ARIA: role + aria-live per A-10 accessibility requirements.
 //
 // Canonical toast for the whole app. Replaces ad-hoc toasts (e.g. the workout
 // WaterReminderToast) — see showToast() docs for the exact water call.
 
 import { AnimatePresence, m } from 'framer-motion';
+import { X } from 'lucide-react';
+import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Z_INDEX } from '../../constants/zIndex';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { projectMomentum } from './ModalOverlay';
 
-/** Visual intent. `water` is the cyan hydration-reminder style (accent-tinted). */
+/** Visual intent. `water` is the hydration-reminder style (accent-tinted). */
 export type ToastVariant = 'success' | 'error' | 'info' | 'water';
 
 /** Where the toast stack renders. Top = system feedback, bottom = ambient nudges. */
@@ -51,16 +55,13 @@ interface ToastMessage {
   action?: ToastAction;
 }
 
-const VARIANT_STYLES: Record<ToastVariant, { accent: string; eyebrow: string }> = {
-  success: { accent: 'var(--fs-accent)', eyebrow: 'בוצע' },
-  error: { accent: 'var(--color-error)', eyebrow: 'שגיאה' },
-  // `info` uses --fs-ink (not --fs-primary): in dark mode --fs-primary (#0a0a0a)
-  // is near-black on the toast's --fs-bg (#000) surface, so the border + eyebrow
-  // would vanish. --fs-ink always contrasts against --fs-bg in both themes.
-  info: { accent: 'var(--fs-ink)', eyebrow: 'לידיעתכם' },
-  // Water — hydration reminder. Accent-tinted fill via the RGB channel token
-  // (replaces the old hardcoded cyan in WaterReminderToast).
-  water: { accent: 'var(--fs-accent)', eyebrow: 'מים' },
+const VARIANT_STYLES: Record<ToastVariant, { border: string; text: string; eyebrow: string }> = {
+  success: { border: 'var(--fs-accent)', text: 'var(--fs-accent-text)', eyebrow: 'בוצע' },
+  error: { border: 'var(--color-error)', text: 'var(--color-error-fg)', eyebrow: 'שגיאה' },
+  // `info` uses --fs-edge / --fs-ink so border and eyebrow stay visible in both themes and HC.
+  info: { border: 'var(--fs-edge)', text: 'var(--fs-ink)', eyebrow: 'לידיעתכם' },
+  // Water — hydration reminder. Accent-tinted fill + accessible accent-text ink.
+  water: { border: 'var(--fs-accent)', text: 'var(--fs-accent-text)', eyebrow: 'מים' },
 };
 
 let toastId = 0;
@@ -79,7 +80,7 @@ let globalSetToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>> | null
  * showToast('נשמר בהצלחה');
  * showToast('שגיאה בשמירה', 'error');
  *
- * // Water reminder (replaces <WaterReminderToast/>): bottom, 5s, cyan style.
+ * // Water reminder (replaces <WaterReminderToast/>): bottom, 5s, accent-tinted style.
  * showToast('תזכורת מים', { variant: 'water', position: 'bottom', description: 'זמן ללגום מים' });
  */
 export function showToast(text: string, optionsOrVariant: ToastOptions | ToastVariant = {}): void {
@@ -124,36 +125,58 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
       return () => clearTimeout(timer);
     }, [toast.id, toast.duration, onDismiss]);
 
+    const handleDragEnd = useCallback(
+      (_event: unknown, info: { offset: { y: number }; velocity: { y: number } }) => {
+        const projected = info.offset.y + projectMomentum(info.velocity.y);
+        const dismissed = isBottom
+          ? projected > 48 || info.velocity.y > 400
+          : projected < -48 || info.velocity.y < -400;
+        if (dismissed) {
+          onDismiss(toast.id);
+        }
+      },
+      [isBottom, onDismiss, toast.id]
+    );
+
     // Enter from the edge the toast is anchored to; collapse motion when reduced.
     const enterY = prefersReduced ? 0 : isBottom ? 24 : -40;
     const exitY = prefersReduced ? 0 : isBottom ? 20 : -20;
+    const springTransition = prefersReduced
+      ? { duration: 0 }
+      : { type: 'spring' as const, bounce: 0, duration: 0.3 };
 
     return (
       <m.div
         layout
+        drag="y"
+        dragConstraints={isBottom ? { top: 0 } : { bottom: 0 }}
+        dragElastic={isBottom ? { top: 0.15, bottom: 0.5 } : { top: 0.5, bottom: 0.15 }}
+        dragMomentum={false}
+        dragSnapToOrigin
+        onDragEnd={handleDragEnd}
         initial={{ opacity: 0, y: enterY, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: exitY, scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-        className="flex items-start gap-3 px-4 py-3"
+        transition={springTransition}
+        className={`flex items-start gap-3 px-4 py-3 ${isWater ? 'glass-bar' : ''}`.trim()}
         style={{
-          backgroundColor: isWater ? 'rgba(var(--fs-accent-rgb), 0.16)' : 'var(--fs-bg)',
-          border: `1px solid ${style.accent}`,
-          borderRadius: isWater ? 'var(--radius-full)' : 0,
-          boxShadow: '0 8px 24px rgba(11,26,43,0.12)',
-          backdropFilter: isWater ? 'blur(12px)' : undefined,
-          WebkitBackdropFilter: isWater ? 'blur(12px)' : undefined,
+          backgroundColor: isWater
+            ? 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))'
+            : 'var(--fs-surface)',
+          border: `1px solid ${style.border}`,
+          borderRadius: isWater ? 'var(--radius-full)' : 'var(--radius-xl)',
+          boxShadow: 'var(--shadow-elevated)',
+          touchAction: 'pan-x',
+          cursor: 'grab',
         }}
       >
         <div className="flex-1 min-w-0">
           <div
-            className=""
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
-              letterSpacing: '-0.01em',
-              color: style.accent,
-              fontWeight: 600,
+              fontFamily: 'var(--font-body)',
+              fontSize: 11,
+              color: style.text,
+              fontWeight: 700,
               marginBottom: 2,
             }}
           >
@@ -162,7 +185,7 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
           <div
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: '14px',
+              fontSize: 14,
               color: 'var(--fs-ink)',
               fontWeight: 600,
             }}
@@ -173,7 +196,7 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
             <div
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '12px',
+                fontSize: 12,
                 color: 'var(--fs-muted)',
                 fontWeight: 500,
                 marginTop: 2,
@@ -190,18 +213,20 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
               toast.action?.onClick();
               onDismiss(toast.id);
             }}
-            className="transition-colors text-xs font-bold"
+            className="transition-colors text-xs font-bold focus-ring"
             style={{
-              fontFamily: 'var(--font-mono)',
-              color: style.accent,
-              letterSpacing: '-0.01em',
-              borderRadius: 12,
+              fontFamily: 'var(--font-body)',
+              color: style.text,
+              borderRadius: 'var(--radius-md)',
               minWidth: 44,
               minHeight: 44,
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               paddingInline: 'var(--space-2)',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
             }}
           >
             {toast.action.label}
@@ -211,20 +236,21 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
           type="button"
           onClick={() => onDismiss(toast.id)}
           aria-label="סגירת התראה"
-          className="transition-colors text-xs font-bold"
+          className="transition-colors focus-ring"
           style={{
-            fontFamily: 'var(--font-mono)',
             color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
-            borderRadius: 12,
+            borderRadius: 'var(--radius-md)',
             minWidth: 44,
             minHeight: 44,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
           }}
         >
-          ✕
+          <X size={16} aria-hidden="true" />
         </button>
       </m.div>
     );
@@ -233,7 +259,7 @@ const ToastItem = memo<{ toast: ToastMessage; onDismiss: (id: number) => void }>
 
 ToastItem.displayName = 'ToastItem';
 
-/** Mount once at the top of your app tree (App.tsx) */
+/** Mount once at the top of your app tree (AppShell) */
 export const ToastContainer = memo(() => {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 

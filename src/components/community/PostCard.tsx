@@ -4,10 +4,11 @@
 // Fresh Steel / Obsidian. RTL Hebrew-first.
 // ============================================================================
 
-import { Flag, Heart, MessageCircle, MoreHorizontal, UserX } from 'lucide-react';
+import { Flag, Heart, MessageCircle, MoreHorizontal, Trash2, UserX } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Post } from '../../services/community/types';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Sheet } from '../ui/Sheet';
 import { ReportReasonSheet } from './ReportReasonSheet';
 
@@ -21,26 +22,41 @@ const HE_DATE_FMT = new Intl.DateTimeFormat('he-IL', {
 
 interface PostCardProps {
   post: Post;
+  /** Signed-in viewer's user id; own posts show "מחיקה" instead of report/block. */
+  currentUserId?: string | null;
   onLike: (postId: string) => Promise<void>;
   /** Files a moderation report with the picked reason. */
   onReport: (postId: string, reason: string) => Promise<void>;
   onBlock: (authorId: string) => Promise<void>;
+  /** Deletes the viewer's own post (confirmed via ConfirmDialog). */
+  onDelete?: (postId: string) => Promise<void>;
   onCommentOpen: (postId: string) => void;
 }
 
-function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: PostCardProps) {
+function PostCardComponent({
+  post,
+  currentUserId,
+  onLike,
+  onReport,
+  onBlock,
+  onDelete,
+  onCommentOpen,
+}: PostCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [likePending, setLikePending] = useState(false);
   const [actionPending, setActionPending] = useState(false);
-  // Moderation sheets — opened from the overflow menu, never fired instantly.
+  // Moderation / lifecycle sheets — opened from the overflow menu, never fired instantly.
   const [reportOpen, setReportOpen] = useState(false);
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuItemsRef = useRef<Array<HTMLButtonElement | null>>([]);
   // Sync guard against double-tap: set before await, cleared in finally.
   const likeInFlightRef = useRef(false);
 
+  const isOwnPost = Boolean(currentUserId && post.authorId === currentUserId);
+  const showMenu = !isOwnPost || Boolean(onDelete);
   const displayName = post.authorName ?? 'משתמש';
 
   const handleLike = useCallback(async () => {
@@ -85,6 +101,22 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
       setActionPending(false);
     }
   }, [actionPending, onBlock, post.authorId]);
+
+  const handleDelete = useCallback(() => {
+    setMenuOpen(false);
+    setDeleteConfirmOpen(true);
+  }, []);
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (actionPending || !onDelete) return;
+    setActionPending(true);
+    try {
+      await onDelete(post.id);
+      setDeleteConfirmOpen(false);
+    } finally {
+      setActionPending(false);
+    }
+  }, [actionPending, onDelete, post.id]);
 
   const handleMenuBlur = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
     // Close menu when focus leaves the menu container
@@ -173,13 +205,14 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
               borderRadius: 4,
             }}
           >
-            {displayName}
+            <bdi>{displayName}</bdi>
           </Link>
           <time
             dateTime={post.createdAt}
             style={{
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-body)',
               fontSize: 11,
+              fontVariantNumeric: 'tabular-nums',
               color: 'var(--fs-muted)',
             }}
           >
@@ -187,122 +220,159 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
           </time>
         </div>
 
-        {/* Overflow menu — mandatory for Apple UGC moderation */}
-        <div
-          ref={menuRef}
-          style={{ position: 'relative', flexShrink: 0 }}
-          onBlur={handleMenuBlur}
-          onKeyDown={menuOpen ? handleMenuKeyDown : undefined}
-        >
-          <button
-            type="button"
-            ref={triggerRef}
-            aria-label="אפשרויות נוספות"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-            className="focus-ring active:scale-[0.92]"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              color: 'var(--fs-muted)',
-              transition: 'background 0.12s, transform 0.1s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--fs-surface-2)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'none';
-            }}
+        {/* Overflow menu — own post shows delete; other posts show report/block (Apple 1.2) */}
+        {showMenu && (
+          <div
+            ref={menuRef}
+            style={{ position: 'relative', flexShrink: 0 }}
+            onBlur={handleMenuBlur}
+            onKeyDown={menuOpen ? handleMenuKeyDown : undefined}
           >
-            <MoreHorizontal size={18} aria-hidden="true" />
-          </button>
-
-          {menuOpen && (
-            <div
-              role="menu"
-              aria-label="אפשרויות פוסט"
+            <button
+              type="button"
+              ref={triggerRef}
+              aria-label="אפשרויות נוספות"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+              className="focus-ring active:scale-[0.92]"
               style={{
-                position: 'absolute',
-                top: '100%',
-                insetInlineStart: 0,
-                zIndex: 50,
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 44,
                 borderRadius: 10,
-                boxShadow: 'var(--shadow-card)',
-                minWidth: 160,
-                overflow: 'hidden',
+                border: 'none',
+                background: 'none',
+                cursor: 'pointer',
+                color: 'var(--fs-muted)',
+                transition: 'background 0.12s, transform 0.1s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'var(--fs-surface-2)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'none';
               }}
             >
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                ref={(el) => {
-                  menuItemsRef.current[0] = el;
-                }}
-                onClick={handleReport}
-                className="focus-ring"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  width: '100%',
-                  padding: '10px 14px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 14,
-                  color: 'var(--fs-warn)',
-                  textAlign: 'right',
-                  minHeight: 44,
-                }}
-              >
-                <Flag size={15} aria-hidden="true" />
-                דיווח
-              </button>
+              <MoreHorizontal size={18} aria-hidden="true" />
+            </button>
 
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                ref={(el) => {
-                  menuItemsRef.current[1] = el;
-                }}
-                onClick={handleBlock}
-                className="focus-ring"
+            {menuOpen && (
+              <div
+                role="menu"
+                aria-label="אפשרויות פוסט"
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  width: '100%',
-                  padding: '10px 14px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 14,
-                  color: 'var(--fs-warn)',
-                  textAlign: 'right',
-                  borderTop: '1px solid var(--fs-surface-2)',
-                  minHeight: 44,
+                  position: 'absolute',
+                  top: '100%',
+                  insetInlineEnd: 0,
+                  zIndex: 50,
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--fs-surface-2)',
+                  borderRadius: 12,
+                  boxShadow: 'var(--shadow-elevated)',
+                  minWidth: 160,
+                  overflow: 'hidden',
                 }}
               >
-                <UserX size={15} aria-hidden="true" />
-                חסימה
-              </button>
-            </div>
-          )}
-        </div>
+                {isOwnPost ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    ref={(el) => {
+                      menuItemsRef.current[0] = el;
+                      menuItemsRef.current[1] = null;
+                    }}
+                    onClick={handleDelete}
+                    className="focus-ring"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      width: '100%',
+                      padding: '10px 14px',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'var(--color-error-fg)',
+                      textAlign: 'start',
+                      minHeight: 44,
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    מחיקה
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      tabIndex={-1}
+                      ref={(el) => {
+                        menuItemsRef.current[0] = el;
+                      }}
+                      onClick={handleReport}
+                      className="focus-ring"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        width: '100%',
+                        padding: '10px 14px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 14,
+                        color: 'var(--fs-warn)',
+                        textAlign: 'start',
+                        minHeight: 44,
+                      }}
+                    >
+                      <Flag size={15} aria-hidden="true" />
+                      דיווח
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      tabIndex={-1}
+                      ref={(el) => {
+                        menuItemsRef.current[1] = el;
+                      }}
+                      onClick={handleBlock}
+                      className="focus-ring"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        width: '100%',
+                        padding: '10px 14px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 14,
+                        color: 'var(--fs-warn)',
+                        textAlign: 'start',
+                        borderTop: '1px solid var(--fs-surface-2)',
+                        minHeight: 44,
+                      }}
+                    >
+                      <UserX size={15} aria-hidden="true" />
+                      חסימה
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Optional topic pill */}
@@ -311,14 +381,13 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
           style={{
             display: 'inline-flex',
             alignSelf: 'flex-start',
-            padding: '2px 8px',
-            background: 'var(--fs-surface-2)',
+            padding: '2px 10px',
+            background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))',
             borderRadius: 999,
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            color: 'var(--fs-accent)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            color: 'var(--fs-accent-text)',
             fontWeight: 700,
-            letterSpacing: '-0.01em',
           }}
         >
           {post.topic}
@@ -327,6 +396,7 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
 
       {/* Body */}
       <p
+        dir="auto"
         style={{
           margin: 0,
           fontFamily: 'var(--font-body)',
@@ -335,6 +405,7 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
           color: 'var(--fs-ink)',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
+          textAlign: 'start',
         }}
       >
         {post.body}
@@ -389,7 +460,7 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
             borderRadius: 8,
             background: 'none',
             cursor: likePending ? 'wait' : 'pointer',
-            color: post.likedByMe ? 'var(--fs-accent)' : 'var(--fs-muted)',
+            color: post.likedByMe ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
             transition: 'color 0.15s, transform 0.1s',
             minHeight: 44,
           }}
@@ -511,9 +582,22 @@ function PostCardComponent({ post, onLike, onReport, onBlock, onCommentOpen }: P
             color: 'var(--fs-ink)',
           }}
         >
-          לחסום את {displayName}? התוכן שלו לא יוצג לכם.
+          לחסום את <bdi>{displayName}</bdi>? התוכן שלו לא יוצג לכם.
         </p>
       </Sheet>
+
+      {/* Own-post delete confirmation */}
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        variant="danger"
+        title="מחיקת פוסט"
+        description="למחוק את הפוסט הזה? פעולה זו אינה ניתנת לביטול."
+        confirmLabel="מחיקה"
+        isPending={actionPending}
+        pendingLabel="מוחק…"
+        onConfirm={() => void handleDeleteConfirm()}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
     </article>
   );
 }

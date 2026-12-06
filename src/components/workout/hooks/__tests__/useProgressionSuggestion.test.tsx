@@ -97,9 +97,38 @@ describe('parseRepRangeTop', () => {
 });
 
 describe('toProgressionSuggestion', () => {
-  it('stays away for a new exercise (fewer than two sessions)', () => {
+  it('stays away for a brand-new exercise with zero sessions', () => {
+    const none = verdict('Row', []);
+    expect(none.reasons[0]?.code).toBe('NEW_EXERCISE');
+    expect(toProgressionSuggestion(none)).toBeNull();
+  });
+
+  it('produces a cold-start "יעד היום" target (confidence=50) after 1 session when rep bar is not yet met', () => {
+    const one = verdict('Row', [session('2026-09-01', 'Row', sets(50, [10, 9, 8]))]);
+    expect(one.confidence).toBe(50);
+    expect(one.reasons[0]?.code).toBe('COLD_START_TARGET');
+    const chip = toProgressionSuggestion(one);
+    expect(chip).toMatchObject({
+      kind: 'hold',
+      weight: 50,
+      reps: 10,
+      value: '50 ק״ג',
+    });
+    expect(chip?.reason).toContain('יעד היום');
+  });
+
+  it('produces a cold-start "יעד היום" increase after 1 session when all sets hit the rep bar', () => {
     const one = verdict('Row', [session('2026-09-01', 'Row', sets(50, [10, 10, 10]))]);
-    expect(toProgressionSuggestion(one)).toBeNull();
+    expect(one.confidence).toBe(55);
+    expect(one.reasons[0]?.code).toBe('COLD_START_PROGRESS');
+    const chip = toProgressionSuggestion(one);
+    expect(chip).toMatchObject({
+      kind: 'increase',
+      weight: 52.5,
+      reps: null,
+      value: '52.5 ק״ג',
+    });
+    expect(chip?.reason).toContain('יעד היום');
   });
 
   it('stays away for a plain hold with no evidence behind it', () => {

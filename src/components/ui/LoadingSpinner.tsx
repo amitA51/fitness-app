@@ -65,7 +65,7 @@ const DotsSpinner: React.FC<{ size: SpinnerSize }> = ({ size }) => {
         <m.div
           key={i}
           className={`${dotSize} rounded-full`}
-          style={{ backgroundColor: 'var(--fs-primary)' }}
+          style={{ backgroundColor: 'var(--fs-heading)' }}
           animate={{
             y: [-2, 2, -2],
             opacity: [0.5, 1, 0.5],
@@ -87,7 +87,7 @@ const PulseSpinner: React.FC<{ size: SpinnerSize }> = ({ size }) => (
   <div className="relative">
     <m.div
       className={`${sizeMap[size].container} rounded-full`}
-      style={{ backgroundColor: 'var(--fs-primary)' }}
+      style={{ backgroundColor: 'var(--fs-heading)' }}
       animate={{
         scale: [1, 1.2, 1],
         opacity: [0.7, 0.3, 0.7],
@@ -134,7 +134,7 @@ const OrbitSpinner: React.FC<{ size: SpinnerSize }> = ({ size }) => {
           key={i}
           className={`absolute ${dotSize} rounded-full`}
           style={{
-            backgroundColor: 'var(--fs-primary)',
+            backgroundColor: 'var(--fs-heading)',
             insetBlockStart: '50%',
             insetInlineStart: '50%',
             transform: `rotate(${i * 90}deg) translateY(-150%)`,
@@ -174,7 +174,7 @@ const GradientSpinner: React.FC<{ size: SpinnerSize; instanceId?: string }> = ({
       <m.div
         className="absolute inset-0 rounded-full blur-md"
         style={{
-          background: 'linear-gradient(135deg, var(--fs-primary), var(--fs-accent))',
+          background: 'linear-gradient(135deg, var(--fs-heading), var(--fs-accent))',
           opacity: 0.3,
         }}
         animate={{
@@ -204,7 +204,7 @@ const GradientSpinner: React.FC<{ size: SpinnerSize; instanceId?: string }> = ({
       >
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="var(--fs-primary)" />
+            <stop offset="0%" stopColor="var(--fs-heading)" />
             <stop offset="100%" stopColor="var(--fs-accent)" />
           </linearGradient>
         </defs>
@@ -239,7 +239,7 @@ const WaveSpinner: React.FC<{ size: SpinnerSize }> = ({ size }) => {
           key={i}
           className="absolute rounded-full"
           style={{
-            border: '2px solid var(--fs-primary)',
+            border: '2px solid var(--fs-heading)',
             width: '100%',
             height: '100%',
           }}

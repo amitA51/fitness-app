@@ -102,10 +102,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
       <div className="w-full flex flex-col" style={{ maxHeight: '85dvh' }}>
         {/* Masthead — doubles as the drag handle (chrome; its close button is
             excluded from the grab by ModalOverlay's interactive-element guard) */}
-        <div
-          data-sheet-drag-handle
-          style={{ background: 'var(--fs-primary)', touchAction: 'none' }}
-        >
+        <div data-sheet-drag-handle style={{ background: 'var(--fs-panel)', touchAction: 'none' }}>
           <div className="flex justify-center pt-3 pb-2" style={{ cursor: 'grab' }}>
             <div className="w-10 h-1" style={{ background: 'var(--fs-surface)', opacity: 0.3 }} />
           </div>
@@ -121,17 +118,17 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                   lineHeight: 1,
                 }}
               >
-                <Link2 size={20} strokeWidth={2.5} />
+                <Link2 size={20} strokeWidth={2.5} aria-hidden="true" />
                 {selectedCount >= 3 ? 'מעגל' : 'סופרסט'}
               </h1>
               <p
                 className="mt-1"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   letterSpacing: '-0.01em',
                   color: 'var(--color-ink-on-dark)',
-                  opacity: 0.5,
+                  opacity: 0.8,
                 }}
               >
                 בחרו תרגילים לקיבוץ
@@ -149,7 +146,11 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
               }}
               aria-label="סגירה"
             >
-              <CloseIcon className="w-5 h-5" style={{ color: 'var(--color-ink-on-dark)' }} />
+              <CloseIcon
+                className="w-5 h-5"
+                aria-hidden="true"
+                style={{ color: 'var(--color-ink-on-dark)' }}
+              />
             </button>
           </div>
         </div>
@@ -177,7 +178,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                     gap: 12,
                     padding: '14px 16px',
                     minHeight: 56,
-                    textAlign: 'right',
+                    textAlign: 'start',
                     borderRadius: 12,
                     cursor: isAnchor ? 'default' : 'pointer',
                     background: isSelected
@@ -201,7 +202,7 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                       color: 'var(--color-ink-on-accent)',
                     }}
                   >
-                    {isSelected && <Check size={16} strokeWidth={3} />}
+                    {isSelected && <Check size={16} strokeWidth={3} aria-hidden="true" />}
                   </div>
                   <span
                     style={{
@@ -222,11 +223,11 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                     <span
                       style={{
                         flexShrink: 0,
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 9,
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 11,
                         fontWeight: 700,
                         letterSpacing: '-0.01em',
-                        color: 'var(--fs-accent-2)',
+                        color: 'var(--fs-accent-text)',
                       }}
                     >
                       בסיס
@@ -236,8 +237,8 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
                     <span
                       style={{
                         flexShrink: 0,
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 9,
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 11,
                         fontWeight: 700,
                         letterSpacing: '-0.01em',
                         color: 'var(--fs-muted)',
@@ -255,16 +256,17 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
         {/* Footer CTAs */}
         <div
           className="px-5 py-4 flex flex-col gap-2"
-          style={{ background: 'var(--fs-surface)', borderTop: '2px solid var(--fs-primary)' }}
+          style={{ background: 'var(--fs-surface)', borderTop: '2px solid var(--fs-edge)' }}
         >
           <button
             type="button"
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className="w-full flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 cursor-pointer focus-ring"
             style={{
-              background: canConfirm ? 'var(--fs-primary)' : 'var(--fs-surface-2)',
-              color: canConfirm ? 'var(--fs-accent)' : 'var(--fs-muted)',
+              background: canConfirm ? 'var(--btn-primary-bg)' : 'var(--fs-surface-2)',
+              color: canConfirm ? 'var(--btn-primary-text)' : 'var(--fs-muted)',
+              borderRadius: 'var(--radius-full)',
               padding: '16px 24px',
               fontFamily: 'var(--font-display)',
               fontWeight: 600,
@@ -274,17 +276,18 @@ const SupersetPicker: React.FC<SupersetPickerProps> = ({
               cursor: canConfirm ? 'pointer' : 'not-allowed',
             }}
           >
-            <Link2 size={18} strokeWidth={2.5} />
+            <Link2 size={18} strokeWidth={2.5} aria-hidden="true" />
             {selectedCount >= 3 ? 'צרו מעגל' : 'צרו סופרסט'} ({selectedCount})
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="w-full cursor-pointer"
+            className="w-full cursor-pointer focus-ring"
             style={{
               background: 'transparent',
               color: 'var(--fs-muted)',
-              border: '2px solid var(--fs-surface-2)',
+              border: '1px solid var(--fs-edge)',
+              borderRadius: 'var(--radius-full)',
               padding: '12px 24px',
               fontFamily: 'var(--font-display)',
               fontWeight: 600,

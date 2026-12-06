@@ -17,6 +17,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: 'ניווט וחיפוש כללי',
     items: [
       { keys: ['Ctrl', 'K'], label: 'פתיחת חיפוש מהיר ופקודות (Cmd+K ב-Mac)' },
+      { keys: ['Alt', 'A'], label: 'הגדרות נגישות' },
       { keys: ['?'], label: 'הצגת או סגירת חלון קיצורי המקלדת' },
       { keys: ['Esc'], label: 'סגירת חלון, תפריט או שכבה פתוחה' },
     ],
@@ -44,6 +45,8 @@ export interface KeyboardShortcutsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpen: () => void;
+  /** Set false when the parent shell (`AppShell`) already owns the global `?` listener. */
+  listenToShortcut?: boolean;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -61,8 +64,10 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
   isOpen,
   onClose,
   onOpen,
+  listenToShortcut = true,
 }: KeyboardShortcutsModalProps) {
   useEffect(() => {
+    if (!listenToShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditableElement(e.target)) return;
@@ -79,7 +84,7 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose, onOpen]);
+  }, [isOpen, listenToShortcut, onClose, onOpen]);
 
   return (
     <ModalOverlay
@@ -94,9 +99,9 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
         className="w-full flex flex-col overflow-hidden"
         style={{
           background: 'var(--fs-surface)',
-          borderRadius: 'var(--radius-sheet)',
+          borderRadius: 'var(--radius-2xl)',
           border: '1px solid var(--color-border)',
-          maxHeight: '80vh',
+          maxHeight: '80dvh',
         }}
       >
         <div
@@ -136,7 +141,7 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
             type="button"
             onClick={onClose}
             aria-label="סגירת קיצורי מקלדת"
-            className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+            className="w-11 h-11 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
             style={{
               background: 'transparent',
               border: 'none',

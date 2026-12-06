@@ -32,21 +32,55 @@ vi.mock('../../../hooks/useReducedMotion', () => ({
 
 const TOKENS = readFileSync(join(__dirname, '../../../styles/tokens.css'), 'utf8');
 
-/** Every declaration body belonging to `selector`, joined. tokens.css opens `:root`
- *  several times, so picking one by index would be a coin flip. */
+/** Every top-level declaration body belonging to `selector`, joined — including
+ *  comma-separated selector lists such as `html.high-contrast, html.a11y-contrast-high`.
+ *  tokens.css opens `:root` several times, so picking one by index would be a coin flip. */
 function themeBlock(selector: string): string {
+  const stripped = TOKENS.replace(/\/\*[\s\S]*?\*\//g, '');
   const bodies: string[] = [];
-  const open = `${selector} {`;
-  for (let at = TOKENS.indexOf(open); at !== -1; at = TOKENS.indexOf(open, at + 1)) {
-    const end = TOKENS.indexOf('\n}', at);
-    bodies.push(TOKENS.slice(at + open.length, end === -1 ? undefined : end));
+  let depth = 0;
+  let headerStart = 0;
+  let blockStart = -1;
+  let blockMatches = false;
+
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === '{') {
+      if (depth === 0) {
+        const header = stripped.slice(headerStart, i).trim();
+        if (!header.startsWith('@')) {
+          const selectors = header
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          blockMatches = selectors.includes(selector);
+        } else {
+          blockMatches = false;
+        }
+        blockStart = i + 1;
+      }
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        if (blockMatches && blockStart !== -1) {
+          bodies.push(stripped.slice(blockStart, i));
+        }
+        blockStart = -1;
+        blockMatches = false;
+        headerStart = i + 1;
+      }
+    } else if (ch === ';' && depth === 0) {
+      headerStart = i + 1;
+    }
   }
+
   expect(bodies.length, `no ${selector} block in tokens.css`).toBeGreaterThan(0);
   return bodies.join('\n');
 }
 
 function declaration(block: string, token: string): string | null {
-  const match = new RegExp(`${token}:\\s*([^;]+);`).exec(block);
+  const match = new RegExp(`(?:^|[\\s;])${token}:\\s*([^;]+);`).exec(block);
   return match?.[1]?.trim() ?? null;
 }
 

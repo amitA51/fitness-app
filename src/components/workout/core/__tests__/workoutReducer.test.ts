@@ -1198,7 +1198,9 @@ describe('workoutReducer', () => {
       expect(next.pendingHaptic).toBe('REST_END');
     });
 
-    it('does not set pendingHaptic when haptics are disabled', () => {
+    it('still signals pendingHaptic=REST_END when haptics are disabled so WorkoutProvider can honor restTimerSound independently', () => {
+      // WS-CRIT-02: REST_END always signals on expiry so WorkoutProvider gates
+      // vibration (hapticsEnabled) and audio (soundEnabled + restTimerSound) independently.
       const state = createInitialState([mkExercise()], 0, mkSettings({ hapticsEnabled: false }));
       state.restTimer = {
         active: true,
@@ -1208,7 +1210,9 @@ describe('workoutReducer', () => {
       };
       const next = apply(state, { type: 'SYNC_REST_TIMER' });
       expect(next.restTimer.active).toBe(false);
-      expect(next.pendingHaptic).toBeNull();
+      expect(next.restTimer.endTime).toBeNull();
+      expect(next.restTimer.timeLeft).toBe(0);
+      expect(next.pendingHaptic).toBe('REST_END');
     });
 
     it('updates timeLeft without ending when the timer is still running', () => {

@@ -5,6 +5,7 @@
 import {
   Check,
   ChevronLeft,
+  Copy,
   Edit,
   Flame,
   Layers,
@@ -23,6 +24,8 @@ import {
 } from 'lucide-react';
 import {
   type ReactNode,
+  Suspense,
+  lazy,
   memo,
   useCallback,
   useLayoutEffect,
@@ -36,6 +39,7 @@ import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useMountWhileOpen } from '../../../hooks/useMountWhileOpen';
 import type { Exercise, RpeTag, SetSegment, SetTechnique, WorkoutSet } from '../../../types';
 import { resolveCardioActivity } from '../../../utils/cardio';
+import { isBarbellExercise } from '../../../utils/plateCalculator';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import { formatHold, isBodyweightExercise, isTimedHoldExercise } from '../core/exerciseModes';
 import type { IntervalResult } from '../core/intervalTimer';
@@ -43,20 +47,24 @@ import type { SupersetGroup, SwapLibraryMeta } from '../core/workoutTypes';
 import { usePreviousSetData } from '../hooks/usePreviousSetData';
 import { useProgressionSuggestion } from '../hooks/useProgressionSuggestion';
 import ActionChip from './ActionChip';
-import AlternativesSheet from './AlternativesSheet';
 import CardioSetInputs from './CardioSetInputs';
 import DesktopSetTable from './DesktopSetTable';
-import DropSetSheet from './DropSetSheet';
 import { InlineExerciseNote } from './InlineExerciseNote';
-import IntervalTimer from './IntervalTimer';
 import { PrescriptionBlock } from './PrescriptionBlock';
 import { ProgressionChip } from './ProgressionChip';
-import RPEPicker from './RPEPicker';
-import SetEditBottomSheet from './SetEditBottomSheet';
 import SetInputCard from './SetInputCard';
 import { SetProgress } from './SetProgress';
 import TimedHoldInput from './TimedHoldInput';
-import WorkoutToolsSheet, { type WorkoutTool } from './WorkoutToolsSheet';
+import type { WorkoutTool } from './WorkoutToolsSheet';
+
+// Lazy-load rarely opened sheets so opening an exercise doesn't eagerly parse
+// and evaluate six secondary sheet modules on the active workout hot path.
+const AlternativesSheet = lazy(() => import('./AlternativesSheet'));
+const DropSetSheet = lazy(() => import('./DropSetSheet'));
+const IntervalTimer = lazy(() => import('./IntervalTimer'));
+const RPEPicker = lazy(() => import('./RPEPicker'));
+const SetEditBottomSheet = lazy(() => import('./SetEditBottomSheet'));
+const WorkoutToolsSheet = lazy(() => import('./WorkoutToolsSheet'));
 
 // ============================================================
 // TYPES
@@ -164,6 +172,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
   }) => {
     const isDesktop = useIsDesktop();
     const [showSetEditor, setShowSetEditor] = useState(false);
+    const [editTargetSetIndex, setEditTargetSetIndex] = useState<number | null>(null);
     const [showRPEPicker, setShowRPEPicker] = useState(false);
     const [showAlternatives, setShowAlternatives] = useState(false);
     const [showDropSetSheet, setShowDropSetSheet] = useState(false);
@@ -188,7 +197,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       exercise.name,
       displaySetIndex,
       currentSet,
-      showGhostValues
+      showGhostValues,
+      exercise.sets
     );
 
     const completedSetsCount = useMemo(
@@ -271,11 +281,91 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       if (suggestion.reps != null) onUpdateSet('reps', suggestion.reps);
     }, [suggestion, onUpdateSet, haptics]);
 
+    const remainingWorkingIndices = useMemo(() => {
+      const indices: number[] = [];
+      const sets = exercise.sets ?? [];
+      for (let i = 0; i < sets.length; i++) {
+        const s = sets[i];
+        if (s && !s.isWarmup && !s.completedAt) indices.push(i);
+      }
+      return indices;
+    }, [exercise.sets]);
+
+    const suggestionAppliedAll = useMemo(() => {
+      if (!suggestion || remainingWorkingIndices.length === 0) return false;
+      const sets = exercise.sets ?? [];
+      return remainingWorkingIndices.every((idx) => {
+        const s = sets[idx];
+        if (!s) return false;
+        const wOk = suggestion.weight == null || s.weight === suggestion.weight;
+        const rOk = suggestion.reps == null || s.reps === suggestion.reps;
+        return wOk && rOk;
+      });
+    }, [suggestion, remainingWorkingIndices, exercise.sets]);
+
+    const handleApplySuggestionAll = useCallback(() => {
+      if (!suggestion) return;
+      haptics.impact('medium');
+      if (suggestion.weight != null) onUpdateSet('weight', suggestion.weight);
+      if (suggestion.reps != null) onUpdateSet('reps', suggestion.reps);
+      if (!onEditSet) return;
+      const patch: Partial<WorkoutSet> = {};
+      if (suggestion.weight != null) patch.weight = suggestion.weight;
+      if (suggestion.reps != null) patch.reps = suggestion.reps;
+      if (Object.keys(patch).length === 0) return;
+      for (const idx of remainingWorkingIndices) {
+        if (idx === displaySetIndex) continue;
+        onEditSet(idx, patch);
+      }
+    }, [suggestion, onUpdateSet, onEditSet, remainingWorkingIndices, displaySetIndex, haptics]);
+
+    // Effective working weight (committed OR suggestion OR previous ghost) so
+    // the auto warmup ramp generator is discoverable BEFORE set 1 even while
+    // weight is still ghosted (WS-CRIT-05 / WS-UPG-03).
+    const effectiveWorkingWeight =
+      (currentSet.weight ?? 0) || suggestion?.weight || previousSet?.weight || 0;
+    const isBarbell = useMemo(
+      () => isBarbellExercise({ name: exercise.name, equipment: resolvedEquipment }),
+      [exercise.name, resolvedEquipment]
+    );
+    const minWarmupWeight = isBarbell ? 40 : 20;
+    const hasWarmups = warmupTotal > 0;
+
     // A strip of zeros (a skipped warmup saved as 0 × 0) has nothing to say.
     const hasPreviousValue =
       !cardioActivity &&
       !!previousSet &&
       !!(previousSet.weight || previousSet.reps || (timedHold && previousSet.duration));
+
+    // One-tap copy of BOTH previous weight + reps into the current set (<3s fast-log).
+    const canCopyPreviousBoth =
+      hasPreviousValue &&
+      !!previousSet &&
+      !timedHold &&
+      ((previousSet.weight ?? 0) > 0 || (previousSet.reps ?? 0) > 0) &&
+      (currentSet.weight !== (previousSet.weight ?? 0) ||
+        currentSet.reps !== (previousSet.reps ?? 0));
+
+    const handleCopyPreviousBoth = useCallback(() => {
+      if (!previousSet) return;
+      haptics.impact('light');
+      if (previousSet.weight && previousSet.weight > 0) {
+        onUpdateSet('weight', previousSet.weight);
+      }
+      if (previousSet.reps && previousSet.reps > 0) {
+        onUpdateSet('reps', previousSet.reps);
+      }
+    }, [previousSet, onUpdateSet, haptics]);
+
+    const handleSelectSetFromProgress = useCallback(
+      (setIndex: number) => {
+        if (!onEditSet || cardioActivity || timedHold) return;
+        haptics.tap();
+        setEditTargetSetIndex(setIndex);
+        setShowSetEditor(true);
+      },
+      [onEditSet, cardioActivity, timedHold, haptics]
+    );
 
     // Exercise is "done" when it has planned sets and every one is completed.
     // In this state there is no real active set (displaySetIndex points at the
@@ -326,188 +416,239 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     );
     const handleCommitGhostReps = useCallback((v: number) => onUpdateSet('reps', v), [onUpdateSet]);
 
-    // Everything occasional lives in the כלים sheet, grouped into short named
-    // sections so a nine-row list still reads at a glance. The live surface
-    // keeps only what a trainee touches every single set.
-    const tools: WorkoutTool[] = [];
+    const canAddWarmupRamp =
+      !!onAddWarmupRamp &&
+      !isExerciseComplete &&
+      !cardioActivity &&
+      !timedHold &&
+      !hasWarmups &&
+      effectiveWorkingWeight >= minWarmupWeight;
 
-    // Set type — these used to be an always-on pill row under the exercise card
-    // (חימום · דרופ · כשל · מנוחה-קצרה). They are marked once in a while, not
-    // every set, so they moved in here as toggles that keep the sheet open.
-    if (onToggleTechnique && !isExerciseComplete && !cardioActivity) {
-      const TECHNIQUES: {
-        id: SetTechnique;
-        label: string;
-        caption: string;
-        icon: ReactNode;
-        on: boolean;
-      }[] = [
-        {
-          id: 'warmup',
-          label: 'סט חימום',
-          caption: 'סט הרמה — לא נספר בנפח ולא בשיאים',
-          icon: <Flame size={19} strokeWidth={2.2} />,
-          on: !!currentSet.isWarmup,
-        },
-        {
-          id: 'dropSet',
-          label: 'דרופ-סט',
-          caption: 'הורדת משקל והמשך מיד באותו סט',
-          icon: <TrendingDown size={19} strokeWidth={2.2} />,
-          on: !!currentSet.isDropSet,
-        },
-        {
-          id: 'failure',
-          label: 'עד כשל',
-          caption: 'הסט בוצע עד כשל טכני',
-          icon: <Zap size={19} strokeWidth={2.2} />,
-          on: !!currentSet.isFailure,
-        },
-        {
-          id: 'restPause',
-          label: 'רסט-פוז',
-          caption: 'הפוגה קצרה בתוך הסט והמשך',
-          icon: <Timer size={19} strokeWidth={2.2} />,
-          on: !!currentSet.isRestPause,
-        },
-      ];
-      for (const t of TECHNIQUES) {
-        tools.push({
-          id: `technique-${t.id}`,
-          group: 'סוג הסט',
-          icon: t.icon,
-          label: t.label,
-          caption: t.caption,
-          active: t.on,
-          toggle: true,
-          keepOpen: true,
-          onSelect: () => onToggleTechnique(t.id, !t.on),
+    // Cheap existence check so the "כלים" chip renders without allocating the
+    // full tools array + JSX icons on every keystroke/stepper tap.
+    const hasAnyTools = Boolean(
+      (onToggleTechnique && !isExerciseComplete && !cardioActivity) ||
+        (onUpdateRPE && !isExerciseComplete) ||
+        (onUpdateSetSegments && currentSet.isDropSet) ||
+        (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) ||
+        canAddWarmupRamp ||
+        (onOpenPlateCalc && !cardioActivity && !loadOptional) ||
+        (isInSuperset && onRemoveSuperset) ||
+        onCreateSuperset ||
+        onLogInterval
+    );
+
+    // Everything occasional lives in the כלים sheet, gated on sheet visibility
+    // so closed renders allocate zero tool descriptors or icon elements.
+    const tools: WorkoutTool[] = useMemo(() => {
+      if (!showToolsSheet && !toolsSheetMounted) return [];
+      const list: WorkoutTool[] = [];
+
+      if (onToggleTechnique && !isExerciseComplete && !cardioActivity) {
+        const TECHNIQUES: {
+          id: SetTechnique;
+          label: string;
+          caption: string;
+          icon: ReactNode;
+          on: boolean;
+        }[] = [
+          {
+            id: 'warmup',
+            label: 'סט חימום',
+            caption: 'סט הרמה — לא נספר בנפח ולא בשיאים',
+            icon: <Flame size={19} strokeWidth={2.2} aria-hidden="true" />,
+            on: !!currentSet.isWarmup,
+          },
+          {
+            id: 'dropSet',
+            label: 'דרופ-סט',
+            caption: 'הורדת משקל והמשך מיד באותו סט',
+            icon: <TrendingDown size={19} strokeWidth={2.2} aria-hidden="true" />,
+            on: !!currentSet.isDropSet,
+          },
+          {
+            id: 'failure',
+            label: 'עד כשל',
+            caption: 'הסט בוצע עד כשל טכני',
+            icon: <Zap size={19} strokeWidth={2.2} aria-hidden="true" />,
+            on: !!currentSet.isFailure,
+          },
+          {
+            id: 'restPause',
+            label: 'רסט-פוז',
+            caption: 'הפוגה קצרה בתוך הסט והמשך',
+            icon: <Timer size={19} strokeWidth={2.2} aria-hidden="true" />,
+            on: !!currentSet.isRestPause,
+          },
+        ];
+        for (const t of TECHNIQUES) {
+          list.push({
+            id: `technique-${t.id}`,
+            group: 'סוג הסט',
+            icon: t.icon,
+            label: t.label,
+            caption: t.caption,
+            active: t.on,
+            toggle: true,
+            keepOpen: true,
+            onSelect: () => onToggleTechnique(t.id, !t.on),
+          });
+        }
+      }
+
+      if (onUpdateRPE && !isExerciseComplete) {
+        const target = exercise.programExtras?.rpeTarget;
+        list.push({
+          id: 'rpe',
+          group: 'רישום הסט',
+          icon: (
+            <Star
+              size={18}
+              strokeWidth={2.2}
+              fill={currentSet.rpe ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
+          ),
+          label: 'דירוג מאמץ (RPE / RIR)',
+          caption: currentSet.rpe
+            ? `נבחר: RPE ${currentSet.rpe}`
+            : target !== undefined
+              ? `היעד בתוכנית: RPE ${target}`
+              : 'כמה חזרות נשארו במאגר',
+          dot: !!currentSet.rpe,
+          onSelect: () => setShowRPEPicker(true),
         });
       }
-    }
+      if (onUpdateSetSegments && currentSet.isDropSet) {
+        list.push({
+          id: 'drop-segments',
+          group: 'רישום הסט',
+          icon: <Layers size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'מקטעי דרופ-סט',
+          caption: 'רישום כל ירידת משקל בתוך הסט',
+          onSelect: () => setShowDropSetSheet(true),
+          dot: !!(currentSet.segments && currentSet.segments.length > 0),
+        });
+      }
+      if (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) {
+        list.push({
+          id: 'edit-sets',
+          group: 'רישום הסט',
+          icon: <Edit size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'עריכת סטים',
+          caption: 'תיקון משקל או חזרות בסטים שהושלמו',
+          onSelect: () => {
+            setEditTargetSetIndex(null);
+            setShowSetEditor(true);
+          },
+        });
+      }
+      if (canAddWarmupRamp && onAddWarmupRamp) {
+        list.push({
+          id: 'warmup-ramp',
+          group: 'חימום',
+          icon: <Flame size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'חימום אוטומטי',
+          caption: `מדרגות חימום מדויקות מתוך ${effectiveWorkingWeight} ק״ג`,
+          onSelect: () => onAddWarmupRamp(effectiveWorkingWeight),
+        });
+      }
+      if (onOpenPlateCalc && !cardioActivity && !loadOptional) {
+        list.push({
+          id: 'plates',
+          group: 'התרגיל',
+          icon: (
+            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 800 }}>
+              ק״ג
+            </span>
+          ),
+          label: 'מחשבון פלטות',
+          caption: 'איך להעמיס את המוט למשקל היעד',
+          onSelect: onOpenPlateCalc,
+        });
+      }
+      if (isInSuperset && onRemoveSuperset) {
+        list.push({
+          id: 'superset-remove',
+          group: 'התרגיל',
+          icon: <Unlink size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'ביטול סופרסט',
+          caption: 'הפרדת התרגיל מהסופרסט',
+          active: true,
+          onSelect: () => {
+            haptics.impact('medium');
+            onRemoveSuperset(exercise.id);
+          },
+        });
+      } else if (onCreateSuperset) {
+        list.push({
+          id: 'superset-create',
+          group: 'התרגיל',
+          icon: <Link2 size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'סופרסט או מעגל',
+          caption: 'שני תרגילים ומעלה ברצף, מנוחה רק בסוף הסבב',
+          onSelect: () => {
+            haptics.impact('medium');
+            onCreateSuperset(exercise.id);
+          },
+        });
+      }
+      if (onLogInterval) {
+        list.push({
+          id: 'interval-timer',
+          group: 'שעון',
+          icon: <Timer size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'טיימר אינטרוולים',
+          caption: 'טבטה, EMOM, AMRAP, על זמן — התוצאה נשמרת באימון',
+          onSelect: () => setShowIntervalTimer(true),
+        });
+      }
+      return list;
+    }, [
+      showToolsSheet,
+      toolsSheetMounted,
+      onToggleTechnique,
+      isExerciseComplete,
+      cardioActivity,
+      currentSet.isWarmup,
+      currentSet.isDropSet,
+      currentSet.isFailure,
+      currentSet.isRestPause,
+      currentSet.rpe,
+      currentSet.segments,
+      onUpdateRPE,
+      exercise.programExtras?.rpeTarget,
+      exercise.id,
+      onUpdateSetSegments,
+      completedSetsCount,
+      onEditSet,
+      timedHold,
+      canAddWarmupRamp,
+      onAddWarmupRamp,
+      effectiveWorkingWeight,
+      onOpenPlateCalc,
+      loadOptional,
+      isInSuperset,
+      onRemoveSuperset,
+      onCreateSuperset,
+      onLogInterval,
+      haptics,
+    ]);
 
-    // Logging aids for the set that is open right now.
-    if (onUpdateRPE && !isExerciseComplete) {
-      const target = exercise.programExtras?.rpeTarget;
-      tools.push({
-        id: 'rpe',
-        group: 'רישום הסט',
-        icon: <Star size={18} strokeWidth={2.2} fill={currentSet.rpe ? 'currentColor' : 'none'} />,
-        label: 'דירוג מאמץ (RPE)',
-        caption: currentSet.rpe
-          ? `נבחר: ${currentSet.rpe}`
-          : target !== undefined
-            ? `היעד בתוכנית: ${target}`
-            : 'כמה קשה היה הסט',
-        dot: !!currentSet.rpe,
-        onSelect: () => setShowRPEPicker(true),
-      });
-    }
-    if (onUpdateSetSegments && currentSet.isDropSet) {
-      tools.push({
-        id: 'drop-segments',
-        group: 'רישום הסט',
-        icon: <Layers size={18} strokeWidth={2.2} />,
-        label: 'מקטעי דרופ-סט',
-        caption: 'רישום כל ירידת משקל בתוך הסט',
-        onSelect: () => setShowDropSetSheet(true),
-        dot: !!(currentSet.segments && currentSet.segments.length > 0),
-      });
-    }
-    if (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) {
-      tools.push({
-        id: 'edit-sets',
-        group: 'רישום הסט',
-        icon: <Edit size={18} strokeWidth={2.2} />,
-        label: 'עריכת סטים',
-        caption: 'תיקון משקל או חזרות בסטים שהושלמו',
-        onSelect: () => setShowSetEditor(true),
-      });
-    }
-    // Warm-up generator (Hevy warm-up-calculator pattern): only when there is
-    // a meaningful working weight to ramp from and no warmups exist yet —
-    // the reducer is idempotent, but hiding a dead tool beats disabling it.
-    if (
-      onAddWarmupRamp &&
-      !isExerciseComplete &&
-      !(exercise.sets ?? []).some((s) => s.isWarmup) &&
-      (currentSet.weight ?? 0) >= 20
-    ) {
-      tools.push({
-        id: 'warmup-ramp',
-        group: 'חימום',
-        icon: <Flame size={18} strokeWidth={2.2} />,
-        label: 'סטי חימום אוטומטיים',
-        caption: `40% · 60% · 80% מתוך ${currentSet.weight} ק״ג`,
-        onSelect: () => onAddWarmupRamp(currentSet.weight ?? 0),
-      });
-    }
-    if (onOpenPlateCalc && !cardioActivity && !loadOptional) {
-      tools.push({
-        id: 'plates',
-        group: 'התרגיל',
-        icon: (
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, fontWeight: 800 }}>ק״ג</span>
-        ),
-        label: 'מחשבון פלטות',
-        caption: 'איך להעמיס את המוט למשקל היעד',
-        onSelect: onOpenPlateCalc,
-      });
-    }
-    if (isInSuperset && onRemoveSuperset) {
-      tools.push({
-        id: 'superset-remove',
-        group: 'התרגיל',
-        icon: <Unlink size={18} strokeWidth={2.2} />,
-        label: 'ביטול סופרסט',
-        caption: 'הפרדת התרגיל מהסופרסט',
-        active: true,
-        onSelect: () => {
-          haptics.impact('medium');
-          onRemoveSuperset(exercise.id);
-        },
-      });
-    } else if (onCreateSuperset) {
-      tools.push({
-        id: 'superset-create',
-        group: 'התרגיל',
-        icon: <Link2 size={18} strokeWidth={2.2} />,
-        label: 'סופרסט או מעגל',
-        caption: 'שני תרגילים ומעלה ברצף, מנוחה רק בסוף הסבב',
-        onSelect: () => {
-          haptics.impact('medium');
-          onCreateSuperset(exercise.id);
-        },
-      });
-    }
-    if (onLogInterval) {
-      tools.push({
-        id: 'interval-timer',
-        group: 'שעון',
-        icon: <Timer size={18} strokeWidth={2.2} />,
-        label: 'טיימר אינטרוולים',
-        caption: 'טבטה, EMOM, AMRAP, על זמן — התוצאה נשמרת באימון',
-        onSelect: () => setShowIntervalTimer(true),
-      });
-    }
-
-    // Inline per-set chips. Swapping the movement is a decision made BEFORE the
-    // first working set, so it takes the front slot (RPE moved into the sheet);
-    // add-set is meaningful only while a set is open — once the exercise is done
-    // the completed panel already offers it.
+    // Inline per-set chips. Swapping the movement and auto warmup ramp are
+    // pre-set-1 decisions, so they surface inline before the first working set.
+    const showWarmupChip = workingCompleted === 0 && canAddWarmupRamp;
     const showAlternativesChip = workingCompleted === 0 && !!onSwapExercise && !isExerciseComplete;
     const showInlineAddSet = !isExerciseComplete && !!onAddSet;
     const showUndoChip = completedSetsCount > 0 && !!onUndo;
-    // The AI coach used to sit in the pinned note strip above the sets; that
-    // strip is gone, so the coach (which now also hosts the set note) gets its
-    // own chip here.
     const showAiChip = !!onOpenAICoach;
     // Chip count drives both whether the row renders and whether it can overflow.
     const actionChipCount =
+      (showWarmupChip ? 1 : 0) +
       (showAlternativesChip ? 1 : 0) +
       (showInlineAddSet ? 1 : 0) +
       (showAiChip ? 1 : 0) +
-      (tools.length > 0 ? 1 : 0) +
+      (hasAnyTools ? 1 : 0) +
       (showUndoChip ? 1 : 0);
     const hasActionRow = actionChipCount > 0;
 
@@ -556,12 +697,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           >
             {/* Top accent gradient hairline */}
             <div
-              aria-hidden
+              aria-hidden="true"
               style={{
                 position: 'absolute',
                 top: 0,
-                left: 0,
-                right: 0,
+                insetInline: 0,
                 height: 3,
                 background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
               }}
@@ -635,15 +775,13 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
                     border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
                     borderRadius: 9999,
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 10.5,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
                     fontWeight: 700,
                     color: 'var(--fs-accent-text)',
-                    letterSpacing: '-0.01em',
-                    direction: 'ltr',
                   }}
                 >
-                  {prInfo}
+                  <bdi>{prInfo}</bdi>
                 </span>
               )}
             </div>
@@ -663,7 +801,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   <ActionChip
                     icon={
                       <span
-                        style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 800 }}
+                        style={{ fontFamily: 'var(--font-body)', fontSize: 11, fontWeight: 800 }}
                       >
                         ק״ג
                       </span>
@@ -725,6 +863,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               warmupTotal={warmupTotal}
               warmupCompleted={warmupCompleted}
               activeIsWarmup={activeIsWarmup}
+              onSelectSet={
+                onEditSet && !cardioActivity && !timedHold ? handleSelectSetFromProgress : undefined
+              }
             />
           </div>
         </div>
@@ -784,14 +925,47 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                             fontSize: 14,
                             fontWeight: 600,
                             color: 'var(--fs-ink)',
-                            direction: 'ltr',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {previousSet.weight ? `${previousSet.weight} ק״ג` : ''}
+                          {previousSet.weight ? (
+                            <>
+                              <span dir="ltr" className="kinetic-number">
+                                {previousSet.weight}
+                              </span>{' '}
+                              ק״ג
+                            </>
+                          ) : null}
                           {previousSet.weight && previousSet.reps ? ' × ' : ''}
-                          {previousSet.reps ? `${previousSet.reps}` : ''}
+                          {previousSet.reps ? (
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.reps}
+                            </span>
+                          ) : null}
                         </span>
+                        {canCopyPreviousBoth && (
+                          <button
+                            type="button"
+                            onClick={handleCopyPreviousBoth}
+                            data-testid="copy-previous-set"
+                            aria-label={`שכפול אימון קודם: ${previousSet.weight ?? 0} ק״ג כפול ${previousSet.reps ?? 0}`}
+                            className="focus-ring inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-transform active:scale-95"
+                            style={{
+                              minHeight: 36,
+                              background: 'var(--fs-surface)',
+                              border:
+                                '1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border))',
+                              color: 'var(--fs-accent-text)',
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Copy size={12} strokeWidth={2.5} aria-hidden="true" />
+                            <span>שכפול קודם</span>
+                          </button>
+                        )}
                       </>
                     )}
                     {showSuggestion && suggestion && (
@@ -811,6 +985,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                       suggestion={suggestion}
                       applied={suggestionApplied}
                       onApply={handleApplySuggestion}
+                      onApplyAll={handleApplySuggestionAll}
+                      remainingWorkingSets={remainingWorkingIndices.length}
+                      appliedAll={suggestionAppliedAll}
                     />
                   )}
                 </div>
@@ -855,7 +1032,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           color: 'var(--fs-heading)',
                         }}
                       >
-                        התרגיל הושלם ({workingCompleted}/{workingTotal} סטים)
+                        התרגיל הושלם (
+                        <span dir="ltr" className="kinetic-number">
+                          {workingCompleted}/{workingTotal}
+                        </span>{' '}
+                        סטים)
                       </div>
                       <div style={{ fontSize: 12.5, color: 'var(--fs-muted)' }}>
                         אפשר לעדכן כל סט ישירות בטבלה או להמשיך לתרגיל הבא.
@@ -907,6 +1088,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 weightIncrement={weightIncrement}
                 isExerciseComplete={isExerciseComplete}
                 showLoadColumn={showLoadCard}
+                suggestedWeight={suggestion?.weight ?? undefined}
+                equipment={resolvedEquipment}
                 onUpdateActiveSet={onUpdateSet}
                 onEditSet={onEditSet}
                 onCompleteActiveSet={onCompleteSet}
@@ -962,14 +1145,16 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   </div>
                   <div
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 11,
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 12.5,
+                      fontWeight: 600,
                       color: 'var(--fs-muted)',
-                      letterSpacing: '-0.01em',
-                      direction: 'ltr',
                     }}
                   >
-                    {workingCompleted} / {workingTotal} סטים
+                    <span dir="ltr" className="kinetic-number">
+                      {workingCompleted} / {workingTotal}
+                    </span>{' '}
+                    סטים
                   </div>
                   <div style={{ display: 'flex', gap: 10, width: '100%', marginTop: 2 }}>
                     {onAddSet && (
@@ -1056,7 +1241,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                         background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
                         border:
                           '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--fs-steel))',
-                        color: 'var(--fs-accent-2)',
+                        color: 'var(--fs-accent-text)',
                         fontFamily: 'var(--font-display)',
                         fontWeight: 600,
                         fontSize: 13,
@@ -1109,6 +1294,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           onDecrement={handleDecrementWeight}
                           onCommitGhost={handleCommitGhostWeight}
                           showButtons={enableQuickWeightButtons}
+                          isWeight={true}
+                          exercise={{ name: exercise.name, equipment: resolvedEquipment }}
+                          onOpenPlateCalc={onOpenPlateCalc}
                         />
                       )}
                       {timedHold ? (
@@ -1220,30 +1408,84 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                               fontSize: 13,
                               fontWeight: 600,
                               color: 'var(--fs-ink)',
-                              direction: 'ltr',
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {timedHold && previousSet.duration
-                              ? formatHold(previousSet.duration)
-                              : ''}
+                            {timedHold && previousSet.duration ? (
+                              <span dir="ltr" className="kinetic-number">
+                                {formatHold(previousSet.duration)}
+                              </span>
+                            ) : null}
                             {timedHold && previousSet.duration && previousSet.weight ? ' · ' : ''}
-                            {previousSet.weight ? `${previousSet.weight} ק״ג` : ''}
+                            {previousSet.weight ? (
+                              <>
+                                <span dir="ltr" className="kinetic-number">
+                                  {previousSet.weight}
+                                </span>{' '}
+                                ק״ג
+                              </>
+                            ) : null}
                             {!timedHold && previousSet.weight && previousSet.reps ? ' × ' : ''}
-                            {!timedHold && previousSet.reps ? `${previousSet.reps}` : ''}
+                            {!timedHold && previousSet.reps ? (
+                              <span dir="ltr" className="kinetic-number">
+                                {previousSet.reps}
+                              </span>
+                            ) : null}
                           </span>
                           {previousSet.rpe != null && previousSet.rpe > 0 && (
                             <span
                               style={{
                                 fontFamily: 'var(--font-body)',
-                                fontSize: 10,
+                                fontSize: 10.5,
                                 fontWeight: 600,
                                 color: 'var(--fs-muted)',
-                                letterSpacing: '-0.01em',
                               }}
                             >
-                              RPE {previousSet.rpe}
+                              <span dir="ltr" className="kinetic-number">
+                                RPE {previousSet.rpe}
+                              </span>
                             </span>
+                          )}
+                          {canCopyPreviousBoth && (
+                            <button
+                              type="button"
+                              onClick={handleCopyPreviousBoth}
+                              data-testid="copy-previous-set"
+                              aria-label={`שכפול אימון קודם: ${previousSet.weight ?? 0} ק״ג כפול ${previousSet.reps ?? 0}`}
+                              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                minHeight: 44,
+                                padding: '0 2px',
+                                background: 'transparent',
+                                border: 'none',
+                                cursor: 'pointer',
+                                WebkitTapHighlightColor: 'transparent',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  padding: '5px 10px',
+                                  borderRadius: 999,
+                                  background: 'var(--fs-surface)',
+                                  border:
+                                    '1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border))',
+                                  fontFamily: 'var(--font-body)',
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  color: 'var(--fs-accent-text)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                <Copy size={12} strokeWidth={2.5} aria-hidden="true" />
+                                <span>שכפול קודם</span>
+                              </span>
+                            </button>
                           )}
                         </>
                       )}
@@ -1252,6 +1494,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           suggestion={suggestion}
                           applied={suggestionApplied}
                           onApply={handleApplySuggestion}
+                          onApplyAll={handleApplySuggestionAll}
+                          remainingWorkingSets={remainingWorkingIndices.length}
+                          appliedAll={suggestionAppliedAll}
                         />
                       )}
                     </div>
@@ -1303,9 +1548,20 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     WebkitMaskImage: actionRowOverflows ? ACTION_ROW_EDGE_FADE : undefined,
                   }}
                 >
+                  {showWarmupChip && onAddWarmupRamp && (
+                    <ActionChip
+                      icon={<Flame size={14} strokeWidth={2.5} aria-hidden="true" />}
+                      label="חימום אוטומטי"
+                      onClick={() => {
+                        haptics.impact('light');
+                        onAddWarmupRamp(effectiveWorkingWeight);
+                      }}
+                      ariaLabel={`הוספת סטי חימום אוטומטיים מתוך ${effectiveWorkingWeight} ק״ג`}
+                    />
+                  )}
                   {showAlternativesChip && (
                     <ActionChip
-                      icon={<Repeat size={14} strokeWidth={2.5} />}
+                      icon={<Repeat size={14} strokeWidth={2.5} aria-hidden="true" />}
                       label="תרגיל חלופי"
                       onClick={() => {
                         haptics.impact('light');
@@ -1316,7 +1572,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   )}
                   {showInlineAddSet && (
                     <ActionChip
-                      icon={<Plus size={14} strokeWidth={2.5} />}
+                      icon={<Plus size={14} strokeWidth={2.5} aria-hidden="true" />}
                       label="הוספת סט"
                       onClick={() => {
                         haptics.impact('light');
@@ -1327,7 +1583,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   )}
                   {showAiChip && (
                     <ActionChip
-                      icon={<Sparkles size={14} strokeWidth={2.5} />}
+                      icon={<Sparkles size={14} strokeWidth={2.5} aria-hidden="true" />}
                       label="מאמן AI"
                       onClick={() => {
                         haptics.impact('light');
@@ -1336,9 +1592,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                       ariaLabel="מאמן AI, מדריך תרגיל ופתק לסט"
                     />
                   )}
-                  {tools.length > 0 && (
+                  {hasAnyTools && (
                     <ActionChip
-                      icon={<Wrench size={14} strokeWidth={2.5} />}
+                      icon={<Wrench size={14} strokeWidth={2.5} aria-hidden="true" />}
                       label="כלים"
                       onClick={() => setShowToolsSheet(true)}
                       ariaLabel="כלים נוספים לתרגיל"
@@ -1347,7 +1603,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   <div style={{ flex: 1 }} />
                   {showUndoChip && (
                     <ActionChip
-                      icon={<RotateCcw size={14} strokeWidth={2.5} />}
+                      icon={<RotateCcw size={14} strokeWidth={2.5} aria-hidden="true" />}
                       onClick={() => onUndo?.()}
                       ariaLabel="ביטול סט אחרון"
                     />
@@ -1372,12 +1628,14 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             never constructed, and a sheet being dismissed survives long enough
             to animate out. `isOpen` still drives the sheet's own transition. */}
         {toolsSheetMounted && (
-          <WorkoutToolsSheet
-            isOpen={showToolsSheet}
-            onClose={() => setShowToolsSheet(false)}
-            exerciseName={exercise.name || ''}
-            tools={tools}
-          />
+          <Suspense fallback={null}>
+            <WorkoutToolsSheet
+              isOpen={showToolsSheet}
+              onClose={() => setShowToolsSheet(false)}
+              exerciseName={exercise.name || ''}
+              tools={tools}
+            />
+          </Suspense>
         )}
 
         {onLogInterval && intervalTimerMounted && (
@@ -1390,77 +1648,91 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             ariaLabel="טיימר אינטרוולים"
           >
             <div style={{ width: '100%', height: '100dvh' }}>
-              <IntervalTimer
-                onClose={() => setShowIntervalTimer(false)}
-                onSave={(result) => {
-                  onLogInterval(result);
-                  setShowIntervalTimer(false);
-                }}
-              />
+              <Suspense fallback={null}>
+                <IntervalTimer
+                  onClose={() => setShowIntervalTimer(false)}
+                  onSave={(result) => {
+                    onLogInterval(result);
+                    setShowIntervalTimer(false);
+                  }}
+                />
+              </Suspense>
             </div>
           </ModalOverlay>
         )}
 
         {onEditSet && setEditorMounted && (
-          <SetEditBottomSheet
-            isOpen={showSetEditor}
-            sets={exercise.sets || []}
-            exerciseName={exercise.name || ''}
-            onClose={() => setShowSetEditor(false)}
-            onUpdateSet={onEditSet}
-          />
+          <Suspense fallback={null}>
+            <SetEditBottomSheet
+              isOpen={showSetEditor}
+              sets={exercise.sets || []}
+              exerciseName={exercise.name || ''}
+              initialEditIndex={editTargetSetIndex}
+              onClose={() => {
+                setShowSetEditor(false);
+                setEditTargetSetIndex(null);
+              }}
+              onUpdateSet={onEditSet}
+            />
+          </Suspense>
         )}
 
         {onUpdateRPE && rpePickerMounted && (
-          <RPEPicker
-            isOpen={showRPEPicker}
-            currentValue={currentSet.rpe}
-            targetRPE={
-              exercise.programExtras?.rpeTarget !== undefined
-                ? String(exercise.programExtras.rpeTarget)
-                : undefined
-            }
-            onSelect={onUpdateRPE}
-            currentTag={currentSet.rpeTag}
-            onSelectTag={onUpdateRpeTag}
-            onClose={() => setShowRPEPicker(false)}
-          />
+          <Suspense fallback={null}>
+            <RPEPicker
+              isOpen={showRPEPicker}
+              currentValue={currentSet.rpe}
+              targetRPE={
+                exercise.programExtras?.rpeTarget !== undefined
+                  ? String(exercise.programExtras.rpeTarget)
+                  : undefined
+              }
+              onSelect={onUpdateRPE}
+              currentTag={currentSet.rpeTag}
+              onSelectTag={onUpdateRpeTag}
+              onClose={() => setShowRPEPicker(false)}
+            />
+          </Suspense>
         )}
 
         {onUpdateSetSegments && dropSetSheetMounted && (
-          <DropSetSheet
-            isOpen={showDropSetSheet}
-            set={currentSet}
-            setIndex={displaySetIndex}
-            exerciseName={exercise.name || ''}
-            weightIncrement={weightIncrement}
-            onSave={(segments) => onUpdateSetSegments(displaySetIndex, segments)}
-            onClose={() => setShowDropSetSheet(false)}
-          />
+          <Suspense fallback={null}>
+            <DropSetSheet
+              isOpen={showDropSetSheet}
+              set={currentSet}
+              setIndex={displaySetIndex}
+              exerciseName={exercise.name || ''}
+              weightIncrement={weightIncrement}
+              onSave={(segments) => onUpdateSetSegments(displaySetIndex, segments)}
+              onClose={() => setShowDropSetSheet(false)}
+            />
+          </Suspense>
         )}
 
         {onSwapExercise && alternativesMounted && (
-          <AlternativesSheet
-            isOpen={showAlternatives}
-            alternatives={exercise.programExtras?.alternatives ?? []}
-            exerciseName={exercise.name || ''}
-            onSelect={(alt) => onSwapExercise(exercise.id, alt)}
-            onSelectFromLibrary={(libEx) =>
-              onSwapExercise(exercise.id, libEx.name ?? '', {
-                muscleGroup: libEx.muscleGroup,
-                targetMuscle: libEx.targetMuscle,
-                secondaryMuscles: libEx.secondaryMuscles,
-                equipment: libEx.equipment,
-                tutorialText: libEx.tutorialText,
-                instructions: libEx.instructions,
-                primaryMuscle: libEx.primaryMuscle,
-                mechanic: libEx.mechanic,
-                force: libEx.force,
-                level: libEx.level,
-              })
-            }
-            onClose={() => setShowAlternatives(false)}
-          />
+          <Suspense fallback={null}>
+            <AlternativesSheet
+              isOpen={showAlternatives}
+              alternatives={exercise.programExtras?.alternatives ?? []}
+              exerciseName={exercise.name || ''}
+              onSelect={(alt) => onSwapExercise(exercise.id, alt)}
+              onSelectFromLibrary={(libEx) =>
+                onSwapExercise(exercise.id, libEx.name ?? '', {
+                  muscleGroup: libEx.muscleGroup,
+                  targetMuscle: libEx.targetMuscle,
+                  secondaryMuscles: libEx.secondaryMuscles,
+                  equipment: libEx.equipment,
+                  tutorialText: libEx.tutorialText,
+                  instructions: libEx.instructions,
+                  primaryMuscle: libEx.primaryMuscle,
+                  mechanic: libEx.mechanic,
+                  force: libEx.force,
+                  level: libEx.level,
+                })
+              }
+              onClose={() => setShowAlternatives(false)}
+            />
+          </Suspense>
         )}
       </div>
     );

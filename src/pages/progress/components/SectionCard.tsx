@@ -6,7 +6,7 @@
 
 import { ChevronDown } from 'lucide-react';
 import type React from 'react';
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 
 interface SectionCardProps {
@@ -79,6 +79,7 @@ export const AdvancedSection = memo(function AdvancedSection({
   label = 'מתקדם',
   defaultOpen = false,
   defaultOpenOnDesktop = false,
+  openSignal,
   contentClassName = 'space-y-4',
 }: {
   children: React.ReactNode;
@@ -89,11 +90,20 @@ export const AdvancedSection = memo(function AdvancedSection({
   defaultOpen?: boolean;
   /** On desktop (>= 1024px), start expanded so wide monitors show full analytics immediately. */
   defaultOpenOnDesktop?: boolean;
+  /** Incrementing signal that force-expands the panel even if previously collapsed. */
+  openSignal?: number;
   /** Optional grid/layout classes for the expanded content container. */
   contentClassName?: string;
 }) {
   const isDesktop = useIsDesktop();
   const [userToggle, setUserToggle] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (defaultOpen || (openSignal !== undefined && openSignal > 0)) {
+      setUserToggle(true);
+    }
+  }, [defaultOpen, openSignal]);
+
   const open =
     userToggle !== null ? userToggle : defaultOpen || (defaultOpenOnDesktop && isDesktop);
 
@@ -104,7 +114,7 @@ export const AdvancedSection = memo(function AdvancedSection({
         onClick={() => setUserToggle((prev) => !(prev !== null ? prev : open))}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
-        className="active:scale-[0.98] motion-reduce:active:scale-100"
+        className="active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
         style={{
           display: 'flex',
           alignItems: 'center',

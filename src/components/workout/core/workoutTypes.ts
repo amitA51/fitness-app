@@ -17,7 +17,22 @@ import type {
  * inside a strength session. `undefined` on a cardio key clears it.
  */
 export type SetEditUpdates = Partial<
-  Pick<WorkoutSet, 'weight' | 'reps' | 'duration' | 'distanceKm' | 'inclinePct' | 'avgHr'>
+  Pick<
+    WorkoutSet,
+    | 'weight'
+    | 'reps'
+    | 'duration'
+    | 'distanceKm'
+    | 'inclinePct'
+    | 'avgHr'
+    | 'notes'
+    | 'rpe'
+    | 'rpeTag'
+    | 'isWarmup'
+    | 'isDropSet'
+    | 'isFailure'
+    | 'isRestPause'
+  >
 >;
 
 /**
@@ -67,6 +82,8 @@ export interface NumpadState {
   isOpen: boolean;
   target: 'weight' | 'reps' | null;
   value: string;
+  /** Live value of the active set when opened, used to seed stepper mode. */
+  currentValue?: number;
 }
 
 export interface WorkoutState {
@@ -201,7 +218,7 @@ export type SetAction =
   // the CURRENT top working weight — the reducer computes the ramp from it.
   | {
       type: 'ADD_WARMUP_RAMP';
-      payload: { workingWeight: number; reps?: number };
+      payload: { workingWeight: number; reps?: number; barWeight?: number };
     }
   // Skip the active set (e.g. a warmup the user opts out of): mark it completed
   // + skipped, no rest timer, no volume. Advances to the next set.

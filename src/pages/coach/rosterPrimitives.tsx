@@ -31,12 +31,15 @@ import { ListRow, formatDate } from './_shared';
 export interface RosterSignals {
   unreadByClient: Record<string, number>;
   recentCheckIns: Set<string>;
+  /** Client IDs whose latest recent check-in reported low energy (<= 2) or mood (<= 2). */
+  lowReadinessIds: Set<string>;
   scheduledToday: Record<string, TodayScheduleCount>;
 }
 
 const EMPTY_SIGNALS: RosterSignals = {
   unreadByClient: {},
   recentCheckIns: new Set(),
+  lowReadinessIds: new Set(),
   scheduledToday: {},
 };
 
@@ -71,9 +74,15 @@ export function useRosterSignals(clientIds: string[]): {
       getScheduledTodayByClient(ids),
     ]).then(([unreadRes, checkInRes, scheduleRes]) => {
       if (cancelled) return;
+      const checkIns = checkInRes.status === 'fulfilled' ? checkInRes.value : new Set<string>();
+      const lowReadinessIds =
+        checkIns && 'lowReadinessIds' in checkIns && checkIns.lowReadinessIds instanceof Set
+          ? checkIns.lowReadinessIds
+          : new Set<string>();
       setSignals({
         unreadByClient: unreadRes.status === 'fulfilled' ? unreadRes.value : {},
-        recentCheckIns: checkInRes.status === 'fulfilled' ? checkInRes.value : new Set(),
+        recentCheckIns: checkIns,
+        lowReadinessIds,
         scheduledToday: scheduleRes.status === 'fulfilled' ? scheduleRes.value : {},
       });
       setSignalsLoading(false);
@@ -86,7 +95,7 @@ export function useRosterSignals(clientIds: string[]): {
   return { signals, signalsLoading };
 }
 
-/** 44×44 icon-only button. accent=true swaps color to --fs-accent. */
+/** 44×44 icon-only button. accent=true swaps color to --fs-accent-text. */
 export function RowIconBtn({
   onClick,
   label,
@@ -108,9 +117,9 @@ export function RowIconBtn({
         height: 44,
         border: 'none',
         background: 'transparent',
-        color: accent ? 'var(--fs-accent)' : 'var(--fs-muted)',
+        color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
         cursor: 'pointer',
-        borderRadius: 4,
+        borderRadius: 'var(--radius-md)',
       }}
     >
       {children}
@@ -181,6 +190,8 @@ export function OverviewStat({
   color,
   indicator,
   loading = false,
+  onClick,
+  ariaLabel,
 }: {
   label: string;
   value: number;
@@ -188,15 +199,29 @@ export function OverviewStat({
   indicator?: 'due' | 'trained';
   /** While the underlying signal is in flight, render a dash, not a hard 0. */
   loading?: boolean;
+  /** When set, the stat tile becomes an interactive button navigating to a filtered roster view. */
+  onClick?: () => void;
+  ariaLabel?: string;
 }) {
   const tone = color ?? 'var(--fs-heading)';
+  const Comp = onClick ? 'button' : 'div';
   return (
-    <div
-      className="px-4 py-4"
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      aria-label={onClick ? (ariaLabel ?? `${label}: ${loading ? 'טוען' : value}`) : undefined}
+      className={`w-full text-start px-4 py-4${
+        onClick
+          ? ' active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]'
+          : ''
+      }`}
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
-        boxShadow: 'var(--shadow-card)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
+        minHeight: 44,
+        cursor: onClick ? 'pointer' : 'default',
       }}
     >
       <div className="flex items-center gap-2">
@@ -210,7 +235,13 @@ export function OverviewStat({
             lineHeight: 1,
           }}
         >
-          {loading ? <span aria-hidden="true">—</span> : <span dir="ltr">{value}</span>}
+          {loading ? (
+            <span aria-hidden="true">—</span>
+          ) : (
+            <span dir="ltr" className="kinetic-number">
+              {value}
+            </span>
+          )}
         </div>
         {!loading && indicator === 'due' && value > 0 && (
           <span
@@ -230,16 +261,15 @@ export function OverviewStat({
       <div
         style={{
           fontFamily: 'var(--font-body)',
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 500,
-          letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
           marginTop: 6,
         }}
       >
         {label}
       </div>
-    </div>
+    </Comp>
   );
 }
 
@@ -255,12 +285,15 @@ export function QuickLink({
       type="button"
       onClick={onClick}
       aria-label={hasUnread ? `${label}, ${badge} שלא נקראו` : label}
-      className="flex flex-col items-center justify-center gap-1.5 py-3 min-h-[56px]"
+      className="flex flex-col items-center justify-center gap-1.5 px-1.5 py-3 min-h-[60px] active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         position: 'relative',
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         color: 'var(--fs-heading)',
+        cursor: 'pointer',
       }}
     >
       <span style={{ position: 'relative', display: 'inline-flex' }}>
@@ -298,7 +331,6 @@ export function QuickLink({
           fontFamily: 'var(--font-body)',
           fontSize: 12,
           fontWeight: 600,
-          letterSpacing: '-0.01em',
         }}
       >
         {label}
@@ -350,6 +382,8 @@ export function AttentionRow({
         padding: '10px 16px',
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         marginBottom: 8,
         minHeight: 56,
       }}
@@ -369,7 +403,14 @@ export function AttentionRow({
         >
           <bdi>{name}</bdi>
         </div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-warn)' }}>
+        <div
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--fs-warn)',
+          }}
+        >
           {/* The severity tier is conveyed visually only by the aria-hidden dot
               color, so expose it to assistive tech as visually-hidden text. */}
           <span className="sr-only">{statusLabel}: </span>
@@ -394,25 +435,26 @@ function SignalChip({
   label,
   color,
   background,
+  borderColor,
 }: {
   label: string;
   color: string;
   background: string;
+  borderColor?: string;
 }) {
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
         fontWeight: 700,
-        letterSpacing: '-0.01em',
         color,
         background,
-        border: `1px solid ${color}`,
+        border: `1px solid ${borderColor ?? `color-mix(in srgb, ${color} 35%, transparent)`}`,
         borderRadius: 999,
-        padding: '2px 8px',
+        padding: '2px 9px',
         lineHeight: 1.4,
       }}
     >
@@ -421,10 +463,9 @@ function SignalChip({
   );
 }
 
-// A trained-today WIN is a legit celebration: the chip goes --fs-signal (lime)
-// and the check icon scale-pops once on appear. Any haptic celebration is the
-// screen's responsibility (fired ONCE per page, not per chip).
-// prefers-reduced-motion: no pop, no entrance — the lime chip still renders.
+// Trained-today confirmation chip: uses --fs-accent-text on a soft accent-tinted
+// surface (clears WCAG AA in light, dark, and HC; reserves --fs-signal for PRs).
+// prefers-reduced-motion: no pop, no entrance — the chip renders immediately.
 function WinChip({ label }: { label: string }) {
   const reduced = useReducedMotion();
 
@@ -434,15 +475,14 @@ function WinChip({ label }: { label: string }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4,
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
         fontWeight: 700,
-        letterSpacing: '-0.01em',
-        color: 'var(--fs-signal)',
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-signal)',
+        color: 'var(--fs-accent-text)',
+        background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
+        border: '1px solid color-mix(in srgb, var(--fs-accent) 35%, transparent)',
         borderRadius: 999,
-        padding: '2px 8px',
+        padding: '2px 9px',
         lineHeight: 1.4,
       }}
     >
@@ -478,15 +518,14 @@ function MissedChip({ count }: { count: number }) {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
         fontWeight: 700,
-        letterSpacing: '-0.01em',
         color: 'var(--fs-warn)',
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-warn)',
+        background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
+        border: '1px solid color-mix(in srgb, var(--fs-warn) 38%, transparent)',
         borderRadius: 999,
-        padding: '2px 8px',
+        padding: '2px 9px',
         lineHeight: 1.4,
       }}
     >
@@ -494,7 +533,7 @@ function MissedChip({ count }: { count: number }) {
         missedLabel(1)
       ) : (
         <>
-          <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
+          <span dir="ltr" className="kinetic-number" style={{ fontVariantNumeric: 'tabular-nums' }}>
             {count}
           </span>
           &nbsp;אימונים מתוכננים לא בוצעו
@@ -509,26 +548,60 @@ export function RowSignalChips({
   hasRecentCheckIn,
   today,
   missed = 0,
+  lowReadiness = false,
+  highFatigue = false,
 }: {
   unread: number;
   hasRecentCheckIn: boolean;
   today?: TodayScheduleCount;
   /** Planned workouts of the last 7 days that were not done. */
   missed?: number;
+  /** Latest recent check-in reported low energy or low mood (<= 2). */
+  lowReadiness?: boolean;
+  /** Recent sustained high RPE (>= 9) or sharp WoW volume drop (>= 35%). */
+  highFatigue?: boolean;
 }) {
   const trainedToday = (today?.done ?? 0) > 0;
   const dueToday = (today?.planned ?? 0) > 0;
-  const hasAny = hasRecentCheckIn || unread > 0 || trainedToday || dueToday || missed > 0;
+  const hasAny =
+    hasRecentCheckIn ||
+    unread > 0 ||
+    trainedToday ||
+    dueToday ||
+    missed > 0 ||
+    lowReadiness ||
+    highFatigue;
   if (!hasAny) return null;
 
   return (
     <div
       className="flex flex-wrap items-center gap-1.5"
-      style={{ padding: '0 16px', marginBottom: 6 }}
+      style={{ padding: '0 4px', marginBottom: 6 }}
     >
       {missed > 0 && <MissedChip count={missed} />}
+      {lowReadiness && (
+        <SignalChip
+          label="אנרגיה נמוכה"
+          color="var(--fs-warn)"
+          background="color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))"
+          borderColor="color-mix(in srgb, var(--fs-warn) 38%, transparent)"
+        />
+      )}
+      {highFatigue && (
+        <SignalChip
+          label="עומס גבוה"
+          color="var(--fs-warn)"
+          background="color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))"
+          borderColor="color-mix(in srgb, var(--fs-warn) 38%, transparent)"
+        />
+      )}
       {hasRecentCheckIn && (
-        <SignalChip label="צ׳ק-אין חדש" color="var(--fs-accent)" background="var(--fs-surface)" />
+        <SignalChip
+          label="צ׳ק-אין חדש"
+          color="var(--fs-accent-text)"
+          background="color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))"
+          borderColor="color-mix(in srgb, var(--fs-accent) 35%, transparent)"
+        />
       )}
       {unread > 0 && (
         <span
@@ -540,7 +613,6 @@ export function RowSignalChips({
             fontFamily: 'var(--font-mono)',
             fontSize: 10,
             fontWeight: 700,
-            letterSpacing: '-0.01em',
             color: 'var(--btn-primary-text)',
             background: 'var(--btn-primary-bg)',
             borderRadius: 999,
@@ -555,7 +627,12 @@ export function RowSignalChips({
       {trainedToday ? (
         <WinChip label="התאמן" />
       ) : dueToday ? (
-        <SignalChip label="מתאמן היום" color="var(--fs-muted)" background="var(--fs-surface)" />
+        <SignalChip
+          label="מתאמן היום"
+          color="var(--fs-muted)"
+          background="var(--fs-surface)"
+          borderColor="var(--fs-surface-2)"
+        />
       ) : null}
     </div>
   );
@@ -579,6 +656,8 @@ export function RosterRow({
   hasRecentCheckIn = false,
   today,
   missed = 0,
+  lowReadiness,
+  highFatigue,
   standing,
 }: {
   row: ClientOverviewRow;
@@ -588,6 +667,8 @@ export function RosterRow({
   hasRecentCheckIn?: boolean;
   today?: TodayScheduleCount;
   missed?: number;
+  lowReadiness?: boolean;
+  highFatigue?: boolean;
   /**
    * The trainee's bucket. When set, the row stays quiet: ONE number (30-day
    * adherence) and ONE reason line replace the activity meta and status chip.
@@ -595,6 +676,10 @@ export function RosterRow({
   standing?: RosterStanding;
 }) {
   const { client, analytics } = row;
+  const effectiveLowReadiness = Boolean(lowReadiness ?? standing?.lowReadiness);
+  const effectiveHighFatigue = Boolean(
+    highFatigue ?? standing?.highFatigue ?? analytics.highFatigue
+  );
   const name = client.clientProfile?.displayName ?? 'מתאמן';
   const meta = analytics.lastActivity
     ? `פעילות אחרונה ${formatDate(analytics.lastActivity)} · ${pluralizeHe(analytics.sessionsLast7, HE_NOUNS.workout)} השבוע`
@@ -675,7 +760,16 @@ export function RosterRow({
     />
   );
 
-  if (unread === 0 && !hasRecentCheckIn && !today && missed === 0) return listRow;
+  if (
+    unread === 0 &&
+    !hasRecentCheckIn &&
+    !today &&
+    missed === 0 &&
+    !effectiveLowReadiness &&
+    !effectiveHighFatigue
+  ) {
+    return listRow;
+  }
   return (
     <div>
       <RowSignalChips
@@ -683,6 +777,8 @@ export function RosterRow({
         hasRecentCheckIn={hasRecentCheckIn}
         today={today}
         missed={missed}
+        lowReadiness={effectiveLowReadiness}
+        highFatigue={effectiveHighFatigue}
       />
       {listRow}
     </div>
@@ -705,9 +801,9 @@ export function RosterPercentCaption() {
         style={{
           minWidth: 56,
           textAlign: 'start',
-          fontFamily: 'var(--font-mono)',
+          fontFamily: 'var(--font-body)',
           fontSize: 11,
-          letterSpacing: '-0.01em',
+          fontWeight: 600,
           color: 'var(--fs-muted)',
         }}
       >
@@ -762,10 +858,11 @@ export function RosterBucketChips({
               gap: 4,
               minHeight: 56,
               padding: '8px 12px',
-              borderRadius: 12,
+              borderRadius: 'var(--radius-xl)',
+              boxShadow: 'var(--elevation-1)',
               border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
-              background: selected ? 'var(--fs-primary)' : 'var(--fs-surface)',
-              color: selected ? 'var(--fs-accent)' : 'var(--fs-ink)',
+              background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+              color: selected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
               opacity: count === 0 && !selected ? 0.55 : 1,
               cursor: 'pointer',
               textAlign: 'start',
@@ -783,7 +880,11 @@ export function RosterBucketChips({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <StatusDot shape={meta.dot} color={meta.color} size={8} />
+              <StatusDot
+                shape={meta.dot}
+                color={selected ? 'var(--nav-pill-text)' : meta.color}
+                size={8}
+              />
               <bdi dir="ltr">{count}</bdi>
             </span>
             <span
@@ -791,8 +892,7 @@ export function RosterBucketChips({
                 fontFamily: 'var(--font-body)',
                 fontSize: 12,
                 fontWeight: 600,
-                letterSpacing: '-0.01em',
-                color: selected ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                color: selected ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
                 whiteSpace: 'nowrap',
               }}
             >

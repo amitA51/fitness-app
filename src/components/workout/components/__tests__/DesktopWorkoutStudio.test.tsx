@@ -71,7 +71,7 @@ describe('DesktopExerciseRail', () => {
     const onSelect = vi.fn();
     const onAdd = vi.fn();
 
-    render(
+    const { container } = render(
       <DesktopExerciseRail
         exercises={[
           sampleExercise,
@@ -94,7 +94,16 @@ describe('DesktopExerciseRail', () => {
       />
     );
 
-    expect(screen.getByText('1/4 סטים')).toBeInTheDocument();
+    // Ratio is isolated inside an LTR span for RTL bidi safety (`<span dir="ltr">1/4</span> סטים`).
+    const progressBadge = screen.getByText(
+      (_, el) =>
+        el?.tagName === 'SPAN' && el.textContent?.replace(/\s+/g, ' ').trim() === '1/4 סטים'
+    );
+    expect(progressBadge).toBeInTheDocument();
+    expect(progressBadge.querySelector('[dir="ltr"]')).toHaveTextContent('1/4');
+    // Overall completion bar uses GPU scaleX(0.25) rather than layout-triggering width.
+    expect(container.querySelector('[style*="scaleX(0.25)"]')).toBeInTheDocument();
+
     fireEvent.click(screen.getByText('חתירה במוט'));
     expect(onSelect).toHaveBeenCalledWith(1);
 

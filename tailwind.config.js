@@ -15,6 +15,11 @@ export default {
           primary: 'var(--fs-primary)',
           accent: 'var(--fs-accent)',
           'accent-2': 'var(--fs-accent-2)',
+          'accent-text': 'var(--fs-accent-text)',
+          link: 'var(--fs-link)',
+          edge: 'var(--fs-edge)',
+          panel: 'var(--fs-panel)',
+          heading: 'var(--fs-heading)',
           signal: 'var(--fs-signal)',
           warn: 'var(--fs-warn)',
           steel: 'var(--fs-steel)',
@@ -129,28 +134,30 @@ export default {
         ribbon: '0.22em',
       },
 
-      /* ── Border Radius ─────────────────────────────────────────────────── */
+      /* ── Border Radius (bound to tokens.css single source of truth) ────── */
       borderRadius: {
-        none: '0px',
-        sm: '4px',
-        md: '8px',
-        lg: '12px',
-        xl: '16px',
-        '2xl': '24px',
+        none: 'var(--radius-none)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
+        '2xl': 'var(--radius-2xl)',
         '3xl': '32px',
         '4xl': '40px',
-        pill: '9999px',
+        full: 'var(--radius-full)',
+        pill: 'var(--radius-full)',
       },
 
-      /* ── Shadows ──────────────────────────────────────────────────────── */
+      /* ── Shadows (bound to tokens.css so light/dark swap automatically) ── */
       boxShadow: {
-        card: '0 1px 3px rgba(19, 32, 24, 0.08)',
-        elevated: '0 4px 12px rgba(19, 32, 24, 0.12)',
-        navy: '0 8px 24px rgba(9, 17, 13, 0.25)',
-        glow: '0 0 24px rgba(19, 32, 24, 0.15)',
-        'glow-sm': '0 0 12px rgba(19, 32, 24, 0.12)',
-        inner: 'inset 0 1px 0 rgba(255, 255, 255, 0.4)',
-        button: '0 2px 8px rgba(19, 32, 24, 0.15)',
+        card: 'var(--shadow-card)',
+        elevated: 'var(--shadow-elevated)',
+        navy: 'var(--shadow-navy)',
+        glow: 'var(--shadow-glow-accent)',
+        'glow-sm': 'var(--shadow-card)',
+        inner: 'var(--shadow-inner)',
+        button: 'var(--shadow-button)',
+        'button-hover': 'var(--shadow-button-hover)',
         /* Premium tokens — map to CSS vars so dark mode auto-swaps */
         'glow-accent': 'var(--shadow-glow-accent)',
         'glow-signal': 'var(--shadow-glow-signal)',
@@ -214,15 +221,15 @@ export default {
         34: '136px',
       },
 
-      /* ── Transition Timing ──────────────────────────────────────────────── */
+      /* ── Transition Timing (bound to tokens.css single source of truth) ── */
       transitionTimingFunction: {
-        'spring-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-        'spring-smooth': 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-        'spring-snappy': 'cubic-bezier(0.4, 0, 0.2, 1)',
-        'spring-soft': 'cubic-bezier(0.32, 0.72, 0, 1)',
-        editorial: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        premium: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        'premium-bouncy': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'spring-bounce': 'var(--ease-spring-bounce)',
+        'spring-smooth': 'var(--ease-spring-smooth)',
+        'spring-snappy': 'var(--ease-spring-snappy)',
+        'spring-soft': 'var(--ease-spring-soft)',
+        editorial: 'var(--ease-editorial)',
+        premium: 'var(--ease-premium)',
+        'premium-bouncy': 'var(--ease-spring-bouncy)',
       },
 
       transitionDuration: {

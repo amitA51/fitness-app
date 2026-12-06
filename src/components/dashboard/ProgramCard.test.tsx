@@ -1,11 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { emitProgramProgressUpdated } from '../../services/dataEvents';
 import { ProgramCard } from './ProgramCard';
 
-// ProgramCard keeps the existing asynchronous first-paint skeleton, but resolves
-// solely from compact metadata plus localStorage progress. These tests lock in
-// that the Dashboard card does not need full exercise payloads to render.
+// ProgramCard resolves synchronously on first paint from compact metadata plus
+// localStorage progress — eliminating mount skeleton flash / CLS while never
+// importing the 339 kB generated exercise catalog.
 
 const PROGRESS_KEY = 'bbt_program_progress_v1';
 
@@ -20,21 +21,18 @@ const renderCard = () =>
     </MemoryRouter>
   );
 
-describe('ProgramCard — lazy program data', () => {
-  it('shows an aria-busy skeleton region before the program data resolves', () => {
-    renderCard();
-    const region = screen.getByRole('region', { name: 'תוכנית האימון' });
-    expect(region).toHaveAttribute('aria-busy', 'true');
-  });
+describe('ProgramCard — synchronous metadata-only rendering', () => {
+  it('renders the not-started invitation synchronously with no aria-busy skeleton or silent enrollment', () => {
+    const { container } = renderCard();
 
-  it('resolves to the not-started invitation when there is no saved progress', async () => {
-    renderCard();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
     expect(
-      await screen.findByRole('button', { name: 'התחלת תוכנית האימון בת 12 השבועות' })
+      screen.getByRole('button', { name: 'התחלת תוכנית האימון בת 12 השבועות' })
     ).toBeInTheDocument();
+    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
   });
 
-  it('resolves to the active state when progress is saved', async () => {
+  it('renders the active state synchronously when progress is saved', () => {
     localStorage.setItem(
       PROGRESS_KEY,
       JSON.stringify({
@@ -47,7 +45,42 @@ describe('ProgramCard — lazy program data', () => {
         status: 'active',
       })
     );
+
+    const { container } = renderCard();
+
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(screen.getByRole('region', { name: 'תוכנית האימון' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'התקדמות בתוכנית האימון' })).toHaveAttribute(
+      'aria-valuenow',
+      '0'
+    );
+    expect(screen.getByRole('button', { name: 'המשך לתוכנית האימון' })).toBeInTheDocument();
+  });
+
+  it('renders the completed state and refreshes live when program progress updates', () => {
     renderCard();
-    expect(await screen.findByRole('button', { name: 'המשך לתוכנית האימון' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'התחלת תוכנית האימון בת 12 השבועות' })
+    ).toBeInTheDocument();
+
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        programId: 'bbt',
+        startedAt: new Date().toISOString(),
+        currentWeek: 12,
+        currentDayIndex: 4,
+        completed: [],
+        pending: null,
+        status: 'completed',
+      })
+    );
+
+    act(() => {
+      emitProgramProgressUpdated();
+    });
+
+    expect(screen.getByRole('region', { name: 'תוכנית האימון' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'פתיחת תוכנית האימון' })).toBeInTheDocument();
   });
 });

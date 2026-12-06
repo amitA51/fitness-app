@@ -225,41 +225,117 @@ export const listCheckIns = async (userId: string, limit = 30): Promise<CheckIn[
   return (data ?? []).map(toCheckIn);
 };
 
+/** Mood/energy score at or below which a check-in flags low readiness (1–5 scale). */
+export const LOW_READINESS_THRESHOLD = 2;
+
+/** Per-client summary of their latest recent check-in (from one batched read). */
+export interface RecentCheckInSummary {
+  userId: string;
+  latestDate: string | null;
+  latestMood: number | null;
+  latestEnergy: number | null;
+  latestNotes: string | null;
+  /** True when latest energy <= 2 or latest mood <= 2. */
+  lowReadiness: boolean;
+}
+
 /**
- * Which of the given clients submitted a check-in within the last `sinceDays`.
+ * Backward-compatible Set of client IDs who submitted a recent check-in,
+ * augmented with per-client latest check-in details and low-readiness IDs.
+ * Assignable to `Set<string>` so existing callers reading `.has()` / `.size`
+ * keep working unchanged.
+ */
+export interface RecentCheckInFlags extends Set<string> {
+  byClient: Map<string, RecentCheckInSummary>;
+  lowReadinessIds: Set<string>;
+}
+
+/** True when a check-in reports low energy (<= 2) or low mood (<= 2). */
+export const isLowReadiness = (mood: number | null, energy: number | null): boolean =>
+  (energy !== null && energy <= LOW_READINESS_THRESHOLD) ||
+  (mood !== null && mood <= LOW_READINESS_THRESHOLD);
+
+const createCheckInFlags = (
+  ids: Iterable<string> = [],
+  byClient = new Map<string, RecentCheckInSummary>(),
+  lowReadinessIds = new Set<string>()
+): RecentCheckInFlags => Object.assign(new Set<string>(ids), { byClient, lowReadinessIds });
+
+/**
+ * Which of the given clients submitted a check-in within the last `sinceDays`,
+ * plus each client's latest mood/energy/notes and `lowReadiness` triage flag.
  * ONE query (check_ins where user_id IN clientIds and date >= cutoff), reduced
- * to a Set of client ids — no N+1. Empty input short-circuits to an empty Set.
+ * in JS — no N+1. Empty input short-circuits to an empty Set.
  * RLS limits rows to the calling coach's active clients.
  */
 export const getRecentCheckInFlags = async (
   clientIds: string[],
-  sinceDays = 7
-): Promise<Set<string>> => {
-  const flagged = new Set<string>();
-  if (clientIds.length === 0) return flagged;
+  sinceDays = 7,
+  opts?: { throwOnError?: boolean }
+): Promise<RecentCheckInFlags> => {
+  if (clientIds.length === 0) return createCheckInFlags();
 
   let supabase: ReturnType<typeof requireClient>;
   try {
     supabase = requireClient();
-  } catch {
-    return flagged;
+  } catch (err) {
+    if (opts?.throwOnError) throw err;
+    return createCheckInFlags();
   }
 
   const cutoff = new Date(Date.now() - sinceDays * 86_400_000).toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from('check_ins')
-    .select('user_id')
+    .select('user_id, date, mood, energy, notes')
     .in('user_id', clientIds)
     .gte('date', cutoff);
   if (error) {
     logger.db.error('getRecentCheckInFlags failed', error);
-    return flagged;
+    if (opts?.throwOnError) throw new Error(error.message);
+    return createCheckInFlags();
   }
 
-  for (const row of data ?? []) {
-    flagged.add((row as { user_id: string }).user_id);
+  const flaggedIds = new Set<string>();
+  const byClient = new Map<string, RecentCheckInSummary>();
+
+  for (const raw of (data ?? []) as Array<{
+    user_id?: unknown;
+    date?: unknown;
+    mood?: unknown;
+    energy?: unknown;
+    notes?: unknown;
+  }>) {
+    const userId = typeof raw.user_id === 'string' ? raw.user_id : null;
+    if (!userId) continue;
+    flaggedIds.add(userId);
+
+    const date = typeof raw.date === 'string' ? raw.date : null;
+    const mood = typeof raw.mood === 'number' && Number.isFinite(raw.mood) ? raw.mood : null;
+    const energy =
+      typeof raw.energy === 'number' && Number.isFinite(raw.energy) ? raw.energy : null;
+    const notes = typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : null;
+
+    const existing = byClient.get(userId);
+    const isNewer =
+      !existing || (date !== null && (existing.latestDate === null || date >= existing.latestDate));
+    if (isNewer) {
+      byClient.set(userId, {
+        userId,
+        latestDate: date,
+        latestMood: mood,
+        latestEnergy: energy,
+        latestNotes: notes,
+        lowReadiness: isLowReadiness(mood, energy),
+      });
+    }
   }
-  return flagged;
+
+  const lowReadinessIds = new Set<string>();
+  for (const [userId, summary] of byClient) {
+    if (summary.lowReadiness) lowReadinessIds.add(userId);
+  }
+
+  return createCheckInFlags(flaggedIds, byClient, lowReadinessIds);
 };
 
 /** A coach's private notes about a client. */

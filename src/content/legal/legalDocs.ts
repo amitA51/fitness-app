@@ -137,7 +137,7 @@ export const TERMS_DOC: LegalDoc = {
     },
     {
       heading: 'יצירת קשר',
-      body: ['לשאלות בנוגע לתנאי שימוש אלה ניתן לפנות בדוא״ל: pgishonim@gmail.com'],
+      body: ['לשאלות בנוגע לתנאי שימוש אלה ניתן לפנות בדוא״ל: support@sparkos.fitness'],
     },
   ],
 };
@@ -232,7 +232,7 @@ export const PRIVACY_DOC: LegalDoc = {
     },
     {
       heading: 'יצירת קשר',
-      body: ['לשאלות או לבקשות בנושא פרטיות ניתן לפנות בדוא״ל: pgishonim@gmail.com'],
+      body: ['לשאלות או לבקשות בנושא פרטיות ניתן לפנות בדוא״ל: support@sparkos.fitness'],
     },
   ],
 };
@@ -264,7 +264,7 @@ export const COACH_TERMS_DOC: LegalDoc = {
     },
     {
       heading: 'יצירת קשר',
-      body: ['לשאלות בנושא תנאים למאמנים ניתן לפנות בדוא״ל: pgishonim@gmail.com'],
+      body: ['לשאלות בנושא תנאים למאמנים ניתן לפנות בדוא״ל: support@sparkos.fitness'],
     },
   ],
 };

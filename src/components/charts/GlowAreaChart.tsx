@@ -33,6 +33,14 @@ interface GlowAreaChartProps {
   interactive?: boolean;
   /** Optional unit suffix appended to the inspected y value in the callout (e.g. "kg"). */
   valueUnit?: string;
+  /** Number of decimal places shown in scrub callouts & y-axis labels (default 0). */
+  valueDecimals?: number;
+  /** Optional raw/unsmoothed companion points rendered as subtle dots + thin dashed line behind `data`. */
+  rawPoints?: GlowAreaPoint[];
+  /** Label for the primary series when `rawPoints` is shown in the scrub callout (default "מגמה"). */
+  seriesLabel?: string;
+  /** Label for the raw companion series in the scrub callout (default "שקילה"). */
+  rawLabel?: string;
   /** Points of achievement (running-maximum e1RM etc.) drawn as ringed dots. */
   markers?: GlowAreaMarker[];
   /**
@@ -87,15 +95,21 @@ function computeYDomain(ys: number[]): YDomain {
   return { min: mid - minSpan / 2, max: mid + minSpan / 2 };
 }
 
+function formatMetricValue(value: number, decimals: number): string {
+  if (decimals <= 0) return String(Math.round(value));
+  return value.toFixed(decimals);
+}
+
 function computePoints(
   data: GlowAreaPoint[],
   height: number,
   showXAxis: boolean,
-  viewWidth: number = VIEW_WIDTH
+  viewWidth: number = VIEW_WIDTH,
+  extraYs: readonly number[] = []
 ): { points: XY[]; bottomY: number; domain: YDomain } {
   const padBottom = showXAxis ? PAD_BOTTOM_AXIS : PAD_BOTTOM_NOAXIS;
   const bottomY = height - padBottom;
-  const domain = computeYDomain(data.map((p) => p.y));
+  const domain = computeYDomain([...data.map((p) => p.y), ...extraYs]);
   if (data.length === 0) return { points: [], bottomY, domain };
 
   const range = domain.max - domain.min || 1;
@@ -111,6 +125,28 @@ function computePoints(
     };
   });
   return { points, bottomY, domain };
+}
+
+function mapToPlotXY(
+  series: GlowAreaPoint[],
+  domain: YDomain,
+  bottomY: number,
+  viewWidth: number
+): XY[] {
+  if (series.length === 0) return [];
+  const range = domain.max - domain.min || 1;
+  const innerW = viewWidth - PAD_X * 2;
+  const innerH = bottomY - PAD_TOP;
+  const stepX = series.length > 1 ? innerW / (series.length - 1) : 0;
+  return series.map((p, i) => ({
+    x: PAD_X + i * stepX,
+    y: PAD_TOP + (1 - (p.y - domain.min) / range) * innerH,
+  }));
+}
+
+function buildPolylinePath(points: XY[]): string {
+  if (points.length === 0) return '';
+  return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
 }
 
 function buildSmoothPath(points: XY[]): string {
@@ -158,6 +194,10 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   ariaLabel,
   interactive = false,
   valueUnit,
+  valueDecimals = 0,
+  rawPoints,
+  seriesLabel = 'מגמה',
+  rawLabel = 'שקילה',
   markers,
   htmlAxisLabels = false,
 }: GlowAreaChartProps) {
@@ -188,9 +228,22 @@ export const GlowAreaChart = memo(function GlowAreaChart({
   }, []);
 
   const { points, bottomY, domain } = useMemo(
-    () => computePoints(data, height, xAxis, viewWidth),
-    [data, height, xAxis, viewWidth]
+    () =>
+      computePoints(
+        data,
+        height,
+        xAxis,
+        viewWidth,
+        rawPoints && rawPoints.length > 0 ? rawPoints.map((p) => p.y) : []
+      ),
+    [data, height, xAxis, viewWidth, rawPoints]
   );
+  const rawPlotPoints = useMemo(
+    () =>
+      rawPoints && rawPoints.length > 0 ? mapToPlotXY(rawPoints, domain, bottomY, viewWidth) : [],
+    [rawPoints, domain, bottomY, viewWidth]
+  );
+  const rawLinePath = useMemo(() => buildPolylinePath(rawPlotPoints), [rawPlotPoints]);
   const linePath = useMemo(() => buildSmoothPath(points), [points]);
   const areaPath = useMemo(() => {
     if (points.length < 2) return '';
@@ -240,13 +293,16 @@ export const GlowAreaChart = memo(function GlowAreaChart({
     const pt = points[activeIdx];
     const datum = data[activeIdx];
     if (!pt || !datum) return null;
+    const rawDatum =
+      rawPoints && rawPoints.length === data.length ? rawPoints[activeIdx] : undefined;
     return {
       leftPct: (pt.x / viewWidth) * 100,
       topPct: (pt.y / height) * 100,
       label: String(datum.x),
       value: datum.y,
+      rawValue: rawDatum?.y,
     };
-  }, [activeIdx, points, data, height, viewWidth]);
+  }, [activeIdx, points, data, rawPoints, height, viewWidth]);
   const linePathRef = useRef<SVGPathElement>(null);
   const areaPathRef = useRef<SVGPathElement>(null);
   const gridRef = useRef<SVGGElement>(null);
@@ -450,6 +506,31 @@ export const GlowAreaChart = memo(function GlowAreaChart({
             }}
           />
         )}
+        {rawPlotPoints.length > 0 && (
+          <g>
+            {rawLinePath && (
+              <path
+                d={rawLinePath}
+                fill="none"
+                stroke="var(--fs-muted)"
+                strokeOpacity={0.4}
+                strokeWidth={1.25}
+                strokeDasharray="3 3"
+                strokeLinejoin="round"
+              />
+            )}
+            {rawPlotPoints.map((pt, idx) => (
+              <circle
+                key={`raw-${rawPoints?.[idx]?.x ?? idx}-${idx}`}
+                cx={pt.x}
+                cy={pt.y}
+                r={2.5}
+                fill="var(--fs-muted)"
+                fillOpacity={0.55}
+              />
+            ))}
+          </g>
+        )}
         {linePath && (
           <path
             ref={linePathRef}
@@ -486,7 +567,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 cx={pt.x}
                 cy={pt.y}
                 r={5.5}
-                fill="var(--fs-bg-dark)"
+                fill="var(--fs-surface)"
                 stroke={accent2}
                 strokeWidth={2}
                 style={{
@@ -543,7 +624,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 fill="var(--fs-ink)"
                 fillOpacity={0.6}
               >
-                {Math.round(yMax)}
+                {formatMetricValue(yMax, valueDecimals)}
               </text>
               <text
                 x={viewWidth - PAD_X}
@@ -554,7 +635,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
                 fill="var(--fs-ink)"
                 fillOpacity={0.6}
               >
-                {Math.round(yMin)}
+                {formatMetricValue(yMin, valueDecimals)}
               </text>
             </g>
           )}
@@ -641,7 +722,7 @@ export const GlowAreaChart = memo(function GlowAreaChart({
           />
           {/* Callout bubble — clamped horizontally so it never clips the card. */}
           <div
-            dir="ltr"
+            dir={active.rawValue !== undefined ? 'rtl' : 'ltr'}
             style={{
               position: 'absolute',
               left: `clamp(0%, ${active.leftPct}%, 100%)`,
@@ -651,21 +732,44 @@ export const GlowAreaChart = memo(function GlowAreaChart({
               border: '1px solid var(--fs-surface-2)',
               borderRadius: 8,
               boxShadow: 'var(--shadow-card)',
-              padding: '4px 8px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              lineHeight: 1.4,
+              padding: '5px 8px',
+              fontFamily: active.rawValue !== undefined ? 'var(--font-body)' : 'var(--font-mono)',
+              fontSize: 10.5,
+              lineHeight: 1.45,
               color: 'var(--fs-ink)',
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
             }}
           >
-            <span style={{ color: 'var(--fs-muted)' }}>{active.label}</span>
-            <br />
-            <span style={{ fontWeight: 700 }}>
-              {Math.round(active.value)}
-              {valueUnit ? ` ${valueUnit}` : ''}
+            <span style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-mono)' }} dir="ltr">
+              {active.label}
             </span>
+            {active.rawValue !== undefined ? (
+              <div style={{ display: 'grid', gap: 1, marginTop: 2 }}>
+                <span style={{ fontWeight: 700, color: 'var(--fs-ink)' }}>
+                  {seriesLabel}:{' '}
+                  <span className="kinetic-number" dir="ltr">
+                    {formatMetricValue(active.value, valueDecimals)}
+                  </span>
+                  {valueUnit ? ` ${valueUnit}` : ''}
+                </span>
+                <span style={{ fontWeight: 500, color: 'var(--fs-muted)' }}>
+                  {rawLabel}:{' '}
+                  <span className="kinetic-number" dir="ltr">
+                    {formatMetricValue(active.rawValue, valueDecimals)}
+                  </span>
+                  {valueUnit ? ` ${valueUnit}` : ''}
+                </span>
+              </div>
+            ) : (
+              <>
+                <br />
+                <span className="kinetic-number" style={{ fontWeight: 700 }} dir="ltr">
+                  {formatMetricValue(active.value, valueDecimals)}
+                </span>
+                {valueUnit ? ` ${valueUnit}` : ''}
+              </>
+            )}
           </div>
         </div>
       )}

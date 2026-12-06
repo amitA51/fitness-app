@@ -98,10 +98,40 @@ function readName(product: Record<string, unknown>, key: string): string | null 
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
 }
 
+const SERVING_AMOUNT_RE =
+  /(\d+(?:[.,]\d+)?)\s*(ml|מ["״']?ל|g|gr\.?|grams?|גרם|גר['׳]?|ג['׳]?)(?=$|[\s,.)/-])/i;
+
+export interface ParsedServingSize {
+  amount: number;
+  unit: 'ג' | 'מ״ל';
+  label: string;
+}
+
 /**
- * Map an Open Food Facts product payload to the app's FoodItem (per-100g
- * basis: servingSize "100ג", one serving = 100g — the standard library shape,
- * so the serving multiplier and calcFoodMacros work unchanged).
+ * Parse a gram or ml quantity out of a serving description (Open Food Facts
+ * `serving_size` like "30 g", "1 bar (45g)", "250 ml", or library strings like
+ * "100ג"). Returns null when no realistic gram/ml quantity is present.
+ */
+export function parseServingSizeGrams(raw: unknown): ParsedServingSize | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(SERVING_AMOUNT_RE);
+  if (!match?.[1] || !match[2]) return null;
+  const amount = Number(match[1].replace(',', '.'));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 2000) return null;
+  const unitToken = match[2].toLowerCase();
+  const unit: 'ג' | 'מ״ל' = unitToken === 'ml' || unitToken.includes('ל') ? 'מ״ל' : 'ג';
+  const roundedAmount = Math.round(amount * 10) / 10;
+  return { amount: roundedAmount, unit, label: `${roundedAmount}${unit}` };
+}
+
+/**
+ * Map an Open Food Facts product payload to the app's FoodItem.
+ * Uses Open Food Facts `serving_size` when a valid gram/ml quantity is present
+ * (scaling per-100g nutriments cleanly so calorie-dense products like 15g peanut
+ * butter or 45g bars log natively per serving), and falls back to the standard
+ * per-100g ("100ג") basis when `serving_size` is absent or unparseable.
  *
  * Validation: calories (energy-kcal_100g) are REQUIRED — missing/NaN/negative
  * → null (treated as not-found). Other macros are rejected to 0 when invalid.
@@ -116,13 +146,22 @@ export function mapOffProductToFood(barcode: string, product: unknown): FoodItem
       : null;
   if (!nutriments) return null;
 
-  const calories = readNutriment(nutriments, 'energy-kcal_100g');
-  if (calories === null) return null;
+  const calories100 = readNutriment(nutriments, 'energy-kcal_100g');
+  if (calories100 === null) return null;
+
+  const protein100 = readNutriment(nutriments, 'proteins_100g') ?? 0;
+  const carbs100 = readNutriment(nutriments, 'carbohydrates_100g') ?? 0;
+  const fat100 = readNutriment(nutriments, 'fat_100g') ?? 0;
+  const fiber100 = readNutriment(nutriments, 'fiber_100g') ?? 0;
 
   // Hebrew name first (Hebrew-first product), then the generic name.
   const name = readName(p, 'product_name_he') ?? readName(p, 'product_name') ?? `מוצר ${barcode}`;
   // OFF brands is a comma-separated list — keep the first one.
   const brand = readName(p, 'brands')?.split(',')[0]?.trim();
+
+  const parsedServing = parseServingSizeGrams(p.serving_size);
+  const scale = parsedServing ? parsedServing.amount / 100 : 1;
+  const servingSize = parsedServing ? parsedServing.label : '100ג';
 
   const round1 = (n: number) => Math.round(n * 10) / 10;
   return {
@@ -131,12 +170,12 @@ export function mapOffProductToFood(barcode: string, product: unknown): FoodItem
     id: `off-${barcode}`,
     name,
     ...(brand ? { brand } : {}),
-    calories: Math.round(calories),
-    protein: round1(readNutriment(nutriments, 'proteins_100g') ?? 0),
-    carbs: round1(readNutriment(nutriments, 'carbohydrates_100g') ?? 0),
-    fat: round1(readNutriment(nutriments, 'fat_100g') ?? 0),
-    fiber: round1(readNutriment(nutriments, 'fiber_100g') ?? 0),
-    servingSize: '100ג',
+    calories: Math.round(calories100 * scale),
+    protein: round1(protein100 * scale),
+    carbs: round1(carbs100 * scale),
+    fat: round1(fat100 * scale),
+    fiber: round1(fiber100 * scale),
+    servingSize,
     servings: 1,
     barcode,
   };

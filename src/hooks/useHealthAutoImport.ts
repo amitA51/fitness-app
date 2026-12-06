@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
+import { isNativePlatform } from '../utils/platform';
 
 /** Read the phone's health store at most this often while the app is open. */
 export const HEALTH_IMPORT_EVERY_MS = 30 * 60 * 1000;
@@ -18,6 +19,9 @@ export function useHealthAutoImport(): void {
 
   useEffect(() => {
     if (status !== 'authenticated' && status !== 'guest') return;
+    // Web browsers have neither Apple Health nor Health Connect — exit before
+    // attaching listeners or dynamically fetching the native health chunk.
+    if (!isNativePlatform()) return;
     let running = false;
 
     const run = async () => {

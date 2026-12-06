@@ -1,10 +1,17 @@
 import { AnimatePresence, m } from 'framer-motion';
+import { Calculator } from 'lucide-react';
 // NumpadOverlay - Fresh Steel / Obsidian numpad for weight/reps
 // Dark masthead, surface body, sharp corners, oversized display numerals.
 // Uses Portal rendering via ModalOverlay for proper z-index stacking and focus management
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
+import {
+  DEFAULT_BAR_WEIGHT_KG,
+  calculateBarbellPlateLoad,
+  formatPlateLoad,
+  isBarbellExercise,
+} from '../../../utils/plateCalculator';
 import { LiveRegion } from '../../ui/Accessible';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 
@@ -33,6 +40,14 @@ interface NumpadOverlayProps {
   exerciseName?: string;
   /** Last workout's value for comparison */
   lastWorkoutValue?: number;
+  /** Live value of the active set when opened (seeds stepper mode when value === '') */
+  currentValue?: number;
+  /** Catalogue equipment key for barbell plate-pill detection */
+  equipment?: string;
+  /** Barbell weight in kg (defaults to 20 kg) */
+  barWeight?: number;
+  /** Opens PlateCalculatorOverlay in 1 tap from the inline barbell plate pill */
+  onOpenPlateCalc?: () => void;
 }
 
 // ============================================================
@@ -192,7 +207,7 @@ const NumpadButton = memo<{
     width: 72,
     height: 72,
     borderRadius: 12,
-    border: '1px solid var(--fs-primary)',
+    border: '1px solid var(--fs-edge)',
     fontFamily: 'var(--font-display)',
     fontWeight: 600,
     fontSize: variant === 'number' ? 32 : 20,
@@ -262,9 +277,11 @@ const PresetButton = memo<{
       }}
       className="relative transition-ui"
       style={{
+        minWidth: 44,
+        minHeight: 44,
         padding: '8px 14px',
         borderRadius: 999,
-        border: '2px solid var(--fs-primary)',
+        border: isSelected ? '2px solid var(--color-ink-on-accent)' : '2px solid var(--fs-edge)',
         backgroundColor: isSelected ? 'var(--fs-accent)' : 'var(--fs-surface)',
         // Selected chip sits on the mint accent fill — use ink-on-accent so it
         // stays legible in dark mode (where --fs-heading is light text).
@@ -284,7 +301,7 @@ const PresetButton = memo<{
             width: 8,
             height: 8,
             backgroundColor: 'var(--fs-accent)',
-            border: '1px solid var(--fs-primary)',
+            border: '1px solid var(--fs-edge)',
             borderRadius: 12,
           }}
           animate={shouldReduceMotion ? {} : { scale: [1, 1.2, 1] }}
@@ -345,7 +362,7 @@ const ValueStepper = memo<{
         className="px-4 py-2 min-w-[64px] text-center"
         style={{
           backgroundColor: 'var(--fs-surface-2)',
-          border: '2px solid var(--fs-primary)',
+          border: '2px solid var(--fs-edge)',
           borderRadius: 12,
         }}
       >
@@ -375,7 +392,7 @@ const ValueStepper = memo<{
             className="w-11 h-11 flex items-center justify-center transition-ui"
             style={{
               backgroundColor: 'var(--fs-accent)',
-              border: '2px solid var(--fs-primary)',
+              border: '2px solid var(--fs-edge)',
               color: 'var(--color-ink-on-accent)',
               fontFamily: 'var(--font-mono)',
               fontSize: '12px',
@@ -404,16 +421,29 @@ const GhostValue = memo<{ value: number; label: string; entryX?: number }>(
         style={{
           backgroundColor: 'var(--fs-surface-2)',
           borderRadius: 12,
-          fontFamily: 'var(--font-mono)',
-          letterSpacing: '-0.01em',
         }}
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, x: entryX }}
         animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
       >
-        <span style={{ fontSize: '10px', color: 'var(--fs-muted)', fontWeight: 600 }}>{label}</span>
         <span
-          className="tabular-nums"
-          style={{ fontSize: '13px', color: 'var(--fs-heading)', fontWeight: 700 }}
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: '11px',
+            color: 'var(--fs-muted)',
+            fontWeight: 600,
+          }}
+        >
+          {label}
+        </span>
+        <span
+          dir="ltr"
+          className="tabular-nums kinetic-number"
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '13px',
+            color: 'var(--fs-heading)',
+            fontWeight: 700,
+          }}
         >
           {value}
         </span>
@@ -457,6 +487,10 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
     recentValues = [],
     exerciseName,
     lastWorkoutValue,
+    currentValue,
+    equipment,
+    barWeight,
+    onOpenPlateCalc,
   }) => {
     const [mode, setMode] = useState<'numpad' | 'stepper'>('numpad');
     const shouldReduceMotion = useReducedMotion();
@@ -473,17 +507,65 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
     const stepperExitX = shouldReduceMotion ? 0 : isRTL ? 20 : -20;
     const ghostEntryX = shouldReduceMotion ? 0 : isRTL ? 10 : -10;
 
-    // Calculate numeric value for stepper
-    const numericValue = useMemo(() => Number.parseFloat(value) || 0, [value]);
+    // Initialize stepper & adjustments from the active set's live currentValue
+    // when the user hasn't typed fresh digits yet (instead of starting at 0).
+    const parsedValue = Number.parseFloat(value);
+    const hasTypedValue = value !== '' && !Number.isNaN(parsedValue);
+    const baseCurrentValue =
+      typeof currentValue === 'number' && Number.isFinite(currentValue) ? currentValue : 0;
+    const numericValue = hasTypedValue ? parsedValue : baseCurrentValue;
 
-    // Smart presets - combine defaults with recent values
+    // Inline barbell plate-load summary when editing a barbell weight > barWeight.
+    const effectiveBarWeight = barWeight ?? DEFAULT_BAR_WEIGHT_KG;
+    const platePill = useMemo(() => {
+      if (target !== 'weight' || numericValue <= effectiveBarWeight) return null;
+      if (!exerciseName && !equipment) return null;
+      if (!isBarbellExercise({ name: exerciseName ?? '', equipment })) return null;
+      const load = calculateBarbellPlateLoad(numericValue, { barWeight: effectiveBarWeight });
+      const formatted = formatPlateLoad(load);
+      if (!load || !formatted) return null;
+      return { load, formatted };
+    }, [target, numericValue, effectiveBarWeight, exerciseName, equipment]);
+
+    // Smart presets: prefer exercise history or nearby steps around the active/previous
+    // load before falling back to generic presets.
     const presets = useMemo(() => {
       const defaults = target === 'weight' ? WEIGHT_PRESETS : REPS_PRESETS;
-      const unique = [...new Set([...recentValues, ...defaults])].sort((a, b) => a - b);
-      return unique.slice(0, 6);
-    }, [target, recentValues]);
+      if (target === 'weight') {
+        const anchor = baseCurrentValue || previousValue || lastWorkoutValue || 0;
+        const aroundAnchor =
+          anchor > 0
+            ? [-5, -2.5, 0, 2.5, 5, 10]
+                .map((delta) => Math.round((anchor + delta) * 100) / 100)
+                .filter((w) => w > 0)
+            : [];
+        const pool =
+          recentValues.length > 0
+            ? [...recentValues, ...aroundAnchor, ...defaults]
+            : aroundAnchor.length > 0
+              ? [...aroundAnchor, ...defaults]
+              : [...defaults];
+        const unique = [...new Set(pool.filter((v) => Number.isFinite(v) && v > 0))]
+          .slice(0, 6)
+          .sort((a, b) => a - b);
+        return unique;
+      }
+      const unique = [
+        ...new Set([...recentValues, ...defaults].filter((v) => Number.isFinite(v) && v > 0)),
+      ]
+        .slice(0, 6)
+        .sort((a, b) => a - b);
+      return unique;
+    }, [target, recentValues, baseCurrentValue, previousValue, lastWorkoutValue]);
 
     const increments = target === 'weight' ? WEIGHT_INCREMENTS : REPS_INCREMENTS;
+
+    const handleSelectStepperMode = useCallback(() => {
+      setMode('stepper');
+      if (value === '' && baseCurrentValue > 0) {
+        onSetValue(String(baseCurrentValue));
+      }
+    }, [value, baseCurrentValue, onSetValue]);
 
     // Handle preset selection
     const handlePresetSelect = useCallback(
@@ -501,7 +583,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
         // Format appropriately
         const formatted =
           target === 'weight'
-            ? newValue.toFixed(newValue % 1 === 0 ? 0 : 2)
+            ? String(Math.round(newValue * 100) / 100)
             : String(Math.round(newValue));
         onSetValue(formatted);
       },
@@ -531,7 +613,8 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
     // Confirm is dead with no value, and for reps also at 0 (0 reps is never a
     // valid set; stepper mode holds value '0' so the empty-check alone misses it).
     // Weight stays submittable at 0 — bodyweight exercises are real.
-    const isConfirmDisabled = value === '' || (target === 'reps' && numericValue <= 0);
+    const isConfirmDisabled =
+      value === '' || (target === 'reps' && (hasTypedValue ? parsedValue : 0) <= 0);
 
     const handleClear = useCallback(() => {
       triggerHaptic('light');
@@ -561,7 +644,10 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
         } else if (e.key === 'Backspace') {
           e.preventDefault();
           handleDelete();
-        } else if ((e.key === 'Delete' || e.key.toLowerCase() === 'c') && onClear) {
+        } else if (
+          (e.key === 'Delete' || e.code === 'KeyC' || e.key.toLowerCase() === 'c') &&
+          onClear
+        ) {
           e.preventDefault();
           handleClear();
         } else if (e.key === 'ArrowUp') {
@@ -736,9 +822,8 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 style={{
                   minWidth: 44,
                   minHeight: 44,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: 'var(--fs-warn)',
                   background: 'transparent',
@@ -766,6 +851,89 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 <GhostValue value={lastWorkoutValue} label="אימון קודם" entryX={ghostEntryX} />
               )}
             </div>
+
+            {/* Inline barbell plate-load pill (1-tap open PlateCalculatorOverlay) */}
+            {platePill && (
+              <div className="flex justify-center mt-2">
+                {onOpenPlateCalc ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onOpenPlateCalc();
+                    }}
+                    aria-label={`מחשבון פלטות: ${platePill.formatted}`}
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 14px',
+                      borderRadius: 999,
+                      border: '1px solid var(--fs-edge)',
+                      backgroundColor: 'var(--fs-surface-2)',
+                      color: 'var(--fs-accent-text)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Calculator size={14} aria-hidden="true" />
+                    <span dir="ltr" className="kinetic-number">
+                      {platePill.load.platesPerSide.join(' + ')}
+                    </span>
+                    <span>
+                      כל צד
+                      {!platePill.load.isExact && (
+                        <>
+                          {' '}
+                          · בפועל{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {platePill.load.loadedWeight}
+                          </span>{' '}
+                          ק״ג
+                        </>
+                      )}
+                    </span>
+                  </button>
+                ) : (
+                  <div
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      border: '1px solid var(--fs-edge)',
+                      backgroundColor: 'var(--fs-surface-2)',
+                      color: 'var(--fs-accent-text)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Calculator size={14} aria-hidden="true" />
+                    <span dir="ltr" className="kinetic-number">
+                      {platePill.load.platesPerSide.join(' + ')}
+                    </span>
+                    <span>
+                      כל צד
+                      {!platePill.load.isExact && (
+                        <>
+                          {' '}
+                          · בפועל{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {platePill.load.loadedWeight}
+                          </span>{' '}
+                          ק״ג
+                        </>
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Mode Toggle — sharp tabs */}
@@ -781,7 +949,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 מקלדת
               </m.button>
               <m.button
-                onClick={() => setMode('stepper')}
+                onClick={handleSelectStepperMode}
                 className={`tab${mode === 'stepper' ? ' active' : ''}`}
                 whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
                 aria-label="כפתורי עלייה וירידה"
@@ -799,7 +967,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 <PresetButton
                   key={preset}
                   value={preset}
-                  isSelected={numericValue === preset}
+                  isSelected={hasTypedValue && parsedValue === preset}
                   onSelect={handlePresetSelect}
                   isPrevious={preset === previousValue}
                 />
@@ -890,7 +1058,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                     minHeight: 56,
                     paddingInline: 24,
                     borderRadius: 12,
-                    border: '2px solid var(--fs-primary)',
+                    border: '2px solid var(--fs-edge)',
                     backgroundColor: 'var(--fs-surface-2)',
                     color: 'var(--fs-heading)',
                     fontFamily: 'var(--font-display)',

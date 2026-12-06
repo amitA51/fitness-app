@@ -61,13 +61,13 @@ describe('OfflineIndicator', () => {
 
     render(<OfflineIndicator />);
 
-    const button = await screen.findByRole('button', { name: 'סנכרן עכשיו' });
+    const button = await screen.findByRole('button', { name: 'סנכרון עכשיו' });
     await act(async () => {
       await user.click(button);
     });
 
     await waitFor(() => expect(processQueue).toHaveBeenCalledOnce());
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'סנכרן עכשיו' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'סנכרון עכשיו' })).toBeNull());
   });
 
   it('isolates queued-change numbers in the offline status text', async () => {
@@ -94,7 +94,7 @@ describe('OfflineIndicator with an empty queue and an unsynced local workout', (
     render(<OfflineIndicator />);
 
     expect(await screen.findByText('אימון אחד שמור במכשיר בלבד')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'סנכרן עכשיו' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'סנכרון עכשיו' })).toBeInTheDocument();
   });
 
   it('keeps the count out of the Hebrew run when there is more than one', async () => {
@@ -124,7 +124,7 @@ describe('OfflineIndicator with an empty queue and an unsynced local workout', (
 
     render(<OfflineIndicator />);
 
-    const button = await screen.findByRole('button', { name: 'סנכרן עכשיו' });
+    const button = await screen.findByRole('button', { name: 'סנכרון עכשיו' });
     await act(async () => {
       await user.click(button);
     });
@@ -169,7 +169,7 @@ describe('OfflineIndicator with an unsynced record that is not a workout', () =>
     render(<OfflineIndicator />);
 
     expect(await screen.findByText('רשומה אחת שמורה במכשיר בלבד')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'סנכרן עכשיו' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'סנכרון עכשיו' })).toBeInTheDocument();
   });
 
   it('counts several non-workout records with the digit isolated', async () => {

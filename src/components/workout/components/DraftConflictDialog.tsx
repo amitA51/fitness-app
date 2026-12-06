@@ -60,16 +60,16 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
         className="w-full max-w-sm overflow-hidden glass-surface accent-glow"
         style={{
           backgroundColor: 'var(--fs-surface)',
-          border: '2px solid var(--fs-primary)',
-          borderRadius: 12,
-          boxShadow: '0 12px 32px rgba(11,26,43,0.3)',
+          border: '2px solid var(--fs-edge)',
+          borderRadius: 'var(--radius-2xl)',
+          boxShadow: 'var(--shadow-elevated)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Navy masthead */}
         <div
           className="px-6 py-5 flex items-center gap-4"
-          style={{ backgroundColor: 'var(--fs-primary)' }}
+          style={{ backgroundColor: 'var(--fs-panel)' }}
         >
           <div
             className="flex items-center justify-center"
@@ -81,14 +81,13 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
               borderRadius: 12,
             }}
           >
-            <DumbbellIcon className="w-6 h-6" />
+            <DumbbellIcon className="w-6 h-6" aria-hidden="true" />
           </div>
-          <div className="flex-1">
+          <div className="flex-1 text-start">
             <div
-              className=""
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '10px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '12px',
                 letterSpacing: '-0.01em',
                 color: 'var(--fs-accent)',
                 fontWeight: 600,

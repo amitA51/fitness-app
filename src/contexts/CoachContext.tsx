@@ -25,8 +25,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { getMyCoachProfile, getMySubscription, leaveCoachMode } from '../services/coach';
 import { getMyProfile } from '../services/coach/profileService';
+import {
+  getMyCoachProfile,
+  getMySubscription,
+  leaveCoachMode,
+} from '../services/coach/relationshipService';
 import { fillDisplayNameOnce } from '../services/profile/displayNameSync';
 import type { CoachProfile, CoachSubscription, UserRole } from '../types/coach';
 import { logger } from '../utils/logger';
@@ -85,16 +89,33 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Bumped on every refresh, so an answer that lands after a newer refresh (or
   // after sign-out) cannot overwrite the newer state.
   const generationRef = useRef(0);
+  // Track last authenticated account so switching users clears stale coach data
+  // while transient refresh errors for the SAME user preserve cached state.
+  const lastUserIdRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     const generation = ++generationRef.current;
     if (status !== 'authenticated') {
       // Guests have no cloud identity → trainee semantics, no coach data.
+      lastUserIdRef.current = null;
       setRole(null);
       setCoachProfile(null);
       setSubscription(null);
       setLoading(false);
       return;
+    }
+
+    const currentUserId = user?.id ?? null;
+    if (
+      lastUserIdRef.current !== null &&
+      currentUserId !== null &&
+      lastUserIdRef.current !== currentUserId
+    ) {
+      setCoachProfile(null);
+      setSubscription(null);
+    }
+    if (currentUserId !== null) {
+      lastUserIdRef.current = currentUserId;
     }
 
     // allSettled, not all: one failed read must not throw away the others.
@@ -106,6 +127,8 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (generation !== generationRef.current) return;
       const profile = profileRes.status === 'fulfilled' ? profileRes.value : null;
       const coachProf = coachRes.status === 'fulfilled' ? coachRes.value : null;
+      // Only overwrite coachProfile/subscription when their read fulfilled;
+      // a rejected DB/network call preserves existing cached state.
       if (coachRes.status === 'fulfilled') setCoachProfile(coachRes.value);
       if (subRes.status === 'fulfilled') setSubscription(subRes.value);
       for (const res of [profileRes, coachRes, subRes]) {
@@ -115,7 +138,7 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       // Role SSOT is profiles.role; fall back to the coach_profiles row for
       // resilience if the profile read failed but coach data exists.
       const resolvedRole: UserRole | null = profile?.role ?? (coachProf ? 'coach' : null);
-      // No role at all means the reads failed (they return null on error), not
+      // No role at all means the reads failed (rejected or returned null), not
       // that the account has no role. Keep the cached role in that case —
       // flipping a coach to the trainee shell because the server is struggling
       // would be worse than stale.
@@ -134,7 +157,7 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     } finally {
       if (generation === generationRef.current) setLoading(false);
     }
-  }, [status]);
+  }, [status, user?.id]);
 
   useEffect(() => {
     void refresh();

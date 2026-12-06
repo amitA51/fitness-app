@@ -38,14 +38,18 @@ export const AnnualInput = memo(function AnnualInput({
   enterKeyHint,
 }: AnnualInputProps) {
   const inputId = useId();
+  const errorId = `${inputId}-error`;
+  const isLtrField = type === 'email' || type === 'tel';
+
   return (
     <div className="w-full">
       <label
         htmlFor={inputId}
         className="block mb-2"
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
+          fontFamily: 'var(--font-body)',
+          fontSize: '13px',
+          fontWeight: 600,
           color: 'var(--fs-muted)',
           letterSpacing: '-0.01em',
         }}
@@ -55,6 +59,7 @@ export const AnnualInput = memo(function AnnualInput({
       <div className="relative">
         {icon && (
           <div
+            aria-hidden="true"
             className="absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: 'var(--fs-muted)' }}
           >
@@ -64,6 +69,7 @@ export const AnnualInput = memo(function AnnualInput({
         <input
           id={inputId}
           type={type}
+          dir={isLtrField ? 'ltr' : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
@@ -72,6 +78,8 @@ export const AnnualInput = memo(function AnnualInput({
           autoFocus={autoFocus}
           inputMode={inputMode}
           enterKeyHint={enterKeyHint}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           className={cn(
             'w-full h-14 transition-ui duration-200',
             'text-base',
@@ -93,15 +101,18 @@ export const AnnualInput = memo(function AnnualInput({
       </div>
       {error && (
         <p
+          id={errorId}
+          role="alert"
           className="mt-1.5 flex items-center gap-1.5"
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            color: 'var(--color-error)',
+            fontFamily: 'var(--font-body)',
+            fontSize: '12px',
+            fontWeight: 600,
+            color: 'var(--color-error-fg)',
             letterSpacing: '-0.01em',
           }}
         >
-          <AlertCircle size={12} />
+          <AlertCircle size={12} aria-hidden="true" />
           {error}
         </p>
       )}

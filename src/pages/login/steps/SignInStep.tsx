@@ -74,7 +74,7 @@ export function SignInStep({
       if (!validate()) return;
 
       if (!isSupabaseConfigured) {
-        setGeneralError('ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך כאורח.');
+        setGeneralError('ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך במצב אורח.');
         return;
       }
 
@@ -120,7 +120,7 @@ export function SignInStep({
       {/* Back button */}
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" className="ltr:rotate-180" />
           חזרה
         </GhostLink>
       </div>
@@ -141,7 +141,12 @@ export function SignInStep({
               className="w-14 h-14 flex items-center justify-center mb-4"
               style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
             >
-              <LogIn size={26} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+              <LogIn
+                size={26}
+                className="rtl:-scale-x-100"
+                style={{ color: 'var(--color-ink-on-accent)' }}
+                aria-hidden="true"
+              />
             </m.div>
             <h2
               style={{
@@ -157,14 +162,13 @@ export function SignInStep({
             </h2>
             <p
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '10px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '13px',
                 color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
                 marginTop: '6px',
               }}
             >
-              משתמש קיים
+              כבר יש חשבון?
             </p>
           </m.div>
 
@@ -175,8 +179,8 @@ export function SignInStep({
               inputMode="email"
               value={form.email}
               onChange={(val) => setForm((f) => ({ ...f, email: val }))}
-              placeholder="your@email.com"
-              icon={<Mail size={16} />}
+              placeholder="name@example.co.il"
+              icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
               autoComplete="email"
               enterKeyHint="next"
@@ -201,16 +205,18 @@ export function SignInStep({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="transition-colors hover:opacity-80"
+              className="focus-ring inline-flex items-center transition-opacity hover:opacity-80"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
+                minHeight: '44px',
+                minWidth: '44px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: 'var(--fs-link)',
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
-                padding: '4px 0',
+                padding: '8px 0',
               }}
             >
               שכחתי סיסמה
@@ -254,16 +260,18 @@ export function SignInStep({
                       type="button"
                       onClick={() => void handleResend()}
                       disabled={resendStatus === 'sending' || resendStatus === 'sent'}
-                      className="self-start transition-opacity hover:opacity-80 disabled:hover:opacity-100"
+                      className="focus-ring self-start transition-opacity hover:opacity-80 disabled:hover:opacity-100"
                       style={{
                         minHeight: '44px',
+                        minWidth: '44px',
                         background: 'none',
                         border: 'none',
                         padding: 0,
                         fontFamily: 'var(--font-body)',
                         fontSize: '14px',
                         fontWeight: 600,
-                        color: resendStatus === 'sent' ? 'var(--fs-muted)' : 'var(--fs-accent)',
+                        color:
+                          resendStatus === 'sent' ? 'var(--fs-muted)' : 'var(--fs-accent-text)',
                         cursor:
                           resendStatus === 'sending' || resendStatus === 'sent'
                             ? 'default'
@@ -278,7 +286,8 @@ export function SignInStep({
                       style={{
                         fontFamily: 'var(--font-body)',
                         fontSize: '13px',
-                        color: resendStatus === 'error' ? 'var(--color-error)' : 'var(--fs-muted)',
+                        color:
+                          resendStatus === 'error' ? 'var(--color-error-fg)' : 'var(--fs-muted)',
                         lineHeight: 1.5,
                         margin: 0,
                       }}
@@ -318,7 +327,7 @@ export function SignInStep({
                   lineHeight: 1.5,
                 }}
               >
-                ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך כאורח ולהתחבר מאוחר יותר, או לפנות
+                ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך במצב אורח ולהתחבר מאוחר יותר, או לפנות
                 לתמיכה אם זה נמשך.
               </p>
             </m.div>

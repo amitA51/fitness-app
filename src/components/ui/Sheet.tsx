@@ -73,13 +73,13 @@ export const Sheet: React.FC<SheetProps> = ({
         className={`flex flex-col w-full rounded-t-[var(--radius-2xl)] ${
           desktopMode === 'drawer'
             ? 'lg:rounded-none lg:rounded-s-[var(--radius-2xl)] lg:h-[100dvh] lg:max-h-[100dvh]'
-            : 'lg:rounded-[var(--radius-2xl)] lg:max-h-[86vh]'
+            : 'lg:rounded-[var(--radius-2xl)] lg:max-h-[86dvh]'
         } overflow-hidden`}
         style={{
           background: 'var(--fs-surface)',
           boxShadow: 'var(--shadow-elevated)',
           border: '1px solid color-mix(in srgb, var(--color-border) 80%, transparent)',
-          maxHeight: '85vh',
+          maxHeight: '85dvh',
         }}
       >
         {/* Drag handle — grab here (or the title) on mobile to drag the sheet down to

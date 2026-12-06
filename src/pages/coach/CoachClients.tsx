@@ -4,8 +4,8 @@
 // ============================================================================
 
 import { Check, CheckSquare, UserPlus, X } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { showToast } from '../../components/ui/GlobalToast';
@@ -15,6 +15,7 @@ import {
   type ClientOverviewRow,
   type RosterBucket,
   type RosterEntry,
+  applyCheckInReadiness,
   attentionRank,
   bucketRank,
   getClientsRoster,
@@ -26,6 +27,7 @@ import {
 } from '../../services/coach';
 import type { CoachClient } from '../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
+import { QuickReplyBar, deriveTriageCategory } from './QuickReplyBar';
 import {
   Checkbox,
   CoachPage,
@@ -44,9 +46,23 @@ import {
 } from './rosterPrimitives';
 
 type SortMode = 'attention' | 'name' | 'activity';
+type CommandFilter = 'needs_attention' | 'due_today' | 'trained_today';
+
+const COMMAND_FILTER_LABEL: Record<CommandFilter, string> = {
+  needs_attention: 'דורשים תשומת לב',
+  due_today: 'מתוכננים להיום',
+  trained_today: 'כבר התאמנו היום',
+};
+
+interface ClientsRouteState {
+  bucket?: RosterBucket;
+  filter?: CommandFilter;
+}
 
 export default function CoachClients() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeState = (location.state as ClientsRouteState | null) ?? null;
   const {
     data: rows,
     loading,
@@ -93,7 +109,10 @@ export default function CoachClients() {
   };
   const [search, setSearch] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [activeBucket, setActiveBucket] = useState<RosterBucket | null>(null);
+  const [activeBucket, setActiveBucket] = useState<RosterBucket | null>(routeState?.bucket ?? null);
+  const [commandFilter, setCommandFilter] = useState<CommandFilter | null>(
+    routeState?.filter ?? null
+  );
   const [sort, setSort] = useState<SortMode>('attention');
 
   // Multi-select bulk-nudge: opt-in select mode reveals a Checkbox per row and a
@@ -127,20 +146,29 @@ export default function CoachClients() {
   // count would disagree with it (see the standing note in coachAnalytics).
   const clientIds = useMemo(() => rows.map((r) => r.client.clientId), [rows]);
   const { signals, signalsLoading } = useRosterSignals(clientIds);
+
+  const mergedRows = useMemo(
+    () =>
+      !signalsLoading && signals.lowReadinessIds.size > 0
+        ? applyCheckInReadiness(rows, signals.lowReadinessIds)
+        : rows,
+    [rows, signalsLoading, signals.lowReadinessIds]
+  );
+
   const allTags = useMemo(
-    () => [...new Set(rows.flatMap((r) => r.client.tags ?? []))].sort(),
-    [rows]
+    () => [...new Set(mergedRows.flatMap((r) => r.client.tags ?? []))].sort(),
+    [mergedRows]
   );
   // The chips count the whole active roster — the morning summary — not the
   // search/tag subset.
   const bucketCounts = useMemo(() => {
     const counts: Record<RosterBucket, number> = { on_track: 0, attention: 0, at_risk: 0 };
-    for (const r of rows) counts[r.standing.bucket] += 1;
+    for (const r of mergedRows) counts[r.standing.bucket] += 1;
     return counts;
-  }, [rows]);
+  }, [mergedRows]);
 
   const filtered = useMemo(() => {
-    let list = rows;
+    let list = mergedRows;
     if (search) {
       const q = search.toLowerCase();
       list = list.filter((r) =>
@@ -149,6 +177,16 @@ export default function CoachClients() {
     }
     if (activeTag) list = list.filter((r) => r.client.tags?.includes(activeTag));
     if (activeBucket) list = list.filter((r) => r.standing.bucket === activeBucket);
+    if (commandFilter === 'needs_attention') {
+      list = list.filter((r) => r.standing.bucket !== 'on_track');
+    } else if (commandFilter === 'due_today' && !signalsLoading) {
+      list = list.filter((r) => {
+        const today = signals.scheduledToday[r.client.clientId];
+        return (today?.planned ?? 0) > 0 || (today?.done ?? 0) > 0;
+      });
+    } else if (commandFilter === 'trained_today' && !signalsLoading) {
+      list = list.filter((r) => (signals.scheduledToday[r.client.clientId]?.done ?? 0) > 0);
+    }
     const sorted = [...list];
     if (sort === 'name') {
       sorted.sort((a, b) =>
@@ -193,13 +231,28 @@ export default function CoachClients() {
       });
     }
     return sorted;
-  }, [rows, search, activeTag, activeBucket, sort, signals.unreadByClient, signalsLoading]);
+  }, [
+    mergedRows,
+    search,
+    activeTag,
+    activeBucket,
+    commandFilter,
+    sort,
+    signals.unreadByClient,
+    signals.scheduledToday,
+    signalsLoading,
+  ]);
 
-  const hasFilter = search.trim().length > 0 || activeTag !== null || activeBucket !== null;
+  const hasFilter =
+    search.trim().length > 0 ||
+    activeTag !== null ||
+    activeBucket !== null ||
+    commandFilter !== null;
   const clearFilter = () => {
     setSearch('');
     setActiveTag(null);
     setActiveBucket(null);
+    setCommandFilter(null);
   };
 
   // Hide the seat subtitle until meaningful (avoid a "0/0 מושבים" flash, and a
@@ -247,7 +300,6 @@ export default function CoachClients() {
               size="icon"
               aria-label="הזמנת מתאמן"
               onClick={() => navigate('/coach/invites')}
-              style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
             >
               <UserPlus size={18} aria-hidden="true" />
             </Button>
@@ -255,174 +307,213 @@ export default function CoachClients() {
         </div>
       }
     >
-      <Section title="מתאמנים פעילים">
-        {!loading && !error && rows.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <RosterBucketChips
-              counts={bucketCounts}
-              active={activeBucket}
-              onChange={setActiveBucket}
+      <div
+        style={
+          selectMode ? { paddingBottom: 'calc(168px + env(safe-area-inset-bottom))' } : undefined
+        }
+      >
+        <Section title="מתאמנים פעילים">
+          {!loading && !error && rows.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <RosterBucketChips
+                counts={bucketCounts}
+                active={activeBucket}
+                onChange={(next) => {
+                  setActiveBucket(next);
+                  setCommandFilter(null);
+                }}
+              />
+            </div>
+          )}
+          {commandFilter && (
+            <div className="flex items-center gap-2 mb-2">
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  background: 'var(--nav-pill-bg)',
+                  color: 'var(--nav-pill-text)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                סינון: {COMMAND_FILTER_LABEL[commandFilter]}
+              </span>
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div className="mb-2">
+              <Input
+                type="text"
+                dir="rtl"
+                placeholder="חיפוש לפי שם…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="חיפוש מתאמן לפי שם"
+              />
+            </div>
+          )}
+          {allTags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {allTags.map((tag) => {
+                const selected = activeTag === tag;
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setActiveTag(selected ? null : tag)}
+                    aria-pressed={selected}
+                    className="active:scale-[0.98] inline-flex items-center gap-1 min-h-[44px]"
+                    style={{
+                      padding: '8px 12px',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      borderRadius: 999,
+                      // Non-color cue: selected chip gets a 2px ring + check glyph.
+                      border: selected
+                        ? '2px solid var(--fs-accent)'
+                        : '1px solid var(--fs-surface-2)',
+                      background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+                      color: selected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {selected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
+              <SortButton active={sort === 'attention'} onClick={() => setSort('attention')}>
+                תשומת לב
+              </SortButton>
+              <SortButton active={sort === 'name'} onClick={() => setSort('name')}>
+                שם
+              </SortButton>
+              <SortButton active={sort === 'activity'} onClick={() => setSort('activity')}>
+                פעילות אחרונה
+              </SortButton>
+            </div>
+          )}
+          {!loading && !error && rows.length > 0 && hasFilter && (
+            <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+              <span
+                aria-live="polite"
+                style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}
+              >
+                <bdi dir="ltr">
+                  {filtered.length}/{mergedRows.length}
+                </bdi>{' '}
+                תואמים
+              </span>
+              <Button variant="ghost" size="sm" onClick={clearFilter}>
+                ניקוי הסינון
+              </Button>
+            </div>
+          )}
+          {loading ? (
+            <ListSkeleton rows={4} />
+          ) : error ? (
+            <SectionError onRetry={reload} />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              illustration="generic"
+              title="עדיין אין מתאמנים מחוברים"
+              description="שלחו הזמנה בוואטסאפ. מתאמנים שיצטרפו יופיעו כאן."
+              action={{ label: 'הזמנת מתאמן', onClick: () => navigate('/coach/invites') }}
             />
-          </div>
-        )}
-        {rows.length > 0 && (
-          <div className="mb-2">
-            <Input
-              type="text"
-              dir="rtl"
-              placeholder="חיפוש לפי שם…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="חיפוש מתאמן לפי שם"
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              illustration="search"
+              size="small"
+              title="אין מתאמנים תואמים"
+              action={{ label: 'ניקוי הסינון', onClick: clearFilter }}
             />
-          </div>
-        )}
-        {allTags.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-            {allTags.map((tag) => {
-              const selected = activeTag === tag;
+          ) : (
+            <>
+              {!selectMode && <RosterPercentCaption />}
+              {filtered.map((row) =>
+                selectMode ? (
+                  <Checkbox
+                    key={row.client.id}
+                    checked={selected.has(row.client.clientId)}
+                    onChange={() => toggleSelected(row.client.clientId)}
+                    label={row.client.clientProfile?.displayName ?? 'מתאמן'}
+                  />
+                ) : (
+                  <RosterRow
+                    key={row.client.id}
+                    row={row}
+                    onOpen={() => navigate(`/coach/clients/${row.client.clientId}`)}
+                    onMessage={() =>
+                      navigate(`/coach/messages/${row.client.clientId}`, {
+                        state: { triageContext: deriveTriageCategory(row.standing, row.analytics) },
+                      })
+                    }
+                    unread={signalsLoading ? 0 : (signals.unreadByClient[row.client.clientId] ?? 0)}
+                    hasRecentCheckIn={
+                      !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
+                    }
+                    lowReadiness={
+                      !signalsLoading &&
+                      (row.standing.lowReadiness ||
+                        signals.lowReadinessIds.has(row.client.clientId))
+                    }
+                    highFatigue={row.standing.highFatigue || row.analytics.highFatigue}
+                    today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
+                    standing={row.standing}
+                  />
+                )
+              )}
+            </>
+          )}
+        </Section>
+        {!selectMode && paused.length > 0 && (
+          <Section title="מושהים">
+            <p
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                lineHeight: 1.6,
+                color: 'var(--fs-muted)',
+                margin: '0 0 8px',
+              }}
+            >
+              מתאמנים מושהים לא תופסים מקום, והנתונים שלהם סגורים בפניכם עד שתחדשו.
+            </p>
+            {paused.map((link) => {
+              const name = link.clientProfile?.displayName ?? 'מתאמן';
               return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setActiveTag(selected ? null : tag)}
-                  aria-pressed={selected}
-                  className="active:scale-[0.98] inline-flex items-center gap-1 min-h-[44px]"
-                  style={{
-                    padding: '8px 12px',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    borderRadius: 999,
-                    // Non-color cue: selected chip gets a 2px inset ring + check glyph.
-                    border: selected
-                      ? '2px solid var(--fs-accent)'
-                      : '1px solid var(--fs-surface-2)',
-                    background: selected ? 'var(--fs-primary)' : 'var(--fs-surface)',
-                    color: selected ? 'var(--fs-accent)' : 'var(--fs-ink)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {selected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
-                  {tag}
-                </button>
+                <ListRow
+                  key={link.id}
+                  label={name}
+                  meta={`מושהה · מחובר מאז ${formatDate(link.consentAt ?? link.createdAt)}`}
+                  trailing={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={resumingId === link.id}
+                      disabled={resumingId !== null && resumingId !== link.id}
+                      aria-label={`חידוש ${name}`}
+                      onClick={() => void resume(link)}
+                    >
+                      חידוש
+                    </Button>
+                  }
+                />
               );
             })}
-          </div>
+          </Section>
         )}
-        {rows.length > 0 && (
-          <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-            <SortButton active={sort === 'attention'} onClick={() => setSort('attention')}>
-              תשומת לב
-            </SortButton>
-            <SortButton active={sort === 'name'} onClick={() => setSort('name')}>
-              שם
-            </SortButton>
-            <SortButton active={sort === 'activity'} onClick={() => setSort('activity')}>
-              פעילות אחרונה
-            </SortButton>
-          </div>
-        )}
-        {!loading && !error && rows.length > 0 && hasFilter && (
-          <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
-            <span
-              aria-live="polite"
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
-            >
-              <bdi dir="ltr">
-                {filtered.length}/{rows.length}
-              </bdi>{' '}
-              תואמים
-            </span>
-            <Button variant="ghost" size="sm" onClick={clearFilter}>
-              ניקוי הסינון
-            </Button>
-          </div>
-        )}
-        {loading ? (
-          <ListSkeleton rows={4} />
-        ) : error ? (
-          <SectionError onRetry={reload} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            illustration="generic"
-            title="עדיין אין מתאמנים מחוברים"
-            description="שלחו הזמנה בוואטסאפ. מתאמנים שיצטרפו יופיעו כאן."
-            action={{ label: 'הזמנת מתאמן', onClick: () => navigate('/coach/invites') }}
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            illustration="search"
-            size="small"
-            title="אין מתאמנים תואמים"
-            action={{ label: 'ניקוי הסינון', onClick: clearFilter }}
-          />
-        ) : (
-          <>
-            {!selectMode && <RosterPercentCaption />}
-            {filtered.map((row) =>
-              selectMode ? (
-                <Checkbox
-                  key={row.client.id}
-                  checked={selected.has(row.client.clientId)}
-                  onChange={() => toggleSelected(row.client.clientId)}
-                  label={row.client.clientProfile?.displayName ?? 'מתאמן'}
-                />
-              ) : (
-                <RosterRow
-                  key={row.client.id}
-                  row={row}
-                  onOpen={() => navigate(`/coach/clients/${row.client.clientId}`)}
-                  onMessage={() => navigate(`/coach/messages/${row.client.clientId}`)}
-                  unread={signalsLoading ? 0 : (signals.unreadByClient[row.client.clientId] ?? 0)}
-                  hasRecentCheckIn={
-                    !signalsLoading && signals.recentCheckIns.has(row.client.clientId)
-                  }
-                  today={signalsLoading ? undefined : signals.scheduledToday[row.client.clientId]}
-                  standing={row.standing}
-                />
-              )
-            )}
-          </>
-        )}
-      </Section>
-      {!selectMode && paused.length > 0 && (
-        <Section title="מושהים">
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              lineHeight: 1.6,
-              color: 'var(--fs-muted)',
-              margin: '0 0 8px',
-            }}
-          >
-            מתאמנים מושהים לא תופסים מקום, והנתונים שלהם סגורים בפניכם עד שתחדשו.
-          </p>
-          {paused.map((link) => {
-            const name = link.clientProfile?.displayName ?? 'מתאמן';
-            return (
-              <ListRow
-                key={link.id}
-                label={name}
-                meta={`מושהה · מחובר מאז ${formatDate(link.consentAt ?? link.createdAt)}`}
-                trailing={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    isLoading={resumingId === link.id}
-                    disabled={resumingId !== null && resumingId !== link.id}
-                    aria-label={`חידוש ${name}`}
-                    onClick={() => void resume(link)}
-                  >
-                    חידוש
-                  </Button>
-                }
-              />
-            );
-          })}
-        </Section>
-      )}
+      </div>
       {selectMode && (
         <BulkNudgeBar
           count={selected.size}
@@ -469,6 +560,10 @@ function BulkNudgeBar({
 
   const canSend = count > 0 && message.trim().length > 0 && !sending;
 
+  const insertQuickReply = useCallback((phrase: string) => {
+    setMessage((prev) => (prev.trim() ? `${prev.trimEnd()} ${phrase}` : phrase));
+  }, []);
+
   const handleSend = async () => {
     if (!canSend) return;
     setSending(true);
@@ -492,8 +587,9 @@ function BulkNudgeBar({
     >
       <p
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
+          fontWeight: 600,
           color: 'var(--fs-muted)',
           margin: '0 0 6px',
         }}
@@ -507,6 +603,7 @@ function BulkNudgeBar({
           </>
         )}
       </p>
+      <QuickReplyBar onInsert={insertQuickReply} />
       <div className="flex gap-2 items-end">
         <textarea
           value={message}
@@ -518,6 +615,7 @@ function BulkNudgeBar({
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--fs-surface-2)',
+            borderRadius: 'var(--radius-xl)',
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
             fontSize: 16,
@@ -555,9 +653,9 @@ function SortButton({
       aria-pressed={active}
       className="active:scale-[0.98] inline-flex items-center min-h-[44px]"
       style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 11,
-        fontWeight: active ? 700 : 400,
+        fontFamily: 'var(--font-body)',
+        fontSize: 13,
+        fontWeight: active ? 700 : 500,
         // Non-color cue for the active sort (perceivable without color).
         textDecoration: active ? 'underline' : 'none',
         textUnderlineOffset: 3,

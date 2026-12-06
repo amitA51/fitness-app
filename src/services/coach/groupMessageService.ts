@@ -168,14 +168,18 @@ export const markGroupThreadRead = async (
  * Return one summary row per group the viewer participates in.
  * Uses ONE bounded group_messages query for all groups — no N+1 queries.
  * Sort: unread desc, lastAt desc, name he.
+ * Throws on Supabase query errors unless `{ throwOnError: false }` is passed;
+ * offline/unconfigured throws when `{ throwOnError: true }` is passed.
  */
 export const listGroupThreads = async (
-  viewer: 'coach' | 'member'
+  viewer: 'coach' | 'member',
+  opts?: { throwOnError?: boolean }
 ): Promise<GroupThreadSummary[]> => {
   let supabase: ReturnType<typeof requireClient>;
   try {
     supabase = requireClient();
-  } catch {
+  } catch (err) {
+    if (opts?.throwOnError) throw err;
     return [];
   }
   const user = await getCurrentUser();
@@ -199,6 +203,7 @@ export const listGroupThreads = async (
       .eq('coach_id', user.id);
     if (error) {
       logger.db.error('listGroupThreads (coach) groups fetch failed', error);
+      if (opts?.throwOnError !== false) throw new Error(error.message);
       return [];
     }
     for (const row of (data ?? []) as {
@@ -216,7 +221,8 @@ export const listGroupThreads = async (
       .eq('client_id', user.id);
     if (memberErr) {
       logger.db.error('listGroupThreads (member) memberships fetch failed', memberErr);
-      throw new Error(memberErr.message);
+      if (opts?.throwOnError !== false) throw new Error(memberErr.message);
+      return [];
     }
 
     const rows = (memberRows ?? []) as { group_id: string; last_read_at: string | null }[];
@@ -229,7 +235,8 @@ export const listGroupThreads = async (
       .in('id', ids);
     if (groupErr) {
       logger.db.error('listGroupThreads (member) group names fetch failed', groupErr);
-      throw new Error(groupErr.message);
+      if (opts?.throwOnError !== false) throw new Error(groupErr.message);
+      return [];
     }
 
     const nameMap = new Map<string, string>();
@@ -289,6 +296,7 @@ export const listGroupThreads = async (
 
     if (msgErr) {
       logger.db.error('listGroupThreads messages fetch failed', msgErr);
+      if (opts?.throwOnError !== false) throw new Error(msgErr.message);
       return [];
     }
 

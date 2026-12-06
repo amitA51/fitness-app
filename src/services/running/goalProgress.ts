@@ -34,7 +34,13 @@ export interface GoalProgress {
   /** Against the target time; null without a target or a prediction. */
   verdict: FinishVerdict | null;
   longRun: { targetKm: number; longestKm: number | null; share: number };
-  weekly: { lowKm: number; highKm: number; recentAvgKm: number | null };
+  weekly: {
+    lowKm: number;
+    highKm: number;
+    recentAvgKm: number | null;
+    /** Active-week-adjusted prior weekly km average (never diluted by pre-history zero weeks). */
+    activePriorAvgKm: number | null;
+  };
 }
 
 /** Within this much of the target counts as "close". */
@@ -62,6 +68,10 @@ export function goalProgress(
   const [lowKm, highKm] = GOAL_SCALE_NUMBERS[goalScale(goal.distanceKm)].weeklyKm;
   const recent = load.weeklyKm.slice(0, -1);
   const recentTotal = recent.reduce((a, b) => a + b, 0);
+  const activeRecentWeeks = recent.filter((km) => km > 0).length;
+  const activePriorAvgKm =
+    load.activePriorAvgKm ??
+    (recentTotal > 0 ? recentTotal / Math.max(1, activeRecentWeeks) : null);
 
   return {
     goal,
@@ -77,7 +87,8 @@ export function goalProgress(
     weekly: {
       lowKm,
       highKm,
-      recentAvgKm: recentTotal > 0 ? recentTotal / recent.length : null,
+      recentAvgKm: recentTotal > 0 ? recentTotal / Math.max(1, activeRecentWeeks) : null,
+      activePriorAvgKm,
     },
   };
 }

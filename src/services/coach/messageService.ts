@@ -169,7 +169,7 @@ const reduceThreadsFallback = async (
   supabase: ReturnType<typeof requireClient>,
   userId: string,
   nameMap: Map<string, string>
-): Promise<Map<string, ThreadReduction> | null> => {
+): Promise<{ map: Map<string, ThreadReduction>; error: null } | { map: null; error: string }> => {
   const { data: rows, error } = await supabase
     .from('messages')
     .select('client_id, sender_id, body, created_at, read_at')
@@ -179,7 +179,7 @@ const reduceThreadsFallback = async (
 
   if (error) {
     logger.db.error('listClientThreads fallback failed', error);
-    return null;
+    return { map: null, error: error.message };
   }
 
   // Iterate newest-first so the first message per client is the latest one.
@@ -198,7 +198,7 @@ const reduceThreadsFallback = async (
       existing.unread += 1;
     }
   }
-  return seen;
+  return { map: seen, error: null };
 };
 
 /**
@@ -206,12 +206,17 @@ const reduceThreadsFallback = async (
  * lastAt desc, then displayName. ONE roster fetch + ONE `coach_thread_summaries`
  * RPC (exact last-message/unread computed in the DB, no row-window cap); falls
  * back to a bounded scan when the RPC is unavailable.
+ * Pass `{ throwOnError: true }` where a failed read must surface an error state
+ * instead of rendering a misleading empty inbox.
  */
-export const listClientThreads = async (): Promise<ClientThreadSummary[]> => {
+export const listClientThreads = async (opts?: {
+  throwOnError?: boolean;
+}): Promise<ClientThreadSummary[]> => {
   let supabase: ReturnType<typeof requireClient>;
   try {
     supabase = requireClient();
-  } catch {
+  } catch (err) {
+    if (opts?.throwOnError) throw err;
     return [];
   }
   const user = await getCurrentUser();
@@ -252,8 +257,13 @@ export const listClientThreads = async (): Promise<ClientThreadSummary[]> => {
   } else {
     logger.db.error('coach_thread_summaries RPC failed, using fallback', rpcError);
     const fallback = await reduceThreadsFallback(supabase, user.id, nameMap);
-    if (fallback === null) return []; // both paths failed — surface emptiness, not fake rows
-    seen = fallback;
+    if (fallback.map === null) {
+      if (opts?.throwOnError) {
+        throw new Error(fallback.error || rpcError?.message || 'list_client_threads_failed');
+      }
+      return []; // both paths failed — surface emptiness, not fake rows
+    }
+    seen = fallback.map;
   }
 
   // Build the result list, including clients with no messages yet.
@@ -287,11 +297,14 @@ export const listClientThreads = async (): Promise<ClientThreadSummary[]> => {
  * client_id. ONE bounded query reduced in JS — mirrors getUnreadCount's filter,
  * no N+1. Clients with zero unread are simply absent from the map.
  */
-export const getUnreadCountByClient = async (): Promise<Record<string, number>> => {
+export const getUnreadCountByClient = async (opts?: {
+  throwOnError?: boolean;
+}): Promise<Record<string, number>> => {
   let supabase: ReturnType<typeof requireClient>;
   try {
     supabase = requireClient();
-  } catch {
+  } catch (err) {
+    if (opts?.throwOnError) throw err;
     return {};
   }
   const user = await getCurrentUser();
@@ -306,6 +319,7 @@ export const getUnreadCountByClient = async (): Promise<Record<string, number>> 
     .limit(1000);
   if (error) {
     logger.db.error('getUnreadCountByClient failed', error);
+    if (opts?.throwOnError) throw new Error(error.message);
     return {};
   }
 

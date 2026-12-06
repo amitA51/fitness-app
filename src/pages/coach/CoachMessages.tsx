@@ -105,8 +105,8 @@ function PreviewMeta({
   return (
     <div
       style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 11,
+        fontFamily: 'var(--font-body)',
+        fontSize: 12,
         color: 'var(--fs-muted)',
         display: 'flex',
         gap: 6,
@@ -120,7 +120,7 @@ function PreviewMeta({
           style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
         >
           {isInbound && (
-            <span style={{ color: 'var(--fs-accent)', fontWeight: 700, marginInlineEnd: 4 }}>
+            <span style={{ color: 'var(--fs-accent-text)', fontWeight: 700, marginInlineEnd: 4 }}>
               חדש:
             </span>
           )}
@@ -129,7 +129,16 @@ function PreviewMeta({
       ) : (
         <span style={{ flex: 1 }}>אין הודעות עדיין</span>
       )}
-      <span style={{ flexShrink: 0 }}>{date}</span>
+      <span
+        style={{
+          flexShrink: 0,
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {date}
+      </span>
     </div>
   );
 }
@@ -171,14 +180,14 @@ function ThreadSearch({
           onClick={() => onChange('')}
           style={{
             position: 'absolute',
-            insetInlineEnd: 8,
+            insetInlineEnd: 2,
             top: '50%',
             transform: 'translateY(-50%)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: 28,
-            height: 28,
+            width: 44,
+            height: 44,
             background: 'none',
             border: 'none',
             color: 'var(--fs-muted)',
@@ -249,13 +258,12 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
               border: 'none',
               borderBottom: isActive ? '2px solid var(--fs-accent)' : '2px solid transparent',
               marginBottom: -2,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 13,
-              fontWeight: isActive ? 700 : 400,
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              fontWeight: isActive ? 700 : 500,
               color: isActive ? 'var(--fs-heading)' : 'var(--fs-muted)',
               cursor: 'pointer',
               padding: '0 8px',
-              letterSpacing: '-0.01em',
               transition: 'color 120ms ease, border-color 120ms ease, font-weight 120ms ease',
             }}
           >
@@ -275,13 +283,14 @@ function PersonalPanel() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const coachId = user?.id ?? '';
+  const personalLoader = useCallback(() => listClientThreads({ throwOnError: true }), []);
   const {
     data: threads,
     loading,
     error,
     reload,
     refreshSilent,
-  } = useAsyncData<ClientThreadSummary[]>(listClientThreads, []);
+  } = useAsyncData<ClientThreadSummary[]>(personalLoader, []);
   const [search, setSearch] = useState('');
 
   // Live previews/unread: any INSERT into `messages` for this coach re-runs
@@ -322,7 +331,7 @@ function PersonalPanel() {
         <EmptyState
           illustration="feed"
           title="אין מתאמנים פעילים לשיחה"
-          description="הזמן מתאמן כדי להתחיל התכתבות."
+          description="הזמינו מתאמן כדי להתחיל התכתבות."
         />
       ) : filtered.length === 0 ? (
         <EmptyState illustration="search" size="small" title="אין שיחות תואמות לחיפוש" />
@@ -348,7 +357,7 @@ function PersonalPanel() {
 function GroupsPanel() {
   const navigate = useNavigate();
 
-  const loader = useMemo(() => () => listGroupThreads('coach'), []);
+  const loader = useMemo(() => () => listGroupThreads('coach', { throwOnError: true }), []);
   const {
     data: groups,
     loading,

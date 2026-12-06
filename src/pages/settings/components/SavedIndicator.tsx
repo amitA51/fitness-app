@@ -26,11 +26,10 @@ export function SavedIndicator({ saved }: { saved: boolean }) {
             transition={{ duration: prefersReduced ? 0 : 0.18 }}
             className="inline-flex items-center gap-1"
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
+              fontFamily: 'var(--font-body)',
+              fontSize: '12px',
               fontWeight: 600,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-accent)',
+              color: 'var(--fs-accent-text)',
             }}
           >
             <Check size={13} aria-hidden="true" strokeWidth={3} />

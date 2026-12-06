@@ -1,10 +1,9 @@
 // T-110 — the two silent workout-loss paths that live in WorkoutProvider.
 //
-// 1. A draft older than MAX_DRAFT_AGE_MS (12h) used to be removeItem'd on load
-//    and replaced with an empty workout. The trainee who logged sets at 21:00
-//    and opened the app at 10:00 the next morning is inside that window: the
-//    sets were gone and nothing ever said so. The clock WAS bogus — that is a
-//    clock problem — so the clock is reset and the sets are kept.
+// 1. A draft older than MAX_DRAFT_AGE_MS (24h) used to be removeItem'd on load
+//    and replaced with an empty workout. A 13h overnight pause now falls inside
+//    the 24h window and preserves its clock, while a 25h+ stale draft resets
+//    ONLY the clock and keeps every logged set intact.
 // 2. An unwritable store (private mode / quota / iOS storage pressure) made
 //    persistState return false, and all five call sites dropped it. Surfaced
 //    now via the app's existing toast, exactly ONCE per session.
@@ -123,9 +122,9 @@ afterEach(() => {
 // DEFECT 1 — a stale clock must not cost the sets
 // ══════════════════════════════════════════════════════════════════════════
 
-describe('T-110 defect 1 — a 13-hour-old draft keeps its logged sets', () => {
-  it('restores all three logged sets from a 13h-old draft instead of discarding them', () => {
-    seedDraft(13 * HOUR);
+describe('T-110 defect 1 — a 25-hour-old stale draft keeps its logged sets', () => {
+  it('restores all three logged sets from a 25h-old draft instead of discarding them', () => {
+    seedDraft(25 * HOUR);
 
     mountProvider();
 
@@ -139,7 +138,7 @@ describe('T-110 defect 1 — a 13-hour-old draft keeps its logged sets', () => {
   });
 
   it('does not delete the stored draft off disk while restoring it', () => {
-    seedDraft(13 * HOUR);
+    seedDraft(25 * HOUR);
 
     mountProvider();
 
@@ -147,17 +146,29 @@ describe('T-110 defect 1 — a 13-hour-old draft keeps its logged sets', () => {
     expect(store.has(STORAGE_KEY)).toBe(true);
   });
 
-  it('resets ONLY the clock — startTimestamp is now, paused time is zero', () => {
-    seedDraft(13 * HOUR);
+  it('resets ONLY the clock for a 25h draft — startTimestamp is now, paused time is zero', () => {
+    seedDraft(25 * HOUR);
     const before = Date.now();
 
     mountProvider();
 
-    // The old startTimestamp was 13.5h in the past; reusing it opened the live
+    // The old startTimestamp was 25.5h in the past; reusing it opened the live
     // timer at hours-elapsed. That is what gets thrown away — not the sets.
     expect(seen?.startTimestamp).toBeGreaterThanOrEqual(before);
     expect(seen?.totalPausedTime).toBe(0);
     expect(seen?.finalized).toBe(false);
+  });
+
+  it('preserves the clock and folds closed-app time for a 13h draft inside the 24h window', () => {
+    seedDraft(13 * HOUR);
+
+    mountProvider();
+
+    expect(seen?.exercises[0]?.sets).toHaveLength(3);
+    // 13h is inside the 24h MAX_DRAFT_AGE_MS window: sets AND clock survive,
+    // with the 13h closed-app gap folded into totalPausedTime.
+    expect(seen?.totalPausedTime).toBeGreaterThanOrEqual(13 * HOUR - 1000);
+    expect(seen?.startTimestamp).toBeLessThan(Date.now());
   });
 
   it('still folds closed-app time into totalPausedTime for a FRESH draft', () => {

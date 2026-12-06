@@ -177,21 +177,39 @@ export interface RecoveryLog {
 export interface NutritionMeal {
   id: string;
   name: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  fiber?: number;
   time?: string;
+  foods?: CanonicalMealEntry['meals'][number]['foods'];
+  totalMacros?: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fiber?: number;
+  };
 }
 
 export interface NutritionLog {
   id: string;
   user_id?: string;
   date: string;
+  name?: string;
   calories?: number;
   protein?: number;
   carbs?: number;
   fat?: number;
+  fiber?: number;
+  totalMacros?: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fiber?: number;
+  };
   meals: NutritionMeal[];
   notes?: string;
   createdAt?: string;
@@ -370,15 +388,25 @@ export const toCanonicalBodyWeight = (b: BodyWeightEntry): CanonicalBodyWeightEn
  */
 export const toCanonicalNutritionLog = (
   log: NutritionLog
-): CanonicalMealEntry & { updatedAt?: string; deletedAt?: string | null } => ({
-  id: log.id,
-  date: log.date,
-  name: (log as { name?: string }).name ?? '',
-  meals: (log.meals ?? []).map((m) => {
+): CanonicalMealEntry & { updatedAt?: string; deletedAt?: string | null } => {
+  const round1 = (n: number): number => Math.round(n * 10) / 10;
+  const rawMeals = Array.isArray(log.meals) ? log.meals : [];
+  let hasRichMealMacros = false;
+
+  const meals = rawMeals.map((m) => {
     const rich = m as typeof m & {
       foods?: CanonicalMealEntry['meals'][number]['foods'];
-      totalMacros?: { calories?: number; protein?: number; carbs?: number; fat?: number };
+      fiber?: number;
+      totalMacros?: {
+        calories?: number;
+        protein?: number;
+        carbs?: number;
+        fat?: number;
+        fiber?: number;
+      } | null;
     };
+    if (rich.totalMacros) hasRichMealMacros = true;
+    const mealFiber = rich.totalMacros?.fiber ?? rich.fiber;
     return {
       id: m.id,
       name: m.name as CanonicalMealEntry['meals'][number]['name'],
@@ -386,23 +414,81 @@ export const toCanonicalNutritionLog = (
       time: m.time ?? '',
       totalMacros: {
         calories: rich.totalMacros?.calories ?? m.calories ?? 0,
-        protein: rich.totalMacros?.protein ?? m.protein ?? 0,
-        carbs: rich.totalMacros?.carbs ?? m.carbs ?? 0,
-        fat: rich.totalMacros?.fat ?? m.fat ?? 0,
+        protein: round1(rich.totalMacros?.protein ?? m.protein ?? 0),
+        carbs: round1(rich.totalMacros?.carbs ?? m.carbs ?? 0),
+        fat: round1(rich.totalMacros?.fat ?? m.fat ?? 0),
+        ...(typeof mealFiber === 'number' && Number.isFinite(mealFiber)
+          ? { fiber: round1(mealFiber) }
+          : {}),
       },
     };
-  }),
-  totalMacros: {
-    calories: log.calories ?? 0,
-    protein: log.protein ?? 0,
-    carbs: log.carbs ?? 0,
-    fat: log.fat ?? 0,
-  },
-  notes: log.notes ?? '',
-  createdAt: log.createdAt ?? new Date().toISOString(),
-  ...(log.updatedAt !== undefined && { updatedAt: log.updatedAt }),
-  ...(log.deletedAt !== undefined && { deletedAt: log.deletedAt }),
-});
+  });
+
+  // Top-level Postgres macro columns are integers without fiber. When the
+  // JSONB meals carry rich totalMacros, sum them so 1-decimal precision and
+  // fiber round-trip faithfully across devices; otherwise keep the legacy flat
+  // column reconstruction verbatim.
+  let totalMacros: CanonicalMealEntry['totalMacros'];
+  if (log.totalMacros) {
+    const logFiber = log.totalMacros.fiber;
+    totalMacros = {
+      calories: Math.round(log.totalMacros.calories ?? 0),
+      protein: round1(log.totalMacros.protein ?? 0),
+      carbs: round1(log.totalMacros.carbs ?? 0),
+      fat: round1(log.totalMacros.fat ?? 0),
+      ...(typeof logFiber === 'number' && Number.isFinite(logFiber)
+        ? { fiber: round1(logFiber) }
+        : {}),
+    };
+  } else if (hasRichMealMacros && meals.length > 0) {
+    let calories = 0;
+    let protein = 0;
+    let carbs = 0;
+    let fat = 0;
+    let fiber = 0;
+    let hasFiber = false;
+    for (const m of meals) {
+      calories += m.totalMacros.calories;
+      protein = round1(protein + m.totalMacros.protein);
+      carbs = round1(carbs + m.totalMacros.carbs);
+      fat = round1(fat + m.totalMacros.fat);
+      if (typeof m.totalMacros.fiber === 'number' && Number.isFinite(m.totalMacros.fiber)) {
+        fiber = round1(fiber + m.totalMacros.fiber);
+        hasFiber = true;
+      }
+    }
+    totalMacros = {
+      calories: Math.round(calories),
+      protein,
+      carbs,
+      fat,
+      ...(hasFiber ? { fiber } : {}),
+    };
+  } else {
+    const flatFiber = log.fiber;
+    totalMacros = {
+      calories: log.calories ?? 0,
+      protein: log.protein ?? 0,
+      carbs: log.carbs ?? 0,
+      fat: log.fat ?? 0,
+      ...(typeof flatFiber === 'number' && Number.isFinite(flatFiber)
+        ? { fiber: round1(flatFiber) }
+        : {}),
+    };
+  }
+
+  return {
+    id: log.id,
+    date: log.date,
+    name: log.name ?? '',
+    meals,
+    totalMacros,
+    notes: log.notes ?? '',
+    createdAt: log.createdAt ?? new Date().toISOString(),
+    ...(log.updatedAt !== undefined && { updatedAt: log.updatedAt }),
+    ...(log.deletedAt !== undefined && { deletedAt: log.deletedAt }),
+  };
+};
 
 /**
  * Flatten the nested Supabase body-measurement row back to the flat shape the

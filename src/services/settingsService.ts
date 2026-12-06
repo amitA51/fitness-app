@@ -136,6 +136,15 @@ export async function exportWorkoutHistory(): Promise<void> {
 // matching restore. The transient offline-sync queue (PENDING_SYNC) is plumbing,
 // not user data, so it is excluded; everything else round-trips.
 
+/** Current JSON backup schema version (backward-compatible with 1.0.0 / 1.1.0). */
+export const BACKUP_SCHEMA_VERSION = '1.2.0';
+
+/** Maximum accepted JSON backup file size (25 MB) before parsing. */
+export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
+
+const MAX_ROWS_PER_STORE = 50_000;
+const MAX_SETTING_BYTES = 256 * 1024;
+
 /** Backup `data` key → IndexedDB store. Single source of truth shared by BOTH
  *  the export (reads these) and the restore (writes them) so they never drift. */
 const BACKUP_DATA_TO_STORE: Record<string, string> = {
@@ -154,7 +163,7 @@ const BACKUP_DATA_TO_STORE: Record<string, string> = {
 };
 
 /** `settings` key → localStorage key (captured alongside the stores). */
-const BACKUP_SETTINGS_TO_LS: Record<string, string> = {
+export const BACKUP_SETTINGS_TO_LS: Record<string, string> = {
   userProfile: 'user_profile',
   workoutPrefs: 'workout_prefs',
   nutritionGoals: 'nutrition_goals',
@@ -166,6 +175,15 @@ const BACKUP_SETTINGS_TO_LS: Record<string, string> = {
   // Heart-rate settings + weekly distance goal (services/running/cardioPrefs.ts,
   // CARDIO_PREFS_KEY) — also mirrored to the cloud.
   cardioPrefs: 'cardio_prefs_v1',
+  // v1.2.0: planned rest days (utils/restDays.ts), onboarding training profile
+  // (services/trainingProfile.ts), unified notification preferences
+  // (services/notificationService.ts — CONFIG_KEY), coach custom quick-replies
+  // (pages/coach/MessageThread.tsx), and saved meal templates.
+  workoutRestDays: 'workout_rest_days',
+  onboardingData: 'onboarding_data',
+  notificationConfig: 'sparkos_notification_config',
+  coachQuickReplies: 'coach:quick-replies',
+  mealTemplates: 'sparkos_meal_templates',
 };
 
 export interface FullBackup {
@@ -190,7 +208,7 @@ export async function buildFullBackup(): Promise<FullBackup> {
     data[key] = rows;
   });
   return {
-    version: '1.1.0',
+    version: BACKUP_SCHEMA_VERSION,
     exportDate: new Date().toISOString(),
     data,
     settings: Object.fromEntries(
@@ -224,8 +242,14 @@ export async function exportFullBackup(): Promise<void> {
 export interface RestoreResult {
   /** Records written across all data stores. */
   records: number;
+  /** Valid records written across all data stores (matches `records`). */
+  valid: number;
+  /** Malformed rows, oversized stores, or failed writes skipped during restore. */
+  skipped: number;
   /** localStorage settings keys restored. */
   settings: number;
+  /** Invalid, oversized, or unwritable settings entries skipped during restore. */
+  skippedSettings: number;
   /**
    * Every restored row that lives in a store carrying an unsynced-ledger marker,
    * each of which was marked unsynced by the restore. The caller uses this to
@@ -263,31 +287,155 @@ interface BackupShape {
 }
 
 export interface BackupPreview {
+  version: string | null;
   exportDate: string | null;
   sessions: number;
   templates: number;
   bodyWeight: number;
   nutritionLogs: number;
+  personalRecords: number;
+  recoveryLogs: number;
   totalRecords: number;
+  /** Rows that passed per-store schema validation (matches `totalRecords`). */
+  valid: number;
+  /** Malformed or oversized rows that will be skipped on restore. */
+  skipped: number;
   settingsCount: number;
+  /** Invalid or oversized settings entries that will be skipped on restore. */
+  skippedSettings: number;
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+const isValidTimestampString = (value: unknown): value is string =>
+  isNonEmptyString(value) && !Number.isNaN(Date.parse(value));
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+const isOptionalObjectArray = (value: unknown): boolean =>
+  value === undefined || (Array.isArray(value) && value.every(isPlainObject));
+
 /**
- * Dry-run validation + summary of a JSON backup file before restoring.
- * Throws the same Hebrew errors as {@link importFullBackup} for malformed or
- * non-SparkOS files so the confirmation dialog only opens on a verified backup.
+ * Per-store row schema validation for untrusted backup JSON.
+ * Preserves backward compatibility with v1.0.0 / v1.1.0 minimal records while
+ * rejecting missing primary keys, corrupted timestamps/numbers, and non-array
+ * nested lists.
  */
-export function inspectBackupPreview(text: string): BackupPreview {
+function isValidBackupRow(dataKey: string, row: unknown): row is Record<string, unknown> {
+  if (!isPlainObject(row)) return false;
+
+  switch (dataKey) {
+    case 'sessions':
+      return (
+        isNonEmptyString(row.id) &&
+        isValidTimestampString(row.startTime) &&
+        isOptionalObjectArray(row.exercises)
+      );
+    case 'templates':
+      return (
+        isNonEmptyString(row.id) &&
+        isNonEmptyString(row.name) &&
+        isOptionalObjectArray(row.exercises)
+      );
+    case 'personalExercises':
+      return isNonEmptyString(row.id) && isNonEmptyString(row.name);
+    case 'personalRecords':
+      return (
+        isNonEmptyString(row.id) &&
+        (isNonEmptyString(row.exerciseId) || isNonEmptyString(row.exerciseName))
+      );
+    case 'bodyWeight':
+      return (
+        isNonEmptyString(row.id) &&
+        isNonEmptyString(row.date) &&
+        isFiniteNumber(row.weight) &&
+        row.weight > 0 &&
+        row.weight < 700
+      );
+    case 'bodyMeasurements':
+      return isNonEmptyString(row.id) && isNonEmptyString(row.date);
+    case 'nutritionLogs':
+      return (
+        isNonEmptyString(row.id) && isNonEmptyString(row.date) && isOptionalObjectArray(row.meals)
+      );
+    case 'recoveryLogs':
+      return (
+        isNonEmptyString(row.id) &&
+        isNonEmptyString(row.date) &&
+        (row.sleepHours === undefined || isFiniteNumber(row.sleepHours)) &&
+        (row.tightAreas === undefined || Array.isArray(row.tightAreas))
+      );
+    case 'waterLogs':
+      return (
+        isNonEmptyString(row.id) &&
+        isNonEmptyString(row.date) &&
+        ((isFiniteNumber(row.amountMl) && row.amountMl >= 0) ||
+          (isFiniteNumber(row.ml) && row.ml >= 0))
+      );
+    case 'personalItems':
+      return isNonEmptyString(row.id) && isOptionalObjectArray(row.exercises);
+    case 'aiConversations':
+      return (
+        isNonEmptyString(row.id) &&
+        Array.isArray(row.messages) &&
+        (row.title === undefined || typeof row.title === 'string')
+      );
+    case 'userSettings':
+      return isNonEmptyString(row.key);
+    default:
+      return false;
+  }
+}
+
+interface ValidatedStoreBucket {
+  store: string;
+  rows: Record<string, unknown>[];
+}
+
+interface ValidatedSettingEntry {
+  key: string;
+  lsKey: string;
+  value: string;
+}
+
+interface ValidatedBackup {
+  version: string | null;
+  exportDate: string | null;
+  stores: ValidatedStoreBucket[];
+  countsByKey: Record<string, number>;
+  valid: number;
+  skipped: number;
+  validSettings: ValidatedSettingEntry[];
+  skippedSettings: number;
+}
+
+function parseAndValidateBackup(text: string): ValidatedBackup {
+  if (
+    text.length > MAX_BACKUP_FILE_BYTES ||
+    (text.length > MAX_BACKUP_FILE_BYTES / 3 &&
+      typeof Blob !== 'undefined' &&
+      new Blob([text]).size > MAX_BACKUP_FILE_BYTES)
+  ) {
+    throw new Error('קובץ הגיבוי גדול מדי (המגבלה היא 25MB).');
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     throw new Error('הקובץ אינו קובץ גיבוי תקין (JSON שגוי).');
   }
+
   const backup = parsed as BackupShape;
   if (
     typeof backup !== 'object' ||
     backup === null ||
+    Array.isArray(backup) ||
     typeof backup.data !== 'object' ||
     backup.data === null ||
     Array.isArray(backup.data)
@@ -295,64 +443,130 @@ export function inspectBackupPreview(text: string): BackupPreview {
     throw new Error('הקובץ אינו גיבוי של SparkOS.');
   }
 
-  const countArray = (key: string): number => {
-    const rows = backup.data?.[key];
-    return Array.isArray(rows) ? rows.length : 0;
-  };
+  const stores: ValidatedStoreBucket[] = [];
+  const countsByKey: Record<string, number> = {};
+  let valid = 0;
+  let skipped = 0;
 
-  let totalRecords = 0;
-  for (const key of Object.keys(BACKUP_DATA_TO_STORE)) {
-    totalRecords += countArray(key);
-  }
+  for (const [key, store] of Object.entries(BACKUP_DATA_TO_STORE)) {
+    const rawRows = backup.data[key];
+    if (rawRows === undefined || rawRows === null) {
+      countsByKey[key] = 0;
+      continue;
+    }
+    if (!Array.isArray(rawRows)) {
+      countsByKey[key] = 0;
+      skipped++;
+      logger.app.warn(`restore: "${key}" is not an array; skipping`);
+      continue;
+    }
+    if (rawRows.length > MAX_ROWS_PER_STORE) {
+      countsByKey[key] = 0;
+      skipped += rawRows.length;
+      logger.app.warn(
+        `restore: "${store}" has ${rawRows.length} rows (> ${MAX_ROWS_PER_STORE}); skipping`
+      );
+      continue;
+    }
 
-  let settingsCount = 0;
-  if (backup.settings && typeof backup.settings === 'object' && !Array.isArray(backup.settings)) {
-    for (const key of Object.keys(BACKUP_SETTINGS_TO_LS)) {
-      if (typeof backup.settings[key] === 'string') settingsCount++;
+    const validRows: Record<string, unknown>[] = [];
+    for (const row of rawRows) {
+      if (isValidBackupRow(key, row)) {
+        validRows.push(row);
+      } else {
+        skipped++;
+      }
+    }
+    countsByKey[key] = validRows.length;
+    valid += validRows.length;
+    if (validRows.length > 0) {
+      stores.push({ store, rows: validRows });
     }
   }
 
+  const validSettings: ValidatedSettingEntry[] = [];
+  let skippedSettings = 0;
+  if (backup.settings && typeof backup.settings === 'object' && !Array.isArray(backup.settings)) {
+    for (const [key, lsKey] of Object.entries(BACKUP_SETTINGS_TO_LS)) {
+      const value = backup.settings[key];
+      // Unset settings are exported as `null` — skip silently rather than counting as invalid.
+      if (value === undefined || value === null) continue;
+      // Stored settings are JSON strings read back through safeJsonParse. Accept
+      // only strings that are size-bounded AND parse as JSON, so a crafted file
+      // cannot stuff arbitrary/oversized blobs into localStorage.
+      if (typeof value !== 'string' || value.length > MAX_SETTING_BYTES) {
+        skippedSettings++;
+        logger.app.warn(`restore: setting "${lsKey}" is oversized or not a string; skipping`);
+        continue;
+      }
+      try {
+        JSON.parse(value);
+      } catch {
+        skippedSettings++;
+        logger.app.warn(`restore: setting "${lsKey}" is not valid JSON; skipping`);
+        continue;
+      }
+      validSettings.push({ key, lsKey, value });
+    }
+  }
+
+  if (valid === 0 && validSettings.length === 0) {
+    throw new Error('קובץ הגיבוי ריק ואינו מכיל רשומות או הגדרות תקינות לשחזור.');
+  }
+
   return {
+    version: typeof backup.version === 'string' ? backup.version : null,
     exportDate: typeof backup.exportDate === 'string' ? backup.exportDate : null,
-    sessions: countArray('sessions'),
-    templates: countArray('templates'),
-    bodyWeight: countArray('bodyWeight'),
-    nutritionLogs: countArray('nutritionLogs'),
-    totalRecords,
-    settingsCount,
+    stores,
+    countsByKey,
+    valid,
+    skipped,
+    validSettings,
+    skippedSettings,
+  };
+}
+
+/**
+ * Dry-run validation + summary of a JSON backup file before restoring.
+ * Throws the same Hebrew errors as {@link importFullBackup} for malformed,
+ * oversized, empty, or non-SparkOS files so the confirmation dialog only opens
+ * on a verified backup.
+ */
+export function inspectBackupPreview(text: string): BackupPreview {
+  const validated = parseAndValidateBackup(text);
+
+  return {
+    version: validated.version,
+    exportDate: validated.exportDate,
+    sessions: validated.countsByKey.sessions ?? 0,
+    templates: validated.countsByKey.templates ?? 0,
+    bodyWeight: validated.countsByKey.bodyWeight ?? 0,
+    nutritionLogs: validated.countsByKey.nutritionLogs ?? 0,
+    personalRecords: validated.countsByKey.personalRecords ?? 0,
+    recoveryLogs: validated.countsByKey.recoveryLogs ?? 0,
+    totalRecords: validated.valid,
+    valid: validated.valid,
+    skipped: validated.skipped,
+    settingsCount: validated.validSettings.length,
+    skippedSettings: validated.skippedSettings,
   };
 }
 
 /**
  * Parse + restore a backup produced by {@link exportFullBackup}. Throws a
- * user-facing Hebrew error for malformed JSON or a foreign (non-SparkOS) file.
+ * user-facing Hebrew error for malformed JSON, oversized/empty backups, or a
+ * foreign (non-SparkOS) file.
  */
 export async function importFullBackup(text: string): Promise<RestoreResult> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error('הקובץ אינו קובץ גיבוי תקין (JSON שגוי).');
-  }
-  const backup = parsed as BackupShape;
-  if (
-    typeof backup !== 'object' ||
-    backup === null ||
-    typeof backup.data !== 'object' ||
-    backup.data === null
-  ) {
-    throw new Error('הקובץ אינו גיבוי של SparkOS.');
-  }
-
   // Hardening: a restored file is untrusted input (a user may be socially
-  // engineered into importing one). Bound what it can do — cap how many rows
-  // per store it may write (storage-exhaustion guard) and reject non-record
-  // shapes (arrays pass `typeof === 'object'`). Cross-user pollution is already
-  // prevented downstream: supabaseSync stamps user_id from the live session.
-  const MAX_ROWS_PER_STORE = 50_000;
-  const MAX_SETTING_BYTES = 256 * 1024;
+  // engineered into importing one). Per-store schema validation, file/store
+  // size caps, and JSON setting checks run inside `parseAndValidateBackup`.
+  // Cross-user pollution is prevented downstream: supabaseSync stamps user_id
+  // from the live session.
+  const validated = parseAndValidateBackup(text);
 
   let records = 0;
+  let skipped = validated.skipped;
   // Every row written into a store that carries an unsynced-ledger marker.
   //
   // A restore is the one moment the user has explicitly said "this data matters",
@@ -363,28 +577,18 @@ export async function importFullBackup(text: string): Promise<RestoreResult> {
   // visible to the sign-out guard and the offline indicator immediately, and make
   // a failed push honest instead of silent.
   const written: { store: string; id: string }[] = [];
-  for (const [key, store] of Object.entries(BACKUP_DATA_TO_STORE)) {
-    const rows = backup.data[key];
-    if (!Array.isArray(rows)) continue;
-    if (rows.length > MAX_ROWS_PER_STORE) {
-      logger.app.warn(
-        `restore: "${store}" has ${rows.length} rows (> ${MAX_ROWS_PER_STORE}); skipping`
-      );
-      continue;
-    }
+  for (const { store, rows } of validated.stores) {
     for (const row of rows) {
-      // Plain object only — exclude arrays/null which also report as 'object'.
-      if (row && typeof row === 'object' && !Array.isArray(row)) {
-        try {
-          await dbPut(store, row as object);
-          records++;
-          const id = (row as { id?: unknown }).id;
-          if (LEDGERED_BACKUP_STORES.has(store) && typeof id === 'string' && id.length > 0) {
-            written.push({ store, id });
-          }
-        } catch (err) {
-          logger.app.warn(`restore: failed to write a row to "${store}"`, err);
+      try {
+        await dbPut(store, row);
+        records++;
+        const id = row.id;
+        if (LEDGERED_BACKUP_STORES.has(store) && typeof id === 'string' && id.length > 0) {
+          written.push({ store, id });
         }
+      } catch (err) {
+        skipped++;
+        logger.app.warn(`restore: failed to write a row to "${store}"`, err);
       }
     }
   }
@@ -398,29 +602,19 @@ export async function importFullBackup(text: string): Promise<RestoreResult> {
   }
 
   let settings = 0;
-  for (const [key, lsKey] of Object.entries(BACKUP_SETTINGS_TO_LS)) {
-    const value = backup.settings?.[key];
-    // Stored settings are JSON strings read back through safeJsonParse. Accept
-    // only strings that are size-bounded AND parse as JSON, so a crafted file
-    // cannot stuff arbitrary/oversized blobs into localStorage.
-    if (typeof value === 'string' && value.length <= MAX_SETTING_BYTES) {
-      try {
-        JSON.parse(value);
-      } catch {
-        logger.app.warn(`restore: setting "${lsKey}" is not valid JSON; skipping`);
-        continue;
-      }
-      try {
-        localStorage.setItem(lsKey, value);
-        settings++;
-        // A restored value is the newest one: mirror it, or the next pull puts
-        // the older cloud copy back over it.
-        if ((MIRRORED_LOCAL_KEYS as readonly string[]).includes(lsKey)) mirrorLocalKey(lsKey);
-      } catch (err) {
-        logger.app.warn(`restore: failed to set localStorage "${lsKey}"`, err);
-      }
+  let skippedSettings = validated.skippedSettings;
+  for (const { lsKey, value } of validated.validSettings) {
+    try {
+      localStorage.setItem(lsKey, value);
+      settings++;
+      // A restored value is the newest one: mirror it, or the next pull puts
+      // the older cloud copy back over it.
+      if ((MIRRORED_LOCAL_KEYS as readonly string[]).includes(lsKey)) mirrorLocalKey(lsKey);
+    } catch (err) {
+      skippedSettings++;
+      logger.app.warn(`restore: failed to set localStorage "${lsKey}"`, err);
     }
   }
 
-  return { records, settings, written };
+  return { records, valid: records, skipped, settings, skippedSettings, written };
 }

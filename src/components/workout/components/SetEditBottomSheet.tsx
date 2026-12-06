@@ -5,7 +5,7 @@
 // logic are unchanged — this is a chrome + a11y migration, not a behavior change.
 
 import { CheckCircle as CheckCircleIcon, Pencil } from 'lucide-react';
-import { memo, useCallback, useId, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { WorkoutSet } from '../../../types';
 import { Sheet } from '../../ui/Sheet';
 
@@ -15,6 +15,8 @@ interface SetEditBottomSheetProps {
   exerciseName: string;
   onClose: () => void;
   onUpdateSet: (setIndex: number, updates: Partial<WorkoutSet>) => void;
+  /** Optional 0-based set index to open immediately in edit mode (e.g. from SetProgress tap). */
+  initialEditIndex?: number | null;
 }
 
 const getSetKey = (set: WorkoutSet, index: number): string => {
@@ -27,18 +29,18 @@ const stepperButtonStyle = (accent: boolean): React.CSSProperties => ({
   height: 44,
   minWidth: 44,
   minHeight: 44,
-  background: accent ? 'var(--fs-primary)' : 'var(--fs-surface)',
-  border: '2px solid var(--fs-primary)',
+  background: accent ? 'var(--fs-panel)' : 'var(--fs-surface)',
+  border: accent ? '2px solid var(--fs-panel)' : '2px solid var(--fs-edge)',
   borderRadius: 12,
   cursor: 'pointer',
   fontFamily: 'var(--font-display)',
   fontWeight: 600,
   fontSize: 18,
-  color: accent ? 'var(--fs-accent)' : 'var(--fs-heading)',
+  color: accent ? 'var(--color-ink-on-dark)' : 'var(--fs-heading)',
 });
 
 const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
-  ({ isOpen, sets, exerciseName, onClose, onUpdateSet }) => {
+  ({ isOpen, sets, exerciseName, onClose, onUpdateSet, initialEditIndex = null }) => {
     const [editingSetIndex, setEditingSetIndex] = useState<number | null>(null);
     const [tempWeight, setTempWeight] = useState<number>(0);
     const [tempReps, setTempReps] = useState<number>(0);
@@ -48,6 +50,20 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
     const [applyToFollowing, setApplyToFollowing] = useState(false);
     const weightId = useId();
     const repsId = useId();
+
+    useEffect(() => {
+      if (!isOpen) {
+        setEditingSetIndex(null);
+        setApplyToFollowing(false);
+        return;
+      }
+      if (initialEditIndex !== null && initialEditIndex >= 0 && sets[initialEditIndex]) {
+        const target = sets[initialEditIndex];
+        setEditingSetIndex(initialEditIndex);
+        setTempWeight(target.weight || 0);
+        setTempReps(target.reps || 0);
+      }
+    }, [isOpen, initialEditIndex, sets]);
 
     const handleStartEdit = useCallback(
       (index: number) => {
@@ -151,15 +167,20 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                     <div
                       style={{
                         fontFamily: 'var(--font-body)',
-                        fontSize: 11,
+                        fontSize: 12,
                         letterSpacing: '-0.01em',
-                        color: 'var(--fs-heading)',
-                        fontWeight: 600,
-                        borderBottom: '1px solid var(--color-border)',
+                        color: 'var(--color-ink-on-accent)',
+                        fontWeight: 700,
+                        borderBottom:
+                          '1px solid color-mix(in srgb, var(--color-ink-on-accent) 20%, transparent)',
                         paddingBottom: 8,
                       }}
                     >
-                      סט {index + 1} — עריכה
+                      סט{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {index + 1}
+                      </span>{' '}
+                      — עריכה
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -170,20 +191,20 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           style={{
                             display: 'block',
                             fontFamily: 'var(--font-body)',
-                            fontSize: 11,
+                            fontSize: 12,
                             letterSpacing: '-0.01em',
-                            color: 'var(--fs-heading)',
+                            color: 'var(--color-ink-on-accent)',
                             marginBottom: 6,
-                            fontWeight: 600,
+                            fontWeight: 700,
                           }}
                         >
-                          ק"ג
+                          ק״ג
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                           <button
                             type="button"
                             onClick={() => setTempWeight((w) => Math.max(0, w - 2.5))}
-                            className="transition-transform active:scale-[0.94]"
+                            className="transition-transform active:scale-[0.94] focus-ring"
                             style={stepperButtonStyle(false)}
                             aria-label="הפחתת משקל"
                           >
@@ -193,6 +214,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             id={weightId}
                             type="number"
                             inputMode="decimal"
+                            dir="ltr"
                             step="0.25"
                             value={tempWeight}
                             onChange={(e) => {
@@ -201,11 +223,12 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             }}
                             onClick={(e) => e.stopPropagation()}
                             aria-label="משקל בקילוגרמים"
+                            className="kinetic-number focus-ring"
                             style={{
                               flex: 1,
                               height: 44,
                               background: 'var(--fs-surface)',
-                              border: '2px solid var(--fs-primary)',
+                              border: '2px solid var(--fs-edge)',
                               borderRadius: 12,
                               textAlign: 'center',
                               fontFamily: 'var(--font-display)',
@@ -219,7 +242,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           <button
                             type="button"
                             onClick={() => setTempWeight((w) => w + 2.5)}
-                            className="transition-transform active:scale-[0.94]"
+                            className="transition-transform active:scale-[0.94] focus-ring"
                             style={stepperButtonStyle(true)}
                             aria-label="הגדלת משקל"
                           >
@@ -235,11 +258,11 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           style={{
                             display: 'block',
                             fontFamily: 'var(--font-body)',
-                            fontSize: 11,
+                            fontSize: 12,
                             letterSpacing: '-0.01em',
-                            color: 'var(--fs-heading)',
+                            color: 'var(--color-ink-on-accent)',
                             marginBottom: 6,
-                            fontWeight: 600,
+                            fontWeight: 700,
                           }}
                         >
                           חזרות
@@ -248,7 +271,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           <button
                             type="button"
                             onClick={() => setTempReps((r) => Math.max(0, r - 1))}
-                            className="transition-transform active:scale-[0.94]"
+                            className="transition-transform active:scale-[0.94] focus-ring"
                             style={stepperButtonStyle(false)}
                             aria-label="הפחתת חזרות"
                           >
@@ -258,6 +281,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             id={repsId}
                             type="number"
                             inputMode="numeric"
+                            dir="ltr"
                             value={tempReps}
                             onChange={(e) => {
                               const val = Number(e.target.value);
@@ -265,11 +289,12 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                             }}
                             onClick={(e) => e.stopPropagation()}
                             aria-label="מספר חזרות"
+                            className="kinetic-number focus-ring"
                             style={{
                               flex: 1,
                               height: 44,
                               background: 'var(--fs-surface)',
-                              border: '2px solid var(--fs-primary)',
+                              border: '2px solid var(--fs-edge)',
                               borderRadius: 12,
                               textAlign: 'center',
                               fontFamily: 'var(--font-display)',
@@ -283,7 +308,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           <button
                             type="button"
                             onClick={() => setTempReps((r) => r + 1)}
-                            className="transition-transform active:scale-[0.94]"
+                            className="transition-transform active:scale-[0.94] focus-ring"
                             style={stepperButtonStyle(true)}
                             aria-label="הגדלת חזרות"
                           >
@@ -302,7 +327,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           alignItems: 'center',
                           gap: 8,
                           cursor: 'pointer',
-                          minHeight: 32,
+                          minHeight: 44,
                         }}
                       >
                         <input
@@ -312,7 +337,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           style={{
                             width: 18,
                             height: 18,
-                            accentColor: 'var(--fs-accent)',
+                            accentColor: 'var(--fs-panel)',
                             margin: 0,
                           }}
                         />
@@ -320,11 +345,15 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           style={{
                             fontFamily: 'var(--font-body)',
                             fontSize: 13,
-                            fontWeight: 600,
-                            color: 'var(--fs-heading)',
+                            fontWeight: 700,
+                            color: 'var(--color-ink-on-accent)',
                           }}
                         >
-                          החל על {followingCount} הסטים {followingCount === 1 ? 'הבא' : 'הבאים'}
+                          החלה על{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {followingCount}
+                          </span>{' '}
+                          הסטים {followingCount === 1 ? 'הבא' : 'הבאים'}
                         </span>
                       </label>
                     )}
@@ -334,18 +363,18 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                       <button
                         type="button"
                         onClick={handleCancel}
+                        className="focus-ring"
                         style={{
                           flex: 1,
                           minHeight: 44,
                           padding: '12px 16px',
                           background: 'var(--fs-surface)',
-                          border: '2px solid var(--fs-primary)',
+                          border: '2px solid var(--fs-edge)',
                           borderRadius: 12,
                           cursor: 'pointer',
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 13,
-                          letterSpacing: '-0.01em',
+                          fontFamily: 'var(--font-body)',
+                          fontWeight: 700,
+                          fontSize: 14,
                           color: 'var(--fs-heading)',
                         }}
                       >
@@ -354,19 +383,19 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                       <button
                         type="button"
                         onClick={handleSave}
+                        className="focus-ring"
                         style={{
                           flex: 1,
                           minHeight: 44,
                           padding: '12px 16px',
-                          background: 'var(--fs-primary)',
-                          border: '2px solid var(--fs-primary)',
+                          background: 'var(--fs-panel)',
+                          border: '2px solid var(--fs-panel)',
                           borderRadius: 12,
                           cursor: 'pointer',
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 13,
-                          letterSpacing: '-0.01em',
-                          color: 'var(--fs-accent)',
+                          fontFamily: 'var(--font-body)',
+                          fontWeight: 700,
+                          fontSize: 14,
+                          color: 'var(--color-ink-on-dark)',
                         }}
                       >
                         שמירה
@@ -421,9 +450,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                       )}
                     </div>
 
-                    <div
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr' }}
-                    >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span
                         style={{
                           fontFamily: 'var(--font-display)',
@@ -432,20 +459,25 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           color: 'var(--fs-heading)',
                         }}
                       >
-                        {set.weight || 0}
+                        <span dir="ltr" className="kinetic-number">
+                          {set.weight || 0}
+                        </span>
                         <span
                           style={{
                             fontFamily: 'var(--font-body)',
                             fontSize: 12,
                             fontWeight: 500,
                             color: 'var(--fs-muted)',
-                            marginRight: 3,
+                            marginInlineStart: 3,
+                            marginInlineEnd: 3,
                           }}
                         >
                           ק״ג
                         </span>
                       </span>
-                      <span style={{ color: 'var(--fs-muted)' }}>×</span>
+                      <span style={{ color: 'var(--fs-muted)' }} aria-hidden="true">
+                        ×
+                      </span>
                       <span
                         style={{
                           fontFamily: 'var(--font-display)',
@@ -454,13 +486,17 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                           color: 'var(--fs-heading)',
                         }}
                       >
-                        {set.reps || 0}
+                        <span dir="ltr" className="kinetic-number">
+                          {set.reps || 0}
+                        </span>
                         <span
                           style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 11,
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12,
+                            fontWeight: 500,
                             color: 'var(--fs-muted)',
-                            marginRight: 3,
+                            marginInlineStart: 3,
+                            marginInlineEnd: 3,
                           }}
                         >
                           חזרות
@@ -470,6 +506,7 @@ const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
                         style={{
                           width: 32,
                           height: 32,
+                          borderRadius: 8,
                           background: 'var(--fs-surface-2)',
                           display: 'flex',
                           alignItems: 'center',

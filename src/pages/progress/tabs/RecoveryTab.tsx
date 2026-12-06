@@ -3,9 +3,11 @@ import { memo, useRef } from 'react';
 import { RingProgress } from '../../../components/charts/RingProgress';
 import { VerdictLine, VerdictNumber } from '../../../components/insights/VerdictLine';
 import { useCountUp } from '../../../hooks/useCountUp';
+import { parseLocalDate } from '../../../services/analytics/shared';
 import { getLegacyRecoveryScore } from '../../../services/bodyStatsService';
 import type { RecoveryLog } from '../../../services/bodyStatsService';
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
+import type { WorkoutSession } from '../../../types';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
 import { ReadinessReadingCard } from '../components/ReadinessReadingCard';
 import { RecoveryBar } from '../components/RecoveryBar';
@@ -45,6 +47,7 @@ export const RecoveryTab = memo(function RecoveryTab({
   weeklyRecovery,
   history,
   trainingLoad,
+  sessions,
   onAdd,
 }: {
   todayRecovery: RecoveryLog | null;
@@ -55,6 +58,8 @@ export const RecoveryTab = memo(function RecoveryTab({
   history: RecoveryLog[];
   /** Deterministic engine reading over the same sessions + logs (see useProgressData). */
   trainingLoad: TrainingLoadResult;
+  /** Optional completed sessions used to power the AI deload prescription sheet. */
+  sessions?: WorkoutSession[];
   onAdd: () => void;
 }) {
   const scoreColor = recoveryScore?.color ?? 'var(--fs-muted)';
@@ -211,7 +216,7 @@ export const RecoveryTab = memo(function RecoveryTab({
         {/* What the recovery log actually changed — the deterministic engine
           reading (trainingLoadService), rendered directly and hedged by its own
           data-sufficiency flags. Sits right BELOW the log it is derived from. */}
-        <ReadinessReadingCard load={trainingLoad} />
+        <ReadinessReadingCard load={trainingLoad} sessions={sessions} />
       </div>
 
       {/* Row 2: Weekly avg + History side-by-side on desktop */}
@@ -241,7 +246,7 @@ export const RecoveryTab = memo(function RecoveryTab({
             >
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <Moon size={12} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+                  <Moon size={12} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
                   <span className="eyebrow">שינה</span>
                 </div>
                 <div className="val">
@@ -315,7 +320,7 @@ export const RecoveryTab = memo(function RecoveryTab({
                       style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
                     >
                       <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>
-                        {new Date(log.date).toLocaleDateString('he-IL', {
+                        {parseLocalDate(log.date.slice(0, 10)).toLocaleDateString('he-IL', {
                           day: 'numeric',
                           month: 'short',
                         })}
@@ -325,8 +330,12 @@ export const RecoveryTab = memo(function RecoveryTab({
                           {score.label}
                         </span>
                         <div
-                          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px]"
-                          style={{ backgroundColor: `${score.color}18`, color: score.color }}
+                          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] kinetic-number"
+                          dir="ltr"
+                          style={{
+                            backgroundColor: `color-mix(in srgb, ${score.color} 12%, transparent)`,
+                            color: score.color,
+                          }}
                         >
                           {score.score}
                         </div>

@@ -1,6 +1,6 @@
 import { ClipboardList, Ticket, UserRound } from 'lucide-react';
+import { Input } from '../../../components/ui/Input';
 import { ChoiceCard, StepFrame } from '../components/Choice';
-import { MobileInput } from '../components/MobileInput';
 import { StepHeader } from '../components/ProgressDots';
 import type { OnboardingData } from '../types';
 
@@ -55,12 +55,16 @@ export function WhoStep({ data, onChange, direction = 1 }: WhoStepProps) {
 
         {data.persona === 'invited' && (
           <div className="pt-2 space-y-2">
-            <MobileInput
+            <Input
               type="text"
+              dir="ltr"
               value={data.inviteCode}
-              onChange={(val) => onChange({ inviteCode: String(val) })}
-              placeholder="למשל AB12CD"
+              onChange={(e) => onChange({ inviteCode: e.target.value.toUpperCase() })}
+              placeholder="AB12CD"
               label="קוד ההזמנה"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
             />
             <p
               className="px-1"

@@ -45,7 +45,11 @@ export function CloudSyncSection({
         {/* Connection Status Row */}
         <div className="flex items-center gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
           <IconBox tone={cloudConnected ? 'accent' : 'surface'}>
-            {cloudConnected ? <Cloud size={15} /> : <CloudOff size={15} />}
+            {cloudConnected ? (
+              <Cloud size={15} aria-hidden="true" />
+            ) : (
+              <CloudOff size={15} aria-hidden="true" />
+            )}
           </IconBox>
           <span
             className="flex-1 flex items-center gap-2"
@@ -71,15 +75,15 @@ export function CloudSyncSection({
                 }}
               />
             )}
-            {cloudConnected ? 'מחובר לענן' : 'לא מחובר'}
+            {cloudConnected ? 'מחוברים לענן' : 'לא מחוברים'}
           </span>
           {syncMessage && (
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '10px',
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-accent)',
+                fontFamily: 'var(--font-body)',
+                fontSize: '12px',
+                fontWeight: 600,
+                color: 'var(--fs-accent-text)',
               }}
               aria-live="polite"
             >
@@ -93,31 +97,37 @@ export function CloudSyncSection({
         <div className="px-4 py-3 flex flex-wrap gap-x-6 gap-y-2">
           {/* Pending Sync Count */}
           <div className="flex items-center gap-2">
-            <RefreshCw size={12} style={{ color: 'var(--fs-muted)' }} />
+            <RefreshCw size={12} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                color: pendingSyncCount > 0 ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: '12px',
+                color: pendingSyncCount > 0 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                 fontWeight: pendingSyncCount > 0 ? 600 : 400,
               }}
             >
-              בהמתנה: {pendingSyncCount}
+              בהמתנה:{' '}
+              <span dir="ltr" className="kinetic-number">
+                {pendingSyncCount}
+              </span>
             </span>
           </div>
 
           {/* Last Sync Time */}
           {lastSyncTime && (
             <div className="flex items-center gap-2">
-              <Check size={12} style={{ color: 'var(--fs-muted)' }} />
+              <Check size={12} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '12px',
                   color: 'var(--fs-muted)',
                 }}
               >
-                סנכרון אחרון: {lastSyncTime}
+                סנכרון אחרון:{' '}
+                <span dir="ltr" className="kinetic-number">
+                  {lastSyncTime}
+                </span>
               </span>
             </div>
           )}

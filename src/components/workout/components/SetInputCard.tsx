@@ -12,13 +12,20 @@
 // reduced).
 
 import { AnimatePresence, m } from 'framer-motion';
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, Disc } from 'lucide-react';
 import type React from 'react';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useIsRTL } from '../../../hooks/useIsRTL';
 import { useNumberSnap } from '../../../hooks/useNumberSnap';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import type { Exercise } from '../../../types';
+import {
+  DEFAULT_BAR_WEIGHT_KG,
+  calculateBarbellPlateLoad,
+  formatPlateLoad,
+  isBarbellExercise,
+} from '../../../utils/plateCalculator';
 
 // ============================================================
 // TYPES
@@ -39,6 +46,12 @@ interface SetInputCardProps {
   /** Commit the previous (ghost) value into this field — wired to the tappable ghost. */
   onCommitGhost?: (value: number) => void;
   showButtons?: boolean;
+  /** True when editing weight; pairs with `exercise` + `onOpenPlateCalc` for inline barbell plates. */
+  isWeight?: boolean;
+  /** Exercise metadata used to detect barbell lifts for the 1-tap inline plate pill. */
+  exercise?: Pick<Exercise, 'equipment' | 'name'>;
+  /** Opens the Plate Calculator overlay directly from the inline plate pill. */
+  onOpenPlateCalc?: () => void;
 }
 
 // ============================================================
@@ -58,6 +71,9 @@ const SetInputCard = memo<SetInputCardProps>(
     onDecrement,
     onCommitGhost,
     showButtons = true,
+    isWeight = false,
+    exercise,
+    onOpenPlateCalc,
   }) => {
     const displayValue = value || (showGhost ? ghostValue : 0) || 0;
     const isGhostValue = !value && showGhost && !!ghostValue;
@@ -70,6 +86,24 @@ const SetInputCard = memo<SetInputCardProps>(
     const valueSnapRef = useNumberSnap(displayValue);
 
     const flashKey = value > 0 ? value : null;
+
+    // Compact barbell plate load breakdown pill (WS-UPG-01): shown when editing
+    // weight on a barbell exercise with load above the 20kg bar so lifters see
+    // what to put on each sleeve and open the Plate Calculator in 1 tap.
+    const plateLoadText = useMemo(() => {
+      if (!isWeight || !onOpenPlateCalc || !exercise) return null;
+      const effectiveWeight = value > DEFAULT_BAR_WEIGHT_KG ? value : 0;
+      if (effectiveWeight <= DEFAULT_BAR_WEIGHT_KG) return null;
+      if (!isBarbellExercise(exercise)) return null;
+      const load = calculateBarbellPlateLoad(effectiveWeight);
+      return formatPlateLoad(load);
+    }, [isWeight, onOpenPlateCalc, exercise, value]);
+
+    const handleOpenPlateCalc = useCallback(() => {
+      if (!onOpenPlateCalc) return;
+      haptics.tap();
+      onOpenPlateCalc();
+    }, [onOpenPlateCalc, haptics]);
 
     const handleTap = useCallback(() => {
       haptics.impact('medium');
@@ -266,22 +300,80 @@ const SetInputCard = memo<SetInputCardProps>(
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 4,
-              marginTop: 2,
-              padding: '6px 12px',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-accent-text)',
-              background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-              borderRadius: 9999,
+              justifyContent: 'center',
+              minHeight: 44,
+              padding: '4px 0',
+              background: 'transparent',
+              border: 'none',
               cursor: 'pointer',
             }}
           >
-            <ChevronUp size={12} strokeWidth={2.5} aria-hidden />
-            <span dir="ltr">קודם {ghostValue}</span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '6px 12px',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '-0.01em',
+                color: 'var(--fs-accent-text)',
+                background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
+                borderRadius: 9999,
+              }}
+            >
+              <ChevronUp size={12} strokeWidth={2.5} aria-hidden="true" />
+              <span>
+                קודם{' '}
+                <span dir="ltr" className="kinetic-number">
+                  {ghostValue}
+                </span>
+              </span>
+            </span>
+          </button>
+        )}
+
+        {/* 3B. Inline barbell plate pill — 1 tap to Plate Calculator */}
+        {plateLoadText && (
+          <button
+            type="button"
+            onClick={handleOpenPlateCalc}
+            data-testid="inline-plate-pill"
+            aria-label={`פתיחת מחשבון פלטות: ${plateLoadText}`}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100 max-w-full"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 44,
+              marginBlock: -6,
+              padding: '4px 0',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <span
+              className="truncate max-w-full"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '4px 10px',
+                borderRadius: 9999,
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--fs-accent-text)',
+              }}
+            >
+              <Disc size={12} strokeWidth={2.4} aria-hidden="true" style={{ flexShrink: 0 }} />
+              <span className="truncate">{plateLoadText}</span>
+            </span>
           </button>
         )}
 

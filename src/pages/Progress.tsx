@@ -13,8 +13,9 @@ import {
   addRecoveryLog,
   calculateBMI,
   getBMICategory,
+  updateBodyWeight,
 } from '../services/bodyStatsService';
-import type { BodyMeasurement, RecoveryLog } from '../services/bodyStatsService';
+import type { BodyMeasurement, BodyWeightEntry, RecoveryLog } from '../services/bodyStatsService';
 import { todayStr } from '../utils/dateUtils';
 import { triggerHapticEffect } from '../utils/haptics';
 import { safeJsonParse } from '../utils/safeJson';
@@ -47,6 +48,19 @@ const motionProps = {
   exit: { opacity: 0, y: -8 },
   transition: { duration: 0.2 },
 };
+
+function readUserHeightCm(): number | null {
+  try {
+    const raw = localStorage.getItem('user_profile');
+    if (!raw) return null;
+    const parsed = safeJsonParse<{ height?: number | string }>(raw);
+    const height = typeof parsed?.height === 'string' ? Number(parsed.height) : parsed?.height;
+    if (typeof height !== 'number' || !Number.isFinite(height)) return null;
+    return height >= 100 && height <= 250 ? height : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function ProgressPage() {
   // A forward navigation (e.g. finishing a workout) can request a starting tab
@@ -137,6 +151,7 @@ export default function ProgressPage() {
   }, [reload]);
 
   const [showAddWeight, setShowAddWeight] = useState(false);
+  const [editingWeight, setEditingWeight] = useState<BodyWeightEntry | null>(null);
   const [showAddMeasurement, setShowAddMeasurement] = useState(false);
   const [showAddRecovery, setShowAddRecovery] = useState(false);
   // Height is OPTIONAL in onboarding (useOnboardingWizard.ts:75-77 — the wizard
@@ -145,18 +160,20 @@ export default function ProgressPage() {
   // an assumed height is worse than no claim — a wrong height flips the category
   // label, not just a digit. null here means "do not show BMI at all".
   // The accepted band matches the app's own profile validation (100-250 cm).
-  const [userHeight] = useState<number | null>(() => {
-    try {
-      const raw = localStorage.getItem('user_profile');
-      if (!raw) return null;
-      const parsed = safeJsonParse<{ height?: number | string }>(raw);
-      const height = typeof parsed?.height === 'string' ? Number(parsed.height) : parsed?.height;
-      if (typeof height !== 'number' || !Number.isFinite(height)) return null;
-      return height >= 100 && height <= 250 ? height : null;
-    } catch {
-      return null;
-    }
-  });
+  const [userHeight, setUserHeight] = useState<number | null>(readUserHeightCm);
+
+  useEffect(() => {
+    const syncHeight = () => setUserHeight(readUserHeightCm());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'user_profile') syncHeight();
+    };
+    window.addEventListener('settings-updated', syncHeight);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('settings-updated', syncHeight);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   // Single status filter feeding every session-derived metric across the tabs.
   const completedSessions = useMemo(() => onlyCompleted(sessions), [sessions]);
@@ -167,21 +184,37 @@ export default function ProgressPage() {
   );
   const bmiCategory = useMemo(() => (bmi ? getBMICategory(bmi) : null), [bmi]);
 
-  const handleShowAddWeight = useCallback(() => setShowAddWeight(true), []);
+  const handleShowAddWeight = useCallback(() => {
+    setEditingWeight(null);
+    setShowAddWeight(true);
+  }, []);
+  const handleEditWeight = useCallback((entry: BodyWeightEntry) => {
+    setEditingWeight(entry);
+    setShowAddWeight(true);
+  }, []);
   const handleShowAddMeasurement = useCallback(() => setShowAddMeasurement(true), []);
   const handleShowAddRecovery = useCallback(() => setShowAddRecovery(true), []);
-  const handleCloseAddWeight = useCallback(() => setShowAddWeight(false), []);
+  const handleCloseAddWeight = useCallback(() => {
+    setShowAddWeight(false);
+    setEditingWeight(null);
+  }, []);
   const handleCloseAddMeasurement = useCallback(() => setShowAddMeasurement(false), []);
   const handleCloseAddRecovery = useCallback(() => setShowAddRecovery(false), []);
 
   const handleSaveWeight = useCallback(
-    async (weight: number, notes: string) => {
-      await addBodyWeight({ date: todayStr(), weight, notes });
+    async (weight: number, notes: string, date?: string) => {
+      const targetDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayStr();
+      if (editingWeight) {
+        await updateBodyWeight({ ...editingWeight, date: targetDate, weight, notes });
+      } else {
+        await addBodyWeight({ date: targetDate, weight, notes });
+      }
       triggerHapticEffect('success');
       setShowAddWeight(false);
-      reload();
+      setEditingWeight(null);
+      void reload();
     },
-    [reload]
+    [editingWeight, reload]
   );
   const handleSaveMeasurement = useCallback(
     async (m: Omit<BodyMeasurement, 'id' | 'createdAt'>) => {
@@ -329,7 +362,7 @@ export default function ProgressPage() {
               </div>
             </div>
           ) : (
-            <AnimatePresence mode="sync">
+            <AnimatePresence mode="wait">
               {activeTab === 'overview' && (
                 <m.div
                   key="overview"
@@ -338,7 +371,12 @@ export default function ProgressPage() {
                   aria-labelledby="progress-tab-overview"
                   {...motionProps}
                 >
-                  <OverviewTab sessions={completedSessions} prs={prs} />
+                  <OverviewTab
+                    sessions={completedSessions}
+                    prs={prs}
+                    recoveryHistory={recoveryHistory}
+                    trainingLoad={trainingLoad}
+                  />
                 </m.div>
               )}
               {activeTab === 'workouts' && (
@@ -377,6 +415,8 @@ export default function ProgressPage() {
                     latestMeasurement={latestMeasurement}
                     measurements={measurements}
                     onAddWeight={handleShowAddWeight}
+                    onEditWeight={handleEditWeight}
+                    onWeightChanged={reload}
                     onAddMeasurement={handleShowAddMeasurement}
                   />
                 </m.div>
@@ -395,6 +435,7 @@ export default function ProgressPage() {
                     weeklyRecovery={weeklyRecovery}
                     history={recoveryHistory}
                     trainingLoad={trainingLoad}
+                    sessions={completedSessions}
                     onAdd={handleShowAddRecovery}
                   />
                 </m.div>
@@ -411,6 +452,7 @@ export default function ProgressPage() {
         isOpen={showAddWeight}
         onSave={handleSaveWeight}
         onClose={handleCloseAddWeight}
+        initialEntry={editingWeight}
       />
       <AddMeasurementModal
         isOpen={showAddMeasurement}

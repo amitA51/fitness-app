@@ -61,7 +61,10 @@ export const getGroupMemberIds = async (groupId: string): Promise<string[]> => {
   return (data ?? []).map((r: { client_id: string }) => r.client_id);
 };
 
-export const getGroupMemberCounts = async (groupIds: string[]): Promise<Map<string, number>> => {
+export const getGroupMemberCounts = async (
+  groupIds: string[],
+  opts?: { throwOnError?: boolean }
+): Promise<Map<string, number>> => {
   if (groupIds.length === 0) return new Map();
   const supabase = requireClient();
   const { data, error } = await supabase
@@ -70,6 +73,7 @@ export const getGroupMemberCounts = async (groupIds: string[]): Promise<Map<stri
     .in('group_id', groupIds);
   if (error) {
     logger.db.error('getGroupMemberCounts failed', error);
+    if (opts?.throwOnError) throw new Error(error.message);
     return new Map();
   }
   const counts = new Map<string, number>();

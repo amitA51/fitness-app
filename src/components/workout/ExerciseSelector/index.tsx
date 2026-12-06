@@ -25,7 +25,7 @@ import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import { EmbeddedTemplatePicker } from '../../templates/EmbeddedTemplatePicker';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import ExerciseLibraryTab from '../ExerciseLibraryTab';
-import { prescribedSetWeight, prescribedTargetWeight } from '../active/useWorkoutEffects';
+import { loadLibraryModes, materializeTemplateExercises } from '../active/useWorkoutEffects';
 
 const makeExerciseId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -162,31 +162,15 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
   }, [pendingExercises, onPlanRequested]);
 
   const handleTemplateSelect = useCallback(
-    (template: WorkoutTemplate) => {
+    async (template: WorkoutTemplate) => {
       if (!template.exercises || template.exercises.length === 0) return;
       triggerHaptic('success');
 
-      const exercises: Exercise[] = template.exercises.map((ex) => {
-        // Same weight rule as the runner's template start (prescribedSetWeight):
-        // the set's own stored weight, else the coach's targetWeight, else 0.
-        const targetWeight = prescribedTargetWeight(ex);
-        const exercise: Exercise = {
-          id: makeExerciseId(),
-          name: ex.name,
-          muscleGroup: ex.muscleGroup,
-          targetRestTime: ex.targetRestTime || 90,
-          sets:
-            ex.sets && ex.sets.length > 0
-              ? ex.sets.map((s, i) =>
-                  createWorkoutSet({ reps: s.reps || 0, weight: prescribedSetWeight(ex, i) })
-                )
-              : Array(4)
-                  .fill(null)
-                  .map((_, i) => createWorkoutSet({ reps: 0, weight: prescribedSetWeight(ex, i) })),
-          ...(targetWeight ? { targetWeight } : {}),
-        };
-        return exercise;
-      });
+      // Share the exact same materializer as initial template launch so
+      // targetSets, targetReps, equipment, timed holds, cardioSnapshot, warmups,
+      // notes, and programExtras are honored identically (WS-CRIT-09).
+      const libraryModes = await loadLibraryModes();
+      const exercises = materializeTemplateExercises(template.exercises, libraryModes);
       if (onSelectMany) onSelectMany(exercises);
       else exercises.forEach(onSelect);
 
@@ -266,7 +250,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('exercises');
                 }}
                 aria-pressed={activeTab === 'exercises'}
-                className="min-h-10 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
+                className="min-h-11 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
                 style={{
                   background: activeTab === 'exercises' ? 'var(--fs-accent)' : 'transparent',
                   color:
@@ -287,7 +271,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('templates');
                 }}
                 aria-pressed={activeTab === 'templates'}
-                className="min-h-10 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
+                className="min-h-11 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
                 style={{
                   background: activeTab === 'templates' ? 'var(--fs-accent)' : 'transparent',
                   color:

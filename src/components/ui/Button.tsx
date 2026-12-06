@@ -1,5 +1,5 @@
 import { m } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import type React from 'react';
 
 // ============================================================================
@@ -87,7 +87,7 @@ const variantStyles: Record<ButtonVariant, string> = {
 
   // Glass — surface translucent, adaptive text
   glass: `
-    bg-[var(--fs-surface)]/80 backdrop-blur-md text-[var(--fs-heading)]
+    glass-control bg-[var(--fs-surface)]/80 text-[var(--fs-heading)]
     border border-[var(--color-border)]
     hover:bg-[var(--fs-surface-2)]
     active:bg-[var(--fs-surface-2)]
@@ -236,9 +236,6 @@ const fsStyles: Record<FsVariant, React.CSSProperties> = {
     background: 'var(--fs-overlay-hover)',
     color: 'var(--fs-ink)',
     border: '1px solid var(--color-border)',
-    // A control needs only a light frost. Keeping it below the nav material
-    // budget avoids an expensive second backdrop sample inside sheets.
-    backdropFilter: 'blur(8px)',
   },
 };
 
@@ -320,7 +317,7 @@ export const Button: React.FC<ButtonProps> = ({
         type="button"
         disabled={disabled || busy}
         aria-busy={busy || undefined}
-        className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 active:scale-[0.96] motion-reduce:active:scale-100${className ? ` ${className}` : ''}`}
+        className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 active:scale-[0.96] motion-reduce:active:scale-100${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
         style={{
           ...FS_BASE_STYLE,
           cursor: disabled || busy ? 'not-allowed' : 'pointer',
@@ -347,7 +344,7 @@ export const Button: React.FC<ButtonProps> = ({
       aria-busy={busy || undefined}
       whileHover={{ scale: disabled || busy ? 1 : 1.01 }}
       whileTap={{ scale: disabled || busy ? 1 : 0.96 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+      transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
       className={`
         relative inline-flex items-center justify-center cursor-pointer
         font-[var(--font-body)] font-semibold tracking-[-0.01em]
@@ -387,8 +384,9 @@ export const Button: React.FC<ButtonProps> = ({
                   borderRadius: 9999,
                   width: 44,
                   height: 44,
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-ink)',
+                  ...(variant !== 'primary' && variant !== 'danger'
+                    ? { background: 'var(--fs-surface-2)', color: 'var(--fs-ink)' }
+                    : {}),
                   border: 'none',
                 }
               : { fontFamily: 'var(--font-body)', borderRadius: 9999 }),
@@ -419,29 +417,16 @@ export const Button: React.FC<ButtonProps> = ({
             <span
               className="
               ms-1.5 w-7 h-7
-              bg-[var(--fs-accent)] text-[var(--fs-primary)]
+              bg-[var(--fs-accent)] text-[var(--color-ink-on-accent)]
               flex items-center justify-center
-              transition-transform duration-150
-              group-hover:translate-x-0.5
             "
               style={{ borderRadius: 9999 }}
             >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 12 12"
-                fill="none"
-                className="rotate-180"
+              <ArrowLeft
+                size={14}
                 aria-hidden="true"
-              >
-                <path
-                  d="M2 6H10M10 6L6 2M10 6L6 10"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+                className="ltr:rotate-180 transition-transform duration-150 ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
+              />
             </span>
           )}
         </>

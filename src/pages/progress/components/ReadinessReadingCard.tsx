@@ -28,10 +28,15 @@
 // Copy register is plural-imperative ('מלאו', 'רשמו') per guidanceSteps.tsx.
 // Every number renders dir="ltr" inside the RTL layout.
 
-import { Activity, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { memo } from 'react';
+import { Activity, Info, Sparkles } from 'lucide-react';
+import { type ReactNode, memo, useMemo, useState } from 'react';
+import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
+import {
+  type PlateauAlert,
+  detectPlateausAndDeload,
+} from '../../../services/intelligence/plateauDetector';
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
+import type { WorkoutSession } from '../../../types';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
 import { SectionCard } from './SectionCard';
 
@@ -113,9 +118,32 @@ function CardTitle() {
 
 export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   load,
+  sessions,
+  onOpenDeloadSheet,
 }: {
   load: TrainingLoadResult;
+  /** Optional sessions enabling the 1-tap AI deload sheet when recommendation is deload/rest. */
+  sessions?: WorkoutSession[];
+  /** Optional external handler override when the parent owns the deload sheet. */
+  onOpenDeloadSheet?: () => void;
 }) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const deloadAlert = useMemo<PlateauAlert | null>(() => {
+    if (load.recommendation !== 'deload' && load.recommendation !== 'rest') return null;
+    if (!sessions) return null;
+    const detected = detectPlateausAndDeload(sessions, load);
+    if (detected.topAlert && detected.topAlert.kind === 'deload') {
+      return detected.topAlert;
+    }
+    return {
+      kind: 'deload',
+      severity: 'high',
+      title: load.recommendation === 'rest' ? 'נדרשת מנוחה והורדת עומס' : 'מומלץ שבוע דלואד',
+      summary: CONSTRAINT_REASON[load.primaryConstraint],
+      reasons: [CONSTRAINT_REASON[load.primaryConstraint]],
+    };
+  }, [load, sessions]);
   // No recovery log → the readiness number was built on a default penalty. Show
   // the absence, not the number. (This is the exact failure that got the old
   // CoachBriefCard deleted.)
@@ -206,6 +234,35 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
         {RECOMMENDATION_TEXT[load.recommendation]}
       </p>
 
+      {(load.recommendation === 'deload' || load.recommendation === 'rest') &&
+        (onOpenDeloadSheet || deloadAlert) && (
+          <div style={{ marginBlockStart: 12 }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenDeloadSheet) onOpenDeloadSheet();
+                else setSheetOpen(true);
+              }}
+              className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                minHeight: 44,
+                padding: '8px 14px',
+                borderRadius: 'var(--radius-full)',
+                border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, var(--color-border))',
+                background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
+                color: 'var(--fs-warn)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              בנו לי שבוע דלואד (AI)
+            </button>
+          </div>
+        )}
+
       <p
         style={{
           fontSize: 13,
@@ -252,6 +309,15 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
             </HedgeNote>
           )}
         </div>
+      )}
+      {sheetOpen && deloadAlert && sessions && (
+        <PlateauActionSheet
+          isOpen={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          alert={deloadAlert}
+          sessions={sessions}
+          trainingLoad={load}
+        />
       )}
     </SectionCard>
   );

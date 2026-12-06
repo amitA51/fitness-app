@@ -6,8 +6,8 @@ import { WorkoutDispatchProvider, WorkoutStateProvider } from '../../core/Workou
 import type { WorkoutState } from '../../core/workoutTypes';
 import { useRestTimer } from '../useWorkoutTimer';
 
-// Mock the audio module so we can assert whether the rest-end ding fired
-// without producing real sound in jsdom.
+// Mock the audio module so we can assert useRestTimer never fires duplicate
+// foreground audio (WorkoutProvider is the single audio owner via REST_END).
 const playDing = vi.fn();
 vi.mock('../../../../utils/audio', () => ({
   playDing: (...args: unknown[]) => playDing(...args),
@@ -107,7 +107,7 @@ describe('useRestTimer', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it('dings and dispatches SYNC_REST_TIMER when an active timer reaches zero', () => {
+  it('dispatches SYNC_REST_TIMER once without calling playDing directly when an active timer reaches zero', () => {
     // Arrange — a real timer that expires ~200ms from now.
     const endTime = Date.now() + 200;
     const wrapper = makeWrapper(makeState());
@@ -118,13 +118,15 @@ describe('useRestTimer', () => {
       vi.advanceTimersByTime(400);
     });
 
-    // Assert.
+    // Assert — WorkoutProvider owns the single rest-end audio+haptic cue on
+    // SYNC_REST_TIMER -> pendingHaptic='REST_END'; useRestTimer must not double-ding.
     expect(result.current.timeLeft).toBe(0);
-    expect(playDing).toHaveBeenCalledTimes(1);
+    expect(playDing).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith({ type: 'SYNC_REST_TIMER' });
   });
 
-  it('still dispatches SYNC_REST_TIMER but skips the ding when restTimerSound is disabled', () => {
+  it('still dispatches SYNC_REST_TIMER when restTimerSound is disabled and delegates audio gating to WorkoutProvider', () => {
     // Arrange — user disabled the rest-timer sound but the timer still expires.
     const endTime = Date.now() + 200;
     const wrapper = makeWrapper(makeState(false));
@@ -135,7 +137,7 @@ describe('useRestTimer', () => {
       vi.advanceTimersByTime(400);
     });
 
-    // Assert — no ding, but the reducer is still synced so the timer clears.
+    // Assert — no duplicate foreground ding, and reducer is synced so the timer clears.
     expect(playDing).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledWith({ type: 'SYNC_REST_TIMER' });
   });

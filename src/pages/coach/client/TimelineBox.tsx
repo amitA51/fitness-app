@@ -16,6 +16,13 @@ import { sessionRowTitle } from './tabs/TrainingTab';
 
 const MAX_ITEMS = 15;
 
+const KIND_LABEL: Record<Assignment['kind'], string> = {
+  program: 'תוכנית אימון',
+  nutrition_target: 'יעד תזונה',
+  note: 'המלצה',
+  announcement: 'הודעה',
+};
+
 // ---- unified event type -------------------------------------------------------
 
 type SessionEvent = {
@@ -36,6 +43,7 @@ type CheckInEvent = {
   ts: number;
   id: string;
   meta: string;
+  notes: string | null;
 };
 
 type AssignmentEvent = {
@@ -84,13 +92,15 @@ function buildTimeline(
     const ts = ci.createdAt ? new Date(ci.createdAt).getTime() : new Date(ci.date).getTime();
     if (!Number.isFinite(ts)) continue;
     const parts: string[] = [];
-    if (ci.weight != null) parts.push(`${ci.weight} ק"ג`);
+    if (ci.weight != null) parts.push(`${ci.weight} ק״ג`);
     if (ci.mood != null) parts.push(`מצב רוח ${ci.mood}/5`);
+    if (ci.energy != null) parts.push(`אנרגיה ${ci.energy}/5`);
     events.push({
       kind: 'checkin',
       ts,
       id: ci.id,
       meta: parts.join(' · ') || formatDate(ci.date),
+      notes: ci.notes?.trim() || null,
     });
   }
 
@@ -101,7 +111,7 @@ function buildTimeline(
       kind: 'assignment',
       ts,
       id: a.id,
-      title: a.title || a.kind,
+      title: a.title || KIND_LABEL[a.kind],
     });
   }
 
@@ -122,9 +132,10 @@ function IconCell({ children }: { children: React.ReactNode }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'var(--fs-surface)',
+        background: 'var(--fs-bg)',
         border: '1px solid var(--fs-surface-2)',
-        color: 'var(--fs-accent)',
+        borderRadius: 'var(--radius-md)',
+        color: 'var(--fs-accent-text)',
       }}
     >
       {children}
@@ -144,6 +155,8 @@ function EventRow({ event }: { event: TimelineEvent }) {
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--fs-surface-2)',
+          borderRadius: 'var(--radius-xl)',
+          boxShadow: 'var(--elevation-1)',
           marginBottom: 8,
         }}
       >
@@ -167,8 +180,8 @@ function EventRow({ event }: { event: TimelineEvent }) {
           </div>
           <div
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
               color: 'var(--fs-muted)',
             }}
           >
@@ -199,6 +212,8 @@ function EventRow({ event }: { event: TimelineEvent }) {
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--fs-surface-2)',
+          borderRadius: 'var(--radius-xl)',
+          boxShadow: 'var(--elevation-1)',
           marginBottom: 8,
         }}
       >
@@ -218,13 +233,29 @@ function EventRow({ event }: { event: TimelineEvent }) {
           </div>
           <div
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
               color: 'var(--fs-muted)',
             }}
           >
             <bdi>{event.meta}</bdi>
           </div>
+          {event.notes && (
+            <p
+              dir="auto"
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                color: 'var(--fs-ink)',
+                lineHeight: 1.5,
+                margin: '4px 0 0',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {event.notes}
+            </p>
+          )}
         </div>
         <span
           style={{
@@ -249,11 +280,13 @@ function EventRow({ event }: { event: TimelineEvent }) {
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         marginBottom: 8,
       }}
     >
       <IconCell>
-        <Send size={16} />
+        <Send size={16} aria-hidden="true" className="rtl:-scale-x-100" />
       </IconCell>
       <div className="flex-1 min-w-0">
         <div
@@ -268,8 +301,8 @@ function EventRow({ event }: { event: TimelineEvent }) {
         </div>
         <div
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
             color: 'var(--fs-muted)',
           }}
         >

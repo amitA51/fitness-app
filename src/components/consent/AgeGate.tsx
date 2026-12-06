@@ -14,6 +14,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAgeGate } from '../../contexts/AgeGateContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { computeAge } from '../../services/ageGate';
 import { logger } from '../../utils/logger';
@@ -63,10 +64,19 @@ export function AgeGate({ children }: { children: ReactNode }) {
   const [dob, setDob] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const active =
     !loading && (needsBirthDate || blockedUnderAge) && !PUBLIC_ALLOWLIST.test(location.pathname);
+
+  useFocusTrap(dialogRef, {
+    isOpen: active,
+    closeOnEscape: false,
+    lockScroll: true,
+    autoFocus: false,
+    restoreFocus: true,
+  });
 
   useEffect(() => {
     if (active) headingRef.current?.focus();
@@ -78,6 +88,7 @@ export function AgeGate({ children }: { children: ReactNode }) {
   if (blockedUnderAge) {
     return (
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="age-block-title"
@@ -98,11 +109,11 @@ export function AgeGate({ children }: { children: ReactNode }) {
           <p style={{ ...BODY_STYLE, fontSize: 14, color: 'var(--fs-muted)' }}>
             לפרטים ולסיוע ניתן לפנות אלינו:{' '}
             <a
-              href="mailto:pgishonim@gmail.com"
+              href="mailto:support@sparkos.fitness"
               dir="ltr"
               style={{ color: 'var(--fs-link)', textDecoration: 'underline' }}
             >
-              pgishonim@gmail.com
+              support@sparkos.fitness
             </a>
           </p>
           {/* Escape hatches. A wrong-typed birth year used to brick the account
@@ -168,6 +179,7 @@ export function AgeGate({ children }: { children: ReactNode }) {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="age-gate-title"
@@ -202,7 +214,7 @@ export function AgeGate({ children }: { children: ReactNode }) {
           dir="ltr"
           value={dob}
           max={todayISO}
-          placeholder="DD/MM/YYYY"
+          placeholder="יום/חודש/שנה"
           aria-describedby="age-gate-dob-hint"
           onChange={(e) => setDob(e.target.value)}
           className="focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--fs-accent)]"
@@ -215,40 +227,39 @@ export function AgeGate({ children }: { children: ReactNode }) {
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
             fontSize: 16,
-            textAlign: 'left',
+            textAlign: 'start',
           }}
         />
         <p
           id="age-gate-dob-hint"
           style={{ ...BODY_STYLE, fontSize: 12, color: 'var(--fs-muted)', margin: '6px 0 0' }}
         >
-          בפורמט{' '}
-          <span dir="ltr" className="kinetic-number">
-            יום/חודש/שנה
-          </span>
+          בפורמט יום/חודש/שנה
         </p>
 
-        {previewAge !== null && previewAge >= 0 && (
-          <m.p
-            key={previewAge}
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
-            animate={
-              reducedMotion
-                ? { opacity: 1 }
-                : { opacity: 1, scale: [0.9, 1.08, 1], transition: { duration: 0.4 } }
-            }
-            style={{ ...BODY_STYLE, fontSize: 13, color: 'var(--fs-muted)', marginTop: 8 }}
-          >
-            גיל:{' '}
-            <span
-              dir="ltr"
-              className="kinetic-number"
-              style={{ color: 'var(--fs-ink)', fontWeight: 600 }}
+        <div aria-live="polite" aria-atomic="true">
+          {previewAge !== null && previewAge >= 0 && (
+            <m.p
+              key={previewAge}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+              animate={
+                reducedMotion
+                  ? { opacity: 1 }
+                  : { opacity: 1, scale: [0.9, 1.08, 1], transition: { duration: 0.4 } }
+              }
+              style={{ ...BODY_STYLE, fontSize: 13, color: 'var(--fs-muted)', marginTop: 8 }}
             >
-              {previewAge}
-            </span>
-          </m.p>
-        )}
+              גיל:{' '}
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{ color: 'var(--fs-ink)', fontWeight: 600 }}
+              >
+                {previewAge}
+              </span>
+            </m.p>
+          )}
+        </div>
 
         {error && (
           <p
@@ -270,7 +281,7 @@ export function AgeGate({ children }: { children: ReactNode }) {
           onClick={handleSubmit}
           disabled={!canSubmit}
           loading={submitting}
-          loadingLabel="שומר…"
+          loadingLabel="שומרים…"
           fullWidth
           className="focus-visible:outline-[var(--fs-accent)]"
           style={{

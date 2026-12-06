@@ -4,7 +4,7 @@
 // library mode (no client — assignment happens from the client/group screens).
 // ============================================================================
 
-import { ClipboardList, Plus, Trash2 } from 'lucide-react';
+import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -17,7 +17,7 @@ import {
 } from '../../services/coach/programTemplateService';
 import type { CoachProgramTemplate } from '../../types/coach';
 import ProgramBuilder from './ProgramBuilder';
-import { CoachPage, ListRow, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
+import { CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
 
 export default function CoachPrograms() {
   const navigate = useNavigate();
@@ -28,8 +28,19 @@ export default function CoachPrograms() {
     reload,
   } = useAsyncData<CoachProgramTemplate[]>(() => listProgramTemplates(), []);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<CoachProgramTemplate | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CoachProgramTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const openNew = () => {
+    setEditingTemplate(null);
+    setBuilderOpen(true);
+  };
+
+  const openEdit = (tpl: CoachProgramTemplate) => {
+    setEditingTemplate(tpl);
+    setBuilderOpen(true);
+  };
 
   const handleDelete = async () => {
     if (!pendingDelete) return;
@@ -59,9 +70,8 @@ export default function CoachPrograms() {
             variant="primary"
             size="icon"
             aria-label="תוכנית חדשה"
-            onClick={() => setBuilderOpen(true)}
+            onClick={openNew}
             className="shrink-0"
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
           >
             <Plus size={18} aria-hidden="true" />
           </Button>
@@ -78,21 +88,51 @@ export default function CoachPrograms() {
             illustration="generic"
             title="עדיין אין תוכניות בספרייה"
             description="בנו תוכנית פעם אחת ושייכו אותה לכל מתאמן או קבוצה בלחיצה."
-            action={{ label: 'בניית תוכנית', onClick: () => setBuilderOpen(true) }}
+            action={{ label: 'בניית תוכנית', onClick: openNew }}
           />
         ) : (
           templates.map((tpl) => {
             const dayCount = tpl.days.length;
             const exerciseCount = tpl.days.reduce((sum, d) => sum + d.exercises.length, 0);
             return (
-              <ListRow
+              <div
                 key={tpl.id}
-                label={tpl.name}
-                metaNode={
+                className="w-full flex items-center gap-2 px-4 py-2.5"
+                style={{
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--fs-surface-2)',
+                  borderRadius: 'var(--radius-xl)',
+                  boxShadow: 'var(--elevation-1)',
+                  marginBottom: 8,
+                  minHeight: 56,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => openEdit(tpl)}
+                  className="flex-1 min-w-0 text-start py-1 active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    minHeight: 44,
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
                   <div
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 11,
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 15,
+                      fontWeight: 600,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    <bdi>{tpl.name}</bdi>
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 12,
                       color: 'var(--fs-muted)',
                     }}
                   >
@@ -112,19 +152,26 @@ export default function CoachPrograms() {
                       </>
                     )}
                   </div>
-                }
-                trailing={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setPendingDelete(tpl)}
-                    aria-label={`מחיקת התוכנית ${tpl.name}`}
-                    className="shrink-0"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </Button>
-                }
-              />
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => openEdit(tpl)}
+                  aria-label={`עריכת התוכנית ${tpl.name}`}
+                  className="shrink-0"
+                >
+                  <Pencil size={16} aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setPendingDelete(tpl)}
+                  aria-label={`מחיקת התוכנית ${tpl.name}`}
+                  className="shrink-0"
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </Button>
+              </div>
             );
           })
         )}
@@ -144,16 +191,18 @@ export default function CoachPrograms() {
             }}
           >
             <ClipboardList size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
-            כדי לשייך תוכנית, פתחו מתאמן (לשונית "אימונים") או קבוצה ובחרו "בניית תוכנית". תבנית
-            שמורה נטענת משם בלחיצה.
+            כדי לשייך תוכנית, פתחו מתאמן (לשונית &quot;אימונים&quot;) או קבוצה ובחרו &quot;בניית
+            תוכנית&quot;. תבנית שמורה נטענת משם בלחיצה.
           </p>
         </Section>
       )}
 
       <ProgramBuilder
         isOpen={builderOpen}
+        initialTemplate={editingTemplate}
         onClose={() => {
           setBuilderOpen(false);
+          setEditingTemplate(null);
           reload();
         }}
       />

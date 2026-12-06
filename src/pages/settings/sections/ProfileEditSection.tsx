@@ -14,18 +14,71 @@
 // label-above-input, inline errors, and a SavedIndicator flash on success.
 // ============================================================================
 
-import { Camera, Globe, Loader2, UserRound } from 'lucide-react';
+import { Calendar, Camera, Dumbbell, Globe, Loader2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
+import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
+import type { EquipmentAccess } from '../../../services/intelligence/profile';
+import { mirrorLocalKey } from '../../../services/localStateMirror';
 import { onDisplayNameUpdated } from '../../../services/profile/displayNameSync';
 import {
   getMyProfile,
   updateProfile,
   uploadAvatar,
 } from '../../../services/profile/profileService';
+import { DAYS_PER_WEEK_OPTIONS } from '../../../services/trainingProfile';
 import { getInitials } from '../../../utils/getInitials';
+import { safeJsonParse } from '../../../utils/safeJson';
 import { SavedIndicator } from '../components/SavedIndicator';
+
+const ONBOARDING_STORAGE_KEY = 'onboarding_data';
+
+const EQUIPMENT_OPTIONS: ReadonlyArray<{ value: EquipmentAccess; label: string }> = [
+  { value: 'gym', label: 'חדר כושר' },
+  { value: 'home_full', label: 'בית · ספסל ומשקולות' },
+  { value: 'home_minimal', label: 'בית · משקולות יד' },
+  { value: 'bodyweight', label: 'משקל גוף בלבד' },
+];
+
+function readOnboardingTrainingPrefs(): {
+  daysPerWeek: number | null;
+  equipment: EquipmentAccess | '';
+} {
+  try {
+    const raw = safeJsonParse<Record<string, unknown>>(
+      localStorage.getItem(ONBOARDING_STORAGE_KEY)
+    );
+    const days =
+      typeof raw?.daysPerWeek === 'number' &&
+      (DAYS_PER_WEEK_OPTIONS as readonly number[]).includes(raw.daysPerWeek)
+        ? raw.daysPerWeek
+        : null;
+    const eq =
+      typeof raw?.equipment === 'string' &&
+      EQUIPMENT_OPTIONS.some((opt) => opt.value === raw.equipment)
+        ? (raw.equipment as EquipmentAccess)
+        : '';
+    return { daysPerWeek: days, equipment: eq };
+  } catch {
+    return { daysPerWeek: null, equipment: '' };
+  }
+}
+
+function writeOnboardingTrainingPref(patch: {
+  daysPerWeek?: number;
+  equipment?: EquipmentAccess;
+}): boolean {
+  try {
+    const existing =
+      safeJsonParse<Record<string, unknown>>(localStorage.getItem(ONBOARDING_STORAGE_KEY)) ?? {};
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify({ ...existing, ...patch }));
+    mirrorLocalKey(ONBOARDING_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const MAX_BIO = 280;
 const SAVED_FLASH_MS = 1800;
@@ -70,7 +123,7 @@ const HELPER_STYLE: React.CSSProperties = {
 const ERROR_STYLE: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
   fontSize: 12,
-  color: 'var(--fs-error)',
+  color: 'var(--color-error-fg)',
   marginTop: 4,
 };
 
@@ -89,6 +142,12 @@ export function ProfileEditSection() {
   const [bio, setBio] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [daysPerWeek, setDaysPerWeek] = useState<number | null>(
+    () => readOnboardingTrainingPrefs().daysPerWeek
+  );
+  const [equipment, setEquipment] = useState<EquipmentAccess | ''>(
+    () => readOnboardingTrainingPrefs().equipment
+  );
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -194,24 +253,27 @@ export function ProfileEditSection() {
     flashSaved();
   };
 
+  const handleDaysPerWeekChange = (days: number) => {
+    setDaysPerWeek(days);
+    if (writeOnboardingTrainingPref({ daysPerWeek: days })) {
+      flashSaved();
+    }
+  };
+
+  const handleEquipmentChange = (nextEquipment: EquipmentAccess) => {
+    setEquipment(nextEquipment);
+    if (writeOnboardingTrainingPref({ equipment: nextEquipment })) {
+      flashSaved();
+    }
+  };
+
   if (loadState === 'loading') {
     return (
       <div className="mb-5">
         <SectionLabel>פרופיל ציבורי</SectionLabel>
         <div style={CARD_STYLE} aria-busy="true">
-          <div
-            className="animate-pulse"
-            style={{ height: 44, borderRadius: 10, background: 'var(--fs-surface-2)' }}
-          />
-          <div
-            className="animate-pulse"
-            style={{
-              height: 88,
-              borderRadius: 10,
-              background: 'var(--fs-surface-2)',
-              marginTop: 16,
-            }}
-          />
+          <SkeletonBox height={44} borderRadius="10px" />
+          <SkeletonBox height={88} borderRadius="10px" className="mt-4" />
         </div>
       </div>
     );
@@ -289,8 +351,9 @@ export function ProfileEditSection() {
               type="button"
               onClick={handleAvatarPick}
               disabled={uploading}
-              className="active:scale-[0.98] inline-flex items-center gap-2"
+              className="focus-ring active:scale-[0.98] inline-flex items-center gap-2"
               style={{
+                minHeight: 44,
                 padding: '8px 14px',
                 borderRadius: 999,
                 border: '1px solid var(--fs-surface-2)',
@@ -374,7 +437,7 @@ export function ProfileEditSection() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="active:scale-[0.98] inline-flex items-center justify-center gap-2"
+          className="focus-ring active:scale-[0.98] inline-flex items-center justify-center gap-2"
           style={{
             width: '100%',
             minHeight: 44,
@@ -427,6 +490,102 @@ export function ProfileEditSection() {
               the 3:1 of WCAG 1.4.11). All three are properties of the shared
               component, so rendering it is the whole fix. */}
           <SettingsToggle checked={isPublic} onChange={handleToggle} label="פרופיל ציבורי" />
+        </div>
+
+        {/* ── Training profile: editable weekly target & available equipment ── */}
+        <div
+          style={{
+            marginTop: 20,
+            paddingTop: 18,
+            borderTop: '1px solid var(--fs-surface-2)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Calendar
+                size={15}
+                aria-hidden="true"
+                style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+              />
+              <span style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>יעד אימונים שבועי</span>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="יעד אימונים שבועי">
+              {DAYS_PER_WEEK_OPTIONS.map((days) => {
+                const active = daysPerWeek === days;
+                return (
+                  <button
+                    key={days}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`${days} אימונים בשבוע`}
+                    onClick={() => handleDaysPerWeekChange(days)}
+                    className="focus-ring"
+                    style={{
+                      minWidth: 44,
+                      minHeight: 44,
+                      padding: '8px 14px',
+                      borderRadius: 12,
+                      border: '1px solid var(--fs-surface-2)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      ...(active
+                        ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
+                        : { background: 'var(--fs-bg)', color: 'var(--fs-ink)' }),
+                    }}
+                  >
+                    <span dir="ltr" className="kinetic-number">
+                      {days}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Dumbbell
+                size={15}
+                aria-hidden="true"
+                style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+              />
+              <span style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>ציוד זמין</span>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="ציוד זמין">
+              {EQUIPMENT_OPTIONS.map((opt) => {
+                const active = equipment === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleEquipmentChange(opt.value)}
+                    className="focus-ring"
+                    style={{
+                      minHeight: 44,
+                      padding: '8px 14px',
+                      borderRadius: 12,
+                      border: '1px solid var(--fs-surface-2)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      ...(active
+                        ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
+                        : { background: 'var(--fs-bg)', color: 'var(--fs-ink)' }),
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>

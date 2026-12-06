@@ -108,7 +108,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           animate="animate"
           type="button"
           onClick={onSignUp}
-          className="flex items-center gap-3 text-right active:scale-[0.98] transition-transform"
+          className="focus-ring flex items-center gap-3 text-start active:scale-[0.98] transition-transform"
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--fs-accent)',
@@ -120,7 +120,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         >
           <ShieldAlert
             size={18}
-            style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
             aria-hidden="true"
           />
           <span
@@ -141,7 +141,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onSignIn}
-        className="text-right group glass-surface scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+        className="focus-ring text-start group glass-surface scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
         style={{
           cursor: 'pointer',
           background: 'var(--fs-surface)',
@@ -155,9 +155,9 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           <div className="flex items-center gap-4">
             <div
               className="w-12 h-12 flex items-center justify-center"
-              style={{ background: 'var(--fs-primary)', borderRadius: 12 }}
+              style={{ background: 'var(--btn-primary-bg)', borderRadius: 12 }}
             >
-              <Lock size={20} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+              <Lock size={20} style={{ color: 'var(--btn-primary-text)' }} aria-hidden="true" />
             </div>
             <div>
               <h3
@@ -174,20 +174,24 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
               <p
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: 'var(--fs-muted)',
-                  letterSpacing: '-0.01em',
                 }}
               >
-                כבר יש לכם חשבון
+                כבר יש חשבון?
               </p>
             </div>
           </div>
           <div
-            className="w-10 h-10 flex items-center justify-center transition-transform group-hover:-translate-x-1 motion-reduce:group-hover:translate-x-0"
+            className="w-10 h-10 flex items-center justify-center transition-transform rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0"
             style={{ background: 'var(--fs-surface-2)', borderRadius: 12 }}
           >
-            <ChevronLeft size={18} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />
+            <ChevronLeft
+              size={18}
+              className="ltr:rotate-180"
+              style={{ color: 'var(--fs-ink)' }}
+              aria-hidden="true"
+            />
           </div>
         </div>
       </m.button>
@@ -198,7 +202,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onSignUp}
-        className="text-right group scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.94] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+        className="focus-ring text-start group scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.94] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
         style={{
           cursor: 'pointer',
           background: 'var(--fs-accent)',
@@ -213,7 +217,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           <div className="flex items-center gap-4">
             <div
               className="w-12 h-12 flex items-center justify-center"
-              style={{ background: 'var(--fs-primary)', borderRadius: 12 }}
+              style={{ background: 'var(--fs-panel)', borderRadius: 12 }}
             >
               <User size={20} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
             </div>
@@ -232,10 +236,9 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
               <p
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: 'var(--color-ink-on-accent)',
-                  opacity: 0.7,
-                  letterSpacing: '-0.01em',
+                  opacity: 0.8,
                 }}
               >
                 יצירת חשבון חדש
@@ -243,10 +246,15 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
             </div>
           </div>
           <div
-            className="w-10 h-10 flex items-center justify-center transition-transform group-hover:-translate-x-1 motion-reduce:group-hover:translate-x-0"
-            style={{ background: 'var(--fs-primary)', borderRadius: 12 }}
+            className="w-10 h-10 flex items-center justify-center transition-transform rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0"
+            style={{ background: 'var(--fs-panel)', borderRadius: 12 }}
           >
-            <ChevronLeft size={18} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+            <ChevronLeft
+              size={18}
+              className="ltr:rotate-180"
+              style={{ color: 'var(--fs-accent)' }}
+              aria-hidden="true"
+            />
           </div>
         </div>
       </m.button>
@@ -256,10 +264,9 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         <div className="flex-1" style={{ height: '1px', background: 'var(--fs-surface-2)' }} />
         <span
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '10px',
+            fontFamily: 'var(--font-body)',
+            fontSize: '12px',
             color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
           }}
         >
           או
@@ -274,7 +281,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onGuest}
-        className="w-full h-12 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98]"
+        className="focus-ring w-full h-12 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98]"
         style={{
           background: 'transparent',
           border: '1px solid var(--fs-surface-2)',
@@ -300,7 +307,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           onClick={() => void handleOAuth('apple')}
           disabled={oauthBusy !== null}
           aria-busy={oauthBusy === 'apple'}
-          className="w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
+          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
           style={{
             background: 'var(--fs-ink)',
             border: '1px solid var(--fs-ink)',
@@ -328,7 +335,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           onClick={handleGoogle}
           disabled={oauthBusy !== null}
           aria-busy={googleBusy}
-          className="w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
+          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--fs-surface-2)',
@@ -372,7 +379,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
             background: 'var(--color-error-muted)',
             border: '1px solid var(--color-error)',
             borderRadius: 'var(--radius-control)',
-            color: 'var(--color-error)',
+            color: 'var(--color-error-fg)',
             // Body face: Hebrew set in the mono font reads letter-spaced and broken.
             fontFamily: 'var(--font-body)',
             fontSize: 13,

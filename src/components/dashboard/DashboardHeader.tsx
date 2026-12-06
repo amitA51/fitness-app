@@ -52,7 +52,7 @@ export const DashboardHeader = memo(function DashboardHeader({
 
   return (
     <header
-      className="flex items-start justify-center"
+      className="glass-bar flex items-start justify-center"
       style={{
         paddingTop: 'max(20px, var(--safe-block-start))',
         paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
@@ -61,9 +61,6 @@ export const DashboardHeader = memo(function DashboardHeader({
         position: 'sticky',
         top: 0,
         zIndex: 20,
-        background: 'color-mix(in srgb, var(--fs-bg) 78%, transparent)',
-        backdropFilter: 'saturate(180%) blur(20px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(20px)',
       }}
       aria-label="כותרת לוח הבקרה"
     >
@@ -101,7 +98,7 @@ export const DashboardHeader = memo(function DashboardHeader({
                 {' · '}
                 <span
                   style={{
-                    color: 'var(--fs-accent)',
+                    color: 'var(--fs-accent-text)',
                     fontWeight: 600,
                   }}
                 >
@@ -123,7 +120,12 @@ export const DashboardHeader = memo(function DashboardHeader({
             }}
           >
             {currentGreeting}
-            {userName ? `, ${userName}` : ''}
+            {userName ? (
+              <>
+                {', '}
+                <bdi>{userName}</bdi>
+              </>
+            ) : null}
           </h1>
           <p
             style={{
@@ -153,7 +155,7 @@ export const DashboardHeader = memo(function DashboardHeader({
             <Link
               to="/progress"
               aria-label={`רמה ${level} · עוד ${intoNext} XP לרמה ${level + 1}`}
-              className="flex items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] rounded-full"
+              className="focus-ring flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] transition-colors hover:opacity-80 active:scale-95 rounded-full"
             >
               <span
                 aria-hidden="true"
@@ -162,15 +164,16 @@ export const DashboardHeader = memo(function DashboardHeader({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 3,
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   borderRadius: 9999,
                   background: 'var(--fs-surface-2)',
                 }}
               >
-                <Zap size={13} strokeWidth={2.5} style={{ color: 'var(--fs-accent)' }} />
+                <Zap size={13} strokeWidth={2.5} style={{ color: 'var(--fs-accent-text)' }} />
                 <span
                   dir="ltr"
+                  className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-body)',
                     fontSize: 12,
@@ -187,7 +190,7 @@ export const DashboardHeader = memo(function DashboardHeader({
           <Link
             to="/settings"
             aria-label="הגדרות"
-            className="flex-shrink-0 flex lg:hidden items-center justify-center w-10 h-10 transition-colors hover:opacity-80 active:scale-95"
+            className="focus-ring flex-shrink-0 flex lg:hidden items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] transition-colors hover:opacity-80 active:scale-95 rounded-full"
             style={{
               background: 'var(--fs-surface-2)',
               borderRadius: 9999,

@@ -1,3 +1,4 @@
+import { LayoutGroup, m } from 'framer-motion';
 import {
   CalendarDays,
   ClipboardList,
@@ -7,27 +8,27 @@ import {
   MessageSquare,
   MoreHorizontal,
   Settings,
+  Sparkles,
   TrendingUp,
   UserCog,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NUTRITION_TRAINEE_UI_ENABLED } from '../../constants/featureFlags';
 import { useCoach } from '../../contexts/CoachContext';
+import { useScrollContainer } from '../../contexts/ScrollContainerContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { DUR, FRAMER_EASE } from '../../lib/motionTokens';
 import { readStoredAuthSession } from '../../lib/supabase';
-import { getCoachLinkState } from '../../services/coach';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
+import { getCoachLinkState } from '../../services/coach/messageService';
 import { triggerHapticEffect } from '../../utils/haptics';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { Sheet } from './Sheet';
-
-const SLIDE_EASE = 'cubic-bezier(0.645, 0.045, 0.355, 1)';
 
 // ============================================================================
 // BottomNav — 5 fixed tabs + a "More" sheet, branched by role.
@@ -39,22 +40,22 @@ const SLIDE_EASE = 'cubic-bezier(0.645, 0.045, 0.355, 1)';
 // Coach tabs:   בית /coach, מתאמנים /coach/clients, הודעות /coach/messages,
 //               תוכניות /coach/programs (the coach IS the primary experience).
 // The "עוד" sheet is grouped into labeled sections (האימון שלי / מאמן וקהילה /
-// חשבון), each row carrying a mono subtitle. The coach view swaps in האימונים
-// שלי (/me, the personal-training secondary mode); the trainee view adds המאמן
-// שלי + (conditionally) הודעות.
+// חשבון), each row carrying a concise subtitle. The coach view swaps in
+// האימונים שלי (/me, the personal-training secondary mode); the trainee view
+// adds המאמן שלי + (conditionally) הודעות.
 // Unread badge: trainee on "עוד"; coach directly on the הודעות tab.
 //
-// Motion (GSAP): a single shared underlay pill flows between tab slots as the
-// route changes (measured physical rects → RTL-correct with no sign flipping).
-// The active icon gets a back.out overshoot on landing, and the unread badge
-// pops only when the count increases. All guarded for reduced motion.
+// Motion (Framer Motion layoutId): a single shared active pill transitions via
+// a critically-damped spring (bounce: 0, duration: 0.32) using compositor
+// transforms with zero width/height CSS transitions; the unread badge pops only
+// when the count increases. All guarded for reduced motion.
 // ============================================================================
 
 interface NavDestination {
   path: string;
   label: string;
   icon: LucideIcon;
-  /** One-line mono disambiguator shown under the label in the "עוד" sheet. */
+  /** One-line disambiguator shown under the label in the "עוד" sheet. */
   subtitle?: string;
 }
 
@@ -65,8 +66,9 @@ interface NavGroup {
 }
 
 /** Shared "עוד"-sheet subtitles — defined once, referenced in both role groupings. */
+const AI_COACH_SUBTITLE = 'שיחה, עומס והתאוששות לפי הנתונים שלכם';
 const PROGRAM_SUBTITLE = 'תוכנית מובנית · 12 שבועות';
-const TEMPLATES_SUBTITLE = 'אימונים שיצרת לשימוש חוזר';
+const TEMPLATES_SUBTITLE = 'אימונים שיצרתם לשימוש חוזר';
 const COMMUNITY_SUBTITLE = 'שיתוף ומעקב עם מתאמנים';
 
 const TRAINEE_MAIN_TABS: readonly NavDestination[] = [
@@ -84,6 +86,7 @@ const COACH_MAIN_TABS: readonly NavDestination[] = [
 ] as const;
 
 const TRAINEE_MORE_PATHS: readonly string[] = [
+  '/ai-coach',
   '/my-coach',
   '/program',
   '/templates',
@@ -93,6 +96,7 @@ const TRAINEE_MORE_PATHS: readonly string[] = [
 // While a coach is in personal-training mode (/me and the shared personal
 // surfaces), the "עוד" tab reads as active — those screens live in its sheet.
 const COACH_MORE_PATHS: readonly string[] = [
+  '/ai-coach',
   '/me',
   '/workout',
   '/progress',
@@ -179,14 +183,14 @@ function AppAdminProbe({ onResolved }: { onResolved: (isAdmin: boolean) => void 
 }
 
 // ── Shared inner visual — always-on icon/label cluster ───────────────────────
-// The active background is supplied by the single shared pill underlay (in the
-// parent), so this cluster keeps the SAME padding whether active or not. That
-// keeps layout stable as the pill flows, and lets icon/label color crossfade.
+// The active background uses a Framer Motion `layoutId` spring underlay so the
+// pill glides on the GPU compositor with zero width/height CSS transitions.
 
 interface TabVisualProps {
   icon: LucideIcon;
   label: string;
   isActive: boolean;
+  reduced: boolean;
   badgeCount?: number;
 }
 
@@ -194,6 +198,7 @@ const TabVisual = memo(function TabVisual({
   icon: Icon,
   label,
   isActive,
+  reduced,
   badgeCount = 0,
 }: TabVisualProps) {
   return (
@@ -203,7 +208,23 @@ const TabVisual = memo(function TabVisual({
       className="relative z-10 inline-flex flex-col items-center justify-center gap-0.5"
       style={{ padding: '6px 14px', borderRadius: 999 }}
     >
-      <span className="relative inline-flex">
+      {isActive && (
+        <m.span
+          layoutId="bottom-nav-active-pill"
+          aria-hidden="true"
+          transition={reduced ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.32 }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 0,
+            borderRadius: 999,
+            background: 'var(--nav-pill-bg)',
+            boxShadow: 'var(--nav-pill-shadow)',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      <span className="relative z-10 inline-flex">
         <Icon
           data-nav-icon
           size={20}
@@ -215,7 +236,7 @@ const TabVisual = memo(function TabVisual({
         {badgeCount > 0 && <Badge count={badgeCount} />}
       </span>
       <span
-        className="text-[10px] leading-none transition-colors inline-flex items-center gap-1"
+        className="relative z-10 text-[10px] leading-none transition-colors inline-flex items-center gap-1"
         style={{
           fontFamily: 'var(--font-body)',
           color: isActive ? 'var(--nav-pill-text)' : 'var(--nav-label-inactive)',
@@ -245,7 +266,8 @@ const TabVisual = memo(function TabVisual({
 const Badge = memo(function Badge({ count }: { count: number }) {
   return (
     <span
-      className="js-nav-badge"
+      dir="ltr"
+      className="js-nav-badge kinetic-number"
       aria-hidden="true"
       style={{
         position: 'absolute',
@@ -262,7 +284,7 @@ const Badge = memo(function Badge({ count }: { count: number }) {
         fontSize: 9,
         fontWeight: 700,
         lineHeight: '16px',
-        textAlign: 'center',
+        justifyContent: 'center',
       }}
     >
       {count > 9 ? '9+' : count}
@@ -271,19 +293,18 @@ const Badge = memo(function Badge({ count }: { count: number }) {
 });
 
 const TAB_CLASS =
-  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-colors transition-transform duration-75 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-primary)] rounded-sm';
+  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-colors transition-transform duration-75 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-sm';
 
 function BottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isCoach } = useCoach();
+  const { mainRef } = useScrollContainer();
   const unread = useUnreadMessages();
   const [moreOpen, setMoreOpen] = useState(false);
   const reduced = useReducedMotion();
 
   const ulRef = useRef<HTMLUListElement>(null);
-  const pillRef = useRef<HTMLDivElement>(null);
-  const firstRunRef = useRef(true);
   const prevUnreadRef = useRef(unread);
 
   // The trainee תזונה tab is hidden while NUTRITION_TRAINEE_UI_ENABLED is off
@@ -323,6 +344,10 @@ function BottomNav() {
     if (!reduced) triggerHapticEffect('selection');
   }, [reduced]);
 
+  const handleScrollToTop = useCallback(() => {
+    scrollToTop(mainRef?.current ?? null, reduced);
+  }, [mainRef, reduced]);
+
   const isMoreActive = useMemo(
     () => morePaths.some((p) => matchesPath(location.pathname, p)),
     [location.pathname, morePaths]
@@ -335,78 +360,6 @@ function BottomNav() {
     if (matches.length === 0) return undefined;
     return matches.reduce((best, t) => (t.path.length > best.path.length ? t : best)).path;
   }, [location.pathname, mainTabs]);
-
-  const activeKey = useMemo(() => {
-    if (activeMainPath) return activeMainPath;
-    return isMoreActive ? 'more' : undefined;
-  }, [activeMainPath, isMoreActive]);
-
-  // Snap or glide the pill to the active slot with plain DOM styles — zero library.
-  // Measuring physical getBoundingClientRect is RTL-correct for free: the browser
-  // already laid the tabs out right→left, so the pill lands in the right place
-  // with no sign flipping.
-  const placePillAtActive = useCallback((animatePill: boolean) => {
-    const ul = ulRef.current;
-    const pill = pillRef.current;
-    if (!ul || !pill) return null;
-    const slot = ul.querySelector<HTMLElement>('[data-nav-slot][data-active="true"]');
-    pill.style.transition = animatePill
-      ? `transform ${DUR.fast}s ${SLIDE_EASE}, width ${DUR.fast}s ${SLIDE_EASE}, height ${DUR.fast}s ${SLIDE_EASE}, opacity ${DUR.micro}s ease`
-      : 'none';
-    if (!slot) {
-      pill.style.opacity = '0';
-      return null;
-    }
-    const u = ul.getBoundingClientRect();
-    const b = slot.getBoundingClientRect();
-    const box = { x: b.left - u.left, y: b.top - u.top, width: b.width, height: b.height };
-    pill.style.transform = `translate(${box.x}px, ${box.y}px)`;
-    pill.style.width = `${box.width}px`;
-    pill.style.height = `${box.height}px`;
-    pill.style.opacity = '1';
-    pill.style.visibility = 'visible';
-    return slot;
-  }, []);
-
-  // Flow the shared pill to the active slot. First paint and reduced-motion snap
-  // instantly; subsequent route changes glide via CSS transition + WAAPI icon pop.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: activeKey is the route-change trigger; the body reads the active slot from the DOM, so it must re-run when activeKey changes.
-  useLayoutEffect(() => {
-    const shouldAnimate = !reduced && !firstRunRef.current;
-    const slot = placePillAtActive(shouldAnimate);
-    firstRunRef.current = false;
-    if (!shouldAnimate || !slot) return;
-
-    const icon = slot.querySelector<SVGElement>('[data-nav-icon]');
-    if (icon && typeof icon.animate === 'function') {
-      const anim = icon.animate(
-        [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1.12)', offset: 0.5 },
-          { transform: 'scale(1)', offset: 1 },
-        ],
-        {
-          duration: DUR.micro * 2 * 1000,
-          easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
-          fill: 'none',
-        }
-      );
-      return () => {
-        anim.cancel();
-      };
-    }
-  }, [activeKey, reduced, placePillAtActive]);
-
-  // Re-measure when the viewport resizes or webfonts load (Hebrew mono labels
-  // shift width on font swap, which would desync the pill). Snap-only — no anim.
-  useEffect(() => {
-    const remeasure = () => placePillAtActive(false);
-    window.addEventListener('resize', remeasure);
-    if (typeof document !== 'undefined' && 'fonts' in document) {
-      document.fonts.ready.then(remeasure).catch(() => {});
-    }
-    return () => window.removeEventListener('resize', remeasure);
-  }, [placePillAtActive]);
 
   // Badge pop only when the unread count INCREASES (not on every render).
   useEffect(() => {
@@ -428,9 +381,8 @@ function BottomNav() {
 
   // The "עוד" sheet, grouped into labeled sections so the eye can triage
   // "my training" vs "coach & community" vs "account" instead of scanning one
-  // flat list of six unrelated destinations. Each planning row carries a
-  // one-line mono subtitle that disambiguates the otherwise look-alike surfaces
-  // (the built-in structured program vs the user's own reusable templates).
+  // flat list of unrelated destinations. Each planning row carries a
+  // concise subtitle that disambiguates look-alike surfaces.
   const moreGroups = useMemo<NavGroup[]>(
     () =>
       isCoach
@@ -438,6 +390,12 @@ function BottomNav() {
             {
               kicker: 'האימון שלי',
               items: [
+                {
+                  path: '/ai-coach',
+                  label: 'מאמן AI',
+                  icon: Sparkles,
+                  subtitle: AI_COACH_SUBTITLE,
+                },
                 {
                   path: '/me',
                   label: 'האימונים שלי',
@@ -475,6 +433,12 @@ function BottomNav() {
             {
               kicker: 'האימון שלי',
               items: [
+                {
+                  path: '/ai-coach',
+                  label: 'מאמן AI',
+                  icon: Sparkles,
+                  subtitle: AI_COACH_SUBTITLE,
+                },
                 {
                   path: '/program',
                   label: 'תוכנית האימון',
@@ -535,95 +499,86 @@ function BottomNav() {
       {needsAppAdminProbe && <AppAdminProbe onResolved={onAppAdminResolved} />}
       <nav
         aria-label="ניווט ראשי"
-        className="fixed bottom-0 inset-x-0 z-nav safe-area-bottom"
+        className="fixed bottom-0 inset-x-0 z-nav safe-area-bottom glass-nav"
         style={{
           contain: 'layout style paint',
-          background: 'var(--nav-bg)',
-          backdropFilter: 'saturate(180%) blur(20px)',
-          WebkitBackdropFilter: 'saturate(180%) blur(20px)',
           borderTop: '1px solid var(--nav-border)',
+          borderInline: 'none',
+          borderBottom: 'none',
           boxShadow: 'var(--nav-shadow)',
         }}
       >
-        <ul
-          ref={ulRef}
-          className="relative flex justify-around items-center min-h-16 max-w-md mx-auto px-1"
-          style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)' }}
-        >
-          {/* Shared flowing pill underlay — snaps on first paint, glides via CSS transition on tab switches. */}
-          <div
-            ref={pillRef}
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              zIndex: 0,
-              borderRadius: 999,
-              background: 'var(--nav-pill-bg)',
-              boxShadow: 'var(--nav-pill-shadow)',
-              opacity: 0,
-              pointerEvents: 'none',
-            }}
-          />
+        <LayoutGroup id="bottom-nav">
+          <ul
+            ref={ulRef}
+            className="relative flex justify-around items-center min-h-16 max-w-md mx-auto px-1"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)' }}
+          >
+            {mainTabs.map(({ path, label, icon }) => {
+              const isActive = path === activeMainPath;
+              const tabBadge = isCoach && path === '/coach/messages' ? unread : 0;
+              return (
+                <li key={path} className="flex-1 h-full">
+                  <Link
+                    to={path}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={tabBadge > 0 ? `${label} (${tabBadge} הודעות שלא נקראו)` : label}
+                    onTouchStart={() => prefetchRoute(path)}
+                    onMouseEnter={() => prefetchRoute(path)}
+                    onClick={(e) => {
+                      tapHaptic();
+                      if (!isActive) return;
+                      e.preventDefault();
+                      handleScrollToTop();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      tapHaptic();
+                      const linkEl = e.currentTarget as HTMLAnchorElement;
+                      if (!isActive) linkEl.click();
+                      else handleScrollToTop();
+                    }}
+                    className={TAB_CLASS}
+                  >
+                    <TabVisual
+                      icon={icon}
+                      label={label}
+                      isActive={isActive}
+                      reduced={reduced}
+                      badgeCount={tabBadge}
+                    />
+                  </Link>
+                </li>
+              );
+            })}
 
-          {mainTabs.map(({ path, label, icon }) => {
-            const isActive = path === activeMainPath;
-            const tabBadge = isCoach && path === '/coach/messages' ? unread : 0;
-            return (
-              <li key={path} className="flex-1 h-full">
-                <Link
-                  to={path}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-label={tabBadge > 0 ? `${label} (${tabBadge} הודעות שלא נקראו)` : label}
-                  onTouchStart={() => prefetchRoute(path)}
-                  onMouseEnter={() => prefetchRoute(path)}
-                  onClick={(e) => {
-                    tapHaptic();
-                    if (!isActive) return;
-                    e.preventDefault();
-                    scrollToTop();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter' && e.key !== ' ') return;
-                    e.preventDefault();
-                    tapHaptic();
-                    const linkEl = e.currentTarget as HTMLAnchorElement;
-                    if (!isActive) linkEl.click();
-                    else scrollToTop();
-                  }}
-                  className={TAB_CLASS}
-                >
-                  <TabVisual icon={icon} label={label} isActive={isActive} badgeCount={tabBadge} />
-                </Link>
-              </li>
-            );
-          })}
-
-          {/* "עוד" — opens the role sheet; for trainees it carries the unread
-              badge (coaches see it on the הודעות tab instead). */}
-          <li className="flex-1 h-full">
-            <button
-              type="button"
-              onClick={() => {
-                tapHaptic();
-                setMoreOpen(true);
-              }}
-              aria-haspopup="dialog"
-              aria-expanded={moreOpen}
-              aria-current={isMoreActive ? 'page' : undefined}
-              aria-label={!isCoach && unread > 0 ? `עוד (${unread} הודעות שלא נקראו)` : 'עוד'}
-              className={TAB_CLASS}
-            >
-              <TabVisual
-                icon={!isCoach && unread > 0 ? MessageSquare : MoreHorizontal}
-                label="עוד"
-                isActive={isMoreActive}
-                badgeCount={isCoach ? 0 : unread}
-              />
-            </button>
-          </li>
-        </ul>
+            {/* "עוד" — opens the role sheet; for trainees it carries the unread
+                badge (coaches see it on the הודעות tab instead). */}
+            <li className="flex-1 h-full">
+              <button
+                type="button"
+                onClick={() => {
+                  tapHaptic();
+                  setMoreOpen(true);
+                }}
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                aria-current={isMoreActive ? 'page' : undefined}
+                aria-label={!isCoach && unread > 0 ? `עוד (${unread} הודעות שלא נקראו)` : 'עוד'}
+                className={TAB_CLASS}
+              >
+                <TabVisual
+                  icon={!isCoach && unread > 0 ? MessageSquare : MoreHorizontal}
+                  label="עוד"
+                  isActive={isMoreActive}
+                  reduced={reduced}
+                  badgeCount={isCoach ? 0 : unread}
+                />
+              </button>
+            </li>
+          </ul>
+        </LayoutGroup>
       </nav>
 
       <Sheet isOpen={moreOpen} onClose={() => setMoreOpen(false)} title="עוד">
@@ -632,10 +587,9 @@ function BottomNav() {
             <div key={group.kicker} className="flex flex-col gap-2">
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   fontWeight: 700,
-                  letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                   paddingInlineStart: 4,
                 }}
@@ -675,7 +629,9 @@ function BottomNav() {
                             size={22}
                             strokeWidth={1.8}
                             aria-hidden="true"
-                            style={{ color: isActive ? 'var(--fs-accent)' : 'var(--fs-muted)' }}
+                            style={{
+                              color: isActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                            }}
                           />
                           {showBadge && <Badge count={unread} />}
                         </span>
@@ -701,10 +657,10 @@ function BottomNav() {
                           {subtitle && (
                             <span
                               style={{
-                                fontFamily: 'var(--font-mono)',
-                                fontSize: 11,
+                                fontFamily: 'var(--font-body)',
+                                fontSize: 12,
                                 color: 'var(--fs-muted)',
-                                lineHeight: 1.3,
+                                lineHeight: 1.35,
                               }}
                             >
                               {subtitle}
@@ -724,13 +680,19 @@ function BottomNav() {
   );
 }
 
-function scrollToTop(): void {
-  const prefersReducedMotion =
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-  (document.getElementById('main-content') as HTMLElement | null)?.focus({
-    preventScroll: true,
-  });
+function scrollToTop(mainEl: HTMLElement | null, reducedMotion: boolean): void {
+  const target =
+    mainEl ??
+    (typeof document !== 'undefined'
+      ? (document.getElementById('main-content') as HTMLElement | null)
+      : null);
+  const behavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+  if (target && typeof target.scrollTo === 'function') {
+    target.scrollTo({ top: 0, behavior });
+  } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: 0, behavior });
+  }
+  target?.focus({ preventScroll: true });
 }
 
 export default memo(BottomNav);

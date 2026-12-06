@@ -37,12 +37,13 @@ export function AccountSection({
       {showLabel && <SectionLabel>חשבון</SectionLabel>}
       <SettingsCard>
         <SettingsRow
-          icon={<User size={15} />}
-          label={authEmail ? 'מחובר/ת' : 'לא מחוברים לחשבון'}
+          icon={<User size={15} aria-hidden="true" />}
+          label={authEmail ? 'מחוברים' : 'לא מחוברים לחשבון'}
           divider={!!authEmail}
         >
           {authEmail ? (
             <span
+              dir="ltr"
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
@@ -60,7 +61,7 @@ export function AccountSection({
               variant="secondary"
               fullWidth
               shape="sharp"
-              icon={<LogOut size={16} aria-hidden="true" />}
+              icon={<LogOut size={16} aria-hidden="true" className="rtl:-scale-x-100" />}
               onClick={onSignOut}
               loading={signingOut}
               loadingLabel="מתנתקים…"
@@ -85,7 +86,7 @@ export function AccountSection({
               variant="primary"
               fullWidth
               shape="sharp"
-              icon={<LogIn size={16} aria-hidden="true" />}
+              icon={<LogIn size={16} aria-hidden="true" className="rtl:-scale-x-100" />}
               onClick={clearGuest}
             >
               התחברות או הרשמה

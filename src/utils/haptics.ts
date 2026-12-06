@@ -58,13 +58,34 @@ const playNative = (pattern: number[]): void => {
 
 const canVibrate = () => _hapticsEnabled && (hasNativeHaptics() || supportsVibration());
 
+export type HapticsSupport = 'native' | 'web' | 'ios-browser' | 'unsupported';
+
 /**
  * iOS Safari does not support the Vibration API (the Taptic Engine needs
  * native code), so effect-based vibration is skipped in the iOS browser and
  * played through @capacitor/haptics in the iOS app.
+ *
+ * Also detects iPadOS 13+ desktop-mode user agents (`MacIntel` + multi-touch).
  */
-export const isIOSDevice = (): boolean =>
-  typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+export const isIOSDevice = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return true;
+  return (
+    (navigator.platform === 'MacIntel' || /Macintosh/.test(navigator.userAgent)) &&
+    typeof navigator.maxTouchPoints === 'number' &&
+    navigator.maxTouchPoints > 1
+  );
+};
+
+/**
+ * Platform-accurate haptics capability for Settings copy and test triggers.
+ */
+export const getHapticsSupport = (): HapticsSupport => {
+  if (hasNativeHaptics()) return 'native';
+  if (isIOSDevice()) return 'ios-browser';
+  if (supportsVibration()) return 'web';
+  return 'unsupported';
+};
 
 /**
  * Single low-level vibrate entry point. ALL vibration in the app funnels

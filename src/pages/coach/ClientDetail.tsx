@@ -15,7 +15,7 @@ import { Button } from '../../components/ui/Button';
 import { NUTRITION_TRAINEE_UI_ENABLED } from '../../constants/featureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SegmentedControl } from '../progress/components/SegmentedControl';
-import { CoachPage, ListSkeleton, SectionError } from './_shared';
+import { CoachPage, ListSkeleton, Section, SectionError } from './_shared';
 import { CommsTab } from './client/tabs/CommsTab';
 import { MetricsTab } from './client/tabs/MetricsTab';
 import { NutritionTab } from './client/tabs/NutritionTab';
@@ -83,7 +83,6 @@ export default function ClientDetail() {
             size="icon"
             aria-label="שליחת הודעה למתאמן"
             onClick={() => navigate(`/coach/messages/${id}`)}
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
           >
             <MessageSquare size={18} aria-hidden="true" />
           </Button>
@@ -132,7 +131,9 @@ export default function ClientDetail() {
               clientId={id}
               analytics={data.analytics}
               sessions={data.sessions}
-              sessionsLoading={data.isLoading}
+              sessionsLoading={data.sessionsLoading ?? data.isLoading}
+              sessionsError={data.sessionsError ?? null}
+              onReloadSessions={data.reloadSessions}
               onSessionSaved={data.reloadSessions}
             />
           )}
@@ -148,28 +149,48 @@ export default function ClientDetail() {
             />
           )}
           {tab === 'metrics' && (
-            <MetricsTab
-              clientId={id}
-              weights={data.weights}
-              measurements={data.measurements}
-              prs={data.prs}
-              measurementsLoading={data.measurementsLoading}
-              measurementsError={data.measurementsError}
-              onReloadMeasurements={data.reloadMeasurements}
-              prsLoading={data.prsLoading}
-              prsError={data.prsError}
-              onReloadPrs={data.reloadPrs}
-              onWeightSaved={data.reloadWeights}
-            />
+            <>
+              {data.weightsError && (
+                <Section title="משקל גוף">
+                  <SectionError onRetry={data.reloadWeights} />
+                </Section>
+              )}
+              <MetricsTab
+                clientId={id}
+                weights={data.weights}
+                measurements={data.measurements}
+                prs={data.prs}
+                measurementsLoading={data.measurementsLoading}
+                measurementsError={data.measurementsError}
+                onReloadMeasurements={data.reloadMeasurements}
+                prsLoading={data.prsLoading}
+                prsError={data.prsError}
+                onReloadPrs={data.reloadPrs}
+                onWeightSaved={data.reloadWeights}
+              />
+            </>
           )}
           {tab === 'comms' && (
-            <CommsTab
-              clientId={id}
-              link={data.link}
-              sessions={data.sessions}
-              checkIns={data.checkIns}
-              assignments={data.assignments}
-            />
+            <>
+              {(data.checkInsError || data.assignmentsError || data.sessionsError) && (
+                <Section title="טעינת ציר הפעילות">
+                  <SectionError
+                    onRetry={() => {
+                      data.reloadCheckIns?.();
+                      data.reloadAssignments?.();
+                      data.reloadSessions();
+                    }}
+                  />
+                </Section>
+              )}
+              <CommsTab
+                clientId={id}
+                link={data.link}
+                sessions={data.sessions}
+                checkIns={data.checkIns}
+                assignments={data.assignments}
+              />
+            </>
           )}
         </TabPanel>
       )}

@@ -12,16 +12,22 @@ import { Sheet } from '../../../components/ui/Sheet';
 import { matchesMuscleFilter } from '../../../constants/muscleNames';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { getPersonalExercises } from '../../../services/workoutDb';
-import type { PersonalExercise, WorkoutTemplate } from '../../../types';
+import type { PersonalExercise, ProgramExtras, WorkoutTemplate } from '../../../types';
 import { isCardioExercise } from '../../../utils/cardio';
 
 export interface TemplateExerciseInput {
   exerciseId?: string;
   exerciseName: string;
   targetMuscle?: string;
+  muscleGroup?: string;
   targetSets: number;
   targetReps: number;
+  targetWeight?: number | null;
   restSeconds: number;
+  notes?: string;
+  tempo?: string;
+  sets?: { reps: number; weight: number }[];
+  programExtras?: ProgramExtras;
   /** Cardio prescription from a coach's program — kept through edit/save. */
   targetDurationSec?: number;
   targetDistanceKm?: number;
@@ -55,8 +61,16 @@ const toDraft = (template?: WorkoutTemplate): DraftTemplateExercise[] =>
     targetSets: ex.targetSets,
     targetReps: ex.targetReps,
     restSeconds: ex.restSeconds,
-    targetDurationSec: ex.targetDurationSec,
-    targetDistanceKm: ex.targetDistanceKm,
+    ...(ex.muscleGroup ? { muscleGroup: ex.muscleGroup } : {}),
+    ...(ex.targetWeight != null ? { targetWeight: ex.targetWeight } : {}),
+    ...(ex.notes ? { notes: ex.notes } : {}),
+    ...(ex.tempo ? { tempo: ex.tempo } : {}),
+    ...(ex.sets && ex.sets.length > 0
+      ? { sets: ex.sets.map((s) => ({ reps: s.reps, weight: s.weight })) }
+      : {}),
+    ...(ex.programExtras ? { programExtras: ex.programExtras } : {}),
+    ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
+    ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
   }));
 
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
@@ -166,7 +180,34 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
     clientId: string,
     patch: Partial<Pick<TemplateExerciseInput, 'targetSets' | 'targetReps' | 'restSeconds'>>
   ) => {
-    setExercises((prev) => prev.map((ex) => (ex.clientId === clientId ? { ...ex, ...patch } : ex)));
+    setExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.clientId !== clientId) return ex;
+        const next: DraftTemplateExercise = { ...ex, ...patch };
+        // Keep stored per-set weights/reps in sync when targetSets or targetReps
+        // is edited, so saved weights aren't dropped AND edited counts take effect.
+        if (next.sets && next.sets.length > 0) {
+          let nextSets = next.sets.map((s) => ({
+            weight: s.weight,
+            reps: patch.targetReps !== undefined ? patch.targetReps : s.reps,
+          }));
+          if (patch.targetSets !== undefined && patch.targetSets !== nextSets.length) {
+            if (patch.targetSets < nextSets.length) {
+              nextSets = nextSets.slice(0, patch.targetSets);
+            } else {
+              const tail = nextSets[nextSets.length - 1];
+              const padWeight = tail?.weight ?? next.targetWeight ?? 0;
+              const padReps = next.targetReps;
+              while (nextSets.length < patch.targetSets) {
+                nextSets.push({ reps: padReps, weight: padWeight });
+              }
+            }
+          }
+          next.sets = nextSets;
+        }
+        return next;
+      })
+    );
   };
 
   const handleMoveExercise = (index: number, direction: -1 | 1) => {
@@ -706,9 +747,9 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
           >
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                letterSpacing: '-0.01em',
+                fontFamily: 'var(--font-body)',
+                fontSize: '12px',
+                fontWeight: 600,
                 color: 'var(--fs-muted)',
               }}
             >

@@ -1,8 +1,10 @@
 import {
+  Accessibility,
   Activity,
   CalendarDays,
   ClipboardList,
   Dumbbell,
+  FileText,
   Keyboard,
   LayoutDashboard,
   type LucideIcon,
@@ -13,6 +15,7 @@ import {
   Play,
   Search,
   Settings,
+  Sparkles,
   Sun,
   TrendingUp,
   UserCog,
@@ -29,8 +32,8 @@ import { useCoach } from '../../contexts/CoachContext';
 import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
-import { getCoachLinkState } from '../../services/coach';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
+import { getCoachLinkState } from '../../services/coach/messageService';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { safeJsonParse } from '../../utils/safeJson';
 import { parseUserProfile } from '../../utils/validation';
@@ -40,6 +43,7 @@ import { DesktopSidebarInstallButton } from '../pwa/PWAInstallCard';
 
 const SIDEBAR_STORAGE_KEY = 'sparkos_sidebar_collapsed';
 const COACHES_LIST_HASH = '#coaches';
+const OPEN_A11Y_WIDGET_EVENT = 'sparkos:open-a11y-widget';
 
 interface SidebarItem {
   path: string;
@@ -169,6 +173,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           label: 'האימון האישי שלי',
           items: [
             { path: '/me', label: 'האימונים שלי', icon: Dumbbell },
+            { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
             { path: '/progress', label: 'התקדמות', icon: TrendingUp },
             { path: '/templates', label: 'תבניות', icon: CalendarDays },
             { path: '/cardio', label: 'אירובי וספורט', icon: Activity },
@@ -184,6 +189,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         label: 'אימון ומעקב',
         items: [
           { path: '/', label: 'בית', icon: LayoutDashboard },
+          { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
           { path: '/progress', label: 'התקדמות וסטטיסטיקות', icon: TrendingUp },
           { path: '/templates', label: 'תבניות אימון', icon: ClipboardList },
           { path: '/program', label: 'תוכנית 12 שבועות', icon: CalendarDays },
@@ -213,6 +219,10 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   }, [isCoach, showNutrition, traineeChatTarget, unread]);
 
   const isSettingsActive = matchesPath(location.pathname, '/settings');
+  const isAccessibilityActive = matchesPath(location.pathname, '/accessibility');
+  const openA11yWidget = useCallback(() => {
+    window.dispatchEvent(new CustomEvent(OPEN_A11Y_WIDGET_EVENT));
+  }, []);
 
   return (
     <aside
@@ -268,15 +278,15 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               <span
                 className="truncate"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontFamily: userName ? 'var(--font-body)' : 'var(--font-mono)',
+                  fontSize: userName ? 12 : 10,
                   fontWeight: 600,
-                  letterSpacing: '0.04em',
+                  letterSpacing: userName ? 'normal' : '0.04em',
                   color: 'var(--fs-muted)',
                   marginTop: 2,
                 }}
               >
-                {userName ? userName : 'FITNESS'}
+                {userName ? <bdi>{userName}</bdi> : 'FITNESS'}
               </span>
             </span>
           </Link>
@@ -289,8 +299,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           title={collapsed ? 'הרחבת התפריט' : 'צמצום התפריט'}
           className="inline-flex items-center justify-center rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-95 focus-ring shrink-0"
           style={{
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             marginInline: collapsed ? 'auto' : undefined,
             color: 'var(--fs-muted)',
             background: 'transparent',
@@ -313,7 +323,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           onMouseEnter={() => prefetchRoute('/workout')}
           aria-label="התחלת אימון"
           title={collapsed ? 'התחלת אימון' : undefined}
-          className="flex items-center justify-center gap-2 rounded-xl font-semibold transition-transform active:scale-[0.98] focus-ring"
+          className="flex items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.98] focus-ring"
           style={{
             minHeight: 44,
             paddingInline: collapsed ? 0 : 14,
@@ -322,7 +332,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             fontFamily: 'var(--font-body)',
             fontSize: 14,
             textDecoration: 'none',
-            boxShadow: 'var(--shadow-accent)',
+            boxShadow: 'var(--shadow-glow-accent)',
           }}
         >
           <Play size={16} strokeWidth={2.4} fill="currentColor" aria-hidden="true" />
@@ -336,7 +346,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           title={collapsed ? 'חיפוש מהיר (Ctrl+K)' : undefined}
           className="flex items-center gap-2.5 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
           style={{
-            minHeight: 40,
+            minHeight: 44,
             paddingInline: collapsed ? 0 : 12,
             justifyContent: collapsed ? 'center' : 'space-between',
             background: 'var(--fs-surface-2)',
@@ -379,11 +389,10 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               <span
                 className="px-2.5 pb-1"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
-                  letterSpacing: '0.02em',
                 }}
               >
                 {group.label}
@@ -402,7 +411,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                       title={collapsed ? label : undefined}
                       className="relative flex items-center gap-3 rounded-xl transition-colors focus-ring hover:bg-[var(--fs-overlay-hover)]"
                       style={{
-                        minHeight: 42,
+                        minHeight: 44,
                         paddingInline: collapsed ? 0 : 12,
                         justifyContent: collapsed ? 'center' : 'flex-start',
                         background: isActive
@@ -509,11 +518,13 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               <span>רמה נוכחית</span>
             </span>
             <span
-              dir="ltr"
-              className="kinetic-number text-xs font-bold"
-              style={{ color: 'var(--fs-heading)' }}
+              className="text-xs font-bold inline-flex items-center gap-1"
+              style={{ color: 'var(--fs-heading)', fontFamily: 'var(--font-body)' }}
             >
-              LV {level}
+              <span>רמה</span>
+              <span dir="ltr" className="kinetic-number">
+                {level}
+              </span>
             </span>
           </Link>
         )}
@@ -526,7 +537,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             title={collapsed ? (darkMode ? 'מצב בהיר' : 'מצב כהה') : undefined}
             className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
             style={{
-              minHeight: 40,
+              minHeight: 44,
               paddingInline: collapsed ? 0 : 12,
               justifyContent: collapsed ? 'center' : 'flex-start',
               background: 'transparent',
@@ -547,6 +558,46 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           </button>
         )}
 
+        <button
+          type="button"
+          onClick={openA11yWidget}
+          aria-label="הגדרות נגישות (Alt+A)"
+          aria-keyshortcuts="Alt+A"
+          title={collapsed ? 'נגישות (Alt+A)' : undefined}
+          className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
+          style={{
+            minHeight: 44,
+            paddingInline: collapsed ? 0 : 12,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            background: 'transparent',
+            border: 'none',
+            color: 'var(--fs-ink-muted)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: 'pointer',
+          }}
+        >
+          <Accessibility size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-start">נגישות</span>
+              <kbd
+                dir="ltr"
+                className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold"
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                Alt+A
+              </kbd>
+            </>
+          )}
+        </button>
+
         {onOpenShortcuts && (
           <button
             type="button"
@@ -555,7 +606,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             title={collapsed ? 'קיצורי מקלדת (?)' : undefined}
             className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] focus-ring"
             style={{
-              minHeight: 40,
+              minHeight: 44,
               paddingInline: collapsed ? 0 : 12,
               justifyContent: collapsed ? 'center' : 'flex-start',
               background: 'transparent',
@@ -589,6 +640,34 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         )}
 
         <Link
+          to="/accessibility"
+          aria-current={isAccessibilityActive ? 'page' : undefined}
+          aria-label="הצהרת נגישות"
+          title={collapsed ? 'הצהרת נגישות' : undefined}
+          className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] focus-ring"
+          style={{
+            minHeight: 44,
+            paddingInline: collapsed ? 0 : 12,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            background: isAccessibilityActive
+              ? 'color-mix(in srgb, var(--fs-accent) 14%, transparent)'
+              : 'transparent',
+            color: isAccessibilityActive ? 'var(--fs-heading)' : 'var(--fs-ink-muted)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            fontWeight: isAccessibilityActive ? 600 : 500,
+            textDecoration: 'none',
+          }}
+        >
+          <FileText
+            size={18}
+            aria-hidden="true"
+            style={{ color: isAccessibilityActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)' }}
+          />
+          {!collapsed && <span>הצהרת נגישות</span>}
+        </Link>
+
+        <Link
           to="/settings"
           onMouseEnter={() => prefetchRoute('/settings')}
           aria-current={isSettingsActive ? 'page' : undefined}
@@ -596,7 +675,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           title={collapsed ? 'הגדרות' : undefined}
           className="flex items-center gap-3 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] focus-ring"
           style={{
-            minHeight: 40,
+            minHeight: 44,
             paddingInline: collapsed ? 0 : 12,
             justifyContent: collapsed ? 'center' : 'flex-start',
             background: isSettingsActive

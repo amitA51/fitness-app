@@ -9,9 +9,17 @@ import type { WorkoutAction, WorkoutState } from './workoutTypes';
 
 export const uiReducer = (draft: WorkoutState, action: WorkoutAction): void => {
   switch (action.type) {
-    case 'OPEN_NUMPAD':
-      draft.numpad = { isOpen: true, target: action.payload, value: '' };
+    case 'OPEN_NUMPAD': {
+      const exercise = draft.exercises[draft.currentExerciseIndex];
+      const sets = exercise?.sets ?? [];
+      const activeIdx = getActiveSetIndex(sets);
+      const activeSet = sets[activeIdx];
+      const rawCurrent = activeSet ? activeSet[action.payload] : undefined;
+      const currentValue =
+        typeof rawCurrent === 'number' && Number.isFinite(rawCurrent) ? rawCurrent : 0;
+      draft.numpad = { isOpen: true, target: action.payload, value: '', currentValue };
       break;
+    }
 
     case 'CLOSE_NUMPAD':
       draft.numpad.isOpen = false;
@@ -69,9 +77,16 @@ export const uiReducer = (draft: WorkoutState, action: WorkoutAction): void => {
       }
 
       if (advance) {
-        // Stay open, switch to reps, start with an empty value for fresh entry.
+        // Stay open, switch to reps, start with an empty value for fresh entry
+        // while preserving the active set's live reps for stepper mode.
+        const exercise = draft.exercises[draft.currentExerciseIndex];
+        const sets = exercise?.sets ?? [];
+        const activeIdx = getActiveSetIndex(sets);
+        const nextReps = sets[activeIdx]?.reps;
         draft.numpad.target = 'reps';
         draft.numpad.value = '';
+        draft.numpad.currentValue =
+          typeof nextReps === 'number' && Number.isFinite(nextReps) ? nextReps : 0;
       } else {
         draft.numpad.isOpen = false;
       }

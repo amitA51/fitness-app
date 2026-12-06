@@ -9,7 +9,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   success?: boolean;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
-  /** Trailing unit suffix rendered inside the field (e.g. "ק"ג", "גרם", "ס"מ"). */
+  /** Trailing unit suffix rendered inside the field (e.g. "ק״ג", "גרם", "ס״מ"). */
   unit?: string;
 }
 
@@ -46,7 +46,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 
     // Determine border color by state
     const stateBorder = error
-      ? '2px solid var(--fs-warn)'
+      ? '2px solid var(--color-error)'
       : success
         ? '2px solid var(--fs-accent)'
         : '1px solid var(--fs-surface-2)';
@@ -101,6 +101,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           {/* Icon */}
           {icon && (
             <div
+              aria-hidden="true"
               className={`
                 absolute top-1/2 -translate-y-1/2
                 transition-colors duration-200
@@ -118,7 +119,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               aria-hidden="true"
               className="absolute top-1/2 -translate-y-1/2 end-4 pointer-events-none"
               style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-body)',
                 fontSize: '12px',
                 fontWeight: 600,
                 letterSpacing: '-0.01em',
@@ -142,7 +143,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               fontFamily: 'var(--font-body)',
               fontSize: 13,
               letterSpacing: '-0.01em',
-              color: 'var(--fs-warn)',
+              color: 'var(--color-error-fg)',
               fontWeight: 600,
               minHeight: 18,
               display: 'block',

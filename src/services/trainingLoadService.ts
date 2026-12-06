@@ -68,6 +68,90 @@ export interface TrainingLoadOptions {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const RECOVERY_FRESH_HOURS = 48;
+const RECOVERY_STALE_HOURS = 72;
+/** Neutral recovery baseline whose penalty ((100 - 82) * 0.45 = 8.1) matches the no-log default (8). */
+const NEUTRAL_RECOVERY_BASELINE = 82;
+
+const TIGHT_AREA_TO_MUSCLE_GROUP: Record<string, string> = {
+  // Hebrew BODY_AREAS and synonyms
+  חזה: 'Chest',
+  כתפיים: 'Shoulders',
+  צוואר: 'Shoulders',
+  גב: 'Back',
+  'גב עליון': 'Back',
+  'גב תחתון': 'Back',
+  'גב רחב': 'Back',
+  'גב אמצעי': 'Back',
+  טרפזים: 'Back',
+  רגליים: 'Legs',
+  'שרירי ארבע ראשי': 'Legs',
+  'ארבע ראשי': 'Legs',
+  'ירך אחורית': 'Legs',
+  'מיתרי הירך': 'Legs',
+  ישבן: 'Legs',
+  תאומים: 'Legs',
+  אכילס: 'Legs',
+  'גיד אכילס': 'Legs',
+  'מפרקי ירך': 'Legs',
+  'כופפי הירך': 'Legs',
+  ידיים: 'Arms',
+  'יד קדמית': 'Arms',
+  'יד אחורית': 'Arms',
+  ביצפס: 'Arms',
+  טריצפס: 'Arms',
+  אמות: 'Arms',
+  בטן: 'Core',
+  ליבה: 'Core',
+  'בטן אלכסונית': 'Core',
+  // English canonical keys and granular muscle names
+  chest: 'Chest',
+  shoulders: 'Shoulders',
+  neck: 'Shoulders',
+  back: 'Back',
+  'upper back': 'Back',
+  'lower back': 'Back',
+  'middle back': 'Back',
+  lats: 'Back',
+  traps: 'Back',
+  legs: 'Legs',
+  quads: 'Legs',
+  quadriceps: 'Legs',
+  hamstrings: 'Legs',
+  glutes: 'Legs',
+  calves: 'Legs',
+  soleus: 'Legs',
+  hips: 'Legs',
+  'hip flexors': 'Legs',
+  achilles: 'Legs',
+  adductors: 'Legs',
+  abductors: 'Legs',
+  arms: 'Arms',
+  biceps: 'Arms',
+  triceps: 'Arms',
+  forearms: 'Arms',
+  brachialis: 'Arms',
+  core: 'Core',
+  abs: 'Core',
+  abdominals: 'Core',
+  obliques: 'Core',
+};
+
+/**
+ * Map a Hebrew `BODY_AREAS` label (or granular English muscle key) onto the
+ * canonical English muscle group used across workout sessions (`Chest`, `Back`,
+ * `Legs`, `Shoulders`, `Arms`, `Core`). Unknown custom labels pass through trimmed.
+ */
+export function mapTightAreaToMuscleGroup(area: string): string {
+  const trimmed = area.trim();
+  if (!trimmed) return '';
+  return (
+    TIGHT_AREA_TO_MUSCLE_GROUP[trimmed] ??
+    TIGHT_AREA_TO_MUSCLE_GROUP[trimmed.toLowerCase()] ??
+    trimmed
+  );
+}
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
@@ -125,9 +209,60 @@ function getSessionAverageRPE(session: WorkoutSession): number | null {
   return rpes.reduce((sum, rpe) => sum + rpe, 0) / rpes.length;
 }
 
-function latestRecoveryScore(recoveryLogs: RecoveryLog[]): number | null {
-  const latest = [...recoveryLogs].sort((a, b) => b.date.localeCompare(a.date))[0];
-  return latest ? calculateRecoveryScore(latest).overall : null;
+function getLatestRecoveryLog(recoveryLogs: RecoveryLog[]): RecoveryLog | null {
+  if (recoveryLogs.length === 0) return null;
+  return (
+    [...recoveryLogs].sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+    )[0] ?? null
+  );
+}
+
+function recoveryLogAgeHours(log: RecoveryLog, now: Date): number {
+  const calendarDays = daysBetween(now, log.date);
+  const stampStr = log.updatedAt || log.createdAt;
+  if (stampStr) {
+    const stampMs = new Date(stampStr).getTime();
+    if (!Number.isNaN(stampMs)) {
+      // Only trust the timestamp when it aligns with the logged calendar date;
+      // a back-dated entry for last week must still be treated as old.
+      const stampDateMs = new Date(getDateKey(new Date(stampMs))).getTime();
+      const logDateMs = new Date(log.date.slice(0, 10)).getTime();
+      const stampDayDiff = Math.abs(Math.round((stampDateMs - logDateMs) / DAY_MS));
+      if (Number.isFinite(stampDayDiff) && stampDayDiff <= 1) {
+        return Math.max(0, (now.getTime() - stampMs) / HOUR_MS);
+      }
+    }
+  }
+  // Calendar-day fallback when timestamp is absent or back-dated:
+  // day 0 → 0h, day 1 → 24h, day 2 → 60h (midway in 48–72h decay), day 3+ → 72h+ (stale).
+  if (calendarDays <= 1) return calendarDays * 24;
+  if (calendarDays === 2) return 60;
+  return calendarDays * 24;
+}
+
+/**
+ * Resolve the latest recovery score with 48–72h staleness decay:
+ * - <= 48h old: full recovery score
+ * - 48–72h old: decays linearly toward the neutral baseline (82) so old logs
+ *   do not abruptly flip or indefinitely suppress readiness
+ * - >= 72h old: ignored (returns null)
+ */
+export function latestRecoveryScore(
+  recoveryLogs: RecoveryLog[],
+  now: Date = new Date()
+): number | null {
+  const latest = getLatestRecoveryLog(recoveryLogs);
+  if (!latest) return null;
+  const ageHours = recoveryLogAgeHours(latest, now);
+  if (ageHours >= RECOVERY_STALE_HOURS) return null;
+  const rawScore = calculateRecoveryScore(latest).overall;
+  if (ageHours <= RECOVERY_FRESH_HOURS) return rawScore;
+  const freshness =
+    (RECOVERY_STALE_HOURS - ageHours) / (RECOVERY_STALE_HOURS - RECOVERY_FRESH_HOURS);
+  return Math.round(rawScore * freshness + NEUTRAL_RECOVERY_BASELINE * (1 - freshness));
 }
 
 /**
@@ -208,11 +343,22 @@ function calculateMuscleRecovery(params: {
     }
   }
 
-  const muscles = new Set([
+  const trainedMuscles = new Set([
     ...weeklyVolumeByMuscle.keys(),
     ...previousVolumeByMuscle.keys(),
-    ...tightAreas,
   ]);
+  const mappedTightAreas = new Set(
+    tightAreas.map((area) => mapTightAreaToMuscleGroup(area)).filter(Boolean)
+  );
+  const coveredCanonicalGroups = new Set(
+    Array.from(trainedMuscles).map((muscle) => mapTightAreaToMuscleGroup(muscle))
+  );
+  const muscles = new Set<string>(trainedMuscles);
+  for (const tightGroup of mappedTightAreas) {
+    if (!coveredCanonicalGroups.has(tightGroup)) {
+      muscles.add(tightGroup);
+    }
+  }
 
   return Array.from(muscles)
     .map((muscle) => {
@@ -226,7 +372,8 @@ function calculateMuscleRecovery(params: {
             : 0;
       const lastTrained = lastTrainedByMuscle.get(muscle);
       const daysSinceLastTrained = lastTrained ? daysBetween(now, lastTrained) : null;
-      const isTight = tightAreas.includes(muscle);
+      const isTight =
+        mappedTightAreas.has(muscle) || mappedTightAreas.has(mapTightAreaToMuscleGroup(muscle));
 
       // Physiological readiness curve: a freshly-trained muscle is fatigued (low),
       // readiness climbs to a peak around the recovery window, then DECLINES as the
@@ -277,12 +424,15 @@ export function calculateTrainingLoad(
 ): TrainingLoadResult {
   const now = options.now ?? new Date();
   const todayKey = getDateKey(now);
+  // Strictly 7 inclusive calendar days for acute ([now-6d, now]), 7 days for
+  // previous week ([now-13d, now-7d]), and 21 days (3 x 7-day blocks) for the
+  // chronic baseline ([now-27d, now-7d]) so ACWR compares 7d vs 7d cleanly.
   const weekStart = new Date(now);
-  weekStart.setDate(weekStart.getDate() - 7);
+  weekStart.setDate(weekStart.getDate() - 6);
   const previousWeekStart = new Date(now);
-  previousWeekStart.setDate(previousWeekStart.getDate() - 14);
+  previousWeekStart.setDate(previousWeekStart.getDate() - 13);
   const chronicStart = new Date(now);
-  chronicStart.setDate(chronicStart.getDate() - 28);
+  chronicStart.setDate(chronicStart.getDate() - 27);
 
   const completedSessions = sessions.filter((session) => session.status === 'completed');
   const weeklySessions = completedSessions.filter(
@@ -334,7 +484,7 @@ export function calculateTrainingLoad(
   const chronicLoad = baselineLoad / Math.max(1, baselineWeeks);
   const acuteChronicRatio = chronicLoad > 0 ? acuteLoad / chronicLoad : acuteLoad > 0 ? 1.0 : 0;
 
-  const recoveryScore = latestRecoveryScore(recoveryLogs);
+  const recoveryScore = latestRecoveryScore(recoveryLogs, now);
   const recoveryPenalty = recoveryScore !== null ? (100 - recoveryScore) * 0.45 : 8;
   const loadSpikePenalty = Math.max(0, acuteChronicRatio - 1) * 35;
   const rpePenalty = averageRPE !== null && averageRPE > 8 ? (averageRPE - 8) * 12 : 0;
@@ -358,7 +508,11 @@ export function calculateTrainingLoad(
     weeklyVolume: trainedCardio && weeklyVolume === 0 ? 1 : weeklyVolume,
     volumeChangePercent,
   });
-  const latestRecovery = [...recoveryLogs].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const latestRecovery = getLatestRecoveryLog(recoveryLogs);
+  const activeTightAreas =
+    latestRecovery && recoveryLogAgeHours(latestRecovery, now) < RECOVERY_STALE_HOURS
+      ? latestRecovery.tightAreas
+      : [];
 
   return {
     acuteLoad: Math.round(acuteLoad),
@@ -369,7 +523,7 @@ export function calculateTrainingLoad(
     muscles: calculateMuscleRecovery({
       now,
       previousSessions,
-      tightAreas: latestRecovery?.tightAreas ?? [],
+      tightAreas: activeTightAreas,
       weeklySessions,
     }),
     previousWeeklyVolume,

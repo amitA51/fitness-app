@@ -1,8 +1,8 @@
-import { Suspense, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { WorkoutProvider } from '../components/workout/core';
+import { WorkoutContent } from '../components/workout/ActiveWorkoutNew';
+import { WorkoutProvider } from '../components/workout/core/WorkoutProvider';
 import type { PersonalItem } from '../types';
-import { WorkoutContent } from './lazyPages';
 
 const placeholderItem: PersonalItem = {
   id: 'temp-workout',
@@ -13,6 +13,12 @@ const placeholderItem: PersonalItem = {
 
 const noop = () => {};
 
+/**
+ * Route-level workout shell (lazy-loaded via `router/lazyPages.ts`).
+ * Keeping `WorkoutProvider` + `WorkoutContent` together inside this lazy chunk
+ * removes `immer` and the workout reducer from cold boot while avoiding a
+ * two-step waterfall when entering `/workout`.
+ */
 export function WorkoutPlaceholder() {
   const navigate = useNavigate();
   const { templateId } = useParams<{ templateId?: string }>();
@@ -20,32 +26,14 @@ export function WorkoutPlaceholder() {
 
   return (
     <WorkoutProvider item={placeholderItem} onUpdate={noop} onExit={handleExit}>
-      <Suspense
-        fallback={
-          <div
-            className="flex-center h-64"
-            role="status"
-            aria-live="polite"
-            aria-label="מסך האימון נטען"
-          >
-            <div
-              className="w-8 h-8 animate-spin"
-              style={{
-                border: '2px solid var(--fs-heading)',
-                borderTopColor: 'transparent',
-                borderRadius: '50%',
-              }}
-            />
-          </div>
-        }
-      >
-        <WorkoutContent
-          item={placeholderItem}
-          onUpdate={noop}
-          onExit={handleExit}
-          initialTemplateId={templateId}
-        />
-      </Suspense>
+      <WorkoutContent
+        item={placeholderItem}
+        onUpdate={noop}
+        onExit={handleExit}
+        initialTemplateId={templateId}
+      />
     </WorkoutProvider>
   );
 }
+
+export default WorkoutPlaceholder;

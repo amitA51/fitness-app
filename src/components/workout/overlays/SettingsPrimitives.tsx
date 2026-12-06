@@ -2,7 +2,10 @@
 // All visuals use var(--fs-*) tokens (no `bg-white/10` etc.) so the overlay
 // matches the rest of the active workout shell, NumpadOverlay, ConfirmExit etc.
 
-import { memo } from 'react';
+import type React from 'react';
+import { memo, useCallback } from 'react';
+import { useIsRTL } from '../../../hooks/useIsRTL';
+import { arrowKeyTargetIndex } from '../../../pages/progress/components/SegmentedControl';
 import { SettingsToggle } from '../../ui/SettingsToggle';
 
 // ============================================================
@@ -44,11 +47,11 @@ export const REST_TIME_OPTIONS = [30, 60, 90, 120, 180, 240];
 // ============================================================
 
 const labelStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
   letterSpacing: '-0.01em',
   color: 'var(--fs-muted)',
-  fontWeight: 700,
+  fontWeight: 600,
 };
 
 // ============================================================
@@ -155,8 +158,9 @@ export const ChipSelector = memo<{
             }}
             style={{
               padding: '8px 14px',
+              minHeight: 44,
               borderRadius: 12,
-              border: '1.5px solid var(--fs-primary)',
+              border: `1.5px solid ${active ? 'var(--fs-accent)' : 'var(--fs-edge)'}`,
               background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
               // tokens.css bans --fs-heading on an accent fill: in dark it
               // resolves to --fs-ink (#f0f0f0) at 1.50:1 on the mint, and #ffffff
@@ -166,8 +170,8 @@ export const ChipSelector = memo<{
               // --fs-heading unchanged — flattening both to on-accent ink would
               // paint #071412 on #111111 (1.01:1) in dark and 1.00:1 in both HC.
               color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
               letterSpacing: '-0.01em',
               fontWeight: 700,
               cursor: 'pointer',
@@ -224,9 +228,10 @@ export const SliderSetting = memo<{
           )}
         </div>
         <div
-          className="tabular-nums"
-          dir="ltr"
           style={{
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            gap: 4,
             fontFamily: 'var(--font-display)',
             fontSize: 18,
             fontWeight: 600,
@@ -234,8 +239,10 @@ export const SliderSetting = memo<{
             letterSpacing: '-0.01em',
           }}
         >
-          {value}
-          <span style={{ ...labelStyle, fontSize: 10, marginInlineStart: 4 }}>{unit.trim()}</span>
+          <span className="kinetic-number" dir="ltr">
+            {value}
+          </span>
+          {unit.trim() ? <span style={{ ...labelStyle, fontSize: 11 }}>{unit.trim()}</span> : null}
         </div>
       </div>
       <input
@@ -283,13 +290,14 @@ export const GoalSelector = memo<{ value: string; onChange: (v: string) => void 
               }}
               style={{
                 padding: '14px 16px',
+                minHeight: 44,
                 borderRadius: 12,
                 background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
-                border: `1.5px solid ${active ? 'var(--fs-primary)' : 'var(--fs-steel)'}`,
+                border: `1.5px solid ${active ? 'var(--fs-accent)' : 'var(--fs-edge)'}`,
                 fontFamily: 'var(--font-display)',
                 fontSize: 14,
                 fontWeight: 600,
-                color: 'var(--fs-heading)',
+                color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
                 letterSpacing: '-0.01em',
                 textAlign: 'start',
                 cursor: 'pointer',
@@ -311,31 +319,27 @@ export const RestTimeSelector = memo<{ value: number; onChange: (v: number) => v
   ({ value, onChange }) => (
     <div style={{ padding: '10px 0' }}>
       <div style={{ ...labelStyle, marginBottom: 10 }}>זמן מנוחה ברירת מחדל</div>
-      <div className="grid grid-cols-3 gap-2" dir="ltr">
+      <div className="grid grid-cols-3 gap-2">
         {REST_TIME_OPTIONS.map((time) => {
           const active = value === time;
           const mins = Math.floor(time / 60);
           const secs = time % 60;
-          const label =
-            mins === 0
-              ? `${secs}s`
-              : secs === 0
-                ? `${mins}:00`
-                : `${mins}:${secs.toString().padStart(2, '0')}`;
           return (
             <button
               key={time}
               type="button"
+              aria-pressed={active}
               onClick={() => {
                 triggerSettingsHaptic();
                 onChange(time);
               }}
               style={{
                 padding: '14px 0',
+                minHeight: 44,
                 borderRadius: 12,
                 background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
-                border: `1.5px solid ${active ? 'var(--fs-primary)' : 'var(--fs-steel)'}`,
-                color: 'var(--fs-heading)',
+                border: `1.5px solid ${active ? 'var(--fs-accent)' : 'var(--fs-edge)'}`,
+                color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
                 fontFamily: 'var(--font-display)',
                 fontSize: 16,
                 fontWeight: 600,
@@ -343,7 +347,18 @@ export const RestTimeSelector = memo<{ value: number; onChange: (v: number) => v
                 transition: 'background-color 150ms ease',
               }}
             >
-              {label}
+              {mins === 0 ? (
+                <>
+                  <span dir="ltr" className="kinetic-number">
+                    {secs}
+                  </span>{' '}
+                  שנ׳
+                </>
+              ) : (
+                <span dir="ltr" className="kinetic-number">
+                  {secs === 0 ? `${mins}:00` : `${mins}:${secs.toString().padStart(2, '0')}`}
+                </span>
+              )}
             </button>
           );
         })}
@@ -379,43 +394,80 @@ export const SectionHeader = memo<{ title: string }>(({ title }) => (
 ));
 SectionHeader.displayName = 'SectionHeader';
 
-/** Tab Bar — uses Fresh Steel surfaces */
+/** Tab Bar — uses Fresh Steel surfaces with full WAI-ARIA RTL tablist semantics */
 export const TabBar = memo<{
   tabs: readonly { id: string; label: string }[];
   activeTab: string;
   onTabChange: (t: SettingsTab) => void;
-}>(({ tabs, activeTab, onTabChange }) => (
-  <div className="flex gap-1 px-4 pb-3 overflow-x-auto hide-scrollbar">
-    {tabs.map((tab) => {
-      const active = activeTab === tab.id;
-      return (
-        <button
-          key={tab.id}
-          type="button"
-          onClick={() => {
-            triggerSettingsHaptic();
-            onTabChange(tab.id as SettingsTab);
-          }}
-          style={{
-            flexShrink: 0,
-            padding: '10px 16px',
-            borderRadius: 12,
-            background: active ? 'var(--fs-primary)' : 'var(--fs-surface)',
-            color: active ? 'var(--fs-accent)' : 'var(--fs-muted)',
-            border: `1px solid ${active ? 'var(--fs-primary)' : 'var(--fs-steel)'}`,
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '-0.01em',
-            whiteSpace: 'nowrap',
-            cursor: 'pointer',
-            transition: 'background-color 150ms ease, color 150ms ease',
-          }}
-        >
-          {tab.label}
-        </button>
-      );
-    })}
-  </div>
-));
+}>(({ tabs, activeTab, onTabChange }) => {
+  const isRTL = useIsRTL();
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+      let targetIdx: number | null = null;
+      if (e.key === 'Home') {
+        targetIdx = 0;
+      } else if (e.key === 'End') {
+        targetIdx = tabs.length - 1;
+      } else {
+        targetIdx = arrowKeyTargetIndex(e.key, isRTL, idx, tabs.length);
+      }
+      if (targetIdx === null) return;
+      e.preventDefault();
+      const next = tabs[targetIdx];
+      if (!next) return;
+      triggerSettingsHaptic();
+      onTabChange(next.id as SettingsTab);
+      document.getElementById(`workout-settings-tab-${next.id}`)?.focus();
+    },
+    [isRTL, onTabChange, tabs]
+  );
+
+  return (
+    <div
+      role="tablist"
+      aria-label="קטגוריות הגדרות אימון"
+      className="flex gap-1.5 px-4 pb-3 overflow-x-auto hide-scrollbar"
+    >
+      {tabs.map((tab, idx) => {
+        const active = activeTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            id={`workout-settings-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={`workout-settings-panel-${tab.id}`}
+            tabIndex={active ? 0 : -1}
+            onClick={() => {
+              triggerSettingsHaptic();
+              onTabChange(tab.id as SettingsTab);
+            }}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+            className="focus-ring"
+            style={{
+              flexShrink: 0,
+              minHeight: 44,
+              padding: '10px 16px',
+              borderRadius: 12,
+              background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+              color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+              border: `1px solid ${active ? 'var(--nav-pill-bg)' : 'var(--fs-edge)'}`,
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: '-0.01em',
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              transition: 'background-color 150ms ease, color 150ms ease',
+            }}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
 TabBar.displayName = 'TabBar';

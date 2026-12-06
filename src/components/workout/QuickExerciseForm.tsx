@@ -27,6 +27,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
   });
   const [nameError, setNameError] = useState<string | null>(null);
   const nameId = useId();
+  const nameErrorId = `${nameId}-error`;
   const muscleGroupId = useId();
   const restTimeId = useId();
   const setsId = useId();
@@ -107,7 +108,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
   const inputStyle: React.CSSProperties = {
     width: '100%',
     background: 'var(--fs-surface)',
-    border: '2px solid var(--fs-primary)',
+    border: '2px solid var(--fs-edge)',
     borderRadius: 12,
     padding: '12px 14px',
     fontFamily: 'var(--font-body)',
@@ -121,10 +122,9 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: modal backdrop dismiss; keyboard users use Close button or Escape
     <div
-      className="fixed inset-0 flex items-end lg:items-center justify-center lg:p-6"
+      className="scrim-blur fixed inset-0 flex items-end lg:items-center justify-center lg:p-6"
       style={{
         background: 'var(--color-scrim)',
-        backdropFilter: 'blur(8px)',
         zIndex: Z_INDEX.splash,
       }}
       onClick={(e) => {
@@ -152,7 +152,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
             alignItems: 'center',
             marginBottom: 20,
             paddingBottom: 16,
-            borderBottom: '2px solid var(--fs-primary)',
+            borderBottom: '2px solid var(--fs-edge)',
           }}
         >
           <h2
@@ -170,19 +170,23 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
             type="button"
             onClick={onClose}
             aria-label="סגירה"
+            className="focus-ring"
             style={{
-              width: 36,
-              height: 36,
+              width: 44,
+              height: 44,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               background: 'var(--fs-surface-2)',
-              border: '2px solid var(--fs-primary)',
+              border: '2px solid var(--fs-edge)',
               borderRadius: 12,
               cursor: 'pointer',
             }}
           >
-            <CloseIcon style={{ width: 18, height: 18, color: 'var(--fs-heading)' }} />
+            <CloseIcon
+              aria-hidden="true"
+              style={{ width: 18, height: 18, color: 'var(--fs-heading)' }}
+            />
           </button>
         </div>
 
@@ -202,19 +206,24 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                 if (nameError) setNameError(null);
               }}
               placeholder="לדוגמה: לחיצת חזה"
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? nameErrorId : undefined}
               style={{
                 ...inputStyle,
-                borderColor: nameError ? 'var(--fs-warn)' : 'var(--fs-primary)',
+                borderColor: nameError ? 'var(--color-error)' : 'var(--fs-edge)',
               }}
               autoFocus
               required
             />
             {nameError && (
               <p
+                id={nameErrorId}
+                role="alert"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
-                  color: 'var(--fs-warn)',
+                  fontWeight: 600,
+                  color: 'var(--color-error-fg)',
                   marginTop: 4,
                 }}
               >
@@ -252,6 +261,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               <input
                 id={restTimeId}
                 type="text"
+                dir="ltr"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={formData.targetRestTime}
@@ -261,7 +271,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                     targetRestTime: Number.parseInt(e.target.value) || 90,
                   })
                 }
-                style={{ ...inputStyle, textAlign: 'center' }}
+                style={{ ...inputStyle, direction: 'ltr', textAlign: 'center' }}
               />
             </div>
             <div>
@@ -271,13 +281,14 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               <input
                 id={setsId}
                 type="text"
+                dir="ltr"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={formData.defaultSets}
                 onChange={(e) =>
                   setFormData({ ...formData, defaultSets: Number.parseInt(e.target.value) || 4 })
                 }
-                style={{ ...inputStyle, textAlign: 'center' }}
+                style={{ ...inputStyle, direction: 'ltr', textAlign: 'center' }}
               />
             </div>
           </div>
@@ -290,6 +301,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               gap: 12,
               padding: '12px 14px',
               background: 'var(--fs-surface-2)',
+              borderRadius: 12,
               cursor: 'pointer',
               direction: 'rtl',
             }}
@@ -301,7 +313,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               style={{
                 width: 20,
                 height: 20,
-                accentColor: 'var(--fs-primary)',
+                accentColor: 'var(--fs-accent)',
               }}
             />
             <span
@@ -323,9 +335,9 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               style={{
                 flex: 1,
                 padding: '14px 20px',
-                background: formData.name.trim() ? 'var(--fs-primary)' : 'var(--fs-surface-2)',
-                color: formData.name.trim() ? 'var(--fs-accent)' : 'var(--fs-muted)',
-                border: '2px solid var(--fs-primary)',
+                background: formData.name.trim() ? 'var(--btn-primary-bg)' : 'var(--fs-surface-2)',
+                color: formData.name.trim() ? 'var(--btn-primary-text)' : 'var(--fs-muted)',
+                border: formData.name.trim() ? '2px solid transparent' : '2px solid var(--fs-edge)',
                 borderRadius: 12,
                 cursor: formData.name.trim() ? 'pointer' : 'not-allowed',
                 fontFamily: 'var(--font-display)',

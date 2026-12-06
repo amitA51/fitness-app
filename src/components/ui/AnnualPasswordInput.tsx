@@ -71,6 +71,7 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
 }: AnnualPasswordInputProps) {
   const [show, setShow] = useState(false);
   const inputId = useId();
+  const errorId = `${inputId}-error`;
   const reducedMotion = useReducedMotion();
   const strengthScore = scorePassword(value);
   // Only surface the meter once the user has typed and opted in. Hidden while a
@@ -83,8 +84,9 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
         htmlFor={inputId}
         className="block mb-2"
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
+          fontFamily: 'var(--font-body)',
+          fontSize: '13px',
+          fontWeight: 600,
           color: 'var(--fs-muted)',
           letterSpacing: '-0.01em',
         }}
@@ -102,6 +104,8 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
           autoComplete={autoComplete}
           enterKeyHint={enterKeyHint}
           autoFocus={autoFocus}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           className={cn(
             'w-full h-14 transition-ui duration-200 pe-12',
             'text-base',
@@ -125,7 +129,7 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
           style={{ color: 'var(--fs-muted)' }}
           aria-label={show ? 'הסתרת סיסמה' : 'הצגת סיסמה'}
         >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+          {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>
       </div>
       {showMeter && (
@@ -150,8 +154,8 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
             className="mt-1.5"
             aria-live="polite"
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
+              fontFamily: 'var(--font-body)',
+              fontSize: '12px',
               color: 'var(--fs-muted)',
               letterSpacing: '-0.01em',
             }}
@@ -162,15 +166,18 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
       )}
       {error && (
         <p
+          id={errorId}
+          role="alert"
           className="mt-1.5 flex items-center gap-1.5"
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            color: 'var(--color-error)',
+            fontFamily: 'var(--font-body)',
+            fontSize: '12px',
+            fontWeight: 600,
+            color: 'var(--color-error-fg)',
             letterSpacing: '-0.01em',
           }}
         >
-          <AlertCircle size={12} />
+          <AlertCircle size={12} aria-hidden="true" />
           {error}
         </p>
       )}

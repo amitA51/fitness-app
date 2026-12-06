@@ -7,7 +7,8 @@
 // over a uniform window and hands the results down as props, so every tab reads
 // from the same data and the same point in time.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import DataContext from '../../contexts/DataContext';
 import {
   calculateWeightTrend,
   getBodyMeasurementsByDateRange,
@@ -25,6 +26,7 @@ import type {
   RecoveryLog,
   WeightTrend,
 } from '../../services/bodyStatsService';
+import { onWorkoutSaved } from '../../services/dataEvents';
 import { getWorkoutSessions } from '../../services/dataService';
 import { getAllPRs } from '../../services/prService';
 import { type TrainingLoadResult, calculateTrainingLoad } from '../../services/trainingLoadService';
@@ -80,8 +82,16 @@ export interface ProgressData {
   reload: () => Promise<void>;
 }
 
+const RELOAD_DEBOUNCE_MS = 150;
+
 export function useProgressData(): ProgressData {
-  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  // Reuse DataContext.sessions when DataProvider is mounted (single live list
+  // shared with Dashboard), falling back to direct IndexedDB fetch when
+  // rendered standalone (e.g. isolated unit tests).
+  const dataCtx = useContext(DataContext);
+  const hasDataContext = dataCtx !== undefined;
+
+  const [localSessions, setLocalSessions] = useState<WorkoutSession[]>([]);
   const [prs, setPRs] = useState<PersonalRecord[]>([]);
   const [weightEntries, setWeightEntries] = useState<BodyWeightEntry[]>([]);
   const [latestWeight, setLatestWeight] = useState<BodyWeightEntry | null>(null);
@@ -94,10 +104,12 @@ export function useProgressData(): ProgressData {
   > | null>(null);
   const [recoveryHistory, setRecoveryHistory] = useState<RecoveryLog[]>([]);
   const [weeklyRecovery, setWeeklyRecovery] = useState<WeeklyRecoveryAverage>(EMPTY_WEEKLY);
-  const [isLoading, setIsLoading] = useState(true);
+  const [localLoading, setLocalLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const requestSeqRef = useRef(0);
 
   const reload = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     const today = todayStr();
     const windowStart = toLocalDateStr(new Date(Date.now() - WINDOW_DAYS * 86400000));
     const weekAgo = toLocalDateStr(new Date(Date.now() - 7 * 86400000));
@@ -111,10 +123,12 @@ export function useProgressData(): ProgressData {
           getLatestMeasurement(),
           getTodayRecoveryLog(),
           getWeeklyRecoveryAverage(),
-          getWorkoutSessions(SESSION_LIMIT),
+          hasDataContext ? Promise.resolve(null) : getWorkoutSessions(SESSION_LIMIT),
           getAllPRs(),
           getRecoveryLogsByDateRange(weekAgo, today),
         ]);
+
+      if (seq !== requestSeqRef.current) return;
 
       setWeightEntries(weights);
       setLatestWeight(latest);
@@ -124,24 +138,55 @@ export function useProgressData(): ProgressData {
       setTodayRecovery(rec);
       setRecoveryScore(rec ? getLegacyRecoveryScore(rec) : null);
       setWeeklyRecovery(weekly);
-      setSessions(loadedSessions);
+      if (loadedSessions !== null) setLocalSessions(loadedSessions);
       setPRs(allPRs);
       setRecoveryHistory(recHistory);
       setLoadError(false);
     } catch (error) {
+      if (seq !== requestSeqRef.current) return;
       // Surface the failure to BOTH the logger and the UI: without an exposed
       // error flag the page rendered the "first workout" empty state to users
       // who actually have data. State keeps its last-good values.
       logger.analytics.error('Failed to load progress data', error);
       setLoadError(true);
     } finally {
-      setIsLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLocalLoading(false);
+      }
     }
-  }, []);
+  }, [hasDataContext]);
 
   useEffect(() => {
-    reload();
+    void reload();
   }, [reload]);
+
+  // Live subscriptions: refresh after Strava imports, cloud Realtime sync,
+  // body weight updates, or profile/settings changes (debounced to coalesce bursts).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleReload = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        void reload();
+      }, RELOAD_DEBOUNCE_MS);
+    };
+
+    const unsubWorkout = onWorkoutSaved(scheduleReload);
+    window.addEventListener('BODY_WEIGHT_UPDATED', scheduleReload);
+    window.addEventListener('settings-updated', scheduleReload);
+
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      unsubWorkout();
+      window.removeEventListener('BODY_WEIGHT_UPDATED', scheduleReload);
+      window.removeEventListener('settings-updated', scheduleReload);
+    };
+  }, [reload]);
+
+  const sessions = hasDataContext ? dataCtx.sessions : localSessions;
+  const isLoading = hasDataContext ? localLoading || dataCtx.isFirstLoad : localLoading;
 
   // recoveryHistory is the last 7 days of logs; the engine reads the most recent
   // one for its recovery penalty, so this is exactly the input it needs.

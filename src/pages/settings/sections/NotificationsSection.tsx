@@ -80,7 +80,11 @@ export function NotificationsSection({
         {/* Gates the missed-workout alert (checkMissedWorkouts) AND the on-device
             schedule (services/localRemindersSync). The nutrition-reminder toggle
             was removed — no scheduler exists, so it did nothing. */}
-        <SettingsRow icon={<Bell size={15} />} label="תזכורת אימון" divider={true}>
+        <SettingsRow
+          icon={<Bell size={15} aria-hidden="true" />}
+          label="תזכורת אימון"
+          divider={true}
+        >
           <SettingsToggle checked={remindersOn} onChange={onToggleReminders} label="תזכורת אימון" />
         </SettingsRow>
 
@@ -150,7 +154,7 @@ export function NotificationsSection({
                         // selection, not a call to action, so it must not wear the
                         // mint action fill.
                         ...(active
-                          ? { background: 'var(--fs-primary)', color: 'var(--fs-accent)' }
+                          ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
                           : { background: 'transparent', color: 'var(--fs-muted)' }),
                       }}
                     >
@@ -163,7 +167,11 @@ export function NotificationsSection({
 
             <Divider />
 
-            <SettingsRow icon={<Bell size={15} />} label="שעת התזכורת" divider={true}>
+            <SettingsRow
+              icon={<Bell size={15} aria-hidden="true" />}
+              label="שעת התזכורת"
+              divider={true}
+            >
               <input
                 type="time"
                 dir="ltr"
@@ -186,7 +194,7 @@ export function NotificationsSection({
         )}
 
         <SettingsRow
-          icon={<Bell size={15} />}
+          icon={<Bell size={15} aria-hidden="true" />}
           label="התראה על שיא אישי"
           divider={showPush || showNativePush}
         >
@@ -239,7 +247,7 @@ function RealtimePushRow({
           className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
           style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
         >
-          <Bell size={15} />
+          <Bell size={15} aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <span

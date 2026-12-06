@@ -1,4 +1,13 @@
-import { ChevronLeft, Dumbbell, Footprints, LayoutList, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  Bot,
+  ChevronLeft,
+  Dumbbell,
+  Footprints,
+  LayoutList,
+  RotateCcw,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
 import { type ReactNode, memo } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
@@ -18,6 +27,10 @@ interface StartWorkoutSheetProps {
   onEmptyWorkout: () => void;
   /** Open the running / cardio screen. */
   onCardio: () => void;
+  /** Open the AI / offline Smart Workout Builder sheet. */
+  onSmartBuilder?: () => void;
+  /** Open the AI Coach screen (`/ai-coach`). */
+  onAiCoach?: () => void;
 }
 
 interface StartOptionProps {
@@ -57,7 +70,7 @@ const StartOption = memo(function StartOption({
               fontSize: 12,
               fontWeight: 600,
               letterSpacing: '-0.01em',
-              color: accent ? 'var(--fs-accent-2)' : 'var(--fs-muted)',
+              color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
             }}
           >
             {badge}
@@ -96,7 +109,7 @@ const StartOption = memo(function StartOption({
         aria-hidden="true"
         style={{
           flexShrink: 0,
-          color: accent ? 'var(--fs-accent-2)' : 'var(--fs-muted)',
+          color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
           transform: isRTL ? undefined : 'rotate(180deg)',
         }}
       />
@@ -117,6 +130,8 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
   onPickTemplate,
   onEmptyWorkout,
   onCardio,
+  onSmartBuilder,
+  onAiCoach,
 }: StartWorkoutSheetProps) {
   const hasLast = Boolean(lastUsedTemplate);
 
@@ -148,6 +163,16 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
               title={`המשך · ${lastUsedTemplate.name}`}
               subtitle="התבנית האחרונה שלכם"
               onClick={onContinueLast}
+            />
+          </StaggerItem>
+        )}
+        {onSmartBuilder && (
+          <StaggerItem>
+            <StartOption
+              icon={<Wand2 size={20} strokeWidth={2} aria-hidden="true" />}
+              title="בניית אימון חכם (AI)"
+              subtitle="אימון מותאם לציוד, לזמן ולמוכנות השרירים שלכם"
+              onClick={onSmartBuilder}
             />
           </StaggerItem>
         )}
@@ -183,6 +208,16 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
             onClick={onCardio}
           />
         </StaggerItem>
+        {onAiCoach && (
+          <StaggerItem>
+            <StartOption
+              icon={<Bot size={20} strokeWidth={2} aria-hidden="true" />}
+              title="מאמן AI"
+              subtitle="שאלו מה כדאי לאמן היום או קבלו התאמות בזמן אמת"
+              onClick={onAiCoach}
+            />
+          </StaggerItem>
+        )}
       </Stagger>
     </Sheet>
   );

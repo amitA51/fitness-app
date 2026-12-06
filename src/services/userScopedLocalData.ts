@@ -63,6 +63,28 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     // joined coach X", read by onboarding. Holds the coach's name, so a
     // sign-out mid-onboarding must not leave it for the next account.
     'sparkos_joined_coach_v1',
+    // SEC-10: remaining user-scoped keys (rest days, gamification XP, streak
+    // banner state, native push rationale/token, exercise autocomplete cache,
+    // last backup clock, native resume route, local analytics, unified
+    // notification config).
+    'workout_rest_days',
+    'gamification_xp_total',
+    'gamification_xp_sessions',
+    'fitness_last_seen_streak',
+    'push_rationale_v1',
+    'push_device_token_v1',
+    'personalExercises',
+    'sparkos_last_backup_at',
+    'native_last_route',
+    'sparkos_analytics',
+    'sparkos_notification_config',
+    // Wave 3/4 user-scoped keys registered upfront so account switches stay clean.
+    'sparkos_meal_templates',
+    'sparkos_volume_landmarks',
+    'sparkos_ai_consent_coach',
+    'sparkos_ai_consent_workout_builder',
+    'sparkos_ai_consent_debrief',
+    'sparkos_ai_consent_exercise_swap',
   ] as const,
   localStorageKeyPrefixes: [
     'ai_tutorial_',
@@ -89,6 +111,9 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     'scroll:',
     // AI run reviews cached per run (pages/cardio/detail/runReviewCache.ts).
     'run_review_v1:',
+    // Wave 3/4 AI workout & weekly debrief caches.
+    'workout_debrief_v1:',
+    'weekly_debrief_v1:',
   ] as const,
 } as const;
 

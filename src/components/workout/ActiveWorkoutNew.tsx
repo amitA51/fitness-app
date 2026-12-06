@@ -1,18 +1,18 @@
 // ActiveWorkout - Main workout component that composes everything
 // This replaces the old 1295-line monolithic ActiveWorkout.tsx
 
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { ActiveExercise, PersonalItem, WorkoutSettings } from '../../types';
-
 import { getProgramDayMetadata } from '../../data/bbtProgramMetadata';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
-import { listMyAssignments } from '../../services/coach';
+import { listMyAssignments } from '../../services/coach/assignmentService';
 import { normalizeExerciseName } from '../../services/prService';
 import { TRAINING_DAYS, getProgress } from '../../services/programProgressService';
 import { ensurePersistentStorage } from '../../services/storagePersistence';
 import { prepareTemplateForStart } from '../../services/supabaseSyncOrchestrator';
+import type { ActiveExercise, PersonalItem, WorkoutSettings } from '../../types';
 import { logger } from '../../utils/logger';
+import { cn } from '../../utils/styles';
 import { showToast } from '../ui/GlobalToast';
 
 import { useWorkoutDerived, useWorkoutDispatch, useWorkoutState } from './core/WorkoutContext';
@@ -29,10 +29,13 @@ import PRCelebrationBanner from './components/PRCelebrationBanner';
 import SupersetPicker from './components/SupersetPicker';
 // Aria-live announcer for screen readers (set complete, rest start/end, PRs)
 import WorkoutAriaLive from './components/WorkoutAriaLive';
+import OverlayLoader from './components/ui/OverlayLoader';
 
 // Hooks
 import { useExerciseSuggestions } from './hooks/useExerciseSuggestions';
 import { usePersonalRecords } from './hooks/usePersonalRecords';
+import { usePreviousData } from './hooks/usePreviousData';
+import { getWorkingSetIndex } from './hooks/usePreviousSetData';
 import { useSupersetMode } from './hooks/useSupersetMode';
 import { useSwipeNavigation } from './hooks/useSwipeNavigation';
 import { useWorkoutSave } from './hooks/useWorkoutSave';
@@ -62,8 +65,6 @@ import { useWorkoutKeyboardShortcuts } from './active/useWorkoutKeyboardShortcut
 const ExerciseSelector = React.lazy(() => import('./ExerciseSelector'));
 const QuickExerciseForm = React.lazy(() => import('./QuickExerciseForm'));
 const WorkoutPlanScreen = React.lazy(() => import('./states/WorkoutPlanScreen'));
-
-import { cn } from '../../utils/styles';
 
 // ============================================================
 // TYPES
@@ -140,14 +141,23 @@ export const WorkoutContent: React.FC<{
   } | null>(null);
   const [startingCoachProgram, setStartingCoachProgram] = useState(false);
 
-  // Inline built-in-program injection: if the trainee has started the self-guided
-  // 12-week program, surface its CURRENT day as an entry on the pre-workout
-  // screen. Read-only from localStorage progress (never enrolls). Stays null for
-  // trainees who haven't started the program, so the entry simply isn't shown.
-  const [programDay, setProgramDay] = useState<{
+  // Inline built-in-program injection: read synchronously via lazy initializer
+  // (no extra mount-time useEffect render pass). Read-only from localStorage
+  // progress (never enrolls); stays null for trainees not in an active program.
+  const [programDay] = useState<{
     title: string;
     subtitle: string;
-  } | null>(null);
+  } | null>(() => {
+    const progress = getProgress();
+    if (!progress || progress.status !== 'active') return null;
+    const dayType = TRAINING_DAYS[progress.currentDayIndex] ?? 'Upper';
+    const day = getProgramDayMetadata(progress.currentWeek, dayType);
+    if (!day) return null;
+    return {
+      title: `שבוע ${progress.currentWeek} · ${day.dayHe}`,
+      subtitle: `${day.exerciseCount} תרגילים · ${day.blockHe}`,
+    };
+  });
   const [startingProgram, setStartingProgram] = useState(false);
 
   useEffect(() => {
@@ -166,21 +176,6 @@ export const WorkoutContent: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    // Synchronous localStorage read — no enrollment side effect (getProgress,
-    // not startProgram). Only active programs get an entry; not-started and
-    // completed stay off the workout-start surface (they live on the Dashboard).
-    const progress = getProgress();
-    if (!progress || progress.status !== 'active') return;
-    const dayType = TRAINING_DAYS[progress.currentDayIndex] ?? 'Upper';
-    const day = getProgramDayMetadata(progress.currentWeek, dayType);
-    if (!day) return;
-    setProgramDay({
-      title: `שבוע ${progress.currentWeek} · ${day.dayHe}`,
-      subtitle: `${day.exerciseCount} תרגילים · ${day.blockHe}`,
-    });
   }, []);
 
   // Local state
@@ -309,6 +304,14 @@ export const WorkoutContent: React.FC<{
     };
   }, [hasLiveSession]);
 
+  // Ask browser for durable IndexedDB storage once a live workout begins
+  // (covers free start, template launch, coach program, and BBT program).
+  const persistentStorageAskedRef = useRef(false);
+  useEffect(() => {
+    if (!hasLiveSession || persistentStorageAskedRef.current) return;
+    persistentStorageAskedRef.current = true;
+    void ensurePersistentStorage();
+  }, [hasLiveSession]);
   // Superset creation via picker bottom sheet + remove handler.
   const {
     supersetPickerOpen,
@@ -321,6 +324,9 @@ export const WorkoutContent: React.FC<{
     dispatch,
     defaultRestTime: workoutSettings.defaultRestTime,
   });
+
+  // Shared 5-minute cached previous working sets for NumpadOverlay history/presets.
+  const { previousSets: currentPreviousSets } = usePreviousData(derived.currentExercise?.name);
 
   // Exercise name suggestions + personal exercise library (loaded once on mount).
   const { nameSuggestions, personalExerciseLibrary } = useExerciseSuggestions();
@@ -353,8 +359,8 @@ export const WorkoutContent: React.FC<{
 
   // Celebration System
 
-  // Settings hooks
-  const { keepScreenAwake, announceSetComplete } = useWorkoutSettings();
+  // Settings hooks (WakeLock ownership is consolidated in WorkoutProvider)
+  const { announceSetComplete } = useWorkoutSettings();
   const displaySettings = useDisplaySettings();
 
   // Stabilize display setting primitives so child memo() holds when the
@@ -365,7 +371,7 @@ export const WorkoutContent: React.FC<{
   // Apply accessibility settings (this hook has side effects that apply to document)
   useAccessibilitySettings();
 
-  // All side effects (screen wake, announcements, template loading, start flow, water reminder)
+  // All side effects (announcements, template loading, start flow, water reminder)
   useWorkoutEffects({
     dispatch,
     exercises: state.exercises,
@@ -380,7 +386,6 @@ export const WorkoutContent: React.FC<{
     preWorkoutScreenShown,
     completedSetsCount: derived.completedSetsCount,
     currentExercise: derived.currentExercise,
-    keepScreenAwake,
     announceSetComplete,
     pendingTimeouts,
   });
@@ -411,8 +416,17 @@ export const WorkoutContent: React.FC<{
     return `PR: ${pr.maxWeight} ק״ג`;
   }, [derived.currentExercise, getPRForExercise]);
 
-  // Workout stats for confirm dialog
+  // Workout stats for confirm dialog — computed lazily ONLY when the finish
+  // confirmation sheet is actually open so normal set-logging never allocates it.
   const workoutStats = useMemo(() => {
+    if (!showFinishConfirm) {
+      return {
+        completedSets: 0,
+        totalVolume: 0,
+        duration: '00:00',
+        pendingSets: 0,
+      };
+    }
     const elapsed = Math.floor((Date.now() - state.startTimestamp - state.totalPausedTime) / 1000);
     // Non-warmup sets with data entered but never checked — the session
     // builder silently drops them, so the confirm dialog warns first.
@@ -431,6 +445,7 @@ export const WorkoutContent: React.FC<{
       pendingSets,
     };
   }, [
+    showFinishConfirm,
     state.startTimestamp,
     state.totalPausedTime,
     state.exercises,
@@ -516,6 +531,170 @@ export const WorkoutContent: React.FC<{
     handleSkipRest();
     handleOpenNumpad('weight');
   }, [handleSkipRest, handleOpenNumpad]);
+
+  // Direct SET_REST_TIME dispatch for rest-timer presets and manual launcher.
+  const handleSetRestTime = useCallback(
+    (seconds: number) => {
+      dispatch({ type: 'SET_REST_TIME', payload: seconds });
+    },
+    [dispatch]
+  );
+
+  const handleStartManualRestTimer = useCallback(() => {
+    const restSec =
+      derived.currentExercise?.targetRestTime || workoutSettings.defaultRestTime || 90;
+    dispatch({ type: 'SET_REST_TIME', payload: Math.max(15, restSec) });
+  }, [dispatch, derived.currentExercise?.targetRestTime, workoutSettings.defaultRestTime]);
+
+  // Plate calculator apply CTA writes the loaded barbell weight directly into the active set.
+  const handleApplyPlateWeight = useCallback(
+    (weight: number) => {
+      handleUpdateSet('weight', weight);
+      handleClosePlateCalc();
+    },
+    [handleUpdateSet, handleClosePlateCalc]
+  );
+
+  const handleOpenPlateCalcFromNumpad = useCallback(() => {
+    handleCloseNumpad();
+    handleOpenPlateCalc();
+  }, [handleCloseNumpad, handleOpenPlateCalc]);
+
+  // Locate the most recently completed non-warmup set (for zero-detour post-set
+  // RPE/RIR quick-rating inside InlineRestTimer, including across superset hops).
+  const lastCompletedWorkingSet = useMemo(() => {
+    let best: {
+      exerciseIndex: number;
+      setIndex: number;
+      completedAt: string;
+      rpe: number | null;
+    } | null = null;
+    for (let exIdx = 0; exIdx < state.exercises.length; exIdx++) {
+      const sets = state.exercises[exIdx]?.sets ?? [];
+      for (let setIdx = 0; setIdx < sets.length; setIdx++) {
+        const s = sets[setIdx];
+        if (!s || !s.completedAt || s.isWarmup || s.skipped) continue;
+        if (!best || s.completedAt > best.completedAt) {
+          best = {
+            exerciseIndex: exIdx,
+            setIndex: setIdx,
+            completedAt: s.completedAt,
+            rpe: s.rpe ?? null,
+          };
+        }
+      }
+    }
+    return best;
+  }, [state.exercises]);
+
+  const handleRateLastCompletedSet = useCallback(
+    (rpe: number | null) => {
+      if (!lastCompletedWorkingSet) return;
+      handleEditSetInList(lastCompletedWorkingSet.exerciseIndex, lastCompletedWorkingSet.setIndex, {
+        rpe,
+      });
+    },
+    [lastCompletedWorkingSet, handleEditSetInList]
+  );
+
+  // When inside a superset, surface the upcoming superset exercise name in the
+  // rest timer ("הבא בסופרסט: ..."). Because COMPLETE_SET already advances
+  // currentExerciseIndex to the next superset member, currentExercise IS the
+  // upcoming superset move while resting.
+  const supersetNextExerciseName = useMemo(() => {
+    const cur = derived.currentExercise;
+    if (!cur?.id || state.supersetGroups.length === 0) return undefined;
+    const inGroup = state.supersetGroups.some((g) => g.exercises.includes(cur.id));
+    if (!inGroup) return undefined;
+    const hasOpenSet = (cur.sets ?? []).some((s) => !s.completedAt);
+    return hasOpenSet ? cur.name : undefined;
+  }, [derived.currentExercise, state.supersetGroups]);
+
+  // Live mobile telemetry counts (working sets + current exercise volume).
+  const { completedWorkingSets, totalWorkingSets, currentExerciseVolume } = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    for (const ex of state.exercises) {
+      for (const s of ex.sets ?? []) {
+        if (s.isWarmup || s.skipped) continue;
+        total += 1;
+        if (s.completedAt) done += 1;
+      }
+    }
+    const exVol = (derived.currentExercise?.sets ?? []).reduce(
+      (sum, s) =>
+        s.completedAt && !s.isWarmup && !s.skipped ? sum + (s.weight || 0) * (s.reps || 0) : sum,
+      0
+    );
+    return { completedWorkingSets: done, totalWorkingSets: total, currentExerciseVolume: exVol };
+  }, [state.exercises, derived.currentExercise?.sets]);
+
+  // Numpad context & history props (WS-CRIT-06) — only computed while numpad is open.
+  const numpadContext = useMemo(() => {
+    if (!state.numpad.isOpen || !state.numpad.target) {
+      return {
+        exerciseName: undefined,
+        previousValue: undefined,
+        lastWorkoutValue: undefined,
+        currentValue: undefined,
+        recentValues: undefined,
+      };
+    }
+    const field = state.numpad.target;
+    const sets = derived.currentExercise?.sets ?? [];
+    const curSet = derived.currentSet;
+    const currentValue = field === 'reps' ? curSet?.reps || 0 : curSet?.weight || 0;
+
+    // Prior set in the current exercise (prefer previous working set if current is working).
+    let previousValue: number | undefined;
+    for (let i = derived.activeSetIndex - 1; i >= 0; i--) {
+      const candidate = sets[i];
+      if (!candidate || (!curSet?.isWarmup && candidate.isWarmup)) continue;
+      const val = field === 'reps' ? candidate.reps : candidate.weight;
+      if (typeof val === 'number' && val > 0) {
+        previousValue = val;
+        break;
+      }
+    }
+
+    // Matching working set from the previous workout session.
+    const workingIdx = curSet?.isWarmup ? -1 : getWorkingSetIndex(sets, derived.activeSetIndex);
+    const lastPrevSet = workingIdx >= 0 ? currentPreviousSets?.[workingIdx] : undefined;
+    const rawLast = lastPrevSet
+      ? field === 'reps'
+        ? lastPrevSet.reps
+        : lastPrevSet.weight
+      : undefined;
+    const lastWorkoutValue = typeof rawLast === 'number' && rawLast > 0 ? rawLast : undefined;
+
+    // Exercise-specific recent positive values (current session + prior session).
+    const recentSet = new Set<number>();
+    for (const s of sets) {
+      if (s.isWarmup) continue;
+      const val = field === 'reps' ? s.reps : s.weight;
+      if (typeof val === 'number' && val > 0) recentSet.add(val);
+    }
+    for (const s of currentPreviousSets ?? []) {
+      if (s.isWarmup) continue;
+      const val = field === 'reps' ? s.reps : s.weight;
+      if (typeof val === 'number' && val > 0) recentSet.add(val);
+    }
+
+    return {
+      exerciseName: derived.currentExercise?.name,
+      previousValue,
+      lastWorkoutValue,
+      currentValue,
+      recentValues: recentSet.size > 0 ? Array.from(recentSet).slice(0, 6) : undefined,
+    };
+  }, [
+    state.numpad.isOpen,
+    state.numpad.target,
+    derived.currentExercise,
+    derived.currentSet,
+    derived.activeSetIndex,
+    currentPreviousSets,
+  ]);
 
   // Mid-workout movement swap — replace the live exercise with a chosen
   // alternative from its "חלופות" sheet. Session-scoped: only the live exercise
@@ -627,7 +806,7 @@ export const WorkoutContent: React.FC<{
   // exercises at this point — the draft lives entirely in WorkoutPlanScreen).
   if (planningMode) {
     return (
-      <React.Suspense fallback={null}>
+      <React.Suspense fallback={<OverlayLoader />}>
         <WorkoutPlanScreen
           initialExercises={planDraft}
           defaultSets={workoutSettings.defaultSets ?? 3}
@@ -742,7 +921,7 @@ export const WorkoutContent: React.FC<{
   return (
     <div
       className={cn(
-        'relative flex flex-col h-dvh font-sans transition-colors duration-500 ambient-mesh ambient-mesh-soft'
+        'relative flex flex-col h-screen h-[100dvh] font-sans transition-colors duration-500'
       )}
       style={{
         background: 'var(--fs-bg)',
@@ -784,12 +963,23 @@ export const WorkoutContent: React.FC<{
           isSaving={isSaving}
           restTimerActive={state.restTimer.active}
           restTimerEndTime={state.restTimer.endTime}
+          restTimerTotalTime={state.restTimer.totalTime}
           onSkipRest={handleSkipRest}
           onAddRestTime={handleAddRestTime}
+          onSetRestTime={handleSetRestTime}
+          onStartRestTimer={handleStartManualRestTimer}
           onStartNextSet={handleStartNextSet}
           nextSetHint={nextSetHint}
           nextSetWeight={nextSetTargets?.weight}
           nextSetReps={nextSetTargets?.reps}
+          supersetNextExerciseName={supersetNextExerciseName}
+          lastCompletedSetRpe={lastCompletedWorkingSet?.rpe ?? null}
+          onRateLastSet={lastCompletedWorkingSet ? handleRateLastCompletedSet : undefined}
+          showVolumePreview={showVolumePreview}
+          totalVolume={derived.totalVolume}
+          completedWorkingSets={completedWorkingSets}
+          totalWorkingSets={totalWorkingSets}
+          currentExerciseVolume={currentExerciseVolume}
         />
 
         {/* Middle: desktop exercise rail + exercise card & live sets */}
@@ -874,9 +1064,17 @@ export const WorkoutContent: React.FC<{
         onNumpadSubmitAdvance={handleNumpadSubmitAdvance}
         onNumpadClear={handleNumpadClear}
         onCloseNumpad={handleCloseNumpad}
+        numpadExerciseName={numpadContext.exerciseName}
+        numpadPreviousValue={numpadContext.previousValue}
+        numpadLastWorkoutValue={numpadContext.lastWorkoutValue}
+        numpadCurrentValue={numpadContext.currentValue}
+        numpadRecentValues={numpadContext.recentValues}
+        numpadEquipment={currentEquipment}
+        onOpenPlateCalcFromNumpad={handleOpenPlateCalcFromNumpad}
         showPlateCalc={state.showPlateCalc}
         onClosePlateCalc={handleClosePlateCalc}
         currentSetWeight={derived.currentSet?.weight || 60}
+        onApplyPlateWeight={handleApplyPlateWeight}
         showFinishConfirm={showFinishConfirm}
         finishIntent={finishIntent}
         workoutStats={workoutStats}

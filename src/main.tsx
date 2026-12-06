@@ -2,21 +2,23 @@
 // SPARKOS FITNESS - Main Entry Point
 // ============================================================================
 
-import { LazyMotion, domMax } from 'framer-motion';
+import { LazyMotion } from 'framer-motion';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { PWAUpdatePrompt } from './components/pwa/PWAUpdatePrompt';
+import {
+  PWAUpdatePrompt,
+  flushWorkoutDraft,
+  isActiveSessionInProgress,
+} from './components/pwa/PWAUpdatePrompt';
 import { RootErrorBoundary } from './errors/RootErrorBoundary';
 import { loadSentry } from './lib/sentryLazy';
 import { preventIosFocusZoom } from './platform/iosViewport';
 import { installNativeLifecycle, restoreLastRoute } from './platform/nativeLifecycle';
 import { initAI } from './services/ai/bootstrap';
-import { checkMissedWorkouts } from './services/notificationService';
 import { initOfflineSync } from './services/offlineQueue';
 import { initPWAInstallListener } from './services/pwaInstall';
 import { hasAnalyticsConsent, onTrackingConsentChange } from './services/tracking/trackingConsent';
-import { initWebVitals } from './services/webVitals';
 import { logger } from './utils/logger';
 import { isNativePlatform } from './utils/platform';
 import './styles/global.css';
@@ -72,7 +74,13 @@ async function startAnalytics() {
   }
 
   // Web-vitals reports through Sentry, so it shares the same analytics consent.
-  initWebVitals();
+  // Dynamically imported so web-vitals stays out of the initial boot bundle.
+  try {
+    const { initWebVitals } = await import('./services/webVitals');
+    initWebVitals();
+  } catch (e) {
+    logger.app.warn('Web vitals failed to load', e);
+  }
 }
 
 if (hasAnalyticsConsent()) {
@@ -112,22 +120,91 @@ window.addEventListener('unhandledrejection', (event) => {
 // Stale-chunk recovery. After a deploy, a long-lived tab can request a hashed
 // asset that no longer exists; the SPA fallback used to answer it with HTML
 // (now /assets/* 404s, but older cached SWs may still hold the bad body). The
-// failure surfaces as "Failed to fetch dynamically imported module" mid-session
-// — a hard stop for the user. One automatic reload picks up the new deploy;
-// the sessionStorage guard prevents a reload loop when the site itself is down.
-window.addEventListener('error', (event) => {
-  const message = typeof event.message === 'string' ? event.message : '';
-  const isChunkFailure =
+// failure surfaces via Vite's `vite:preloadError`, dynamic import rejections,
+// or global script errors. Reloading picks up the new deploy — EXCEPT while a
+// workout or live cardio run is active, where we flush the draft synchronously
+// and defer behind a non-destructive notice instead of killing timers/GPS.
+const CHUNK_ERROR_RELOAD_KEY = 'chunk_error_reloaded';
+let deferredChunkReloadNotified = false;
+
+function isChunkLoadMessage(message: string): boolean {
+  return (
     message.includes('Failed to fetch dynamically imported module') ||
-    message.includes('Importing a module script failed');
-  if (!isChunkFailure) return;
-  try {
-    if (sessionStorage.getItem('chunk_error_reloaded')) return;
-    sessionStorage.setItem('chunk_error_reloaded', '1');
-  } catch {
-    // Storage unavailable — still reload once; worst case is an extra refresh.
+    message.includes('Importing a module script failed') ||
+    message.includes('Loading chunk') ||
+    message.includes('Loading CSS chunk') ||
+    message.includes('Unable to preload CSS')
+  );
+}
+
+function errorMessageOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Error) return value.message;
+  if (value && typeof value === 'object' && 'message' in value) {
+    const msg = (value as { message?: unknown }).message;
+    return typeof msg === 'string' ? msg : '';
   }
+  return '';
+}
+
+function triggerChunkRecoveryReload(force = false): void {
+  if (!force) {
+    try {
+      if (sessionStorage.getItem(CHUNK_ERROR_RELOAD_KEY)) return;
+      sessionStorage.setItem(CHUNK_ERROR_RELOAD_KEY, '1');
+    } catch {
+      // Storage unavailable — still reload once; worst case is an extra refresh.
+    }
+  }
+  flushWorkoutDraft();
   window.location.reload();
+}
+
+function handleStaleChunkError(): void {
+  if (isActiveSessionInProgress()) {
+    flushWorkoutDraft();
+    if (deferredChunkReloadNotified) return;
+    deferredChunkReloadNotified = true;
+    void import('./components/ui/GlobalToast')
+      .then(({ showToast }) => {
+        showToast('גרסה חדשה זמינה', {
+          variant: 'info',
+          position: 'top',
+          duration: 8000,
+          description: 'רעננו בסיום האימון כדי לטעון את העדכון.',
+          action: {
+            label: 'רענון',
+            onClick: () => triggerChunkRecoveryReload(true),
+          },
+        });
+      })
+      .catch(() => {
+        // Toast unavailable — draft is flushed and reload stays deferred.
+      });
+    return;
+  }
+
+  triggerChunkRecoveryReload();
+}
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  handleStaleChunkError();
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  if (!isChunkLoadMessage(errorMessageOf(event.reason))) return;
+  event.preventDefault();
+  handleStaleChunkError();
+});
+
+window.addEventListener('error', (event) => {
+  const message =
+    typeof event.message === 'string' && event.message
+      ? event.message
+      : errorMessageOf(event.error);
+  if (!isChunkLoadMessage(message)) return;
+  handleStaleChunkError();
 });
 
 initAI();
@@ -173,16 +250,29 @@ initOfflineSync();
 
 // Notification permission is now requested from Settings when the user
 // explicitly enables reminders (better UX, higher grant rates).
-// On load we only check missed workouts if permission was already granted.
-if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-  const lastWorkout = localStorage.getItem('sparkos_last_workout_date');
-  checkMissedWorkouts(lastWorkout);
+// On load we only dynamically import notificationService when permission was
+// already granted so the module stays out of the cold-boot bundle otherwise.
+if ('Notification' in window && Notification.permission === 'granted') {
+  let lastWorkout: string | null = null;
+  try {
+    lastWorkout = localStorage.getItem('sparkos_last_workout_date');
+  } catch {
+    // Storage unavailable — skip missed-workout check.
+  }
+  if (lastWorkout) {
+    void import('./services/notificationService')
+      .then(({ checkMissedWorkouts }) => checkMissedWorkouts(lastWorkout))
+      .catch((err) => logger.app.warn('Failed to load notification service', err));
+  }
 }
+
+// Async Framer Motion features loader keeps domMax out of the initial boot chunk.
+const loadMotionFeatures = () => import('framer-motion').then((m) => m.domMax);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <RootErrorBoundary>
-      <LazyMotion features={domMax}>
+      <LazyMotion features={loadMotionFeatures}>
         <App />
       </LazyMotion>
       {/* Service-worker registration + "new version" toast. The hook self-

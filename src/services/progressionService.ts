@@ -415,8 +415,8 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
   let suggestedWeight = currentWeight;
   let suggestedReps: number | null = null;
 
-  // Not enough history - give conservative recommendation
-  if (history.length < MIN_SESSIONS_FOR_CONFIDENT_RECOMMENDATION) {
+  // Zero prior sessions — brand-new movement, no baseline to suggest from yet.
+  if (history.length === 0) {
     reasons.push({
       code: 'NEW_EXERCISE',
       message: 'תרגיל חדש - ממליצים להתחזק לפני שמעלים משקל',
@@ -438,20 +438,6 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
     };
   }
 
-  // Calculate key metrics
-  const consistency = calculateConsistency(history);
-  const rpeDelta = calculateRPEDelta(history);
-  const avgRPE = lastSession?.rpe;
-  const recentRPEs = history
-    .slice(-3)
-    .map((s) => s.rpe)
-    .filter((r): r is number => r !== null);
-  const recentAvgRPE =
-    recentRPEs.length > 0 ? recentRPEs.reduce((a, b) => a + b, 0) / recentRPEs.length : null;
-
-  // Check consistency (completing sets)
-  const allSetsCompletedRecently = history.slice(-3).every((s) => s.wasCompleted);
-
   // The rep bar: the prescription's top when there is one; otherwise the
   // lifter's own best set at the top weight, which needs at least two sets at
   // that weight to say anything.
@@ -463,210 +449,290 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
       : repsAtTop.length >= 2
         ? bestRepsAtTop
         : null;
+  const avgRPE = lastSession?.rpe;
 
   // =========================================================================
-  // RULE 1: Too hard - RPE high across the session, back off
+  // COLD-START TIER (1 prior session): give a concrete 'יעד היום' on the very
+  // second workout instead of hiding all guidance until session #3.
   // =========================================================================
-  if (
-    avgRPE != null &&
-    avgRPE >= RPE_THRESHOLD_TO_DECREASE &&
-    (lastSession?.ratedSets ?? 0) >= MIN_RATED_SETS_TO_BACK_OFF
-  ) {
-    recommendation = 'DECREASE_WEIGHT';
-    suggestedWeight = lighterLoad(currentWeight, HIGH_RPE_BACKOFF, profile);
-    confidence = 85;
-    reasons.push({
-      code: 'HIGH_RPE',
-      message: `RPE גבוה (${avgRPE.toFixed(1)}) - מומלץ להוריד משקל ולהתחזק`,
-      short: `RPE ${avgRPE.toFixed(1)} בפעם הקודמת: מורידים קצת`,
-      priority: 1,
-    });
-  }
+  if (history.length < MIN_SESSIONS_FOR_CONFIDENT_RECOMMENDATION && lastSession) {
+    const metRepBar =
+      repBar !== null &&
+      repsAtTop.length > 0 &&
+      Math.min(...repsAtTop) >= repBar &&
+      (avgRPE == null || avgRPE < RPE_THRESHOLD_TO_DECREASE);
+    const easyPriorSession = avgRPE != null && avgRPE <= 7.5 && lastSession.wasCompleted;
 
-  // =========================================================================
-  // RULE 2: Getting harder - RPE increasing, consider maintaining
-  // =========================================================================
-  else if (
-    rpeDelta !== null &&
-    rpeDelta > 1 &&
-    avgRPE != null &&
-    avgRPE >= RPE_THRESHOLD_TO_MAINTAIN
-  ) {
-    recommendation = 'MAINTAIN';
-    suggestedWeight = currentWeight;
-    confidence = 75;
-    reasons.push({
-      code: 'RPE_INCREASING',
-      message: 'RPE עולה - לשמור על המשקל ולהתמקד בטכניקה',
-      short: 'המאמץ עולה מאימון לאימון: נשארים במשקל',
-      priority: 1,
-    });
-  }
-
-  // =========================================================================
-  // RULE 3: Easy - RPE low, CONSISTENT, increase weight
-  // =========================================================================
-  else if (
-    recentAvgRPE !== null &&
-    recentAvgRPE <= RPE_THRESHOLD_TO_INCREASE &&
-    consistency >= CONSISTENCY_THRESHOLD &&
-    allSetsCompletedRecently
-  ) {
-    recommendation = 'INCREASE_WEIGHT';
-
-    // The bigger step needs the strongest evidence: clearly low effort on a
-    // squat or deadlift pattern. Everything else takes the implement's step.
-    const increment =
-      profile.bigStep > profile.step && consistency >= 0.9 && isLowerBodyBarbellLift(exerciseName)
-        ? profile.bigStep
-        : profile.step;
-    suggestedWeight = heavierLoad(currentWeight, increment, profile);
-    confidence = 80;
-
-    const added = roundKg(suggestedWeight - currentWeight);
-    reasons.push({
-      code: 'CONSISTENT_EASY',
-      message: profile.repsOnly
-        ? `השלמת ${Math.round(consistency * 100)}% מהסטים בקלות - מומלץ להוסיף חזרה`
-        : `השלמת ${Math.round(consistency * 100)}% מהסטים בקלות - מומלץ להעלות ${added} ק"ג`,
-      short: 'הסטים האחרונים היו קלים: אפשר לעלות',
-      priority: 1,
-    });
-  }
-
-  // =========================================================================
-  // RULE 4: Volume increase - more reps, suggest increase
-  // =========================================================================
-  else if (lastSession && history.length >= 2 && avgRPE != null) {
-    const previousSession = history[history.length - 2];
-    if (previousSession) {
-      const repsIncrease = lastSession.reps - previousSession.reps;
-      const sameWeight = Math.abs(lastSession.weight - previousSession.weight) < 1;
-
-      if (sameWeight && repsIncrease >= targetReps && avgRPE <= RPE_THRESHOLD_TO_MAINTAIN) {
-        if (recommendation === 'MAINTAIN') {
-          recommendation = 'INCREASE_WEIGHT';
-          suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
-          confidence = 70;
-          reasons.push({
-            code: 'REPS_INCREASED',
-            message: `הגדלת חזרות ל-${lastSession.reps} - מוכן להעלות משקל`,
-            short: 'הוספת חזרות באותו משקל: אפשר לעלות',
-            priority: 2,
-          });
-        }
-      }
-    }
-  }
-
-  // =========================================================================
-  // RULE 5: Rep target (double progression) - decides whenever effort did not.
-  // Most lifters never rate a set, and a saved session keeps only the sets that
-  // were done, so "sets completed" reads 100% in real data. What is left to
-  // judge by is whether every set at the top weight reached the rep bar.
-  // =========================================================================
-  if (reasons.length === 0 && repBar !== null && repsAtTop.length > 0) {
-    if (Math.min(...repsAtTop) >= repBar && avgRPE != null && avgRPE >= RPE_THRESHOLD_TO_DECREASE) {
-      // The reps were there, but the set(s) the lifter rated were at the limit
-      // (typically a last set taken to failure). Adding load now fails that set.
-      recommendation = 'MAINTAIN';
-      suggestedWeight = currentWeight;
+    if (
+      avgRPE != null &&
+      avgRPE >= RPE_THRESHOLD_TO_DECREASE &&
+      (lastSession.ratedSets ?? 0) >= MIN_RATED_SETS_TO_BACK_OFF
+    ) {
+      recommendation = 'DECREASE_WEIGHT';
+      suggestedWeight = lighterLoad(currentWeight, HIGH_RPE_BACKOFF, profile);
       confidence = 70;
       reasons.push({
-        code: 'REP_TARGET_AT_LIMIT',
-        message: 'החזרות הושלמו, אבל במאמץ מרבי - לשמור על המשקל',
-        short: 'החזרות היו שם, אבל במאמץ מרבי: נשארים במשקל',
+        code: 'HIGH_RPE',
+        message: `RPE גבוה (${avgRPE.toFixed(1)}) - מומלץ להוריד משקל ולהתחזק`,
+        short: `RPE ${avgRPE.toFixed(1)} בפעם הקודמת: מורידים קצת`,
         priority: 1,
       });
-    } else if (Math.min(...repsAtTop) >= repBar) {
-      recommendation = 'INCREASE_WEIGHT';
-      suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
-      confidence = 75;
+    } else if (metRepBar || easyPriorSession) {
+      recommendation = profile.repsOnly ? 'INCREASE_REPS' : 'INCREASE_WEIGHT';
+      suggestedWeight = profile.repsOnly
+        ? currentWeight
+        : heavierLoad(currentWeight, profile.step, profile);
+      confidence = 55;
+      const added = roundKg(suggestedWeight - currentWeight);
       reasons.push({
-        code: 'REP_TARGET_MET',
+        code: 'COLD_START_PROGRESS',
         message: profile.repsOnly
-          ? `${repBar} חזרות בכל הסטים - הזמן להוסיף חזרה`
-          : `${repBar} חזרות בכל הסטים - הזמן להעלות משקל`,
+          ? 'האימון הקודם הסתיים בהצלחה — יעד היום: להוסיף חזרה'
+          : `האימון הקודם הסתיים בהצלחה — יעד היום: +${added} ק״ג`,
         short: profile.repsOnly
-          ? `${repBar} חזרות בכל הסטים: עכשיו אחת יותר`
-          : `${repBar} חזרות בכל הסטים: הזמן לעלות במשקל`,
+          ? 'יעד היום: +1 חזרה מהאימון הקודם'
+          : `יעד היום: +${added} ק״ג מהפעם הקודמת`,
         priority: 1,
       });
     } else {
       recommendation = 'MAINTAIN';
       suggestedWeight = currentWeight;
-      suggestedReps = repBar;
-      confidence = 70;
+      const targetRepDisplay = repBar ?? (bestRepsAtTop > 0 ? bestRepsAtTop : targetReps);
+      suggestedReps = repBar ?? (bestRepsAtTop > 0 ? bestRepsAtTop : null);
+      confidence = 50;
+      const targetPair =
+        currentWeight > 0
+          ? `${roundKg(currentWeight)}×${targetRepDisplay}`
+          : `${targetRepDisplay} חזרות`;
       reasons.push({
-        code: 'REP_TARGET_SHORT',
-        message: `להשלים ${repBar} חזרות בכל הסטים לפני העלאה`,
-        short: profile.repsOnly
-          ? `קודם ${repBar} חזרות בכל הסטים, אחר כך מוסיפים`
-          : `קודם ${repBar} חזרות בכל הסטים, אחר כך עולים`,
+        code: 'COLD_START_TARGET',
+        message: `יעד היום: לשחזר ${targetPair} או +1 חזרה`,
+        short: `יעד היום: לשחזר ${targetPair} או +1 חזרה`,
         priority: 1,
       });
     }
-  }
+  } else {
+    // Calculate key metrics for multi-session history (>= 2 sessions)
+    const consistency = calculateConsistency(history);
+    const rpeDelta = calculateRPEDelta(history);
+    const recentRPEs = history
+      .slice(-3)
+      .map((s) => s.rpe)
+      .filter((r): r is number => r !== null);
+    const recentAvgRPE =
+      recentRPEs.length > 0 ? recentRPEs.reduce((a, b) => a + b, 0) / recentRPEs.length : null;
 
-  // =========================================================================
-  // RULE 6: Steady rated effort over time. Only when nothing above decided -
-  // it used to override RULE 2's "hold, effort is rising" - and only with RPE:
-  // without it the consistency figure is always 100% and proves nothing.
-  // =========================================================================
-  if (
-    reasons.length === 0 &&
-    consistency >= 0.9 &&
-    history.length >= 4 &&
-    lastSession?.rpe != null
-  ) {
-    recommendation = 'INCREASE_WEIGHT';
-    suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
-    confidence = Math.min(85, confidence + 15);
-    reasons.push({
-      code: 'CONSISTENT_LONG_TERM',
-      message: `עקביות גבוהה (${Math.round(consistency * 100)}%) ב-${history.length} אימונים - הגיע הזמן להעלות`,
-      short: `ביצוע יציב ב-${history.length} אימונים: אפשר לעלות`,
-      priority: 3,
-    });
-  }
+    // Check consistency (completing sets)
+    const allSetsCompletedRecently = history.slice(-3).every((s) => s.wasCompleted);
 
-  // =========================================================================
-  // RULE 7: Very fresh (low RPE, low volume) - might need more volume first
-  // =========================================================================
-  const rpeForRule6 = avgRPE;
-  // Compare TOTAL session volume against EXPECTED total volume (sets*reps*weight).
-  // Previously the threshold was a single set's volume (targetReps*weight*0.5),
-  // so for any multi-set session the branch was unreachable (PR-3).
-  const expectedSessionVolume = targetSets * targetReps * currentWeight;
-  if (
-    lastSession &&
-    lastSession.volume < expectedSessionVolume * 0.5 &&
-    rpeForRule6 != null &&
-    rpeForRule6 < 5
-  ) {
-    reasons.push({
-      code: 'LOW_VOLUME',
-      message: 'נפח נמוך - מומלץ להוסיף סטים לפני שמעלים משקל',
-      short: 'המאמץ היה קל: קודם עוד חזרות',
-      priority: 2,
-    });
-    if (recommendation === 'INCREASE_WEIGHT') {
-      recommendation = 'INCREASE_REPS';
-      // More reps at the same load: the increase computed above no longer applies.
-      suggestedWeight = currentWeight;
+    // =========================================================================
+    // RULE 1: Too hard - RPE high across the session, back off
+    // =========================================================================
+    if (
+      avgRPE != null &&
+      avgRPE >= RPE_THRESHOLD_TO_DECREASE &&
+      (lastSession?.ratedSets ?? 0) >= MIN_RATED_SETS_TO_BACK_OFF
+    ) {
+      recommendation = 'DECREASE_WEIGHT';
+      suggestedWeight = lighterLoad(currentWeight, HIGH_RPE_BACKOFF, profile);
+      confidence = 85;
+      reasons.push({
+        code: 'HIGH_RPE',
+        message: `RPE גבוה (${avgRPE.toFixed(1)}) - מומלץ להוריד משקל ולהתחזק`,
+        short: `RPE ${avgRPE.toFixed(1)} בפעם הקודמת: מורידים קצת`,
+        priority: 1,
+      });
     }
-  }
 
-  // =========================================================================
-  // Default: maintain
-  // =========================================================================
-  if (reasons.length === 0) {
-    reasons.push({
-      code: 'GENERAL_MAINTAIN',
-      message: 'המשך להתאמן במשקל הנוכחי ובנה ביטחון',
-      short: 'ממשיכים במשקל של הפעם הקודמת',
-      priority: 1,
-    });
+    // =========================================================================
+    // RULE 2: Getting harder - RPE increasing, consider maintaining
+    // =========================================================================
+    else if (
+      rpeDelta !== null &&
+      rpeDelta > 1 &&
+      avgRPE != null &&
+      avgRPE >= RPE_THRESHOLD_TO_MAINTAIN
+    ) {
+      recommendation = 'MAINTAIN';
+      suggestedWeight = currentWeight;
+      confidence = 75;
+      reasons.push({
+        code: 'RPE_INCREASING',
+        message: 'RPE עולה - לשמור על המשקל ולהתמקד בטכניקה',
+        short: 'המאמץ עולה מאימון לאימון: נשארים במשקל',
+        priority: 1,
+      });
+    }
+
+    // =========================================================================
+    // RULE 3: Easy - RPE low, CONSISTENT, increase weight
+    // =========================================================================
+    else if (
+      recentAvgRPE !== null &&
+      recentAvgRPE <= RPE_THRESHOLD_TO_INCREASE &&
+      consistency >= CONSISTENCY_THRESHOLD &&
+      allSetsCompletedRecently
+    ) {
+      recommendation = 'INCREASE_WEIGHT';
+
+      // The bigger step needs the strongest evidence: clearly low effort on a
+      // squat or deadlift pattern. Everything else takes the implement's step.
+      const increment =
+        profile.bigStep > profile.step && consistency >= 0.9 && isLowerBodyBarbellLift(exerciseName)
+          ? profile.bigStep
+          : profile.step;
+      suggestedWeight = heavierLoad(currentWeight, increment, profile);
+      confidence = 80;
+
+      const added = roundKg(suggestedWeight - currentWeight);
+      reasons.push({
+        code: 'CONSISTENT_EASY',
+        message: profile.repsOnly
+          ? `השלמתם ${Math.round(consistency * 100)}% מהסטים בקלות — מומלץ להוסיף חזרה`
+          : `השלמתם ${Math.round(consistency * 100)}% מהסטים בקלות — מומלץ להעלות ${added} ק״ג`,
+        short: 'הסטים האחרונים היו קלים: אפשר לעלות',
+        priority: 1,
+      });
+    }
+
+    // =========================================================================
+    // RULE 4: Volume increase - more reps, suggest increase
+    // =========================================================================
+    else if (lastSession && history.length >= 2 && avgRPE != null) {
+      const previousSession = history[history.length - 2];
+      if (previousSession) {
+        const repsIncrease = lastSession.reps - previousSession.reps;
+        const sameWeight = Math.abs(lastSession.weight - previousSession.weight) < 1;
+
+        if (sameWeight && repsIncrease >= targetReps && avgRPE <= RPE_THRESHOLD_TO_MAINTAIN) {
+          if (recommendation === 'MAINTAIN') {
+            recommendation = 'INCREASE_WEIGHT';
+            suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
+            confidence = 70;
+            reasons.push({
+              code: 'REPS_INCREASED',
+              message: `הגדלתם חזרות ל-${lastSession.reps} — מוכנים להעלות משקל`,
+              short: 'הוספתם חזרות באותו משקל: אפשר לעלות',
+              priority: 2,
+            });
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // RULE 5: Rep target (double progression) - decides whenever effort did not.
+    // Most lifters never rate a set, and a saved session keeps only the sets that
+    // were done, so "sets completed" reads 100% in real data. What is left to
+    // judge by is whether every set at the top weight reached the rep bar.
+    // =========================================================================
+    if (reasons.length === 0 && repBar !== null && repsAtTop.length > 0) {
+      if (
+        Math.min(...repsAtTop) >= repBar &&
+        avgRPE != null &&
+        avgRPE >= RPE_THRESHOLD_TO_DECREASE
+      ) {
+        // The reps were there, but the set(s) the lifter rated were at the limit
+        // (typically a last set taken to failure). Adding load now fails that set.
+        recommendation = 'MAINTAIN';
+        suggestedWeight = currentWeight;
+        confidence = 70;
+        reasons.push({
+          code: 'REP_TARGET_AT_LIMIT',
+          message: 'החזרות הושלמו, אבל במאמץ מרבי - לשמור על המשקל',
+          short: 'החזרות היו שם, אבל במאמץ מרבי: נשארים במשקל',
+          priority: 1,
+        });
+      } else if (Math.min(...repsAtTop) >= repBar) {
+        recommendation = 'INCREASE_WEIGHT';
+        suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
+        confidence = 75;
+        reasons.push({
+          code: 'REP_TARGET_MET',
+          message: profile.repsOnly
+            ? `${repBar} חזרות בכל הסטים - הזמן להוסיף חזרה`
+            : `${repBar} חזרות בכל הסטים - הזמן להעלות משקל`,
+          short: profile.repsOnly
+            ? `${repBar} חזרות בכל הסטים: עכשיו אחת יותר`
+            : `${repBar} חזרות בכל הסטים: הזמן לעלות במשקל`,
+          priority: 1,
+        });
+      } else {
+        recommendation = 'MAINTAIN';
+        suggestedWeight = currentWeight;
+        suggestedReps = repBar;
+        confidence = 70;
+        reasons.push({
+          code: 'REP_TARGET_SHORT',
+          message: `להשלים ${repBar} חזרות בכל הסטים לפני העלאה`,
+          short: profile.repsOnly
+            ? `קודם ${repBar} חזרות בכל הסטים, אחר כך מוסיפים`
+            : `קודם ${repBar} חזרות בכל הסטים, אחר כך עולים`,
+          priority: 1,
+        });
+      }
+    }
+
+    // =========================================================================
+    // RULE 6: Steady rated effort over time. Only when nothing above decided -
+    // it used to override RULE 2's "hold, effort is rising" - and only with RPE:
+    // without it the consistency figure is always 100% and proves nothing.
+    // =========================================================================
+    if (
+      reasons.length === 0 &&
+      consistency >= 0.9 &&
+      history.length >= 4 &&
+      lastSession?.rpe != null
+    ) {
+      recommendation = 'INCREASE_WEIGHT';
+      suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
+      confidence = Math.min(85, confidence + 15);
+      reasons.push({
+        code: 'CONSISTENT_LONG_TERM',
+        message: `עקביות גבוהה (${Math.round(consistency * 100)}%) ב-${history.length} אימונים - הגיע הזמן להעלות`,
+        short: `ביצוע יציב ב-${history.length} אימונים: אפשר לעלות`,
+        priority: 3,
+      });
+    }
+
+    // =========================================================================
+    // RULE 7: Very fresh (low RPE, low volume) - might need more volume first
+    // =========================================================================
+    const rpeForRule6 = avgRPE;
+    // Compare TOTAL session volume against EXPECTED total volume (sets*reps*weight).
+    // Previously the threshold was a single set's volume (targetReps*weight*0.5),
+    // so for any multi-set session the branch was unreachable (PR-3).
+    const expectedSessionVolume = targetSets * targetReps * currentWeight;
+    if (
+      lastSession &&
+      lastSession.volume < expectedSessionVolume * 0.5 &&
+      rpeForRule6 != null &&
+      rpeForRule6 < 5
+    ) {
+      reasons.push({
+        code: 'LOW_VOLUME',
+        message: 'נפח נמוך - מומלץ להוסיף סטים לפני שמעלים משקל',
+        short: 'המאמץ היה קל: קודם עוד חזרות',
+        priority: 2,
+      });
+      if (recommendation === 'INCREASE_WEIGHT') {
+        recommendation = 'INCREASE_REPS';
+        // More reps at the same load: the increase computed above no longer applies.
+        suggestedWeight = currentWeight;
+      }
+    }
+
+    // =========================================================================
+    // Default: maintain
+    // =========================================================================
+    if (reasons.length === 0) {
+      reasons.push({
+        code: 'GENERAL_MAINTAIN',
+        message: 'המשיכו להתאמן במשקל הנוכחי ובנו ביטחון',
+        short: 'ממשיכים במשקל של הפעם הקודמת',
+        priority: 1,
+      });
+    }
   }
 
   if (recoveryScore != null && Number.isFinite(recoveryScore)) {
@@ -690,7 +756,7 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
       confidence = Math.min(confidence, 65);
       reasons.push({
         code: 'FAIR_RECOVERY',
-        message: `התאוששות חלקית (${Math.round(recoveryScore)}/100) - שמור משקל לפני העלאת עומס`,
+        message: `התאוששות חלקית (${Math.round(recoveryScore)}/100) — שמרו על המשקל לפני העלאת עומס`,
         short: 'התאוששות חלקית היום: נשארים במשקל',
         priority: 90,
       });
@@ -718,7 +784,7 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
       confidence = Math.min(confidence, 68);
       reasons.push({
         code: 'ELEVATED_TRAINING_LOAD',
-        message: `עומס אימון בינוני (${Math.round(fatigueScore)}/100) - שמור משקל לפני העלאה`,
+        message: `עומס אימון בינוני (${Math.round(fatigueScore)}/100) — שמרו על המשקל לפני העלאה`,
         short: 'עומס שבועי מוגבר: נשארים במשקל',
         priority: 95,
       });

@@ -65,7 +65,8 @@ export function useTemplates() {
     };
   }, [templates]);
 
-  /** Maps the sheet's draft rows onto the stored template shape. */
+  /** Maps the sheet's draft rows onto the stored template shape, preserving
+   *  prescribed metadata (targetWeight, notes, tempo, programExtras, sets). */
   const toTemplateExercises = useCallback(
     (templateExercises: TemplateExerciseInput[]): WorkoutTemplateExercise[] =>
       templateExercises.map((ex, i) => ({
@@ -75,10 +76,14 @@ export function useTemplates() {
         targetMuscle: ex.targetMuscle ?? '',
         targetSets: ex.targetSets,
         targetReps: ex.targetReps,
-        targetWeight: null,
+        targetWeight: ex.targetWeight ?? null,
         restSeconds: ex.restSeconds,
         order: i,
-        notes: '',
+        notes: ex.notes ?? '',
+        ...(ex.muscleGroup ? { muscleGroup: ex.muscleGroup } : {}),
+        ...(ex.tempo ? { tempo: ex.tempo } : {}),
+        ...(ex.sets && ex.sets.length > 0 ? { sets: ex.sets } : {}),
+        ...(ex.programExtras ? { programExtras: ex.programExtras } : {}),
         ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
         ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
       })),
@@ -176,6 +181,10 @@ export function useTemplates() {
       restSeconds: ex.restSeconds,
       order: i,
       notes: ex.notes,
+      ...(ex.muscleGroup ? { muscleGroup: ex.muscleGroup } : {}),
+      ...(ex.tempo ? { tempo: ex.tempo } : {}),
+      ...(ex.sets && ex.sets.length > 0 ? { sets: ex.sets } : {}),
+      ...(ex.programExtras ? { programExtras: ex.programExtras } : {}),
       ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
       ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
     }));

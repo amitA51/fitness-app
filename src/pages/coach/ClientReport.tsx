@@ -42,7 +42,9 @@ import {
 } from './client/reportMetrics';
 import { CardioTotals } from './client/sessionCardio';
 
-const REPORT_DAYS = 30;
+const DEFAULT_REPORT_DAYS = 30;
+const REPORT_RANGE_OPTIONS = [30, 60, 90] as const;
+type ReportDays = (typeof REPORT_RANGE_OPTIONS)[number];
 /** How many in-range PRs the report lists before truncating (print space). */
 const MAX_PR_ROWS = 12;
 
@@ -73,7 +75,7 @@ async function loadReportData(clientId: string): Promise<ReportData> {
       getClientSessions(clientId, 100, { throwOnError: true }),
       getClientBodyWeight(clientId, { throwOnError: true }),
       getClientPRs(clientId, { throwOnError: true }),
-      getClientNutrition(clientId, 40, { throwOnError: true }),
+      getClientNutrition(clientId, 90, { throwOnError: true }),
       listCoachAssignments(clientId, { throwOnError: true }),
       // Adherence is a nice-to-have aggregate — a failure here must not sink
       // the whole report, so it degrades to its empty state.
@@ -96,6 +98,7 @@ export default function ClientReport() {
   const navigate = useNavigate();
   const q = useAsyncData<ReportData | null>(() => loadReportData(id), null, [id]);
   const [notes, setNotes] = useState('');
+  const [reportDays, setReportDays] = useState<ReportDays>(DEFAULT_REPORT_DAYS);
 
   // Browser print dialogs derive the default PDF filename from document.title.
   const clientName = q.data?.clientName;
@@ -108,7 +111,7 @@ export default function ClientReport() {
     };
   }, [clientName]);
 
-  const range = buildReportRange(REPORT_DAYS);
+  const range = useMemo(() => buildReportRange(reportDays), [reportDays]);
 
   // Web Share text — built from the SAME pure aggregates the report renders, so
   // the WhatsApp message and the printout never disagree. Memoized on the data.
@@ -122,14 +125,14 @@ export default function ClientReport() {
       : undefined;
     return buildShareSummary({
       clientName: q.data.clientName,
-      days: REPORT_DAYS,
+      days: reportDays,
       training,
       weightTrend,
       prCount: prsInRange.length,
       nutrition,
       cardio: computeCardioSummary(q.data.sessions, range),
     });
-  }, [q.data, range]);
+  }, [q.data, range, reportDays]);
 
   // Feature-detect Web Share (mobile/PWA) — the button stays hidden on desktop
   // where navigator.share is unavailable, so we never show a dead control.
@@ -203,7 +206,14 @@ export default function ClientReport() {
             <ListSkeleton rows={6} />
           </div>
         ) : (
-          <ReportBody data={q.data} range={range} notes={notes} onNotesChange={setNotes} />
+          <ReportBody
+            data={q.data}
+            range={range}
+            reportDays={reportDays}
+            onChangeDays={setReportDays}
+            notes={notes}
+            onNotesChange={setNotes}
+          />
         )}
       </div>
     </div>
@@ -212,14 +222,45 @@ export default function ClientReport() {
 
 // ── Report body ──────────────────────────────────────────────────────────────
 
+function ReportEmptyHint({
+  message,
+  reportDays,
+  onExpand,
+}: {
+  message: string;
+  reportDays: ReportDays;
+  onExpand: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <InlineEmpty>{message}</InlineEmpty>
+      {reportDays < 90 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onExpand}
+          className="report-no-print"
+          style={{ color: 'var(--fs-accent-text)' }}
+        >
+          הרחבת הטווח ל-90 ימים
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ReportBody({
   data,
   range,
+  reportDays,
+  onChangeDays,
   notes,
   onNotesChange,
 }: {
   data: ReportData;
   range: ReportRange;
+  reportDays: ReportDays;
+  onChangeDays: (days: ReportDays) => void;
   notes: string;
   onNotesChange: (next: string) => void;
 }) {
@@ -240,9 +281,45 @@ function ReportBody({
 
   return (
     <>
+      {/* Range switcher — screen only, hidden on print */}
+      <div
+        role="group"
+        aria-label="טווח הדוח"
+        className="report-no-print flex items-center gap-2 mb-3"
+      >
+        {REPORT_RANGE_OPTIONS.map((days) => {
+          const active = reportDays === days;
+          return (
+            <button
+              key={days}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChangeDays(days)}
+              className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 999,
+                border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+                background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+                color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <bdi dir="ltr">{days}</bdi> ימים
+            </button>
+          );
+        })}
+      </div>
+
       {/* Report header — printed. */}
       <header className="report-section" style={sectionStyle}>
-        <p style={kickerStyle}>דוח התקדמות · {REPORT_DAYS} הימים האחרונים</p>
+        <p style={kickerStyle}>
+          דוח התקדמות · <bdi dir="ltr">{reportDays}</bdi> הימים האחרונים
+        </p>
         <h1
           style={{
             fontFamily: 'var(--font-display)',
@@ -270,7 +347,11 @@ function ReportBody({
       {/* Training summary */}
       <ReportSection title="סיכום אימונים">
         {training.sessionCount === 0 ? (
-          <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
+          <ReportEmptyHint
+            message={`לא נרשמו אימונים ב-${reportDays} הימים האחרונים.`}
+            reportDays={reportDays}
+            onExpand={() => onChangeDays(90)}
+          />
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
@@ -303,7 +384,11 @@ function ReportBody({
       {/* Body weight trend */}
       <ReportSection title="מגמת משקל גוף">
         {weightTrend === null ? (
-          <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
+          <ReportEmptyHint
+            message={`לא נרשמו מדידות משקל ב-${reportDays} הימים האחרונים.`}
+            reportDays={reportDays}
+            onExpand={() => onChangeDays(90)}
+          />
         ) : (
           <>
             <div className="grid grid-cols-3 gap-3">
@@ -341,7 +426,11 @@ function ReportBody({
       {/* PRs in range */}
       <ReportSection title="שיאים אישיים">
         {prsInRange.length === 0 ? (
-          <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
+          <ReportEmptyHint
+            message={`לא נרשמו שיאים אישיים ב-${reportDays} הימים האחרונים.`}
+            reportDays={reportDays}
+            onExpand={() => onChangeDays(90)}
+          />
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {prsInRange.slice(0, MAX_PR_ROWS).map((p) => (
@@ -379,7 +468,11 @@ function ReportBody({
       {NUTRITION_TRAINEE_UI_ENABLED && (
         <ReportSection title="תזונה">
           {nutrition.daysLogged === 0 ? (
-            <InlineEmpty>אין נתונים בתקופה זו</InlineEmpty>
+            <ReportEmptyHint
+              message={`לא תועדה תזונה ב-${reportDays} הימים האחרונים.`}
+              reportDays={reportDays}
+              onExpand={() => onChangeDays(90)}
+            />
           ) : (
             <div className="grid grid-cols-3 gap-3">
               <Stat label="ימי תיעוד" value={String(nutrition.daysLogged)} />
@@ -458,21 +551,23 @@ function ReportBody({
 const sectionStyle: React.CSSProperties = {
   background: 'var(--fs-surface)',
   border: '1px solid var(--fs-surface-2)',
+  borderRadius: 'var(--radius-xl)',
+  boxShadow: 'var(--elevation-1)',
   padding: '16px 18px',
   marginBottom: 12,
 };
 
 const kickerStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 11,
-  letterSpacing: '-0.01em',
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 700,
   color: 'var(--fs-muted)',
   margin: 0,
 };
 
 const metaTextStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 11,
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
   color: 'var(--fs-muted)',
   margin: 0,
 };
@@ -499,17 +594,17 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div>
       <div style={metaTextStyle}>{label}</div>
       <div
-        className="kinetic-number"
-        dir="ltr"
         style={{
           fontFamily: 'var(--font-display)',
           fontSize: 22,
           fontWeight: 700,
           color: 'var(--fs-heading)',
-          textAlign: 'right',
+          textAlign: 'start',
         }}
       >
-        {value}
+        <bdi dir="ltr" className="kinetic-number">
+          {value}
+        </bdi>
       </div>
     </div>
   );

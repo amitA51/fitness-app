@@ -39,6 +39,8 @@ export interface SetProgressProps {
   warmupCompleted?: number;
   /** Whether the currently active set is a warmup. */
   activeIsWarmup?: boolean;
+  /** Optional handler invoked when a completed segment is tapped (e.g. jump straight into SetEditBottomSheet). */
+  onSelectSet?: (setIndex: number) => void;
 }
 
 export const SetProgress = memo<SetProgressProps>(
@@ -52,6 +54,7 @@ export const SetProgress = memo<SetProgressProps>(
     warmupTotal,
     warmupCompleted,
     activeIsWarmup,
+    onSelectSet,
   }) => {
     if (total <= 0) return null;
 
@@ -114,63 +117,128 @@ export const SetProgress = memo<SetProgressProps>(
       ariaText = `הבא, סט ${activePosition} מתוך ${total}`;
     }
 
+    const interactive = Boolean(onSelectSet && completed > 0);
+
+    const segments = Array.from({ length: total }).map((_, idx) => {
+      const isCompleted = idx < completed;
+      const isCurrent = !isComplete && idx === current;
+      const isWarmup = warmupIndices?.has(idx) ?? false;
+
+      let background = 'var(--fs-surface-2)';
+      if (isCompleted) {
+        background = isWarmup
+          ? 'color-mix(in srgb, var(--fs-accent) 45%, transparent)'
+          : 'var(--fs-accent)';
+      } else if (isCurrent) {
+        background = 'var(--fs-accent-2)';
+      }
+
+      if (interactive && isCompleted && onSelectSet) {
+        return (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: positional segments derived from a count, never reordered
+            key={idx}
+            type="button"
+            onClick={() => onSelectSet(idx)}
+            aria-label={isWarmup ? `עריכת סט חימום ${idx + 1}` : `עריכת סט ${idx + 1}`}
+            title={`עריכת סט ${idx + 1}`}
+            className="focus-ring"
+            style={{
+              flex: 1,
+              minWidth: 6,
+              minHeight: 44,
+              marginBlock: -16,
+              paddingBlock: 19,
+              paddingInline: 0,
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: '100%',
+                height: 5,
+                borderRadius: 999,
+                background,
+                transition: 'background-color 250ms ease, transform 150ms ease',
+              }}
+            />
+          </button>
+        );
+      }
+
+      return (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: positional segments derived from a count, never reordered
+          key={idx}
+          style={{
+            flex: 1,
+            height: 4,
+            minWidth: 6,
+            borderRadius: 999,
+            background,
+            boxShadow: isCurrent
+              ? '0 0 6px color-mix(in srgb, var(--fs-accent-2) 55%, transparent)'
+              : 'none',
+            transition: 'background-color 250ms ease, box-shadow 250ms ease',
+          }}
+        />
+      );
+    });
+
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
         {/* Segmented spine. NO hardcoded `direction` — the spine inherits the
             document direction so segment 1 sits at the READING START and the
             fill advances the way the language is read (right→left in Hebrew).
-            A forced `direction: ltr` made the bar fill away from the reading
-            start, which is the mirrored-progress defect RTL platforms (iOS,
-            Android, Bootstrap RTL) all avoid. */}
-        {/* biome-ignore lint/a11y/useFocusableInteractive: a progressbar is a read-only status indicator (WAI-ARIA APG); a keyboard tab stop here would be non-actionable and harm focus order (WCAG 2.4.3). */}
-        <div
-          style={{ display: 'flex', gap: 3, flex: 1 }}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={completed}
-          aria-label={`התקדמות סטים, ${ariaText}`}
-        >
-          {Array.from({ length: total }).map((_, idx) => {
-            const isCompleted = idx < completed;
-            const isCurrent = !isComplete && idx === current;
-            const isWarmup = warmupIndices?.has(idx) ?? false;
-
-            let background = 'var(--fs-surface-2)';
-            if (isCompleted) {
-              background = isWarmup
-                ? 'color-mix(in srgb, var(--fs-accent) 45%, transparent)'
-                : 'var(--fs-accent)';
-            } else if (isCurrent) {
-              background = 'var(--fs-accent-2)';
-            }
-
-            return (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: positional segments derived from a count, never reordered
-                key={idx}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  minWidth: 6,
-                  borderRadius: 999,
-                  background,
-                  boxShadow: isCurrent
-                    ? '0 0 6px color-mix(in srgb, var(--fs-accent-2) 55%, transparent)'
-                    : 'none',
-                  transition: 'background-color 250ms ease, box-shadow 250ms ease',
-                }}
-              />
-            );
-          })}
-        </div>
+            When completed segments are tappable (onSelectSet), the read-only
+            progressbar status lives beside the interactive button group so
+            screen readers never encounter interactive controls inside a
+            presentational progressbar. */}
+        {interactive ? (
+          <>
+            <div
+              role="progressbar"
+              tabIndex={-1}
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={completed}
+              aria-label={`התקדמות סטים, ${ariaText}`}
+              className="sr-only"
+            />
+            <div
+              role="group"
+              aria-label="עריכת סטים שהושלמו"
+              style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 1 }}
+            >
+              {segments}
+            </div>
+          </>
+        ) : (
+          /* biome-ignore lint/a11y/useFocusableInteractive: a progressbar is a read-only status indicator (WAI-ARIA APG); a keyboard tab stop here would be non-actionable and harm focus order (WCAG 2.4.3). */
+          <div
+            style={{ display: 'flex', gap: 3, flex: 1 }}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={completed}
+            aria-label={`התקדמות סטים, ${ariaText}`}
+          >
+            {segments}
+          </div>
+        )}
 
         {/* "הבא · סט X מתוך Y" — numbers dir="ltr" */}
         <span
           style={{
             flexShrink: 0,
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontFamily: 'var(--font-body)',
+            fontSize: 11.5,
             fontWeight: 600,
             letterSpacing: '-0.01em',
             color: 'var(--fs-muted)',

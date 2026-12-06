@@ -93,7 +93,7 @@ export function SignUpStep({
       if (!validate()) return;
 
       if (!isSupabaseConfigured) {
-        setGeneralError('ההרשמה אינה זמינה כרגע. אפשר להמשיך כאורח ולהירשם מאוחר יותר.');
+        setGeneralError('ההרשמה אינה זמינה כרגע. אפשר להמשיך במצב אורח ולהירשם מאוחר יותר.');
         return;
       }
 
@@ -171,7 +171,7 @@ export function SignUpStep({
           className="w-20 h-20 flex items-center justify-center mb-6"
           style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
         >
-          <MailOpen size={36} style={{ color: 'var(--color-ink-on-accent)' }} />
+          <MailOpen size={36} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
         </m.div>
 
         <m.h2
@@ -218,7 +218,7 @@ export function SignUpStep({
             wordBreak: 'break-all',
           }}
         >
-          {form.email}
+          <span dir="ltr">{form.email}</span>
         </m.p>
 
         <m.p
@@ -247,17 +247,18 @@ export function SignUpStep({
             type="button"
             onClick={handleResend}
             disabled={resendCooldown > 0 || resendStatus === 'sending'}
-            className="active:scale-[0.98] transition-transform disabled:active:scale-100"
+            className="focus-ring active:scale-[0.98] transition-transform disabled:active:scale-100"
             style={{
               minHeight: '44px',
+              minWidth: '44px',
               paddingInline: '8px',
               background: 'none',
               border: 'none',
               cursor: resendCooldown > 0 || resendStatus === 'sending' ? 'default' : 'pointer',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '12px',
-              letterSpacing: '-0.01em',
-              color: resendCooldown > 0 ? 'var(--fs-muted)' : 'var(--fs-accent)',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: resendCooldown > 0 ? 'var(--fs-muted)' : 'var(--fs-accent-text)',
               opacity: resendStatus === 'sending' ? 0.6 : 1,
             }}
           >
@@ -274,7 +275,7 @@ export function SignUpStep({
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: '13px',
-              color: resendStatus === 'error' ? 'var(--color-error)' : 'var(--fs-muted)',
+              color: resendStatus === 'error' ? 'var(--color-error-fg)' : 'var(--fs-muted)',
               margin: 0,
             }}
           >
@@ -300,7 +301,7 @@ export function SignUpStep({
       {/* Back button */}
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" className="ltr:rotate-180" />
           חזרה
         </GhostLink>
       </div>
@@ -341,10 +342,9 @@ export function SignUpStep({
             </h2>
             <p
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '10px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '13px',
                 color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
                 marginTop: '6px',
               }}
             >
@@ -356,10 +356,10 @@ export function SignUpStep({
           <m.div variants={staggerItem} className="flex items-center gap-3 mt-1">
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '9px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '11px',
+                fontWeight: 600,
                 color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
               }}
             >
               פרופיל
@@ -374,7 +374,7 @@ export function SignUpStep({
               value={form.fullName}
               onChange={(val) => setForm((f) => ({ ...f, fullName: val }))}
               placeholder="ישראל ישראלי"
-              icon={<User size={16} />}
+              icon={<User size={16} aria-hidden="true" />}
               error={errors.fullName}
               autoComplete="name"
               enterKeyHint="next"
@@ -389,8 +389,8 @@ export function SignUpStep({
               inputMode="email"
               value={form.email}
               onChange={(val) => setForm((f) => ({ ...f, email: val }))}
-              placeholder="your@email.com"
-              icon={<Mail size={16} />}
+              placeholder="name@example.co.il"
+              icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
               autoComplete="email"
               enterKeyHint="next"
@@ -401,10 +401,10 @@ export function SignUpStep({
           <m.div variants={staggerItem} className="flex items-center gap-3 mt-1">
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '9px',
+                fontFamily: 'var(--font-body)',
+                fontSize: '11px',
+                fontWeight: 600,
                 color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
               }}
             >
               אבטחה
@@ -517,7 +517,7 @@ export function SignUpStep({
               className="text-center m-0"
               style={{ fontFamily: 'var(--font-body)', fontSize: 13.5, color: 'var(--fs-muted)' }}
             >
-              כבר יש לכם חשבון?{' '}
+              כבר יש חשבון?{' '}
               <button
                 type="button"
                 onClick={onSwitchToSignIn}

@@ -133,7 +133,6 @@ export default function Program() {
     <div
       dir="rtl"
       lang="he"
-      className="ambient-mesh ambient-mesh-soft"
       style={{ background: 'var(--fs-bg)', color: 'var(--fs-ink)', minHeight: '100dvh' }}
     >
       <div className="page-shell page-shell--wide">
@@ -194,28 +193,22 @@ export default function Program() {
                   <span dir="ltr">{pct}%</span>
                 </div>
                 <div
+                  aria-hidden="true"
                   style={{
                     height: 8,
                     borderRadius: 999,
                     background: 'var(--fs-surface-2)',
                     overflow: 'hidden',
-                    // Fill grows left→right (week 1 → 12), matching the SetProgress
-                    // spine. Without this, the RTL page fills the bar from the right,
-                    // which reads as "backwards" for a forward-time progression.
-                    direction: 'ltr',
                   }}
                 >
                   <m.div
-                    // scaleX instead of width: width animation is a layout-driving
-                    // property, scaleX is composited. The track is `direction: ltr`
-                    // above, so the origin is the left edge in both locales.
                     initial={reduceMotion ? false : { scaleX: 0 }}
                     animate={{ scaleX: pct / 100 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
                     style={{
                       height: '100%',
                       width: '100%',
-                      transformOrigin: 'left center',
+                      transformOrigin: 'var(--progress-fill-origin-inline-start)',
                       background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
                       borderRadius: 999,
                     }}
@@ -255,7 +248,7 @@ export default function Program() {
                     }}
                   >
                     <PartyPopper size={20} aria-hidden />
-                    סיימת את כל {BBT_PROGRAM.totalWeeks} השבועות! כל הכבוד.
+                    סיימתם את כל {BBT_PROGRAM.totalWeeks} השבועות! כל הכבוד.
                   </div>
                 )}
               </StaggerItem>
@@ -645,11 +638,11 @@ function DayCard({
                         <span
                           style={{
                             marginInlineStart: 6,
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 9.5,
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 11,
                             fontWeight: 700,
                             letterSpacing: '-0.01em',
-                            color: 'var(--fs-accent-2)',
+                            color: 'var(--fs-accent-text)',
                           }}
                         >
                           הוחלף
@@ -674,11 +667,10 @@ function DayCard({
                       color: 'var(--fs-muted)',
                       fontSize: 12,
                       marginTop: 3,
-                      direction: 'ltr',
-                      textAlign: 'right',
+                      textAlign: 'start',
                     }}
                   >
-                    {chosenEn}
+                    <bdi dir="ltr">{chosenEn}</bdi>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                     <Tag>
@@ -718,7 +710,7 @@ function DayCard({
                                 fontSize: 11.5,
                                 fontWeight: 600,
                                 padding: '7px 11px',
-                                minHeight: 36,
+                                minHeight: 44,
                                 borderRadius: 999,
                                 cursor: 'pointer',
                                 border: active

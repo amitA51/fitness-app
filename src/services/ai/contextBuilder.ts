@@ -2,23 +2,44 @@
 // AI Context Builder - Builds context from user data for AI prompts
 // ============================================================================
 
-import type { MacroNutrients, WorkoutSession } from '../../types';
+import { TRAINING_DAYS, getProgramDayMetadata } from '../../data/bbtProgramMetadata';
+import type { MacroNutrients, PersonalRecord, WorkoutSession } from '../../types';
 import { completedSetsVolume, oneRepMax } from '../../utils/workoutMath';
 import { calculateStreak } from '../achievementService';
 import { countsTowardMuscleWork, isCardioMuscle } from '../analytics/shared';
-import type { RecoveryLog } from '../bodyStatsService';
+import {
+  type BodyWeightEntry,
+  type RecoveryLog,
+  type WeightRateOfChange,
+  calculateRecoveryScore,
+  computeWeightRateOfChange,
+} from '../bodyStatsService';
 import {
   type NutritionAdherence,
   computeNutritionAdherence,
 } from '../intelligence/nutritionAdherence';
+import {
+  type PlateauDetectionResult,
+  detectPlateausAndDeload,
+} from '../intelligence/plateauDetector';
 import { type AthleteProfile, describeProfile, readAthleteProfile } from '../intelligence/profile';
+import { getProgress } from '../programProgressService';
 import {
   type MuscleRecoveryState,
   type TrainingLoadRecommendation,
   calculateTrainingLoad,
 } from '../trainingLoadService';
+import { readTrainingProfile } from '../trainingProfile';
 import { type CardioSummary, buildCardioSummary, describeCardioForPrompt } from './cardioContext';
 import { WEAK_MUSCLE_THRESHOLD } from './constants';
+
+/** Hard character cap for the serialized context so withPersona + header never trip server's 4,000-char MAX_MESSAGE_CHARS. */
+export const MAX_CONTEXT_CHARS = 3850;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RECENT_PR_WINDOW_DAYS = 14;
+const MAX_RECENT_PRS = 4;
+const MAX_PAIN_OR_NOTE_SIGNALS = 4;
 
 /** Which inputs were actually available, so the model can hedge rather than
  * narrate defaulted values as fact (TL-7). */
@@ -33,12 +54,56 @@ export interface DataSufficiency {
 
 export interface TopExerciseEntry {
   readonly exerciseName: string;
-  /** Estimated 1RM (kg) from the best completed working set in recent sessions */
+  /** Estimated 1RM (kg) from the latest completed working session */
   readonly currentEst1RM: number;
   readonly lastWeight: number;
   readonly lastReps: number;
-  /** Percentage change vs earliest comparable session (null if only one session) */
+  /** Signed percentage change from earliest to latest comparable session (null if only one session) */
   readonly progressPercent: number | null;
+}
+
+export interface RecentPREntry {
+  readonly exerciseName: string;
+  readonly weight: number;
+  readonly reps: number;
+  readonly est1RM: number;
+  readonly date: string;
+  readonly type: PersonalRecord['type'];
+}
+
+export interface LatestRecoveryBreakdown {
+  readonly date: string;
+  readonly sleepHours: number;
+  readonly sleepQuality: number;
+  readonly sorenessLevel: number;
+  readonly energyLevel: number;
+  readonly stressLevel: number;
+  readonly tightAreas: readonly string[];
+  readonly overallScore: number;
+}
+
+export interface PainOrNoteSignal {
+  readonly date: string;
+  readonly exerciseName: string;
+  readonly kind: 'pain' | 'note';
+  readonly detail: string;
+}
+
+export interface ActiveScheduleContext {
+  readonly daysPerWeek: number | null;
+  readonly sessionMinutes: number | null;
+  readonly equipment: AthleteProfile['equipment'];
+  readonly activeProgram: {
+    readonly week: number;
+    readonly dayType: string;
+    readonly dayLabelHe: string;
+  } | null;
+}
+
+export interface BuildContextExtras {
+  bodyWeights?: BodyWeightEntry[];
+  personalRecords?: PersonalRecord[];
+  now?: Date;
 }
 
 export interface AIContext {
@@ -54,6 +119,7 @@ export interface AIContext {
   weakMuscles: string[];
   neglectedMuscles: string[];
   recoveryScore: number | null;
+  latestRecovery: LatestRecoveryBreakdown | null;
   nutrition: NutritionAdherence | null;
   profile: AthleteProfile;
   dataSufficiency: DataSufficiency;
@@ -62,73 +128,343 @@ export interface AIContext {
   primaryConstraint: 'recovery' | 'load_spike' | 'high_rpe' | 'low_volume' | 'balanced';
   trainingLoadRecommendation: TrainingLoadRecommendation;
   streakDays: number;
-  /** Top exercises by frequency/recency with pre-computed 1RM and progress */
+  /** Top exercises by frequency/recency with pre-computed 1RM and signed progress */
   topExercises?: readonly TopExerciseEntry[];
   /** Last 4 weeks of runs/rides/swims…; null when the trainee did no cardio. */
   cardio: CardioSummary | null;
+  /** Newly achieved personal records in the last 14 days. */
+  recentPRs: readonly RecentPREntry[];
+  /** Recent pain flags (`rpeTag === 'pain'`) and set/exercise notes. */
+  painAndNoteSignals: readonly PainOrNoteSignal[];
+  /** Deterministic plateau and systemic deload analysis. */
+  plateauAnalysis: PlateauDetectionResult;
+  /** MacroFactor-style EMA weight trend when weigh-in history is provided. */
+  weightTrend: WeightRateOfChange | null;
+  /** Active schedule, target frequency, equipment, and program pointer. */
+  activeSchedule: ActiveScheduleContext;
 }
 
+const normalizeExerciseName = (name: string | null | undefined): string =>
+  (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const sessionTimestamp = (session: WorkoutSession): number => {
+  const t = new Date(session.startTime).getTime();
+  if (!Number.isNaN(t)) return t;
+  const d = new Date(session.date).getTime();
+  return Number.isNaN(d) ? 0 : d;
+};
+
+const sortSessionsNewestFirst = (sessions: readonly WorkoutSession[]): WorkoutSession[] =>
+  [...sessions].sort(
+    (a, b) => sessionTimestamp(b) - sessionTimestamp(a) || b.date.localeCompare(a.date)
+  );
+
+const sanitizeText = (input: string, maxLength = 60): string =>
+  input
+    .replace(/[\r\n\t]/g, ' ')
+    .replace(/[^\p{L}\p{N}\p{Zs}\-_'"().,:/%+״׳]/gu, '')
+    .slice(0, maxLength)
+    .trim();
+
+interface PromptSection {
+  id: string;
+  priority: number;
+  lines: string[];
+  /** Optional trimmer for cardio's `  - ` detail lines before dropping lines from the tail. */
+  preferDropPrefix?: string;
+}
+
+function renderSections(
+  header: string,
+  sections: readonly PromptSection[],
+  footer: string
+): string {
+  const parts = [header];
+  for (const section of sections) {
+    if (section.lines.length > 0) {
+      parts.push(section.lines.join('\n'));
+    }
+  }
+  parts.push(footer);
+  return parts.join('\n\n');
+}
+
+/**
+ * Assemble the prompt within `maxChars` (default 3,850) by trimming lowest-priority
+ * detail lines first while preserving core metrics, pain/deload safety signals,
+ * and the closing grounding instruction.
+ */
+function fitPromptToBudget(
+  header: string,
+  sections: PromptSection[],
+  footer: string,
+  maxChars = MAX_CONTEXT_CHARS
+): string {
+  const working = sections.map((section) => ({
+    ...section,
+    lines: [...section.lines],
+  }));
+
+  let rendered = renderSections(header, working, footer);
+  if (rendered.length <= maxChars) return rendered;
+
+  // Trim lowest-priority sections first (highest `priority` number).
+  const dropOrder = working.slice().sort((a, b) => b.priority - a.priority);
+
+  for (const section of dropOrder) {
+    // Drop preferred detail lines (e.g. oldest cardio effort rows) before headers.
+    if (section.preferDropPrefix) {
+      while (rendered.length > maxChars) {
+        const idx = section.lines
+          .map((line) => line.startsWith(section.preferDropPrefix!))
+          .lastIndexOf(true);
+        if (idx === -1) break;
+        section.lines.splice(idx, 1);
+        rendered = renderSections(header, working, footer);
+      }
+      if (rendered.length <= maxChars) return rendered;
+    }
+
+    // Trim trailing bullet lines while keeping heading + at least 1 bullet when helpful.
+    while (rendered.length > maxChars && section.lines.length > 2) {
+      section.lines.pop();
+      rendered = renderSections(header, working, footer);
+    }
+    if (rendered.length <= maxChars) return rendered;
+
+    // Still over budget: drop the entire low-priority section.
+    if (rendered.length > maxChars) {
+      section.lines.length = 0;
+      rendered = renderSections(header, working, footer);
+    }
+    if (rendered.length <= maxChars) return rendered;
+  }
+
+  // Final hard guard if header + footer alone ever exceeded budget.
+  if (rendered.length > maxChars) {
+    const reserveForFooter = footer.length + 2;
+    if (reserveForFooter < maxChars) {
+      const headBudget = maxChars - reserveForFooter;
+      return `${header.slice(0, headBudget).trimEnd()}\n\n${footer}`;
+    }
+    return rendered.slice(0, maxChars);
+  }
+
+  return rendered;
+}
+
+const EQUIPMENT_HE: Record<NonNullable<AthleteProfile['equipment']>, string> = {
+  gym: 'חדר כושר מלא',
+  home_full: 'ציוד ביתי מלא',
+  home_minimal: 'ציוד ביתי בסיסי',
+  bodyweight: 'משקל גוף בלבד',
+};
+
+const WEIGHT_GRADE_HE: Record<WeightRateOfChange['grade'], string> = {
+  good: 'בקצב יעד',
+  neutral: 'מתון',
+  attention: 'דורש תשומת לב',
+};
+
 export function buildSystemPrompt(context: AIContext): string {
-  // Sanitize user-derived strings before embedding in prompt
-  const sanitize = (s: string) =>
-    s
-      .replace(/[\r\n\t]/g, ' ')
-      .replace(/[^\p{L}\p{N}\p{Zs}\-_'"()]/gu, '')
-      .slice(0, 60)
-      .trim();
+  const sanitize = (s: string) => sanitizeText(s, 60);
 
   // ה-persona יושב בשרת (SYSTEM_PROMPT ב-ai-chat); RemoteProvider מעביר את הבלוק הזה
   // כהקשר מסומן בהודעת user (ראה ai/config.ts::withPersona).
   // כאן רק מוסיפים את ההקשר הדינמי של המשתמש.
-  let prompt = `נתוני המתאמן (התייחס אליהם בתשובה):
-- פרופיל: ${describeProfile(context.profile)}
-- מגמת נפח: ${context.volumeTrend}
-- נפח שבועי: ${context.weeklyVolume} ק"ג
-- נפח שבוע קודם: ${context.previousWeeklyVolume} ק"ג
-- שינוי נפח שבועי: ${context.volumeChangePercent}%
-- יחס עומס acute/chronic: ${context.acuteChronicRatio}
-- ציון עייפות מתמטי: ${context.fatigueScore}/100
-- ציון מוכנות מתמטי: ${context.readinessScore}/100 (${context.readinessLabel})
-- מגבלת אימון מרכזית: ${context.primaryConstraint}
-- המלצת עומס מתמטית: ${context.trainingLoadRecommendation}
-- שרירים שעבד: ${context.muscleCoverage.map(sanitize).join(', ') || 'אין'}
-- שרירים חלשים: ${context.weakMuscles.map(sanitize).join(', ') || 'אין'}
-- שרירים מוזנחים: ${context.neglectedMuscles.map(sanitize).join(', ') || 'אין'}
-- ציון התאוששות: ${context.recoveryScore ?? 'לא ידוע'}
-- עמידה בתזונה: ${context.nutrition ? context.nutrition.summary : 'לא ידוע'}
-- רצף אימונים: ${context.streakDays} ימים`;
+  const coreLines = [
+    'נתוני המתאמן (התייחס אליהם בתשובה):',
+    `- פרופיל: ${describeProfile(context.profile)}`,
+    `- מגמת נפח: ${context.volumeTrend}`,
+    `- נפח שבועי: ${context.weeklyVolume} ק״ג`,
+    `- נפח שבוע קודם: ${context.previousWeeklyVolume} ק״ג`,
+    `- שינוי נפח שבועי: ${context.volumeChangePercent}%`,
+    `- יחס עומס acute/chronic: ${context.acuteChronicRatio}`,
+    `- ציון עייפות מתמטי: ${context.fatigueScore}/100`,
+    `- ציון מוכנות מתמטי: ${context.readinessScore}/100 (${context.readinessLabel})`,
+    `- מגבלת אימון מרכזית: ${context.primaryConstraint}`,
+    `- המלצת עומס מתמטית: ${context.trainingLoadRecommendation}`,
+    `- שרירים שעבד: ${context.muscleCoverage.map(sanitize).join(', ') || 'אין'}`,
+    `- שרירים חלשים: ${context.weakMuscles.map(sanitize).join(', ') || 'אין'}`,
+    `- שרירים מוזנחים: ${context.neglectedMuscles.map(sanitize).join(', ') || 'אין'}`,
+    `- ציון התאוששות: ${context.recoveryScore ?? 'לא ידוע'}`,
+    `- עמידה בתזונה: ${context.nutrition ? context.nutrition.summary : 'לא ידוע'}`,
+    `- רצף אימונים: ${context.streakDays} ימים`,
+  ];
 
-  if (context.topExercises && context.topExercises.length > 0) {
-    prompt += '\n\n--- תרגילים מובילים (חישוב מתמטי מדויק, יחידות: ק"ג) ---';
-    for (const entry of context.topExercises) {
-      const progress =
-        entry.progressPercent !== null ? `${entry.progressPercent}%` : 'אין מספיק נתונים';
-      prompt += `\n• ${sanitize(entry.exerciseName)}: 1RM=${entry.currentEst1RM} ק"ג | אחרון=${entry.lastWeight}x${entry.lastReps} | התקדמות=${progress}`;
-    }
+  // Active schedule / equipment (compact 1-line addition right in core summary)
+  const scheduleParts: string[] = [];
+  if (context.activeSchedule?.daysPerWeek) {
+    scheduleParts.push(`${context.activeSchedule.daysPerWeek} אימונים בשבוע`);
+  }
+  if (context.activeSchedule?.sessionMinutes) {
+    scheduleParts.push(`~${context.activeSchedule.sessionMinutes} דק׳ לאימון`);
+  }
+  if (context.activeSchedule?.equipment) {
+    scheduleParts.push(`ציוד: ${EQUIPMENT_HE[context.activeSchedule.equipment]}`);
+  }
+  if (context.activeSchedule?.activeProgram) {
+    const ap = context.activeSchedule.activeProgram;
+    scheduleParts.push(
+      `תוכנית פעילה: שבוע ${ap.week} · יום הבא ${sanitize(ap.dayType)} (${sanitize(ap.dayLabelHe)})`
+    );
+  }
+  if (scheduleParts.length > 0) {
+    coreLines.push(`- לוח זמנים ותוכנית: ${scheduleParts.join(' | ')}`);
   }
 
-  // Per-muscle recovery — previously computed and stored but never shown to the
-  // model (TL-6). Render the most fatigued/neglected muscles only, to keep it tight.
+  const header = coreLines.join('\n');
+  const sections: PromptSection[] = [];
+
+  // Priority 1: Pain flags (safety-critical) & recent set notes
+  const painSignals = (context.painAndNoteSignals ?? []).filter((s) => s.kind === 'pain');
+  const noteSignals = (context.painAndNoteSignals ?? []).filter((s) => s.kind === 'note');
+  if (painSignals.length > 0) {
+    sections.push({
+      id: 'pain',
+      priority: 1,
+      lines: [
+        '--- אזהרות כאב מהאימונים האחרונים (להתחשב בבטיחות) ---',
+        ...painSignals.map(
+          (s) => `• ${s.date} · ${sanitize(s.exerciseName)}: כאב (${sanitizeText(s.detail, 80)})`
+        ),
+      ],
+    });
+  }
+
+  // Priority 2: Plateau & systemic deload triggers
+  if (
+    context.plateauAnalysis &&
+    (context.plateauAnalysis.needsDeload || context.plateauAnalysis.stalledExercises.length > 0)
+  ) {
+    const lines = ['--- זיהוי תקיעות ועומס (חישוב מתמטי) ---'];
+    if (context.plateauAnalysis.needsDeload) {
+      lines.push(
+        `• התראת דלואד מערכתית: ${context.plateauAnalysis.deloadReasons.slice(0, 2).join('; ')}`
+      );
+    }
+    for (const stalled of context.plateauAnalysis.stalledExercises.slice(0, 4)) {
+      const tag = stalled.status === 'declining' ? 'ירידה' : 'תקיעה';
+      lines.push(`• ${sanitize(stalled.exerciseName)} (${tag}): ${stalled.reason}`);
+    }
+    sections.push({ id: 'plateaus', priority: 2, lines });
+  }
+
+  // Priority 3: Latest recovery breakdown (sleep, soreness, energy, stress, tightAreas)
+  if (context.latestRecovery) {
+    const r = context.latestRecovery;
+    const tightText =
+      r.tightAreas.length > 0 ? ` | אזורים תפוסים: ${r.tightAreas.map(sanitize).join(', ')}` : '';
+    sections.push({
+      id: 'recovery',
+      priority: 3,
+      lines: [
+        '--- פירוט התאוששות אחרון ---',
+        `• ${r.date} (${r.overallScore}/100): שינה ${r.sleepHours} שע׳ (איכות ${r.sleepQuality}/5) | כאב שרירים ${r.sorenessLevel}/5 | אנרגיה ${r.energyLevel}/5 | לחץ ${r.stressLevel}/5${tightText}`,
+      ],
+    });
+  }
+
+  // Priority 4: Top exercises
+  if (context.topExercises?.length) {
+    const lines = ['--- תרגילים מובילים (חישוב מתמטי מדויק, יחידות: ק״ג) ---'];
+    for (const entry of context.topExercises) {
+      const progress =
+        entry.progressPercent !== null
+          ? `${entry.progressPercent > 0 ? '+' : ''}${entry.progressPercent}%`
+          : 'אין מספיק נתונים';
+      lines.push(
+        `• ${sanitize(entry.exerciseName)}: 1RM=${entry.currentEst1RM} ק״ג | אחרון=${entry.lastWeight}x${entry.lastReps} | התקדמות=${progress}`
+      );
+    }
+    sections.push({ id: 'topExercises', priority: 4, lines });
+  }
+
+  // Priority 5: Cardio block (only when present — lifting-only prompts never mention cardio)
+  const cardioBlock = describeCardioForPrompt(context.cardio);
+  if (cardioBlock) {
+    sections.push({
+      id: 'cardio',
+      priority: 5,
+      lines: cardioBlock.split('\n'),
+      preferDropPrefix: '  - ',
+    });
+  }
+
+  // Priority 6: EMA body-weight trend
+  if (context.weightTrend?.trendWeight != null) {
+    const wt = context.weightTrend;
+    const parts = [`מגמת EMA: ${wt.trendWeight} ק״ג`];
+    if (wt.latestRaw !== null) parts.push(`שקילה אחרונה: ${wt.latestRaw} ק״ג`);
+    if (wt.rolling7DayAvg !== null) parts.push(`ממוצע 7 ימים: ${wt.rolling7DayAvg} ק״ג`);
+    if (wt.kgPerWeek !== null) {
+      const sign = wt.kgPerWeek > 0 ? '+' : '';
+      const pctText =
+        wt.pctBwPerWeek !== null
+          ? ` (${wt.pctBwPerWeek > 0 ? '+' : ''}${wt.pctBwPerWeek}% בשבוע)`
+          : '';
+      parts.push(
+        `קצב שבועי: ${sign}${wt.kgPerWeek} ק״ג/שבוע${pctText} · ${WEIGHT_GRADE_HE[wt.grade]}`
+      );
+    }
+    sections.push({
+      id: 'weightTrend',
+      priority: 6,
+      lines: ['--- מגמת משקל גוף (EMA) ---', `• ${parts.join(' | ')}`],
+    });
+  }
+
+  // Priority 7: Per-muscle recovery (fatigued/neglected)
   const notableMuscles = context.muscleRecovery
     .filter((m) => m.status === 'fatigued' || m.status === 'neglected')
     .slice(0, 5);
   if (notableMuscles.length > 0) {
-    prompt += '\n\n--- התאוששות לפי שריר (חישוב מתמטי) ---';
-    for (const m of notableMuscles) {
-      const days = m.daysSinceLastTrained === null ? '?' : m.daysSinceLastTrained;
-      prompt += `\n• ${sanitize(m.muscle)}: ${m.status} | מוכנות=${m.recoveryScore}/100 | ${days} ימים מאז אימון`;
-    }
+    sections.push({
+      id: 'notableMuscles',
+      priority: 7,
+      lines: [
+        '--- התאוששות לפי שריר (חישוב מתמטי) ---',
+        ...notableMuscles.map((m) => {
+          const days = m.daysSinceLastTrained === null ? '?' : m.daysSinceLastTrained;
+          const tightTag = m.isTight ? ' | תפוס' : '';
+          return `• ${sanitize(m.muscle)}: ${m.status} | מוכנות=${m.recoveryScore}/100 | ${days} ימים מאז אימון${tightTag}`;
+        }),
+      ],
+    });
   }
 
-  // Cardio (distance/time/pace, 0 kg) — only when there is any, so a lifter
-  // gets no empty heading. Built from computed numbers only, no user strings.
-  const cardioBlock = describeCardioForPrompt(context.cardio);
-  if (cardioBlock) {
-    prompt += `\n\n${cardioBlock}`;
+  // Priority 8: Recent PRs (14 days)
+  if ((context.recentPRs?.length ?? 0) > 0) {
+    sections.push({
+      id: 'recentPRs',
+      priority: 8,
+      lines: [
+        '--- שיאים אישיים אחרונים (14 יום) ---',
+        ...context.recentPRs
+          .slice(0, MAX_RECENT_PRS)
+          .map(
+            (pr) =>
+              `• ${sanitize(pr.exerciseName)}: ${pr.weight} ק״ג x ${pr.reps} (1RM ~${pr.est1RM} ק״ג, ${pr.date})`
+          ),
+      ],
+    });
   }
 
-  // Data-sufficiency hedge (TL-7): when key inputs were defaulted, tell the model
-  // to qualify its confidence instead of narrating assumptions as fact.
+  // Priority 9: Non-pain set/exercise notes
+  if (noteSignals.length > 0) {
+    sections.push({
+      id: 'notes',
+      priority: 9,
+      lines: [
+        '--- הערות מהאימונים האחרונים ---',
+        ...noteSignals.map(
+          (s) => `• ${s.date} · ${sanitize(s.exerciseName)}: ${sanitizeText(s.detail, 80)}`
+        ),
+      ],
+    });
+  }
+
+  // Priority 10: Data-sufficiency hedge (TL-7)
   const { dataSufficiency: ds } = context;
   const gaps: string[] = [];
   if (!ds.hasRpe) gaps.push('אין נתוני RPE');
@@ -136,112 +472,131 @@ export function buildSystemPrompt(context: AIContext): string {
   if (!ds.hasChronicBaseline) gaps.push('אין בסיס נתונים של 3 שבועות');
   if (ds.profileCompleteness < 0.5) gaps.push('פרופיל חלקי');
   if (gaps.length > 0) {
-    prompt += `\n\nשים לב — נתונים חסרים (${gaps.join(', ')}): סייג את רמת הביטחון בהמלצה ואל תציג הערכות ברירת-מחדל כעובדה.`;
+    sections.push({
+      id: 'gaps',
+      priority: 10,
+      lines: [
+        `שים לב — נתונים חסרים (${gaps.join(', ')}): סייג את רמת הביטחון בהמלצה ואל תציג הערכות ברירת-מחדל כעובדה.`,
+      ],
+    });
   }
 
-  prompt +=
-    '\n\nקודם השתמש בחישובים המתמטיים האלה כדי להחליט על עומס/מנוחה/דלואד. השתמש ב-AI רק כדי לנסח הסבר קצר וברור. אל תמציא מספרים — השתמש רק במספרים שסופקו כאן.';
+  const footer =
+    'קודם השתמש בחישובים המתמטיים האלה כדי להחליט על עומס/מנוחה/דלואד. השתמש ב-AI רק כדי לנסח הסבר קצר וברור. אל תמציא מספרים — השתמש רק במספרים שסופקו כאן.';
 
-  return prompt;
+  return fitPromptToBudget(header, sections, footer, MAX_CONTEXT_CHARS);
 }
 
 /**
  * Compute top exercises by frequency and recency from recent sessions.
- * Uses oneRepMax from workoutMath as the single source of truth for 1RM.
+ * Explicitly sorts completed sessions newest-first and computes `progressPercent`
+ * from `latestSession1RM` vs `earliestSession1RM` so declines are never masked
+ * by a historical peak `best1RM`.
  */
 function computeTopExercises(sessions: ReadonlyArray<WorkoutSession>): readonly TopExerciseEntry[] {
-  // Gather per-exercise data: frequency, most recent session index, best 1RM, etc.
   interface ExerciseAgg {
     exerciseName: string;
     frequency: number;
-    /** Index in sessions array (lower = more recent since sessions are newest-first) */
     mostRecentIdx: number;
-    /** Best 1RM across all completed working sets in recent sessions */
-    best1RM: number;
-    /** Last completed working set weight/reps (from most recent session) */
+    latestSession1RM: number;
     lastWeight: number;
     lastReps: number;
-    /** Earliest session's best 1RM for progress comparison */
-    earliest1RM: number;
+    earliestSession1RM: number;
   }
 
+  const newestFirst = sortSessionsNewestFirst(
+    sessions.filter((session) => session.status === 'completed')
+  );
   const aggMap = new Map<string, ExerciseAgg>();
 
-  for (let i = 0; i < sessions.length; i++) {
-    const session = sessions[i];
-    if (!session || session.status !== 'completed') continue;
+  for (let i = 0; i < newestFirst.length; i++) {
+    const session = newestFirst[i];
+    if (!session) continue;
+
+    // Deduplicate same exercise appearing twice in one session by taking best set.
+    const perSession = new Map<
+      string,
+      { displayName: string; best1RM: number; weight: number; reps: number }
+    >();
 
     for (const exercise of session.exercises) {
-      const name = exercise.exerciseName;
-      let agg = aggMap.get(name);
-      if (!agg) {
-        agg = {
-          exerciseName: name,
-          frequency: 0,
-          mostRecentIdx: i,
-          best1RM: 0,
-          lastWeight: 0,
-          lastReps: 0,
-          earliest1RM: 0,
-        };
-        aggMap.set(name, agg);
-      }
+      if (!countsTowardMuscleWork(exercise)) continue;
+      const displayName = (exercise.exerciseName || exercise.name || '').trim();
+      const key = normalizeExerciseName(displayName);
+      if (!key) continue;
 
-      agg.frequency += 1;
-      // Track most recent (lowest index)
-      if (i < agg.mostRecentIdx) {
-        agg.mostRecentIdx = i;
-      }
-
-      // Find best completed working set in this exercise instance
       let sessionBest1RM = 0;
-      let sessionLastWeight = 0;
-      let sessionLastReps = 0;
+      let sessionWeight = 0;
+      let sessionReps = 0;
       for (const set of exercise.sets) {
-        if (set.isCompleted && !set.isWarmup && set.weight > 0 && set.reps > 0) {
+        if (set.isCompleted && !set.isWarmup && !set.skipped && set.weight > 0 && set.reps > 0) {
           const est = oneRepMax(set.weight, set.reps);
           if (est > sessionBest1RM) {
             sessionBest1RM = est;
-            sessionLastWeight = set.weight;
-            sessionLastReps = set.reps;
+            sessionWeight = set.weight;
+            sessionReps = set.reps;
           }
         }
       }
 
-      if (sessionBest1RM > agg.best1RM) {
-        agg.best1RM = sessionBest1RM;
+      if (sessionBest1RM <= 0) continue;
+
+      const prev = perSession.get(key);
+      if (!prev || sessionBest1RM > prev.best1RM) {
+        perSession.set(key, {
+          displayName,
+          best1RM: sessionBest1RM,
+          weight: sessionWeight,
+          reps: sessionReps,
+        });
+      }
+    }
+
+    for (const [key, perf] of perSession.entries()) {
+      let agg = aggMap.get(key);
+      if (!agg) {
+        agg = {
+          exerciseName: perf.displayName,
+          frequency: 0,
+          mostRecentIdx: i,
+          latestSession1RM: perf.best1RM,
+          lastWeight: perf.weight,
+          lastReps: perf.reps,
+          earliestSession1RM: perf.best1RM,
+        };
+        aggMap.set(key, agg);
       }
 
-      // Update last weight/reps from the most recent session
-      if (i === agg.mostRecentIdx && sessionBest1RM > 0) {
-        agg.lastWeight = sessionLastWeight;
-        agg.lastReps = sessionLastReps;
+      agg.frequency += 1;
+      if (i < agg.mostRecentIdx) {
+        agg.mostRecentIdx = i;
+        agg.exerciseName = perf.displayName;
+        agg.latestSession1RM = perf.best1RM;
+        agg.lastWeight = perf.weight;
+        agg.lastReps = perf.reps;
       }
 
-      // Track earliest 1RM (overwrite each time — last write is the oldest session)
-      if (sessionBest1RM > 0) {
-        agg.earliest1RM = sessionBest1RM;
-      }
+      // Since we iterate newest -> oldest, the last write is always the earliest session.
+      agg.earliestSession1RM = perf.best1RM;
     }
   }
 
-  // Score by frequency + recency, take top 5
-  const entries = Array.from(aggMap.values()).filter((a) => a.best1RM > 0);
+  const entries = Array.from(aggMap.values()).filter((a) => a.latestSession1RM > 0);
   entries.sort((a, b) => {
-    // Primary: frequency descending
     if (b.frequency !== a.frequency) return b.frequency - a.frequency;
-    // Secondary: recency (lower index = more recent)
     return a.mostRecentIdx - b.mostRecentIdx;
   });
 
   return entries.slice(0, 5).map((agg): TopExerciseEntry => {
     const progressPercent =
-      agg.earliest1RM > 0 && agg.earliest1RM !== agg.best1RM
-        ? Math.round(((agg.best1RM - agg.earliest1RM) / agg.earliest1RM) * 100)
+      agg.frequency >= 2 && agg.earliestSession1RM > 0
+        ? Math.round(
+            ((agg.latestSession1RM - agg.earliestSession1RM) / agg.earliestSession1RM) * 100
+          )
         : null;
     return {
       exerciseName: agg.exerciseName,
-      currentEst1RM: agg.best1RM,
+      currentEst1RM: agg.latestSession1RM,
       lastWeight: agg.lastWeight,
       lastReps: agg.lastReps,
       progressPercent,
@@ -249,13 +604,227 @@ function computeTopExercises(sessions: ReadonlyArray<WorkoutSession>): readonly 
   });
 }
 
+function extractRecentPRs(
+  sessions: readonly WorkoutSession[],
+  personalRecords: readonly PersonalRecord[] | undefined,
+  now: Date
+): RecentPREntry[] {
+  const cutoffMs = now.getTime() - RECENT_PR_WINDOW_DAYS * DAY_MS;
+
+  if (personalRecords?.length) {
+    const seen = new Set<string>();
+    const recent: RecentPREntry[] = [];
+    const sorted = [...personalRecords].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+    for (const pr of sorted) {
+      const t = new Date(pr.date).getTime();
+      if (Number.isNaN(t) || t < cutoffMs) continue;
+      const key = normalizeExerciseName(pr.exerciseName);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      recent.push({
+        exerciseName: pr.exerciseName,
+        weight: pr.weight,
+        reps: pr.reps,
+        est1RM: pr.oneRepMax ?? oneRepMax(pr.weight, pr.reps),
+        date: pr.date.slice(0, 10),
+        type: pr.type,
+      });
+      if (recent.length >= MAX_RECENT_PRS) break;
+    }
+    return recent;
+  }
+
+  // Fallback: derive recent PRs purely from session history (requires a prior
+  // baseline session so a first-ever lift isn't mislabelled as a broken PR).
+  const chronological = [...sessions]
+    .filter((s) => s.status === 'completed')
+    .sort((a, b) => sessionTimestamp(a) - sessionTimestamp(b) || a.date.localeCompare(b.date));
+
+  const bestWeightByEx = new Map<string, number>();
+  const best1RMByEx = new Map<string, number>();
+  const broken: RecentPREntry[] = [];
+
+  for (const session of chronological) {
+    const t = sessionTimestamp(session);
+    const inRecentWindow = t >= cutoffMs;
+
+    for (const exercise of session.exercises) {
+      if (!countsTowardMuscleWork(exercise)) continue;
+      const name = (exercise.exerciseName || exercise.name || '').trim();
+      const key = normalizeExerciseName(name);
+      if (!key) continue;
+
+      let prevWeight = bestWeightByEx.get(key) ?? 0;
+      let prev1RM = best1RMByEx.get(key) ?? 0;
+      const hadPriorBaseline = prevWeight > 0 || prev1RM > 0;
+
+      for (const set of exercise.sets) {
+        if (!set.isCompleted || set.isWarmup || set.skipped) continue;
+        if (!(set.weight > 0) || !(set.reps > 0)) continue;
+        const est = oneRepMax(set.weight, set.reps);
+
+        const beatWeight = set.weight > prevWeight;
+        const beat1RM = est > prev1RM;
+
+        if (hadPriorBaseline && inRecentWindow && (beatWeight || beat1RM)) {
+          broken.push({
+            exerciseName: name,
+            weight: set.weight,
+            reps: set.reps,
+            est1RM: est,
+            date: session.date.slice(0, 10),
+            type: beatWeight ? 'weight' : '1rm',
+          });
+        }
+        if (beatWeight) prevWeight = set.weight;
+        if (beat1RM) prev1RM = est;
+      }
+
+      if (prevWeight > 0) bestWeightByEx.set(key, prevWeight);
+      if (prev1RM > 0) best1RMByEx.set(key, prev1RM);
+    }
+  }
+
+  // Deduplicate keeping the most recent PR per exercise.
+  const seen = new Set<string>();
+  const deduped: RecentPREntry[] = [];
+  for (let i = broken.length - 1; i >= 0; i--) {
+    const entry = broken[i]!;
+    const key = normalizeExerciseName(entry.exerciseName);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(entry);
+    if (deduped.length >= MAX_RECENT_PRS) break;
+  }
+  return deduped;
+}
+
+function extractPainAndNoteSignals(
+  newestCompletedSessions: readonly WorkoutSession[]
+): PainOrNoteSignal[] {
+  const painSignals: PainOrNoteSignal[] = [];
+  const noteSignals: PainOrNoteSignal[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const session of newestCompletedSessions.slice(0, 6)) {
+    const dateKey = session.date.slice(0, 10);
+    for (const exercise of session.exercises) {
+      const exerciseName = (exercise.exerciseName || exercise.name || '').trim();
+      if (!exerciseName) continue;
+
+      for (const set of exercise.sets) {
+        if (!set.isCompleted || set.isWarmup || set.skipped) continue;
+        const trimmedNote = set.notes?.trim() ?? '';
+
+        if (set.rpeTag === 'pain') {
+          const dedupeKey = `pain:${dateKey}:${normalizeExerciseName(exerciseName)}`;
+          if (!seenKeys.has(dedupeKey)) {
+            seenKeys.add(dedupeKey);
+            const fallbackDetail =
+              set.weight > 0 ? `${set.weight} ק״ג x ${set.reps}` : `${set.reps} חזרות`;
+            painSignals.push({
+              date: dateKey,
+              exerciseName,
+              kind: 'pain',
+              detail: trimmedNote || fallbackDetail,
+            });
+          }
+        } else if (trimmedNote) {
+          const dedupeKey = `note:${dateKey}:${normalizeExerciseName(exerciseName)}:${trimmedNote.slice(0, 20)}`;
+          if (!seenKeys.has(dedupeKey)) {
+            seenKeys.add(dedupeKey);
+            noteSignals.push({
+              date: dateKey,
+              exerciseName,
+              kind: 'note',
+              detail: trimmedNote,
+            });
+          }
+        }
+      }
+
+      const exNote = exercise.notes?.trim() ?? '';
+      if (exNote) {
+        const dedupeKey = `note:${dateKey}:${normalizeExerciseName(exerciseName)}:${exNote.slice(0, 20)}`;
+        if (!seenKeys.has(dedupeKey)) {
+          seenKeys.add(dedupeKey);
+          noteSignals.push({
+            date: dateKey,
+            exerciseName,
+            kind: 'note',
+            detail: exNote,
+          });
+        }
+      }
+    }
+  }
+
+  return [...painSignals, ...noteSignals].slice(0, MAX_PAIN_OR_NOTE_SIGNALS);
+}
+
+function resolveLatestRecoveryBreakdown(
+  recoveryLogs: readonly RecoveryLog[],
+  hasRecoveryData: boolean
+): LatestRecoveryBreakdown | null {
+  if (!hasRecoveryData || recoveryLogs.length === 0) return null;
+  const latest = [...recoveryLogs].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+  )[0];
+  if (!latest) return null;
+  const score = calculateRecoveryScore(latest);
+  return {
+    date: latest.date.slice(0, 10),
+    sleepHours: latest.sleepHours,
+    sleepQuality: latest.sleepQuality,
+    sorenessLevel: latest.sorenessLevel,
+    energyLevel: latest.energyLevel,
+    stressLevel: latest.stressLevel,
+    tightAreas: [...latest.tightAreas],
+    overallScore: score.overall,
+  };
+}
+
+function readActiveScheduleContext(profile: AthleteProfile): ActiveScheduleContext {
+  const trainingProfile = readTrainingProfile();
+  let activeProgram: ActiveScheduleContext['activeProgram'] = null;
+
+  try {
+    const progress = getProgress();
+    if (progress?.status === 'active') {
+      const dayType = TRAINING_DAYS[progress.currentDayIndex] ?? 'Upper';
+      const meta = getProgramDayMetadata(progress.currentWeek, dayType);
+      activeProgram = {
+        week: progress.currentWeek,
+        dayType,
+        dayLabelHe: meta?.dayHe ?? dayType,
+      };
+    }
+  } catch {
+    activeProgram = null;
+  }
+
+  return {
+    daysPerWeek: trainingProfile.daysPerWeek,
+    sessionMinutes: trainingProfile.sessionMinutes,
+    equipment: profile.equipment,
+    activeProgram,
+  };
+}
+
 export function buildContext(
   sessions: WorkoutSession[],
   recoveryLogs: RecoveryLog[] = [],
-  nutritionData?: { dailyAverage: MacroNutrients; goal: MacroNutrients }
+  nutritionData?: { dailyAverage: MacroNutrients; goal: MacroNutrients },
+  extras?: BuildContextExtras
 ): AIContext {
-  const recentSessions = sessions.slice(0, 10);
-  const trainingLoad = calculateTrainingLoad(sessions, recoveryLogs);
+  const now = extras?.now ?? new Date();
+  const sortedNewest = sortSessionsNewestFirst(sessions);
+  const recentSessions = sortedNewest.slice(0, 10);
+  const trainingLoad = calculateTrainingLoad(sessions, recoveryLogs, { now });
 
   let volumeTrend: 'increasing' | 'decreasing' | 'stable' = 'stable';
   if (trainingLoad.volumeChangePercent > 5) volumeTrend = 'increasing';
@@ -308,14 +877,27 @@ export function buildContext(
     .filter((m) => m.status === 'neglected')
     .map((m) => m.muscle);
 
+  const completedSessions = sortedNewest.filter((s) => s.status === 'completed');
+
   // Streak — use COMPLETED sessions so the AI's streak matches the dashboard's
   // (which counts completed-only), instead of counting in-progress sessions (SM-4).
-  const streakDays = calculateStreak(
-    sessions.filter((s) => s.status === 'completed')
-  ).currentStreak;
+  const streakDays = calculateStreak(completedSessions).currentStreak;
 
-  // Top exercises enrichment
+  // Top exercises enrichment (sorted newest-first, latest vs earliest progress)
   const topExercises = computeTopExercises(recentSessions);
+
+  // Enriched athlete signals
+  const recentPRs = extractRecentPRs(completedSessions, extras?.personalRecords, now);
+  const latestRecovery = resolveLatestRecoveryBreakdown(recoveryLogs, trainingLoad.hasRecoveryData);
+  const painAndNoteSignals = extractPainAndNoteSignals(completedSessions);
+  const plateauAnalysis = detectPlateausAndDeload(completedSessions, trainingLoad, { now });
+  const weightTrend =
+    (extras?.bodyWeights?.length ?? 0) > 0
+      ? computeWeightRateOfChange(extras!.bodyWeights!, {
+          weightGoal: profile.weightDirection ?? undefined,
+        })
+      : null;
+  const activeSchedule = readActiveScheduleContext(profile);
 
   return {
     recentWorkouts: recentSessions,
@@ -330,6 +912,7 @@ export function buildContext(
     weakMuscles,
     neglectedMuscles,
     recoveryScore: trainingLoad.recoveryScore,
+    latestRecovery,
     nutrition,
     profile,
     dataSufficiency: {
@@ -337,7 +920,7 @@ export function buildContext(
       hasRecovery: trainingLoad.hasRecoveryData,
       hasChronicBaseline: trainingLoad.hasChronicBaseline,
       profileCompleteness: profile.completeness,
-      sessionCount: sessions.filter((s) => s.status === 'completed').length,
+      sessionCount: completedSessions.length,
     },
     primaryConstraint: trainingLoad.primaryConstraint,
     readinessLabel: trainingLoad.readinessLabel,
@@ -346,6 +929,11 @@ export function buildContext(
     streakDays,
     topExercises,
     // Same 28-day reach as the training-load baseline, over every session given.
-    cardio: buildCardioSummary(sessions),
+    cardio: buildCardioSummary(sessions, now),
+    recentPRs,
+    painAndNoteSignals,
+    plateauAnalysis,
+    weightTrend,
+    activeSchedule,
   };
 }

@@ -49,7 +49,7 @@ export function prescribedTargetWeight(
  * template would otherwise open as "60 reps". Never blocks the load: any read
  * failure just means no hold detection for this template.
  */
-const loadLibraryModes = async (): Promise<Map<string, ExerciseModeLike>> => {
+export const loadLibraryModes = async (): Promise<Map<string, ExerciseModeLike>> => {
   const modes = new Map<string, ExerciseModeLike>();
   try {
     const library = await getPersonalExercises();
@@ -69,6 +69,77 @@ const loadLibraryModes = async (): Promise<Map<string, ExerciseModeLike>> => {
   return modes;
 };
 
+/**
+ * Single source of truth for materializing template exercises into live
+ * workout exercises (shared by initial template launch and ExerciseSelector's
+ * template picker so both honor targetSets, targetReps, warmups, equipment,
+ * cardioSnapshot, timed holds, notes, and programExtras identically).
+ */
+export function materializeTemplateExercises(
+  templateExercises: WorkoutTemplateExercise[],
+  libraryModes: Map<string, ExerciseModeLike>
+): Exercise[] {
+  const loaded: Exercise[] = [];
+  for (const ex of templateExercises) {
+    const isProgram = !!ex.programExtras;
+    const setCount = Math.max(1, ex.targetSets ?? ex.sets?.length ?? 1);
+    const cardio = cardioSnapshot({ name: ex.name, exerciseName: ex.exerciseName });
+    const libMode = libraryModes.get(normalizeExerciseName(ex.name || ex.exerciseName));
+    const mode: ExerciseModeLike = {
+      isTimed: libMode?.isTimed,
+      force: libMode?.force,
+      tempo: ex.tempo ?? libMode?.tempo,
+      equipment: libMode?.equipment,
+    };
+    const timed = !cardio.trackingType && isTimedHoldExercise(mode);
+    const defaultReps = cardio.trackingType || timed ? 0 : (ex.targetReps ?? 0);
+    const holdSec = timed ? (ex.targetDurationSec ?? ex.targetReps ?? 0) : 0;
+    const warmupCount = isProgram ? (ex.programExtras?.warmupSets ?? 0) : 0;
+    const isCardio = !!cardio.trackingType;
+    const targetWeight = isCardio ? undefined : prescribedTargetWeight(ex);
+    const workingSets = Array.from({ length: setCount }, (_, i) => {
+      const perSetReps = ex.sets?.[i]?.reps;
+      const setReps =
+        isCardio || timed
+          ? 0
+          : typeof perSetReps === 'number' && Number.isFinite(perSetReps) && perSetReps > 0
+            ? perSetReps
+            : defaultReps;
+      return createWorkoutSet({
+        reps: setReps,
+        weight: isCardio ? 0 : prescribedSetWeight(ex, i),
+        ...(timed ? { duration: holdSec } : {}),
+      });
+    });
+    const warmupSets = Array.from({ length: warmupCount }, () =>
+      createWorkoutSet({ reps: 0, weight: 0, isWarmup: true })
+    );
+    const exercise: Exercise = {
+      id:
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? `ex-${crypto.randomUUID()}`
+          : `ex-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      name: ex.name || ex.exerciseName || 'Unknown',
+      exerciseName: ex.exerciseName || ex.name,
+      muscleGroup: ex.muscleGroup,
+      targetMuscle: ex.targetMuscle,
+      targetRestTime: ex.targetRestTime || ex.restSeconds || 90,
+      notes: isProgram ? ex.notes : ex.notes || undefined,
+      programExtras: ex.programExtras,
+      sets: [...warmupSets, ...workingSets],
+      ...cardio,
+      ...(timed ? { isTimed: true } : {}),
+      ...(mode.equipment ? { equipment: mode.equipment } : {}),
+      ...(ex.tempo ? { tempo: ex.tempo } : {}),
+      ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
+      ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
+      ...(targetWeight ? { targetWeight } : {}),
+    };
+    loaded.push(exercise);
+  }
+  return loaded;
+}
+
 interface UseWorkoutEffectsOptions {
   dispatch: React.Dispatch<WorkoutAction>;
   exercises: Exercise[];
@@ -85,8 +156,9 @@ interface UseWorkoutEffectsOptions {
   // Derived
   completedSetsCount: number;
   currentExercise: Exercise | null | undefined;
-  // Settings
-  keepScreenAwake: () => (() => void) | undefined;
+  // Settings — keepScreenAwake kept optional for backward-compat callers/tests;
+  // Screen Wake Lock ownership is consolidated exclusively in WorkoutProvider.
+  keepScreenAwake?: () => (() => void) | undefined;
   announceSetComplete: (nextExerciseName?: string) => void;
   pendingTimeouts: React.MutableRefObject<ReturnType<typeof setTimeout>[]>;
 }
@@ -105,7 +177,6 @@ export function useWorkoutEffects({
   preWorkoutScreenShown,
   completedSetsCount,
   currentExercise,
-  keepScreenAwake,
   announceSetComplete,
   pendingTimeouts,
 }: UseWorkoutEffectsOptions) {
@@ -119,14 +190,6 @@ export function useWorkoutEffects({
     },
     [pendingTimeouts]
   );
-
-  // Keep screen awake when workout is active
-  useEffect(() => {
-    const releaseWakeLock = keepScreenAwake();
-    return () => {
-      if (releaseWakeLock) releaseWakeLock();
-    };
-  }, [keepScreenAwake]);
 
   // Voice announcement: set complete + next exercise name
   useEffect(() => {
@@ -169,87 +232,7 @@ export function useWorkoutEffects({
         if (template?.exercises && template.exercises.length > 0) {
           triggerHaptic('success');
           const libraryModes = await loadLibraryModes();
-          const loaded: Exercise[] = [];
-          for (const ex of template.exercises) {
-            // Structured-program exercises carry programExtras (RPE target,
-            // intensity technique, substitutions, coaching notes) — those stay
-            // program-only.
-            const isProgram = !!ex.programExtras;
-            // The set/rep prescription is honoured for EVERY template, program or
-            // not, via the one expression the program path has always used.
-            // Gating it on `isProgram` discarded what a regular template already
-            // stores: the built-in templates ship 4x8 / 3x12, the template editor
-            // renders those as chips and the estimated duration is COMPUTED from
-            // them — yet a 4x8 squat opened as "set 1 of 1", reps 0, so the lifter
-            // tapped "add set" three times and retyped the reps, per exercise.
-            //
-            // A pre-created set is a PLAN, never a result: createWorkoutSet
-            // defaults to isCompleted:false / completedAt:null, so these sets are
-            // invisible to every completed-set count, volume sum, PR check and
-            // finish-dialog total (all of which gate on completion), even when the
-            // template pre-fills a weight. `reps` and `weight` are only the target
-            // the set-logging UI starts from. It sizes the progress spine
-            // ("הבא · סט 1 מתוך 4") and nothing else.
-            const setCount = Math.max(1, ex.targetSets ?? ex.sets?.length ?? 1);
-            // A cardio exercise is logged as time + distance: no rep target.
-            const cardio = cardioSnapshot({ name: ex.name, exerciseName: ex.exerciseName });
-            // A hold (plank, wall sit) is logged in seconds, not reps. Template
-            // rows carry only a name (and maybe a tempo), so the library entry of
-            // the same name says how the movement is performed. A hold's rep
-            // target is its seconds (the built-in templates write a plank 3 × 60).
-            const libMode = libraryModes.get(normalizeExerciseName(ex.name || ex.exerciseName));
-            const mode: ExerciseModeLike = {
-              isTimed: libMode?.isTimed,
-              force: libMode?.force,
-              tempo: ex.tempo ?? libMode?.tempo,
-              equipment: libMode?.equipment,
-            };
-            const timed = !cardio.trackingType && isTimedHoldExercise(mode);
-            const reps = cardio.trackingType || timed ? 0 : (ex.targetReps ?? 0);
-            const holdSec = timed ? (ex.targetDurationSec ?? ex.targetReps ?? 0) : 0;
-            // Structured-program exercises prepend the PDF's prescribed warmup
-            // set(s) before the working sets: [ ...warmups (isWarmup), ...working ].
-            // Warmups carry no target reps/weight (they're ramp-ups) and are
-            // excluded from working-set tallies, PR detection, and volume. Regular
-            // templates keep their original single working-set-only behavior.
-            const warmupCount = isProgram ? (ex.programExtras?.warmupSets ?? 0) : 0;
-            // Prescribed load (coach's ProgramBuilder, or the weights a template
-            // stored per set). Working sets only: warmups are ramp-ups at 0, and
-            // cardio is logged as time + distance, never a load.
-            const isCardio = !!cardio.trackingType;
-            const targetWeight = isCardio ? undefined : prescribedTargetWeight(ex);
-            const workingSets = Array.from({ length: setCount }, (_, i) =>
-              createWorkoutSet({
-                reps,
-                weight: isCardio ? 0 : prescribedSetWeight(ex, i),
-                ...(timed ? { duration: holdSec } : {}),
-              })
-            );
-            const warmupSets = Array.from({ length: warmupCount }, () =>
-              createWorkoutSet({ reps: 0, weight: 0, isWarmup: true })
-            );
-            const exercise: Exercise = {
-              id:
-                typeof crypto !== 'undefined' && 'randomUUID' in crypto
-                  ? `ex-${crypto.randomUUID()}`
-                  : `ex-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-              name: ex.name || ex.exerciseName || 'Unknown',
-              exerciseName: ex.exerciseName || ex.name,
-              muscleGroup: ex.muscleGroup,
-              targetMuscle: ex.targetMuscle,
-              targetRestTime: ex.targetRestTime || ex.restSeconds || 90,
-              notes: isProgram ? ex.notes : undefined,
-              programExtras: ex.programExtras,
-              sets: [...warmupSets, ...workingSets],
-              ...cardio,
-              ...(timed ? { isTimed: true } : {}),
-              ...(mode.equipment ? { equipment: mode.equipment } : {}),
-              ...(ex.targetDurationSec ? { targetDurationSec: ex.targetDurationSec } : {}),
-              ...(ex.targetDistanceKm ? { targetDistanceKm: ex.targetDistanceKm } : {}),
-              ...(targetWeight ? { targetWeight } : {}),
-            };
-            loaded.push(exercise);
-          }
+          const loaded = materializeTemplateExercises(template.exercises, libraryModes);
           // One batched add: a per-exercise ADD_EXERCISE loop would park the
           // runner on the LAST exercise of the plan, so the workout opened at
           // the end of the list and walked backwards. ADD_EXERCISES focuses the

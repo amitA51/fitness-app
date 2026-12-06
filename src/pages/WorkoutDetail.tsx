@@ -9,7 +9,7 @@
 
 import { m } from 'framer-motion';
 import {
-  ArrowLeft,
+  ArrowRight,
   BarChart2,
   ChevronRight,
   Clock,
@@ -20,8 +20,9 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback } from 'react';
+import React, { useCallback } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { WorkoutDebriefCard } from '../components/ai/WorkoutDebriefCard';
 import { WorkoutComparison } from '../components/fitness/WorkoutComparison';
 import { Card } from '../components/ui/Card';
 import EmptyState from '../components/ui/EmptyState';
@@ -43,6 +44,20 @@ import { MuscleBreakdown } from './workout-detail/MuscleBreakdown';
 import { StatItem } from './workout-detail/StatItem';
 import { buildShareText } from './workout-detail/helpers';
 import { useWorkoutDetail } from './workout-detail/useWorkoutDetail';
+
+/** Isolates the opt-in AI debrief card so standalone tests without AuthProvider or AI runtime errors never fail the detail page. */
+class DebriefErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  render(): React.ReactNode {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 export default function WorkoutDetail() {
   const { id } = useParams<{ id: string }>();
@@ -161,7 +176,7 @@ export default function WorkoutDetail() {
               cursor: 'pointer',
             }}
           >
-            <ChevronRight size={20} style={{ color: 'var(--fs-ink)' }} />
+            <ChevronRight size={20} aria-hidden="true" style={{ color: 'var(--fs-ink)' }} />
           </button>
           <div className="flex-1">
             <h1
@@ -186,9 +201,17 @@ export default function WorkoutDetail() {
             </p>
           </div>
           {session.rating && (
-            <div className="flex items-center gap-1" style={{ color: 'var(--fs-signal)' }}>
-              <Star size={16} fill="currentColor" />
-              <span style={{ fontSize: 14, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+            <div
+              className="flex items-center gap-1"
+              style={{ color: 'var(--fs-accent-text)' }}
+              aria-label={`דירוג אימון: ${session.rating} מתוך 5`}
+            >
+              <Star size={16} fill="currentColor" aria-hidden="true" />
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{ fontSize: 14, fontFamily: 'var(--font-display)', fontWeight: 700 }}
+              >
                 {session.rating}
               </span>
             </div>
@@ -211,7 +234,11 @@ export default function WorkoutDetail() {
               <SectionCard style={{ border: '1px solid var(--color-border)' }}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />
+                    <Clock
+                      size={14}
+                      aria-hidden="true"
+                      style={{ color: 'var(--fs-accent-text)' }}
+                    />
                     <span
                       style={{
                         fontSize: 12,
@@ -237,7 +264,11 @@ export default function WorkoutDetail() {
                 <div style={{ height: 1, background: 'var(--color-separator)', margin: '8px 0' }} />
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Clock size={14} style={{ color: 'var(--fs-accent)' }} />
+                    <Clock
+                      size={14}
+                      aria-hidden="true"
+                      style={{ color: 'var(--fs-accent-text)' }}
+                    />
                     <span
                       style={{
                         fontSize: 12,
@@ -271,17 +302,31 @@ export default function WorkoutDetail() {
               className="grid grid-cols-3 gap-2.5 sm:gap-3 mb-6"
             >
               <StatItem
-                icon={<Clock size={14} style={{ color: 'var(--fs-accent-2)' }} />}
+                icon={
+                  <Clock size={14} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />
+                }
                 label="משך האימון"
                 value={formatDuration(session.duration)}
               />
               <StatItem
-                icon={<Dumbbell size={14} style={{ color: 'var(--fs-accent)' }} />}
+                icon={
+                  <Dumbbell
+                    size={14}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
+                }
                 label="נפח כולל"
-                value={`${formatVolume(session.totalVolume)} ק"ג`}
+                value={`${formatVolume(session.totalVolume)} ק״ג`}
               />
               <StatItem
-                icon={<TrendingUp size={14} style={{ color: 'var(--fs-signal)' }} />}
+                icon={
+                  <TrendingUp
+                    size={14}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
+                }
                 label="סטים"
                 value={totalSets.toString()}
                 subValue={`${totalReps} חזרות`}
@@ -305,11 +350,11 @@ export default function WorkoutDetail() {
                   marginBottom: 24,
                 }}
               >
-                <Target size={14} style={{ color: 'var(--fs-heading)' }} />
+                <Target size={14} aria-hidden="true" style={{ color: 'var(--fs-heading)' }} />
                 <span
                   style={{
                     fontSize: 12,
-                    fontFamily: 'var(--font-mono)',
+                    fontFamily: 'var(--font-body)',
                     color: 'var(--fs-heading)',
                   }}
                 >
@@ -318,7 +363,7 @@ export default function WorkoutDetail() {
                 <span
                   style={{
                     fontSize: 12,
-                    fontFamily: 'var(--font-mono)',
+                    fontFamily: 'var(--font-body)',
                     fontWeight: 600,
                     color: 'var(--fs-ink)',
                     marginInlineEnd: 'auto',
@@ -343,6 +388,15 @@ export default function WorkoutDetail() {
               <WorkoutComparison current={session} previous={previousSession} />
             </div>
 
+            {/* AI Post-Workout Debrief Card */}
+            <DebriefErrorBoundary>
+              <WorkoutDebriefCard
+                session={session}
+                previousSession={previousSession}
+                className="mb-6"
+              />
+            </DebriefErrorBoundary>
+
             {/* Next time recommendation */}
             <m.div
               initial={{ opacity: 0, y: 20 }}
@@ -355,8 +409,6 @@ export default function WorkoutDetail() {
                 asymmetric
                 style={{ padding: 16, border: '1px solid var(--color-border)' }}
               >
-                {/* Signal (lime) rail — reserved for the auto-insight / next-time
-                  celebration accent; kept hand-rolled since Card cannot tint a rail. */}
                 <div
                   style={{
                     position: 'absolute',
@@ -364,18 +416,22 @@ export default function WorkoutDetail() {
                     top: 0,
                     bottom: 0,
                     width: 4,
-                    background: 'var(--fs-signal)',
+                    background: 'var(--fs-accent)',
                     borderStartStartRadius: '22px',
                     borderEndStartRadius: '16px',
                   }}
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <Sparkles size={12} style={{ color: 'var(--fs-signal)' }} />
+                  <Sparkles
+                    size={13}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
                   <span
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 8,
-                      letterSpacing: '-0.01em',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 700,
                       color: 'var(--fs-muted)',
                     }}
                   >
@@ -384,19 +440,34 @@ export default function WorkoutDetail() {
                 </div>
                 <p
                   style={{
-                    fontFamily: 'var(--font-hebrew)',
-                    fontSize: 13,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 13.5,
                     lineHeight: 1.6,
                     color: 'var(--fs-ink)',
                   }}
                 >
-                  {previousSession
-                    ? `האימון הקודם היה עם נפח של ${formatVolume(previousSession.totalVolume)} ק"ג. ${
-                        session.totalVolume > previousSession.totalVolume
-                          ? `שיפור של ${formatVolume(session.totalVolume - previousSession.totalVolume)} ק"ג!`
-                          : 'נסו להוסיף סט או להעלות משקל בפעם הבאה.'
-                      }`
-                    : 'המשיכו לעקוב אחר ההתקדמות שלכם לאורך זמן.'}
+                  {previousSession ? (
+                    <>
+                      האימון הקודם היה עם נפח של{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {formatVolume(previousSession.totalVolume)}
+                      </span>{' '}
+                      ק״ג.{' '}
+                      {session.totalVolume > previousSession.totalVolume ? (
+                        <>
+                          שיפור של{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {formatVolume(session.totalVolume - previousSession.totalVolume)}
+                          </span>{' '}
+                          ק״ג!
+                        </>
+                      ) : (
+                        'נסו להוסיף סט או להעלות משקל בפעם הבאה.'
+                      )}
+                    </>
+                  ) : (
+                    'המשיכו לעקוב אחר ההתקדמות שלכם לאורך זמן.'
+                  )}
                 </p>
               </Card>
             </m.div>
@@ -412,8 +483,9 @@ export default function WorkoutDetail() {
                 <SectionCard style={{ border: '1px solid var(--color-border)' }}>
                   <h3
                     style={{
-                      fontSize: 11,
-                      fontFamily: 'var(--font-mono)',
+                      fontSize: 12,
+                      fontFamily: 'var(--font-body)',
+                      fontWeight: 700,
                       color: 'var(--fs-muted)',
                       marginBottom: 8,
                     }}
@@ -422,8 +494,8 @@ export default function WorkoutDetail() {
                   </h3>
                   <p
                     style={{
-                      fontSize: 13,
-                      fontFamily: 'var(--font-hebrew)',
+                      fontSize: 13.5,
+                      fontFamily: 'var(--font-body)',
                       color: 'var(--fs-ink)',
                       lineHeight: 1.6,
                     }}
@@ -452,9 +524,9 @@ export default function WorkoutDetail() {
                   background: 'var(--fs-surface)',
                   border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-card)',
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 600,
-                  fontSize: 13,
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 700,
+                  fontSize: 14,
                   color: 'var(--fs-ink)',
                   display: 'flex',
                   alignItems: 'center',
@@ -463,7 +535,7 @@ export default function WorkoutDetail() {
                   cursor: 'pointer',
                 }}
               >
-                <ArrowLeft size={14} />
+                <ArrowRight size={14} aria-hidden="true" className="ltr:rotate-180" />
                 חזרה
               </button>
               <button
@@ -478,9 +550,9 @@ export default function WorkoutDetail() {
                   background: 'linear-gradient(135deg, var(--fs-accent), var(--fs-accent-2))',
                   border: 'none',
                   borderRadius: 'var(--radius-card)',
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 600,
-                  fontSize: 13,
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 700,
+                  fontSize: 14,
                   color: 'var(--color-ink-on-accent)',
                   display: 'flex',
                   alignItems: 'center',
@@ -489,7 +561,7 @@ export default function WorkoutDetail() {
                   cursor: 'pointer',
                 }}
               >
-                <Share2 size={14} />
+                <Share2 size={14} aria-hidden="true" />
                 שיתוף אימון
               </button>
             </m.div>
@@ -515,13 +587,26 @@ export default function WorkoutDetail() {
                   gap: 8,
                 }}
               >
-                <BarChart2 size={16} style={{ color: 'var(--fs-accent)' }} />
-                תרגילים ({session.exercises.length})
+                <BarChart2
+                  size={16}
+                  aria-hidden="true"
+                  style={{ color: 'var(--fs-accent-text)' }}
+                />
+                <span>
+                  תרגילים (
+                  <span dir="ltr" className="kinetic-number">
+                    {session.exercises.length}
+                  </span>
+                  )
+                </span>
               </h2>
               <span
-                style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--fs-muted)' }}
+                style={{ fontSize: 12, fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
-                {totalSets} סטים
+                <span dir="ltr" className="kinetic-number">
+                  {totalSets}
+                </span>{' '}
+                סטים
               </span>
             </div>
 

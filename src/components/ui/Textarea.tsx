@@ -25,7 +25,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     const helperId = `${inputId}-helper`;
 
     const stateBorder = error
-      ? '2px solid var(--fs-warn)'
+      ? '2px solid var(--color-error)'
       : success
         ? '2px solid var(--fs-accent)'
         : '1px solid var(--fs-surface-2)';
@@ -40,10 +40,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className=""
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
               letterSpacing: '-0.01em',
               fontWeight: 600,
               color: 'var(--fs-muted)',
@@ -80,12 +79,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className=""
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
               letterSpacing: '-0.01em',
-              color: 'var(--fs-warn)',
+              color: 'var(--color-error-fg)',
               fontWeight: 600,
             }}
           >
@@ -97,8 +95,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           <span
             id={helperId}
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '10px',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
               letterSpacing: '-0.01em',
               color: 'var(--fs-muted)',
             }}

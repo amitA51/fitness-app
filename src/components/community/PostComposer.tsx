@@ -9,6 +9,10 @@ import { Card } from '../ui/Card';
 
 const MAX_CHARS = 4000;
 
+/** Canonical community post topics (reused by CommunityFeed filter strip). */
+export const POST_TOPICS = ['אימון', 'שיא אישי', 'תזונה', 'שאלה'] as const;
+export type CommunityTopic = (typeof POST_TOPICS)[number];
+
 /** Outcome the composer reacts to. A rate-limit keeps the draft (the parent
  *  surfaces a toast); a generic failure shows the inline error below. */
 export interface PostSubmitResult {
@@ -17,12 +21,13 @@ export interface PostSubmitResult {
 }
 
 interface PostComposerProps {
-  onSubmit: (body: string) => Promise<PostSubmitResult>;
+  onSubmit: (body: string, topic?: string | null) => Promise<PostSubmitResult>;
   disabled?: boolean;
 }
 
 export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) {
   const [body, setBody] = useState('');
+  const [selectedTopic, setSelectedTopic] = useState<CommunityTopic | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -35,9 +40,10 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
     setSubmitting(true);
     setError(null);
     try {
-      const result = await onSubmit(body.trim());
+      const result = await onSubmit(body.trim(), selectedTopic);
       if (result.ok) {
         setBody('');
+        setSelectedTopic(null);
         textareaRef.current?.focus();
       } else if (!result.rateLimited) {
         // Rate-limit is shown as a toast by the parent; keep the draft and stay
@@ -49,7 +55,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
     } finally {
       setSubmitting(false);
     }
-  }, [body, canSubmit, onSubmit]);
+  }, [body, canSubmit, onSubmit, selectedTopic]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -120,6 +126,42 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
         }}
       />
 
+      {/* Optional topic selector chips */}
+      <div
+        role="group"
+        aria-label="נושא הפוסט (אופציונלי)"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+      >
+        {POST_TOPICS.map((topic) => {
+          const active = selectedTopic === topic;
+          return (
+            <button
+              key={topic}
+              type="button"
+              aria-pressed={active}
+              disabled={submitting || disabled}
+              onClick={() => setSelectedTopic(active ? null : topic)}
+              className="focus-ring active:scale-[0.98]"
+              style={{
+                minHeight: 44,
+                padding: '0 12px',
+                borderRadius: 999,
+                border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+                background: active ? 'var(--nav-pill-bg)' : 'var(--fs-bg)',
+                color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: submitting || disabled ? 'not-allowed' : 'pointer',
+                transition: 'background 0.15s, color 0.15s, border-color 0.15s',
+              }}
+            >
+              {topic}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Inline error — below input, never toast */}
       {error && (
         <p
@@ -129,7 +171,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
             margin: 0,
             fontFamily: 'var(--font-body)',
             fontSize: 12,
-            color: 'var(--fs-warn)',
+            color: 'var(--color-error-fg)',
           }}
         >
           {error}
@@ -165,7 +207,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
           onClick={handleSubmit}
           disabled={!canSubmit}
           aria-label="שליחת פוסט"
-          className="active:scale-[0.98]"
+          className="focus-ring active:scale-[0.98]"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -189,7 +231,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
             </span>
           ) : (
             <>
-              <Send size={15} aria-hidden="true" />
+              <Send size={15} aria-hidden="true" className="rtl:-scale-x-100" />
               <span>שליחה</span>
             </>
           )}

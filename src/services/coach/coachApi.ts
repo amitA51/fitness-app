@@ -76,6 +76,39 @@ export const getClientSessions = async (
 export interface ClientActivity {
   startTime: string;
   totalVolume: number;
+  /** Mean working-set RPE for the session, when any completed working sets logged RPE. */
+  avgRpe?: number | null;
+}
+
+/**
+ * Compute mean RPE across completed, non-warmup, non-skipped working sets in a
+ * raw `workout_sessions.exercises` JSONB payload. Pure; returns null when no
+ * working sets recorded a valid RPE.
+ */
+export function extractSessionAvgRpe(exercises: unknown): number | null {
+  if (!Array.isArray(exercises)) return null;
+  let sum = 0;
+  let count = 0;
+  for (const ex of exercises) {
+    if (!ex || typeof ex !== 'object') continue;
+    const sets = (ex as { sets?: unknown }).sets;
+    if (!Array.isArray(sets)) continue;
+    for (const set of sets) {
+      if (!set || typeof set !== 'object') continue;
+      const s = set as {
+        rpe?: unknown;
+        isWarmup?: unknown;
+        isCompleted?: unknown;
+        skipped?: unknown;
+      };
+      if (s.isWarmup === true || s.isCompleted === false || s.skipped === true) continue;
+      if (typeof s.rpe === 'number' && Number.isFinite(s.rpe) && s.rpe > 0) {
+        sum += s.rpe;
+        count += 1;
+      }
+    }
+  }
+  return count > 0 ? sum / count : null;
 }
 
 /**
@@ -104,17 +137,21 @@ const SESSION_MAX_PAGES = 20;
  */
 export const getClientsCompletedSessionsSince = async (
   clientIds: readonly string[],
-  sinceIso: string
+  sinceIso: string,
+  opts?: { includeRpe?: boolean }
 ): Promise<Record<string, ClientActivity[]>> => {
   const grouped: Record<string, ClientActivity[]> = {};
   for (const id of clientIds) grouped[id] = [];
   if (clientIds.length === 0) return grouped;
   const supabase = requireClient();
+  const columns = opts?.includeRpe
+    ? ('user_id, start_time, total_volume, exercises' as const)
+    : ('user_id, start_time, total_volume' as const);
   for (let page = 0; page < SESSION_MAX_PAGES; page++) {
     const start = page * SESSION_PAGE;
     const { data, error } = await supabase
       .from('workout_sessions')
-      .select('user_id, start_time, total_volume')
+      .select(columns)
       .in('user_id', [...clientIds])
       .is('deleted_at', null)
       .gte('start_time', sinceIso)
@@ -126,14 +163,20 @@ export const getClientsCompletedSessionsSince = async (
       logger.db.error('getClientsCompletedSessionsSince failed', error);
       throw new Error(error.message);
     }
-    const rows = (data ?? []) as Array<{
+    const rows = (data ?? []) as unknown as Array<{
       user_id: string;
       start_time: string;
       total_volume: number | null;
+      exercises?: unknown;
     }>;
     for (const row of rows) {
       const list = grouped[row.user_id] ?? [];
-      list.push({ startTime: row.start_time, totalVolume: row.total_volume ?? 0 });
+      const avgRpe = opts?.includeRpe ? extractSessionAvgRpe(row.exercises) : null;
+      list.push({
+        startTime: row.start_time,
+        totalVolume: row.total_volume ?? 0,
+        ...(avgRpe !== null ? { avgRpe } : {}),
+      });
       grouped[row.user_id] = list;
     }
     if (rows.length < SESSION_PAGE) break;
@@ -167,11 +210,12 @@ const getLastCompletedSessionBefore = async (
 /**
  * Batched activity fetch for the coach overview and roster: the completed
  * sessions of the last ACTIVITY_WINDOW_DAYS (local midnight) for ALL clients in
- * one paged read (3 small columns, no exercises JSON — no N+1). A client with
- * no workout in that window gets their single last workout appended from a
- * one-row read, so "ללא אימון 60 ימים" still reads 60 and not "never". Grouped
- * by clientId, newest first. THROWS on a db error: an empty map would render
- * the whole roster as "all calm".
+ * one paged read (no N+1; reduces working-set RPE to a single `avgRpe` number
+ * and discards raw exercises JSON immediately). A client with no workout in
+ * that window gets their single last workout appended from a one-row read, so
+ * "ללא אימון 60 ימים" still reads 60 and not "never". Grouped by clientId,
+ * newest first. THROWS on a db error: an empty map would render the whole
+ * roster as "all calm".
  */
 export const getClientsActivity = async (
   clientIds: string[],
@@ -185,7 +229,9 @@ export const getClientsActivity = async (
     today.getDate() - ACTIVITY_WINDOW_DAYS
   ).toISOString();
   try {
-    const grouped = await getClientsCompletedSessionsSince(clientIds, sinceIso);
+    const grouped = await getClientsCompletedSessionsSince(clientIds, sinceIso, {
+      includeRpe: true,
+    });
     const idle = clientIds.filter((id) => (grouped[id]?.length ?? 0) === 0);
     const last = await Promise.all(idle.map((id) => getLastCompletedSessionBefore(id, sinceIso)));
     idle.forEach((id, i) => {
@@ -199,7 +245,10 @@ export const getClientsActivity = async (
   }
 };
 
-export const getClientTemplates = async (clientId: string): Promise<WorkoutTemplate[]> => {
+export const getClientTemplates = async (
+  clientId: string,
+  opts?: { throwOnError?: boolean }
+): Promise<WorkoutTemplate[]> => {
   const supabase = requireClient();
   const { data, error } = await supabase
     .from('workout_templates')
@@ -210,6 +259,9 @@ export const getClientTemplates = async (clientId: string): Promise<WorkoutTempl
     .limit(200);
   if (error) {
     logger.db.error('getClientTemplates failed', error);
+    // Throw by default (and whenever throwOnError: true) so callers like
+    // ScheduleCalendar show their error UI instead of "no templates yet".
+    if (opts?.throwOnError !== false) throw new Error(error.message);
     return [];
   }
   return (data ?? []).map((r) =>

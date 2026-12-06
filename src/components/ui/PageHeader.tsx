@@ -3,17 +3,18 @@
 // Sticky glass header, optional eyebrow, display title, optional back + action.
 // Fresh Steel / Obsidian tokens only; Hebrew aria-labels on icon controls.
 //
-// `size="large"` adds the iOS large-title behaviour: the title starts at 34px
-// and compresses to 20px as the page scrolls the first 72px, the eyebrow fades
-// out, and the vertical padding tightens — the header becomes a compact bar
-// instead of jumping between two states. Driven entirely by MotionValues
-// (useScroll → useTransform), so no React state updates per scrolled pixel.
+// `size="large"` adds the iOS large-title behaviour: the title scales down
+// smoothly via compositor-only `transform: scale()` + `translateY()` and the
+// eyebrow fades out as `#main-content` scrolls the first 72px — zero per-pixel
+// fontSize/padding/height layout writes and zero React re-renders per pixel.
 
 import { type MotionValue, m, useScroll, useTransform } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import { type CSSProperties, type ReactNode, memo, useEffect, useState } from 'react';
+import { useScrollContainer } from '../../contexts/ScrollContainerContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useBackHandler } from '../../platform/useDismissible';
+import { cn } from '../../utils/styles';
 
 interface PageHeaderProps {
   /** Page title (Hebrew). Rendered as the h1. */
@@ -35,14 +36,14 @@ interface PageHeaderProps {
   ariaLabel?: string;
   /**
    * `default` — fixed 28px title (existing behaviour).
-   * `large`   — iOS large title that collapses to a compact bar on scroll.
+   * `large`   — iOS large title that collapses via GPU transforms on scroll.
    */
   size?: 'default' | 'large';
 }
 
 const eyebrowStyle: CSSProperties = {
   fontFamily: 'var(--font-body)',
-  fontSize: 13,
+  fontSize: '0.8125rem',
   fontWeight: 500,
   /* ink-muted, not muted: the date line sat at #a3a3a3-on-black's dimmer
      cousin and read as barely-there chrome. One weight step up keeps it
@@ -57,51 +58,38 @@ const eyebrowStyle: CSSProperties = {
 const COLLAPSE_RANGE = 72;
 
 interface CollapseValues {
-  fontSize: MotionValue<number> | number;
-  paddingTop: MotionValue<string> | string;
-  paddingBottom: MotionValue<number> | number;
-  eyebrowOpacity: MotionValue<number> | number;
-  eyebrowHeight: MotionValue<number> | number;
+  titleScale: MotionValue<number>;
+  titleY: MotionValue<number>;
+  eyebrowOpacity: MotionValue<number>;
+  eyebrowY: MotionValue<number>;
 }
 
 /**
- * MotionValues for the collapsing large title. Reduced motion pins the header to
- * its compact end state instead of animating it while the user scrolls.
+ * Compositor-only MotionValues (`scale`, `y`, `opacity`) bound to AppShell's
+ * `#main-content` scroll container via `ScrollContainerContext`. Reduced motion
+ * disables scroll-driven transforms cleanly.
  */
 function useCollapse(enabled: boolean, reduced: boolean): CollapseValues | null {
-  const { scrollY } = useScroll();
-  const range = [0, COLLAPSE_RANGE];
-  const fontSize = useTransform(scrollY, range, [34, 20]);
-  const paddingTop = useTransform(scrollY, range, [
-    'max(20px, var(--safe-block-start))',
-    'max(10px, var(--safe-block-start))',
-  ]);
-  const paddingBottom = useTransform(scrollY, range, [16, 10]);
+  const { mainRef } = useScrollContainer();
+  const { scrollY } = useScroll(mainRef ? { container: mainRef } : undefined);
+  const titleScale = useTransform(scrollY, [0, COLLAPSE_RANGE], [1, 0.72]);
+  const titleY = useTransform(scrollY, [0, COLLAPSE_RANGE], [0, -6]);
   const eyebrowOpacity = useTransform(scrollY, [0, COLLAPSE_RANGE * 0.6], [1, 0]);
-  const eyebrowHeight = useTransform(scrollY, range, [18, 0]);
+  const eyebrowY = useTransform(scrollY, [0, COLLAPSE_RANGE * 0.6], [0, -6]);
 
-  if (!enabled) return null;
-  if (reduced) {
-    return {
-      fontSize: 20,
-      paddingTop: 'max(10px, var(--safe-block-start))',
-      paddingBottom: 10,
-      eyebrowOpacity: 1,
-      eyebrowHeight: 18,
-    };
-  }
-  return { fontSize, paddingTop, paddingBottom, eyebrowOpacity, eyebrowHeight };
+  if (!enabled || reduced) return null;
+  return { titleScale, titleY, eyebrowOpacity, eyebrowY };
 }
 
 /**
  * Scroll edge effect fallback (Apple materials §12). Browsers with
  * `animation-timeline: scroll()` drive the header's gradient edge purely in
- * CSS; everywhere else this flips `data-scrolled` once the page passes a small
- * threshold so the edge still appears. Uses MotionValue.on('change') — no
- * React re-renders per scrolled pixel.
+ * CSS; everywhere else this flips `data-scrolled` once `#main-content` passes
+ * a small threshold so the edge still appears without per-pixel re-renders.
  */
 function useEdgeScrolled(sticky: boolean): boolean {
-  const { scrollY } = useScroll();
+  const { mainRef } = useScrollContainer();
+  const { scrollY } = useScroll(mainRef ? { container: mainRef } : undefined);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -109,10 +97,12 @@ function useEdgeScrolled(sticky: boolean): boolean {
     // Scroll-driven animation handles it natively — skip the JS path.
     if (typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: scroll()')) return;
 
-    const unsubscribe = scrollY.on('change', (y) => {
+    const sync = (y: number) => {
       const next = y > 8;
       setScrolled((prev) => (prev === next ? prev : next));
-    });
+    };
+    sync(scrollY.get());
+    const unsubscribe = scrollY.on('change', sync);
     return () => {
       unsubscribe();
     };
@@ -134,7 +124,8 @@ const PageHeader = memo<PageHeaderProps>(
     size = 'default',
   }) => {
     const reduced = useReducedMotion();
-    const collapse = useCollapse(size === 'large', reduced);
+    const isLarge = size === 'large';
+    const collapse = useCollapse(isLarge, reduced);
     const edgeScrolled = useEdgeScrolled(sticky);
     // The Android back button does what this header's back chevron does.
     useBackHandler(onBack);
@@ -142,7 +133,7 @@ const PageHeader = memo<PageHeaderProps>(
     const titleStyle: CSSProperties = {
       fontFamily: 'var(--font-display)',
       fontWeight: 600,
-      fontSize: 28,
+      fontSize: isLarge ? (reduced ? '1.375rem' : '2rem') : '1.75rem',
       lineHeight: 1.12,
       // Optical sizing lets variable display faces adjust stroke contrast to
       // the rendered size instead of scaling a single design.
@@ -156,25 +147,28 @@ const PageHeader = memo<PageHeaderProps>(
       position: sticky ? 'sticky' : undefined,
       top: sticky ? 0 : undefined,
       zIndex: sticky ? 20 : undefined,
-      background: sticky ? 'color-mix(in srgb, var(--fs-bg) 78%, transparent)' : 'var(--fs-bg)',
-      // Page headers can remain translucent without competing with the nav's
-      // 20px material layer when an overlay is open.
-      backdropFilter: sticky ? 'saturate(180%) blur(12px)' : undefined,
-      WebkitBackdropFilter: sticky ? 'saturate(180%) blur(12px)' : undefined,
-      // Scroll edge effect (Apple §12): the hard divider is replaced by a soft
-      // gradient that fades in only once content scrolls beneath the header —
-      // see .page-header-edge in components.css. divider='none' keeps it off.
+      // Sticky translucent blur/background is owned by `.glass-bar` so high-contrast
+      // mode and `prefers-reduced-transparency` can solidify it cleanly.
+      background: sticky ? undefined : 'var(--fs-bg)',
       borderBottom: undefined,
-      paddingTop: 'max(20px, var(--safe-block-start))',
+      paddingTop:
+        isLarge && reduced
+          ? 'max(10px, var(--safe-block-start))'
+          : 'max(18px, var(--safe-block-start))',
       // Logical padding needs the direction-aware inset (tokens.css §13):
       // in RTL the inline start edge is physically on the right.
       paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
       paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
-      paddingBottom: 16,
+      paddingBottom: isLarge && reduced ? 10 : 14,
       display: 'flex',
       alignItems: onBack ? 'center' : 'flex-end',
       justifyContent: 'center',
     };
+
+    const headerClassName = cn(
+      sticky && 'glass-bar',
+      divider === 'accent' && sticky && 'page-header-edge'
+    );
 
     const backButton = onBack ? (
       <button
@@ -193,22 +187,18 @@ const PageHeader = memo<PageHeaderProps>(
         }}
       >
         {/* RTL: "back" points toward the inline-start (right). */}
-        <ChevronRight size={22} aria-hidden />
+        <ChevronRight size={22} aria-hidden="true" className="ltr:rotate-180" />
       </button>
     ) : null;
 
     if (collapse) {
       return (
-        <m.header
+        <header
           aria-label={ariaLabel ?? title}
           data-edge={divider === 'accent' && sticky ? 'true' : undefined}
           data-scrolled={edgeScrolled ? 'true' : undefined}
-          className={divider === 'accent' && sticky ? 'page-header-edge' : undefined}
-          style={{
-            ...shellStyle,
-            paddingTop: collapse.paddingTop,
-            paddingBottom: collapse.paddingBottom,
-          }}
+          className={headerClassName || undefined}
+          style={shellStyle}
         >
           <div className="page-header-inner">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -219,19 +209,29 @@ const PageHeader = memo<PageHeaderProps>(
                     style={{
                       ...eyebrowStyle,
                       opacity: collapse.eyebrowOpacity,
-                      height: collapse.eyebrowHeight,
-                      overflow: 'hidden',
+                      y: collapse.eyebrowY,
+                      willChange: 'transform, opacity',
                     }}
                   >
                     {eyebrow}
                   </m.div>
                 )}
-                <m.h1 style={{ ...titleStyle, fontSize: collapse.fontSize }}>{title}</m.h1>
+                <m.h1
+                  style={{
+                    ...titleStyle,
+                    scale: collapse.titleScale,
+                    y: eyebrow != null ? collapse.titleY : 0,
+                    transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                    willChange: 'transform',
+                  }}
+                >
+                  {title}
+                </m.h1>
               </div>
             </div>
             {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
           </div>
-        </m.header>
+        </header>
       );
     }
 
@@ -240,7 +240,7 @@ const PageHeader = memo<PageHeaderProps>(
         aria-label={ariaLabel ?? title}
         data-edge={divider === 'accent' && sticky ? 'true' : undefined}
         data-scrolled={edgeScrolled ? 'true' : undefined}
-        className={divider === 'accent' && sticky ? 'page-header-edge' : undefined}
+        className={headerClassName || undefined}
         style={shellStyle}
       >
         <div className="page-header-inner">

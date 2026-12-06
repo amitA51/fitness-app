@@ -23,7 +23,7 @@ import { getCurrentUser } from '../supabaseAuth';
  */
 export async function joinWaitlist(source?: string): Promise<{ error: string | null }> {
   if (!isSupabaseConfigured() || !supabase) {
-    return { error: 'לא ניתן להתחבר לשרת כרגע. נסה שוב מאוחר יותר.' };
+    return { error: 'לא ניתן להתחבר לשרת כרגע. נסו שוב מאוחר יותר.' };
   }
 
   try {
@@ -38,7 +38,7 @@ export async function joinWaitlist(source?: string): Promise<{ error: string | n
 
     return { error: null };
   } catch {
-    return { error: 'שגיאה בהצטרפות לרשימת ההמתנה. נסה שוב.' };
+    return { error: 'שגיאה בהצטרפות לרשימת ההמתנה. נסו שוב.' };
   }
 }
 

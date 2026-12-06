@@ -1,6 +1,7 @@
 import type { OnboardingData } from './pages/OnboardingFlow';
 import type { JoinedCoach } from './pages/onboarding/types';
 import { markWelcomeSeen } from './services/guidanceService';
+import { mirrorLocalKey } from './services/localStateMirror';
 import { safeJsonParse } from './utils/safeJson';
 
 // ============================================================================
@@ -99,6 +100,7 @@ export function getWeightGoalFromOnboarding(goal: string): string {
 export function saveOnboardingData(data: OnboardingData) {
   localStorage.setItem('onboarding_data', JSON.stringify(data));
   localStorage.setItem('onboarding_completed', 'true');
+  mirrorLocalKey('onboarding_data');
   writeCoachIntent(data.persona);
   // The finished flow already ends on its own first action (the first workout,
   // or /join for an invited trainee). The four-page welcome guide auto-opened on
@@ -123,16 +125,20 @@ export function saveOnboardingData(data: OnboardingData) {
       // activity volume, so it has nothing truthful to write here.
     })
   );
+  mirrorLocalKey('user_profile');
   const existingPrefs =
     safeJsonParse<Record<string, unknown>>(localStorage.getItem('workout_prefs')) ?? {};
+  // Defaults first, existing user prefs second so re-running onboarding never
+  // overwrites explicit user toggles (e.g. autoStartRest / hapticsEnabled).
   localStorage.setItem(
     'workout_prefs',
     JSON.stringify({
-      ...existingPrefs,
       autoStartRest: true,
       hapticsEnabled: true,
+      ...existingPrefs,
     })
   );
+  mirrorLocalKey('workout_prefs');
 }
 
 // A wizard field counts as "filled" when it's neither the empty-string sentinel
@@ -150,6 +156,7 @@ export function savePartialOnboardingData(data: OnboardingData, joined: JoinedCo
   // It also carries the training answers (interests, days, length, equipment)
   // that services/trainingProfile and normalizeProfile read.
   localStorage.setItem('onboarding_data', JSON.stringify(data));
+  mirrorLocalKey('onboarding_data');
   writeCoachIntent(data.persona);
   // A skip that still lands on /join (invite code typed) or on /my-coach (coach
   // already joined) must not open the welcome guide over that screen either. A
@@ -176,5 +183,6 @@ export function savePartialOnboardingData(data: OnboardingData, joined: JoinedCo
   if (Object.keys(profile).length > 0) {
     const existing = safeJsonParse<Record<string, unknown>>(localStorage.getItem('user_profile'));
     localStorage.setItem('user_profile', JSON.stringify({ ...(existing ?? {}), ...profile }));
+    mirrorLocalKey('user_profile');
   }
 }

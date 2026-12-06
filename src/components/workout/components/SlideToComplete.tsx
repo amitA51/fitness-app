@@ -63,6 +63,7 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
   const startXRef = useRef(0);
   const startOffsetRef = useRef(0);
   const maxOffsetRef = useRef(0);
+  const trackWidthRef = useRef(0);
   const flingFromRef = useRef(0);
   const finishTickRef = useRef(0);
   // The offset currently ON SCREEN. Every animation and every re-grab starts
@@ -107,6 +108,7 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
   const recalcMax = useCallback(() => {
     if (!trackRef.current) return;
     const w = trackRef.current.getBoundingClientRect().width;
+    trackWidthRef.current = w;
     maxOffsetRef.current = Math.max(0, w - THUMB_SIZE - TRACK_PAD * 2);
   }, []);
 
@@ -492,6 +494,12 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
   };
 
   const progress = maxOffsetRef.current > 0 ? offset / maxOffsetRef.current : 0;
+  // GPU-composited scaleX ratio for the accent fill bar — avoids writing layout
+  // `width` on every pointermove / rAF frame during drag and snap-home springs.
+  const fillScaleX =
+    trackWidthRef.current > 0
+      ? Math.min(1, Math.max(0, (offset + THUMB_SIZE + TRACK_PAD) / trackWidthRef.current))
+      : Math.min(1, Math.max(0.18, progress));
   // The thumb and the fill are driven frame-by-frame — by the finger, by the
   // hold ramp, or by the snap-home spring. A CSS transition on transform/width
   // would be a SECOND animation on the same value, and a CSS transition cannot
@@ -548,17 +556,18 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       <span aria-live="polite" className="sr-only">
         {thresholdAnnounce}
       </span>
-      {/* Accent fill — trails behind the thumb with opacity */}
+      {/* Accent fill — GPU scaleX trails behind the thumb with zero layout thrash */}
       <div
         ref={fillRef}
-        className="absolute top-0 bottom-0 pointer-events-none"
+        className="absolute inset-0 pointer-events-none"
         style={{
-          [isRTL ? 'right' : 'left']: 0,
-          width: offset + THUMB_SIZE + TRACK_PAD,
           background: 'var(--fs-accent)',
           opacity: 0.12 + progress * 0.2,
           borderRadius: 999,
+          transform: `scaleX(${fillScaleX})`,
+          transformOrigin: 'var(--progress-fill-origin-inline-start)',
           transition: 'none',
+          willChange: liveMotion ? 'transform' : undefined,
         }}
       />
 

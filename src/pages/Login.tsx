@@ -8,10 +8,12 @@
  */
 
 import { AnimatePresence } from 'framer-motion';
+import { Accessibility } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useBackHandler } from '../platform/useDismissible';
+import { openA11yWidget } from '../services/a11yPrefs';
 import { initSupabaseAuth } from '../services/supabaseAuth';
 import { DesktopShowcase } from './login/components/DesktopShowcase';
 import { Masthead } from './login/components/Masthead';
@@ -122,7 +124,7 @@ export default function LoginPage() {
     >
       {/* Skip link */}
       <a href="#main-content" className="skip-link">
-        דילוג לתוכן
+        דילוג לתוכן הראשי
       </a>
 
       {/* Brand lockup. Static accent dot — NOT an animated/lime "live" status
@@ -160,6 +162,7 @@ export default function LoginPage() {
       {/* Main content — split editorial showcase + elevated auth card on desktop */}
       <main
         id="main-content"
+        tabIndex={-1}
         className="flex-1 flex flex-col w-full lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center lg:max-w-5xl lg:mx-auto lg:px-8 lg:py-10"
       >
         <div className="hidden lg:block lg:col-span-6">
@@ -213,18 +216,87 @@ export default function LoginPage() {
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="px-5 py-6 text-center" style={{ background: 'var(--fs-primary)' }}>
+      {/* Footer — deliberate dark band (--fs-panel, NOT --fs-primary) with
+          persistent IS 5568 accessibility statement + legal links + Alt+A trigger. */}
+      <footer className="px-5 py-6 text-center" style={{ background: 'var(--fs-panel)' }}>
+        <nav
+          aria-label="קישורי נגישות ומשפט"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2"
+        >
+          <Link
+            to="/accessibility"
+            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              color: 'var(--color-ink-on-dark)',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            הצהרת נגישות
+          </Link>
+          <Link
+            to="/legal/terms"
+            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              color: 'var(--color-ink-on-dark)',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            תנאי שימוש
+          </Link>
+          <Link
+            to="/legal/privacy"
+            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              color: 'var(--color-ink-on-dark)',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            מדיניות פרטיות
+          </Link>
+          <button
+            type="button"
+            onClick={openA11yWidget}
+            aria-keyshortcuts="Alt+A"
+            className="focus-ring inline-flex items-center gap-1.5 px-2.5 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--color-ink-on-dark)',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Accessibility size={15} aria-hidden="true" />
+            <span>
+              נגישות (<span dir="ltr">Alt+A</span>)
+            </span>
+          </button>
+        </nav>
         <p
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '9px',
-            // on-navy tint, not fs-muted — muted is 2.1:1 on the navy footer band
-            color: 'rgba(var(--text-on-navy-rgb), 0.6)',
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: '12px',
+            color: 'rgba(var(--text-on-navy-rgb), 0.72)',
+            margin: 0,
           }}
         >
-          SPARKOS · יומן אימונים · 2026
+          SparkOS · יומן אימונים · 2026
         </p>
       </footer>
     </div>

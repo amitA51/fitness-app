@@ -9,7 +9,24 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import type { BodyMeasurement } from '../../../services/bodyStatsService';
+import { todayStr } from '../../../utils/dateUtils';
 import { SaveButton } from './AddWeightModal';
+
+function parsePositiveMeasurement(
+  raw: string,
+  maxVal: number
+): {
+  value: number | undefined;
+  invalid: boolean;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: undefined, invalid: false };
+  const n = Number.parseFloat(trimmed);
+  if (!Number.isFinite(n) || n <= 0 || n > maxVal) {
+    return { value: undefined, invalid: true };
+  }
+  return { value: Math.round(n * 10) / 10, invalid: false };
+}
 
 export const AddMeasurementModal = memo(function AddMeasurementModal({
   isOpen,
@@ -28,6 +45,7 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
   const [arms, setArms] = useState('');
   const [thighs, setThighs] = useState('');
   const [neck, setNeck] = useState('');
+  const [bodyFat, setBodyFat] = useState('');
   const [saving, setSaving] = useState(false);
   const baseId = useId();
 
@@ -40,34 +58,69 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
     setArms(latest?.arms?.toString() || '');
     setThighs(latest?.thighs?.toString() || '');
     setNeck(latest?.neck?.toString() || '');
+    setBodyFat(latest?.bodyFat?.toString() || '');
     setSaving(false);
   }, [isOpen, latest]);
 
   const fields = useMemo(
     () => [
-      { label: 'חזה', value: chest, setter: setChest },
-      { label: 'מותניים', value: waist, setter: setWaist },
-      { label: 'אגן', value: hips, setter: setHips },
-      { label: 'זרועות', value: arms, setter: setArms },
-      { label: 'ירכיים', value: thighs, setter: setThighs },
-      { label: 'צוואר', value: neck, setter: setNeck },
+      { key: 'chest', label: 'חזה', unit: 'ס״מ', max: 400, value: chest, setter: setChest },
+      { key: 'waist', label: 'מותניים', unit: 'ס״מ', max: 400, value: waist, setter: setWaist },
+      { key: 'hips', label: 'אגן', unit: 'ס״מ', max: 400, value: hips, setter: setHips },
+      { key: 'arms', label: 'זרועות', unit: 'ס״מ', max: 400, value: arms, setter: setArms },
+      { key: 'thighs', label: 'ירכיים', unit: 'ס״מ', max: 400, value: thighs, setter: setThighs },
+      { key: 'neck', label: 'צוואר', unit: 'ס״מ', max: 400, value: neck, setter: setNeck },
+      {
+        key: 'bodyFat',
+        label: 'אחוז שומן',
+        unit: '%',
+        max: 75,
+        value: bodyFat,
+        setter: setBodyFat,
+      },
     ],
-    [chest, waist, hips, arms, thighs, neck]
+    [chest, waist, hips, arms, thighs, neck, bodyFat]
   );
 
+  const parsed = useMemo(() => {
+    const chestP = parsePositiveMeasurement(chest, 400);
+    const waistP = parsePositiveMeasurement(waist, 400);
+    const hipsP = parsePositiveMeasurement(hips, 400);
+    const armsP = parsePositiveMeasurement(arms, 400);
+    const thighsP = parsePositiveMeasurement(thighs, 400);
+    const neckP = parsePositiveMeasurement(neck, 400);
+    const bodyFatP = parsePositiveMeasurement(bodyFat, 75);
+    const all = [chestP, waistP, hipsP, armsP, thighsP, neckP, bodyFatP];
+    const hasInvalid = all.some((p) => p.invalid);
+    const hasAtLeastOne = all.some((p) => p.value !== undefined);
+    return {
+      chest: chestP.value,
+      waist: waistP.value,
+      hips: hipsP.value,
+      arms: armsP.value,
+      thighs: thighsP.value,
+      neck: neckP.value,
+      bodyFat: bodyFatP.value,
+      hasInvalid,
+      hasAtLeastOne,
+    };
+  }, [chest, waist, hips, arms, thighs, neck, bodyFat]);
+
+  const canSave = parsed.hasAtLeastOne && !parsed.hasInvalid && !saving;
+
   const handleSave = async () => {
-    if (saving) return;
+    if (!canSave) return;
     setSaving(true);
     try {
-      const num = (v: string) => (v ? Number.parseFloat(v) : undefined);
       await onSave({
-        date: new Date().toISOString().slice(0, 10),
-        chest: num(chest),
-        waist: num(waist),
-        hips: num(hips),
-        arms: num(arms),
-        thighs: num(thighs),
-        neck: num(neck),
+        date: todayStr(),
+        chest: parsed.chest,
+        waist: parsed.waist,
+        hips: parsed.hips,
+        arms: parsed.arms,
+        thighs: parsed.thighs,
+        neck: parsed.neck,
+        bodyFat: parsed.bodyFat,
         notes: '',
       });
     } finally {
@@ -81,50 +134,79 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
       onClose={onClose}
       title="עדכון מידות"
       footer={
-        <SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמירת מידות" />
+        <SaveButton onClick={handleSave} disabled={!canSave} saving={saving} label="שמירת מידות" />
       }
     >
-      <div className="grid grid-cols-2 gap-3">
-        {fields.map((f) => (
-          <div key={f.label}>
-            <label
-              htmlFor={`${baseId}-${f.label}`}
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                color: 'var(--fs-muted)',
-                marginBottom: 6,
-                display: 'block',
-                fontWeight: 500,
-              }}
-            >
-              {f.label} (ס״מ)
-            </label>
-            <input
-              id={`${baseId}-${f.label}`}
-              type="number"
-              value={f.value}
-              onChange={(e) => f.setter(e.target.value)}
-              placeholder="—"
-              style={{
-                width: '100%',
-                background: 'var(--fs-surface-2)',
-                border: '1px solid var(--fs-surface-2)',
-                borderRadius: 12,
-                padding: '12px 16px',
-                color: 'var(--fs-ink)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 14,
-                outline: 'none',
-                textAlign: 'center',
-                direction: 'ltr',
-              }}
-              step="0.1"
-              inputMode="decimal"
-              enterKeyHint="next"
-            />
-          </div>
-        ))}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          {fields.map((f) => (
+            <div key={f.key}>
+              <label
+                htmlFor={`${baseId}-${f.key}`}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  color: 'var(--fs-muted)',
+                  marginBottom: 6,
+                  display: 'block',
+                  fontWeight: 500,
+                }}
+              >
+                {f.label} ({f.unit})
+              </label>
+              <input
+                id={`${baseId}-${f.key}`}
+                type="number"
+                min="0.1"
+                max={f.max}
+                value={f.value}
+                onChange={(e) => f.setter(e.target.value)}
+                placeholder="—"
+                style={{
+                  width: '100%',
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 12,
+                  padding: '12px 16px',
+                  color: 'var(--fs-ink)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  outline: 'none',
+                  textAlign: 'center',
+                  direction: 'ltr',
+                }}
+                step="0.1"
+                inputMode="decimal"
+                enterKeyHint="next"
+              />
+            </div>
+          ))}
+        </div>
+        {parsed.hasInvalid && (
+          <p
+            role="alert"
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12.5,
+              color: 'var(--color-error-fg)',
+            }}
+          >
+            יש להזין ערכים חיוביים תקינים (אחוז שומן עד 75%).
+          </p>
+        )}
+        {!parsed.hasAtLeastOne && !parsed.hasInvalid && (
+          <p
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              color: 'var(--fs-muted)',
+            }}
+          >
+            הזינו לפחות מידה אחת כדי לשמור.
+          </p>
+        )}
       </div>
     </Sheet>
   );

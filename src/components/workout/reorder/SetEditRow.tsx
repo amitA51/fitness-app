@@ -80,10 +80,11 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
         >
           <div
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontWeight: 600,
               letterSpacing: '-0.01em',
-              color: 'var(--fs-accent)',
+              color: 'var(--fs-accent-text)',
             }}
           >
             סט {setIndex + 1} — עריכה
@@ -106,15 +107,16 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
               <label
                 htmlFor={weightId}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: 600,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                   display: 'block',
                   marginBottom: 4,
                 }}
               >
-                ק"ג
+                ק״ג
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
                 <button
@@ -203,8 +205,9 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
               <label
                 htmlFor={repsId}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: 600,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                   display: 'block',
@@ -337,7 +340,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                 fontWeight: 600,
                 fontSize: 12,
                 letterSpacing: '-0.01em',
-                color: 'var(--fs-heading)',
+                color: 'var(--color-ink-on-accent)',
               }}
             >
               שמירה
@@ -379,7 +382,10 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {isCompleted && (
-              <CheckCheckIcon style={{ width: 16, height: 16, color: 'var(--color-check)' }} />
+              <CheckCheckIcon
+                aria-hidden="true"
+                style={{ width: 16, height: 16, color: 'var(--color-check)' }}
+              />
             )}
             <span
               style={{
@@ -394,8 +400,8 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
             {!isCompleted && (
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                 }}
@@ -420,7 +426,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                   fontFamily: 'var(--font-mono)',
                   fontSize: 10,
                   color: 'var(--fs-muted)',
-                  marginRight: 2,
+                  marginInlineEnd: 2,
                 }}
               >
                 kg
@@ -441,7 +447,7 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                   fontFamily: 'var(--font-mono)',
                   fontSize: 10,
                   color: 'var(--fs-muted)',
-                  marginRight: 2,
+                  marginInlineEnd: 2,
                 }}
               >
                 reps

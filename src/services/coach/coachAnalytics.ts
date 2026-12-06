@@ -15,6 +15,7 @@ import {
 } from '../../utils/cardio';
 import { logger } from '../../utils/logger';
 import { listCoachAssignments } from './assignmentService';
+import { type RecentCheckInFlags, getRecentCheckInFlags } from './checkInService';
 import {
   getClientNutrition,
   getClientSessions,
@@ -34,6 +35,10 @@ export type ClientStatusLevel = 'active' | 'at_risk' | 'inactive' | 'new';
 export interface SessionActivity {
   startTime: string;
   totalVolume: number;
+  /** Mean working-set RPE of the session, when precomputed. */
+  avgRpe?: number | null;
+  /** Full exercises array when available (e.g. WorkoutSession). */
+  exercises?: WorkoutSession['exercises'];
 }
 
 export interface ClientAnalytics {
@@ -51,6 +56,30 @@ export interface ClientAnalytics {
    * per-client read fills it — the roster read carries no exercises.
    */
   cardioLast4Weeks?: CardioPeriodTotal[];
+  /** Mean RPE across the last 2 recent sessions with RPE, or null. */
+  recentAvgRpe?: number | null;
+  /** Week-over-week lifting volume drop percent (0-100), or null when prior week had 0 volume. */
+  volumeDropPercent?: number | null;
+  /** True when recentAvgRpe >= HIGH_RPE_THRESHOLD or volumeDropPercent >= VOLUME_DROP_THRESHOLD_PERCENT. */
+  highFatigue?: boolean;
+}
+
+/** Average RPE across recent sessions at or above which fatigue triage fires. */
+export const HIGH_RPE_THRESHOLD = 9;
+/** Minimum recent sessions with RPE required to flag sustained high RPE. */
+export const HIGH_RPE_MIN_SESSIONS = 2;
+/** Trailing days window examined for recent high-RPE sessions. */
+export const RECENT_RPE_WINDOW_DAYS = 14;
+/** Week-over-week lifting volume drop (%) at or above which fatigue triage fires. */
+export const VOLUME_DROP_THRESHOLD_PERCENT = 35;
+
+export interface FatigueSignals {
+  /** Mean RPE across the last 2 recent sessions with RPE (rounded to 2 dp), or null. */
+  recentAvgRpe: number | null;
+  /** Week-over-week lifting volume drop percent (0-100), or null when prior week had 0 volume. */
+  volumeDropPercent: number | null;
+  /** True when recentAvgRpe >= HIGH_RPE_THRESHOLD or volumeDropPercent >= VOLUME_DROP_THRESHOLD_PERCENT. */
+  highFatigue: boolean;
 }
 
 // ---- Cardio totals ----------------------------------------------------------
@@ -224,6 +253,96 @@ const DAY = 86_400_000;
  */
 export const INACTIVE_AFTER_DAYS = 14;
 
+/** Mean RPE across completed working sets in an exercise list, or null. */
+function meanExercisesRpe(exercises: unknown): number | null {
+  if (!Array.isArray(exercises)) return null;
+  let sum = 0;
+  let count = 0;
+  for (const ex of exercises) {
+    if (!ex || typeof ex !== 'object') continue;
+    const sets = (ex as { sets?: unknown }).sets;
+    if (!Array.isArray(sets)) continue;
+    for (const set of sets) {
+      if (!set || typeof set !== 'object') continue;
+      const s = set as {
+        rpe?: unknown;
+        isWarmup?: unknown;
+        isCompleted?: unknown;
+        skipped?: unknown;
+      };
+      if (s.isWarmup === true || s.isCompleted === false || s.skipped === true) continue;
+      if (typeof s.rpe === 'number' && Number.isFinite(s.rpe) && s.rpe > 0) {
+        sum += s.rpe;
+        count += 1;
+      }
+    }
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/** Resolve a session's mean RPE from precomputed `avgRpe` or its `exercises` sets. */
+function sessionAvgRpe(
+  session: Pick<SessionActivity, 'startTime'> & Partial<SessionActivity>
+): number | null {
+  if (typeof session.avgRpe === 'number' && Number.isFinite(session.avgRpe) && session.avgRpe > 0) {
+    return session.avgRpe;
+  }
+  if (Array.isArray(session.exercises)) {
+    return meanExercisesRpe(session.exercises);
+  }
+  return null;
+}
+
+/**
+ * Detect fatigue from recent sessions: sustained high RPE (mean >= 9 across
+ * the last 2 sessions within 14 days that logged RPE) or a sharp week-over-week
+ * lifting volume drop (>= 35% vs the prior 7-day window). Pure.
+ */
+export function computeFatigueSignals(
+  sessions: readonly (Pick<SessionActivity, 'startTime'> & Partial<SessionActivity>)[],
+  now: number = Date.now()
+): FatigueSignals {
+  const recentRpeCandidates: Array<{ t: number; rpe: number }> = [];
+  let currWeekVolume = 0;
+  let prevWeekVolume = 0;
+
+  for (const s of sessions) {
+    const t = new Date(s.startTime).getTime();
+    if (!Number.isFinite(t) || t > now) continue;
+
+    const vol =
+      typeof s.totalVolume === 'number' && Number.isFinite(s.totalVolume) ? s.totalVolume : 0;
+    const weeksAgo = Math.floor((now - t) / (7 * DAY));
+    if (weeksAgo === 0) currWeekVolume += vol;
+    else if (weeksAgo === 1) prevWeekVolume += vol;
+
+    if (now - t <= RECENT_RPE_WINDOW_DAYS * DAY) {
+      const rpe = sessionAvgRpe(s);
+      if (rpe !== null) recentRpeCandidates.push({ t, rpe });
+    }
+  }
+
+  recentRpeCandidates.sort((a, b) => b.t - a.t);
+  const latest = recentRpeCandidates.slice(0, HIGH_RPE_MIN_SESSIONS);
+  const recentAvgRpe =
+    latest.length >= HIGH_RPE_MIN_SESSIONS
+      ? Math.round((latest.reduce((sum, x) => sum + x.rpe, 0) / latest.length) * 100) / 100
+      : null;
+
+  const volumeDropPercent =
+    prevWeekVolume > 0 && currWeekVolume < prevWeekVolume
+      ? Math.floor(((prevWeekVolume - currWeekVolume) * 100 + 1e-9) / prevWeekVolume)
+      : prevWeekVolume > 0
+        ? 0
+        : null;
+
+  const highFatigue =
+    (recentAvgRpe !== null && recentAvgRpe >= HIGH_RPE_THRESHOLD) ||
+    (volumeDropPercent !== null && volumeDropPercent >= VOLUME_DROP_THRESHOLD_PERCENT);
+
+  return { recentAvgRpe, volumeDropPercent, highFatigue };
+}
+
 /** Derive activity/adherence signals from a client's sessions. */
 export function computeClientAnalytics(
   sessions: SessionActivity[],
@@ -266,6 +385,8 @@ export function computeClientAnalytics(
     level = 'at_risk';
   else level = 'active';
 
+  const fatigue = computeFatigueSignals(sessions, now);
+
   return {
     lastActivity: lastTs === null ? null : new Date(lastTs).toISOString(),
     daysSinceActivity,
@@ -273,15 +394,21 @@ export function computeClientAnalytics(
     sessionsPrev7,
     volumeByWeek,
     level,
+    recentAvgRpe: fatigue.recentAvgRpe,
+    volumeDropPercent: fatigue.volumeDropPercent,
+    highFatigue: fatigue.highFatigue,
   };
 }
 
 /** Fetch a client's recent sessions and compute their analytics. */
 export async function getClientAnalytics(
   clientId: string,
-  inactiveDays = INACTIVE_AFTER_DAYS
+  inactiveDays = INACTIVE_AFTER_DAYS,
+  opts?: { throwOnError?: boolean }
 ): Promise<ClientAnalytics> {
-  const sessions = await getClientSessions(clientId, 100);
+  const sessions = await getClientSessions(clientId, 100, {
+    throwOnError: opts?.throwOnError ?? true,
+  });
   const now = Date.now();
   return {
     ...computeClientAnalytics(sessions, inactiveDays, now),
@@ -305,7 +432,7 @@ export function clientStatusMeta(level: ClientStatusLevel): {
 } {
   switch (level) {
     case 'active':
-      return { label: 'פעיל', color: 'var(--fs-accent)', dot: 'filled' };
+      return { label: 'פעיל', color: 'var(--fs-accent-text)', dot: 'filled' };
     case 'at_risk':
       // 8-13 days without a workout. Same words as the roster bucket for that
       // range (rosterBucketMeta 'attention'): a coach saw one trainee called
@@ -437,6 +564,14 @@ export interface RosterStanding {
   adherence30: Adherence;
   /** Last scheduled day of the assigned program (YYYY-MM-DD), or null. */
   programEnd: string | null;
+  /** True when the trainee's latest recent check-in reported low energy/mood. */
+  lowReadiness?: boolean;
+  /** True when recent RPE >= 9 or week-over-week lifting volume dropped >= 35%. */
+  highFatigue?: boolean;
+  /** Mean RPE across the last 2 recent sessions with RPE, or null. */
+  recentAvgRpe?: number | null;
+  /** Week-over-week lifting volume drop percent (0-100), or null. */
+  volumeDropPercent?: number | null;
 }
 
 /** Under this 30-day adherence a trainee is at risk (Everfit's line). */
@@ -610,7 +745,18 @@ export interface StandingSignals {
   adherence30: Adherence;
   /** Days until the program's last day with nothing after it; null otherwise. */
   programEndsInDays: number | null;
+  /** Latest recent check-in reported low energy (<= 2) or low mood (<= 2). */
+  lowReadiness?: boolean;
+  /** Mean RPE across the last 2 recent sessions with RPE. */
+  recentAvgRpe?: number | null;
+  /** Week-over-week lifting volume drop percent (0-100). */
+  volumeDropPercent?: number | null;
 }
+
+const LOW_READINESS_REASON = 'צ׳ק-אין עם אנרגיה נמוכה';
+const HIGH_RPE_REASON = 'עומס גבוה — RPE 9+';
+const volumeDropReason = (dropPercent: number) =>
+  `ירידה של ${Math.round(dropPercent)}% בנפח השבועי`;
 
 const monthReason = (a: Adherence) => `${a.completed} מתוך ${a.due} אימונים בחודש`;
 
@@ -665,6 +811,11 @@ export function classifyStanding(s: StandingSignals): { bucket: RosterBucket; re
   if (rate30 !== null && rate30 < ON_TRACK_FROM_PERCENT)
     return { bucket: 'attention', reason: monthReason(s.adherence30) };
   if (missed7 > 0) return { bucket: 'attention', reason: missedReason(missed7) };
+  if (s.lowReadiness) return { bucket: 'attention', reason: LOW_READINESS_REASON };
+  if (s.recentAvgRpe != null && s.recentAvgRpe >= HIGH_RPE_THRESHOLD)
+    return { bucket: 'attention', reason: HIGH_RPE_REASON };
+  if (s.volumeDropPercent != null && s.volumeDropPercent >= VOLUME_DROP_THRESHOLD_PERCENT)
+    return { bucket: 'attention', reason: volumeDropReason(s.volumeDropPercent) };
 
   return {
     bucket: 'on_track',
@@ -674,10 +825,12 @@ export function classifyStanding(s: StandingSignals): { bucket: RosterBucket; re
 
 /** One trainee's standing from their sessions and schedule. Pure. */
 export function computeRosterStanding(input: {
-  sessions: readonly { startTime: string }[];
+  sessions: readonly (Pick<SessionActivity, 'startTime'> & Partial<SessionActivity>)[];
   schedule: readonly ScheduleEntry[];
   /** When the coach link started — judges a trainee who never trained. */
   joinedAt?: string | null;
+  /** True when the trainee's latest recent check-in reported low energy/mood. */
+  lowReadiness?: boolean;
   now?: number;
 }): RosterStanding {
   const now = input.now ?? Date.now();
@@ -696,6 +849,8 @@ export function computeRosterStanding(input: {
   const adherence7 = computeAdherence(input.schedule, completed, 7, now);
   const adherence30 = computeAdherence(input.schedule, completed, 30, now);
   const endsIn = programEndsInDays(input.schedule, now);
+  const fatigue = computeFatigueSignals(input.sessions, now);
+  const lowReadiness = input.lowReadiness === true;
   return {
     ...classifyStanding({
       daysWithoutWorkout:
@@ -704,10 +859,17 @@ export function computeRosterStanding(input: {
       adherence7,
       adherence30,
       programEndsInDays: endsIn,
+      lowReadiness,
+      recentAvgRpe: fatigue.recentAvgRpe,
+      volumeDropPercent: fatigue.volumeDropPercent,
     }),
     adherence7,
     adherence30,
     programEnd: programEndDate(input.schedule),
+    lowReadiness,
+    highFatigue: fatigue.highFatigue,
+    recentAvgRpe: fatigue.recentAvgRpe,
+    volumeDropPercent: fatigue.volumeDropPercent,
   };
 }
 
@@ -732,7 +894,7 @@ export function rosterBucketMeta(bucket: RosterBucket): {
     case 'attention':
       return { label: 'צריך תשומת לב', color: 'var(--fs-warn)', dot: 'ring' };
     default:
-      return { label: 'בסדר', color: 'var(--fs-accent)', dot: 'none' };
+      return { label: 'בסדר', color: 'var(--fs-accent-text)', dot: 'none' };
   }
 }
 
@@ -808,7 +970,8 @@ async function matchedScheduleSince(
  */
 export async function getScheduledTodayByClient(
   clientIds: string[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  opts?: { throwOnError?: boolean }
 ): Promise<Record<string, TodayScheduleCount>> {
   const result: Record<string, TodayScheduleCount> = {};
   const nowMs = now.getTime();
@@ -828,6 +991,7 @@ export async function getScheduledTodayByClient(
     return result;
   } catch (e) {
     logger.db.error('getScheduledTodayByClient failed', e);
+    if (opts?.throwOnError) throw e instanceof Error ? e : new Error('scheduled_today_failed');
     return {};
   }
 }
@@ -836,11 +1000,12 @@ export async function getScheduledTodayByClient(
  * Coach read: how each client did against the plan over the last 7 days,
  * today excluded (today's workout is not missed yet). Same window and same
  * rule as the roster's 7-day adherence, so `missed` here always equals that
- * adherence's due − completed. Best-effort: a failure reads as no data.
+ * adherence's due − completed. Best-effort unless `{ throwOnError: true }`.
  */
 export async function getWeekScheduleByClient(
   clientIds: string[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  opts?: { throwOnError?: boolean }
 ): Promise<Record<string, WeekScheduleCount>> {
   const result: Record<string, WeekScheduleCount> = {};
   const nowMs = now.getTime();
@@ -861,8 +1026,21 @@ export async function getWeekScheduleByClient(
     return result;
   } catch (e) {
     logger.db.error('getWeekScheduleByClient failed', e);
+    if (opts?.throwOnError) throw e instanceof Error ? e : new Error('week_schedule_failed');
     return {};
   }
+}
+
+export interface ClientsRosterOptions {
+  /** Pre-fetched check-in flags to incorporate low-readiness triage without a duplicate query. */
+  checkInFlags?: RecentCheckInFlags;
+  /** Pre-computed set of client IDs whose latest check-in reports low readiness. */
+  lowReadinessIds?: ReadonlySet<string>;
+  /**
+   * When true (and neither `checkInFlags` nor `lowReadinessIds` was provided),
+   * fetch recent check-ins in parallel with activity and schedule.
+   */
+  includeCheckIns?: boolean;
 }
 
 /**
@@ -872,17 +1050,27 @@ export async function getWeekScheduleByClient(
  */
 export async function getClientsRoster(
   clients: CoachClient[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  opts?: ClientsRosterOptions
 ): Promise<RosterEntry[]> {
   const ids = clients.map((c) => c.clientId);
   const today = localDay(now) ?? 0;
   // From the Sunday of the week 30 days back, so a make-up session early in
   // that week is seen by the week match.
   const fromDate = dayString(weekStartDay(today - 30));
-  const [activity, schedule] = await Promise.all([
+  const shouldFetchCheckIns =
+    opts?.includeCheckIns === true && !opts.checkInFlags && !opts.lowReadinessIds;
+
+  const [activity, schedule, fetchedCheckIns] = await Promise.all([
     getClientsActivity(ids, now),
     getClientsScheduleSince(ids, fromDate),
+    shouldFetchCheckIns ? getRecentCheckInFlags(ids) : Promise.resolve(undefined),
   ]);
+  const lowReadinessIds =
+    opts?.lowReadinessIds ??
+    opts?.checkInFlags?.lowReadinessIds ??
+    fetchedCheckIns?.lowReadinessIds;
+
   const rows = clients.map((client) => {
     const sessions = activity[client.clientId] ?? [];
     return {
@@ -892,11 +1080,45 @@ export async function getClientsRoster(
         sessions,
         schedule: schedule[client.clientId] ?? [],
         joinedAt: client.consentAt ?? client.createdAt ?? null,
+        lowReadiness: lowReadinessIds?.has(client.clientId) ?? false,
         now,
       }),
     };
   });
   return rows.sort(
+    (a, b) =>
+      bucketRank(b.standing.bucket) - bucketRank(a.standing.bucket) ||
+      attentionRank(b.analytics) - attentionRank(a.analytics)
+  );
+}
+
+/**
+ * Merge already-fetched low-readiness client IDs (e.g. `signals.recentCheckIns.lowReadinessIds`
+ * from `useRosterSignals`) into roster entries without issuing a second `check_ins` query. Pure.
+ */
+export function applyCheckInReadiness(
+  entries: readonly RosterEntry[],
+  lowReadinessIds: ReadonlySet<string> | null | undefined
+): RosterEntry[] {
+  if (!lowReadinessIds || lowReadinessIds.size === 0) return [...entries];
+  const merged = entries.map((entry) => {
+    if (!lowReadinessIds.has(entry.client.clientId)) return entry;
+    const standing = entry.standing;
+    const promoted: RosterStanding =
+      standing.bucket === 'on_track'
+        ? {
+            ...standing,
+            bucket: 'attention',
+            reason: LOW_READINESS_REASON,
+            lowReadiness: true,
+          }
+        : {
+            ...standing,
+            lowReadiness: true,
+          };
+    return { ...entry, standing: promoted };
+  });
+  return merged.sort(
     (a, b) =>
       bucketRank(b.standing.bucket) - bucketRank(a.standing.bucket) ||
       attentionRank(b.analytics) - attentionRank(a.analytics)

@@ -8,8 +8,9 @@
 //       physical framer-motion `x` transform. Neither responds to the writing
 //       mode, so under `<html dir="rtl">` this switch rested on the wrong side
 //       and travelled the OPPOSITE way from every other switch in the app for
-//       the same state change. The shared component uses `insetInlineStart`,
-//       which flips for free.
+//       the same state change. The shared component anchors on logical
+//       `insetInlineStart: 4px` and slides via GPU-composited RTL-aware
+//       `translate-x-[20px] rtl:-translate-x-[20px]`, which flips for free.
 //   D2  the knob was hardcoded to --fs-surface in BOTH states. OFF in dark that
 //       is #111111 on a #262626 track = 1.25:1, inside a --fs-steel #2a2a2a
 //       outline that is 1.05:1 on that same track — the whole OFF control was a
@@ -90,23 +91,30 @@ describe('SettingsPrimitives Toggle uses the shared SettingsToggle', () => {
     expect(fillOf(partsOf(container).track)).not.toContain('--fs-steel');
   });
 
-  it('travels on insetInlineStart, never on physical left or an x transform (D1)', () => {
+  it('anchors on logical insetInlineStart and travels via GPU RTL-aware translateX (D1)', () => {
     const { container: off } = renderToggle(false);
     const offKnob = partsOf(off).knob;
 
     expect(offKnob.style.insetInlineStart).toBe('4px');
-    // The copy pinned `left: 2` and animated `x: 21` — both physical, so in RTL
+    // The copy pinned `left: 2` and animated an inline physical `x: 21`, so in RTL
     // the knob started on the wrong edge and moved the wrong way.
     expect(offKnob.style.left).toBe('');
     expect(offKnob.style.transform).toBe('');
+    expect(offKnob.className).toContain('transition-transform');
+    expect(offKnob.className).toContain('motion-reduce:transition-none');
+    expect(offKnob.className).toContain('translate-x-0');
+    expect(offKnob.className).not.toContain('translate-x-[20px]');
 
     const { container: on } = renderToggle(true);
     const onKnob = partsOf(on).knob;
-    expect(onKnob.style.insetInlineStart).toBe('24px');
+    expect(onKnob.style.insetInlineStart).toBe('4px');
     expect(onKnob.style.left).toBe('');
     expect(onKnob.style.transform).toBe('');
-    // The transition animates the logical property, not a transform.
-    expect(onKnob.style.transition).toContain('inset-inline-start');
+    // GPU-composited transform with explicit RTL direction flip.
+    expect(onKnob.className).toContain('transition-transform');
+    expect(onKnob.className).toContain('motion-reduce:transition-none');
+    expect(onKnob.className).toContain('translate-x-[20px]');
+    expect(onKnob.className).toContain('rtl:-translate-x-[20px]');
   });
 
   it('uses the canonical OFF knob --fs-ink — the copy stayed --fs-surface (D2)', () => {

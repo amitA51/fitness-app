@@ -1,4 +1,4 @@
-import { Activity, Dumbbell, Heart, Play, Scale } from 'lucide-react';
+import { Activity, Bot, Dumbbell, Heart, Play, Scale, Sparkles } from 'lucide-react';
 import { memo } from 'react';
 import type { WorkoutTemplate } from '../../types';
 
@@ -9,6 +9,14 @@ interface DashboardQuickActionsProps {
   onCardio: () => void;
   onOpenBodyStats: () => void;
   onOpenRecovery: () => void;
+  /** Quick entry to `/ai-coach`. */
+  onOpenAiCoach?: () => void;
+  /** Open the AI / offline Smart Workout Builder sheet. */
+  onOpenSmartBuilder?: () => void;
+  /** Direct 1-tap recovery modal trigger when today's recovery log is empty. */
+  onQuickLogRecovery?: () => void;
+  /** Whether today's recovery check-in has already been logged. */
+  hasRecoveryToday?: boolean;
 }
 
 /**
@@ -23,7 +31,13 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   onCardio,
   onOpenBodyStats,
   onOpenRecovery,
+  onOpenAiCoach,
+  onOpenSmartBuilder,
+  onQuickLogRecovery,
+  hasRecoveryToday = true,
 }: DashboardQuickActionsProps) {
+  const showQuickRecoveryLog = !hasRecoveryToday && Boolean(onQuickLogRecovery);
+
   const actions = [
     ...(lastUsedTemplate
       ? [
@@ -34,6 +48,42 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             flipRtl: true,
             accent: true,
             onClick: onContinueLast,
+          },
+        ]
+      : []),
+    ...(onOpenSmartBuilder
+      ? [
+          {
+            id: 'smart-builder',
+            label: 'בניית אימון חכם (AI)',
+            icon: Sparkles,
+            flipRtl: false,
+            accent: !lastUsedTemplate,
+            onClick: onOpenSmartBuilder,
+          },
+        ]
+      : []),
+    ...(onOpenAiCoach
+      ? [
+          {
+            id: 'ai-coach',
+            label: 'מאמן AI',
+            icon: Bot,
+            flipRtl: false,
+            accent: false,
+            onClick: onOpenAiCoach,
+          },
+        ]
+      : []),
+    ...(showQuickRecoveryLog && onQuickLogRecovery
+      ? [
+          {
+            id: 'quick-recovery',
+            label: 'דיווח התאוששות',
+            icon: Heart,
+            flipRtl: false,
+            accent: true,
+            onClick: onQuickLogRecovery,
           },
         ]
       : []),
@@ -61,14 +111,18 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       accent: false,
       onClick: onOpenBodyStats,
     },
-    {
-      id: 'recovery',
-      label: 'התאוששות',
-      icon: Heart,
-      flipRtl: false,
-      accent: false,
-      onClick: onOpenRecovery,
-    },
+    ...(!showQuickRecoveryLog
+      ? [
+          {
+            id: 'recovery',
+            label: 'התאוששות',
+            icon: Heart,
+            flipRtl: false,
+            accent: false,
+            onClick: onOpenRecovery,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -102,10 +156,10 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           <Icon
             size={15}
             aria-hidden="true"
+            className={flipRtl ? 'rtl:-scale-x-100' : undefined}
             style={{
               color: 'var(--fs-accent-text)',
               flexShrink: 0,
-              transform: flipRtl ? 'scaleX(-1)' : undefined,
             }}
           />
           <span className="truncate">{label}</span>

@@ -97,9 +97,23 @@ export const DAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'] as const;
 
 export const MONO_STYLE: React.CSSProperties = {
   fontFamily: 'var(--font-mono)',
-  textTransform: 'uppercase',
   letterSpacing: '0.22em',
 };
+
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Parses bare `YYYY-MM-DD` strings as local midnight instead of UTC midnight,
+ * avoiding a -1 day shift in timezones west of UTC. Full ISO timestamps fall
+ * through to the native `Date` constructor.
+ */
+export function parseLocalDate(dateStr: string): Date {
+  const match = DATE_ONLY_RE.exec(dateStr.trim());
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(dateStr);
+}
 
 export const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] as const;
 export const HEBREW_MONTHS = [
@@ -118,7 +132,7 @@ export const HEBREW_MONTHS = [
 ] as const;
 
 export function formatHebrewDate(dateStr: string): string {
-  const date = new Date(dateStr);
+  const date = parseLocalDate(dateStr);
   if (Number.isNaN(date.getTime())) return '';
   const day = HEBREW_DAYS[date.getDay()];
   const month = HEBREW_MONTHS[date.getMonth()];
@@ -182,7 +196,7 @@ export function formatVolume(volume: number): string {
 }
 
 export function formatDateISO(dateStr: string): string {
-  const date = new Date(dateStr);
+  const date = parseLocalDate(dateStr);
   if (Number.isNaN(date.getTime())) return '';
   const y = String(date.getFullYear()).slice(2);
   const m = String(date.getMonth() + 1).padStart(2, '0');

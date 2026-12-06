@@ -7,7 +7,7 @@
 
 import { m } from 'framer-motion';
 import { Send } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { EASE_OUT } from '../../components/motion/easings';
 import { Button } from '../../components/ui/Button';
@@ -24,6 +24,7 @@ import {
 import { getProfilesByIds } from '../../services/coach/profileService';
 import { subscribeToGroupThread } from '../../services/coach/realtime';
 import type { GroupMessage } from '../../types/coach';
+import { QuickReplyBar } from './QuickReplyBar';
 import { TypingDots } from './TypingDots';
 import { CoachPage, ListSkeleton, SectionError } from './_shared';
 import { formatDayLabel, formatTime, isSameLocalDay } from './messageTime';
@@ -70,6 +71,18 @@ export default function GroupThread({ viewer }: Props) {
   const prependingRef = useRef(false);
   const reduced = useReducedMotion();
 
+  // Insert a quick-reply phrase into the composer (never auto-sends).
+  const insertQuickReply = useCallback((phrase: string) => {
+    setBody((prev) => (prev.trim() ? `${prev.trimEnd()} ${phrase}` : phrase));
+    const el = composerRef.current;
+    if (el) {
+      requestAnimationFrame(() => {
+        autoGrow(el);
+        el.focus();
+      });
+    }
+  }, []);
+
   // Collapse the auto-grown composer back to one row after a successful send.
   useEffect(() => {
     if (body === '' && composerRef.current) composerRef.current.style.height = 'auto';
@@ -110,7 +123,7 @@ export default function GroupThread({ viewer }: Props) {
       // Fetch messages and group name in parallel.
       const [page, summaries] = await Promise.all([
         getGroupThreadPage(groupId),
-        listGroupThreads(viewer),
+        listGroupThreads(viewer, { throwOnError: true }),
       ]);
       if (isStale()) return;
       const msgs = page.messages;
@@ -299,7 +312,13 @@ export default function GroupThread({ viewer }: Props) {
       {/* Pad the scroll area so the last bubble clears the fixed composer. */}
       <div
         className="flex flex-col gap-2"
-        style={{ minHeight: '50dvh', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}
+        style={{
+          minHeight: '50dvh',
+          paddingBottom:
+            viewer === 'coach'
+              ? 'calc(132px + env(safe-area-inset-bottom))'
+              : 'calc(72px + env(safe-area-inset-bottom))',
+        }}
       >
         {loading ? (
           <ListSkeleton rows={4} />
@@ -351,8 +370,9 @@ export default function GroupThread({ viewer }: Props) {
                     <span
                       aria-hidden="true"
                       style={{
-                        fontFamily: 'var(--font-mono)',
+                        fontFamily: 'var(--font-body)',
                         fontSize: 12,
+                        fontWeight: 600,
                         color: 'var(--fs-muted)',
                         paddingInlineStart: 4,
                         display: 'block',
@@ -365,13 +385,12 @@ export default function GroupThread({ viewer }: Props) {
                   {/* Bubble */}
                   <div
                     style={{
-                      background: mine ? 'var(--fs-primary)' : 'var(--fs-surface)',
-                      color: mine ? 'var(--fs-accent)' : 'var(--fs-ink)',
-                      // mine sits on the primary fill where --fs-surface-2 is
-                      // near-invisible — use a low-alpha edge instead.
+                      background: mine ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+                      color: mine ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                       border: mine
-                        ? '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)'
+                        ? '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)'
                         : '1px solid var(--fs-surface-2)',
+                      borderRadius: 'var(--radius-xl)',
                       padding: '8px 12px',
                       fontFamily: 'var(--font-body)',
                       fontSize: 14,
@@ -382,7 +401,7 @@ export default function GroupThread({ viewer }: Props) {
                     <span dir="auto" style={{ display: 'block', textAlign: 'start' }}>
                       {msg.body}
                     </span>
-                    {/* Per-message time — LTR numerals, mono, muted. */}
+                    {/* Per-message time — LTR numerals, mono. */}
                     {time && (
                       <span
                         dir="ltr"
@@ -391,7 +410,8 @@ export default function GroupThread({ viewer }: Props) {
                           marginTop: 3,
                           fontFamily: 'var(--font-mono)',
                           fontSize: 10,
-                          color: 'var(--fs-muted)',
+                          color: mine ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                          opacity: mine ? 0.78 : 1,
                           textAlign: 'start',
                         }}
                       >
@@ -465,6 +485,7 @@ export default function GroupThread({ viewer }: Props) {
             שליחת ההודעה נכשלה. בדקו את החיבור ונסו שוב.
           </div>
         )}
+        {viewer === 'coach' && <QuickReplyBar onInsert={insertQuickReply} />}
         <div className="flex gap-2 items-end">
           {/* Single-row chat composer that auto-grows on input. Enter sends;
               Shift+Enter inserts a newline. Deliberately not the form <Textarea>. */}
@@ -489,6 +510,7 @@ export default function GroupThread({ viewer }: Props) {
             style={{
               background: 'var(--fs-surface)',
               border: '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-xl)',
               color: 'var(--fs-ink)',
               fontFamily: 'var(--font-body)',
               fontSize: 16,
@@ -507,9 +529,8 @@ export default function GroupThread({ viewer }: Props) {
             onClick={handleSend}
             disabled={!body.trim() || sending}
             className="shrink-0 motion-safe:active:scale-[0.98]"
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
           >
-            <Send size={18} aria-hidden="true" />
+            <Send size={18} aria-hidden="true" className="rtl:-scale-x-100" />
           </Button>
         </div>
       </div>
@@ -532,10 +553,10 @@ function DayDivider({ iso }: { iso?: string }) {
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
         borderRadius: 999,
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
+        fontWeight: 500,
         color: 'var(--fs-muted)',
-        letterSpacing: '-0.01em',
       }}
     >
       {label}

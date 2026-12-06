@@ -27,10 +27,11 @@ const TYPE_LABEL: Record<string, string> = {
   '1rm': '1RM',
 };
 
-// Shared mono kicker — matches the StrengthSection card headers.
+// Shared section kicker — matches the StrengthSection card headers.
 const kickerStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 600,
   letterSpacing: '-0.01em',
   color: 'var(--fs-muted)',
 };
@@ -114,20 +115,23 @@ export default function PRHistoryTab() {
       <button
         type="button"
         onClick={() => setIsOpen((o) => !o)}
-        className="flex items-center justify-between w-full outline-none"
+        aria-expanded={isOpen}
+        className="flex items-center justify-between w-full focus-ring"
         style={{
           background: 'none',
           border: 'none',
+          minHeight: 44,
           padding: 0,
           cursor: 'pointer',
           marginBottom: isOpen ? 12 : 0,
         }}
       >
         <h3 className="text-start" style={{ ...kickerStyle, margin: 0 }}>
-          היסטוריית שיאים · PR HISTORY
+          היסטוריית שיאים
         </h3>
         <ChevronDown
           size={16}
+          aria-hidden="true"
           style={{
             color: 'var(--fs-muted)',
             transform: isOpen ? 'rotate(180deg)' : 'none',
@@ -199,10 +203,11 @@ export default function PRHistoryTab() {
                           >
                             <div
                               style={{
-                                fontSize: 9,
+                                fontSize: 11,
+                                fontWeight: 600,
                                 letterSpacing: '-0.01em',
                                 color: 'var(--fs-muted)',
-                                fontFamily: 'var(--font-mono)',
+                                fontFamily: 'var(--font-body)',
                                 marginBottom: 4,
                               }}
                             >

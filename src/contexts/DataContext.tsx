@@ -18,7 +18,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { getWorkoutSessions } from '../services/dataService';
+import { onWorkoutSaved } from '../services/dataEvents';
+import { getWorkoutSessions } from '../services/sessionDb';
 import type { WorkoutSession } from '../types';
 import { logger } from '../utils/logger';
 
@@ -63,14 +64,19 @@ export const DataProvider: React.FC<DataProviderProps> = ({ children }) => {
   const [isFirstLoad, setIsFirstLoad] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const initialLoadRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const loadData = useCallback(async () => {
+    const requestSeq = ++requestSeqRef.current;
     try {
       logger.db.info('Loading session history from IndexedDB...');
       const loadedSessions = await getWorkoutSessions(SESSION_HISTORY_LIMIT);
+      if (requestSeq !== requestSeqRef.current) return;
       setSessions(loadedSessions);
+      setError(null);
       logger.db.info('Sessions loaded successfully', { sessions: loadedSessions.length });
     } catch (err) {
+      if (requestSeq !== requestSeqRef.current) return;
       logger.db.error('Failed to load data', err);
       setError(err instanceof Error ? err.message : 'Failed to load data');
     }
@@ -103,6 +109,22 @@ export const DataProvider: React.FC<DataProviderProps> = ({ children }) => {
         setIsFirstLoad(false);
       }
     })();
+  }, [loadData]);
+
+  // Refresh sessions silently in the background whenever a workout is saved,
+  // deleted, or reflected from the cloud / another tab — never flipping
+  // `isFirstLoad` or flashing loading skeletons.
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onWorkoutSaved(() => {
+      if (active) {
+        void loadData();
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [loadData]);
 
   const contextValue = useMemo(

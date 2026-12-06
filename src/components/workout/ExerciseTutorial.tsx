@@ -11,14 +11,20 @@
 
 import { m } from 'framer-motion';
 import {
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
   X as CloseIcon,
+  LogIn,
   MessageCircleQuestion,
   NotebookPen,
+  RotateCcw,
+  Send,
   Sparkles,
+  Square,
+  WifiOff,
 } from 'lucide-react';
-import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { translateEquipment } from '../../constants/equipmentNames';
 import {
   translateForce,
@@ -26,11 +32,15 @@ import {
   translateMechanic,
 } from '../../constants/exerciseClassification';
 import { Z_INDEX } from '../../constants/zIndex';
+import { useAuth } from '../../contexts/AuthContext';
 import { getExerciseImages } from '../../data/exerciseImages';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import { arrowKeyTargetIndex } from '../../pages/progress/components/SegmentedControl';
 import { grantAiShareConsent, hasAiShareConsent } from '../../services/ai/aiConsent';
+import type { ChatMessage } from '../../services/ai/core';
+import { useAiAvailability } from '../../services/ai/useAiAvailability';
+import { generateId } from '../../utils/id';
 import { logger } from '../../utils/logger';
 import { AiAnswerFooter } from '../ai/AiAnswerFooter';
 import { MuscleMap } from '../fitness/MuscleMap';
@@ -72,12 +82,27 @@ const QUICK_NOTES = [
   'שליטה מלאה',
 ];
 
+/** Contextual one-tap Hebrew questions inside the in-workout AI Ask tab. */
+const QUICK_EXERCISE_QUESTIONS: readonly string[] = [
+  'איך לשפר טכניקה?',
+  'איזה משקל בסט הבא?',
+  'מרגישים עומס במפרק — מה לתקן?',
+];
+
+const MAX_TUTORIAL_TURNS = 12;
+
 type TabId = 'guide' | 'ask' | 'note';
 
 interface TutorialStep {
   title: string;
   description: string;
   tip?: string;
+}
+
+interface TutorialTurn {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 // ── Shared surfaces ─────────────────────────────────────────────────────────
@@ -126,6 +151,736 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Guards only against rendering the Ask tab outside `<AuthProvider>` (e.g.
+ * isolated tablist tests); all other errors propagate normally.
+ */
+class AskPanelAuthBoundary extends React.Component<
+  { children: React.ReactNode },
+  { missingAuth: boolean }
+> {
+  state = { missingAuth: false };
+
+  static getDerivedStateFromError(error: unknown): { missingAuth: boolean } {
+    if (error instanceof Error && error.message.includes('AuthProvider')) {
+      return { missingAuth: true };
+    }
+    throw error;
+  }
+
+  render() {
+    if (this.state.missingAuth) {
+      return <div role="tabpanel" id="coach-panel-ask" aria-labelledby="coach-tab-ask" />;
+    }
+    return this.props.children;
+  }
+}
+
+function isAbortError(error: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true;
+  if (error instanceof Error && error.name === 'AbortError') return true;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'cancelled'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Mounted only when availability reports a guest user, keeping AuthContext decoupled from Guide/Note tests. */
+function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
+  const { clearGuest } = useAuth();
+  return (
+    <div style={{ ...card, display: 'grid', gap: 12 }}>
+      <h3
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-display)',
+          fontWeight: 600,
+          fontSize: 17,
+          color: 'var(--fs-heading)',
+        }}
+      >
+        שאלו את מאמן ה-AI
+      </h3>
+      <p
+        style={{
+          margin: 0,
+          fontFamily: 'var(--font-body)',
+          fontSize: 14,
+          lineHeight: 1.55,
+          color: 'var(--fs-muted)',
+        }}
+      >
+        שאלות למאמן ה-AI לפי הנתונים שלכם בתרגיל זמינות בחשבון מחובר. מדריך הביצוע והפתקים עובדים גם
+        בלי.
+      </p>
+      <button
+        type="button"
+        className="cta-secondary focus-ring"
+        onClick={() => {
+          onClose();
+          clearGuest();
+        }}
+      >
+        <LogIn size={18} className="rtl:-scale-x-100" aria-hidden="true" />
+        התחברות או הרשמה
+      </button>
+    </div>
+  );
+}
+
+interface ExerciseAskPanelProps {
+  exerciseName: string;
+  equipment?: string;
+  turns: TutorialTurn[];
+  setTurns: React.Dispatch<React.SetStateAction<TutorialTurn[]>>;
+  onClose: () => void;
+}
+
+function ExerciseAskPanel({
+  exerciseName,
+  equipment,
+  turns,
+  setTurns,
+  onClose,
+}: ExerciseAskPanelProps) {
+  const availability = useAiAvailability();
+  const [question, setQuestion] = useState('');
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [qaError, setQaError] = useState<string | null>(null);
+  const [aiConsent, setAiConsent] = useState(() => hasAiShareConsent('exercise'));
+
+  const sendBtnRef = useRef<HTMLButtonElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+  const turnsRef = useRef(turns);
+  useLayoutEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  // Grounded per-exercise Q&A with SSE streaming and session-scoped multi-turn history.
+  const askQuestion = useCallback(
+    async (rawQuestion: string) => {
+      const q = rawQuestion.trim();
+      if (!q || asking || !availability.available) return;
+
+      // The send button reads "אישור ושליחה" under the disclosure until the
+      // first press, so pressing it is the explicit permission.
+      if (!aiConsent) {
+        grantAiShareConsent('exercise');
+        setAiConsent(true);
+      }
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setQuestion('');
+      setPendingQuestion(q);
+      setStreamingText('');
+      setAsking(true);
+      setQaError(null);
+
+      let humanize: (e: unknown) => string = () => 'לא הצלחנו לענות כרגע. נסו שוב.';
+      let streamed = '';
+
+      try {
+        const [ai, dataSvc, errMod, core] = await Promise.all([
+          import('../../services/ai'),
+          import('../../services/dataService'),
+          import('../../services/ai/errorMessages'),
+          import('../../services/ai/core'),
+        ]);
+        if (!mountedRef.current || controller.signal.aborted) return;
+
+        humanize = errMod.humanizeAIError;
+        const sessions = await dataSvc.getWorkoutSessions(100);
+        if (!mountedRef.current || controller.signal.aborted) return;
+
+        const grounding = ai.buildExerciseGrounding(exerciseName, sessions, { equipment });
+        const safeName = ai.sanitizeForPrompt(exerciseName);
+        const safeQuestion = ai.sanitizeForPrompt(q, 500) || q;
+        const safeGrounding = grounding ? ai.sanitizeForPrompt(grounding, 900) : '';
+        const systemContent = safeGrounding
+          ? `תתייחס לשאלה שמתייחסת לתרגיל: ${safeName}. נתוני המשתמש (התבסס עליהם, אל תמציא מספרים אחרים): ${safeGrounding}. ענה בעברית, בגוף שני רבים, קצר ומעשי.`
+          : `תתייחס לשאלה שמתייחסת לתרגיל: ${safeName}. ענה בעברית, בגוף שני רבים, קצר ומעשי. אל תמציא מספרים ספציפיים אם אין לך נתונים.`;
+
+        const messages: ChatMessage[] = [
+          { role: 'system', content: systemContent },
+          ...turnsRef.current
+            .slice(-MAX_TUTORIAL_TURNS)
+            .map((t) => ({ role: t.role, content: t.content })),
+          { role: 'user', content: safeQuestion },
+        ];
+
+        const fullReply = await core.streamAiChat(
+          messages,
+          (delta) => {
+            streamed += delta;
+            if (mountedRef.current && !controller.signal.aborted) {
+              setStreamingText(streamed);
+            }
+          },
+          { signal: controller.signal, mode: 'coach' }
+        );
+
+        const finalAnswer = (fullReply || streamed).trim();
+        if (!finalAnswer) {
+          throw new Error('Empty exercise Q&A reply');
+        }
+        if (!mountedRef.current || controller.signal.aborted) return;
+
+        setTurns((prev) =>
+          [
+            ...prev,
+            { id: generateId('tu', 6), role: 'user' as const, content: q },
+            { id: generateId('ta', 6), role: 'assistant' as const, content: finalAnswer },
+          ].slice(-MAX_TUTORIAL_TURNS)
+        );
+        setPendingQuestion(null);
+        setStreamingText('');
+      } catch (error) {
+        if (!mountedRef.current) return;
+        if (isAbortError(error, controller.signal)) {
+          const partial = streamed.trim();
+          if (partial) {
+            setTurns((prev) =>
+              [
+                ...prev,
+                { id: generateId('tu', 6), role: 'user' as const, content: q },
+                { id: generateId('ta', 6), role: 'assistant' as const, content: partial },
+              ].slice(-MAX_TUTORIAL_TURNS)
+            );
+          } else {
+            setQuestion(q);
+          }
+          setPendingQuestion(null);
+          setStreamingText('');
+          return;
+        }
+        logger.ai.error('Exercise Q&A failed', error);
+        setQaError(humanize(error));
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+        if (mountedRef.current) setAsking(false);
+      }
+    },
+    [aiConsent, asking, availability.available, equipment, exerciseName, setTurns]
+  );
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    if (pendingQuestion) {
+      void askQuestion(pendingQuestion);
+    }
+  }, [askQuestion, pendingQuestion]);
+
+  const handleClearHistory = useCallback(() => {
+    if (asking) return;
+    setTurns([]);
+    setPendingQuestion(null);
+    setStreamingText('');
+    setQaError(null);
+  }, [asking, setTurns]);
+
+  const handlePickChip = useCallback(
+    (chip: string) => {
+      if (asking || !availability.available) return;
+      if (aiConsent) {
+        void askQuestion(chip);
+        return;
+      }
+      setQuestion(chip);
+      sendBtnRef.current?.focus();
+    },
+    [aiConsent, askQuestion, asking, availability.available]
+  );
+
+  if (availability.reason === 'guest') {
+    return (
+      <div
+        role="tabpanel"
+        id="coach-panel-ask"
+        aria-labelledby="coach-tab-ask"
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        <GuestSignInPrompt onClose={onClose} />
+      </div>
+    );
+  }
+
+  if (availability.reason === 'offline') {
+    return (
+      <div
+        role="tabpanel"
+        id="coach-panel-ask"
+        aria-labelledby="coach-tab-ask"
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        <div style={{ ...card, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <WifiOff
+              size={18}
+              aria-hidden="true"
+              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+            />
+            <h3
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 16,
+                color: 'var(--fs-heading)',
+              }}
+            >
+              אין חיבור לאינטרנט
+            </h3>
+          </div>
+          <p
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              lineHeight: 1.55,
+              color: 'var(--fs-muted)',
+            }}
+          >
+            שאלות למאמן ה-AI דורשות חיבור לאינטרנט. בינתיים אפשר להשתמש במדריך הביצוע ובפתקים.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!availability.available) {
+    return (
+      <div
+        role="tabpanel"
+        id="coach-panel-ask"
+        aria-labelledby="coach-tab-ask"
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        <div style={{ ...card, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle
+              size={18}
+              aria-hidden="true"
+              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+            />
+            <h3
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 16,
+                color: 'var(--fs-heading)',
+              }}
+            >
+              שירות ה-AI אינו זמין כרגע
+            </h3>
+          </div>
+          <p
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              lineHeight: 1.55,
+              color: 'var(--fs-muted)',
+            }}
+          >
+            נסו שוב בעוד רגע, או המשיכו להיעזר במדריך הביצוע.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="tabpanel"
+      id="coach-panel-ask"
+      aria-labelledby="coach-tab-ask"
+      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+    >
+      <div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: 8,
+          }}
+        >
+          <label
+            htmlFor="exercise-qa"
+            style={{
+              display: 'block',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 600,
+              fontSize: 14,
+              color: 'var(--fs-ink)',
+            }}
+          >
+            מה תרצו לשאול על התרגיל?
+          </label>
+          {turns.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearHistory}
+              disabled={asking}
+              className="cta-ghost focus-ring"
+              style={{
+                paddingInline: 8,
+                fontSize: 13,
+                color: 'var(--fs-link)',
+                minHeight: 44,
+              }}
+            >
+              שיחה חדשה
+            </button>
+          )}
+        </div>
+
+        <p
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            color: 'var(--fs-muted)',
+            lineHeight: 1.5,
+            margin: '0 0 10px',
+          }}
+        >
+          התשובה מבוססת על הנתונים האמיתיים שלכם בתרגיל הזה.
+        </p>
+
+        {/* 3 contextual one-tap Hebrew chips */}
+        <div
+          role="group"
+          aria-label="שאלות מהירות על התרגיל"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}
+        >
+          {QUICK_EXERCISE_QUESTIONS.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              disabled={asking}
+              onClick={() => handlePickChip(chip)}
+              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                minHeight: 44,
+                padding: '8px 14px',
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--fs-edge)',
+                borderRadius: 'var(--radius-full)',
+                color: 'var(--fs-ink)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 600,
+                textAlign: 'start',
+                cursor: asking ? 'not-allowed' : 'pointer',
+                opacity: asking ? 0.55 : 1,
+                touchAction: 'manipulation',
+              }}
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+
+        {/* Multi-turn session conversation log */}
+        {(turns.length > 0 || pendingQuestion) && (
+          <div
+            role="log"
+            aria-label="השיחה על התרגיל"
+            style={{
+              display: 'grid',
+              gap: 10,
+              marginBottom: 14,
+            }}
+          >
+            {turns.map((turn, idx) =>
+              turn.role === 'user' ? (
+                <p
+                  key={turn.id}
+                  dir="auto"
+                  style={{
+                    margin: 0,
+                    maxWidth: '90%',
+                    justifySelf: 'end',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-xl)',
+                    borderEndEndRadius: 'var(--radius-sm)',
+                    background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                    color: 'var(--fs-ink)',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 14,
+                    lineHeight: 1.55,
+                    whiteSpace: 'pre-wrap',
+                  }}
+                >
+                  <span className="sr-only">אתם: </span>
+                  {turn.content}
+                </p>
+              ) : (
+                <div key={turn.id} style={card}>
+                  <SectionTitle>תשובת המאמן</SectionTitle>
+                  <p
+                    dir="auto"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 15,
+                      lineHeight: 1.65,
+                      color: 'var(--fs-ink)',
+                      whiteSpace: 'pre-wrap',
+                      margin: 0,
+                    }}
+                  >
+                    {turn.content}
+                  </p>
+                  <AiAnswerFooter
+                    key={`${turns[idx - 1]?.content ?? ''}|${turn.content}`}
+                    surface="exercise_qa"
+                    subject={exerciseName}
+                    question={turns[idx - 1]?.content ?? ''}
+                    answer={turn.content}
+                  />
+                </div>
+              )
+            )}
+
+            {pendingQuestion && (
+              <p
+                dir="auto"
+                style={{
+                  margin: 0,
+                  maxWidth: '90%',
+                  justifySelf: 'end',
+                  padding: '10px 14px',
+                  borderRadius: 'var(--radius-xl)',
+                  borderEndEndRadius: 'var(--radius-sm)',
+                  background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                  color: 'var(--fs-ink)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  lineHeight: 1.55,
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                <span className="sr-only">אתם: </span>
+                {pendingQuestion}
+              </p>
+            )}
+
+            {asking && (
+              <div style={{ ...card, display: 'grid', gap: 10 }} role="status">
+                <SectionTitle>תשובת המאמן</SectionTitle>
+                {streamingText ? (
+                  <p
+                    dir="auto"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 15,
+                      lineHeight: 1.65,
+                      color: 'var(--fs-ink)',
+                      whiteSpace: 'pre-wrap',
+                      margin: 0,
+                    }}
+                  >
+                    {streamingText}
+                  </p>
+                ) : (
+                  <p
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 14,
+                      color: 'var(--fs-muted)',
+                      margin: 0,
+                    }}
+                  >
+                    המאמן מנסח תשובה…
+                  </p>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    onClick={handleStop}
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 'var(--radius-full)',
+                      border: '1px solid var(--fs-edge)',
+                      background: 'var(--fs-surface-2)',
+                      color: 'var(--fs-ink)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Square size={13} aria-hidden="true" />
+                    עצירה
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {qaError && !asking && (
+          <div
+            role="alert"
+            style={{
+              display: 'grid',
+              gap: 6,
+              padding: '12px 14px',
+              marginBottom: 12,
+              borderRadius: 'var(--radius-lg)',
+              background: 'color-mix(in srgb, var(--color-error) 9%, var(--fs-surface))',
+              border: '1px solid color-mix(in srgb, var(--color-error) 35%, transparent)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              lineHeight: 1.5,
+              color: 'var(--fs-ink)',
+            }}
+          >
+            <span>{qaError}</span>
+            {pendingQuestion && (
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="cta-ghost focus-ring"
+                style={{
+                  justifySelf: 'start',
+                  paddingInline: 0,
+                  gap: 6,
+                  color: 'var(--fs-link)',
+                }}
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                נסו שוב
+              </button>
+            )}
+          </div>
+        )}
+
+        {!aiConsent && (
+          <p
+            id="exercise-qa-consent"
+            style={{
+              ...accentCard,
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              color: 'var(--fs-ink)',
+              lineHeight: 1.55,
+              margin: '0 0 10px',
+            }}
+          >
+            כדי לענות, השאלה, שם התרגיל והמספרים מהאימון האחרון בו נשלחים לשירות בינה מלאכותית
+            חיצוני. השם והמייל שלכם לא נשלחים.
+          </p>
+        )}
+
+        <input
+          id="exercise-qa"
+          type="text"
+          dir="auto"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void askQuestion(question);
+          }}
+          placeholder="למשל: איזה משקל לנסות?"
+          aria-describedby={aiConsent ? undefined : 'exercise-qa-consent'}
+          style={fieldStyle}
+        />
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button
+            ref={sendBtnRef}
+            type="button"
+            onClick={() => void askQuestion(question)}
+            disabled={asking || !question.trim()}
+            aria-describedby={aiConsent ? undefined : 'exercise-qa-consent'}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{
+              flex: 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              minHeight: 46,
+              background: 'var(--btn-primary-bg)',
+              color: 'var(--btn-primary-text)',
+              border: 'none',
+              borderRadius: 'var(--radius-full)',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 600,
+              fontSize: 15,
+              cursor: asking || !question.trim() ? 'not-allowed' : 'pointer',
+              opacity: asking || !question.trim() ? 0.5 : 1,
+            }}
+          >
+            <Send size={16} className="rtl:-scale-x-100" aria-hidden="true" />
+            {asking ? 'שולחים…' : aiConsent ? 'שלחו למאמן' : 'אישור ושליחה'}
+          </button>
+          {asking && (
+            <button
+              type="button"
+              onClick={handleStop}
+              aria-label="עצירת התשובה"
+              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                minHeight: 46,
+                padding: '0 16px',
+                borderRadius: 'var(--radius-full)',
+                border: '1px solid var(--fs-edge)',
+                background: 'var(--fs-surface)',
+                color: 'var(--fs-ink)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <Square size={14} aria-hidden="true" />
+              עצירה
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
   isOpen,
   exerciseName,
@@ -147,13 +902,8 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
   // Track demo-image failures per index, so one broken frame hides only itself —
   // the working frame stays visible instead of the whole demonstration block.
   const [failedImgs, setFailedImgs] = useState<ReadonlySet<number>>(() => new Set());
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<string | null>(null);
-  /** The question `answer` replies to — the input may have changed since. */
-  const [answeredQuestion, setAnsweredQuestion] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [qaError, setQaError] = useState<string | null>(null);
-  const [aiConsent, setAiConsent] = useState(hasAiShareConsent);
+  // Session-scoped multi-turn Q&A history for the active exercise.
+  const [qaTurns, setQaTurns] = useState<TutorialTurn[]>([]);
   const [noteDraft, setNoteDraft] = useState(note ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -264,6 +1014,7 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
     if (exerciseName) {
       setActiveStep(0);
       setFailedImgs(new Set());
+      setQaTurns([]);
     }
   }, [exerciseName]);
 
@@ -316,39 +1067,6 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, lastStep, onClose, tab]);
-
-  // Grounded per-exercise Q&A: the answer is anchored to the user's REAL recent
-  // numbers for this exercise (most-recent set + estimated 1RM) and the model is
-  // told not to invent figures — so it can't hallucinate a weight (AW-2/AS-6).
-  const handleAsk = useCallback(async () => {
-    const q = question.trim();
-    if (!q || asking) return;
-    // The send button reads "אישור ושליחה" under the disclosure until the
-    // first press, so pressing it is the explicit permission.
-    if (!aiConsent) {
-      grantAiShareConsent();
-      setAiConsent(true);
-    }
-    setAsking(true);
-    setQaError(null);
-    let humanize: (e: unknown) => string = () => 'לא הצלחתי לענות כרגע. נסו שוב.';
-    try {
-      const ai = await import('../../services/ai');
-      const { getWorkoutSessions } = await import('../../services/dataService');
-      const errMod = await import('../../services/ai/errorMessages');
-      humanize = errMod.humanizeAIError;
-      const sessions = await getWorkoutSessions(100);
-      const grounding = ai.buildExerciseGrounding(exerciseName, sessions);
-      const reply = await ai.askExerciseQuestion(exerciseName, q, { grounding });
-      setAnswer(reply);
-      setAnsweredQuestion(q);
-    } catch (error) {
-      logger.ai.error('Exercise Q&A failed', error);
-      setQaError(humanize(error));
-    } finally {
-      setAsking(false);
-    }
-  }, [question, asking, aiConsent, exerciseName]);
 
   const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'guide', label: 'ביצוע', icon: <Sparkles size={15} strokeWidth={2.3} /> },
@@ -875,130 +1593,16 @@ const ExerciseTutorial: React.FC<ExerciseTutorialProps> = ({
 
         {/* ------------------------------------------------------------- ASK */}
         {tab === 'ask' && (
-          <div
-            role="tabpanel"
-            id="coach-panel-ask"
-            aria-labelledby="coach-tab-ask"
-            style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
-          >
-            <div>
-              <label
-                htmlFor="exercise-qa"
-                style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: 14,
-                  color: 'var(--fs-ink)',
-                  marginBottom: 8,
-                }}
-              >
-                מה תרצו לשאול על התרגיל?
-              </label>
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  color: 'var(--fs-muted)',
-                  lineHeight: 1.5,
-                  margin: '0 0 10px',
-                }}
-              >
-                התשובה מבוססת על הנתונים האמיתיים שלכם בתרגיל הזה.
-              </p>
-              {!aiConsent && (
-                <p
-                  id="exercise-qa-consent"
-                  style={{
-                    ...accentCard,
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    color: 'var(--fs-ink)',
-                    lineHeight: 1.55,
-                    margin: '0 0 10px',
-                  }}
-                >
-                  כדי לענות, השאלה, שם התרגיל והמספרים מהאימון האחרון בו נשלחים לשירות בינה מלאכותית
-                  חיצוני. השם והמייל שלכם לא נשלחים.
-                </p>
-              )}
-              <input
-                id="exercise-qa"
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAsk();
-                }}
-                placeholder="למשל: איזה משקל לנסות?"
-                aria-describedby={aiConsent ? undefined : 'exercise-qa-consent'}
-                style={fieldStyle}
-              />
-              <button
-                type="button"
-                onClick={handleAsk}
-                disabled={asking || !question.trim()}
-                aria-describedby={aiConsent ? undefined : 'exercise-qa-consent'}
-                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-[0.98]"
-                style={{
-                  width: '100%',
-                  minHeight: 46,
-                  marginTop: 10,
-                  background: 'var(--fs-accent)',
-                  color: 'var(--color-ink-on-accent)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-md)',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: 15,
-                  cursor: asking || !question.trim() ? 'not-allowed' : 'pointer',
-                  opacity: asking || !question.trim() ? 0.5 : 1,
-                }}
-              >
-                {asking ? 'שולח…' : aiConsent ? 'שלחו למאמן' : 'אישור ושליחה'}
-              </button>
-
-              {answer && (
-                <div style={{ ...card, marginTop: 14 }}>
-                  <SectionTitle>תשובת המאמן</SectionTitle>
-                  <p
-                    dir="auto"
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 15,
-                      lineHeight: 1.65,
-                      color: 'var(--fs-ink)',
-                      whiteSpace: 'pre-wrap',
-                      margin: 0,
-                    }}
-                  >
-                    {answer}
-                  </p>
-                  <AiAnswerFooter
-                    key={`${answeredQuestion}|${answer}`}
-                    surface="exercise_qa"
-                    subject={exerciseName}
-                    question={answeredQuestion}
-                    answer={answer}
-                  />
-                </div>
-              )}
-              {qaError && (
-                <p
-                  role="alert"
-                  style={{
-                    margin: '10px 0 0',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    lineHeight: 1.5,
-                    color: 'var(--fs-error)',
-                  }}
-                >
-                  {qaError}
-                </p>
-              )}
-            </div>
-          </div>
+          <AskPanelAuthBoundary>
+            <ExerciseAskPanel
+              key={exerciseName}
+              exerciseName={exerciseName}
+              equipment={equipment}
+              turns={qaTurns}
+              setTurns={setQaTurns}
+              onClose={onClose}
+            />
+          </AskPanelAuthBoundary>
         )}
 
         {/* ------------------------------------------------------------ NOTE */}

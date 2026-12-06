@@ -1,15 +1,21 @@
 // ============================================================================
 // AI Error Messages — maps AIError codes to user-facing Hebrew strings
 // ============================================================================
-// Documented in docs/AI_INTEGRATION.md but previously missing from the source.
-// UI catch blocks call humanizeAIError(err) instead of parsing err.message.
+// Documented in docs/AI_INTEGRATION.md. UI catch blocks call
+// humanizeAIError(err) instead of parsing raw error messages.
 
 import { AIError, type AIErrorCode } from './core';
 
 const MESSAGES: Record<AIErrorCode, string> = {
-  config_error: 'שירות ה-AI לא מוגדר. נסו שוב מאוחר יותר.',
+  config_error: 'שירות ה-AI אינו מוגדר כרגע. נסו שוב מאוחר יותר.',
   auth_error: 'בעיית הרשאה בשירות ה-AI. נסו שוב מאוחר יותר.',
-  rate_limit: 'יותר מדי בקשות. חכו רגע ונסו שוב.',
+  unauthorized: 'יש להתחבר לחשבון כדי להשתמש בשירות ה-AI.',
+  premium_required: 'שירות ה-AI זמין במנוי פעיל.',
+  entitlement_unavailable: 'לא ניתן לאמת את המנוי כרגע. נסו שוב בעוד רגע.',
+  rate_limit: 'יותר מדי בקשות. המתינו רגע ונסו שוב.',
+  payload_too_large: 'ההודעה ארוכה מדי. קצרו מעט ונסו שוב.',
+  bad_request: 'לא ניתן היה לעבד את הבקשה. בדקו את הטקסט ונסו שוב.',
+  cancelled: 'הבקשה הופסקה.',
   network_error: 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
   timeout: 'הבקשה ארכה זמן רב מדי. נסו שוב.',
   provider_down: 'שירות ה-AI אינו זמין כרגע. נסו שוב בעוד רגע.',
@@ -17,15 +23,37 @@ const MESSAGES: Record<AIErrorCode, string> = {
   unknown: 'משהו השתבש. נסו שוב.',
 };
 
-/** Convert any thrown value into a friendly Hebrew message. */
+function formatRateLimitMessage(retryAfterSeconds?: number): string {
+  if (
+    typeof retryAfterSeconds !== 'number' ||
+    !Number.isFinite(retryAfterSeconds) ||
+    retryAfterSeconds <= 0
+  ) {
+    return MESSAGES.rate_limit;
+  }
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  if (minutes === 1) {
+    return 'הגעתם למגבלת הבקשות. נסו שוב בעוד דקה.';
+  }
+  return `הגעתם למגבלת הבקשות. נסו שוב בעוד ${minutes} דקות.`;
+}
+
+/** Convert any thrown value into a friendly, gender-neutral Hebrew message. */
 export function humanizeAIError(error: unknown): string {
   if (error instanceof AIError) {
+    if (error.code === 'rate_limit') {
+      return formatRateLimitMessage(error.retryAfter);
+    }
     return MESSAGES[error.code] ?? MESSAGES.unknown;
   }
   if (error instanceof Error) {
+    if (error.name === 'AbortError') return MESSAGES.cancelled;
     const msg = error.message.toLowerCase();
     if (msg.includes('network') || msg.includes('fetch')) return MESSAGES.network_error;
-    if (msg.includes('timeout') || msg.includes('aborted')) return MESSAGES.timeout;
+    if (msg.includes('timeout')) return MESSAGES.timeout;
+    if (msg.includes('aborted') || msg.includes('cancelled') || msg.includes('canceled')) {
+      return MESSAGES.cancelled;
+    }
   }
   return MESSAGES.unknown;
 }

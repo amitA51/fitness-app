@@ -40,22 +40,64 @@ const STORAGE_KEY = 'active_workout_v3_state';
 // reset on restore. The draft itself, and every set logged into it, is KEPT:
 // draft.exercises is the entire value of the draft, and a bad clock is not a
 // reason to destroy it. See loadState() / the reducer initializer below.
-const MAX_DRAFT_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
+const MAX_DRAFT_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-// Stable signature of the persistence-worthy fields. Shared by BOTH the debounced
-// write and the 30s backup so an idle session doesn't re-serialize + re-write an
-// ever-growing state every 30s when nothing meaningful changed.
-const meaningfulStateKey = (s: WorkoutState): string =>
-  JSON.stringify({
-    exercises: s.exercises,
-    currentExerciseIndex: s.currentExerciseIndex,
-    supersetGroups: s.supersetGroups,
-    startTimestamp: s.startTimestamp,
-    totalPausedTime: s.totalPausedTime,
-    isPaused: s.isPaused,
-    restTimer: s.restTimer,
-    finalized: s.finalized,
-  });
+// O(1) Immer reference snapshot of persistence-worthy durable slices.
+// Replaces JSON.stringify over the entire workout state on every dispatch
+// (including numpad keypresses and overlay toggles).
+interface DurableSnapshot {
+  exercises: WorkoutState['exercises'];
+  currentExerciseIndex: number;
+  supersetGroups: WorkoutState['supersetGroups'];
+  startTimestamp: number;
+  totalPausedTime: number;
+  lastPauseTimestamp: number | null;
+  isPaused: boolean;
+  restTimerActive: boolean;
+  restTimerEndTime: number | null;
+  restTimerTotalTime: number;
+  finalized: boolean;
+}
+
+const captureDurableSnapshot = (s: WorkoutState): DurableSnapshot => ({
+  exercises: s.exercises,
+  currentExerciseIndex: s.currentExerciseIndex,
+  supersetGroups: s.supersetGroups,
+  startTimestamp: s.startTimestamp,
+  totalPausedTime: s.totalPausedTime,
+  lastPauseTimestamp: s.lastPauseTimestamp,
+  isPaused: s.isPaused,
+  restTimerActive: s.restTimer.active,
+  restTimerEndTime: s.restTimer.endTime,
+  restTimerTotalTime: s.restTimer.totalTime,
+  finalized: s.finalized,
+});
+
+const isSameDurableSnapshot = (a: DurableSnapshot | null, b: DurableSnapshot): boolean =>
+  a !== null &&
+  a.exercises === b.exercises &&
+  a.currentExerciseIndex === b.currentExerciseIndex &&
+  a.supersetGroups === b.supersetGroups &&
+  a.startTimestamp === b.startTimestamp &&
+  a.totalPausedTime === b.totalPausedTime &&
+  a.lastPauseTimestamp === b.lastPauseTimestamp &&
+  a.isPaused === b.isPaused &&
+  a.restTimerActive === b.restTimerActive &&
+  a.restTimerEndTime === b.restTimerEndTime &&
+  a.restTimerTotalTime === b.restTimerTotalTime &&
+  a.finalized === b.finalized;
+
+const emitWorkoutLifecycle = (detail: {
+  phase: 'start' | 'reset' | 'finish' | 'unmount';
+  active: boolean;
+}): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('sparkos:workout-lifecycle', { detail }));
+  } catch {
+    // Ignore in non-DOM environments
+  }
+};
 
 const platform: PlatformAdapter = webPlatform;
 
@@ -318,7 +360,8 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
   // ============================================================
 
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastPersistedRef = useRef<string>('');
+  const lastPersistedRef = useRef<DurableSnapshot | null>(null);
+  const wakeLockVisibilityRef = useRef<((hidden: boolean) => void) | null>(null);
 
   // One provider mount = one workout session, so the "store is unwritable"
   // notice is re-armed here and only here.
@@ -326,12 +369,76 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
     resetPersistFailureNotice();
   }, []);
 
+  // Broadcast lifecycle events so PWAUpdatePrompt and reload guards know when a
+  // workout is active, reset, or finalized without polling localStorage.
   useEffect(() => {
-    // Only persist when meaningful workout data changes (exercises, index, supersets, pause state)
-    // Skip overlay toggles, celebrations, and timer ticks
-    const meaningful = meaningfulStateKey(state);
-    if (meaningful === lastPersistedRef.current) return;
-    lastPersistedRef.current = meaningful;
+    emitWorkoutLifecycle({
+      phase: 'start',
+      active: !stateRef.current.finalized && stateRef.current.exercises.length > 0,
+    });
+    return () => {
+      emitWorkoutLifecycle({ phase: 'unmount', active: false });
+    };
+  }, []);
+
+  const prevLifecycleRef = useRef<{
+    finalized: boolean;
+    exerciseCount: number;
+    startTimestamp: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const prev = prevLifecycleRef.current;
+    const next = {
+      finalized: state.finalized,
+      exerciseCount: state.exercises.length,
+      startTimestamp: state.startTimestamp,
+    };
+    prevLifecycleRef.current = next;
+    if (!prev) return;
+
+    if (!prev.finalized && next.finalized) {
+      if (persistTimeoutRef.current) {
+        clearTimeout(persistTimeoutRef.current);
+        persistTimeoutRef.current = null;
+      }
+      persist(state);
+      lastPersistedRef.current = captureDurableSnapshot(state);
+      emitWorkoutLifecycle({ phase: 'finish', active: false });
+    } else if (
+      !next.finalized &&
+      ((prev.exerciseCount > 0 && next.exerciseCount === 0) ||
+        prev.startTimestamp !== next.startTimestamp)
+    ) {
+      emitWorkoutLifecycle({ phase: 'reset', active: next.exerciseCount > 0 });
+    } else if (!next.finalized && prev.exerciseCount === 0 && next.exerciseCount > 0) {
+      emitWorkoutLifecycle({ phase: 'start', active: true });
+    }
+  }, [state]);
+
+  // Synchronous flush hook for emergency reloads (PWA update, chunk-error recovery).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFlushDraft = () => {
+      if (persistTimeoutRef.current) {
+        clearTimeout(persistTimeoutRef.current);
+        persistTimeoutRef.current = null;
+      }
+      persist(stateRef.current);
+      lastPersistedRef.current = captureDurableSnapshot(stateRef.current);
+    };
+    window.addEventListener('sparkos:flush-workout-draft', handleFlushDraft);
+    return () => {
+      window.removeEventListener('sparkos:flush-workout-draft', handleFlushDraft);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Only persist when durable workout slices change (O(1) Immer ref checks).
+    // Skip overlay toggles, numpad keystrokes, celebrations, and timer ticks.
+    const snapshot = captureDurableSnapshot(state);
+    if (isSameDurableSnapshot(lastPersistedRef.current, snapshot)) return;
+    lastPersistedRef.current = snapshot;
 
     if (persistTimeoutRef.current) {
       clearTimeout(persistTimeoutRef.current);
@@ -363,6 +470,7 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
 
   useEffect(() => {
     const removeVisibility = platform.onVisibilityChange((hidden) => {
+      wakeLockVisibilityRef.current?.(hidden);
       if (hidden) {
         persist(stateRef.current);
       } else {
@@ -390,10 +498,10 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
   useEffect(() => {
     const intervalId = setInterval(() => {
       // Skip the backup write when nothing persist-worthy changed since the last
-      // write — avoids re-serializing an ever-growing idle state every 30s.
-      const key = meaningfulStateKey(stateRef.current);
-      if (key === lastPersistedRef.current) return;
-      lastPersistedRef.current = key;
+      // write — O(1) Immer ref check avoids re-serializing an idle session every 30s.
+      const snapshot = captureDurableSnapshot(stateRef.current);
+      if (isSameDurableSnapshot(lastPersistedRef.current, snapshot)) return;
+      lastPersistedRef.current = snapshot;
       persist(stateRef.current);
     }, 30000);
 
@@ -425,15 +533,16 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
       // Single source of the set-complete buzz (slider + handler no longer
       // self-buzz). Route through the canonical Quiet-Luxury 'success' effect
       // ([15,60,15], iOS-safe) instead of the legacy heavy [50,50,50] triple.
-      triggerHapticEffect('success');
+      if (ws?.hapticsEnabled !== false) {
+        triggerHapticEffect('success');
+      }
     } else if (state.pendingHaptic === 'REST_END') {
-      // Vibration honors restTimerVibrate (default true)
-      if (ws?.restTimerVibrate !== false) {
+      // Single owner of rest-end haptics + audio. Vibration and sound are gated
+      // independently so disabling haptics never silently mutes rest-end audio.
+      if (ws?.hapticsEnabled && ws?.restTimerVibrate !== false) {
         vibratePattern([...HAPTIC_PATTERNS.REST_END]);
       }
-      // Sound honors restTimerSound + soundEnabled (default true). Done lazily
-      // to avoid pulling audio into the WorkoutProvider import graph at the top.
-      if (ws?.restTimerSound !== false && ws?.soundEnabled !== false) {
+      if (ws?.soundEnabled !== false && ws?.restTimerSound !== false) {
         platform.playRestEndSound();
       }
     }
@@ -472,16 +581,43 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
   // Signatures are compared by value (the same JSON-signature idiom used for
   // `lastPersistedRef` above), so the two stores cannot ping-pong forever on
   // freshly allocated objects that hold identical values.
-  const agreedSettingsRef = useRef<{ workout: string; context: string }>({
-    workout: '',
-    context: '',
+  const agreedSettingsRef = useRef<{ workout: string; context: string } | null>(null);
+  const lastSettingsRefs = useRef<{ workout: unknown; context: unknown }>({
+    workout: undefined,
+    context: undefined,
   });
 
   const contextWorkoutSettings = appSettingsContext?.settings.workoutSettings;
 
   useEffect(() => {
     const workoutSettings = state.appSettings?.workoutSettings;
+
+    // Seed from mount state so mount never fires a spurious UPDATE_SETTINGS
+    // dispatch or double JSON.stringify when both stores already agree.
+    if (agreedSettingsRef.current === null) {
+      agreedSettingsRef.current = {
+        workout: workoutSettings ? JSON.stringify(workoutSettings) : '',
+        context: contextWorkoutSettings ? JSON.stringify(contextWorkoutSettings) : '',
+      };
+      lastSettingsRefs.current = {
+        workout: workoutSettings,
+        context: contextWorkoutSettings,
+      };
+      return;
+    }
+
     if (!workoutSettings) return;
+
+    if (
+      workoutSettings === lastSettingsRefs.current.workout &&
+      contextWorkoutSettings === lastSettingsRefs.current.context
+    ) {
+      return;
+    }
+    lastSettingsRefs.current = {
+      workout: workoutSettings,
+      context: contextWorkoutSettings,
+    };
 
     const agreed = agreedSettingsRef.current;
     const workoutSignature = JSON.stringify(workoutSettings);
@@ -529,22 +665,60 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ item, children
   }, [state.appSettings?.workoutSettings, contextWorkoutSettings, dispatch]);
 
   // ============================================================
-  // WAKE LOCK
+  // WAKE LOCK (Single owner — unmount-safe + visibilitychange re-acquire)
   // ============================================================
 
   useEffect(() => {
-    if (!state.appSettings?.workoutSettings?.keepAwake) return;
+    if (!state.appSettings?.workoutSettings?.keepAwake) {
+      wakeLockVisibilityRef.current = null;
+      return;
+    }
 
+    let isActive = true;
     let wakeLockHandle: { release: () => void } | null = null;
 
-    const requestWakeLock = async () => {
-      wakeLockHandle = await platform.requestWakeLock();
+    const releaseCurrent = () => {
+      const handle = wakeLockHandle;
+      wakeLockHandle = null;
+      if (handle) {
+        try {
+          handle.release();
+        } catch {
+          // Sentinel may already have been released by the OS
+        }
+      }
     };
 
-    requestWakeLock();
+    const acquire = async () => {
+      if (!isActive) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      releaseCurrent();
+      const handle = await platform.requestWakeLock();
+      if (!isActive) {
+        try {
+          handle?.release();
+        } catch {
+          // Ignore release errors on stale sentinel
+        }
+        return;
+      }
+      wakeLockHandle = handle;
+    };
+
+    wakeLockVisibilityRef.current = (hidden) => {
+      if (hidden) {
+        releaseCurrent();
+      } else if (isActive) {
+        void acquire();
+      }
+    };
+
+    void acquire();
 
     return () => {
-      wakeLockHandle?.release();
+      isActive = false;
+      wakeLockVisibilityRef.current = null;
+      releaseCurrent();
     };
   }, [state.appSettings?.workoutSettings?.keepAwake]);
 

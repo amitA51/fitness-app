@@ -207,7 +207,10 @@ export default function MyCoach() {
     loading: groupsLoading,
     error: groupsError,
     reload: reloadGroups,
-  } = useAsyncData<GroupThreadSummary[]>(() => listGroupThreads('member'), []);
+  } = useAsyncData<GroupThreadSummary[]>(
+    () => listGroupThreads('member', { throwOnError: true }),
+    []
+  );
   const [code, setCode] = useState('');
   const { busy, accept } = useAcceptInvite();
   const [startingId, setStartingId] = useState<string | null>(null);
@@ -547,7 +550,7 @@ export default function MyCoach() {
         isOpen={disconnectId !== null}
         variant="danger"
         title="ניתוק המאמן"
-        description="המאמן יאבד גישה לנתונים שלך. ניתן להתחבר שוב בעזרת קוד הזמנה חדש."
+        description="המאמן יאבד גישה לנתונים שלכם. ניתן להתחבר שוב בעזרת קוד הזמנה חדש."
         confirmLabel="ניתוק"
         cancelLabel="חזרה"
         onConfirm={confirmDisconnect}
@@ -593,7 +596,9 @@ function AssignmentCard({
         position: 'relative',
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
-        boxShadow: 'var(--shadow-card)',
+        borderRadius: 'var(--radius-xl)',
+        overflow: 'hidden',
+        boxShadow: 'var(--elevation-1)',
         padding: '14px 16px',
         // Leave room so content never sits under the rail (rail is on inline-end).
         paddingInlineEnd: 20,
@@ -691,8 +696,8 @@ function AssignmentCard({
             justifyContent: 'center',
             borderRadius: 999,
             cursor: 'pointer',
-            background: acked ? 'var(--fs-primary)' : 'var(--fs-surface)',
-            color: acked ? 'var(--fs-accent)' : 'var(--fs-muted)',
+            background: acked ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+            color: acked ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
             border: `1px solid ${acked ? 'var(--fs-accent)' : 'var(--fs-surface-2)'}`,
           }}
         >
@@ -742,7 +747,7 @@ function MacroLine({ payload }: { payload: Record<string, unknown> }) {
     <span
       style={{
         display: 'block',
-        fontFamily: 'var(--font-mono)',
+        fontFamily: 'var(--font-body)',
         fontSize: 12,
         color: 'var(--fs-muted)',
         marginTop: 8,

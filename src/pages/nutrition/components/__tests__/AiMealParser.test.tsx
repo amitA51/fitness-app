@@ -1,11 +1,38 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AIProvider, resetAIProvider, setAIProvider } from '../../../../services/ai/core';
+import type { AiAvailability } from '../../../../services/ai/useAiAvailability';
 import { AiMealParser } from '../AiMealParser';
+
+const authState = vi.hoisted(() => ({
+  clearGuest: vi.fn(),
+}));
+const availabilityState = vi.hoisted<AiAvailability>(() => ({
+  available: true,
+  reason: 'ok',
+  isGuest: false,
+  isOffline: false,
+}));
+
+vi.mock('../../../../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: availabilityState.isGuest ? null : { id: 'u1' },
+    clearGuest: authState.clearGuest,
+  }),
+}));
+
+vi.mock('../../../../services/ai/useAiAvailability', () => ({
+  useAiAvailability: () => ({ ...availabilityState }),
+}));
 
 describe('AiMealParser', () => {
   beforeEach(() => {
     localStorage.clear();
+    authState.clearGuest.mockClear();
+    availabilityState.available = true;
+    availabilityState.reason = 'ok';
+    availabilityState.isGuest = false;
+    availabilityState.isOffline = false;
   });
 
   afterEach(() => {
@@ -14,8 +41,21 @@ describe('AiMealParser', () => {
 
   it('shows a clear unavailable message when no remote AI provider is configured', () => {
     resetAIProvider();
+    availabilityState.available = false;
+    availabilityState.reason = 'unconfigured';
+    availabilityState.isGuest = true;
     render(<AiMealParser onAddFoods={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByText(/ניתוח ארוחות ב-AI זמין למשתמשים מחוברים/)).toBeInTheDocument();
+    expect(screen.getByText(/ניתוח ארוחות ב-AI אינו זמין כרגע/)).toBeInTheDocument();
+  });
+
+  it('prompts a guest to sign in instead of asking for AI consent', () => {
+    availabilityState.available = false;
+    availabilityState.reason = 'guest';
+    availabilityState.isGuest = true;
+    render(<AiMealParser onAddFoods={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText(/פירוק ארוחות ב-AI זמין בחשבון מחובר/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'התחברות או הרשמה' }));
+    expect(authState.clearGuest).toHaveBeenCalledTimes(1);
   });
 
   it('requires explicit AI consent first, then parses and adds foods', async () => {
@@ -56,7 +96,7 @@ describe('AiMealParser', () => {
     // Play Store generative-AI disclosure footer renders alongside parsed output
     expect(screen.getByText(/התשובה נכתבה בבינה מלאכותית/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'הוספת כל הפריטים לארוחה' }));
+    fireEvent.click(screen.getByRole('button', { name: 'הוספת הכול ליומן' }));
     await waitFor(() => {
       expect(onAddFoods).toHaveBeenCalledTimes(1);
       expect(onClose).toHaveBeenCalledTimes(1);

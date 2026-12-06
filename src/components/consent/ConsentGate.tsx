@@ -19,6 +19,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useConsent } from '../../contexts/ConsentContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import ConsentCheckboxes from './ConsentCheckboxes';
 
 // Routes that must stay reachable even while consent is pending (so the user
@@ -34,9 +35,18 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const blocking = !loading && needsConsent && !PUBLIC_ALLOWLIST.test(location.pathname);
+
+  useFocusTrap(dialogRef, {
+    isOpen: blocking,
+    closeOnEscape: false,
+    lockScroll: true,
+    autoFocus: false,
+    restoreFocus: true,
+  });
 
   useEffect(() => {
     if (blocking) headingRef.current?.focus();
@@ -74,6 +84,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="consent-gate-title"
@@ -157,9 +168,10 @@ export function ConsentGate({ children }: { children: ReactNode }) {
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="active:scale-[0.98]"
+          className="focus-ring active:scale-[0.98]"
           style={{
             width: '100%',
+            minHeight: 44,
             marginTop: 20,
             padding: '14px 16px',
             borderRadius: 'var(--radius-asymmetric)',

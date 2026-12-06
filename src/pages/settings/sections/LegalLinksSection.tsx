@@ -23,6 +23,7 @@ const ROW_STYLE: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  minHeight: 44,
   padding: '14px 16px',
   fontFamily: 'var(--font-body)',
   fontSize: 15,
@@ -52,9 +53,14 @@ export function LegalLinksSection() {
       {LINKS.map((link, i) => (
         <div key={link.to}>
           {i > 0 && <div style={DIVIDER} />}
-          <Link to={link.to} style={ROW_STYLE}>
+          <Link to={link.to} style={ROW_STYLE} className="focus-ring">
             <span>{link.label}</span>
-            <ChevronLeft size={18} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+            <ChevronLeft
+              size={18}
+              aria-hidden="true"
+              className="ltr:rotate-180"
+              style={{ color: 'var(--fs-muted)' }}
+            />
           </Link>
         </div>
       ))}

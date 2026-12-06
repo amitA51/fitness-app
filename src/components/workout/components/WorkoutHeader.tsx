@@ -2,7 +2,16 @@
 // Brand icon (FS mark), workout name, settings/menu button, timer
 // No AI Coach button
 
-import { BookOpen, Check, MoreHorizontal, Pause, Play, Settings, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Settings,
+  Timer,
+  Trash2,
+} from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { triggerHaptic } from '../../../utils/haptics';
 import { useWorkoutTimer } from '../hooks/useWorkoutTimer';
@@ -22,6 +31,16 @@ interface WorkoutHeaderProps {
   onOpenAICoach?: () => void;
   onTogglePause?: () => void;
   isSaving?: boolean;
+  /** Whether the rest timer is currently running (hides manual launcher while active). */
+  restTimerActive?: boolean;
+  /** Manual rest-timer launcher when !restTimerActive. */
+  onStartRestTimer?: () => void;
+  /** Live mobile telemetry strip (gated on displaySettings.showVolumePreview). */
+  showVolumePreview?: boolean;
+  totalVolume?: number;
+  completedWorkingSets?: number;
+  totalWorkingSets?: number;
+  currentExerciseVolume?: number;
 }
 
 // ============================================================
@@ -155,10 +174,10 @@ const OverflowMenu = memo<{
         aria-expanded={open}
         className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
         style={{
-          width: 40,
-          height: 40,
-          minWidth: 40,
-          minHeight: 40,
+          width: 44,
+          height: 44,
+          minWidth: 44,
+          minHeight: 44,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -169,7 +188,7 @@ const OverflowMenu = memo<{
           cursor: 'pointer',
         }}
       >
-        <MoreHorizontal size={18} strokeWidth={2.25} />
+        <MoreHorizontal size={18} strokeWidth={2.25} aria-hidden="true" />
       </button>
       {open && (
         <div
@@ -226,6 +245,13 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
     onOpenTutorial,
     onTogglePause,
     isSaving = false,
+    restTimerActive = false,
+    onStartRestTimer,
+    showVolumePreview = false,
+    totalVolume = 0,
+    completedWorkingSets = 0,
+    totalWorkingSets = 0,
+    currentExerciseVolume = 0,
   }) => {
     const handleFinish = useCallback(() => {
       if (isSaving) return;
@@ -237,6 +263,12 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
       triggerHaptic('light');
       onDiscard();
     }, [onDiscard]);
+
+    const handleStartRest = useCallback(() => {
+      if (!onStartRestTimer) return;
+      triggerHaptic('light');
+      onStartRestTimer();
+    }, [onStartRestTimer]);
 
     return (
       <header
@@ -254,7 +286,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
           zIndex: 30,
         }}
       >
-        <div className="flex items-center justify-between w-full max-w-[1360px] mx-auto gap-3">
+        <div className="flex items-center justify-between w-full max-w-[1360px] mx-auto gap-2.5">
           {/* Start: Brand mark + live timer pill + concise status label */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div
@@ -266,11 +298,11 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 border: '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
                 background: `
                   radial-gradient(circle, var(--fs-accent) 0 28%, transparent 29%),
-                  var(--fs-primary)
+                  var(--fs-panel)
                 `,
                 flexShrink: 0,
               }}
-              aria-hidden
+              aria-hidden="true"
             />
 
             <MonoTimer
@@ -293,8 +325,37 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
             </span>
           </div>
 
-          {/* End: Pause + Menu + Finish cluster */}
+          {/* End: Manual Rest + Pause + Menu + Finish cluster (all 44x44px HIG targets) */}
           <div className="flex items-center gap-1.5 lg:gap-2">
+            {!restTimerActive && onStartRestTimer && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStartRest();
+                }}
+                aria-label="הפעלת טיימר מנוחה"
+                title="הפעלת טיימר מנוחה"
+                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
+                style={{
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 9999,
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--fs-ink)',
+                  cursor: 'pointer',
+                }}
+              >
+                <Timer size={18} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            )}
+
             {onTogglePause && (
               <button
                 type="button"
@@ -306,10 +367,10 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 aria-pressed={isPaused}
                 className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
                 style={{
-                  width: 40,
-                  height: 40,
-                  minWidth: 40,
-                  minHeight: 40,
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -321,9 +382,9 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 }}
               >
                 {isPaused ? (
-                  <Play size={17} strokeWidth={2.3} />
+                  <Play size={18} strokeWidth={2.3} aria-hidden="true" />
                 ) : (
-                  <Pause size={17} strokeWidth={2.3} />
+                  <Pause size={18} strokeWidth={2.3} aria-hidden="true" />
                 )}
               </button>
             )}
@@ -345,9 +406,9 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
               aria-busy={isSaving}
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,filter,opacity] duration-150 hover:brightness-[0.97] active:scale-95 lg:w-auto lg:px-4 lg:gap-2"
               style={{
-                minWidth: 40,
-                height: 40,
-                minHeight: 40,
+                minWidth: 44,
+                height: 44,
+                minHeight: 44,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -363,11 +424,65 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 boxShadow: '0 4px 14px color-mix(in srgb, var(--fs-accent) 30%, transparent)',
               }}
             >
-              <Check size={17} strokeWidth={3} aria-hidden="true" />
+              <Check size={18} strokeWidth={3} aria-hidden="true" />
               <span className="hidden lg:inline">{isSaving ? 'שומר…' : 'סיום אימון'}</span>
             </button>
           </div>
         </div>
+
+        {/* Compact 1-line live mobile session telemetry strip (volume + working sets) */}
+        {showVolumePreview && (
+          <div
+            className="lg:hidden flex items-center justify-between gap-3 mt-2 pt-1.5 text-xs"
+            style={{
+              borderTop: '0.5px solid var(--color-separator)',
+              fontFamily: 'var(--font-body)',
+              color: 'var(--fs-muted)',
+            }}
+            data-testid="mobile-live-telemetry"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span>נפח אימון:</span>
+              <span
+                style={{
+                  color: 'var(--fs-heading)',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                }}
+              >
+                <span dir="ltr" className="kinetic-number">
+                  {Math.round(totalVolume).toLocaleString()}
+                </span>{' '}
+                ק״ג
+              </span>
+              {currentExerciseVolume > 0 && currentExerciseVolume !== totalVolume && (
+                <span className="truncate" style={{ color: 'var(--fs-muted)' }}>
+                  (תרגיל:{' '}
+                  <span dir="ltr" className="kinetic-number">
+                    {Math.round(currentExerciseVolume).toLocaleString()}
+                  </span>{' '}
+                  ק״ג)
+                </span>
+              )}
+            </div>
+            <div className="shrink-0 flex items-center gap-1">
+              <span>סטים:</span>
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{
+                  color:
+                    totalWorkingSets > 0 && completedWorkingSets >= totalWorkingSets
+                      ? 'var(--fs-accent-text)'
+                      : 'var(--fs-heading)',
+                  fontWeight: 700,
+                }}
+              >
+                {completedWorkingSets}/{totalWorkingSets}
+              </span>
+            </div>
+          </div>
+        )}
       </header>
     );
   }

@@ -2,6 +2,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({ status: 'authenticated' as string }));
+const platform = vi.hoisted(() => ({
+  isNativePlatform: vi.fn(() => true),
+}));
 const health = vi.hoisted(() => ({
   healthPlatform: vi.fn((): string | null => 'android'),
   isHealthConnectedHere: vi.fn(() => true),
@@ -10,6 +13,7 @@ const health = vi.hoisted(() => ({
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../../utils/platform', () => platform);
 vi.mock('../../services/health/healthImport', () => health);
 
 import { HEALTH_IMPORT_EVERY_MS, useHealthAutoImport } from '../useHealthAutoImport';
@@ -17,6 +21,7 @@ import { HEALTH_IMPORT_EVERY_MS, useHealthAutoImport } from '../useHealthAutoImp
 describe('useHealthAutoImport', () => {
   beforeEach(() => {
     auth.status = 'authenticated';
+    platform.isNativePlatform.mockReturnValue(true);
     health.healthPlatform.mockReturnValue('android');
     health.isHealthConnectedHere.mockReturnValue(true);
     health.lastHealthImportAt.mockReturnValue(null);
@@ -35,6 +40,7 @@ describe('useHealthAutoImport', () => {
   });
 
   it('does nothing on the web', async () => {
+    platform.isNativePlatform.mockReturnValue(false);
     health.healthPlatform.mockReturnValue(null);
     renderHook(() => useHealthAutoImport());
     await new Promise((r) => setTimeout(r, 20));

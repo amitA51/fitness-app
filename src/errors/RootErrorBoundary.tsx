@@ -54,14 +54,14 @@ export class RootErrorBoundary extends Component<Props, State> {
         dir="rtl"
         role="alert"
         style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
           padding: '24px',
-          background: 'var(--fs-bg, #EEF3F1)',
-          color: 'var(--fs-ink, #2C2C2E)',
+          background: 'var(--fs-bg)',
+          color: 'var(--fs-ink)',
           fontFamily: 'var(--font-hebrew, system-ui, sans-serif)',
         }}
       >
@@ -70,14 +70,14 @@ export class RootErrorBoundary extends Component<Props, State> {
             width: '80px',
             height: '80px',
             borderRadius: '24px',
-            background: 'color-mix(in srgb, var(--color-error, #b83228) 12%, transparent)',
+            background: 'var(--color-error-muted)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: '24px',
           }}
         >
-          <AlertTriangle size={40} style={{ color: 'var(--color-error, #b83228)' }} />
+          <AlertTriangle size={40} aria-hidden="true" style={{ color: 'var(--color-error-fg)' }} />
         </div>
         <h1
           style={{
@@ -92,7 +92,7 @@ export class RootErrorBoundary extends Component<Props, State> {
         <p
           style={{
             fontSize: '16px',
-            color: 'var(--fs-muted, #6B7280)',
+            color: 'var(--fs-muted)',
             maxWidth: '400px',
             textAlign: 'center',
             marginBottom: '32px',
@@ -109,30 +109,32 @@ export class RootErrorBoundary extends Component<Props, State> {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              minHeight: '44px',
               padding: '12px 24px',
               fontSize: '16px',
               fontWeight: 600,
-              background: 'var(--fs-primary, #16292d)',
-              color: 'var(--color-ink-on-dark, #ffffff)',
+              background: 'var(--btn-primary-bg)',
+              color: 'var(--btn-primary-text)',
               border: 'none',
-              borderRadius: '12px',
+              borderRadius: 'var(--radius-full)',
               cursor: 'pointer',
             }}
           >
-            <RefreshCcw size={18} />
+            <RefreshCcw size={18} aria-hidden="true" />
             נסו שוב
           </button>
           <button
             type="button"
             onClick={this.handleReload}
             style={{
+              minHeight: '44px',
               padding: '12px 24px',
               fontSize: '16px',
               fontWeight: 600,
               background: 'transparent',
-              color: 'var(--fs-ink, #2C2C2E)',
-              border: '2px solid var(--fs-surface-2, #D1D5DB)',
-              borderRadius: '12px',
+              color: 'var(--fs-ink)',
+              border: '2px solid var(--fs-edge)',
+              borderRadius: 'var(--radius-full)',
               cursor: 'pointer',
             }}
           >

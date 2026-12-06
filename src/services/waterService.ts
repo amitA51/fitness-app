@@ -5,15 +5,15 @@ import {
   WATER_GOAL_BOUNDS,
   WATER_SETTINGS_KEY,
 } from '../constants/nutrition';
-import { supabase } from '../lib/supabase';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { todayStr } from '../utils/dateUtils';
 import { safeJsonParse, writeJsonStorage } from '../utils/safeJson';
-import { STORES, dbGetAll, dbPut, initDB } from './indexedDBCore';
+import { STORES, dbGetAll, dbGetByIndex, dbGetByRange, dbPut, initDB } from './indexedDBCore';
 import { mirrorLocalKey } from './localStateMirror';
 import { queueMutation } from './offlineQueue';
 import { clearUnsyncedRecordMarker, markRecordUnsynced } from './sessionDb';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
+import { toWaterRow } from './supabaseRowMappers';
 import { fetchAllPages } from './supabaseSyncPagination';
 
 export interface WaterEntry {
@@ -94,10 +94,13 @@ export function getGlassSize(): number {
   return getWaterSettings().glassMl;
 }
 
-export async function addWaterEntry(amountMl: number): Promise<WaterEntry> {
+export async function addWaterEntry(
+  amountMl: number,
+  date: string = todayStr()
+): Promise<WaterEntry> {
   const entry: WaterEntry = {
     id: crypto.randomUUID(),
-    date: todayStr(),
+    date,
     amountMl,
     createdAt: new Date().toISOString(),
   };
@@ -147,45 +150,33 @@ export async function getTodayWaterTotal(): Promise<number> {
   return getWaterTotalForDate(todayStr());
 }
 
-/** Sum non-deleted water for a single day. Lets the tracker follow the
- * date navigator instead of being hardcoded to today. */
+/** Sum non-deleted water for a single day (indexed on `date`, clamped >= 0). */
 export async function getWaterTotalForDate(date: string): Promise<number> {
-  const all = await dbGetAll<WaterEntry>(STORES.WATER_LOGS);
-  return all.filter((e) => e.date === date && !e.deletedAt).reduce((sum, e) => sum + e.amountMl, 0);
+  const rows = await dbGetByIndex<WaterEntry>(STORES.WATER_LOGS, 'date', date);
+  const total = rows.filter((e) => !e.deletedAt).reduce((sum, e) => sum + e.amountMl, 0);
+  return Math.max(0, total);
 }
 
 export async function getTodayWaterEntries(): Promise<WaterEntry[]> {
-  const today = todayStr();
-  const all = await dbGetAll<WaterEntry>(STORES.WATER_LOGS);
-  return all
-    .filter((e) => e.date === today && !e.deletedAt)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const rows = await dbGetByIndex<WaterEntry>(STORES.WATER_LOGS, 'date', todayStr());
+  return rows.filter((e) => !e.deletedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getWaterByDateRange(
   startDate: string,
   endDate: string
 ): Promise<WaterEntry[]> {
-  const all = await dbGetAll<WaterEntry>(STORES.WATER_LOGS);
-  return all.filter((e) => e.date >= startDate && e.date <= endDate && !e.deletedAt);
+  const rows = await dbGetByRange<WaterEntry>(STORES.WATER_LOGS, 'date', startDate, endDate);
+  return rows.filter((e) => !e.deletedAt);
 }
 
 export async function syncWaterEntryToCloud(userId: string, entry: WaterEntry): Promise<void> {
   if (!isSupabaseConfigured() || !supabase) return;
-  const { error } = await supabase.from('water_logs').upsert(
-    {
-      id: entry.id,
-      user_id: userId,
-      date: entry.date,
-      amount_ml: entry.amountMl,
-      created_at: entry.createdAt,
-      // Only write deleted_at when actually deleting. A live save must NOT send
-      // deleted_at: null — a PostgREST upsert would clear a tombstone set on
-      // another device and resurrect a row deleted there. (See supabaseSync.ts.)
-      ...(entry.deletedAt ? { deleted_at: entry.deletedAt } : {}),
-    },
-    { onConflict: 'id' }
-  );
+  // Route through the canonical row mapper so updated_at is serverClock
+  // skew-corrected and tombstone rules match the bulk push path.
+  const { error } = await supabase
+    .from('water_logs')
+    .upsert(toWaterRow(userId, entry), { onConflict: 'id' });
   if (error) {
     throw new Error(`water sync failed: ${error.message}`);
   }

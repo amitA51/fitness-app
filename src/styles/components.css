@@ -7,6 +7,12 @@
    CARD SYSTEM - מערכת כרטיסים
    ============================================================================ */
 
+/* Zero-specificity padding defaults so standalone .card / .card-interactive
+   retain spacing while Tailwind p-* utilities still win cleanly. */
+:where(.card, .card-interactive) {
+  padding: var(--space-5);
+}
+
 /* Base Card */
 .card {
   background: var(--color-surface);
@@ -22,11 +28,13 @@
   box-shadow: var(--shadow-elevated);
 }
 
-/* Card Interactive - with tactile feedback */
+/* Card Interactive - with tactile feedback.
+   --fs-edge (2px) meets WCAG 1.4.11 3:1 control-edge contrast across light,
+   dark (4.10:1), and both high-contrast states (21:1). */
 .card-interactive {
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
-  border: 1px solid var(--color-border);
+  border: 2px solid var(--fs-edge);
   box-shadow: var(--shadow-card);
   transition: transform var(--duration-base) var(--ease-spring-smooth), border-color
     var(--duration-base), box-shadow var(--duration-base), background var(--duration-fast);
@@ -35,7 +43,7 @@
 
 .card-interactive:hover {
   background: var(--color-surface-hover);
-  border-color: var(--color-border-strong);
+  border-color: var(--fs-edge);
   box-shadow: var(--shadow-elevated);
 }
 
@@ -145,6 +153,21 @@
   justify-content: center;
 }
 
+/* Zero-specificity defaults so standalone .btn-primary / .btn-secondary work
+   even without .btn, while .btn / .btn-sm / Tailwind utilities override them. */
+:where(.btn-primary, .btn-secondary) {
+  border: none;
+  border-radius: var(--radius-full);
+  padding: 14px 22px;
+  font-family: var(--font-body);
+  font-weight: var(--font-semibold);
+  font-size: var(--text-body-lg);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  cursor: pointer;
+  min-height: 50px;
+}
+
 /* Button Variants */
 .btn-primary {
   background: var(--btn-primary-bg);
@@ -167,6 +190,7 @@
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 .btn-secondary {
@@ -242,7 +266,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0;
-  padding: 12px 20px 12px 16px;
+  padding-block: 12px;
+  padding-inline-start: 20px;
+  padding-inline-end: 16px;
 }
 
 .btn-arrow .arrow-icon {
@@ -262,6 +288,10 @@
   background: color-mix(in srgb, var(--fs-accent) 20%, transparent);
 }
 
+.btn-arrow:dir(rtl):hover .arrow-icon {
+  transform: translateX(-2px) translateY(-1px);
+}
+
 /* ============================================================================
    BADGE SYSTEM - מערכת תגיות
    ============================================================================ */
@@ -271,8 +301,11 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
+  font-family: var(--font-body);
   font-size: 11px;
   font-weight: var(--font-semibold);
+  letter-spacing: -0.01em;
+  text-transform: none;
   border-radius: var(--radius-full);
 }
 
@@ -293,7 +326,7 @@
 
 .badge-primary {
   background: var(--color-primary-subtle);
-  color: var(--fs-accent);
+  color: var(--fs-accent-text);
 }
 
 .badge-secondary {
@@ -304,6 +337,10 @@
 /* ============================================================================
    INPUT SYSTEM - מערכת קלט
    ============================================================================ */
+
+:where(.input) {
+  min-height: 48px;
+}
 
 .input {
   width: 100%;
@@ -386,6 +423,10 @@
 }
 
 .toggle-switch input:checked ~ .toggle-thumb {
+  transform: translateX(20px);
+}
+
+.toggle-switch:dir(rtl) input:checked ~ .toggle-thumb {
   transform: translateX(-20px);
 }
 
@@ -976,7 +1017,9 @@ textarea {
   gap: 16px;
   width: 100%;
   min-height: 76px;
-  padding: 16px 18px 16px 20px;
+  padding-block: 16px;
+  padding-inline-start: 18px;
+  padding-inline-end: 20px;
   border: none;
   border-radius: var(--radius-2xl);
   background: var(--fs-accent);
@@ -1369,7 +1412,8 @@ textarea {
 
 .ghost-value {
   position: absolute;
-  inset: 10px auto auto 12px;
+  inset-block-start: 10px;
+  inset-inline-end: 12px;
   direction: ltr;
   color: color-mix(in srgb, var(--fs-muted) 56%, transparent);
   font-family: var(--font-mono);
@@ -1553,6 +1597,9 @@ textarea {
   .glass-surface,
   .glass-surface-dark,
   .glass-nav,
+  .glass-bar,
+  .glass-control,
+  .scrim-blur,
   .btn-glass {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1575,49 +1622,22 @@ textarea {
   .glass-surface,
   .glass-nav,
   .btn-glass,
-  .card,
-  .card-interactive {
+  .card {
     border-color: var(--color-border-strong);
   }
 }
 
-/* === Ambient mesh gradient backdrops === */
+/* === Ambient mesh backdrops (disabled — clean solid canvas per DESIGN.md) === */
 .ambient-mesh {
   position: relative;
   isolation: isolate;
 }
 
-.ambient-mesh::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-      at 18% 12%,
-      color-mix(in srgb, var(--fs-accent) 28%, transparent),
-      transparent 42%
-    ),
-    radial-gradient(
-      at 82% 18%,
-      color-mix(in srgb, var(--fs-accent-2) 24%, transparent),
-      transparent 46%
-    ),
-    radial-gradient(
-      at 60% 92%,
-      color-mix(in srgb, var(--fs-signal) 18%, transparent),
-      transparent 38%
-    );
-  opacity: 0.85;
-  filter: blur(0.5px);
-}
-
-.ambient-mesh-strong::before {
-  opacity: 1;
-}
-
+.ambient-mesh::before,
+.ambient-mesh-strong::before,
 .ambient-mesh-soft::before {
-  opacity: 0.55;
+  content: none;
+  background-image: none;
 }
 
 /* === Film grain noise scrim === */

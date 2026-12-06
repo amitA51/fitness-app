@@ -9,8 +9,8 @@
 // one whose schedule anybody else can change. Load errors are swallowed (render
 // null) — the Dashboard must not break if this online-only surface fails.
 
-import { Check, Play } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Play, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
 import { getCoachLinkState } from '../../services/coach/messageService';
@@ -23,11 +23,12 @@ import {
 } from '../../services/coach/scheduleService';
 import { getCurrentUser } from '../../services/supabaseAuth';
 import { prepareTemplateForStart } from '../../services/supabaseSyncOrchestrator';
+import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { showToast } from '../ui/GlobalToast';
-import { SkeletonBox } from '../ui/SkeletonLoader';
+import type { CoachPlan } from './useCoachPlan';
 
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
@@ -50,16 +51,6 @@ function CardShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CardSkeleton() {
-  return (
-    <CardShell>
-      <div role="status" aria-busy="true" aria-label="טוען את אימון היום" className="space-y-2">
-        <SkeletonBox height={56} width="100%" borderRadius="md" />
-      </div>
-    </CardShell>
-  );
-}
-
 /** Shown under a row whose workout could not be loaded for a start. */
 const START_ERROR_TEXT = 'לא הצלחנו לטעון את האימון. בדקו את החיבור ונסו שוב.';
 
@@ -77,12 +68,13 @@ interface RowProps {
   item: ScheduledWorkout;
   onStart: (item: ScheduledWorkout) => void;
   onSkip: (item: ScheduledWorkout) => void;
+  onUndoSkip: (item: ScheduledWorkout) => void;
   isBusy: boolean;
   /** Inline error for this row's last start attempt, if it failed. */
   startError: string | null;
 }
 
-function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
+function ScheduledRow({ item, onStart, onSkip, onUndoSkip, isBusy, startError }: RowProps) {
   const isDone = item.status === 'done';
   const isSkipped = item.status === 'skipped';
   const title = item.title?.trim() || 'אימון';
@@ -98,10 +90,9 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
           background: 'var(--fs-bg)',
           border: '1px solid var(--fs-surface-2)',
           borderRadius: 'var(--radius-md)',
-          opacity: isSkipped ? 0.6 : 1,
         }}
       >
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0" style={{ opacity: isSkipped ? 0.65 : 1 }}>
           <div
             style={{
               fontFamily: 'var(--font-body)',
@@ -113,7 +104,7 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
             <bdi>{title}</bdi>
           </div>
           {(isDone || isSkipped) && (
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}>
+            <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
               {isDone ? 'בוצע' : 'דולג'}
             </div>
           )}
@@ -136,7 +127,18 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
           >
             <Check size={18} aria-hidden="true" />
           </span>
-        ) : isSkipped ? null : (
+        ) : isSkipped ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RotateCcw size={14} aria-hidden="true" />}
+            isLoading={isBusy}
+            onClick={() => onUndoSkip(item)}
+            aria-label={`ביטול דילוג על ${title}`}
+          >
+            ביטול דילוג
+          </Button>
+        ) : (
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <Button
               variant="ghost"
@@ -150,7 +152,7 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
             <Button
               variant="primary"
               size="sm"
-              icon={<Play size={14} aria-hidden="true" />}
+              icon={<Play size={14} aria-hidden="true" className="rtl:-scale-x-100" />}
               isLoading={isBusy}
               onClick={() => onStart(item)}
               aria-label={`התחילו את ${title}`}
@@ -188,6 +190,13 @@ function ScheduledRow({ item, onStart, onSkip, isBusy, startError }: RowProps) {
 
 export interface TodaysWorkoutCardProps {
   /**
+   * Optional coach plan already loaded by the parent Dashboard via `useCoachPlan`.
+   * When provided, today's scheduled rows are derived directly from `coachPlan`
+   * with zero duplicate queries and zero mount skeleton CLS for self-guided users.
+   * Omitted when mounted standalone (e.g. unit tests), falling back to a self-fetch.
+   */
+  coachPlan?: CoachPlan;
+  /**
    * Reports whether a coach has actually scheduled something for today.
    *
    * WHY: this card and ProgramCard both answer "what is next". A trainee must
@@ -207,23 +216,52 @@ export interface TodaysWorkoutCardProps {
 }
 
 export function TodaysWorkoutCard({
+  coachPlan,
   onHasScheduleChange,
   onScheduleChanged,
 }: TodaysWorkoutCardProps = {}) {
   const navigate = useNavigate();
+  const isManaged = coachPlan !== undefined;
   const [userId, setUserId] = useState<string | null>(null);
-  const [items, setItems] = useState<ScheduledWorkout[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [standaloneItems, setStandaloneItems] = useState<ScheduledWorkout[]>([]);
+  const [managedOverride, setManagedOverride] = useState<
+    Record<string, ScheduledWorkout['status']>
+  >({});
+  const [loading, setLoading] = useState(!isManaged);
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [startError, setStartError] = useState<{ id: string; message: string } | null>(null);
   const mountedRef = useRef(true);
 
+  const managedTodayItems = useMemo(() => {
+    if (!coachPlan?.coached) return [];
+    const today = toLocalDateStr(new Date());
+    return coachPlan.rows
+      .filter((r) => r.scheduledDate === today)
+      .map((r) => {
+        const nextStatus = managedOverride[r.id];
+        return nextStatus ? { ...r, status: nextStatus } : r;
+      });
+  }, [coachPlan, managedOverride]);
+
+  // Clear local optimistic overrides once fresh rows arrive from useCoachPlan.
+  useEffect(() => {
+    if (isManaged && coachPlan?.rows) {
+      setManagedOverride({});
+    }
+  }, [isManaged, coachPlan?.rows]);
+
+  const items = isManaged ? managedTodayItems : standaloneItems;
+
   const load = useCallback(async () => {
+    if (isManaged) {
+      onScheduleChanged?.();
+      return;
+    }
     try {
       const rows = await getTodaysScheduledWorkouts();
       if (!mountedRef.current) return;
-      setItems(rows);
+      setStandaloneItems(rows);
       setFailed(false);
     } catch (e) {
       if (!mountedRef.current) return;
@@ -232,19 +270,49 @@ export function TodaysWorkoutCard({
     } finally {
       if (mountedRef.current) setLoading(false);
     }
-  }, []);
+  }, [isManaged, onScheduleChanged]);
 
+  // Managed mode: open the realtime channel ONLY when useCoachPlan confirmed an
+  // active coach link — zero probes or fetches for self-guided users.
   useEffect(() => {
+    mountedRef.current = true;
+    if (!isManaged) {
+      return () => {
+        mountedRef.current = false;
+      };
+    }
+    if (!coachPlan?.coached) {
+      return () => {
+        mountedRef.current = false;
+      };
+    }
+
+    let unsubscribe: (() => void) | undefined;
+    void (async () => {
+      try {
+        const user = await getCurrentUser();
+        if (!mountedRef.current || !user) return;
+        unsubscribe = subscribeToUserTable('workout_schedule', user.id, () => {
+          onScheduleChanged?.();
+        });
+      } catch {
+        /* live updates unavailable — the loaded data still renders */
+      }
+    })();
+
+    return () => {
+      mountedRef.current = false;
+      unsubscribe?.();
+    };
+  }, [isManaged, coachPlan?.coached, onScheduleChanged]);
+
+  // Standalone mode (when coachPlan prop is not passed): self-fetch + realtime.
+  useEffect(() => {
+    if (isManaged) return;
     mountedRef.current = true;
     let unsubscribe: (() => void) | undefined;
     let initialised = false;
 
-    // Realtime is a live-update enhancement only — it must NEVER blank the card
-    // if the load already succeeded. subscribeToUserTable is itself
-    // non-throwing, but keep this isolated as defense in depth. Only a trainee
-    // with an active coach gets the channel: nobody else can change their
-    // schedule, and every channel is load on the server. An unknown link state
-    // (null: offline, a failed probe) leaves the channel as it is.
     const syncChannel = async () => {
       try {
         const [uid, link] = await Promise.all([getCurrentUser(), getCoachLinkState()]);
@@ -284,9 +352,6 @@ export function TodaysWorkoutCard({
       await syncChannel();
     })();
 
-    // A coach link made or ended on this device, or a failed probe that now has
-    // an answer: re-check the channel, and reload — a new coach may already
-    // have scheduled today. Ignored until the first load has run.
     const onLinkStateChange = () => {
       if (!initialised || !mountedRef.current) return;
       void load();
@@ -299,7 +364,7 @@ export function TodaysWorkoutCard({
       window.removeEventListener(COACH_LINK_STATE_EVENT, onLinkStateChange);
       unsubscribe?.();
     };
-  }, [load]);
+  }, [isManaged, load]);
 
   // Start at once when the workout is already on this device (the coach's latest
   // version is fetched in the background). Otherwise fetch just that workout,
@@ -337,8 +402,11 @@ export function TodaysWorkoutCard({
           showToast(UNDO_ERROR_TEXT, 'error');
           return;
         }
+        if (isManaged && mountedRef.current) {
+          setManagedOverride((prev) => ({ ...prev, [item.id]: 'planned' }));
+        }
         await load();
-        onScheduleChanged?.();
+        if (!isManaged) onScheduleChanged?.();
       } catch (e) {
         logger.db.warn('Failed to undo a skipped scheduled workout', e);
         showToast(UNDO_ERROR_TEXT, 'error');
@@ -346,7 +414,7 @@ export function TodaysWorkoutCard({
         if (mountedRef.current) setBusyId(null);
       }
     },
-    [load, onScheduleChanged]
+    [isManaged, load, onScheduleChanged]
   );
 
   const handleSkip = useCallback(
@@ -361,8 +429,11 @@ export function TodaysWorkoutCard({
           showToast(SKIP_ERROR_TEXT, 'error');
           return;
         }
+        if (isManaged && mountedRef.current) {
+          setManagedOverride((prev) => ({ ...prev, [item.id]: 'skipped' }));
+        }
         await load();
-        onScheduleChanged?.();
+        if (!isManaged) onScheduleChanged?.();
         // A mis-tap on "דלגו" used to mark the coach's workout skipped for good.
         showToast(SKIPPED_TEXT, {
           variant: 'info',
@@ -376,20 +447,20 @@ export function TodaysWorkoutCard({
         if (mountedRef.current) setBusyId(null);
       }
     },
-    [load, handleUndoSkip, onScheduleChanged]
+    [isManaged, load, handleUndoSkip, onScheduleChanged]
   );
 
   // Only a RESOLVED, non-empty schedule counts as "the coach owns today" — a
   // still-loading or failed fetch must not suppress the program card.
-  const hasSchedule = Boolean(userId) && !failed && !loading && items.length > 0;
+  const hasSchedule = isManaged
+    ? Boolean(coachPlan?.coached) && items.length > 0
+    : Boolean(userId) && !failed && !loading && items.length > 0;
   useEffect(() => {
     onHasScheduleChange?.(hasSchedule);
   }, [hasSchedule, onHasScheduleChange]);
 
-  // Invisible for guests and on error — never break the Dashboard.
-  if (!userId || failed) return null;
-  if (loading) return <CardSkeleton />;
-  // Nothing scheduled today: stay invisible for self-guided users.
+  // Invisible for guests, self-guided users, while loading (zero CLS!), and on error.
+  if (!isManaged && (!userId || failed || loading)) return null;
   if (items.length === 0) return null;
 
   return (
@@ -400,6 +471,7 @@ export function TodaysWorkoutCard({
           item={item}
           onStart={handleStart}
           onSkip={handleSkip}
+          onUndoSkip={handleUndoSkip}
           isBusy={busyId === item.id}
           startError={startError?.id === item.id ? startError.message : null}
         />

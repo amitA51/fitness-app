@@ -4,15 +4,25 @@
 // Fresh Steel / Obsidian. RTL Hebrew-first.
 // ============================================================================
 
+import { Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommentSheet } from '../../components/community/CommentSheet';
 import { PostCard } from '../../components/community/PostCard';
-import { PostComposer, type PostSubmitResult } from '../../components/community/PostComposer';
+import {
+  POST_TOPICS,
+  PostComposer,
+  type PostSubmitResult,
+} from '../../components/community/PostComposer';
 import EmptyState from '../../components/ui/EmptyState';
+import { showToast } from '../../components/ui/GlobalToast';
 import PageHeader from '../../components/ui/PageHeader';
+import { SkeletonBox } from '../../components/ui/SkeletonLoader';
+import { useAuth } from '../../contexts/AuthContext';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import {
   blockUser,
   createPost,
+  deletePost,
   listFeedPosts,
   reportContent,
   toggleLike,
@@ -20,7 +30,12 @@ import {
 import type { FeedItem } from '../../services/community/types';
 
 const PAGE_LIMIT = 30;
-const RATE_LIMIT_TOAST = 'הגעת למגבלת הפרסום לשעה. נסו שוב מאוחר יותר.';
+const RATE_LIMIT_TOAST = 'הגעתם למגבלת הפרסום לשעה. נסו שוב מאוחר יותר.';
+
+const TOPIC_FILTERS: ReadonlyArray<{ id: string | null; label: string }> = [
+  { id: null, label: 'הכל' },
+  ...POST_TOPICS.map((t) => ({ id: t, label: t })),
+];
 
 // ── Skeleton card ─────────────────────────────────────────────────────────────
 function PostSkeleton() {
@@ -38,23 +53,11 @@ function PostSkeleton() {
       }}
     >
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <div
-          className="skeleton-pulse"
-          style={{ width: 80, height: 12, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-        />
-        <div
-          className="skeleton-pulse"
-          style={{ width: 48, height: 10, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-        />
+        <SkeletonBox width={80} height={12} borderRadius="sm" />
+        <SkeletonBox width={48} height={10} borderRadius="sm" />
       </div>
-      <div
-        className="skeleton-pulse"
-        style={{ width: '100%', height: 14, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-      />
-      <div
-        className="skeleton-pulse"
-        style={{ width: '75%', height: 14, borderRadius: 6, background: 'var(--fs-surface-2)' }}
-      />
+      <SkeletonBox width="100%" height={14} borderRadius="sm" />
+      <SkeletonBox width="75%" height={14} borderRadius="sm" />
     </div>
   );
 }
@@ -78,7 +81,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
           margin: 0,
           fontFamily: 'var(--font-body)',
           fontSize: 15,
-          color: 'var(--fs-warn)',
+          color: 'var(--color-error-fg)',
         }}
       >
         לא ניתן לטעון את הפיד כרגע.
@@ -106,74 +109,61 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-// ── Toast notification ─────────────────────────────────────────────────────────
-function Toast({ message, onDone }: { message: string; onDone: () => void }) {
-  useEffect(() => {
-    const id = setTimeout(onDone, 2800);
-    return () => clearTimeout(id);
-  }, [onDone]);
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        position: 'fixed',
-        bottom: 'max(96px, calc(5rem + env(safe-area-inset-bottom)))',
-        insetInlineStart: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 60,
-        background: 'var(--fs-primary)',
-        color: 'var(--color-ink-on-dark)',
-        fontFamily: 'var(--font-body)',
-        fontSize: 14,
-        fontWeight: 600,
-        padding: '10px 18px',
-        borderRadius: 999,
-        boxShadow: 'var(--shadow-card)',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {message}
-    </div>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CommunityFeed() {
+  const { user } = useAuth();
+  const currentUserId = user?.id ?? null;
+
   const [posts, setPosts] = useState<FeedItem[]>([]);
+  const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   // ids of posts/authors hidden client-side after block (complement to RLS)
   const [hiddenAuthorIds, setHiddenAuthorIds] = useState<Set<string>>(new Set());
-  const clearToast = useCallback(() => setToast(null), []);
-  const loadedRef = useRef(false);
+  const requestIdRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (topic: string | null, opts?: { silent?: boolean }) => {
+    const reqId = ++requestIdRef.current;
     setError(false);
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     try {
-      const items = await listFeedPosts({ limit: PAGE_LIMIT });
+      const items = await listFeedPosts({
+        limit: PAGE_LIMIT,
+        topic: topic ?? undefined,
+        throwOnError: true,
+      });
+      if (reqId !== requestIdRef.current) return;
       setPosts(items);
       setHasMore(items.length === PAGE_LIMIT);
     } catch {
-      setError(true);
+      if (reqId !== requestIdRef.current) return;
+      if (opts?.silent) {
+        showToast('לא ניתן לרענן את הפיד כרגע', 'error');
+      } else {
+        setError(true);
+      }
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current && !opts?.silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!loadedRef.current) {
-      loadedRef.current = true;
-      load();
-    }
-  }, [load]);
+    void load(activeTopic);
+  }, [activeTopic, load]);
+
+  const handleRefresh = useCallback(async () => {
+    await load(activeTopic, { silent: true });
+  }, [activeTopic, load]);
+
+  const { isPulling, isRefreshing, pullDistance, threshold, handlers } = usePullToRefresh({
+    onRefresh: handleRefresh,
+  });
 
   // ── Load more (cursor pagination) ──────────────────────────────────────────
   const loadMore = useCallback(async () => {
@@ -183,14 +173,21 @@ export default function CommunityFeed() {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await listFeedPosts({ limit: PAGE_LIMIT, before: last.createdAt });
+      const page = await listFeedPosts({
+        limit: PAGE_LIMIT,
+        before: last.createdAt,
+        topic: activeTopic ?? undefined,
+        throwOnError: true,
+      });
       setPosts((prev) => [...prev, ...page]);
       setHasMore(page.length === PAGE_LIMIT);
+    } catch {
+      showToast('טעינת פוסטים נוספים נכשלה. נסו שוב.', 'error');
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [posts]);
+  }, [posts, activeTopic]);
 
   // Observe a sentinel near the list end and fetch the next page when it enters.
   useEffect(() => {
@@ -200,7 +197,7 @@ export default function CommunityFeed() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore();
+          void loadMore();
         }
       },
       { rootMargin: '200px' }
@@ -213,15 +210,37 @@ export default function CommunityFeed() {
   // Returns an outcome the composer reacts to: success clears the draft, a
   // rate-limit keeps the draft (we surface the friendly toast here), and a
   // generic failure lets the composer show its inline error.
-  const handleCreate = useCallback(async (body: string): Promise<PostSubmitResult> => {
-    const { post, error: err } = await createPost({ body });
-    if (err === 'rate_limited') {
-      setToast(RATE_LIMIT_TOAST);
-      return { ok: false, rateLimited: true };
+  const handleCreate = useCallback(
+    async (body: string, topic?: string | null): Promise<PostSubmitResult> => {
+      const { post, error: err } = await createPost({
+        body,
+        ...(topic ? { topic } : {}),
+      });
+      if (err === 'rate_limited') {
+        showToast(RATE_LIMIT_TOAST, 'info');
+        return { ok: false, rateLimited: true };
+      }
+      if (err || !post) return { ok: false };
+      if (!activeTopic || post.topic === activeTopic) {
+        setPosts((prev) => [post, ...prev]);
+      } else {
+        setActiveTopic(null);
+      }
+      showToast('הפוסט פורסם', 'success');
+      return { ok: true };
+    },
+    [activeTopic]
+  );
+
+  // ── Delete own post ───────────────────────────────────────────────────────
+  const handleDeletePost = useCallback(async (postId: string) => {
+    const { error: err } = await deletePost(postId);
+    if (err) {
+      showToast('מחיקת הפוסט נכשלה. נסו שוב.', 'error');
+      return;
     }
-    if (err || !post) return { ok: false };
-    setPosts((prev) => [post, ...prev]);
-    return { ok: true };
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    showToast('הפוסט נמחק', 'success');
   }, []);
 
   // ── Like (optimistic) ─────────────────────────────────────────────────────
@@ -258,21 +277,25 @@ export default function CommunityFeed() {
   const handleReport = useCallback(async (postId: string, reason: string) => {
     const { error: err } = await reportContent({ postId, reason });
     if (err) {
-      setToast('נסו שוב');
+      showToast('הדיווח נכשל. נסו שוב.', 'error');
       return;
     }
-    setToast('הדיווח התקבל');
+    showToast('הדיווח התקבל', 'success');
   }, []);
 
   // ── Block ─────────────────────────────────────────────────────────────────
   const handleBlock = useCallback(async (authorId: string) => {
     const { error: err } = await blockUser(authorId);
     if (err) {
-      setToast('החסימה נכשלה. נסו שוב.');
+      showToast('החסימה נכשלה. נסו שוב.', 'error');
       return;
     }
     setHiddenAuthorIds((prev) => new Set([...prev, authorId]));
-    setToast('המשתמש נחסם. התוכן שלו לא יוצג לכם.');
+    showToast('המשתמש נחסם. התוכן שלו לא יוצג לכם.', 'success');
+  }, []);
+
+  const handleUserBlockedFromComments = useCallback((authorId: string) => {
+    setHiddenAuthorIds((prev) => new Set([...prev, authorId]));
   }, []);
 
   // ── Comment sheet ─────────────────────────────────────────────────────────
@@ -282,16 +305,24 @@ export default function CommunityFeed() {
     setOpenCommentPostId(postId);
   }, []);
 
-  // Keep the post's comment count fresh after a successful comment add.
+  // Keep the post's comment count fresh after a successful comment add/delete.
   const handleCommentAdded = useCallback((postId: string) => {
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, commentCount: p.commentCount + 1 } : p))
     );
   }, []);
 
+  const handleCommentDeleted = useCallback((postId: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId ? { ...p, commentCount: Math.max(0, p.commentCount - 1) } : p
+      )
+    );
+  }, []);
+
   // Comment composer hit the hourly limit — same friendly toast as posts.
   const handleCommentRateLimited = useCallback(() => {
-    setToast(RATE_LIMIT_TOAST);
+    showToast(RATE_LIMIT_TOAST, 'info');
   }, []);
 
   // ── Filtered feed (client-side block complement to RLS) ───────────────────
@@ -300,9 +331,12 @@ export default function CommunityFeed() {
     [posts, hiddenAuthorIds]
   );
 
+  const pullArmed = pullDistance > threshold;
+
   return (
     <div
       dir="rtl"
+      {...handlers}
       style={{
         background: 'var(--fs-bg)',
         minHeight: '100dvh',
@@ -322,8 +356,82 @@ export default function CommunityFeed() {
           gap: 12,
         }}
       >
+        {/* Pull-to-refresh indicator */}
+        {(isPulling || isRefreshing) && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              padding: '6px 0',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontWeight: 600,
+              color: isRefreshing || pullArmed ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+            }}
+          >
+            {isRefreshing ? (
+              <Loader2
+                size={15}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            ) : (
+              <RefreshCw size={15} aria-hidden="true" />
+            )}
+            <span>
+              {isRefreshing ? 'מרענן פיד…' : pullArmed ? 'שחררו לרענון' : 'משכו למטה לרענון'}
+            </span>
+          </div>
+        )}
+
         {/* Composer — always visible */}
         <PostComposer onSubmit={handleCreate} />
+
+        {/* Topic filter strip */}
+        <div
+          role="group"
+          aria-label="סינון פוסטים לפי נושא"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            overflowX: 'auto',
+            paddingBottom: 2,
+          }}
+        >
+          {TOPIC_FILTERS.map((topic) => {
+            const active = activeTopic === topic.id;
+            return (
+              <button
+                key={topic.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveTopic(topic.id)}
+                className="focus-ring active:scale-[0.98]"
+                style={{
+                  flexShrink: 0,
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 999,
+                  border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+                  background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+                  color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {topic.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Feed states */}
         {loading ? (
@@ -336,13 +444,22 @@ export default function CommunityFeed() {
             <PostSkeleton />
           </section>
         ) : error ? (
-          <ErrorState onRetry={load} />
+          <ErrorState onRetry={() => void load(activeTopic)} />
         ) : visiblePosts.length === 0 ? (
           <div role="status">
             <EmptyState
               illustration="feed"
-              title="עדיין אין פוסטים"
-              description="היו הראשונים לשתף — כתבו פוסט למעלה והתחילו את השיחה."
+              title={activeTopic ? `אין עדיין פוסטים בנושא "${activeTopic}"` : 'עדיין אין פוסטים'}
+              description={
+                activeTopic
+                  ? 'אפשר לפרסם את הפוסט הראשון בנושא הזה או לעבור להכל.'
+                  : 'היו הראשונים לשתף — כתבו פוסט למעלה והתחילו את השיחה.'
+              }
+              action={
+                activeTopic
+                  ? { label: 'הצגת כל הפוסטים', onClick: () => setActiveTopic(null) }
+                  : undefined
+              }
             />
           </div>
         ) : (
@@ -364,9 +481,11 @@ export default function CommunityFeed() {
               >
                 <PostCard
                   post={post}
+                  currentUserId={currentUserId}
                   onLike={handleLike}
                   onReport={handleReport}
                   onBlock={handleBlock}
+                  onDelete={handleDeletePost}
                   onCommentOpen={handleCommentOpen}
                 />
               </div>
@@ -378,7 +497,7 @@ export default function CommunityFeed() {
                 <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />
                 <button
                   type="button"
-                  onClick={loadMore}
+                  onClick={() => void loadMore()}
                   disabled={loadingMore}
                   className="focus-ring"
                   style={{
@@ -403,15 +522,15 @@ export default function CommunityFeed() {
         )}
       </div>
 
-      {/* Transient toast */}
-      {toast && <Toast message={toast} onDone={clearToast} />}
-
       {/* Comment sheet */}
       <CommentSheet
         postId={openCommentPostId}
         isOpen={openCommentPostId !== null}
         onClose={() => setOpenCommentPostId(null)}
+        currentUserId={currentUserId}
         onCommentAdded={handleCommentAdded}
+        onCommentDeleted={handleCommentDeleted}
+        onUserBlocked={handleUserBlockedFromComments}
         onRateLimited={handleCommentRateLimited}
       />
     </div>

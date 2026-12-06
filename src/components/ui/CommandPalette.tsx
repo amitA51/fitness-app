@@ -1,21 +1,27 @@
 import {
+  Accessibility,
   Activity,
   CalendarDays,
   ClipboardList,
   Download,
   Dumbbell,
   FileDown,
+  FileText,
   Keyboard,
   LayoutDashboard,
   type LucideIcon,
+  MessageSquare,
   Moon,
   Play,
   Search,
   Settings,
+  Sparkles,
   Sun,
   TrendingUp,
   UserCog,
+  UserPlus,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -23,9 +29,11 @@ import { useNavigate } from 'react-router-dom';
 import { useCoach } from '../../contexts/CoachContext';
 import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
-import { getWorkoutTemplates } from '../../services/workoutDb';
+import { getWorkoutTemplates } from '../../services/templateDb';
 import type { WorkoutTemplate } from '../../types';
 import { ModalOverlay } from './ModalOverlay';
+
+const OPEN_A11Y_WIDGET_EVENT = 'sparkos:open-a11y-widget';
 
 interface CommandItem {
   id: string;
@@ -42,6 +50,8 @@ export interface CommandPaletteProps {
   onClose: () => void;
   onOpen: () => void;
   onOpenShortcuts?: () => void;
+  /** Set false when the parent shell (`AppShell`) already owns the global `Ctrl+K` listener. */
+  listenToShortcut?: boolean;
 }
 
 /**
@@ -54,6 +64,7 @@ export const CommandPalette = memo(function CommandPalette({
   onClose,
   onOpen,
   onOpenShortcuts,
+  listenToShortcut = true,
 }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { isCoach } = useCoach();
@@ -67,10 +78,15 @@ export const CommandPalette = memo(function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
-  // Global Ctrl+K / Cmd+K shortcut
+  // Global Ctrl+K / Cmd+K shortcut — physical KeyK check works on Hebrew keyboards too.
   useEffect(() => {
+    if (!listenToShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        (e.code === 'KeyK' || e.key.toLowerCase() === 'k')
+      ) {
         // Don't hijack if another unrelated modal dialog is currently open
         const openDialog = document.querySelector('[role="dialog"]');
         if (openDialog && !isOpen) return;
@@ -84,7 +100,7 @@ export const CommandPalette = memo(function CommandPalette({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose, onOpen]);
+  }, [isOpen, listenToShortcut, onClose, onOpen]);
 
   // Load templates when palette opens
   useEffect(() => {
@@ -141,7 +157,7 @@ export const CommandPalette = memo(function CommandPalette({
               id: 'toggle-theme',
               group: 'פעולות מהירות' as const,
               label: darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה',
-              subtitle: darkMode ? 'Fresh Steel' : 'Obsidian Dark',
+              subtitle: darkMode ? 'בהיר · Fresh Steel' : 'כהה · Obsidian',
               keywords: 'מצב כהה בהיר ערכת נושא theme dark light mode',
               icon: darkMode ? Sun : Moon,
               run: () => {
@@ -151,6 +167,18 @@ export const CommandPalette = memo(function CommandPalette({
             },
           ]
         : []),
+      {
+        id: 'open-a11y-widget',
+        group: 'פעולות מהירות',
+        label: 'הגדרות נגישות',
+        subtitle: 'גודל טקסט, ניגודיות, מרווח שורות והפחתת תנועה (Alt+A)',
+        keywords: 'נגישות גודל טקסט ניגודיות a11y accessibility alt+a',
+        icon: Accessibility,
+        run: () => {
+          onClose();
+          window.dispatchEvent(new CustomEvent(OPEN_A11Y_WIDGET_EVENT));
+        },
+      },
       ...(onOpenShortcuts
         ? [
             {
@@ -203,6 +231,47 @@ export const CommandPalette = memo(function CommandPalette({
       run: () => go(`/workout/${tpl.id}`),
     }));
 
+    const coachNavItems: CommandItem[] = isCoach
+      ? [
+          {
+            id: 'nav-coach-messages',
+            group: 'ניווט',
+            label: 'הודעות מתאמנים',
+            subtitle: 'שיחות ישירות ומעקב הודעות',
+            keywords: 'הודעות שיחה צאט מאמן מתאמנים coach messages chat',
+            icon: MessageSquare,
+            run: () => go('/coach/messages'),
+          },
+          {
+            id: 'nav-coach-programs',
+            group: 'ניווט',
+            label: 'תוכניות מאמן',
+            subtitle: 'בנייה והקצאת תוכניות אימון למתאמנים',
+            keywords: 'תוכניות מאמן הקצאה coach programs',
+            icon: ClipboardList,
+            run: () => go('/coach/programs'),
+          },
+          {
+            id: 'nav-coach-groups',
+            group: 'ניווט',
+            label: 'קבוצות',
+            subtitle: 'ניהול קבוצות וצ׳אט קבוצתי',
+            keywords: 'קבוצות צאט קבוצתי מאמן coach groups',
+            icon: UsersRound,
+            run: () => go('/coach/groups'),
+          },
+          {
+            id: 'nav-coach-invites',
+            group: 'ניווט',
+            label: 'הזמנות מתאמנים',
+            subtitle: 'קישורי הצטרפות והזמנת מתאמנים חדשים',
+            keywords: 'הזמנות קישור הצטרפות מתאמנים coach invites',
+            icon: UserPlus,
+            run: () => go('/coach/invites'),
+          },
+        ]
+      : [];
+
     const navItems: CommandItem[] = [
       {
         id: 'nav-home',
@@ -212,6 +281,15 @@ export const CommandPalette = memo(function CommandPalette({
         keywords: 'בית דשבורד לוח בקרה home dashboard',
         icon: LayoutDashboard,
         run: () => go(isCoach ? '/coach' : '/'),
+      },
+      {
+        id: 'nav-ai-coach',
+        group: 'ניווט',
+        label: 'מאמן AI',
+        subtitle: 'ניתוח עומס, התאוששות ושאלות לפי הנתונים שלכם',
+        keywords: 'מאמן ai בינה מלאכותית שיחה צאט שאלה עומס התאוששות coach assistant',
+        icon: Sparkles,
+        run: () => go('/ai-coach'),
       },
       {
         id: 'nav-progress',
@@ -258,6 +336,7 @@ export const CommandPalette = memo(function CommandPalette({
         icon: isCoach ? Users : UserCog,
         run: () => go(isCoach ? '/coach/clients' : '/my-coach'),
       },
+      ...coachNavItems,
       {
         id: 'nav-community',
         group: 'ניווט',
@@ -266,6 +345,15 @@ export const CommandPalette = memo(function CommandPalette({
         keywords: 'קהילה פיד community feed',
         icon: Users,
         run: () => go('/community'),
+      },
+      {
+        id: 'nav-accessibility',
+        group: 'ניווט',
+        label: 'הצהרת נגישות',
+        subtitle: 'מידע על נגישות ויצירת קשר',
+        keywords: 'הצהרת נגישות תקן 5568 accessibility statement',
+        icon: FileText,
+        run: () => go('/accessibility'),
       },
       {
         id: 'nav-settings',
@@ -315,6 +403,13 @@ export const CommandPalette = memo(function CommandPalette({
     return Array.from(map.entries());
   }, [filtered]);
 
+  const liveResultSummary = useMemo(() => {
+    if (!isOpen || !query.trim()) return '';
+    if (filtered.length === 0) return 'לא נמצאו תוצאות';
+    if (filtered.length === 1) return 'נמצאה תוצאה אחת';
+    return `נמצאו ${filtered.length} תוצאות`;
+  }, [filtered.length, isOpen, query]);
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -346,7 +441,7 @@ export const CommandPalette = memo(function CommandPalette({
           border: '1px solid var(--color-border)',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--shadow-elevated)',
-          maxHeight: '72vh',
+          maxHeight: '72dvh',
         }}
       >
         {/* Search bar */}
@@ -389,10 +484,10 @@ export const CommandPalette = memo(function CommandPalette({
                 inputRef.current?.focus();
               }}
               aria-label="ניקוי חיפוש"
-              className="inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-overlay-hover)]"
+              className="inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-overlay-hover)] focus-ring"
               style={{
-                width: 32,
-                height: 32,
+                minWidth: 44,
+                minHeight: 44,
                 color: 'var(--fs-muted)',
                 border: 'none',
                 background: 'transparent',
@@ -404,6 +499,11 @@ export const CommandPalette = memo(function CommandPalette({
           )}
         </div>
 
+        {/* Screen-reader live count announcement for filtered results */}
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveResultSummary}
+        </div>
+
         {/* Results */}
         <div
           id={listboxId}
@@ -411,14 +511,14 @@ export const CommandPalette = memo(function CommandPalette({
           tabIndex={-1}
           aria-label="תוצאות חיפוש מהיר"
           className="overflow-y-auto p-2 flex flex-col gap-3"
-          style={{ maxHeight: '54vh' }}
+          style={{ maxHeight: '54dvh' }}
         >
           {grouped.length === 0 ? (
             <div
               className="py-10 text-center"
               style={{ color: 'var(--fs-muted)', fontSize: 14, fontFamily: 'var(--font-body)' }}
             >
-              לא נמצאו תוצאות עבור &ldquo;{query}&rdquo;
+              לא נמצאו תוצאות עבור ״<bdi>{query}</bdi>״
             </div>
           ) : (
             grouped.map(([groupName, entries]) => (
@@ -426,8 +526,8 @@ export const CommandPalette = memo(function CommandPalette({
                 <div
                   className="px-3 pt-1 pb-0.5"
                   style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
                     fontWeight: 700,
                     color: 'var(--fs-muted)',
                   }}
@@ -514,9 +614,22 @@ export const CommandPalette = memo(function CommandPalette({
             fontFamily: 'var(--font-body)',
           }}
         >
-          <span>↑↓ ניווט · Enter פתיחה</span>
-          <span dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
-            Esc סגירה
+          <span className="inline-flex items-center gap-1.5">
+            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+              ↑↓
+            </kbd>
+            <span>ניווט</span>
+            <span aria-hidden="true">·</span>
+            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+              Enter
+            </kbd>
+            <span>פתיחה</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+              Esc
+            </kbd>
+            <span>סגירה</span>
           </span>
         </div>
       </div>

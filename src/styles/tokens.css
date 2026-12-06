@@ -128,7 +128,10 @@
   --color-check: #2f8f58;
   --color-delete: #b83228;
   --color-live: #2f8f58;
-  --color-toggle-on: #34c759;
+  --color-toggle-on: var(--fs-accent);
+  /* Toggle switch checked track fill — light uses resting mint, dark steps
+     down to #318d78 (--fs-accent x 0.64) so the --fs-ink border clears 3:1. */
+  --toggle-track-on: var(--fs-accent);
   /* Text token for headings on bg/surface only. NEVER on accent/primary fills —
      in dark it resolves near-white and fails on --fs-accent. Use --color-ink-on-* there. */
   --fs-heading: var(--fs-primary);
@@ -260,18 +263,18 @@
   --font-sans: var(--font-body);
   --font-condensed: var(--font-display);
 
-  --text-display-hero: 120px;
-  --text-display-xl: 88px;
-  --text-display-lg: 48px;
-  --text-display: 36px;
-  --text-display-sm: 24px;
-  --text-title: 20px;
-  --text-headline: 18px;
-  --text-body-lg: 17px;
-  --text-body: 15px;
-  --text-body-sm: 13px;
-  --text-label: 11px;
-  --text-caption: 10px;
+  --text-display-hero: 7.5rem;
+  --text-display-xl: 5.5rem;
+  --text-display-lg: 3rem;
+  --text-display: 2.25rem;
+  --text-display-sm: 1.5rem;
+  --text-title: 1.25rem;
+  --text-headline: 1.125rem;
+  --text-body-lg: 1.0625rem;
+  --text-body: 0.9375rem;
+  --text-body-sm: 0.8125rem;
+  --text-label: 0.6875rem;
+  --text-caption: 0.625rem;
 
   --font-normal: 400;
   --font-medium: 500;
@@ -292,10 +295,6 @@
   --tracking-wide: 0.05em;
   --tracking-wider: 0.1em;
   --tracking-widest: 0.15em;
-}
-
-html.large-text {
-  font-size: 1.125rem;
 }
 
 /* ============================================================================
@@ -551,7 +550,9 @@ html.dark {
   --color-check: #34d98c;
   --color-delete: #ff5449;
   --color-live: #34d98c;
-  --color-toggle-on: #34d98c;
+  --color-toggle-on: var(--fs-accent);
+  /* --fs-accent (#4ddcbb) scaled 0.64 per channel so the --fs-ink border clears 3:1. */
+  --toggle-track-on: #318d78;
   --fs-heading: var(--fs-ink);
   --color-ink-on-dark: #f0f0f0;
   --color-ink-on-accent: #071412;
@@ -595,7 +596,6 @@ html.dark {
   --cosmos-glass-highlight: rgba(255, 255, 255, 0.03);
   --surface-glass: rgba(17, 17, 17, 0.9);
   --surface-input: var(--fs-surface);
-  --gray-200: var(--fs-surface-2);
 
   /* Label tokens (dark) */
   --label-secondary: #a0a0a0;
@@ -656,7 +656,10 @@ html.dark {
    `prefers-contrast: more` query was handled (components.css).
    ============================================================================ */
 
-html.high-contrast {
+html.high-contrast,
+html.a11y-contrast-high {
+  color-scheme: dark;
+
   /* Pure black/white surfaces: maximum separation, no mid greys to squint at. */
   --fs-bg: #000000;
   --fs-surface: #000000;
@@ -679,6 +682,18 @@ html.high-contrast {
      token — one literal anywhere and the two HC states diverge. */
   --fs-ink-muted: var(--fs-muted);
   --fs-heading: #ffffff;
+  --stone-light: #f2f2f2;
+  --color-surface-input: #000000;
+  --color-ink-on-dark: #ffffff;
+  --color-scrim: rgba(0, 0, 0, 0.85);
+
+  /* Raw RGB channel tokens — keep scrollbars, overlays, and alpha tints aligned in light+HC & dark+HC. */
+  --ink-rgb: 255, 255, 255;
+  --bone-rgb: 0, 0, 0;
+  --text-on-navy-rgb: 255, 255, 255;
+  --fs-accent-rgb: 142, 250, 216;
+  --fs-overlay-hover: rgba(255, 255, 255, 0.12);
+  --fs-overlay-active: rgba(255, 255, 255, 0.2);
 
   /* Borders become visible structure rather than a hint. */
   --color-border: #ffffff;
@@ -689,6 +704,8 @@ html.high-contrast {
   --fs-accent: #8efad8;
   --color-accent: #8efad8;
   --color-secondary: #8efad8;
+  --color-toggle-on: var(--fs-accent);
+  --toggle-track-on: var(--fs-accent);
   --color-success: #7cf0a8;
   --color-success-fg: #7cf0a8;
   --color-error: #ff8a80;
@@ -698,6 +715,19 @@ html.high-contrast {
   --fs-warn: #ffc06b;
   --color-ink-on-accent: #000000;
   --color-ink-on-error: #000000;
+
+  /* Label & gray scale parity across light+HC and dark+HC */
+  --label-secondary: #f2f2f2;
+  --label-tertiary: #d4d4d4;
+  --gray-100: #111111;
+  --gray-200: #1a1a1a;
+  --gray-300: #444444;
+  --gray-400: #777777;
+  --gray-500: #999999;
+  --gray-600: #cccccc;
+  --gray-700: #e0e0e0;
+  --gray-800: #f2f2f2;
+  --gray-900: #ffffff;
 
   /* ── Selected-state and action fills ──
      The block above repaints every SURFACE to pure black in BOTH themes, but it
@@ -792,7 +822,25 @@ html.high-contrast {
 html.high-contrast .glass,
 html.high-contrast .glass-strong,
 html.high-contrast .glass-subtle,
-html.high-contrast .glass-nav {
+html.high-contrast .glass-nav,
+html.high-contrast .glass-surface,
+html.high-contrast .glass-surface-dark,
+html.high-contrast .glass-light,
+html.high-contrast .btn-glass,
+html.high-contrast .glass-bar,
+html.high-contrast .glass-control,
+html.high-contrast .scrim-blur,
+html.a11y-contrast-high .glass,
+html.a11y-contrast-high .glass-strong,
+html.a11y-contrast-high .glass-subtle,
+html.a11y-contrast-high .glass-nav,
+html.a11y-contrast-high .glass-surface,
+html.a11y-contrast-high .glass-surface-dark,
+html.a11y-contrast-high .glass-light,
+html.a11y-contrast-high .btn-glass,
+html.a11y-contrast-high .glass-bar,
+html.a11y-contrast-high .glass-control,
+html.a11y-contrast-high .scrim-blur {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--fs-surface) !important;
@@ -800,8 +848,157 @@ html.high-contrast .glass-nav {
 }
 
 html.high-contrast .ambient-mesh,
-html.high-contrast .ambient-mesh-strong {
+html.high-contrast .ambient-mesh-strong,
+html.a11y-contrast-high .ambient-mesh,
+html.a11y-contrast-high .ambient-mesh-strong {
   background-image: none !important;
+}
+
+html.high-contrast .ambient-mesh::before,
+html.high-contrast .ambient-mesh-strong::before,
+html.high-contrast .ambient-mesh-soft::before,
+html.a11y-contrast-high .ambient-mesh::before,
+html.a11y-contrast-high .ambient-mesh-strong::before,
+html.a11y-contrast-high .ambient-mesh-soft::before {
+  content: none !important;
+  background-image: none !important;
+}
+
+/* ============================================================================
+   IS 5568 REGULATION 35 ACCESSIBILITY PREFERENCES
+   ============================================================================ */
+
+html.a11y-text-115,
+html.large-text {
+  font-size: 115%;
+}
+
+html.a11y-text-130 {
+  font-size: 130%;
+}
+
+html.a11y-text-150 {
+  font-size: 150%;
+}
+
+html.a11y-lines-16 body {
+  line-height: 1.65 !important;
+}
+
+html.a11y-lines-20 body {
+  line-height: 2 !important;
+}
+
+html.a11y-readable-font,
+html.a11y-readable-font body,
+html.a11y-readable-font * {
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif !important;
+  letter-spacing: normal !important;
+}
+
+html.a11y-links a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
+html.a11y-headings h1,
+html.a11y-headings h2,
+html.a11y-headings h3 {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+html.a11y-contrast-invert {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html.a11y-contrast-invert #a11y-widget-panel,
+html.a11y-contrast-invert #a11y-widget-trigger,
+html.a11y-contrast-invert img,
+html.a11y-contrast-invert video {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html.a11y-contrast-mono {
+  filter: grayscale(1);
+}
+
+html.a11y-reduce-motion {
+  scroll-behavior: auto !important;
+}
+
+html.a11y-reduce-motion *,
+html.a11y-reduce-motion *::before,
+html.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* biome-ignore lint/correctness/noUnknownMediaFeatureName: prefers-reduced-transparency is a
+   standard Media Queries Level 5 feature (shipping in Safari 17+ / Chrome 118+); Biome 1.9.4's
+   known-feature list predates it. Removing the query would drop a real accessibility behaviour. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  html.dark {
+    --nav-bg: var(--fs-surface);
+  }
+
+  .glass,
+  .glass-strong,
+  .glass-nav,
+  .glass-bar,
+  .glass-control,
+  .glass-light,
+  .glass-surface,
+  .glass-surface-dark,
+  .btn-glass,
+  .scrim-blur {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--fs-surface) !important;
+  }
+}
+
+@media print {
+  html.a11y-contrast-invert,
+  html.a11y-contrast-invert #a11y-widget-panel,
+  html.a11y-contrast-invert #a11y-widget-trigger,
+  html.a11y-contrast-invert img,
+  html.a11y-contrast-invert video,
+  html.a11y-contrast-mono {
+    filter: none !important;
+  }
+
+  html.a11y-text-115,
+  html.a11y-text-130,
+  html.a11y-text-150,
+  html.large-text {
+    font-size: 16px !important;
+  }
+
+  html.a11y-lines-16 body,
+  html.a11y-lines-20 body {
+    line-height: normal !important;
+  }
+
+  html.a11y-headings h1,
+  html.a11y-headings h2,
+  html.a11y-headings h3 {
+    outline: none !important;
+  }
+
+  html.a11y-links a {
+    text-decoration: revert !important;
+  }
+
+  #a11y-widget-trigger,
+  #a11y-widget-panel {
+    display: none !important;
+  }
 }
 
 /* ============================================================================

@@ -83,6 +83,59 @@ const BACKFILL_KEYS: ReadonlySet<string> = new Set(['cardio_prefs_v1', 'running_
 /** Cloud `user_settings.key` for a mirrored localStorage key. */
 const cloudKeyFor = (localKey: string): string => `mirror:${localKey}`;
 
+/**
+ * Dedicated localStorage stamp map kept independent of post-merge IndexedDB
+ * rows so a newer local edit (including keys written outside `mirrorLocalKey`,
+ * like `appSettings`) is never clobbered by a stale cloud pull.
+ */
+export const LOCAL_MIRROR_STAMPS_KEY = 'sparkos_local_mirror_stamps';
+const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
+
+interface LocalMirrorStamp {
+  raw: string;
+  mirroredAt: string;
+}
+
+type LocalMirrorStampMap = Record<string, LocalMirrorStamp>;
+
+const readLocalMirrorStamps = (): LocalMirrorStampMap => {
+  try {
+    const raw = localStorage.getItem(LOCAL_MIRROR_STAMPS_KEY);
+    if (!raw) return {};
+    const parsed = safeJsonParse<unknown>(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const stamps: LocalMirrorStampMap = {};
+    for (const [key, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof (entry as LocalMirrorStamp).raw === 'string' &&
+        typeof (entry as LocalMirrorStamp).mirroredAt === 'string'
+      ) {
+        stamps[key] = {
+          raw: (entry as LocalMirrorStamp).raw,
+          mirroredAt: (entry as LocalMirrorStamp).mirroredAt,
+        };
+      }
+    }
+    return stamps;
+  } catch {
+    return {};
+  }
+};
+
+const writeLocalMirrorStamp = (localKey: string, raw: string, mirroredAt: string): void => {
+  try {
+    const next: LocalMirrorStampMap = {
+      ...readLocalMirrorStamps(),
+      [localKey]: { raw, mirroredAt },
+    };
+    localStorage.setItem(LOCAL_MIRROR_STAMPS_KEY, JSON.stringify(next));
+  } catch (err) {
+    logger.app.warn('Failed to persist local mirror stamp', { localKey, err });
+  }
+};
+
 const isMirroredValue = (v: unknown): v is MirroredValue =>
   typeof v === 'object' &&
   v !== null &&
@@ -97,24 +150,34 @@ const isMirroredValue = (v: unknown): v is MirroredValue =>
  * queue retries the upload.
  */
 export const mirrorLocalKey = (localKey: string): void => {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(localKey);
+  } catch (err) {
+    logger.app.warn('Failed to read local key to mirror to the cloud', { localKey, err });
+    return;
+  }
+  if (raw == null) return;
+
+  const mirroredAt = new Date().toISOString();
+  writeLocalMirrorStamp(localKey, raw, mirroredAt);
+
+  const value: MirroredValue = { __mirroredAt: mirroredAt, raw };
+  const key = cloudKeyFor(localKey);
   void (async () => {
     try {
-      const raw = localStorage.getItem(localKey);
-      if (raw == null) return;
-      const value: MirroredValue = { __mirroredAt: new Date().toISOString(), raw };
-      const key = cloudKeyFor(localKey);
       await dbPut(STORES.USER_SETTINGS, {
         key,
         value,
-        createdAt: value.__mirroredAt,
-        updatedAt: value.__mirroredAt,
+        createdAt: mirroredAt,
+        updatedAt: mirroredAt,
       });
       const { queueMutation } = await import('./offlineQueue');
       await queueMutation('setting:update', {
         key,
         value,
-        createdAt: value.__mirroredAt,
-        updatedAt: value.__mirroredAt,
+        createdAt: mirroredAt,
+        updatedAt: mirroredAt,
       });
     } catch (err) {
       logger.app.warn('Failed to mirror local key to the cloud', { localKey, err });
@@ -163,6 +226,7 @@ export const restoreMirroredLocalKeys = async ({
   try {
     const rows = await dbGetAll<{ key: string; value: unknown }>(STORES.USER_SETTINGS);
     const byKey = new Map(rows.map((r) => [r.key, r.value]));
+    const localStamps = readLocalMirrorStamps();
 
     for (const localKey of MIRRORED_LOCAL_KEYS) {
       const cloudValue = byKey.get(cloudKeyFor(localKey));
@@ -179,14 +243,19 @@ export const restoreMirroredLocalKeys = async ({
 
       const localRaw = localStorage.getItem(localKey);
       if (localRaw != null) {
-        // Compare against the stamp we recorded for the local copy. A local value
-        // that was never mirrored has no stamp; treat it as epoch so a stamped
-        // cloud copy wins rather than being blocked forever.
-        const localStamp = byKey.get(cloudKeyFor(localKey));
-        const localMirroredAt =
-          isMirroredValue(localStamp) && localStamp.raw === localRaw
-            ? localStamp.__mirroredAt
-            : '1970-01-01T00:00:00.000Z';
+        if (localRaw === cloudValue.raw) {
+          const existingStamp = localStamps[localKey];
+          if (!existingStamp || cloudValue.__mirroredAt > existingStamp.mirroredAt) {
+            writeLocalMirrorStamp(localKey, localRaw, cloudValue.__mirroredAt);
+            localStamps[localKey] = { raw: localRaw, mirroredAt: cloudValue.__mirroredAt };
+          }
+          continue;
+        }
+
+        // Compare against our dedicated local stamp map rather than post-merge
+        // IndexedDB rows so newer local edits are never clobbered by stale pulls.
+        const localStamp = localStamps[localKey];
+        const localMirroredAt = localStamp?.mirroredAt ?? EPOCH_ISO;
         if (cloudValue.__mirroredAt <= localMirroredAt) continue;
       }
 
@@ -201,6 +270,8 @@ export const restoreMirroredLocalKeys = async ({
 
       try {
         localStorage.setItem(localKey, cloudValue.raw);
+        writeLocalMirrorStamp(localKey, cloudValue.raw, cloudValue.__mirroredAt);
+        localStamps[localKey] = { raw: cloudValue.raw, mirroredAt: cloudValue.__mirroredAt };
         restored.push(localKey);
         announceRestored(localKey);
       } catch (err) {

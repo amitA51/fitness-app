@@ -24,13 +24,23 @@ const KIND_LABEL: Record<Assignment['kind'], string> = {
   announcement: 'הודעה',
 };
 
-export function AssignmentsBox({ clientId }: { clientId: string }) {
+export function AssignmentsBox({
+  clientId,
+  refreshKey = 0,
+}: {
+  clientId: string;
+  refreshKey?: number;
+}) {
   const {
     data: assignments,
     loading,
     error,
     reload,
-  } = useAsyncData<Assignment[]>(() => listCoachAssignments(clientId), [], [clientId]);
+  } = useAsyncData<Assignment[]>(
+    () => listCoachAssignments(clientId, { throwOnError: true }),
+    [],
+    [clientId, refreshKey]
+  );
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   const active = assignments.filter((a) => a.status === 'active');

@@ -40,7 +40,7 @@ export function useWorkoutKeyboardShortcuts({
           e.preventDefault();
           onChangeExercise(currentExerciseIndex - 1);
         }
-      } else if (e.altKey && e.key.toLowerCase() === 'n') {
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') {
         e.preventDefault();
         onOpenSelector();
       }

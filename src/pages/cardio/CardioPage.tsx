@@ -5,7 +5,7 @@
 // inline-start; weekly cardio KPIs + Running Coach hub on inline-end.
 
 import { Activity, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
 import PageHeader from '../../components/ui/PageHeader';
@@ -43,7 +43,24 @@ export default function CardioPage() {
   const [activity, setActivity] = useState<CardioActivity>(readLastActivity);
   const week = useWeekCardio();
   const top = useMemo(() => mostUsedActivities(loggedActivities(sessions)), [sessions]);
-  const [pending] = useState(pendingLiveActivity);
+  const [pending, setPending] = useState(pendingLiveActivity);
+
+  // Re-check pending live activity whenever the tab/app regains focus or
+  // localStorage changes so finishing or discarding a run clears the banner.
+  useEffect(() => {
+    const syncPending = () => setPending(pendingLiveActivity());
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncPending();
+    };
+    window.addEventListener('focus', syncPending);
+    window.addEventListener('storage', syncPending);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', syncPending);
+      window.removeEventListener('storage', syncPending);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const choose = useCallback((id: CardioActivity) => {
     setActivity(id);

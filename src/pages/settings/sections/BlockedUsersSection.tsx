@@ -17,6 +17,7 @@
 import { Loader2, UserX } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
+import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
 import { listBlockedUsers, unblockUser } from '../../../services/community/communityService';
 import type { BlockedUser } from '../../../services/community/types';
 
@@ -56,11 +57,10 @@ export function BlockedUsersSection() {
     setLoadState('loading');
     setRowError(null);
     try {
-      const list = await listBlockedUsers();
+      const list = await listBlockedUsers({ throwOnError: true });
       setUsers(list);
       setLoadState('ready');
     } catch {
-      // The service is fail-safe and shouldn't throw, but guard anyway.
       setLoadState('error');
     }
   }, []);
@@ -95,19 +95,8 @@ export function BlockedUsersSection() {
       <div className="mb-5">
         <SectionLabel>משתמשים חסומים</SectionLabel>
         <div style={CARD_STYLE} aria-busy="true">
-          <div
-            className="animate-pulse"
-            style={{ height: 44, borderRadius: 10, background: 'var(--fs-surface-2)' }}
-          />
-          <div
-            className="animate-pulse"
-            style={{
-              height: 44,
-              borderRadius: 10,
-              background: 'var(--fs-surface-2)',
-              marginTop: 12,
-            }}
-          />
+          <SkeletonBox height={44} width="100%" borderRadius="md" />
+          <SkeletonBox height={44} width="100%" borderRadius="md" className="mt-3" />
         </div>
       </div>
     );
@@ -205,7 +194,7 @@ export function BlockedUsersSection() {
                     color: 'var(--fs-ink)',
                   }}
                 >
-                  {name}
+                  <bdi>{name}</bdi>
                 </span>
                 <button
                   type="button"
@@ -228,7 +217,13 @@ export function BlockedUsersSection() {
                     opacity: isPending ? 0.6 : 1,
                   }}
                 >
-                  {isPending && <Loader2 size={14} aria-hidden="true" className="animate-spin" />}
+                  {isPending && (
+                    <Loader2
+                      size={14}
+                      aria-hidden="true"
+                      className="animate-spin motion-reduce:animate-none"
+                    />
+                  )}
                   {isPending ? 'מבטל…' : 'ביטול חסימה'}
                 </button>
               </li>

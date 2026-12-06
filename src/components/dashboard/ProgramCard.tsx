@@ -8,9 +8,9 @@
 //   • not started  → an invitation to begin the 12-week program
 //   • active       → current week/day + block + progress, "המשך לתוכנית" CTA
 //   • completed    → a quiet celebration line
-// Reads localStorage progress WITHOUT mutating it (getProgress, never
-// startProgram), so merely viewing the Dashboard never silently enrolls the
-// trainee. Tokens only; numerals are bidi-isolated for the RTL layout.
+// Reads localStorage progress synchronously WITHOUT mutating it (getProgress,
+// never startProgram), eliminating any mount skeleton flash/CLS. Tokens only;
+// numerals are bidi-isolated for the RTL layout.
 
 import { ChevronLeft, Sparkles, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -20,16 +20,11 @@ import {
   getBlockForWeek,
   getProgramDayMetadata,
 } from '../../data/bbtProgramMetadata';
+import { onProgramProgressUpdated } from '../../services/dataEvents';
 import { TRAINING_DAYS, getProgress } from '../../services/programProgressService';
 import { Card } from '../ui/Card';
 
-// The Dashboard only needs progress plus compact labels/counts. The full BBT
-// exercise catalog is 339 kB source / ~218 kB emitted, so this card must never
-// resolve it on mount: a trainee who never opens /program should not download it.
-// Keeping the async refresh preserves the existing aria-busy skeleton first paint.
-
 type ProgramView =
-  | { kind: 'loading' }
   | { kind: 'not-started'; totalWeeks: number; titleHe: string }
   | {
       kind: 'active';
@@ -43,18 +38,18 @@ type ProgramView =
     }
   | { kind: 'completed'; totalWeeks: number };
 
-// Resolves entirely from small, eagerly available metadata plus local progress.
-// It intentionally remains async so the existing skeleton and focus/visibility
-// refresh behavior stay unchanged without scheduling the generated catalog.
-async function computeProgramView(): Promise<ProgramView> {
+// Resolves synchronously from small, eagerly available metadata plus local progress.
+// Eliminates mount skeleton flash while keeping the full exercise catalog lazy.
+function computeProgramView(): ProgramView {
   const totalDays = BBT_PROGRAM_METADATA.totalWeeks * TRAINING_DAYS.length;
   const progress = getProgress();
-  if (!progress)
+  if (!progress) {
     return {
       kind: 'not-started',
       totalWeeks: BBT_PROGRAM_METADATA.totalWeeks,
       titleHe: BBT_PROGRAM_METADATA.titleHe,
     };
+  }
   if (progress.status === 'completed') {
     return { kind: 'completed', totalWeeks: BBT_PROGRAM_METADATA.totalWeeks };
   }
@@ -79,10 +74,10 @@ async function computeProgramView(): Promise<ProgramView> {
 const kicker = (text: string) => (
   <span
     style={{
-      fontFamily: 'var(--font-mono)',
-      fontSize: 10,
-      letterSpacing: '-0.01em',
-      color: 'var(--fs-accent-2)',
+      fontFamily: 'var(--font-body)',
+      fontSize: 12,
+      fontWeight: 600,
+      color: 'var(--fs-accent-text)',
     }}
   >
     {text}
@@ -91,53 +86,23 @@ const kicker = (text: string) => (
 
 export function ProgramCard() {
   const navigate = useNavigate();
-  const [view, setView] = useState<ProgramView>({ kind: 'loading' });
+  const [view, setView] = useState<ProgramView>(() => computeProgramView());
 
   useEffect(() => {
-    let active = true;
-    // Re-read on return-to-tab: finishing a program day advances the pointer via
-    // the save-flow reconcile, so the card should reflect it when the user comes
-    // back to the Dashboard. Both reads are tiny synchronous metadata/progress
-    // lookups, so focus and visibility refreshes remain cheap.
-    const refresh = () => {
-      computeProgramView().then((next) => {
-        if (active) setView(next);
-      });
-    };
-    refresh();
+    // Re-read on return-to-tab or program progress event: finishing a program
+    // day advances the pointer via the save-flow reconcile.
+    const refresh = () => setView(computeProgramView());
+    const unsubscribe = onProgramProgressUpdated(refresh);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      active = false;
+      unsubscribe();
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
 
   const goToProgram = () => navigate('/program');
-
-  // ── Loading (metadata refresh resolves just after mount) ───────────────────
-  if (view.kind === 'loading') {
-    return (
-      <Card
-        asymmetric
-        role="region"
-        aria-label="תוכנית האימון"
-        aria-busy="true"
-        style={{ marginTop: 16, padding: 18 }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="skeleton" style={{ height: 12, width: '42%', borderRadius: 6 }} />
-          <div className="skeleton" style={{ height: 20, width: '68%', borderRadius: 6 }} />
-          <div className="skeleton" style={{ height: 6, width: '100%', borderRadius: 999 }} />
-          <div
-            className="skeleton"
-            style={{ height: 46, width: '100%', borderRadius: 'var(--radius-md)' }}
-          />
-        </div>
-      </Card>
-    );
-  }
 
   // ── Completed ─────────────────────────────────────────────────────────────
   if (view.kind === 'completed') {
@@ -177,7 +142,11 @@ export function ProgramCard() {
                 marginTop: 2,
               }}
             >
-              סיימת את כל {view.totalWeeks} השבועות
+              סיימתם את כל{' '}
+              <span dir="ltr" className="kinetic-number">
+                {view.totalWeeks}
+              </span>{' '}
+              השבועות
             </div>
           </div>
           <button
@@ -194,15 +163,20 @@ export function ProgramCard() {
               background: 'none',
               border: 'none',
               cursor: 'pointer',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-accent-2)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--fs-accent-text)',
               flexShrink: 0,
             }}
           >
             פתיחה
-            <ChevronLeft size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <ChevronLeft
+              size={14}
+              aria-hidden="true"
+              className="ltr:rotate-180"
+              style={{ flexShrink: 0 }}
+            />
           </button>
         </div>
       </Card>
@@ -274,6 +248,7 @@ export function ProgramCard() {
           <ChevronLeft
             size={20}
             aria-hidden="true"
+            className="ltr:rotate-180"
             style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
           />
         </button>
@@ -282,6 +257,8 @@ export function ProgramCard() {
   }
 
   // ── Active ────────────────────────────────────────────────────────────────
+  const progressRatio = Math.max(0, Math.min(1, view.pct / 100));
+
   return (
     <Card
       asymmetric
@@ -330,23 +307,30 @@ export function ProgramCard() {
           </div>
         </div>
 
-        {/* Progress bar — fills left→right (week 1 → 12) to read as forward time
-            even under the RTL page. */}
+        {/* RTL-native GPU scaleX progress bar: fills inline-start → inline-end (right → left in Hebrew). */}
         <div
+          role="progressbar"
+          tabIndex={-1}
+          aria-valuenow={view.pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="התקדמות בתוכנית האימון"
           style={{
             height: 6,
             borderRadius: 999,
             background: 'var(--fs-surface-2)',
             overflow: 'hidden',
-            direction: 'ltr',
           }}
         >
           <div
             style={{
               height: '100%',
-              width: `${view.pct}%`,
+              width: '100%',
               background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
               borderRadius: 999,
+              transformOrigin: 'var(--progress-fill-origin-inline-start)',
+              transform: `scaleX(${progressRatio})`,
+              transition: 'transform 0.35s var(--ease-out)',
             }}
           />
         </div>
@@ -375,7 +359,12 @@ export function ProgramCard() {
           }}
         >
           המשך לתוכנית
-          <ChevronLeft size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <ChevronLeft
+            size={16}
+            aria-hidden="true"
+            className="ltr:rotate-180"
+            style={{ flexShrink: 0 }}
+          />
         </button>
       </div>
     </Card>

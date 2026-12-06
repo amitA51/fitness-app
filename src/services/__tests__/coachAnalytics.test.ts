@@ -53,7 +53,7 @@ describe('clientStatusMeta', () => {
   it('returns correct Hebrew labels, colors, and severity dot shapes', () => {
     expect(clientStatusMeta('active')).toEqual({
       label: 'פעיל',
-      color: 'var(--fs-accent)',
+      color: 'var(--fs-accent-text)',
       dot: 'filled',
     });
     // at_risk and inactive share the warn color; the dot SHAPE carries severity.

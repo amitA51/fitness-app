@@ -253,7 +253,9 @@ export function backfillStravaDetails(now: number = Date.now()): Promise<number>
 async function runBackfill(now: number): Promise<number> {
   if (readNumber(DETAILS_NEXT_KEY) > now) return 0;
 
-  const pending = (await getAllWorkoutSessions()).filter((s) => pendingStravaDetailId(s) !== null);
+  const pending = (await getAllWorkoutSessions())
+    .filter((s) => pendingStravaDetailId(s) !== null)
+    .sort((a, b) => (Date.parse(b.startTime) || 0) - (Date.parse(a.startTime) || 0));
   if (pending.length === 0) return 0;
 
   let updated = 0;

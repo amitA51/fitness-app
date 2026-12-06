@@ -7,15 +7,22 @@
 // trend curve, the weekly-volume forecast, and a per-session history that spells
 // out the top set, working-set count and volume behind each point.
 
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import type React from 'react';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
+import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
 import {
   GlowAreaChart,
   type GlowAreaMarker,
   type GlowAreaPoint,
 } from '../../../components/charts/GlowAreaChart';
 import ForecastChart from '../../../components/workout/ForecastChart';
+import { parseLocalDate } from '../../../services/analytics/shared';
+import {
+  type PlateauAlert,
+  detectPlateausAndDeload,
+} from '../../../services/intelligence/plateauDetector';
+import { calculateTrainingLoad } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
 import { zoneColor } from '../../../utils/zoneColor';
 import { STRENGTH_STATUS_LABEL, STRENGTH_STATUS_ZONE } from '../progressMetrics';
@@ -54,7 +61,7 @@ function groupByMonth(points: StrengthSessionPoint[], limit: number): HistoryMon
     const olderIdx = points.length - 1 - i - 1;
     const older = points[olderIdx];
     const diff = older ? point.e1RM - older.e1RM : null;
-    const d = new Date(point.date);
+    const d = parseLocalDate(point.date.slice(0, 10));
     const label = Number.isNaN(d.getTime())
       ? '—'
       : d.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
@@ -79,6 +86,53 @@ export const ExerciseDetail = memo(function ExerciseDetail({
 }) {
   const label = exerciseLabel(progress.exerciseName);
   const statusColor = zoneColor(STRENGTH_STATUS_ZONE[progress.status]);
+  const [plateauSheetOpen, setPlateauSheetOpen] = useState(false);
+  const trainingLoad = useMemo(() => calculateTrainingLoad(sessions, []), [sessions]);
+  const plateauAlert = useMemo<PlateauAlert | null>(() => {
+    const detected = detectPlateausAndDeload(sessions, trainingLoad);
+    const key = progress.exerciseName.trim().toLowerCase();
+    const match = detected.stalledExercises.find(
+      (ex) => ex.exerciseName.trim().toLowerCase() === key
+    );
+    if (match) {
+      return {
+        kind: 'plateau',
+        severity: match.severity,
+        title:
+          match.status === 'declining' ? `ירידה בביצועים ב-${label}` : `תקיעה מתמשכת ב-${label}`,
+        summary: match.reason,
+        exerciseName: match.exerciseName,
+        reasons: [match.reason],
+      };
+    }
+    if (
+      (progress.status === 'stable' || progress.status === 'declining') &&
+      progress.sessionCount >= 4
+    ) {
+      const reason =
+        progress.status === 'declining'
+          ? `ירידה של ${Math.abs(progress.deltaPct)}% ב-1RM משוער על פני ${progress.sessionCount} אימונים.`
+          : `ללא שינוי מהותי ב-1RM משוער על פני ${progress.sessionCount} אימונים.`;
+      return {
+        kind: 'plateau',
+        severity: progress.status === 'declining' ? 'high' : 'medium',
+        title: progress.status === 'declining' ? `ירידה בביצועים ב-${label}` : `תקיעה ב-${label}`,
+        summary: reason,
+        exerciseName: progress.exerciseName,
+        reasons: [reason],
+      };
+    }
+    return null;
+  }, [
+    sessions,
+    trainingLoad,
+    progress.exerciseName,
+    progress.status,
+    progress.sessionCount,
+    progress.deltaPct,
+    label,
+  ]);
+
   const showDelta =
     (progress.status === 'improving' || progress.status === 'declining') &&
     progress.deltaE1RM !== 0;
@@ -87,7 +141,10 @@ export const ExerciseDetail = memo(function ExerciseDetail({
   const curvePoints = useMemo<GlowAreaPoint[]>(
     () =>
       progress.points.slice(-CHART_POINTS).map((p) => ({
-        x: new Date(p.date).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }),
+        x: parseLocalDate(p.date.slice(0, 10)).toLocaleDateString('he-IL', {
+          day: 'numeric',
+          month: 'numeric',
+        }),
         y: p.e1RM,
       })),
     [progress.points]
@@ -136,7 +193,7 @@ export const ExerciseDetail = memo(function ExerciseDetail({
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
-            color: 'var(--fs-accent)',
+            color: 'var(--fs-accent-text)',
             fontFamily: 'var(--font-hebrew)',
             fontSize: 13,
             fontWeight: 600,
@@ -261,6 +318,31 @@ export const ExerciseDetail = memo(function ExerciseDetail({
         >
           המספר מחושב לפי הסט החזק ביותר בכל אימון — משקל וחזרות יחד (1RM משוער), בלי סטים של חימום.
         </p>
+
+        {plateauAlert && (
+          <div style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              onClick={() => setPlateauSheetOpen(true)}
+              className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                minHeight: 44,
+                padding: '8px 14px',
+                borderRadius: 'var(--radius-full)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 40%, var(--color-border))',
+                background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+                color: 'var(--fs-accent-text)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              איך לשבור את הפלאטו? (AI)
+            </button>
+          </div>
+        )}
       </SectionCard>
 
       {/* Trend curve */}
@@ -319,7 +401,7 @@ export const ExerciseDetail = memo(function ExerciseDetail({
                           color: 'var(--fs-muted)',
                         }}
                       >
-                        {new Date(point.date).toLocaleDateString('he-IL', {
+                        {parseLocalDate(point.date.slice(0, 10)).toLocaleDateString('he-IL', {
                           day: 'numeric',
                           month: 'short',
                         })}
@@ -391,6 +473,16 @@ export const ExerciseDetail = memo(function ExerciseDetail({
           ))}
         </div>
       </SectionCard>
+
+      {plateauSheetOpen && plateauAlert && (
+        <PlateauActionSheet
+          isOpen={plateauSheetOpen}
+          onClose={() => setPlateauSheetOpen(false)}
+          alert={plateauAlert}
+          sessions={sessions}
+          trainingLoad={trainingLoad}
+        />
+      )}
     </div>
   );
 });

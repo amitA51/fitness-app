@@ -23,7 +23,7 @@ interface RPEPickerProps {
   onClose: () => void;
 }
 
-const RPE_VALUES = [6, 7, 8, 9, 10];
+const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
 
 const RPE_TAGS: { label: string; value: RpeTag }[] = [
   { label: 'טכניקה נקייה', value: 'clean' },
@@ -32,25 +32,19 @@ const RPE_TAGS: { label: string; value: RpeTag }[] = [
   { label: 'להוריד עומס', value: 'deload' },
 ];
 
-const RPE_LABELS: Record<number, string> = {
-  6: 'בינוני-קשה',
-  7: 'קשה',
-  8: 'קשה מאוד',
-  9: 'כמעט מקסימלי',
-  10: 'מקסימלי',
-};
-
-// Short form for the chip caption. Previously the chip rendered
-// RPE_LABELS[rpe].slice(0, 4), which produced meaningless fragments ("בינו",
-// "מקסי") — and since the chip has no other text, that fragment WAS the radio's
-// accessible name. Each short form is a prefix of its full label so the visible
-// text stays contained in the accessible name (WCAG 2.5.3 Label in Name).
-const RPE_SHORT: Record<number, string> = {
-  6: 'בינוני',
-  7: 'קשה',
-  8: 'קשה מאוד',
-  9: 'כמעט',
-  10: 'מקסימלי',
+// Explicit RPE / RIR (Reps in Reserve) dual scale so lifters working in either
+// system (RP Hypertrophy / MacroFactor / strength blocks) read the exact effort
+// without mental math.
+const RPE_RIR_INFO: Record<number, { header: string; short: string }> = {
+  6: { header: 'RPE 6 · 4 במאגר', short: '4 במאגר' },
+  6.5: { header: 'RPE 6.5 · 3–4 במאגר', short: '3–4 במאגר' },
+  7: { header: 'RPE 7 · 3 במאגר', short: '3 במאגר' },
+  7.5: { header: 'RPE 7.5 · 2–3 במאגר', short: '2–3 במאגר' },
+  8: { header: 'RPE 8 · 2 במאגר', short: '2 במאגר' },
+  8.5: { header: 'RPE 8.5 · 1–2 במאגר', short: '1–2 במאגר' },
+  9: { header: 'RPE 9 · 1 במאגר', short: '1 במאגר' },
+  9.5: { header: 'RPE 9.5 · כמעט כשל', short: 'כמעט כשל' },
+  10: { header: 'RPE 10 · כשל', short: 'כשל' },
 };
 
 const RPEPicker = memo<RPEPickerProps>(
@@ -89,68 +83,79 @@ const RPEPicker = memo<RPEPickerProps>(
       [selectedTag, haptics, onSelectTag]
     );
 
-    const currentLabel = currentValue ? RPE_LABELS[currentValue] : null;
+    const currentInfo = selected !== null ? RPE_RIR_INFO[selected] : null;
 
     return (
-      <Sheet isOpen={isOpen} onClose={onClose} title="RPE · דירוג מאמץ" ariaLabel="בחירת RPE">
-        {/* Sub-header: current label + target badge */}
+      <Sheet
+        isOpen={isOpen}
+        onClose={onClose}
+        title="RPE / RIR · דירוג מאמץ"
+        ariaLabel="בחירת דירוג מאמץ RPE ו-RIR"
+      >
+        {/* Sub-header: current RPE · RIR label + target badge */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 8,
             marginBottom: 16,
-            minHeight: 24,
+            minHeight: 28,
           }}
         >
-          {currentLabel ? (
+          {currentInfo ? (
             <div
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 18,
-                color: 'var(--fs-ink)',
+                fontWeight: 700,
+                fontSize: 17,
+                color: 'var(--fs-heading)',
               }}
             >
-              {currentLabel}
+              {currentInfo.header}
             </div>
           ) : (
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 500,
                 color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
               }}
             >
-              בחרו ערך
+              בחרו רמת מאמץ (כמה חזרות נשארו במאגר)
             </span>
           )}
           {targetRPE && (
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                color: 'var(--fs-accent)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 11.5,
+                color: 'var(--fs-accent-text)',
                 fontWeight: 700,
-                letterSpacing: '-0.01em',
                 padding: '4px 10px',
                 background: 'var(--fs-surface-2)',
-                borderRadius: 'var(--radius-asymmetric)',
+                borderRadius: 'var(--radius-full)',
+                flexShrink: 0,
               }}
             >
-              יעד: RPE {targetRPE}
+              יעד:{' '}
+              <span dir="ltr" className="kinetic-number">
+                RPE {targetRPE}
+              </span>
             </span>
           )}
         </div>
 
-        {/* RPE Numbers */}
+        {/* RPE 0.5-increment grid (6–10) with explicit RIR equivalents */}
         <div
           role="radiogroup"
           aria-label="ערך RPE"
           tabIndex={-1}
           onKeyDown={(e) => {
-            const idx = RPE_VALUES.indexOf(selected ?? RPE_VALUES[0]!);
+            const currentIdx =
+              selected !== null ? RPE_VALUES.indexOf(selected as (typeof RPE_VALUES)[number]) : 0;
+            const idx = currentIdx >= 0 ? currentIdx : 0;
             // RTL layout: ArrowLeft = visually forward = higher RPE value
             //             ArrowRight = visually backward = lower RPE value
             if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
@@ -165,33 +170,37 @@ const RPEPicker = memo<RPEPickerProps>(
           }}
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
+            gridTemplateColumns: 'repeat(3, 1fr)',
             gap: 8,
-            marginBottom: 16,
+            marginBottom: 18,
           }}
         >
           {RPE_VALUES.map((rpe) => {
             const isActive = selected === rpe;
+            const info = RPE_RIR_INFO[rpe];
             return (
               <m.button
                 key={rpe}
                 type="button"
-                whileTap={{ scale: 0.93 }}
+                whileTap={{ scale: 0.94 }}
                 onClick={() => handleSelect(rpe)}
                 role="radio"
                 aria-checked={isActive}
-                aria-label={`RPE ${rpe} — ${RPE_LABELS[rpe]}`}
+                aria-label={info?.header ?? `RPE ${rpe}`}
                 tabIndex={isActive || (selected === null && rpe === RPE_VALUES[0]) ? 0 : -1}
-                className={`chip magnetic-card${isActive ? ' accent-glow' : ''}`}
+                className={`chip magnetic-card focus-ring${isActive ? ' accent-glow' : ''}`}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 2,
-                  minHeight: 48,
-                  padding: '14px 4px',
+                  justifyContent: 'center',
+                  gap: 3,
+                  minHeight: 54,
+                  padding: '10px 6px',
                   background: isActive ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                  border: isActive ? '1.5px solid var(--fs-accent)' : '1.5px solid transparent',
+                  border: isActive
+                    ? '1.5px solid var(--fs-accent)'
+                    : '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-asymmetric)',
                   cursor: 'pointer',
                   transition:
@@ -200,25 +209,28 @@ const RPEPicker = memo<RPEPickerProps>(
                 }}
               >
                 <span
+                  dir="ltr"
+                  className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
                     fontWeight: 700,
-                    fontSize: 22,
+                    fontSize: 20,
                     lineHeight: 1,
-                    color: isActive ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                    color: isActive ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
                   }}
                 >
                   {rpe}
                 </span>
                 <span
                   style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 8,
-                    color: isActive ? 'rgba(255,255,255,0.85)' : 'var(--fs-muted)',
-                    letterSpacing: '-0.01em',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    lineHeight: 1.15,
+                    color: isActive ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
                   }}
                 >
-                  {RPE_SHORT[rpe] ?? ''}
+                  {info?.short ?? ''}
                 </span>
               </m.button>
             );
@@ -229,9 +241,8 @@ const RPEPicker = memo<RPEPickerProps>(
         <div>
           <span
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 9,
-              letterSpacing: '-0.01em',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
               color: 'var(--fs-muted)',
               fontWeight: 700,
               display: 'block',
@@ -250,14 +261,17 @@ const RPEPicker = memo<RPEPickerProps>(
                   whileTap={{ scale: 0.95 }}
                   onClick={() => handleTagSelect(tag.value)}
                   aria-pressed={isActive}
+                  className="focus-ring"
                   style={{
                     minHeight: 44,
                     padding: '8px 14px',
                     background: isActive ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                    border: isActive ? '1.5px solid var(--fs-accent)' : '1.5px solid transparent',
+                    border: isActive
+                      ? '1.5px solid var(--fs-accent)'
+                      : '1px solid var(--color-border)',
                     borderRadius: 'var(--radius-asymmetric)',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 13,
                     fontWeight: 700,
                     color: isActive ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                     cursor: 'pointer',

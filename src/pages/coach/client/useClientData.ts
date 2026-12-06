@@ -54,9 +54,13 @@ export interface ClientData {
   reloadSessions: () => void;
   reloadNutrition: () => void;
   reloadWeights: () => void;
-  // Per-domain load state so the Nutrition/Metrics lists can show their own
+  reloadCheckIns: () => void;
+  reloadAssignments: () => void;
+  // Per-domain load state so every Client-360 list can show its own
   // loading/error/empty cycle (the reads run with throwOnError so a failed
   // fetch is distinguishable from "no data").
+  sessionsLoading: boolean;
+  sessionsError: string | null;
   nutritionLoading: boolean;
   nutritionError: string | null;
   weightsLoading: boolean;
@@ -67,6 +71,10 @@ export interface ClientData {
   prsLoading: boolean;
   prsError: string | null;
   reloadPrs: () => void;
+  checkInsLoading: boolean;
+  checkInsError: string | null;
+  assignmentsLoading: boolean;
+  assignmentsError: string | null;
 }
 
 /**
@@ -75,12 +83,16 @@ export interface ClientData {
  */
 export function useClientData(clientId: string): ClientData {
   // `[clientId]` deps everywhere: navigating between clients must re-fetch
-  // instead of showing the previous client's data. throwOnError on the
-  // per-domain readers so nutritionError/weightsError/… actually fire.
+  // instead of showing the previous client's data. throwOnError on every
+  // reader so domain error banners actually fire instead of fake empty states.
   const linkQ = useAsyncData(() => getClientLink(clientId), null, [clientId]);
-  const analyticsQ = useAsyncData(() => getClientAnalytics(clientId), null, [clientId]);
+  const analyticsQ = useAsyncData(
+    () => getClientAnalytics(clientId, undefined, { throwOnError: true }),
+    null,
+    [clientId]
+  );
   const sessionsQ = useAsyncData(
-    () => getClientSessions(clientId, RECENT_SESSIONS_LIMIT),
+    () => getClientSessions(clientId, RECENT_SESSIONS_LIMIT, { throwOnError: true }),
     [],
     [clientId]
   );
@@ -101,7 +113,11 @@ export function useClientData(clientId: string): ClientData {
     [clientId]
   );
   const checkInsQ = useAsyncData(() => listCheckIns(clientId), [], [clientId]);
-  const assignmentsQ = useAsyncData(() => listCoachAssignments(clientId), [], [clientId]);
+  const assignmentsQ = useAsyncData(
+    () => listCoachAssignments(clientId, { throwOnError: true }),
+    [],
+    [clientId]
+  );
 
   const reload = () => {
     linkQ.reload();
@@ -125,6 +141,10 @@ export function useClientData(clientId: string): ClientData {
     reloadSessions: sessionsQ.reload,
     reloadNutrition: nutritionQ.reload,
     reloadWeights: weightsQ.reload,
+    reloadCheckIns: checkInsQ.reload,
+    reloadAssignments: assignmentsQ.reload,
+    sessionsLoading: sessionsQ.loading,
+    sessionsError: sessionsQ.error,
     nutritionLoading: nutritionQ.loading,
     nutritionError: nutritionQ.error,
     weightsLoading: weightsQ.loading,
@@ -135,5 +155,9 @@ export function useClientData(clientId: string): ClientData {
     prsLoading: prsQ.loading,
     prsError: prsQ.error,
     reloadPrs: prsQ.reload,
+    checkInsLoading: checkInsQ.loading,
+    checkInsError: checkInsQ.error,
+    assignmentsLoading: assignmentsQ.loading,
+    assignmentsError: assignmentsQ.error,
   };
 }

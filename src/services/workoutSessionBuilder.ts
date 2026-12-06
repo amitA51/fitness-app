@@ -13,6 +13,8 @@ export interface BuildSessionInput {
   totalPausedTime: number;
   itemId: string;
   goalType?: string;
+  /** Optional template ID this workout was launched from (null for free workouts). */
+  templateId?: string | null;
   /** Body weight for cardio calories; without it cardio adds none. */
   bodyWeightKg?: number | null;
   /** Override "now" for testability; defaults to Date.now() */
@@ -37,6 +39,7 @@ export function buildWorkoutSession(input: BuildSessionInput): BuildSessionResul
     totalPausedTime,
     itemId,
     goalType,
+    templateId = null,
     bodyWeightKg,
     now = Date.now(),
   } = input;
@@ -101,7 +104,7 @@ export function buildWorkoutSession(input: BuildSessionInput): BuildSessionResul
     // (formatDuration) — never render it as raw minutes.
     duration: sessionDurationSec,
     status: 'completed',
-    templateId: null,
+    templateId: templateId ?? null,
     notes: '',
     rating: null,
     totalVolume,

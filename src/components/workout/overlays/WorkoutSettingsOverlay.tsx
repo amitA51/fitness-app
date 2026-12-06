@@ -116,10 +116,10 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
         <div
           style={{
             background: 'var(--fs-bg)',
-            borderTop: '2px solid var(--fs-primary)',
+            borderTop: '2px solid var(--fs-edge)',
             borderRadius: '24px 24px 0 0',
             boxShadow: '0 -12px 32px rgba(11,26,43,0.2)',
-            maxHeight: '88vh',
+            maxHeight: '88dvh',
           }}
           className="w-full flex flex-col overflow-hidden"
         >
@@ -135,7 +135,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                 width: 40,
                 height: 4,
                 borderRadius: 2,
-                background: 'var(--fs-surface-2)',
+                background: 'var(--color-drag-handle)',
               }}
             />
           </div>
@@ -148,15 +148,15 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
             data-sheet-drag-handle
             className="flex items-center justify-between px-5 py-3 shrink-0"
             style={{
-              background: 'var(--fs-primary)',
+              background: 'var(--fs-panel)',
               touchAction: 'none',
             }}
           >
             <div className="text-start">
               <div
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-accent)',
                   fontWeight: 700,
@@ -182,9 +182,10 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
               type="button"
               onClick={handleClose}
               aria-label="סגירה"
+              className="focus-ring"
               style={{
-                width: 40,
-                height: 40,
+                width: 44,
+                height: 44,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -195,7 +196,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                 cursor: 'pointer',
               }}
             >
-              <CloseIcon className="w-5 h-5" />
+              <CloseIcon className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
@@ -209,14 +210,18 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
             className="flex-1 overflow-y-auto overscroll-contain px-5 pb-safe-bottom"
             style={{ background: 'var(--fs-bg)' }}
           >
-            <AnimatePresence mode="sync">
+            <AnimatePresence mode="wait">
               {/* ────── GENERAL ────── */}
               {activeTab === 'general' && (
                 <m.div
                   key="general"
-                  initial={{ opacity: 0, y: 10 }}
+                  role="tabpanel"
+                  id="workout-settings-panel-general"
+                  aria-labelledby="workout-settings-tab-general"
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.14 }}
                   className="py-2"
                 >
                   <GoalSelector
@@ -252,9 +257,13 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
               {activeTab === 'rest' && (
                 <m.div
                   key="rest"
-                  initial={{ opacity: 0, y: 10 }}
+                  role="tabpanel"
+                  id="workout-settings-panel-rest"
+                  aria-labelledby="workout-settings-tab-rest"
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.14 }}
                   className="py-2"
                 >
                   <RestTimeSelector
@@ -294,9 +303,13 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
               {activeTab === 'audio' && (
                 <m.div
                   key="audio"
-                  initial={{ opacity: 0, y: 10 }}
+                  role="tabpanel"
+                  id="workout-settings-panel-audio"
+                  aria-labelledby="workout-settings-tab-audio"
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.14 }}
                   className="py-2"
                 >
                   <Toggle
@@ -318,9 +331,13 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
               {activeTab === 'flow' && (
                 <m.div
                   key="flow"
-                  initial={{ opacity: 0, y: 10 }}
+                  role="tabpanel"
+                  id="workout-settings-panel-flow"
+                  aria-labelledby="workout-settings-tab-flow"
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.14 }}
                   className="py-2"
                 >
                   <SectionHeader title="חימום וצינון" />
@@ -328,7 +345,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                     label="הצגת הנחיות חימום"
                     options={[
                       { value: 'always', label: 'תמיד' },
-                      { value: 'ask', label: 'שאל' },
+                      { value: 'ask', label: 'לשאול' },
                       { value: 'never', label: 'אף פעם' },
                     ]}
                     value={(get('warmupPreference') as string | undefined) || 'ask'}
@@ -338,7 +355,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                     label="הצגת הנחיות צינון"
                     options={[
                       { value: 'always', label: 'תמיד' },
-                      { value: 'ask', label: 'שאל' },
+                      { value: 'ask', label: 'לשאול' },
                       { value: 'never', label: 'אף פעם' },
                     ]}
                     value={(get('cooldownPreference') as string | undefined) || 'ask'}
@@ -370,9 +387,13 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
               {activeTab === 'advanced' && (
                 <m.div
                   key="advanced"
-                  initial={{ opacity: 0, y: 10 }}
+                  role="tabpanel"
+                  id="workout-settings-panel-advanced"
+                  aria-labelledby="workout-settings-tab-advanced"
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.14 }}
                   className="py-2"
                 >
                   <div
@@ -427,7 +448,7 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
                   <SectionHeader title="התקדמות אוטומטית" />
                   <Toggle
                     label="הגדלה אוטומטית של משקל"
-                    description="הצע להעלות משקל בהתקדמות עקבית"
+                    description="להציע להעלות משקל בהתקדמות עקבית"
                     value={get('autoIncrementWeight') ?? false}
                     onChange={(v) => onUpdateSetting('autoIncrementWeight', v)}
                   />
@@ -446,14 +467,14 @@ const WorkoutSettingsOverlay = memo<WorkoutSettingsOverlayProps>(
 
                   <SectionHeader title="נגישות" />
                   <Toggle
-                    label="צמצום אנימציות"
+                    label="הפחתת אנימציות"
                     description="פחות תנועה לחוויה רגועה יותר"
                     value={accessibility.reducedAnimations ?? false}
                     onChange={(v) => setAccessibility('reducedAnimations', v)}
                   />
                   <Toggle
                     label="טקסט גדול"
-                    description="הגדלת גודל הפונט ב‎-‎20%"
+                    description="הגדלת גודל הפונט ב‎-‎15%"
                     value={accessibility.largeText ?? false}
                     onChange={(v) => setAccessibility('largeText', v)}
                   />

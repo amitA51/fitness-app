@@ -38,11 +38,6 @@ function entryLabel(entry: AuditEntry): string {
   return `${action} · ${table}`;
 }
 
-function entryMeta(entry: AuditEntry): string {
-  const date = formatDate(entry.createdAt);
-  return entry.rowId ? `${date} · מזהה: ${entry.rowId}` : date;
-}
-
 interface AuditListProps {
   subjectUserId: string;
 }
@@ -86,11 +81,16 @@ function AuditList({ subjectUserId }: AuditListProps) {
           key={entry.id}
           label={entryLabel(entry)}
           metaNode={
-            <div
-              dir="ltr"
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
-            >
-              {entryMeta(entry)}
+            <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
+              <bdi dir="ltr">{formatDate(entry.createdAt)}</bdi>
+              {entry.rowId && (
+                <>
+                  {' · מזהה: '}
+                  <bdi dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                    {entry.rowId}
+                  </bdi>
+                </>
+              )}
             </div>
           }
         />
@@ -117,15 +117,15 @@ export function AuditBox({ clientId }: { clientId: string }) {
           background: 'none',
           border: 'none',
           cursor: 'pointer',
-          textAlign: 'right',
+          textAlign: 'start',
           minHeight: 44,
         }}
       >
         <span
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 700,
             color: 'var(--fs-muted)',
           }}
         >

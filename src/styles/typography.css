@@ -185,7 +185,7 @@ h4,
   color: var(--color-error);
 }
 .text-mustard {
-  color: var(--fs-accent);
+  color: var(--fs-accent-text);
 }
 .text-navy {
   color: var(--fs-heading);

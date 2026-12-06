@@ -8,6 +8,8 @@
 
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { logger } from '../utils/logger';
+import { serverNowIso } from './serverClock';
+import { toConversationRow, toSettingRow } from './supabaseRowMappers';
 import type { AIConversation, UserSetting } from './supabaseSyncMappers';
 import { fetchAllPages } from './supabaseSyncPagination';
 
@@ -16,27 +18,12 @@ import { fetchAllPages } from './supabaseSyncPagination';
 export const syncUserSetting = async (userId: string, setting: UserSetting): Promise<void> => {
   if (!isSupabaseConfigured() || !supabase) return;
 
-  const { error } = await supabase.from('user_settings').upsert(
-    {
-      // `id` is DELIBERATELY omitted.
-      //
-      // This used to send `setting.id || `${userId}:${setting.key}``. The cloud
-      // column is `uuid`, so that composite string was rejected with 22P02
-      // (invalid input syntax for type uuid) on EVERY write — user settings never
-      // reached the cloud at all, and the table stayed empty in production.
-      //
-      // The row's real identity is the UNIQUE (user_id, key) pair used by
-      // onConflict below; the surrogate `id` only exists to be a primary key and
-      // has a `uuid_generate_v4()` default. Omitting it lets the database mint one
-      // on insert and leaves the existing one untouched on conflict.
-      user_id: userId,
-      key: setting.key,
-      value: setting.value,
-      created_at: setting.createdAt || new Date().toISOString(),
-      updated_at: setting.updatedAt || new Date().toISOString(),
-    },
-    { onConflict: 'user_id,key' }
-  );
+  // Routed through `toSettingRow` so `id` stays omitted (avoiding 22P02 on the
+  // uuid PK) and `updated_at` is skew-corrected via `serverClock` so slow-clock
+  // devices are never silently dropped by `sync_lww_guard`.
+  const { error } = await supabase
+    .from('user_settings')
+    .upsert(toSettingRow(userId, setting), { onConflict: 'user_id,key' });
 
   if (error) {
     logger.sync.error('Error syncing user setting', error);
@@ -96,15 +83,9 @@ export const syncAIConversation = async (
 ): Promise<void> => {
   if (!isSupabaseConfigured() || !supabase) return;
 
-  const { error } = await supabase.from('ai_conversations').upsert({
-    id: conversation.id,
-    user_id: userId,
-    title: conversation.title || null,
-    messages: conversation.messages,
-    context: conversation.context || {},
-    created_at: conversation.createdAt || new Date().toISOString(),
-    updated_at: conversation.updatedAt || conversation.createdAt || new Date().toISOString(),
-  });
+  const { error } = await supabase
+    .from('ai_conversations')
+    .upsert(toConversationRow(userId, conversation));
 
   if (error) {
     logger.sync.error('Error syncing AI conversation', error);
@@ -166,7 +147,7 @@ export const deleteCloudAIConversation = async (userId: string, id: string): Pro
 export const softDeleteCloudAIConversation = async (userId: string, id: string): Promise<void> => {
   if (!isSupabaseConfigured() || !supabase) return;
 
-  const now = new Date().toISOString();
+  const now = serverNowIso();
   const { error } = await supabase
     .from('ai_conversations')
     .update({ deleted_at: now, updated_at: now })

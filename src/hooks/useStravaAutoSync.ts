@@ -12,6 +12,10 @@ const TICK_MS = 5 * 60 * 1000;
  */
 const STATUS_RECHECK_MS = 24 * 60 * 60 * 1000;
 const STATUS_CHECKED_KEY = 'strava_status_checked_at';
+/** Mirrors STRAVA_LINKED_KEY in services/strava/stravaSync.ts so boot never fetches the chunk. */
+const STRAVA_LINKED_KEY = 'strava_linked';
+/** Mirrors STRAVA_PENDING_KEY in services/strava/stravaSync.ts. */
+const STRAVA_PENDING_KEY = 'strava_connect_pending_until';
 
 const readNumber = (key: string): number => {
   try {
@@ -21,11 +25,28 @@ const readNumber = (key: string): number => {
   }
 };
 
+const isStravaLinkedLocally = (): boolean => {
+  try {
+    return localStorage.getItem(STRAVA_LINKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const writeStorage = (key: string, value: string | null): void => {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable (private mode / quota) — continue best-effort.
+  }
+};
+
 /**
  * Brings Strava activities in while the app is open: when it opens, when it
  * comes back to the foreground, and every few minutes. Nearly free for anyone
  * who never linked Strava — one status call a day per device, and the Strava
- * code loads only past that gate.
+ * sync chunk loads only past that gate.
  *
  * It also finishes a connect started on this device: on an iPhone the Strava
  * redirect lands in Safari, so the installed app learns about the new link by
@@ -43,18 +64,21 @@ export function useStravaAutoSync(): void {
       if (running || document.visibilityState !== 'visible') return;
       running = true;
       try {
-        const strava = await import('../services/strava/stravaSync');
-        if (!strava.isStravaLinkedHere()) {
+        // Gate purely on localStorage before dynamically importing stravaSync.ts
+        // so non-Strava users never fetch the Strava sync chunk on boot.
+        if (!isStravaLinkedLocally()) {
           const now = Date.now();
-          const pending = readNumber(strava.STRAVA_PENDING_KEY) > now;
+          const pending = readNumber(STRAVA_PENDING_KEY) > now;
           if (!pending && now - readNumber(STATUS_CHECKED_KEY) < STATUS_RECHECK_MS) return;
-          localStorage.setItem(STATUS_CHECKED_KEY, String(now));
+          writeStorage(STATUS_CHECKED_KEY, String(now));
           const { fetchStravaStatus } = await import('../services/strava/stravaApi');
           const res = await fetchStravaStatus();
           if (!active || !res.ok || !res.connected) return;
-          localStorage.removeItem(strava.STRAVA_PENDING_KEY);
-          strava.rememberStravaLinked(true);
+          writeStorage(STRAVA_PENDING_KEY, null);
+          writeStorage(STRAVA_LINKED_KEY, '1');
         }
+        const strava = await import('../services/strava/stravaSync');
+        if (!active) return;
         const last = strava.lastStravaSyncAt() ?? 0;
         if (Date.now() - last >= SYNC_EVERY_MS) await strava.syncStrava();
         if (active && strava.isStravaLinkedHere()) await strava.backfillStravaDetails();

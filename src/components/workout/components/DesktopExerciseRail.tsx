@@ -82,22 +82,24 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
             תרגילי האימון
           </h2>
           <span
-            dir="ltr"
-            className="kinetic-number text-xs font-bold px-2.5 py-0.5 rounded-full"
+            className="text-xs font-bold px-2.5 py-0.5 rounded-full"
             style={{
               background:
                 overallProgressPct >= 100
                   ? 'color-mix(in srgb, var(--fs-accent) 18%, transparent)'
                   : 'var(--fs-surface-2)',
               color: overallProgressPct >= 100 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-body)',
             }}
           >
-            {completedSetsCount}/{totalSetsCount} סטים
+            <span dir="ltr" className="kinetic-number">
+              {completedSetsCount}/{totalSetsCount}
+            </span>{' '}
+            סטים
           </span>
         </div>
 
-        {/* Overall workout completion progress bar */}
+        {/* Overall workout completion progress bar (GPU scaleX) */}
         <div
           aria-hidden="true"
           className="h-1.5 rounded-full overflow-hidden"
@@ -105,11 +107,13 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
         >
           <div
             style={{
-              width: `${overallProgressPct}%`,
+              width: '100%',
               height: '100%',
               background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
               borderRadius: 999,
-              transition: 'width 280ms cubic-bezier(0.16, 1, 0.3, 1)',
+              transform: `scaleX(${overallProgressPct / 100})`,
+              transformOrigin: 'var(--progress-fill-origin-inline-start)',
+              transition: 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)',
             }}
           />
         </div>
@@ -120,15 +124,17 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
         >
           <span>נפח מצטבר</span>
           <span
-            dir="ltr"
-            className="kinetic-number font-bold"
+            className="font-bold"
             style={{
               color: 'var(--fs-heading)',
               fontFamily: 'var(--font-display)',
               fontSize: 13.5,
             }}
           >
-            {totalVolume > 0 ? `${Math.round(totalVolume).toLocaleString()} ק״ג` : '0 ק״ג'}
+            <span dir="ltr" className="kinetic-number">
+              {totalVolume > 0 ? Math.round(totalVolume).toLocaleString() : '0'}
+            </span>{' '}
+            ק״ג
           </span>
         </div>
       </div>
@@ -266,7 +272,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                     )}
                   </div>
 
-                  {/* Mini progress bar */}
+                  {/* Mini progress bar (GPU scaleX) */}
                   <div
                     aria-hidden="true"
                     className="mt-2 h-1 rounded-full overflow-hidden"
@@ -274,11 +280,13 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                   >
                     <div
                       style={{
-                        width: `${progressPct}%`,
+                        width: '100%',
                         height: '100%',
                         background: 'var(--fs-accent)',
                         borderRadius: 999,
-                        transition: 'width 200ms ease',
+                        transform: `scaleX(${progressPct / 100})`,
+                        transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                        transition: 'transform 200ms ease',
                       }}
                     />
                   </div>

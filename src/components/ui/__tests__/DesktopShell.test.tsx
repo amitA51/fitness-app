@@ -17,11 +17,11 @@ vi.mock('../../../hooks/useUnreadMessages', () => ({
   useUnreadMessages: () => 0,
 }));
 
-vi.mock('../../../services/coach', () => ({
+vi.mock('../../../services/coach/messageService', () => ({
   getCoachLinkState: vi.fn().mockResolvedValue({ coachIds: [] }),
 }));
 
-vi.mock('../../../services/workoutDb', () => ({
+vi.mock('../../../services/templateDb', () => ({
   getWorkoutTemplates: vi.fn().mockResolvedValue([
     {
       id: 'tpl-push',
@@ -95,7 +95,7 @@ describe('CommandPalette', () => {
       </MemoryRouter>
     );
 
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(window, { key: 'k', code: 'KeyK', ctrlKey: true });
     expect(onOpen).toHaveBeenCalledTimes(1);
 
     rerender(

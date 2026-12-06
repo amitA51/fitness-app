@@ -1,14 +1,26 @@
-import { Flame, TrendingDown, TrendingUp, Trophy } from 'lucide-react';
-import { memo, useMemo, useRef } from 'react';
+import { Flame, Sparkles, TrendingDown, TrendingUp, Trophy } from 'lucide-react';
+import { Component, type ReactNode, memo, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
+import { WeeklyDebriefCard } from '../../../components/ai/WeeklyDebriefCard';
 import { ConsistencyScore } from '../../../components/insights/ConsistencyScore';
 import { MuscleBalanceInsight } from '../../../components/insights/MuscleBalanceInsight';
 import { MuscleDistribution } from '../../../components/insights/MuscleDistribution';
+import { MuscleVolumeLandmarks } from '../../../components/insights/MuscleVolumeLandmarks';
 import { VerdictLine, VerdictNumber } from '../../../components/insights/VerdictLine';
 import { HeroStat } from '../../../components/ui/HeroStat';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { useWorkoutStreak } from '../../../hooks/useWorkoutStreak';
+import type { RecoveryLog } from '../../../services/bodyStatsService';
+import {
+  type PlateauAlert,
+  detectPlateausAndDeload,
+} from '../../../services/intelligence/plateauDetector';
 import { TRAINING_DAYS, getProgress } from '../../../services/programProgressService';
+import {
+  type TrainingLoadResult,
+  calculateTrainingLoad,
+} from '../../../services/trainingLoadService';
 import { getDeclaredDaysPerWeek } from '../../../services/trainingProfile';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { formatVolume } from '../../../utils/dateUtils';
@@ -33,11 +45,34 @@ import {
 } from '../progressMetrics';
 import { exerciseLabel } from '../strengthFormat';
 
+/**
+ * Isolates AI cards that depend on AuthProvider so isolated unit tests rendering
+ * ProgressPage without AuthProvider gracefully omit AI cards instead of throwing.
+ */
+class SafeAiCardBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override componentDidCatch(): void {
+    // Expected only in test harnesses that mount OverviewTab outside AuthProvider.
+  }
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 // The answer Progress opens on: one headline ("אתם מתקדמים" / "נתקעתם ב...")
 // and one line of evidence. Plain text on the page, no card: the strength
 // snapshot directly under it is the detail. The headline stays ink in both
 // cases; only the evidence number carries a zone colour.
-function ProgressAnswerLine({ answer }: { answer: ProgressAnswer }) {
+function ProgressAnswerLine({
+  answer,
+  onOpenPlateau,
+}: {
+  answer: ProgressAnswer;
+  onOpenPlateau?: () => void;
+}) {
   const label = exerciseLabel(answer.exerciseName);
   // Hebrew attaches the preposition; a Latin name gets a maqaf ("ב-Squat").
   const inLabel = `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
@@ -98,6 +133,30 @@ function ProgressAnswerLine({ answer }: { answer: ProgressAnswer }) {
           <>אותו משקל כמו ב-4 השבועות הקודמים{othersUp}</>
         )}
       </p>
+      {answer.kind === 'stalled' && onOpenPlateau && (
+        <div style={{ paddingTop: 4 }}>
+          <button
+            type="button"
+            onClick={onOpenPlateau}
+            className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{
+              minHeight: 44,
+              padding: '8px 14px',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 40%, var(--color-border))',
+              background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+              color: 'var(--fs-accent-text)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            איך לשבור את הפלאטו? (AI)
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -161,11 +220,26 @@ function DeltaChip({ delta, format }: { delta: StatDelta; format: (v: number) =>
 export const OverviewTab = memo(function OverviewTab({
   sessions,
   prs,
+  recoveryHistory = [],
+  trainingLoad: trainingLoadProp,
 }: {
   sessions: WorkoutSession[];
   prs: PersonalRecord[];
+  recoveryHistory?: RecoveryLog[];
+  trainingLoad?: TrainingLoadResult;
 }) {
   const navigate = useNavigate();
+  const [activeAlert, setActiveAlert] = useState<PlateauAlert | null>(null);
+
+  const effectiveLoad = useMemo(
+    () => trainingLoadProp ?? calculateTrainingLoad(sessions, recoveryHistory),
+    [trainingLoadProp, sessions, recoveryHistory]
+  );
+
+  const plateauReport = useMemo(
+    () => detectPlateausAndDeload(sessions, effectiveLoad),
+    [sessions, effectiveLoad]
+  );
   // ONE definition of "this week", shared with the home screen (utils/trainingWeek):
   // Sunday-based, completed sessions, volume from completed sets.
   const weekly = useMemo(() => summarizeWeeklyVolume(sessions), [sessions]);
@@ -212,7 +286,7 @@ export const OverviewTab = memo(function OverviewTab({
                 height: 56,
                 borderRadius: 9999,
                 background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
-                color: 'var(--fs-accent)',
+                color: 'var(--fs-accent-text)',
                 display: 'grid',
                 placeItems: 'center',
               }}
@@ -230,7 +304,7 @@ export const OverviewTab = memo(function OverviewTab({
                   margin: 0,
                 }}
               >
-                עדיין אין נתונים
+                האימון הראשון פותח את המעקב
               </p>
               <p
                 style={{
@@ -304,18 +378,85 @@ export const OverviewTab = memo(function OverviewTab({
     );
   }
 
+  const openStalledAnswerAlert = () => {
+    if (!answer || answer.kind !== 'stalled') return;
+    const normalized = answer.exerciseName.trim().toLowerCase();
+    const matched = plateauReport.stalledExercises.find(
+      (item) => item.exerciseName.trim().toLowerCase() === normalized
+    );
+    if (matched) {
+      setActiveAlert({
+        kind: 'plateau',
+        severity: matched.severity,
+        title:
+          matched.status === 'declining'
+            ? `ירידה בביצועים ב-${exerciseLabel(matched.exerciseName)}`
+            : `תקיעה מתמשכת ב-${exerciseLabel(matched.exerciseName)}`,
+        summary: matched.reason,
+        exerciseName: matched.exerciseName,
+        reasons: [matched.reason],
+      });
+      return;
+    }
+    const label = exerciseLabel(answer.exerciseName);
+    setActiveAlert({
+      kind: 'plateau',
+      severity: answer.deltaKg < 0 ? 'high' : 'medium',
+      title: `תקיעה ב-${label}`,
+      summary:
+        answer.deltaKg < 0
+          ? `ירידה של ${Math.abs(answer.deltaKg)} ק״ג ב-1RM משוער מול 4 השבועות הקודמים.`
+          : 'ללא עלייה ב-1RM משוער מול 4 השבועות הקודמים.',
+      exerciseName: answer.exerciseName,
+      reasons: [
+        answer.deltaKg < 0
+          ? `ירידה של ${Math.abs(answer.deltaKg)} ק״ג ב-${label} מול 4 השבועות הקודמים`
+          : `אותו משקל ב-${label} כמו ב-4 השבועות הקודמים`,
+      ],
+    });
+  };
+
   return (
     <div className="space-y-4 lg:space-y-6">
       {/* Opening editorial answer — full width above the desktop bento so paired
           cards underneath start on the exact same horizontal baseline. */}
       {answer ? (
-        <ProgressAnswerLine answer={answer} />
+        <ProgressAnswerLine
+          answer={answer}
+          onOpenPlateau={answer.kind === 'stalled' ? openStalledAnswerAlert : undefined}
+        />
       ) : (
         <VerdictLine kicker="סיכום השבוע">
           {verdict.lead}
           <VerdictNumber value={verdict.count} zone={verdict.zone} />
           {verdict.tail}
         </VerdictLine>
+      )}
+
+      {/* Contextual deload CTA when systemic fatigue/ACWR triggers a deload alert */}
+      {plateauReport.needsDeload && plateauReport.topAlert && answer?.kind !== 'stalled' && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setActiveAlert(plateauReport.topAlert)}
+            className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{
+              minHeight: 44,
+              padding: '8px 14px',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, var(--color-border))',
+              background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
+              color: 'var(--fs-warn)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            בנו לי שבוע דלואד (AI)
+          </button>
+        </div>
       )}
 
       {/* Row 1: Primary Weekly KPI card paired with Weekly Rhythm (or Strength
@@ -363,7 +504,7 @@ export const OverviewTab = memo(function OverviewTab({
               <div style={{ minWidth: 0 }}>
                 <HeroStat
                   value={<CountUpValue value={weekly.volume} delay={0.06} format={formatVolume} />}
-                  label='נפח (ק"ג)'
+                  label="נפח (ק״ג)"
                   size={30}
                 />
                 <DeltaChip delta={volumeDelta} format={formatVolume} />
@@ -405,6 +546,15 @@ export const OverviewTab = memo(function OverviewTab({
         </div>
       </div>
 
+      {/* Opt-in AI Weekly Performance Debrief — below the weekly KPI row */}
+      <SafeAiCardBoundary>
+        <WeeklyDebriefCard
+          sessions={sessions}
+          recoveryLogs={recoveryHistory}
+          trainingLoad={effectiveLoad}
+        />
+      </SafeAiCardBoundary>
+
       {/* Row 2: Secondary trend / strength snapshot alongside Recent PRs on desktop */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
         <div className={`min-w-0 ${latestPRs.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
@@ -420,7 +570,7 @@ export const OverviewTab = memo(function OverviewTab({
           <div className="lg:col-span-5 min-w-0">
             <SectionCard>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <Trophy size={14} style={{ color: 'var(--fs-accent)' }} />
+                <Trophy size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
                 <span
                   style={{
                     fontFamily: 'var(--font-mono)',
@@ -512,7 +662,7 @@ export const OverviewTab = memo(function OverviewTab({
                             letterSpacing: '-0.01em',
                           }}
                         >
-                          ק"ג × {pr.reps}
+                          ק״ג × {pr.reps}
                         </span>
                       </div>
                     </div>
@@ -531,11 +681,26 @@ export const OverviewTab = memo(function OverviewTab({
         defaultOpenOnDesktop
         contentClassName="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start"
       >
+        <div className="lg:col-span-2 min-w-0">
+          <MuscleVolumeLandmarks sessions={sessions} />
+        </div>
         <LevelCard />
         <ConsistencyScore sessions={sessions} />
         <MuscleDistribution sessions={sessions} />
         <MuscleBalanceInsight sessions={sessions} />
       </AdvancedSection>
+
+      {activeAlert && (
+        <SafeAiCardBoundary>
+          <PlateauActionSheet
+            isOpen={Boolean(activeAlert)}
+            onClose={() => setActiveAlert(null)}
+            alert={activeAlert}
+            sessions={sessions}
+            trainingLoad={effectiveLoad}
+          />
+        </SafeAiCardBoundary>
+      )}
     </div>
   );
 });

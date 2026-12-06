@@ -71,7 +71,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           className="w-20 h-20 flex items-center justify-center mb-6"
           style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
         >
-          <Check size={36} style={{ color: 'var(--color-ink-on-accent)' }} />
+          <Check size={36} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
         </m.div>
 
         <m.h2
@@ -102,7 +102,10 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         >
           שלחנו קישור לאיפוס סיסמה אל
           <br />
-          <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--fs-ink)', fontWeight: 600 }}>
+          <span
+            dir="ltr"
+            style={{ fontFamily: 'var(--font-mono)', color: 'var(--fs-ink)', fontWeight: 600 }}
+          >
             {form.email}
           </span>
         </m.p>
@@ -140,7 +143,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
     <m.div key="forgot" {...slideFromLeft} className="flex flex-col">
       <div className="px-5 pt-5">
         <GhostLink onClick={onBack}>
-          <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" className="ltr:rotate-180" />
           חזרה
         </GhostLink>
       </div>
@@ -180,13 +183,13 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
 
           <m.div variants={staggerItem}>
             <AnnualInput
-              label={'דוא"ל'}
+              label="דוא״ל"
               type="email"
               inputMode="email"
               value={form.email}
               onChange={(val) => setForm((f) => ({ ...f, email: val }))}
-              placeholder="your@email.com"
-              icon={<Mail size={16} />}
+              placeholder="name@example.co.il"
+              icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
               autoComplete="email"
               autoFocus
@@ -204,12 +207,16 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
                 borderRadius: 12,
               }}
             >
-              <AlertCircle size={16} style={{ color: 'var(--color-error)', flexShrink: 0 }} />
+              <AlertCircle
+                size={16}
+                style={{ color: 'var(--color-error-fg)', flexShrink: 0 }}
+                aria-hidden="true"
+              />
               <p
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: '14px',
-                  color: 'var(--color-error)',
+                  color: 'var(--color-error-fg)',
                 }}
               >
                 {errors.general}

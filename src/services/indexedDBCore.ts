@@ -3,6 +3,9 @@
  * Low-level CRUD operations for the fitness app
  */
 
+import { logger } from '../utils/logger';
+import { emitStorageQuotaWarning } from './dataEvents';
+
 const DB_NAME = 'sparkos-fitness-db';
 const DB_VERSION = 9;
 
@@ -275,19 +278,119 @@ export const dbGetByRange = <T>(
   });
 };
 
-// Generic put (create or update)
-export const dbPut = <T extends object>(storeName: string, item: T): Promise<void> => {
-  return initDB().then((db) => {
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const store = tx.objectStore(storeName);
-      store.put(item);
+const REBUILDABLE_CACHE_KEYS: readonly string[] = ['sparkos_scanned_food_cache'];
+const REBUILDABLE_CACHE_PREFIXES: readonly string[] = [
+  'ai_tutorial_',
+  'run_review_v1:',
+  'workout_debrief_v1:',
+];
 
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
-    });
+const isQuotaExceededError = (err: unknown): boolean => {
+  if (!err || typeof err !== 'object') return false;
+  const candidate = err as { name?: unknown; code?: unknown };
+  return (
+    candidate.name === 'QuotaExceededError' ||
+    candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    candidate.code === 22 ||
+    candidate.code === 1014
+  );
+};
+
+const evictFromStorage = (storage: Storage): number => {
+  const keysToRemove: string[] = [];
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key) continue;
+      if (
+        REBUILDABLE_CACHE_KEYS.includes(key) ||
+        REBUILDABLE_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix))
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+  } catch {
+    keysToRemove.push(...REBUILDABLE_CACHE_KEYS);
+  }
+
+  let removed = 0;
+  for (const key of keysToRemove) {
+    try {
+      storage.removeItem(key);
+      removed++;
+    } catch {
+      // Ignore individual key removal errors
+    }
+  }
+  return removed;
+};
+
+/**
+ * Evict rebuildable caches in localStorage and sessionStorage to reclaim quota
+ * after an IndexedDB `QuotaExceededError`. Never touches canonical user data.
+ */
+export const evictRebuildableCaches = (): number => {
+  if (typeof window === 'undefined') return 0;
+  let removed = 0;
+  try {
+    removed += evictFromStorage(window.localStorage);
+  } catch {
+    // localStorage unavailable
+  }
+  try {
+    removed += evictFromStorage(window.sessionStorage);
+  } catch {
+    // sessionStorage unavailable
+  }
+  return removed;
+};
+
+const putOnce = <T extends object>(db: IDBDatabase, storeName: string, item: T): Promise<void> =>
+  new Promise((resolve, reject) => {
+    let reqError: DOMException | Error | null = null;
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    try {
+      const req = store.put(item);
+      req.onerror = () => {
+        reqError = req.error;
+      };
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? reqError ?? new Error('Transaction error'));
+    tx.onabort = () => reject(tx.error ?? reqError ?? new Error('Transaction aborted'));
   });
+
+// Generic put (create or update) with automatic QuotaExceededError recovery
+export const dbPut = async <T extends object>(storeName: string, item: T): Promise<void> => {
+  const db = await initDB();
+  try {
+    await putOnce(db, storeName, item);
+  } catch (err) {
+    if (!isQuotaExceededError(err)) {
+      throw err;
+    }
+
+    const evicted = evictRebuildableCaches();
+    logger.db.warn('IndexedDB quota exceeded; evicted rebuildable caches and retrying write', {
+      storeName,
+      evicted,
+    });
+
+    try {
+      const retryDb = await initDB();
+      await putOnce(retryDb, storeName, item);
+    } catch (retryErr) {
+      if (isQuotaExceededError(retryErr)) {
+        emitStorageQuotaWarning({ store: storeName });
+      }
+      throw retryErr;
+    }
+  }
 };
 
 // Generic delete

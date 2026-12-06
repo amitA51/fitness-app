@@ -78,7 +78,7 @@ export const LevelCard = memo(function LevelCard() {
             <Zap
               size={13}
               strokeWidth={2.5}
-              style={{ color: 'var(--fs-accent)' }}
+              style={{ color: 'var(--fs-accent-text)' }}
               aria-hidden="true"
             />
             התקדמות ברמה
@@ -109,7 +109,9 @@ export const LevelCard = memo(function LevelCard() {
           <div
             style={{
               height: '100%',
-              width: `${pct}%`,
+              width: '100%',
+              transform: `scaleX(${pct / 100})`,
+              transformOrigin: '100% 50%',
               borderRadius: 999,
               background: 'var(--fs-accent)',
             }}

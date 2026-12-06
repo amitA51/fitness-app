@@ -159,6 +159,7 @@ export function useWorkoutSave({
       totalPausedTime: state.totalPausedTime,
       itemId: item?.id || `workout_${Date.now()}`,
       goalType: workoutSettings.defaultWorkoutGoal ?? 'general',
+      templateId: templateId ?? null,
       bodyWeightKg: readAthleteProfile().weightKg,
       now,
     });
@@ -283,6 +284,35 @@ export function useWorkoutSave({
       void import('../../../services/programProgressService')
         .then(({ reconcileProgramOnSessionSave }) => reconcileProgramOnSessionSave(reconcileInput))
         .catch(() => undefined);
+
+      // Best-effort: increment template usage stats (timesUsed + lastUsed) for
+      // regular templates (excluding the synthetic BBT program day).
+      if (templateId) {
+        void Promise.all([
+          import('../../../services/programProgressService'),
+          import('../../../services/templateDb'),
+          import('../../../services/dataEvents'),
+        ])
+          .then(
+            async ([
+              { PROGRAM_DAY_TEMPLATE_ID },
+              { getWorkoutTemplate, updateWorkoutTemplate },
+              { emitTemplatesChanged },
+            ]) => {
+              if (templateId === PROGRAM_DAY_TEMPLATE_ID) return;
+              const existing = await getWorkoutTemplate(templateId);
+              if (!existing) return;
+              await updateWorkoutTemplate(templateId, {
+                timesUsed: (existing.timesUsed ?? 0) + 1,
+                lastUsed: session.endTime ?? new Date().toISOString(),
+              });
+              emitTemplatesChanged();
+            }
+          )
+          .catch((tplError) => {
+            logger.workout?.warn?.('Failed to update template usage stats (non-fatal)', tplError);
+          });
+      }
     } catch (e) {
       // Show user-friendly error message via UI instead of console
       const errorMessage = e instanceof Error ? e.message : 'שגיאה לא ידועה';

@@ -115,8 +115,6 @@ export default defineConfig({
           'assets/supabase-*.js',
           'assets/framer-*.js',
           'assets/icons-*.js',
-          'assets/immer-*.js',
-          'assets/tanstack-*.js',
           'assets/index-*.css',
           'assets/workbox-window*.js',
           'push-sw.js',
@@ -177,8 +175,12 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          // Same-origin static assets only — cross-origin user avatars/media
+          // must never enter the shared SW cache on multi-user devices.
           {
-            urlPattern: /\.(?:png|jpg|jpeg|svg|webp|woff2)$/,
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              /\.(?:png|jpg|jpeg|svg|webp|woff2)$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'assets-cache',
@@ -255,12 +257,6 @@ export default defineConfig({
             pkg === 'react-router-dom'
           ) {
             return 'react-vendor';
-          }
-          if (pkg === 'idb') {
-            return 'idb';
-          }
-          if (pkg === 'dompurify') {
-            return 'dompurify';
           }
           if (pkg === 'immer' || pkg === 'use-immer') {
             return 'immer';

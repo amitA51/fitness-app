@@ -11,6 +11,7 @@ import { memo, useMemo } from 'react';
 import type { WorkoutSession } from '../../types';
 import { logger } from '../../utils/logger';
 import { GlowAreaChart } from '../charts/GlowAreaChart';
+import { SkeletonBox } from '../ui/SkeletonLoader';
 import { MIN_SESSIONS_FOR_FORECAST, buildForecastSeries } from './forecastSeries';
 
 interface ForecastChartProps {
@@ -31,8 +32,9 @@ const cardStyle: React.CSSProperties = {
 };
 
 const headerStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 600,
   letterSpacing: '-0.01em',
   color: 'var(--fs-muted)',
   marginBottom: 12,
@@ -62,10 +64,7 @@ const ForecastChart: React.FC<ForecastChartProps> = ({
     return (
       <div style={cardStyle} aria-hidden="true">
         <div style={headerStyle}>תחזית נפח שבועי</div>
-        <div
-          className="animate-pulse"
-          style={{ height: 150, borderRadius: 12, background: 'var(--fs-surface-2)' }}
-        />
+        <SkeletonBox height={150} borderRadius="12px" />
       </div>
     );
   }
@@ -149,8 +148,8 @@ const ForecastChart: React.FC<ForecastChartProps> = ({
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 8,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
           letterSpacing: '-0.01em',
         }}
       >

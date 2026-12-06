@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AIChatOptions, ChatMessage } from '../../../../services/ai/core';
 import type { CardioActivity, CardioSplit, RunType, WorkoutSession } from '../../../../types';
 import { buildCardioSession } from '../../../../utils/cardio';
 import CardioDetail from '../../CardioDetail';
@@ -9,7 +10,9 @@ const state = vi.hoisted(() => ({
   sessions: [] as unknown[],
   user: { id: 'user-1' } as { id: string } | null,
 }));
-const reviewRun = vi.hoisted(() => vi.fn<[string, string], Promise<string>>());
+const streamAiChat = vi.hoisted(() =>
+  vi.fn<[ChatMessage[], (chunk: string) => void, AIChatOptions?], Promise<string>>()
+);
 const reportAiAnswer = vi.hoisted(() => vi.fn(async (_report: unknown) => true));
 
 vi.mock('../../../../contexts/DataContext', () => ({
@@ -19,9 +22,13 @@ vi.mock('../../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: state.user }),
 }));
 vi.mock('../../../../services/localStateMirror', () => ({ mirrorLocalKey: vi.fn() }));
-vi.mock('../../../../services/ai/runningCoach', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../services/ai/runningCoach')>()),
-  reviewRun: (runText: string, brief: string) => reviewRun(runText, brief),
+vi.mock('../../../../services/ai/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../services/ai/core')>()),
+  streamAiChat: (
+    messages: ChatMessage[],
+    onDelta: (chunk: string) => void,
+    options?: AIChatOptions
+  ) => streamAiChat(messages, onDelta, options),
 }));
 vi.mock('../../../../services/ai/aiFeedback', () => ({
   reportAiAnswer: (report: unknown) => reportAiAnswer(report),
@@ -74,7 +81,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   state.user = { id: 'user-1' };
-  reviewRun.mockReset();
+  streamAiChat.mockReset();
   reportAiAnswer.mockClear();
 });
 afterEach(() => {
@@ -210,7 +217,7 @@ describe('CardioDetail — the AI review', () => {
 
   it('asks first, shows a loading state, then the answer — and it can be reported', async () => {
     let resolve: (text: string) => void = () => {};
-    reviewRun.mockImplementation(
+    streamAiChat.mockImplementation(
       () =>
         new Promise<string>((r) => {
           resolve = r;
@@ -221,16 +228,18 @@ describe('CardioDetail — the AI review', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ניתוח מלא של המאמן' }));
     expect(screen.getByText(/נשלחים לשירות בינה מלאכותית חיצוני/)).toBeInTheDocument();
-    expect(reviewRun).not.toHaveBeenCalled();
+    expect(streamAiChat).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'אישור ושליחה' }));
     expect(localStorage.getItem('ai_share_consent_running_v1')).not.toBeNull();
     expect(screen.getByText('המאמן מנתח את הריצה…')).toBeInTheDocument();
-    await waitFor(() => expect(reviewRun).toHaveBeenCalledTimes(1));
-    const [runText, brief] = reviewRun.mock.calls[0] as [string, string];
-    expect(runText).toContain('הריצה לניתוח');
-    expect(runText).toContain('החצי השני היה איטי יותר');
-    expect(brief).toContain('נתוני הרץ');
+    await waitFor(() => expect(streamAiChat).toHaveBeenCalledTimes(1));
+    const [messages, , options] = streamAiChat.mock.calls[0]!;
+    const systemPrompt = messages[0]?.content ?? '';
+    expect(systemPrompt).toContain('הריצה לניתוח');
+    expect(systemPrompt).toContain('החצי השני היה איטי יותר');
+    expect(systemPrompt).toContain('נתוני הרץ');
+    expect(options).toMatchObject({ mode: 'running_coach', signal: expect.any(AbortSignal) });
 
     resolve(AI_ANSWER);
     expect(await screen.findByText(/מה היה טוב: קצב יציב\./)).toBeInTheDocument();
@@ -242,14 +251,17 @@ describe('CardioDetail — the AI review', () => {
     expect(reportAiAnswer).toHaveBeenCalledWith({
       surface: 'run_review',
       subject: session.id,
-      question: runText,
+      question: expect.stringContaining('הריצה לניתוח'),
       answer: AI_ANSWER,
     });
+    expect((reportAiAnswer.mock.calls[0]?.[0] as { question: string }).question).toContain(
+      'החצי השני היה איטי יותר'
+    );
   });
 
   it('skips the question once agreed, and keeps the review when the run is opened again', async () => {
     localStorage.setItem('ai_share_consent_running_v1', '2026-10-22T00:00:00.000Z');
-    reviewRun.mockResolvedValue(AI_ANSWER);
+    streamAiChat.mockResolvedValue(AI_ANSWER);
     const session = runSession();
     const { unmount } = show(session);
 
@@ -260,12 +272,12 @@ describe('CardioDetail — the AI review', () => {
 
     show(session);
     expect(screen.getByText(/מה היה טוב: קצב יציב\./)).toBeInTheDocument();
-    expect(reviewRun).toHaveBeenCalledTimes(1);
+    expect(streamAiChat).toHaveBeenCalledTimes(1);
   });
 
   it('explains a failure and tries again on request', async () => {
     localStorage.setItem('ai_share_consent_running_v1', '2026-10-22T00:00:00.000Z');
-    reviewRun.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(AI_ANSWER);
+    streamAiChat.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(AI_ANSWER);
     show(runSession());
 
     fireEvent.click(screen.getByRole('button', { name: 'ניתוח מלא של המאמן' }));
@@ -279,7 +291,7 @@ describe('CardioDetail — the AI review', () => {
   it('keeps an answer that arrives after the screen closed', async () => {
     localStorage.setItem('ai_share_consent_running_v1', '2026-10-22T00:00:00.000Z');
     let resolve: (text: string) => void = () => {};
-    reviewRun.mockImplementation(
+    streamAiChat.mockImplementation(
       () =>
         new Promise<string>((r) => {
           resolve = r;
@@ -288,7 +300,7 @@ describe('CardioDetail — the AI review', () => {
     const session = runSession();
     const { unmount } = show(session);
     fireEvent.click(screen.getByRole('button', { name: 'ניתוח מלא של המאמן' }));
-    await waitFor(() => expect(reviewRun).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(streamAiChat).toHaveBeenCalledTimes(1));
     unmount();
     resolve(AI_ANSWER);
     // The late answer lands in the cache although nobody is showing it.
@@ -296,7 +308,7 @@ describe('CardioDetail — the AI review', () => {
 
     show(session);
     expect(await screen.findByText(/מה היה טוב: קצב יציב\./)).toBeInTheDocument();
-    expect(reviewRun).toHaveBeenCalledTimes(1);
+    expect(streamAiChat).toHaveBeenCalledTimes(1);
   });
 
   it('cancelling the question sends nothing', () => {
@@ -304,7 +316,7 @@ describe('CardioDetail — the AI review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ניתוח מלא של המאמן' }));
     fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
     expect(localStorage.getItem('ai_share_consent_running_v1')).toBeNull();
-    expect(reviewRun).not.toHaveBeenCalled();
+    expect(streamAiChat).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'ניתוח מלא של המאמן' })).toHaveFocus();
   });
 });

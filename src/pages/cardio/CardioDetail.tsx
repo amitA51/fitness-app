@@ -10,30 +10,45 @@
 // part; splits, the route and the coach notes always read ONE part (each part
 // on its own card when there are several, the running part for the coach).
 
-import { Share2 } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Pencil, Share2, Trash2 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { showToast } from '../../components/ui/GlobalToast';
 import PageHeader from '../../components/ui/PageHeader';
+import { Sheet } from '../../components/ui/Sheet';
 import { useData } from '../../contexts/DataContext';
 import { readAthleteProfile } from '../../services/intelligence/profile';
 import { effectiveHrMax, useCardioPrefs } from '../../services/running/cardioPrefs';
-import type { WorkoutSession } from '../../types';
+import { deleteWorkoutSession, saveWorkoutSession } from '../../services/sessionDb';
+import type { RunType, WorkoutSession } from '../../types';
 import {
   type CardioEffort,
+  RUN_TYPES,
   RUN_TYPE_LABELS,
   UNIT_KM,
+  UNIT_M,
   cardioActivityConfig,
+  cardioCaloriesOf,
   cardioDistance,
   cardioEffortsOf,
   cardioPace,
   formatClock,
   hrZoneOf,
   hrZones,
+  parseDecimal,
   recordsHeldBy,
+  resolveCardioActivity,
 } from '../../utils/cardio';
-import { formatHebrewDate, formatHebrewTime } from '../../utils/dateUtils';
+import { formatHebrewDate, formatHebrewTime, toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 import { shareWorkoutCard } from '../../utils/workoutShareCard';
+import {
+  DurationField,
+  type DurationParts,
+  durationPartsToSec,
+  secToDurationParts,
+} from './components/DurationField';
 import { RouteMap } from './components/RouteMap';
 import { CardioParts } from './detail/CardioParts';
 import { CardioStats } from './detail/CardioStats';
@@ -69,23 +84,388 @@ interface CardioDetailProps {
 }
 
 export default function CardioDetail(props: CardioDetailProps) {
-  const efforts = useMemo(() => cardioEffortsOf(props.session), [props.session]);
+  const [currentSession, setCurrentSession] = useState<WorkoutSession>(props.session);
+  useEffect(() => {
+    setCurrentSession(props.session);
+  }, [props.session]);
+
+  const efforts = useMemo(() => cardioEffortsOf(currentSession), [currentSession]);
   const primary = useMemo(() => primaryEffort(efforts), [efforts]);
   // WorkoutDetail only routes real cardio sessions here; nothing recorded → nothing to show.
   if (!primary) return null;
-  return <CardioDetailView {...props} efforts={efforts} primary={primary} />;
+  return (
+    <CardioDetailView
+      {...props}
+      session={currentSession}
+      onSessionUpdated={setCurrentSession}
+      efforts={efforts}
+      primary={primary}
+    />
+  );
 }
 
 interface CardioDetailViewProps extends CardioDetailProps {
   efforts: CardioEffort[];
   primary: CardioEffort;
+  onSessionUpdated: (next: WorkoutSession) => void;
 }
 
-function CardioDetailView({ session, justSaved, onBack, efforts, primary }: CardioDetailViewProps) {
-  const { sessions } = useData();
+function localTimeHHMM(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(d.getTime())) return '12:00';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function CardioEditSheet({
+  isOpen,
+  onClose,
+  session,
+  primary,
+  weightKg,
+  onSaved,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  session: WorkoutSession;
+  primary: CardioEffort;
+  weightKg: number | null;
+  onSaved: (updated: WorkoutSession) => Promise<void>;
+}) {
+  const uid = useId();
+  const config = cardioActivityConfig(primary.activity);
+  const unit = config.distanceUnit;
+  const asksDistance = config.distance !== 'none';
+
+  const [date, setDate] = useState(
+    () => session.date || toLocalDateStr(new Date(session.startTime))
+  );
+  const [time, setTime] = useState(() => localTimeHHMM(session.endTime ?? session.startTime));
+  const [duration, setDuration] = useState<DurationParts>(() =>
+    secToDurationParts(primary.durationSec)
+  );
+  const [distance, setDistance] = useState(() => {
+    if (!asksDistance || primary.distanceKm <= 0) return '';
+    return unit === 'm'
+      ? String(Math.round(primary.distanceKm * 1000))
+      : String(Number(primary.distanceKm.toFixed(2)));
+  });
+  const [runType, setRunType] = useState<RunType | null>(primary.runType);
+  const [avgHr, setAvgHr] = useState(() =>
+    primary.avgHr ? String(Math.round(primary.avgHr)) : ''
+  );
+  const [calories, setCalories] = useState(() =>
+    primary.typedCalories ? String(Math.round(primary.typedCalories)) : ''
+  );
+  const [notes, setNotes] = useState(() => session.notes ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDate(session.date || toLocalDateStr(new Date(session.startTime)));
+    setTime(localTimeHHMM(session.endTime ?? session.startTime));
+    setDuration(secToDurationParts(primary.durationSec));
+    setDistance(
+      !asksDistance || primary.distanceKm <= 0
+        ? ''
+        : unit === 'm'
+          ? String(Math.round(primary.distanceKm * 1000))
+          : String(Number(primary.distanceKm.toFixed(2)))
+    );
+    setRunType(primary.runType);
+    setAvgHr(primary.avgHr ? String(Math.round(primary.avgHr)) : '');
+    setCalories(primary.typedCalories ? String(Math.round(primary.typedCalories)) : '');
+    setNotes(session.notes ?? '');
+    setError(null);
+    setSaving(false);
+  }, [isOpen, session, primary, asksDistance, unit]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+
+    const durationSec = durationPartsToSec(duration);
+    if (durationSec === null || durationSec > 24 * 3600) {
+      setError('יש להזין משך תקין (עד 24 שעות).');
+      return;
+    }
+
+    const parsedDistRaw = asksDistance ? parseDecimal(distance) : null;
+    if (asksDistance && distance.trim() !== '' && parsedDistRaw === null) {
+      setError('המרחק שהוזן אינו תקין.');
+      return;
+    }
+    const distanceKm =
+      parsedDistRaw !== null ? (unit === 'm' ? parsedDistRaw / 1000 : parsedDistRaw) : undefined;
+
+    const parsedHr = avgHr.trim() !== '' ? parseDecimal(avgHr) : null;
+    if (avgHr.trim() !== '' && (parsedHr === null || parsedHr < 30 || parsedHr > 230)) {
+      setError('יש להזין דופק ממוצע בין 30 ל-230.');
+      return;
+    }
+
+    const parsedKcal = calories.trim() !== '' ? parseDecimal(calories) : null;
+    if (calories.trim() !== '' && (parsedKcal === null || parsedKcal <= 0)) {
+      setError('ערך הקלוריות אינו תקין.');
+      return;
+    }
+
+    const end = new Date(`${date}T${time || '12:00'}`);
+    if (Number.isNaN(end.getTime())) {
+      setError('התאריך או השעה אינם תקינים.');
+      return;
+    }
+
+    const start = new Date(end.getTime() - durationSec * 1000);
+    const nowISO = new Date().toISOString();
+
+    // Update the matching primary cardio exercise while preserving route, splits, external, and sibling parts.
+    let patchedPrimary = false;
+    const exercises = session.exercises.map((ex) => {
+      if (patchedPrimary) return ex;
+      const act = resolveCardioActivity(ex);
+      if (act !== primary.activity || ex.exerciseId !== primary.exerciseId) return ex;
+      patchedPrimary = true;
+      const firstSet = ex.sets[0];
+      const nextFirstSet = firstSet
+        ? {
+            ...firstSet,
+            duration: durationSec,
+            distanceKm,
+            avgHr: parsedHr !== null ? Math.round(parsedHr) : undefined,
+            calories: parsedKcal !== null ? Math.round(parsedKcal) : undefined,
+            completedAt: end.toISOString(),
+          }
+        : undefined;
+      return {
+        ...ex,
+        runType: config.runTypes ? (runType ?? undefined) : ex.runType,
+        sets: nextFirstSet ? [nextFirstSet, ...ex.sets.slice(1)] : ex.sets,
+      };
+    });
+
+    const totalDur = exercises.reduce(
+      (sum, ex) => sum + ex.sets.reduce((sSum, st) => sSum + (st.duration ?? 0), 0),
+      0
+    );
+
+    const updated: WorkoutSession = {
+      ...session,
+      date: toLocalDateStr(start),
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+      duration: totalDur > 0 ? totalDur : durationSec,
+      notes: notes.trim(),
+      exercises,
+      caloriesBurned: cardioCaloriesOf(exercises, weightKg),
+      updatedAt: nowISO,
+    };
+
+    setSaving(true);
+    setError(null);
+    try {
+      await onSaved(updated);
+    } catch {
+      setError('שמירת השינויים נכשלה. נסו שוב.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet isOpen={isOpen} onClose={onClose} title={`עריכת ${config.label}`} desktopSize="md">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        noValidate
+        className="page-stack"
+        style={{ gap: 16 }}
+      >
+        <div className="cardio-row">
+          <div className="cardio-field">
+            <label className="cardio-label" htmlFor={`${uid}-date`}>
+              תאריך
+            </label>
+            <input
+              id={`${uid}-date`}
+              type="date"
+              className="input"
+              value={date}
+              max={toLocalDateStr(new Date())}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
+          <div className="cardio-field">
+            <label className="cardio-label" htmlFor={`${uid}-time`}>
+              שעת סיום
+            </label>
+            <input
+              id={`${uid}-time`}
+              type="time"
+              className="input"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <DurationField label="זמן" value={duration} onChange={setDuration} />
+
+        {asksDistance && (
+          <div className="cardio-field">
+            <label className="cardio-label" htmlFor={`${uid}-dist`}>
+              מרחק
+            </label>
+            <div className="cardio-unit-input" dir="ltr">
+              <input
+                id={`${uid}-dist`}
+                className="input"
+                inputMode="decimal"
+                value={distance}
+                onChange={(e) => setDistance(e.target.value.replace(/[^\d.,]/g, ''))}
+              />
+              <span className="cardio-unit">{unit === 'm' ? UNIT_M : UNIT_KM}</span>
+            </div>
+          </div>
+        )}
+
+        {config.runTypes && (
+          <div className="cardio-field" role="group" aria-labelledby={`${uid}-rt`}>
+            <span id={`${uid}-rt`} className="cardio-label">
+              סוג הריצה
+            </span>
+            <div className="cardio-chips">
+              {RUN_TYPES.map((rt) => (
+                <button
+                  key={rt}
+                  type="button"
+                  className="cardio-chip focus-ring"
+                  aria-pressed={runType === rt}
+                  onClick={() => setRunType(runType === rt ? null : rt)}
+                >
+                  {RUN_TYPE_LABELS[rt]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="cardio-row">
+          <div className="cardio-field">
+            <label className="cardio-label" htmlFor={`${uid}-hr`}>
+              דופק ממוצע
+            </label>
+            <div className="cardio-unit-input" dir="ltr">
+              <input
+                id={`${uid}-hr`}
+                className="input"
+                inputMode="numeric"
+                value={avgHr}
+                onChange={(e) => setAvgHr(e.target.value.replace(/\D/g, ''))}
+              />
+              <span className="cardio-unit">bpm</span>
+            </div>
+          </div>
+          <div className="cardio-field">
+            <label className="cardio-label" htmlFor={`${uid}-kcal`}>
+              קלוריות
+            </label>
+            <div className="cardio-unit-input" dir="ltr">
+              <input
+                id={`${uid}-kcal`}
+                className="input"
+                inputMode="numeric"
+                value={calories}
+                onChange={(e) => setCalories(e.target.value.replace(/\D/g, ''))}
+              />
+              <span className="cardio-unit">קק״ל</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="cardio-field">
+          <label className="cardio-label" htmlFor={`${uid}-notes`}>
+            הערות
+          </label>
+          <textarea
+            id={`${uid}-notes`}
+            className="input"
+            rows={2}
+            maxLength={500}
+            dir="auto"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        {error && (
+          <p className="cardio-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          className="start-workout-btn focus-ring"
+          disabled={saving}
+          style={{ minHeight: 48 }}
+        >
+          {saving ? 'שומרים…' : 'שמירת שינויים'}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+function CardioDetailView({
+  session,
+  justSaved,
+  onBack,
+  efforts,
+  primary,
+  onSessionUpdated,
+}: CardioDetailViewProps) {
+  const { sessions, refreshData } = useData();
   const prefs = useCardioPrefs();
   const config = cardioActivityConfig(primary.activity);
   const multi = efforts.length > 1;
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+  const weightKg = readAthleteProfile().weightKg;
+
+  const handleSaveEdit = useCallback(
+    async (updated: WorkoutSession) => {
+      await saveWorkoutSession(updated);
+      onSessionUpdated(updated);
+      await refreshData?.().catch((err: unknown) =>
+        logger.workout.warn('cardio: refresh after edit failed', err)
+      );
+      setEditing(false);
+      showToast('האימון עודכן');
+    },
+    [onSessionUpdated, refreshData]
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(undefined);
+    try {
+      await deleteWorkoutSession(session.id);
+      await refreshData?.().catch((err: unknown) =>
+        logger.workout.warn('cardio: refresh after delete failed', err)
+      );
+      setConfirmDelete(false);
+      showToast('האימון נמחק');
+      onBack();
+    } catch (err: unknown) {
+      logger.workout.error('cardio: delete failed', err);
+      setDeleteError('מחיקת האימון נכשלה. נסו שוב.');
+    } finally {
+      setDeleting(false);
+    }
+  }, [deleting, session.id, refreshData, onBack]);
 
   const summary = useMemo(
     () => summarizeEfforts(efforts, readAthleteProfile().weightKg, session.caloriesBurned),
@@ -174,14 +554,36 @@ function CardioDetailView({ session, justSaved, onBack, efforts, primary }: Card
         }
         onBack={onBack}
         action={
-          <button
-            type="button"
-            className="cardio-icon-btn focus-ring"
-            aria-label="שיתוף"
-            onClick={handleShare}
-          >
-            <Share2 size={18} aria-hidden="true" />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="cardio-icon-btn focus-ring"
+              aria-label="עריכה"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil size={17} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="cardio-icon-btn focus-ring"
+              aria-label="מחיקה"
+              onClick={() => {
+                setDeleteError(undefined);
+                setConfirmDelete(true);
+              }}
+              style={{ color: 'var(--color-error-fg)' }}
+            >
+              <Trash2 size={17} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="cardio-icon-btn focus-ring"
+              aria-label="שיתוף"
+              onClick={handleShare}
+            >
+              <Share2 size={18} aria-hidden="true" />
+            </button>
+          </div>
         }
       />
 
@@ -304,6 +706,28 @@ function CardioDetailView({ session, justSaved, onBack, efforts, primary }: Card
           )}
         </div>
       </div>
+
+      <CardioEditSheet
+        isOpen={editing}
+        onClose={() => setEditing(false)}
+        session={session}
+        primary={primary}
+        weightKg={weightKg}
+        onSaved={handleSaveEdit}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        variant="danger"
+        title="מחיקת אימון"
+        description="האימון יימחק מההיסטוריה ומהסטטיסטיקות. פעולה זו אינה הפיכה."
+        confirmLabel="מחיקה"
+        isPending={deleting}
+        pendingLabel="מוחקים…"
+        errorMessage={deleteError}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

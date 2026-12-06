@@ -3,9 +3,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { webPlatform } from '../../../platform/web';
-import { playDing } from '../../../utils/audio';
 import { HAPTIC_PATTERNS } from '../../../utils/haptics';
-import { useWorkoutDispatch, useWorkoutSettingsRaw } from '../core/WorkoutContext';
+import { useWorkoutDispatch, useWorkoutSettingsRaw, useWorkoutState } from '../core/WorkoutContext';
 
 /**
  * Format seconds to time string (MM:SS or H:MM:SS)
@@ -62,7 +61,26 @@ export function useWorkoutTimer({
       setSeconds(calculateElapsed());
     }, 1000);
 
-    return () => clearInterval(intervalId);
+    // Resync immediately on wake / bfcache restore (iOS Safari) / focus
+    const resyncElapsed = () => {
+      setSeconds(calculateElapsed());
+    };
+    const removeVisibility = webPlatform.onVisibilityChange((hidden) => {
+      if (!hidden) resyncElapsed();
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', resyncElapsed);
+      window.addEventListener('focus', resyncElapsed);
+    }
+
+    return () => {
+      clearInterval(intervalId);
+      removeVisibility();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', resyncElapsed);
+        window.removeEventListener('focus', resyncElapsed);
+      }
+    };
   }, [startTimestamp, totalPausedTime, isPaused]);
 
   return {
@@ -81,12 +99,15 @@ export function useRestTimer(
   endTime: number | null,
   active: boolean,
   // When true the countdown is frozen: the last computed timeLeft is held and
-  // no ding / SYNC_REST_TIMER fires. Pause is also encoded upstream as a
-  // negative endTime; this param lets callers freeze without re-encoding.
+  // no SYNC_REST_TIMER fires. Pause is also encoded upstream as a negative
+  // endTime; this param lets callers freeze without re-encoding.
   isPaused = false,
   // Body text for the screen-off rest-end notification (next-set hint + target).
   // Undefined falls back to a generic body.
-  nextSetBody?: string
+  nextSetBody?: string,
+  // Optional authoritative total rest duration (seconds) from reducer state.
+  // Prevents +/-15s adjustments from resetting the progress ring to 0%.
+  totalTimeOverride?: number
 ): {
   /** Whole seconds remaining. Updates at 1Hz, on the second boundary. */
   timeLeft: number;
@@ -96,14 +117,14 @@ export function useRestTimer(
 } {
   const [timeLeft, setTimeLeft] = useState(0);
   const totalTimeRef = useRef<number>(0);
-  const soundPlayedRef = useRef<boolean>(false);
+  const endDispatchedRef = useRef<boolean>(false);
   const speakTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dispatch = useWorkoutDispatch();
+  const workoutState = useWorkoutState();
   const workoutSettings = useWorkoutSettingsRaw();
-  // Rest-end ding honors the rest-timer sound toggle, matching the REST_END
-  // gate in WorkoutProvider (restTimerSound). The global soundEnabled flag is
-  // already enforced inside playDing()/playBeep(); this adds the rest-specific
-  // opt-out so a user who silenced only the rest timer doesn't hear the ding.
+  const stateTotalTime = workoutState.restTimer?.totalTime ?? 0;
+  // Rest-end notification honors the rest-timer sound & vibrate opt-outs,
+  // matching the REST_END gate owned by WorkoutProvider.
   const restTimerSoundEnabled = workoutSettings.restTimerSound !== false;
   const restTimerVibrateEnabled = workoutSettings.restTimerVibrate !== false;
   // Latest next-set body kept in a ref so the screen-off scheduler reads it
@@ -197,12 +218,13 @@ export function useRestTimer(
   // rather than up to 100ms late.
   useEffect(() => {
     if (!active || !endTime) {
+      totalTimeRef.current = 0;
       setTimeLeft(0);
       return;
     }
 
     // Explicitly paused: hold whatever is currently displayed and schedule
-    // nothing, so the countdown neither advances nor fires the rest-end ding.
+    // nothing, so the countdown neither advances nor fires SYNC_REST_TIMER.
     if (isPaused) {
       return;
     }
@@ -211,7 +233,7 @@ export function useRestTimer(
     // NEGATIVE endTime (-remainingMs). Hold the displayed time at the frozen
     // remaining instead of running the countdown — otherwise `(endTime - now)`
     // is always negative, snapping the display to 00:00 and firing a spurious
-    // rest-end ding/dispatch the moment the timer is paused.
+    // rest-end dispatch the moment the timer is paused.
     if (endTime <= 0) {
       const frozenLeft = Math.ceil(-endTime / 1000);
       totalTimeRef.current = Math.max(totalTimeRef.current, frozenLeft);
@@ -219,23 +241,19 @@ export function useRestTimer(
       return;
     }
 
-    // Reset sound flag on new timer
-    soundPlayedRef.current = false;
+    // Reset end-dispatch guard on new / extended timer
+    endDispatchedRef.current = false;
 
     const secondsRemaining = () => Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const fireEnd = () => {
-      // Trigger when reaching 0. The local ding plays immediately; we also
-      // dispatch SYNC_REST_TIMER so the reducer clears restTimer.active and
-      // sets pendingHaptic='REST_END' (honoring vibrate/sound settings) even
-      // when the timer ends in the FOREGROUND — previously this only happened
-      // on visibilitychange, leaving the timer stuck active. soundPlayedRef
-      // guards against re-firing if a resync lands after the final tick.
-      if (soundPlayedRef.current) return;
-      soundPlayedRef.current = true;
-      if (restTimerSoundEnabled) playDing();
+      // Single owner of rest-end audio+haptics is WorkoutProvider (via
+      // SYNC_REST_TIMER -> pendingHaptic='REST_END'). Dispatching here clears
+      // restTimer.active and triggers the single sound + haptic cue cleanly.
+      if (endDispatchedRef.current) return;
+      endDispatchedRef.current = true;
       dispatch({ type: 'SYNC_REST_TIMER' });
     };
 
@@ -257,10 +275,11 @@ export function useRestTimer(
       scheduleNextTick();
     }
 
-    // Total is stored in whole seconds too, so `progress` below can never be a
-    // fraction-of-a-second off and produce a negative value on the first tick.
+    // Preserve totalTime across +/-15s adjustments instead of resetting to
+    // initialLeft (which jumped the SVG progress ring back to 0%).
     const initialLeft = secondsRemaining();
-    totalTimeRef.current = initialLeft;
+    totalTimeRef.current =
+      totalTimeRef.current > 0 ? Math.max(totalTimeRef.current, initialLeft) : initialLeft;
     setTimeLeft(initialLeft);
 
     if (initialLeft <= 0) {
@@ -269,33 +288,57 @@ export function useRestTimer(
       scheduleNextTick();
     }
 
-    // Background tabs throttle timers to as little as once per minute, so on
-    // return the number could otherwise be stale (or the end missed entirely)
-    // until the throttled callback happens to land. Resync immediately instead.
-    const removeVisibility = webPlatform.onVisibilityChange((hidden) => {
-      if (hidden) return;
+    // Background tabs / iOS Safari bfcache throttle timers, so resync
+    // immediately on visibilitychange, pageshow, and focus.
+    const resync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (timeoutId) clearTimeout(timeoutId);
       tick();
+    };
+
+    const removeVisibility = webPlatform.onVisibilityChange((hidden) => {
+      if (hidden) return;
+      resync();
     });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', resync);
+      window.addEventListener('focus', resync);
+    }
 
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
       removeVisibility();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', resync);
+        window.removeEventListener('focus', resync);
+      }
       if (speakTimeoutRef.current) {
         clearTimeout(speakTimeoutRef.current);
         speakTimeoutRef.current = null;
       }
     };
-  }, [endTime, active, isPaused, dispatch, restTimerSoundEnabled]);
+  }, [endTime, active, isPaused, dispatch]);
+
+  const explicitTotal = !active
+    ? 0
+    : typeof totalTimeOverride === 'number' && totalTimeOverride > 0
+      ? totalTimeOverride
+      : stateTotalTime > 0
+        ? stateTotalTime
+        : totalTimeRef.current;
+  const effectiveTotal = Math.max(explicitTotal, timeLeft);
 
   const progress =
-    totalTimeRef.current > 0 ? ((totalTimeRef.current - timeLeft) / totalTimeRef.current) * 100 : 0;
+    effectiveTotal > 0
+      ? Math.min(100, Math.max(0, ((effectiveTotal - timeLeft) / effectiveTotal) * 100))
+      : 0;
 
   return {
     timeLeft,
     formatted: formatTime(timeLeft),
     progress,
-    totalTime: totalTimeRef.current,
+    totalTime: effectiveTotal,
   };
 }
 

@@ -62,6 +62,14 @@ export interface AggregatedInsights {
   readonly allDeltas: readonly ProgressDelta[];
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/** Parse a `YYYY-MM-DD` calendar key into UTC midnight epoch ms (DST-immune). */
+function parseCalendarDayUtcMs(dateStr: string): number {
+  const [y, m, d] = dateStr.split('-').map(Number) as [number, number, number];
+  return Date.UTC(y, m - 1, d);
+}
+
 const EMPTY: AggregatedInsights = {
   currentStreak: 0,
   longestStreak: 0,
@@ -116,7 +124,9 @@ export function aggregateInsights(
 
   // --- SINGLE PASS ---
   for (const session of sessions) {
-    const isCompleted = session.status === 'completed' || Boolean(session.endTime);
+    const isCompleted =
+      session.status === 'completed' ||
+      (session.status !== 'cancelled' && Boolean(session.endTime));
 
     if (isCompleted) {
       totalWorkouts++;
@@ -127,6 +137,13 @@ export function aggregateInsights(
       if (startMs > latestStartMs) {
         latestStartMs = startMs;
         latestSession = session;
+      }
+
+      // Streak: collect unique local calendar dates from completed sessions only
+      const d = new Date(session.startTime);
+      if (!Number.isNaN(d.getTime())) {
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        streakDateSet.add(dateStr);
       }
 
       // Week-over-week volume
@@ -151,7 +168,7 @@ export function aggregateInsights(
           }
         }
 
-        // PRs (weight + volume)
+        // PRs (weight + volume) — deterministic IDs keep React keys stable across recomputes
         for (const set of exercise.sets) {
           if (!set.completedAt || set.isWarmup) continue;
           const key = exercise.exerciseId || exercise.id;
@@ -161,7 +178,7 @@ export function aggregateInsights(
             const existing = prMap.get(wKey);
             if (!existing || set.weight > existing.weight) {
               prMap.set(wKey, {
-                id: crypto.randomUUID(),
+                id: wKey,
                 exerciseId: key,
                 exerciseName: exercise.exerciseName || 'Unknown',
                 date: session.date || session.startTime,
@@ -179,7 +196,7 @@ export function aggregateInsights(
             const existing = prMap.get(vKey);
             if (!existing || vol > (existing.value ?? 0)) {
               prMap.set(vKey, {
-                id: crypto.randomUUID(),
+                id: vKey,
                 exerciseId: key,
                 exerciseName: exercise.exerciseName || 'Unknown',
                 date: session.date || session.startTime,
@@ -205,11 +222,6 @@ export function aggregateInsights(
         }
       }
     }
-
-    // Streak: collect unique dates from ALL sessions (matches achievementService)
-    const d = new Date(session.startTime);
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    streakDateSet.add(dateStr);
   }
 
   // --- POST-PASS: streak computation (requires sorted unique dates) ---
@@ -237,13 +249,12 @@ export function aggregateInsights(
   }
 
   // --- POST-PASS: muscle groups days-since ---
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const todayMs = new Date(todayStr).getTime();
+  const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const muscleGroups: MuscleGroupLastTrained[] = Array.from(muscleLastDate.entries()).map(
     ([muscle, date]) => ({
       muscle,
       lastDate: date,
-      daysSince: Math.floor((todayMs - new Date(date).getTime()) / (1000 * 60 * 60 * 24)),
+      daysSince: Math.floor((todayUtcMs - parseCalendarDayUtcMs(date)) / MS_PER_DAY),
     })
   );
   const neglectedMuscles = muscleGroups.filter((mg) => mg.daysSince >= 7).map((mg) => mg.muscle);
@@ -300,8 +311,9 @@ export function aggregateInsights(
 }
 
 /**
- * Streak computation from a set of unique date strings.
- * Mirrors achievementService.calculateStreak logic.
+ * Streak computation from a set of unique `YYYY-MM-DD` date strings.
+ * Uses UTC midnight timestamps (`Date.UTC`) so consecutive-day math is exact
+ * across DST spring-forward (23h) and fall-back (25h) calendar transitions.
  */
 export function computeStreak(
   dateSet: ReadonlySet<string>,
@@ -309,58 +321,45 @@ export function computeStreak(
 ): { currentStreak: number; longestStreak: number } {
   if (dateSet.size === 0) return { currentStreak: 0, longestStreak: 0 };
 
-  const uniqueDates = Array.from(dateSet).sort().reverse();
+  const sortedAscMs = Array.from(dateSet)
+    .map(parseCalendarDayUtcMs)
+    .filter((ms) => Number.isFinite(ms))
+    .sort((a, b) => a - b);
 
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
+  if (sortedAscMs.length === 0) return { currentStreak: 0, longestStreak: 0 };
 
-  let anchor = new Date(today);
-  if (uniqueDates.length > 0) {
-    const parts = (uniqueDates[0] as string).split('-').map(Number) as [number, number, number];
-    const latestLocal = new Date(parts[0], parts[1] - 1, parts[2]);
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    if (latestLocal.getTime() === yesterday.getTime()) {
-      anchor = yesterday;
-    }
-  }
+  const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterdayUtcMs = todayUtcMs - MS_PER_DAY;
+  const latestMs = sortedAscMs[sortedAscMs.length - 1];
 
-  // currentStreak: consecutive days ending at anchor
+  const anchorUtcMs = latestMs === yesterdayUtcMs ? yesterdayUtcMs : todayUtcMs;
+
+  // currentStreak: consecutive UTC calendar days ending at anchor
   let currentStreak = 0;
-  for (let i = 0; i < uniqueDates.length; i++) {
-    const dateStr = uniqueDates[i];
-    if (!dateStr) continue;
-    const [y, m, d] = dateStr.split('-').map(Number) as [number, number, number];
-    const date = new Date(y, m - 1, d);
-    const expectedDate = new Date(anchor);
-    expectedDate.setDate(anchor.getDate() - i);
-    if (date.getTime() === expectedDate.getTime()) {
+  for (let i = sortedAscMs.length - 1; i >= 0; i--) {
+    const dayMs = sortedAscMs[i];
+    if (dayMs === undefined) continue;
+    const expectedUtcMs = anchorUtcMs - currentStreak * MS_PER_DAY;
+    if (dayMs === expectedUtcMs) {
       currentStreak++;
-    } else {
+    } else if (dayMs < expectedUtcMs) {
       break;
     }
   }
 
-  // longestStreak: longest run of consecutive calendar days in sorted dates
-  const sorted = Array.from(dateSet).sort(); // ascending
-  let longestStreak = sorted.length > 0 ? 1 : 0;
+  // longestStreak: longest run of consecutive UTC calendar days
+  let longestStreak = 1;
   let run = 1;
-  for (let i = 1; i < sorted.length; i++) {
-    const [py, pm, pd] = (sorted[i - 1] as string).split('-').map(Number) as [
-      number,
-      number,
-      number,
-    ];
-    const [cy, cm, cd] = (sorted[i] as string).split('-').map(Number) as [number, number, number];
-    const prev = new Date(py, pm - 1, pd);
-    const curr = new Date(cy, cm - 1, cd);
-    const diff = curr.getTime() - prev.getTime();
-    if (diff === 86400000) {
+  for (let i = 1; i < sortedAscMs.length; i++) {
+    const prevMs = sortedAscMs[i - 1];
+    const currMs = sortedAscMs[i];
+    if (prevMs === undefined || currMs === undefined) continue;
+    if (currMs - prevMs === MS_PER_DAY) {
       run++;
-    } else {
+    } else if (currMs !== prevMs) {
       run = 1;
     }
-    longestStreak = Math.max(longestStreak, run);
+    if (run > longestStreak) longestStreak = run;
   }
 
   return { currentStreak, longestStreak };

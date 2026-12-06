@@ -13,7 +13,7 @@ const getMyCoachProfile = vi.fn();
 const getMySubscription = vi.fn();
 const getMyProfile = vi.fn();
 
-vi.mock('../../services/coach', () => ({
+vi.mock('../../services/coach/relationshipService', () => ({
   getMyCoachProfile: () => getMyCoachProfile(),
   getMySubscription: () => getMySubscription(),
 }));

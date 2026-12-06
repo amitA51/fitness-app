@@ -9,44 +9,53 @@
 
 import { memo, useEffect, useId, useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
+import type { BodyWeightEntry } from '../../../services/bodyStatsService';
+import { todayStr } from '../../../utils/dateUtils';
 
 export const AddWeightModal = memo(function AddWeightModal({
   isOpen,
   onSave,
   onClose,
+  initialEntry = null,
 }: {
   isOpen: boolean;
-  onSave: (weight: number, notes: string) => Promise<void>;
+  onSave: (weight: number, notes: string, date?: string) => Promise<void>;
   onClose: () => void;
+  /** When provided, pre-fills the form to edit an existing weigh-in. */
+  initialEntry?: BodyWeightEntry | null;
 }) {
   const [weight, setWeight] = useState('');
+  const [date, setDate] = useState(todayStr);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const weightId = useId();
+  const dateId = useId();
 
-  // Fresh form on every open (parity with the former mount-on-open behavior).
+  // Fresh form on every open (or seed from `initialEntry` when editing).
   useEffect(() => {
     if (isOpen) {
-      setWeight('');
-      setNotes('');
+      setWeight(initialEntry ? String(initialEntry.weight) : '');
+      setDate(initialEntry?.date?.slice(0, 10) || todayStr());
+      setNotes(initialEntry?.notes ?? '');
       setSaving(false);
       setError(null);
     }
-  }, [isOpen]);
+  }, [isOpen, initialEntry]);
 
   // Mirror bodyStatsService validation (0 < weight < 700) so invalid input
   // (e.g. "-5") disables the CTA instead of throwing at save time.
   const parsedWeight = Number.parseFloat(weight);
   const isValidWeight = Number.isFinite(parsedWeight) && parsedWeight > 0 && parsedWeight < 700;
-  const canSave = !!weight && isValidWeight && !saving;
+  const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const canSave = !!weight && isValidWeight && isValidDate && !saving;
 
   const handleSave = async () => {
     if (!canSave) return;
     setSaving(true);
     setError(null);
     try {
-      await onSave(parsedWeight, notes);
+      await onSave(parsedWeight, notes, date);
     } catch {
       // Inline, below the input — the sheet stays open so the value isn't lost.
       setError('שמירת המשקל נכשלה. נסו שוב.');
@@ -59,8 +68,15 @@ export const AddWeightModal = memo(function AddWeightModal({
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="עדכון משקל"
-      footer={<SaveButton onClick={handleSave} disabled={!canSave} saving={saving} label="שמירה" />}
+      title={initialEntry ? 'עריכת שקילה' : 'עדכון משקל'}
+      footer={
+        <SaveButton
+          onClick={handleSave}
+          disabled={!canSave}
+          saving={saving}
+          label={initialEntry ? 'שמירת שינויים' : 'שמירה'}
+        />
+      }
     >
       <div className="space-y-5">
         <div className="text-center py-4">
@@ -138,6 +154,41 @@ export const AddWeightModal = memo(function AddWeightModal({
             </p>
           )}
         </div>
+        <div>
+          <label
+            htmlFor={dateId}
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              color: 'var(--fs-muted)',
+              marginBottom: 6,
+              display: 'block',
+              fontWeight: 600,
+            }}
+          >
+            תאריך השקילה
+          </label>
+          <input
+            id={dateId}
+            type="date"
+            value={date}
+            max={todayStr()}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label="תאריך השקילה"
+            style={{
+              width: '100%',
+              minHeight: 44,
+              background: 'var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 12,
+              padding: '10px 14px',
+              color: 'var(--fs-ink)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              outline: 'none',
+            }}
+          />
+        </div>
         <input
           type="text"
           value={notes}
@@ -147,7 +198,7 @@ export const AddWeightModal = memo(function AddWeightModal({
           style={{
             width: '100%',
             background: 'var(--fs-surface-2)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
             borderRadius: 12,
             padding: '14px 16px',
             color: 'var(--fs-ink)',
@@ -184,17 +235,17 @@ export function SaveButton({
         padding: 16,
         minHeight: 44,
         borderRadius: 12,
-        background: disabled ? 'var(--fs-surface-2)' : 'var(--fs-primary)',
-        color: disabled ? 'var(--fs-muted)' : 'var(--fs-accent)',
+        background: disabled ? 'var(--fs-surface-2)' : 'var(--btn-primary-bg)',
+        color: disabled ? 'var(--fs-muted)' : 'var(--btn-primary-text)',
         fontFamily: 'var(--font-display)',
         fontWeight: 600,
         fontSize: 16,
         border: 'none',
         cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.4 : 1,
+        opacity: disabled ? 0.45 : 1,
       }}
     >
-      {saving ? '...שומר' : label}
+      {saving ? 'שומרים…' : label}
     </button>
   );
 }

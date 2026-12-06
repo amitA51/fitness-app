@@ -279,7 +279,10 @@ describe('clientStatusMeta — non-color severity cue', () => {
   });
 
   it('marks active as a filled accent dot and new as no dot', () => {
-    expect(clientStatusMeta('active')).toMatchObject({ color: 'var(--fs-accent)', dot: 'filled' });
+    expect(clientStatusMeta('active')).toMatchObject({
+      color: 'var(--fs-accent-text)',
+      dot: 'filled',
+    });
     expect(clientStatusMeta('new').dot).toBe('none');
   });
 });

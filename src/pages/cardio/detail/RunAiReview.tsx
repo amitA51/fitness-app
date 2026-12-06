@@ -1,16 +1,17 @@
 // ============================================================================
-// "ניתוח מלא של המאמן" — the AI coach's review of one run, on request.
+// "ניתוח מלא של המאמן" — the AI coach's streaming review of one run, on request.
 // ============================================================================
 // The store rules of ExerciseTutorial apply here too: the first use explains
 // what leaves the app and waits for an explicit OK (App Store 5.1.2(i)); every
 // answer says it was written by AI and can be reported (Google Play's
 // generative-AI policy). The review is cached per run for the browser session.
 
-import { Sparkles } from 'lucide-react';
+import { RotateCcw, Sparkles, Square } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AiAnswerFooter } from '../../../components/ai/AiAnswerFooter';
 import type { RunningCoach } from '../../../hooks/useRunningCoach';
 import { grantAiShareConsent, hasAiShareConsent } from '../../../services/ai/aiConsent';
+import type { ChatMessage } from '../../../services/ai/core';
 import type { RunInsight } from '../../../services/running';
 import type { CardioEffort } from '../../../utils/cardio';
 import { logger } from '../../../utils/logger';
@@ -19,18 +20,40 @@ import { type CachedReview, readCachedReview, writeCachedReview } from './runRev
 type Phase =
   | { kind: 'idle' }
   | { kind: 'consent' }
-  | { kind: 'loading' }
+  | { kind: 'loading'; streamed: string }
   | { kind: 'done'; review: CachedReview }
   | { kind: 'error'; message: string };
 
 const FALLBACK_ERROR = 'לא הצלחנו לקבל ניתוח כרגע. נסו שוב.';
 
+const RUN_REVIEW_PROMPT =
+  'נתחו את הריצה הזאת בשלושה חלקים קצרים: מה היה טוב, מה כדאי לשפר בפעם הבאה, ומה הריצה הבאה. עד 6 שורות, בלי לחזור על המספרים שכבר מוצגים לי.';
+
+const RUNNING_COACH_RULES = [
+  'אתה מאמן הריצה של המשתמש. ענה בעברית, בגוף שני רבים, קצר ומעשי (עד 8 שורות), בלי הקדמות.',
+  'בטיחות: אל תאבחן. כאב נקודתי בעצם, כאב במנוחה או בלילה, צליעה, כאב בחזה או סחרחורת — הורה לעצור ולפנות לאיש מקצוע.',
+  'השתמש רק במספרים שבנתונים. כתוב טווחים במילים ("6:30 עד 7:10", "3 עד 5 דקות") ולא עם מקף, כדי שיוצגו נכון בעברית.',
+].join('\n');
+
+/** Strip markdown while streaming (keeps trailing spaces/newlines until finalize). */
+const stripMarkdown = (text: string) => text.replace(/\*\*|__/g, '').replace(/^#{1,6}\s+/gm, '');
+
 /** Markdown the model sometimes adds — the answer is shown as plain text. */
-const cleanAnswer = (text: string) =>
-  text
-    .replace(/\*\*|__/g, '')
-    .replace(/^#{1,6}\s+/gm, '')
-    .trim();
+const cleanAnswer = (text: string) => stripMarkdown(text).trim();
+
+function isAbortError(error: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true;
+  if (error instanceof Error && error.name === 'AbortError') return true;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'cancelled'
+  ) {
+    return true;
+  }
+  return false;
+}
 
 interface RunAiReviewProps {
   sessionId: string;
@@ -56,13 +79,17 @@ export function RunAiReview({
     return cached ? { kind: 'done', review: cached } : { kind: 'idle' };
   });
   const requestRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
   const focusStartRef = useRef(false);
   const regionRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const consentId = useId();
 
-  // An answer that lands after the screen closed is dropped.
+  // Keep an in-flight review alive across unmount so an already-paid answer
+  // still lands in sessionStorage cache; only bump the request token so the
+  // unmounted component never updates state. Explicit cancellation happens via
+  // the Stop button (or when starting a replacement request).
   useEffect(
     () => () => {
       requestRef.current += 1;
@@ -82,28 +109,63 @@ export function RunAiReview({
 
   const request = useCallback(async () => {
     const token = ++requestRef.current;
-    setPhase({ kind: 'loading' });
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setPhase({ kind: 'loading', streamed: '' });
     let humanize: (error: unknown) => string = () => FALLBACK_ERROR;
+    let rawStreamed = '';
+
     try {
-      const errors = await import('../../../services/ai/errorMessages');
+      const [errors, ai, core] = await Promise.all([
+        import('../../../services/ai/errorMessages'),
+        import('../../../services/ai/runningCoach'),
+        import('../../../services/ai/core'),
+      ]);
+      if (token !== requestRef.current || controller.signal.aborted) return;
+
       humanize = errors.humanizeAIError;
-      const ai = await import('../../../services/ai/runningCoach');
       const question = ai.runForReview(effort, when, insights);
       const brief = ai.runningBrief({ ...coach, now: new Date() });
-      const answer = cleanAnswer(await ai.reviewRun(question, brief));
-      // Cached even if the screen closed meanwhile: the answer is paid for, and
-      // opening the run again should show it instead of asking again.
-      if (answer) writeCachedReview(cacheKey, { question, answer });
-      if (token !== requestRef.current) return;
+
+      const messages: ChatMessage[] = [
+        {
+          role: 'system',
+          content: ai.fitContext(`${RUNNING_COACH_RULES}\n\n${question}\n\n${brief}`),
+        },
+        { role: 'user', content: RUN_REVIEW_PROMPT },
+      ];
+
+      const fullReply = await core.streamAiChat(
+        messages,
+        (delta) => {
+          rawStreamed += delta;
+          if (token === requestRef.current && !controller.signal.aborted) {
+            setPhase({ kind: 'loading', streamed: stripMarkdown(rawStreamed) });
+          }
+        },
+        { signal: controller.signal, mode: 'running_coach' }
+      );
+
+      const answer = cleanAnswer(fullReply || rawStreamed);
+      if (answer && !controller.signal.aborted) {
+        writeCachedReview(cacheKey, { question, answer });
+      }
+      if (token !== requestRef.current || controller.signal.aborted) return;
       setPhase(
         answer
           ? { kind: 'done', review: { question, answer } }
           : { kind: 'error', message: FALLBACK_ERROR }
       );
     } catch (error) {
-      if (token !== requestRef.current) return;
+      if (token !== requestRef.current || isAbortError(error, controller.signal)) return;
       logger.ai.error('Run review failed', error);
       setPhase({ kind: 'error', message: humanize(error) });
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
     }
   }, [cacheKey, coach, effort, insights, when]);
 
@@ -123,7 +185,16 @@ export function RunAiReview({
     setPhase({ kind: 'idle' });
   };
 
+  const stop = () => {
+    requestRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    focusStartRef.current = true;
+    setPhase({ kind: 'idle' });
+  };
+
   const review = phase.kind === 'done' ? phase.review : null;
+  const streamingText = phase.kind === 'loading' ? phase.streamed : '';
 
   return (
     <div className="run-review">
@@ -157,7 +228,7 @@ export function RunAiReview({
         </div>
       )}
 
-      {review && (
+      {(review || streamingText) && (
         <h3 className="run-review-title">
           <Sparkles size={16} aria-hidden="true" />
           ניתוח המאמן
@@ -167,7 +238,7 @@ export function RunAiReview({
       {/* Only the status and the answer speak; the footer and the error stay out
           of the polite region so nothing is announced twice. */}
       <div ref={regionRef} className="run-review-live" aria-live="polite" tabIndex={-1}>
-        {phase.kind === 'loading' && (
+        {phase.kind === 'loading' && !streamingText && (
           <>
             <div className="run-review-skeleton" aria-hidden="true">
               <span />
@@ -177,12 +248,43 @@ export function RunAiReview({
             <p className="sr-only">המאמן מנתח את הריצה…</p>
           </>
         )}
+        {streamingText && (
+          <p className="run-review-text" dir="auto">
+            {streamingText}
+          </p>
+        )}
         {review && (
           <p className="run-review-text" dir="auto">
             {review.answer}
           </p>
         )}
       </div>
+
+      {phase.kind === 'loading' && (
+        <button
+          type="button"
+          onClick={stop}
+          className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            minHeight: 44,
+            padding: '0 14px',
+            borderRadius: 'var(--radius-full)',
+            border: '1px solid var(--fs-edge)',
+            background: 'var(--fs-surface)',
+            color: 'var(--fs-ink)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <Square size={13} aria-hidden="true" />
+          עצירה
+        </button>
+      )}
 
       {review && (
         <AiAnswerFooter
@@ -202,6 +304,7 @@ export function RunAiReview({
 
       {phase.kind === 'error' && (
         <button type="button" className="cta-secondary focus-ring" onClick={() => void request()}>
+          <RotateCcw size={16} aria-hidden="true" />
           נסו שוב
         </button>
       )}

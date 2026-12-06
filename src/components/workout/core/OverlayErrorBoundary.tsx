@@ -1,6 +1,7 @@
 // OverlayErrorBoundary - Lightweight error boundary for individual overlays
 // Catches errors in overlays/modals without crashing the entire workout
 
+import { AlertTriangle } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { logger } from '../../../utils/logger';
 
@@ -40,19 +41,46 @@ class OverlayErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 bg-black/90 z-error-boundary flex items-center justify-center p-6">
-          <div className="bg-[var(--bg-card)] rounded-2xl p-6 max-w-sm w-full text-center border border-white/10">
-            <div className="text-3xl mb-3" aria-hidden="true">
-              !
+        <div
+          dir="rtl"
+          role="alert"
+          className="fixed inset-0 z-error-boundary flex items-center justify-center p-6"
+          style={{ background: 'var(--color-scrim)' }}
+        >
+          <div
+            className="p-6 max-w-sm w-full text-center"
+            style={{
+              background: 'var(--fs-surface)',
+              borderRadius: 'var(--radius-2xl)',
+              border: '1px solid var(--color-border)',
+              boxShadow: 'var(--shadow-elevated)',
+            }}
+          >
+            <div
+              className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full"
+              style={{ background: 'var(--color-error-muted)' }}
+              aria-hidden="true"
+            >
+              <AlertTriangle size={24} style={{ color: 'var(--color-error-fg)' }} />
             </div>
-            <h3 className="text-white font-bold text-lg mb-2">
+            <h3
+              className="font-bold text-lg mb-2"
+              style={{ color: 'var(--fs-ink)', fontFamily: 'var(--font-body)' }}
+            >
               {this.props.fallbackLabel || 'שגיאה'}
             </h3>
-            <p className="text-white/60 text-sm mb-5">משהו השתבש. האימון שלכם לא נפגע.</p>
+            <p className="text-sm mb-5" style={{ color: 'var(--fs-muted)' }}>
+              משהו השתבש. האימון שלכם לא נפגע.
+            </p>
             <button
               type="button"
               onClick={this.handleDismiss}
-              className="w-full py-3 rounded-xl bg-[var(--fs-accent)] text-black font-bold active:scale-[0.98] transition-transform"
+              className="w-full min-h-[44px] px-5 py-3 rounded-full font-bold active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              style={{
+                background: 'var(--btn-primary-bg)',
+                color: 'var(--btn-primary-text)',
+                fontFamily: 'var(--font-body)',
+              }}
             >
               סגירה וחזרה לאימון
             </button>

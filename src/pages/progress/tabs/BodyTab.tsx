@@ -26,6 +26,7 @@ import {
   updateCheckInPhotos,
   uploadCheckInPhotos,
 } from '../../../services/coach/checkInService';
+import { todayStr } from '../../../utils/dateUtils';
 import { logger } from '../../../utils/logger';
 import {
   Lightbox,
@@ -44,8 +45,6 @@ const SUB_TABS: readonly SegmentOption<BodySubTab>[] = [
   { key: 'measurements', label: 'מידות' },
   { key: 'photos', label: 'תמונות' },
 ];
-
-const todayISO = (): string => new Date().toISOString().slice(0, 10);
 
 // ----------------------------------------------------------------------------
 // PhotoSection — trainee's own progress-photo timeline (self-service).
@@ -159,7 +158,7 @@ const PhotoSection = memo(function PhotoSection() {
       setUploading(true);
       setError(null);
       try {
-        const created = await submitCheckIn({ date: todayISO() });
+        const created = await submitCheckIn({ date: todayStr() });
         if (created.error || !created.id) {
           throw new Error(created.error ?? 'create_failed');
         }
@@ -369,6 +368,8 @@ export const BodyTab = memo(function BodyTab({
   latestMeasurement,
   measurements,
   onAddWeight,
+  onEditWeight,
+  onWeightChanged,
   onAddMeasurement,
 }: {
   latestWeight: BodyWeightEntry | null;
@@ -379,6 +380,8 @@ export const BodyTab = memo(function BodyTab({
   latestMeasurement: BodyMeasurement | null;
   measurements: BodyMeasurement[];
   onAddWeight: () => void;
+  onEditWeight?: (entry: BodyWeightEntry) => void;
+  onWeightChanged?: () => void;
   onAddMeasurement: () => void;
 }) {
   const [sub, setSub] = useState<BodySubTab>('weight');
@@ -439,6 +442,8 @@ export const BodyTab = memo(function BodyTab({
             bmiCategory={bmiCategory}
             weightEntries={weightEntries}
             onAdd={onAddWeight}
+            onEditEntry={onEditWeight}
+            onDataChanged={onWeightChanged}
           />
         </div>
       )}

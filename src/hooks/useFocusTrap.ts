@@ -15,6 +15,65 @@ export interface FocusTrapOptions {
   initialFocus?: string;
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Tracks active focus-trap containers so stacked modals never fight over Tab/Escape.
+const activeTrapStack: HTMLElement[] = [];
+
+function isElementHiddenOrDisabled(
+  el: HTMLElement,
+  container: HTMLElement,
+  allowNegativeTabIndex = false
+): boolean {
+  if (el.hasAttribute('disabled')) return true;
+  if (!allowNegativeTabIndex && el.getAttribute('tabindex') === '-1') return true;
+  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return true;
+
+  // Walk ancestors up to container (inclusive) to catch hidden/aria-hidden/inert subtrees.
+  let node: HTMLElement | null = el;
+  while (node) {
+    if (
+      node.hasAttribute('hidden') ||
+      node.getAttribute('aria-hidden') === 'true' ||
+      node.hasAttribute('inert')
+    ) {
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const style = window.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return true;
+      }
+    }
+    if (node === container) break;
+    node = node.parentElement;
+  }
+
+  return false;
+}
+
+function hasNonZeroRect(el: HTMLElement): boolean {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0;
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !isElementHiddenOrDisabled(el, container)
+  );
+
+  // Only enforce zero-rect filtering when layout geometry is active (real
+  // browsers or tests that mock bounding rects). jsdom reports 0x0 for every
+  // element by default because it has no layout engine.
+  const hasLayout = hasNonZeroRect(container) || candidates.some((el) => hasNonZeroRect(el));
+  if (!hasLayout) {
+    return candidates;
+  }
+
+  return candidates.filter((el) => hasNonZeroRect(el));
+}
+
 // Overload: called with (ref, options) or just (isActive: boolean)
 export function useFocusTrap(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -52,7 +111,9 @@ export function useFocusTrap(
     if (!isActive || !containerRef.current) return;
 
     const container = containerRef.current;
-    const previouslyFocusedElement = document.activeElement as HTMLElement;
+    const previouslyFocusedElement = document.activeElement as HTMLElement | null;
+
+    activeTrapStack.push(container);
 
     // Lock scroll when modal opens (new mode only)
     if (lockScroll) {
@@ -60,14 +121,12 @@ export function useFocusTrap(
       document.body.style.overflow = 'hidden';
     }
 
-    const getFocusable = () =>
-      Array.from(
-        container.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      );
+    const getFocusable = () => getFocusableElements(container);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Only the topmost active focus trap handles Tab/Escape so stacked modals don't fight.
+      if (activeTrapStack[activeTrapStack.length - 1] !== container) return;
+
       if (e.key === 'Escape' && closeOnEscape && onClose) {
         e.preventDefault();
         onClose();
@@ -75,20 +134,49 @@ export function useFocusTrap(
       }
 
       if (e.key !== 'Tab') return;
-      if (!container.contains(document.activeElement)) return;
 
       const focusable = getFocusable();
-      if (focusable.length === 0) return;
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      const activeEl = document.activeElement;
+      const isInside = activeEl !== null && container.contains(activeEl);
+
+      // Pull focus back into the trap whenever Tab/Shift+Tab fires while focus
+      // is outside the container (e.g. before autoFocus settles or after clicking chrome).
+      if (!isInside) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          last?.focus();
+        } else {
+          first?.focus();
+        }
+        return;
+      }
 
       if (e.shiftKey) {
-        if (document.activeElement === first || !container.contains(document.activeElement)) {
+        const beforeFirst =
+          first !== undefined &&
+          activeEl !== first &&
+          !focusable.includes(activeEl as HTMLElement) &&
+          (activeEl.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+        if (activeEl === first || activeEl === container || beforeFirst) {
           e.preventDefault();
           last?.focus();
         }
       } else {
-        if (document.activeElement === last) {
+        const afterLast =
+          last !== undefined &&
+          activeEl !== last &&
+          !focusable.includes(activeEl as HTMLElement) &&
+          (last.compareDocumentPosition(activeEl) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+        if (activeEl === last || afterLast) {
           e.preventDefault();
           first?.focus();
         }
@@ -102,7 +190,9 @@ export function useFocusTrap(
     if (autoFocus) {
       autoFocusTimerRef.current = setTimeout(() => {
         const preferred = initialFocus ? container.querySelector<HTMLElement>(initialFocus) : null;
-        (preferred ?? getFocusable()[0])?.focus();
+        const validPreferred =
+          preferred && !isElementHiddenOrDisabled(preferred, container, true) ? preferred : null;
+        (validPreferred ?? getFocusable()[0])?.focus();
       }, 50);
     } else if (isLegacyMode) {
       // Legacy mode: immediate focus without delay
@@ -114,11 +204,15 @@ export function useFocusTrap(
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      const stackIdx = activeTrapStack.lastIndexOf(container);
+      if (stackIdx !== -1) {
+        activeTrapStack.splice(stackIdx, 1);
+      }
       if (autoFocusTimerRef.current) clearTimeout(autoFocusTimerRef.current);
       if (lockScroll) {
         document.body.style.overflow = originalOverflowRef.current;
       }
-      if (restoreFocus && previouslyFocusedElement) {
+      if (restoreFocus && previouslyFocusedElement?.isConnected) {
         previouslyFocusedElement.focus?.();
       }
     };

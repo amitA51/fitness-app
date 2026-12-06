@@ -1,13 +1,20 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AIChatOptions, ChatMessage } from '../../../../services/ai/core';
 import { CoachChat } from '../CoachChat';
 
-const askRunningCoach = vi.fn();
+const streamAiChat = vi.hoisted(() =>
+  vi.fn<[ChatMessage[], (chunk: string) => void, AIChatOptions?], Promise<string>>()
+);
 const reportAiAnswer = vi.fn(async () => true);
 
-vi.mock('../../../../services/ai/runningCoach', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../services/ai/runningCoach')>()),
-  askRunningCoach: (...args: unknown[]) => askRunningCoach(...args),
+vi.mock('../../../../services/ai/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../services/ai/core')>()),
+  streamAiChat: (
+    messages: ChatMessage[],
+    onDelta: (chunk: string) => void,
+    options?: AIChatOptions
+  ) => streamAiChat(messages, onDelta, options),
 }));
 let authUser: { id: string } | null = { id: 'u1' };
 const clearGuest = vi.fn();
@@ -28,7 +35,7 @@ describe('CoachChat', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    askRunningCoach.mockReset();
+    streamAiChat.mockReset();
     reportAiAnswer.mockClear();
     authUser = { id: 'u1' };
     clearGuest.mockClear();
@@ -48,7 +55,7 @@ describe('CoachChat', () => {
   });
 
   it('asks for an explicit OK on first use, then answers with the AI footer', async () => {
-    askRunningCoach.mockResolvedValueOnce('השבוע: שלוש ריצות קלות וארוכה אחת.');
+    streamAiChat.mockResolvedValueOnce('השבוע: שלוש ריצות קלות וארוכה אחת.');
     render(<CoachChat getBrief={getBrief} subject="10 ק״מ" />);
 
     expect(screen.getByText(NOTICE)).toBeInTheDocument();
@@ -56,7 +63,13 @@ describe('CoachChat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'אישור ושליחה' }));
 
     expect(await screen.findByText('השבוע: שלוש ריצות קלות וארוכה אחת.')).toBeInTheDocument();
-    expect(askRunningCoach).toHaveBeenCalledWith('מה לעשות השבוע?', 'BRIEF', []);
+    expect(streamAiChat).toHaveBeenCalledTimes(1);
+    const [messages, , options] = streamAiChat.mock.calls[0]!;
+    expect(messages).toEqual([
+      { role: 'system', content: expect.stringContaining('BRIEF') },
+      { role: 'user', content: 'מה לעשות השבוע?' },
+    ]);
+    expect(options).toMatchObject({ mode: 'running_coach', signal: expect.any(AbortSignal) });
     expect(localStorage.getItem('ai_share_consent_running_v1')).not.toBeNull();
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'שלחו למאמן' })).toBeInTheDocument();
@@ -78,7 +91,7 @@ describe('CoachChat', () => {
   it('a suggested question only stages the text until the user agrees', () => {
     render(<CoachChat getBrief={getBrief} />);
     fireEvent.click(screen.getByRole('button', { name: 'איך רצים בחום?' }));
-    expect(askRunningCoach).not.toHaveBeenCalled();
+    expect(streamAiChat).not.toHaveBeenCalled();
     expect(screen.getByLabelText('השאלה שלכם')).toHaveValue('איך רצים בחום?');
     expect(screen.getByRole('button', { name: 'אישור ושליחה' })).toHaveFocus();
   });
@@ -92,7 +105,7 @@ describe('CoachChat', () => {
         { role: 'assistant', content: 'תשובה קודמת' },
       ])
     );
-    askRunningCoach.mockResolvedValueOnce('רוצו מוקדם בבוקר.');
+    streamAiChat.mockResolvedValueOnce('רוצו מוקדם בבוקר.');
     render(<CoachChat getBrief={getBrief} />);
 
     // An earlier conversation is back, so the suggestions step aside.
@@ -102,15 +115,18 @@ describe('CoachChat', () => {
     type('איך רצים בחום?');
     fireEvent.submit(screen.getByLabelText('השאלה שלכם'));
     expect(await screen.findByText('רוצו מוקדם בבוקר.')).toBeInTheDocument();
-    expect(askRunningCoach).toHaveBeenCalledWith('איך רצים בחום?', 'BRIEF', [
+    expect(streamAiChat).toHaveBeenCalledTimes(1);
+    expect(streamAiChat.mock.calls[0]?.[0]).toEqual([
+      { role: 'system', content: expect.stringContaining('BRIEF') },
       { role: 'user', content: 'שאלה קודמת' },
       { role: 'assistant', content: 'תשובה קודמת' },
+      { role: 'user', content: 'איך רצים בחום?' },
     ]);
   });
 
   it('shows a friendly error and sends the same question again on retry', async () => {
     localStorage.setItem('ai_share_consent_running_v1', '2026-10-22T00:00:00.000Z');
-    askRunningCoach
+    streamAiChat
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValueOnce('נסו 4 ריצות בשבוע.');
     render(<CoachChat getBrief={getBrief} />);
@@ -124,7 +140,11 @@ describe('CoachChat', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
     expect(await screen.findByText('נסו 4 ריצות בשבוע.')).toBeInTheDocument();
-    expect(askRunningCoach).toHaveBeenLastCalledWith('כמה לרוץ?', 'BRIEF', []);
+    expect(streamAiChat).toHaveBeenCalledTimes(2);
+    expect(streamAiChat.mock.calls[1]?.[0]).toEqual([
+      { role: 'system', content: expect.stringContaining('BRIEF') },
+      { role: 'user', content: 'כמה לרוץ?' },
+    ]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -134,6 +154,6 @@ describe('CoachChat', () => {
     const send = screen.getByRole('button', { name: 'שלחו למאמן' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(send);
-    expect(askRunningCoach).not.toHaveBeenCalled();
+    expect(streamAiChat).not.toHaveBeenCalled();
   });
 });

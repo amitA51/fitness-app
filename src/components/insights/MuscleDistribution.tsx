@@ -8,8 +8,9 @@
 
 import { memo, useMemo } from 'react';
 import { muscleLabel } from '../../constants/muscleNames';
+import { countsTowardMuscleWork } from '../../services/analytics/shared';
 import type { WorkoutSession } from '../../types';
-import { getWeekStart } from '../../utils/dateUtils';
+import { sessionsInWeek, weekStartAt } from '../../utils/trainingWeek';
 import { MuscleMap } from '../fitness/MuscleMap';
 import { Card } from '../ui/Card';
 
@@ -26,18 +27,17 @@ interface MuscleDatum {
 }
 
 const computeWeeklyMuscles = (sessions: WorkoutSession[]): MuscleDatum[] => {
-  const weekStart = getWeekStart(new Date());
-  const completed = sessions.filter(
-    (s) => s.status === 'completed' && new Date(s.startTime) >= weekStart
-  );
+  const completed = sessionsInWeek(sessions, weekStartAt(new Date(), 0));
 
   const muscleMap = new Map<string, number>();
   for (const s of completed) {
     for (const ex of s.exercises) {
+      if (!countsTowardMuscleWork(ex)) continue;
       // Canonical Hebrew label (English keys translated, Core/בטן unified) so the
       // distribution groups by muscle consistently and never shows raw English.
       const muscle = muscleLabel(ex);
-      const sets = ex.sets.filter((set) => set.isCompleted).length;
+      const sets = ex.sets.filter((set) => set.isCompleted && !set.isWarmup && !set.skipped).length;
+      if (sets <= 0) continue;
       muscleMap.set(muscle, (muscleMap.get(muscle) || 0) + sets);
     }
   }

@@ -6,7 +6,7 @@
 // (inputs, textareas, buttons, empty/loading states) come from the GLOBAL UI
 // kit — these helpers carry layout only, never bespoke form controls.
 
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -99,9 +99,10 @@ export function CoachPage({
           <div className="flex-1 min-w-0">
             <h1
               style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 20,
-                fontWeight: 700,
+                fontFamily: 'var(--font-display)',
+                fontSize: 22,
+                fontWeight: 600,
+                letterSpacing: '-0.02em',
                 color: 'var(--fs-heading)',
                 margin: 0,
               }}
@@ -111,9 +112,9 @@ export function CoachPage({
             {subtitle && (
               <p
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 500,
                   color: 'var(--fs-muted)',
                   margin: 0,
                 }}
@@ -136,9 +137,9 @@ export function Section({ title, children }: { title?: string; children: React.R
       {title && (
         <h2
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 700,
             color: 'var(--fs-muted)',
             marginBottom: 10,
           }}
@@ -170,14 +171,16 @@ export function ListRow({
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3.5 text-right${
+      className={`w-full flex items-center gap-3 px-4 py-3.5 text-start${
         onClick
-          ? ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0'
+          ? ' active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0'
           : ''
       }`}
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         marginBottom: 8,
         minHeight: 44,
         cursor: onClick ? 'pointer' : 'default',
@@ -196,7 +199,7 @@ export function ListRow({
           <bdi>{label}</bdi>
         </div>
         {meta && (
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}>
+          <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
             {meta}
           </div>
         )}
@@ -234,10 +237,12 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className="flex items-center gap-3 px-4 mb-1.5"
+      className="flex items-center gap-3 px-4 mb-2"
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         cursor: 'pointer',
         minHeight: 44,
       }}
@@ -257,23 +262,14 @@ export function Checkbox({
           style={{
             width: 22,
             height: 22,
-            border: '2px solid var(--fs-surface-2)',
-            background: checked ? 'var(--fs-primary)' : 'var(--fs-surface)',
-            color: 'var(--fs-accent)',
+            borderRadius: 'var(--radius-sm)',
+            border: checked ? '2px solid var(--btn-primary-bg)' : '2px solid var(--fs-surface-2)',
+            background: checked ? 'var(--btn-primary-bg)' : 'var(--fs-surface)',
+            color: 'var(--btn-primary-text)',
             transition: 'background 120ms ease, border-color 120ms ease',
           }}
         >
-          {checked && (
-            <svg width="13" height="13" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-              <path
-                d="M2 6.2 4.6 9 10 3"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          )}
+          {checked && <Check size={13} strokeWidth={2.5} aria-hidden="true" />}
         </span>
       </span>
       <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--fs-ink)' }}>
@@ -289,7 +285,7 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
     <div role="status" aria-busy="true" aria-label="טוען" className="space-y-2">
       {Array.from({ length: rows }).map((_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed-count placeholders, never reordered
-        <SkeletonBox key={i} height={56} width="100%" />
+        <SkeletonBox key={i} height={56} width="100%" borderRadius="xl" />
       ))}
     </div>
   );
@@ -311,6 +307,8 @@ export function SectionError({ onRetry }: { onRetry: () => void }) {
         padding: '20px 16px',
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
       }}
     >
       <p

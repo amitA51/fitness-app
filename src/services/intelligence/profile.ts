@@ -125,7 +125,12 @@ export function readAthleteProfile(): AthleteProfile {
 export function describeProfile(p: AthleteProfile): string {
   const parts: string[] = [];
   if (p.age) parts.push(`גיל ${p.age}`);
-  if (p.weightKg) parts.push(`משקל ${p.weightKg} ק"ג`);
+  if (p.gender) {
+    const genderLabel = { male: 'זכר', female: 'נקבה', other: 'אחר' }[p.gender];
+    parts.push(`מין: ${genderLabel}`);
+  }
+  if (p.heightCm) parts.push(`גובה ${p.heightCm} ס״מ`);
+  if (p.weightKg) parts.push(`משקל ${p.weightKg} ק״ג`);
   if (p.experienceLevel) {
     const exp = { beginner: 'מתחיל', intermediate: 'מתקדם', advanced: 'מנוסה' }[p.experienceLevel];
     parts.push(`ניסיון: ${exp}`);
@@ -139,6 +144,23 @@ export function describeProfile(p: AthleteProfile): string {
       general: 'כושר כללי',
     }[p.primaryGoal];
     parts.push(`מטרה: ${goal}`);
+  }
+  if (p.weightDirection) {
+    const dir = {
+      lose: 'ירידה במשקל',
+      maintain: 'שמירה על משקל',
+      gain: 'עלייה במסה',
+    }[p.weightDirection];
+    parts.push(`כיוון משקל: ${dir}`);
+  }
+  if (p.equipment) {
+    const eq = {
+      gym: 'חדר כושר מלא',
+      home_full: 'ציוד ביתי מלא',
+      home_minimal: 'ציוד ביתי בסיסי',
+      bodyweight: 'משקל גוף בלבד',
+    }[p.equipment];
+    parts.push(`ציוד: ${eq}`);
   }
   return parts.length > 0 ? parts.join(' · ') : 'לא ידוע';
 }

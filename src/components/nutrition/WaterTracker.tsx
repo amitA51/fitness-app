@@ -18,12 +18,22 @@ import { triggerHapticEffect } from '../../utils/haptics';
 interface WaterTrackerProps {
   /** Day the page is showing. Defaults to today. */
   selectedDate?: string;
-  /** Whether the selected day is today. Controls add/remove (water logs to today). */
+  /** Whether the selected day is today. Controls "היום" framing in copy. */
   isToday?: boolean;
 }
 
-/** Watery droplet palette for the add-a-glass splash. */
-const DROPLET_COLORS = ['#5BC0EB', '#9BE7FF', '#35B392', '#EAF6FF'];
+/** Resolve Fresh Steel droplet particle tokens at runtime (zero third-accent hex). */
+function resolveFreshSteelDropletColors(): string[] {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return ['var(--fs-accent)', 'var(--fs-accent-2)'];
+  }
+  const styles = getComputedStyle(document.documentElement);
+  const accent = styles.getPropertyValue('--fs-accent').trim();
+  const accent2 = styles.getPropertyValue('--fs-accent-2').trim();
+  const accentText = styles.getPropertyValue('--fs-accent-text').trim();
+  const resolved = [accent, accent2, accentText].filter((c) => c.length > 0);
+  return resolved.length > 0 ? resolved : ['var(--fs-accent)', 'var(--fs-accent-2)'];
+}
 
 /** One-tap quick-add volumes; an amount equal to the glass size is hidden. */
 const QUICK_ADD_AMOUNTS_ML = [250, 500];
@@ -36,10 +46,6 @@ export const WaterTracker = memo(function WaterTracker({
   // Bumped only on user-initiated additions so the splash fires on add, never
   // on initial load, date switches, or removals.
   const [addTick, setAddTick] = useState(0);
-  // Read once on mount instead of re-parsing localStorage on every render.
-  // Kept live via the WATER_UPDATED_EVENT handler below, which also fires when
-  // the user edits the goal/glass size in GoalsEditor (saveWaterSettings
-  // broadcasts the same event), so behavior matches the old render-body reads.
   const [goalMl, setGoalMl] = useState(getWaterGoal);
   const [glassMl, setGlassMl] = useState(getGlassSize);
   const dateToShow = selectedDate ?? todayStr();
@@ -56,55 +62,47 @@ export const WaterTracker = memo(function WaterTracker({
 
   const loadTotal = useCallback(async () => {
     const t = await getWaterTotalForDate(dateToShow);
-    setTotalMl(t);
-    // If the day is already complete on load, latch so we never celebrate a
-    // goal that was reached earlier (or on a previous session).
+    setTotalMl(Math.max(0, t));
     if (goalMl > 0 && t >= goalMl) goalCelebratedRef.current = true;
   }, [dateToShow, goalMl]);
 
   // A fresh day starts un-celebrated. loadTotal re-latches if it's already done.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: dateToShow is listed to intentionally re-run this latch reset when the shown day changes; the body only writes a ref.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dateToShow intentionally resets the per-day celebration latch.
   useEffect(() => {
     goalCelebratedRef.current = false;
   }, [dateToShow]);
 
-  // Fires the goal toast + success haptic the first time the running total
-  // crosses the goal. Takes the projected new total so it can run from the
-  // optimistic add handlers (before state/pct recompute).
   const celebrateIfGoalReached = useCallback(
     (newTotalMl: number) => {
       if (goalMl <= 0 || goalCelebratedRef.current) return;
       if (newTotalMl < goalMl) return;
       goalCelebratedRef.current = true;
       triggerHapticEffect('success');
-      showToast('הגעת ליעד המים היומי!', { variant: 'water' });
+      showToast(isToday ? 'הגעתם ליעד המים היומי!' : 'הגעתם ליעד המים!', { variant: 'water' });
     },
-    [goalMl]
+    [goalMl, isToday]
   );
 
   useEffect(() => {
-    loadTotal();
-    // Refresh whenever water changes anywhere (mirrors the settings-updated
-    // pattern), so the displayed total never goes stale after a glass is added.
-    // The same event fires when the goal/glass size is edited, so re-read both
-    // here to keep them live (they used to be read in the render body).
+    void loadTotal();
     const onWaterUpdated = () => {
       setGoalMl(getWaterGoal());
       setGlassMl(getGlassSize());
-      loadTotal();
+      void loadTotal();
     };
     window.addEventListener(WATER_UPDATED_EVENT, onWaterUpdated);
     return () => window.removeEventListener(WATER_UPDATED_EVENT, onWaterUpdated);
   }, [loadTotal]);
 
-  const pct = goalMl > 0 ? Math.min(Math.round((totalMl / goalMl) * 100), 100) : 0;
-  const glasses = glassMl > 0 ? Math.round(totalMl / glassMl) : 0;
+  const pct = goalMl > 0 ? Math.min(Math.max(0, Math.round((totalMl / goalMl) * 100)), 100) : 0;
+  const glasses = glassMl > 0 ? Math.max(0, Math.round(totalMl / glassMl)) : 0;
   const goalGlasses = glassMl > 0 ? Math.round(goalMl / glassMl) : 0;
   // Hitting the daily hydration goal is on-track, NOT a PR — grade it with the
   // 'good' zone (accent), never --fs-signal (lime, reserved for PR celebration).
   const goalReachedColor = zoneColor('good');
 
-  // Track fill direction so increases get a pop overshoot and removals ease out.
+  // Track fill direction so increases get a pop overshoot and removals ease out
+  // using GPU-composited transform (never layout-thrashing width).
   const [fillTransition, setFillTransition] = useState<string>('none');
 
   useEffect(() => {
@@ -118,7 +116,7 @@ export const WaterTracker = memo(function WaterTracker({
     prevPctRef.current = pct;
     const ease = isIncrease ? FRAMER_EASE.pop : FRAMER_EASE.out;
     const dur = isIncrease ? DUR.base : DUR.fast;
-    setFillTransition(`width ${dur}s cubic-bezier(${ease.join(', ')})`);
+    setFillTransition(`transform ${dur}s cubic-bezier(${ease.join(', ')})`);
   }, [pct, reduced]);
 
   // Add-a-glass feedback: a tiny droplet splash at the fill's leading edge plus
@@ -160,10 +158,9 @@ export const WaterTracker = memo(function WaterTracker({
 
     const burst = fireSparks(container, {
       count: 8,
-      colors: DROPLET_COLORS,
+      colors: resolveFreshSteelDropletColors(),
       originX: edgeX - containerRect.left,
       originY: fillRect.top - containerRect.top + fillRect.height / 2,
-      // Arc up out of the bar, then gravity pulls the droplets back down.
       angleMin: 240,
       angleMax: 300,
       minVelocity: 120,
@@ -187,21 +184,23 @@ export const WaterTracker = memo(function WaterTracker({
     celebrateIfGoalReached(totalMl + glassMl);
     setAddTick((t) => t + 1);
     try {
-      await addWaterEntry(glassMl);
+      await addWaterEntry(glassMl, dateToShow);
     } catch {
       setTotalMl((prev) => Math.max(0, prev - glassMl));
     }
-  }, [glassMl, totalMl, celebrateIfGoalReached]);
+  }, [glassMl, totalMl, dateToShow, celebrateIfGoalReached]);
 
   const handleRemove = useCallback(async () => {
     if (totalMl <= 0) return;
-    setTotalMl((prev) => Math.max(0, prev - glassMl));
+    // Clamp removal to totalMl so raising glass size never writes a negative total.
+    const delta = Math.min(glassMl, totalMl);
+    setTotalMl((prev) => Math.max(0, prev - delta));
     try {
-      await addWaterEntry(-glassMl);
+      await addWaterEntry(-delta, dateToShow);
     } catch {
-      setTotalMl((prev) => prev + glassMl);
+      setTotalMl((prev) => prev + delta);
     }
-  }, [glassMl, totalMl]);
+  }, [glassMl, totalMl, dateToShow]);
 
   const handleQuickAdd = useCallback(
     async (amountMl: number) => {
@@ -210,12 +209,12 @@ export const WaterTracker = memo(function WaterTracker({
       celebrateIfGoalReached(totalMl + amountMl);
       setAddTick((t) => t + 1);
       try {
-        await addWaterEntry(amountMl);
+        await addWaterEntry(amountMl, dateToShow);
       } catch {
         setTotalMl((prev) => Math.max(0, prev - amountMl));
       }
     },
-    [totalMl, celebrateIfGoalReached]
+    [totalMl, dateToShow, celebrateIfGoalReached]
   );
 
   return (
@@ -226,7 +225,7 @@ export const WaterTracker = memo(function WaterTracker({
       style={{
         margin: '16px 0',
         padding: '14px 16px',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         background: 'var(--fs-surface)',
         display: 'flex',
         alignItems: 'center',
@@ -234,7 +233,7 @@ export const WaterTracker = memo(function WaterTracker({
       }}
     >
       <Droplets size={20} style={{ color: 'var(--fs-accent)', flexShrink: 0 }} aria-hidden="true" />
-      <div ref={sparkContainerRef} style={{ flex: 1, position: 'relative' }}>
+      <div ref={sparkContainerRef} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <span
             style={{
@@ -244,7 +243,7 @@ export const WaterTracker = memo(function WaterTracker({
               color: 'var(--fs-ink)',
             }}
           >
-            מים היום
+            {isToday ? 'מים היום' : 'מים'}
           </span>
           <span
             aria-label={`${glasses} מתוך ${goalGlasses} כוסות`}
@@ -259,7 +258,7 @@ export const WaterTracker = memo(function WaterTracker({
                 fontFamily: 'var(--font-mono)',
                 fontSize: 12,
                 letterSpacing: '-0.01em',
-                color: pct >= 100 ? goalReachedColor : 'var(--fs-ink)',
+                color: pct >= 100 ? 'var(--fs-accent-text)' : 'var(--fs-ink)',
                 fontWeight: 600,
                 fontVariantNumeric: 'tabular-nums',
                 display: 'inline-block',
@@ -270,9 +269,8 @@ export const WaterTracker = memo(function WaterTracker({
             <span
               aria-hidden="true"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
+                fontFamily: 'var(--font-body)',
+                fontSize: 11,
                 color: 'var(--fs-muted)',
                 fontWeight: 600,
               }}
@@ -281,107 +279,102 @@ export const WaterTracker = memo(function WaterTracker({
             </span>
           </span>
         </div>
-        <div className="mt-2 fs-progress-track" style={{ height: 6 }}>
+        <div
+          className="mt-2 fs-progress-track"
+          role="progressbar"
+          tabIndex={-1}
+          aria-label="התקדמות שתיית מים"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          style={{ height: 6 }}
+        >
           <div
             ref={fillRef}
             className="fs-progress-fill"
             style={{
               height: '100%',
-              width: `${pct}%`,
+              width: '100%',
+              transformOrigin: 'var(--progress-fill-origin-inline-start)',
+              transform: `scaleX(${pct / 100})`,
               transition: reduced ? 'none' : fillTransition,
-              // Goal reached → 'good' (accent), not lime. The default
-              // .fs-progress-fill is already accent, so this is a no-op visually
-              // but makes the on-track semantics explicit and lime-free.
               background: pct >= 100 ? goalReachedColor : undefined,
             }}
           />
         </div>
       </div>
       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        {!isToday ? (
-          <span
+        <button
+          type="button"
+          onClick={handleRemove}
+          disabled={totalMl <= 0}
+          aria-label="הסרת כוס מים"
+          className="icon-btn focus-ring"
+          style={{
+            width: 44,
+            height: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--fs-surface-2)',
+            border: 'none',
+            cursor: totalMl <= 0 ? 'not-allowed' : 'pointer',
+            opacity: totalMl <= 0 ? 0.4 : 1,
+          }}
+        >
+          <Minus size={16} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={handleAdd}
+          aria-label={`הוספת כוס (${glassMl} מ״ל)`}
+          className="icon-btn accent-glow focus-ring"
+          style={{
+            width: 44,
+            height: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--fs-accent)',
+            border: 'none',
+            cursor: 'pointer',
+          }}
+        >
+          <Plus size={16} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+        </button>
+        {/* Quick-add pills. A quick-add equal to the glass size duplicates the
+            + button (two controls, one intent), so it is filtered out. */}
+        {QUICK_ADD_AMOUNTS_ML.filter((amount) => amount !== glassMl).map((amount) => (
+          <button
+            key={amount}
+            type="button"
+            onClick={() => handleQuickAdd(amount)}
+            aria-label={`הוספת ${amount} מ״ל`}
+            className="focus-ring"
             style={{
+              padding: '0 10px',
+              minWidth: 44,
+              height: 44,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+              background: 'var(--fs-accent)',
+              border: 'none',
+              cursor: 'pointer',
+              borderRadius: 15,
               fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-muted)',
-              alignSelf: 'center',
+              fontSize: '11px',
+              fontWeight: 700,
+              color: 'var(--color-ink-on-accent)',
             }}
           >
-            היום בלבד
-          </span>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={handleRemove}
-              disabled={totalMl <= 0}
-              aria-label="הסרת כוס מים"
-              className="icon-btn"
-              style={{
-                width: 44,
-                height: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--fs-surface-2)',
-                border: 'none',
-                cursor: totalMl <= 0 ? 'not-allowed' : 'pointer',
-                opacity: totalMl <= 0 ? 0.4 : 1,
-              }}
-            >
-              <Minus size={16} style={{ color: 'var(--fs-heading)' }} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={handleAdd}
-              aria-label={`הוספת כוס (${glassMl} מ״ל)`}
-              className="icon-btn accent-glow"
-              style={{
-                width: 44,
-                height: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--fs-accent)',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              <Plus size={16} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
-            </button>
-            {/* Quick-add pills. A quick-add equal to the glass size duplicates the
-                + button (two controls, one intent), so it is filtered out. */}
-            {QUICK_ADD_AMOUNTS_ML.filter((amount) => amount !== glassMl).map((amount) => (
-              <button
-                key={amount}
-                type="button"
-                onClick={() => handleQuickAdd(amount)}
-                aria-label={`הוספת ${amount} מ״ל`}
-                dir="ltr"
-                style={{
-                  padding: '0 12px',
-                  minWidth: 44,
-                  height: 44,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'var(--fs-accent)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  borderRadius: 15,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--color-ink-on-accent)',
-                }}
-              >
-                +{amount}
-                <span style={{ marginInlineStart: 3, fontSize: '9px', opacity: 0.85 }}>מ״ל</span>
-              </button>
-            ))}
-          </>
-        )}
+            <span dir="ltr" className="kinetic-number" style={{ fontFamily: 'var(--font-mono)' }}>
+              +{amount}
+            </span>
+            <span style={{ fontSize: '10px', opacity: 0.9 }}>מ״ל</span>
+          </button>
+        ))}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@
 import {
   Check,
   ChevronLeft,
+  ClipboardList,
   Dumbbell,
   LineChart,
   MessageSquare,
@@ -23,12 +24,14 @@ import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import {
   type RosterEntry,
   type TodayScheduleCount,
+  applyCheckInReadiness,
   getClientsRoster,
   getSeatUsage,
   listClients,
   withFallbackNames,
 } from '../../services/coach';
 import { triggerHapticIntensity } from '../../utils/haptics';
+import { deriveTriageCategory } from './QuickReplyBar';
 import { CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
 import {
   AttentionRow,
@@ -69,18 +72,27 @@ export default function CoachHome() {
   const clientIds = useMemo(() => rows.map((r) => r.client.clientId), [rows]);
   const { signals, signalsLoading } = useRosterSignals(clientIds);
 
+  // Incorporate latest check-in low-readiness triage without a duplicate query.
+  const mergedRows = useMemo(
+    () =>
+      !signalsLoading && signals.lowReadinessIds.size > 0
+        ? applyCheckInReadiness(rows, signals.lowReadinessIds)
+        : rows,
+    [rows, signalsLoading, signals.lowReadinessIds]
+  );
+
   // Top 3 of the roster's "בסיכון" and "צריך תשומת לב" trainees, in the
   // roster's order (getClientsRoster sorts at risk first). The same groups and
   // reason line as /coach/clients: a trainee who trains but skips most planned
-  // workouts, or whose program is ending, is flagged here too, not only by
-  // days without a workout.
+  // workouts, reports low readiness/fatigue, or whose program is ending is
+  // flagged here too, not only by days without a workout.
   const attentionRows = useMemo(
-    () => rows.filter((r) => r.standing.bucket !== 'on_track').slice(0, 3),
-    [rows]
+    () => mergedRows.filter((r) => r.standing.bucket !== 'on_track').slice(0, 3),
+    [mergedRows]
   );
   const needsAttentionCount = useMemo(
-    () => rows.filter((r) => r.standing.bucket !== 'on_track').length,
-    [rows]
+    () => mergedRows.filter((r) => r.standing.bucket !== 'on_track').length,
+    [mergedRows]
   );
 
   // "Awaiting reply" bucket: clients with unread messages waiting on the coach —
@@ -90,12 +102,12 @@ export default function CoachHome() {
   // list below — each bucket answers a different question.
   const awaitingReplyRows = useMemo(
     () =>
-      rows
+      mergedRows
         .map((r) => ({ row: r, unread: signals.unreadByClient[r.client.clientId] ?? 0 }))
         .filter((x) => x.unread > 0)
         .sort((a, b) => b.unread - a.unread)
         .slice(0, AWAITING_REPLY_CAP),
-    [rows, signals.unreadByClient]
+    [mergedRows, signals.unreadByClient]
   );
 
   // "Planned for today" = full scheduled-today denominator (still-planned OR
@@ -157,37 +169,12 @@ export default function CoachHome() {
             aria-label="הזמנת מתאמן"
             onClick={() => navigate('/coach/invites')}
             className="shrink-0"
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
           >
             <UserPlus size={18} aria-hidden="true" />
           </Button>
         ) : undefined
       }
     >
-      {/* Quick links */}
-      {hasClients && (
-        <Section>
-          <div className="grid grid-cols-3 gap-2 mb-2">
-            <QuickLink
-              icon={<UserPlus size={18} />}
-              label="הזמנות"
-              onClick={() => navigate('/coach/invites')}
-            />
-            <QuickLink
-              icon={<Users size={18} />}
-              label="קבוצות"
-              onClick={() => navigate('/coach/groups')}
-            />
-            <QuickLink
-              icon={<MessageSquare size={18} />}
-              label="הודעות"
-              onClick={() => navigate('/coach/messages')}
-              badge={unread}
-            />
-          </div>
-        </Section>
-      )}
-
       {loading ? (
         <Section title="דורשים טיפול היום">
           <ListSkeleton rows={3} />
@@ -202,88 +189,162 @@ export default function CoachHome() {
           onBuildProgram={() => navigate('/coach/programs')}
         />
       ) : (
-        <>
-          {/* ממתינים לתשובה — answering a message is the highest-frequency triage
-              action, so this bucket sits ABOVE the staleness list. Hidden while
-              the unread signal is in flight (so it never flashes then collapses)
-              and when nobody is waiting. */}
-          {!signalsLoading && awaitingReplyRows.length > 0 && (
-            <Section title="ממתינים לתשובה">
-              {awaitingReplyRows.map(({ row, unread }) => (
-                <AttentionRowWithSignals
-                  key={`reply-${row.client.id}`}
-                  row={row}
-                  unread={unread}
-                  hasRecentCheckIn={signals.recentCheckIns.has(row.client.clientId)}
-                  today={signals.scheduledToday[row.client.clientId]}
-                  signalsLoading={signalsLoading}
-                  onOpenClient={() => navigate(`/coach/clients/${row.client.clientId}`)}
-                  onMessage={() => navigate(`/coach/messages/${row.client.clientId}`)}
-                />
-              ))}
-            </Section>
-          )}
-
-          {/* דורשים טיפול היום */}
-          <Section title="דורשים טיפול היום">
-            {attentionRows.length === 0 ? (
-              <AllActiveState />
-            ) : (
-              attentionRows.map((row) => (
-                <AttentionRowWithSignals
-                  key={row.client.id}
-                  row={row}
-                  unread={signals.unreadByClient[row.client.clientId] ?? 0}
-                  hasRecentCheckIn={signals.recentCheckIns.has(row.client.clientId)}
-                  today={signals.scheduledToday[row.client.clientId]}
-                  signalsLoading={signalsLoading}
-                  onOpenClient={() => navigate(`/coach/clients/${row.client.clientId}`)}
-                  onMessage={() => navigate(`/coach/messages/${row.client.clientId}`)}
-                />
-              ))
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* Primary 8/12 triage column */}
+          <div className="lg:col-span-8 min-w-0">
+            {/* ממתינים לתשובה — answering a message is the highest-frequency triage
+                action, so this bucket sits ABOVE the staleness list. Hidden while
+                the unread signal is in flight (so it never flashes then collapses)
+                and when nobody is waiting. */}
+            {!signalsLoading && awaitingReplyRows.length > 0 && (
+              <Section title="ממתינים לתשובה">
+                {awaitingReplyRows.map(({ row, unread: rowUnread }) => (
+                  <AttentionRowWithSignals
+                    key={`reply-${row.client.id}`}
+                    row={row}
+                    unread={rowUnread}
+                    hasRecentCheckIn={signals.recentCheckIns.has(row.client.clientId)}
+                    lowReadiness={
+                      row.standing.lowReadiness || signals.lowReadinessIds.has(row.client.clientId)
+                    }
+                    highFatigue={row.standing.highFatigue || row.analytics.highFatigue}
+                    today={signals.scheduledToday[row.client.clientId]}
+                    signalsLoading={signalsLoading}
+                    onOpenClient={() => navigate(`/coach/clients/${row.client.clientId}`)}
+                    onMessage={() =>
+                      navigate(`/coach/messages/${row.client.clientId}`, {
+                        state: { triageContext: deriveTriageCategory(row.standing, row.analytics) },
+                      })
+                    }
+                  />
+                ))}
+              </Section>
             )}
-          </Section>
 
-          {/* Aggregate overview */}
-          <Section title="סקירה כללית">
-            <div className="grid grid-cols-3 gap-2">
-              <OverviewStat
-                label="מתוכננים להיום"
-                value={dueToday}
-                color="var(--fs-accent)"
-                indicator="due"
-                loading={signalsLoading}
-              />
-              <OverviewStat
-                label="כבר התאמנו"
-                value={trainedToday}
-                color="var(--fs-accent)"
-                indicator="trained"
-                loading={signalsLoading}
-              />
-              <OverviewStat
-                label="דורשים תשומת לב"
-                value={needsAttentionCount}
-                color="var(--fs-warn)"
-              />
-            </div>
-          </Section>
+            {/* דורשים טיפול היום */}
+            <Section title="דורשים טיפול היום">
+              {attentionRows.length === 0 ? (
+                <AllActiveState />
+              ) : (
+                <>
+                  {attentionRows.map((row) => (
+                    <AttentionRowWithSignals
+                      key={row.client.id}
+                      row={row}
+                      unread={signals.unreadByClient[row.client.clientId] ?? 0}
+                      hasRecentCheckIn={signals.recentCheckIns.has(row.client.clientId)}
+                      lowReadiness={
+                        row.standing.lowReadiness ||
+                        signals.lowReadinessIds.has(row.client.clientId)
+                      }
+                      highFatigue={row.standing.highFatigue || row.analytics.highFatigue}
+                      today={signals.scheduledToday[row.client.clientId]}
+                      signalsLoading={signalsLoading}
+                      onOpenClient={() => navigate(`/coach/clients/${row.client.clientId}`)}
+                      onMessage={() =>
+                        navigate(`/coach/messages/${row.client.clientId}`, {
+                          state: {
+                            triageContext: deriveTriageCategory(row.standing, row.analytics),
+                          },
+                        })
+                      }
+                    />
+                  ))}
+                  {needsAttentionCount > 3 && (
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      onClick={() =>
+                        navigate('/coach/clients', { state: { filter: 'needs_attention' } })
+                      }
+                      className="mt-1"
+                    >
+                      <bdi dir="ltr">+{needsAttentionCount - 3}</bdi> נוספים שדורשים טיפול
+                    </Button>
+                  )}
+                </>
+              )}
+            </Section>
+          </div>
 
-          {/* Jump to the full roster */}
-          <Section>
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => navigate('/coach/clients')}
-              aria-label="לכל המתאמנים"
-            >
-              <span className="inline-flex items-center gap-2">
-                כל המתאמנים
-                <ChevronLeft size={16} aria-hidden="true" />
-              </span>
-            </Button>
-          </Section>
-        </>
+          {/* Sticky 4/12 command rail */}
+          <aside
+            className="lg:col-span-4 lg:sticky lg:top-6 min-w-0"
+            aria-label="סקירה ופעולות מהירות"
+          >
+            {/* Aggregate overview — clickable stats pre-filter /coach/clients */}
+            <Section title="סקירה כללית">
+              <div className="grid grid-cols-3 gap-2">
+                <OverviewStat
+                  label="מתוכננים להיום"
+                  value={dueToday}
+                  color="var(--fs-accent-text)"
+                  indicator="due"
+                  loading={signalsLoading}
+                  onClick={() => navigate('/coach/clients', { state: { filter: 'due_today' } })}
+                />
+                <OverviewStat
+                  label="כבר התאמנו"
+                  value={trainedToday}
+                  color="var(--fs-accent-text)"
+                  indicator="trained"
+                  loading={signalsLoading}
+                  onClick={() => navigate('/coach/clients', { state: { filter: 'trained_today' } })}
+                />
+                <OverviewStat
+                  label="דורשים תשומת לב"
+                  value={needsAttentionCount}
+                  color="var(--fs-warn)"
+                  onClick={() =>
+                    navigate('/coach/clients', { state: { filter: 'needs_attention' } })
+                  }
+                />
+              </div>
+            </Section>
+
+            {/* Quick links — 4-col grid including תוכניות */}
+            <Section title="קיצורי דרך">
+              <div className="grid grid-cols-4 gap-2">
+                <QuickLink
+                  icon={<UserPlus size={18} aria-hidden="true" />}
+                  label="הזמנות"
+                  onClick={() => navigate('/coach/invites')}
+                />
+                <QuickLink
+                  icon={<Users size={18} aria-hidden="true" />}
+                  label="קבוצות"
+                  onClick={() => navigate('/coach/groups')}
+                />
+                <QuickLink
+                  icon={<ClipboardList size={18} aria-hidden="true" />}
+                  label="תוכניות"
+                  onClick={() => navigate('/coach/programs')}
+                />
+                <QuickLink
+                  icon={<MessageSquare size={18} aria-hidden="true" />}
+                  label="הודעות"
+                  onClick={() => navigate('/coach/messages')}
+                  badge={unread}
+                />
+              </div>
+            </Section>
+
+            {/* Jump to the full roster */}
+            <Section>
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => navigate('/coach/clients')}
+                aria-label="לכל המתאמנים"
+              >
+                <span className="inline-flex items-center gap-2">
+                  כל המתאמנים
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </span>
+              </Button>
+            </Section>
+          </aside>
+        </div>
       )}
     </CoachPage>
   );
@@ -325,10 +386,11 @@ function CoachEmptyState({
       <FadeIn>
         <div
           style={{
-            padding: '20px 16px',
+            padding: '20px 18px',
             background: 'var(--fs-surface)',
             border: '1px solid var(--fs-surface-2)',
-            boxShadow: 'var(--shadow-card)',
+            borderRadius: 'var(--radius-2xl)',
+            boxShadow: 'var(--elevation-1)',
             marginBottom: 12,
           }}
         >
@@ -369,8 +431,8 @@ function CoachEmptyState({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: 'var(--fs-primary)',
-                    color: 'var(--fs-accent)',
+                    background: 'var(--btn-primary-bg)',
+                    color: 'var(--btn-primary-text)',
                   }}
                 >
                   {step.icon}
@@ -453,7 +515,8 @@ function AllActiveState() {
         padding: '14px 16px',
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
-        boxShadow: 'var(--shadow-card)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
       }}
     >
       <span
@@ -467,7 +530,7 @@ function AllActiveState() {
           alignItems: 'center',
           justifyContent: 'center',
           background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-          color: 'var(--fs-accent)',
+          color: 'var(--fs-accent-text)',
         }}
       >
         <Check size={18} strokeWidth={3} />
@@ -485,8 +548,8 @@ function AllActiveState() {
         </div>
         <div
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
             color: 'var(--fs-muted)',
             marginTop: 2,
           }}
@@ -506,6 +569,8 @@ function AttentionRowWithSignals({
   row,
   unread,
   hasRecentCheckIn,
+  lowReadiness = false,
+  highFatigue = false,
   today,
   signalsLoading,
   onOpenClient,
@@ -514,6 +579,8 @@ function AttentionRowWithSignals({
   row: RosterEntry;
   unread: number;
   hasRecentCheckIn: boolean;
+  lowReadiness?: boolean;
+  highFatigue?: boolean;
   today?: TodayScheduleCount;
   signalsLoading: boolean;
   onOpenClient: () => void;
@@ -522,7 +589,13 @@ function AttentionRowWithSignals({
   return (
     <div>
       {!signalsLoading && (
-        <RowSignalChips unread={unread} hasRecentCheckIn={hasRecentCheckIn} today={today} />
+        <RowSignalChips
+          unread={unread}
+          hasRecentCheckIn={hasRecentCheckIn}
+          lowReadiness={lowReadiness}
+          highFatigue={highFatigue}
+          today={today}
+        />
       )}
       <AttentionRow
         row={row}

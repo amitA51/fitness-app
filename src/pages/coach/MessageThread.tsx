@@ -3,9 +3,9 @@
 // ============================================================================
 
 import { m } from 'framer-motion';
-import { Check, CheckCheck, Plus, Send } from 'lucide-react';
+import { Check, CheckCheck, Send } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { EASE_OUT } from '../../components/motion/easings';
 import { Button } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -21,6 +21,7 @@ import {
 } from '../../services/coach';
 import { getProfilesByIds } from '../../services/coach/profileService';
 import type { Message } from '../../types/coach';
+import { QuickReplyBar, type QuickReplyCategory } from './QuickReplyBar';
 import { TypingDots } from './TypingDots';
 import { CoachPage, ListSkeleton } from './_shared';
 import { formatDayLabel, formatTime, isSameLocalDay } from './messageTime';
@@ -42,37 +43,11 @@ const THREAD_HEADER_CSS = `header:has(+ div [data-message-thread]) {
   background: var(--fs-bg);
 }`;
 
-// ── Quick-reply chips (coach view) ──────────────────────────────────────────────
-// Seeded Hebrew phrases the coach taps to INSERT into the composer (never auto-
-// send). Coach-added custom phrases persist in localStorage. One consistent
-// register — gender-neutral plural, matching the app voice.
-const SEED_QUICK_REPLIES: readonly string[] = [
-  'כל הכבוד!',
-  'איך הרגשתם באימון?',
-  'תזכרו לשתות מספיק מים היום',
-  'נתראה באימון הבא',
-  'איך התזונה היום?',
-  'יש לי שאלה אליכם — נדבר?',
-];
-
-const QUICK_REPLY_STORAGE_KEY = 'coach:quick-replies';
-/** Cap stored custom phrases so the strip stays scannable and storage bounded. */
-const MAX_CUSTOM_REPLIES = 12;
-
-/** Read the coach's saved custom quick-replies (best-effort; [] on any failure). */
-function loadCustomReplies(): string[] {
-  try {
-    const raw = localStorage.getItem(QUICK_REPLY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' }) {
   const { otherId = '' } = useParams<{ otherId: string }>();
+  const location = useLocation();
+  const triageContext = (location.state as { triageContext?: QuickReplyCategory } | null)
+    ?.triageContext;
   const { user } = useAuth();
   const me = user?.id ?? '';
   const coachId = viewer === 'coach' ? me : otherId;
@@ -115,12 +90,6 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
   }, [otherId]);
   const threadTitle = otherName ?? (viewer === 'coach' ? 'שיחה עם מתאמן' : 'שיחה עם המאמן');
 
-  // Coach-only quick-reply phrases (seeded + custom-from-localStorage). Loaded
-  // once on mount; new phrases persist immediately. Trainees never see these.
-  const [customReplies, setCustomReplies] = useState<string[]>(() =>
-    viewer === 'coach' ? loadCustomReplies() : []
-  );
-
   // Insert a phrase into the composer (append with a separating space when the
   // field already has text) — NEVER auto-send. Re-grows + focuses the textarea.
   const insertQuickReply = useCallback((phrase: string) => {
@@ -133,23 +102,6 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
       });
     }
   }, []);
-
-  // Persist a new custom phrase (de-duped, capped). Best-effort write.
-  const addCustomReply = useCallback(
-    (phrase: string) => {
-      const trimmed = phrase.trim();
-      if (!trimmed) return;
-      if (customReplies.includes(trimmed) || SEED_QUICK_REPLIES.includes(trimmed)) return;
-      const next = [trimmed, ...customReplies].slice(0, MAX_CUSTOM_REPLIES);
-      setCustomReplies(next);
-      try {
-        localStorage.setItem(QUICK_REPLY_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Storage unavailable (private mode / quota) — keep the in-session list.
-      }
-    },
-    [customReplies]
-  );
 
   // Collapse the auto-grown composer back to one row after a successful send.
   useEffect(() => {
@@ -322,7 +274,13 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
       <div
         data-message-thread=""
         className="flex flex-col gap-2"
-        style={{ minHeight: '50dvh', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}
+        style={{
+          minHeight: '50dvh',
+          paddingBottom:
+            viewer === 'coach'
+              ? 'calc(132px + env(safe-area-inset-bottom))'
+              : 'calc(72px + env(safe-area-inset-bottom))',
+        }}
       >
         {loading ? (
           <ListSkeleton rows={4} />
@@ -400,11 +358,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
           </div>
         )}
         {viewer === 'coach' && (
-          <QuickReplyBar
-            replies={[...SEED_QUICK_REPLIES, ...customReplies]}
-            onInsert={insertQuickReply}
-            onAdd={addCustomReply}
-          />
+          <QuickReplyBar onInsert={insertQuickReply} initialCategory={triageContext} />
         )}
         <div className="flex gap-2 items-end">
           {/* Compact chat composer — auto-grows up to a few rows on input; the
@@ -431,6 +385,7 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
             style={{
               background: 'var(--fs-surface)',
               border: '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-xl)',
               color: 'var(--fs-ink)',
               fontFamily: 'var(--font-body)',
               fontSize: 16,
@@ -449,9 +404,8 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
             onClick={handleSend}
             disabled={!body.trim() || sending}
             className="shrink-0 motion-safe:active:scale-[0.98]"
-            style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)' }}
           >
-            <Send size={18} aria-hidden="true" />
+            <Send size={18} aria-hidden="true" className="rtl:-scale-x-100" />
           </Button>
         </div>
       </div>
@@ -459,115 +413,10 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
   );
 }
 
-// ── QuickReplyBar ───────────────────────────────────────────────────────────────
-// Horizontally-scrollable row of tap-to-insert phrase chips (coach view only).
-// Mono-label chips mirror the CoachClients tag chips: --fs-surface-2 border,
-// active:scale-[0.98], 44px hit target, dir="auto" for mixed Hebrew/emoji. A
-// trailing "+" chip reveals an inline input to save a new phrase to localStorage.
-
-function QuickReplyBar({
-  replies,
-  onInsert,
-  onAdd,
-}: {
-  replies: string[];
-  onInsert: (phrase: string) => void;
-  onAdd: (phrase: string) => void;
-}) {
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState('');
-  const addInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (adding) addInputRef.current?.focus();
-  }, [adding]);
-
-  const commitAdd = () => {
-    const trimmed = draft.trim();
-    if (trimmed) onAdd(trimmed);
-    setDraft('');
-    setAdding(false);
-  };
-
-  const chipStyle: React.CSSProperties = {
-    flexShrink: 0,
-    padding: '0 12px',
-    minHeight: 44,
-    fontFamily: 'var(--font-mono)',
-    fontSize: 11,
-    fontWeight: 600,
-    borderRadius: 999,
-    border: '1px solid var(--fs-surface-2)',
-    background: 'var(--fs-surface)',
-    color: 'var(--fs-ink)',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  };
-
-  return (
-    <div
-      className="flex items-center gap-2 mb-2"
-      style={{ overflowX: 'auto', overflowY: 'hidden', paddingBottom: 2 }}
-    >
-      {replies.map((phrase) => (
-        <button
-          key={phrase}
-          type="button"
-          dir="auto"
-          onClick={() => onInsert(phrase)}
-          aria-label={`הוספת "${phrase}" להודעה`}
-          className="active:scale-[0.98] inline-flex items-center"
-          style={chipStyle}
-        >
-          {phrase}
-        </button>
-      ))}
-      {adding ? (
-        <input
-          ref={addInputRef}
-          type="text"
-          dir="auto"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commitAdd}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitAdd();
-            } else if (e.key === 'Escape') {
-              setDraft('');
-              setAdding(false);
-            }
-          }}
-          placeholder="ביטוי חדש…"
-          aria-label="ביטוי מהיר חדש"
-          className="flex-shrink-0"
-          style={{
-            ...chipStyle,
-            minWidth: 140,
-            cursor: 'text',
-            color: 'var(--fs-ink)',
-          }}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          aria-label="הוספת ביטוי מהיר"
-          className="active:scale-[0.98] inline-flex items-center justify-center"
-          style={{ ...chipStyle, padding: 0, width: 44, color: 'var(--fs-accent)' }}
-        >
-          <Plus size={16} aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ── Bubble ──────────────────────────────────────────────────────────────────────
 // One message bubble with a mount entrance (opacity:0,y:8 → settled). My own
 // bubbles carry a read receipt: a single check = delivered, a double check
-// (accent) = read, derived from the existing `readAt` field. prefers-reduced-
+// = read, derived from the existing `readAt` field. prefers-reduced-
 // motion renders instantly with no transform.
 
 function Bubble({ message, mine, reduced }: { message: Message; mine: boolean; reduced: boolean }) {
@@ -580,13 +429,12 @@ function Bubble({ message, mine, reduced }: { message: Message; mine: boolean; r
     marginInlineStart: mine ? 'auto' : 0,
     marginInlineEnd: mine ? 0 : 'auto',
     maxWidth: '80%',
-    background: mine ? 'var(--fs-primary)' : 'var(--fs-surface)',
-    color: mine ? 'var(--fs-accent)' : 'var(--fs-ink)',
-    // Received bubbles keep the surface hairline; mine sits on the primary fill,
-    // where --fs-surface-2 is near-invisible — use a low-alpha edge instead.
+    background: mine ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+    color: mine ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
     border: mine
-      ? '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)'
+      ? '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)'
       : '1px solid var(--fs-surface-2)',
+    borderRadius: 'var(--radius-xl)',
     padding: '8px 12px',
     fontFamily: 'var(--font-body)',
     fontSize: 14,
@@ -613,11 +461,16 @@ function Bubble({ message, mine, reduced }: { message: Message; mine: boolean; r
           marginTop: 3,
         }}
       >
-        {/* Per-message time — LTR numerals, mono, muted. */}
+        {/* Per-message time — LTR numerals, mono. */}
         {time && (
           <span
             dir="ltr"
-            style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--fs-muted)' }}
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 10,
+              color: mine ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+              opacity: mine ? 0.78 : 1,
+            }}
           >
             {time}
           </span>
@@ -628,14 +481,14 @@ function Bubble({ message, mine, reduced }: { message: Message; mine: boolean; r
               size={13}
               strokeWidth={2.5}
               aria-hidden="true"
-              style={{ color: 'var(--fs-accent)' }}
+              style={{ color: 'var(--nav-pill-text)' }}
             />
           ) : (
             <Check
               size={13}
               strokeWidth={2.5}
               aria-hidden="true"
-              style={{ color: 'var(--fs-muted)' }}
+              style={{ color: 'var(--nav-pill-text)', opacity: 0.72 }}
             />
           ))}
       </span>
@@ -679,10 +532,10 @@ function DayDivider({ iso }: { iso?: string }) {
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
         borderRadius: 999,
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
+        fontWeight: 500,
         color: 'var(--fs-muted)',
-        letterSpacing: '-0.01em',
       }}
     >
       {label}

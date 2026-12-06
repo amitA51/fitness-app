@@ -39,7 +39,7 @@ const WEEKDAY_LABEL: Record<number, string> = {
 
 const STATUS_META: Record<ScheduledWorkout['status'], { label: string; color: string }> = {
   planned: { label: 'מתוכנן', color: 'var(--fs-muted)' },
-  done: { label: 'בוצע', color: 'var(--fs-accent)' },
+  done: { label: 'בוצע', color: 'var(--fs-accent-text)' },
   skipped: { label: 'דולג', color: 'var(--fs-warn)' },
 };
 
@@ -91,13 +91,13 @@ function StatusChip({ status }: { status: ScheduledWorkout['status'] }) {
   return (
     <span
       style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
-        letterSpacing: '-0.01em',
+        fontFamily: 'var(--font-body)',
+        fontSize: 11,
+        fontWeight: 600,
         color: meta.color,
-        border: `1px solid ${meta.color}`,
+        border: `1px solid color-mix(in srgb, ${meta.color} 38%, transparent)`,
         borderRadius: 999,
-        padding: '1px 7px',
+        padding: '2px 8px',
         whiteSpace: 'nowrap',
       }}
     >
@@ -130,7 +130,8 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
       style={{
         background: 'var(--fs-surface)',
         border: `1px solid ${day.isToday ? 'var(--fs-accent)' : 'var(--fs-surface-2)'}`,
-        borderRadius: 'var(--radius-md)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
         padding: '10px 12px',
         marginBottom: 8,
       }}
@@ -158,12 +159,13 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           aria-label={`הוספת אימון ל${WEEKDAY_LABEL[day.weekday]}`}
           className="inline-flex items-center justify-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
-            width: 32,
-            height: 32,
+            width: 44,
+            height: 44,
             borderRadius: 'var(--radius-md)',
             border: '1px solid var(--fs-surface-2)',
             background: 'var(--fs-bg)',
-            color: 'var(--fs-accent)',
+            color: 'var(--fs-accent-text)',
+            cursor: 'pointer',
           }}
         >
           <Plus size={16} aria-hidden="true" />
@@ -175,14 +177,15 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           key={item.id}
           type="button"
           onClick={() => onOpenItem(item)}
-          className="w-full flex items-center gap-2 text-right active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="w-full flex items-center gap-2 text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             background: 'var(--fs-bg)',
             border: '1px solid var(--fs-surface-2)',
-            borderRadius: 'var(--radius-sm)',
+            borderRadius: 'var(--radius-md)',
             padding: '8px 10px',
             marginTop: 6,
-            minHeight: 40,
+            minHeight: 44,
+            cursor: 'pointer',
           }}
         >
           <span
@@ -217,7 +220,7 @@ function TemplatePickerSheet({
     error,
     reload,
   } = useAsyncData<WorkoutTemplate[]>(
-    () => (isOpen ? getClientTemplates(clientId) : Promise.resolve([])),
+    () => (isOpen ? getClientTemplates(clientId, { throwOnError: true }) : Promise.resolve([])),
     [],
     [isOpen, clientId]
   );
@@ -252,7 +255,7 @@ function TemplatePickerSheet({
               key={t.id}
               type="button"
               onClick={() => onPick(t)}
-              className="w-full text-right active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className="w-full text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
               style={{
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--fs-surface-2)',
@@ -289,7 +292,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-right active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+      className="w-full text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--fs-surface-2)',
@@ -339,7 +342,13 @@ function ItemActionSheet({
 
 // ---- main component ---------------------------------------------------------
 
-export function ScheduleCalendar({ clientId }: { clientId: string }) {
+export function ScheduleCalendar({
+  clientId,
+  refreshKey = 0,
+}: {
+  clientId: string;
+  refreshKey?: number;
+}) {
   const todayStr = useMemo(() => toLocalDateString(new Date()), []);
   const [weekOffset, setWeekOffset] = useState(0);
   const [addDate, setAddDate] = useState<string | null>(null);
@@ -361,9 +370,9 @@ export function ScheduleCalendar({ clientId }: { clientId: string }) {
     error,
     reload,
   } = useAsyncData<ScheduledWorkout[]>(
-    () => getClientSchedule(clientId, fromDate, toDate),
+    () => getClientSchedule(clientId, fromDate, toDate, { throwOnError: true }),
     [],
-    [clientId, fromDate, toDate]
+    [clientId, fromDate, toDate, refreshKey]
   );
 
   const itemsByDate = useMemo(() => {

@@ -13,8 +13,34 @@
 // Reduced motion: callers MUST guard (this factory always animates if called).
 // ============================================================================
 
-/** Default celebratory palette (mirrors PRCelebration's existing colors). */
-export const SPARK_COLORS = ['#E8B82D', '#F5F1EB', '#35B392', '#7E7D78', '#EAE4DA'];
+const SPARK_TOKEN_NAMES = [
+  '--fs-accent',
+  '--fs-signal',
+  '--fs-accent-2',
+  '--fs-surface',
+  '--fs-panel',
+] as const;
+
+/**
+ * Default celebratory palette using Fresh Steel / Obsidian design tokens.
+ * Resolved at runtime via `getComputedStyle` inside `fireSparks` so particles
+ * match Light, Obsidian Dark, and High-Contrast themes without hardcoded hex.
+ */
+export const SPARK_COLORS: string[] = SPARK_TOKEN_NAMES.map((token) => `var(${token})`);
+
+function resolveSparkColors(colors?: readonly string[]): string[] {
+  if (colors && colors.length > 0 && colors !== SPARK_COLORS) {
+    return [...colors];
+  }
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
+    return [...SPARK_COLORS];
+  }
+  const computed = getComputedStyle(document.documentElement);
+  return SPARK_TOKEN_NAMES.map((token) => {
+    const value = computed.getPropertyValue(token).trim();
+    return value || `var(${token})`;
+  });
+}
 
 export interface SparkBurstOptions {
   /** Number of particles. Keep <= 60 for 60fps on mid-range phones. */
@@ -67,7 +93,7 @@ export function fireSparks(
 
   const {
     count = 24,
-    colors = SPARK_COLORS,
+    colors,
     originX = container.clientWidth / 2,
     originY = container.clientHeight / 2,
     minVelocity = 300,
@@ -81,6 +107,8 @@ export function fireSparks(
     mixedShapes = true,
     onComplete,
   } = options;
+
+  const resolvedColors = resolveSparkColors(colors);
 
   interface Particle {
     el: HTMLSpanElement;
@@ -96,7 +124,7 @@ export function fireSparks(
     const el = document.createElement('span');
     const size = Math.round(randomBetween(sizeMin, sizeMax));
     const isCircle = mixedShapes ? i % 2 === 0 : true;
-    el.style.cssText = `position:absolute;left:${originX}px;top:${originY}px;width:${size}px;height:${size}px;background:${colors[i % colors.length]};border-radius:${isCircle ? '50%' : '2px'};pointer-events:none;will-change:transform,opacity;z-index:50;`;
+    el.style.cssText = `position:absolute;left:${originX}px;top:${originY}px;width:${size}px;height:${size}px;background:${resolvedColors[i % resolvedColors.length]};border-radius:${isCircle ? '50%' : '2px'};pointer-events:none;will-change:transform,opacity;z-index:50;`;
     container.appendChild(el);
 
     const speed = randomBetween(minVelocity, maxVelocity);

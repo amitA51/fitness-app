@@ -23,7 +23,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
 import { getCoachLinkState } from '../services/coach/messageService';
 import { type UserTableChange, subscribeToUserTable } from '../services/coach/realtime';
-import { emitTemplatesChanged, emitWorkoutSaved } from '../services/dataEvents';
+import {
+  emitNutritionUpdated,
+  emitTemplatesChanged,
+  emitWorkoutSaved,
+} from '../services/dataEvents';
 
 // 1.2s: long enough to coalesce a burst of coach edits (a multi-set update fires
 // several row events), short enough that the trainee sees the change promptly.
@@ -47,28 +51,48 @@ const REFLECTED_TABLES = [
 ] as const;
 
 type ReflectedTable = (typeof REFLECTED_TABLES)[number];
+type EmittableTable = ReflectedTable | 'water_logs';
 
-/** Tell open screens that a table changed, using the events they already listen on. */
-const emitChangeFor = (table: ReflectedTable): void => {
-  if (table === 'workout_sessions') {
-    emitWorkoutSaved();
-    return;
+/**
+ * Tell open screens that one or more tables changed, coalescing `settings-updated`,
+ * `BODY_WEIGHT_UPDATED`, and `NUTRITION_UPDATED` to fire at most once per batch.
+ */
+const emitChangesForTables = (tables: readonly EmittableTable[]): void => {
+  let shouldEmitBodyWeight = false;
+  let shouldEmitNutrition = false;
+  let shouldEmitSettings = false;
+
+  for (const table of tables) {
+    if (table === 'workout_sessions') {
+      emitWorkoutSaved();
+    } else if (table === 'workout_templates') {
+      emitTemplatesChanged();
+    } else if (table === 'body_weight') {
+      shouldEmitBodyWeight = true;
+      shouldEmitSettings = true;
+    } else if (table === 'nutrition_logs' || table === 'water_logs') {
+      shouldEmitNutrition = true;
+      shouldEmitSettings = true;
+    } else {
+      // body_measurements / personal_records / recovery_logs
+      shouldEmitSettings = true;
+    }
   }
-  if (table === 'workout_templates') {
-    emitTemplatesChanged();
-    return;
+
+  if (shouldEmitNutrition && typeof emitNutritionUpdated === 'function') {
+    emitNutritionUpdated();
   }
+
   if (typeof window === 'undefined') return;
-  if (table === 'body_weight') {
-    // TDEE-aware surfaces (Settings / Nutrition) listen on these.
+  if (shouldEmitBodyWeight) {
+    // TDEE-aware surfaces (Settings / Nutrition) listen on this.
     window.dispatchEvent(new CustomEvent('BODY_WEIGHT_UPDATED'));
-    window.dispatchEvent(new CustomEvent('settings-updated'));
-    return;
   }
-  // body_measurements / personal_records / recovery_logs / nutrition_logs:
-  // the progress + nutrition screens reload their day on `settings-updated`,
-  // the app's general "data may have changed" signal.
-  window.dispatchEvent(new CustomEvent('settings-updated'));
+  if (shouldEmitSettings) {
+    // Progress + nutrition + settings screens reload on `settings-updated`,
+    // coalesced to fire once per pull rather than once per table.
+    window.dispatchEvent(new CustomEvent('settings-updated'));
+  }
 };
 
 /** Rows of one table waiting for the debounce to fire. */
@@ -89,7 +113,7 @@ const reflectRows = async (table: ReflectedTable, pending: PendingReflection): P
   const ids =
     pending.wholeTable || pending.ids.size > MAX_IDS_PER_REFLECTION ? undefined : [...pending.ids];
   await pullTableRows(table, ids);
-  emitChangeFor(table);
+  emitChangesForTables([table]);
 };
 
 /** True while the page is on screen (always true outside a browser). */
@@ -119,7 +143,7 @@ export function useCloudDataReflection(): void {
           const { pullAllDataIfStale } = await import('../services/supabaseSyncOrchestrator');
           const result = await pullAllDataIfStale();
           if (cancelled || result.skipped) return;
-          for (const table of REFLECTED_TABLES) emitChangeFor(table);
+          emitChangesForTables([...REFLECTED_TABLES, 'water_logs']);
         } catch {
           // Offline / transient — the next foreground (or Realtime) catches up.
         }

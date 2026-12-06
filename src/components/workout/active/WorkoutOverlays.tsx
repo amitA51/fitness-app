@@ -27,10 +27,18 @@ interface WorkoutOverlaysProps {
   onNumpadSubmitAdvance: () => void;
   onNumpadClear: () => void;
   onCloseNumpad: () => void;
+  numpadExerciseName?: string;
+  numpadPreviousValue?: number;
+  numpadLastWorkoutValue?: number;
+  numpadCurrentValue?: number;
+  numpadRecentValues?: number[];
+  numpadEquipment?: string;
+  onOpenPlateCalcFromNumpad?: () => void;
   // Plate calc
   showPlateCalc: boolean;
   onClosePlateCalc: () => void;
   currentSetWeight: number;
+  onApplyPlateWeight?: (weight: number) => void;
   // Confirm exit
   showFinishConfirm: boolean;
   finishIntent: 'finish' | 'cancel';
@@ -119,9 +127,17 @@ const WorkoutOverlays: React.FC<WorkoutOverlaysProps> = (props) => (
       onNumpadSubmitAdvance={props.onNumpadSubmitAdvance}
       onNumpadClear={props.onNumpadClear}
       onCloseNumpad={props.onCloseNumpad}
+      exerciseName={props.numpadExerciseName}
+      previousValue={props.numpadPreviousValue}
+      lastWorkoutValue={props.numpadLastWorkoutValue}
+      currentValue={props.numpadCurrentValue}
+      recentValues={props.numpadRecentValues}
+      equipment={props.numpadEquipment}
+      onOpenPlateCalcFromNumpad={props.onOpenPlateCalcFromNumpad}
       showPlateCalc={props.showPlateCalc}
       onClosePlateCalc={props.onClosePlateCalc}
       currentSetWeight={props.currentSetWeight}
+      onApplyPlateWeight={props.onApplyPlateWeight}
     />
 
     <WorkoutSettingsOverlays

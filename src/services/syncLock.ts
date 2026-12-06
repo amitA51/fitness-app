@@ -44,6 +44,20 @@ const HOLDER_ID =
     ? crypto.randomUUID()
     : `tab-${Math.random().toString(36).slice(2)}`;
 
+/**
+ * In-tab exclusion flag + monotonic acquisition counter for the IndexedDB lease
+ * fallback. Prevents two concurrent passes in the same tab (e.g. `processQueue`
+ * and `pullAllData`) from both acquiring the fallback lease or deleting each
+ * other's active lease on completion.
+ */
+let inTabLeaseBusy = false;
+let leaseSeq = 0;
+
+function mintLeaseToken(): string {
+  leaseSeq += 1;
+  return `${HOLDER_ID}:${leaseSeq}`;
+}
+
 function hasWebLocks(): boolean {
   return (
     typeof navigator !== 'undefined' &&
@@ -56,7 +70,7 @@ function hasWebLocks(): boolean {
 //
 // Opens the queue database WITHOUT a version so it never races the queue's own
 // upgrade. The lease store is created by offlineQueue's upgrade handler; if it
-// is absent we degrade to "no cross-tab lock" rather than blocking sync.
+// is absent we degrade to in-tab exclusion rather than blocking sync.
 
 function openLeaseDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
@@ -82,84 +96,116 @@ function openLeaseDb(): Promise<IDBDatabase | null> {
 /**
  * Atomically take the lease if it is free or expired. The read and the write
  * happen in ONE readwrite transaction, which is what makes this safe against two
- * tabs asking at the same moment.
+ * tabs asking at the same moment. Each acquisition mints a unique `leaseToken`
+ * so concurrent passes cannot collide or release each other's lease.
  */
-function tryAcquireLease(db: IDBDatabase): Promise<boolean> {
+function tryAcquireLease(db: IDBDatabase, leaseToken: string): Promise<boolean> {
   return new Promise((resolve) => {
     let acquired = false;
-    const tx = db.transaction(LEASE_STORE, 'readwrite');
-    const store = tx.objectStore(LEASE_STORE);
-    const read = store.get(LOCK_NAME);
+    try {
+      const tx = db.transaction(LEASE_STORE, 'readwrite');
+      const store = tx.objectStore(LEASE_STORE);
+      const read = store.get(LOCK_NAME);
 
-    read.onsuccess = () => {
-      const current = read.result as LeaseRecord | undefined;
-      const now = Date.now();
-      const heldByOther = current && current.holder !== HOLDER_ID && current.expiresAt > now;
-      if (heldByOther) return;
-      store.put({ name: LOCK_NAME, holder: HOLDER_ID, expiresAt: now + LEASE_TTL_MS });
-      acquired = true;
-    };
+      read.onsuccess = () => {
+        const current = read.result as LeaseRecord | undefined;
+        const now = Date.now();
+        const heldByOther = Boolean(
+          current && current.holder !== leaseToken && current.expiresAt > now
+        );
+        if (heldByOther) return;
+        store.put({ name: LOCK_NAME, holder: leaseToken, expiresAt: now + LEASE_TTL_MS });
+        acquired = true;
+      };
 
-    tx.oncomplete = () => resolve(acquired);
-    tx.onerror = () => resolve(false);
-    tx.onabort = () => resolve(false);
+      tx.oncomplete = () => resolve(acquired);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
   });
 }
 
-function renewLease(db: IDBDatabase): Promise<void> {
+function renewLease(db: IDBDatabase, leaseToken: string): Promise<void> {
   return new Promise((resolve) => {
-    const tx = db.transaction(LEASE_STORE, 'readwrite');
-    const store = tx.objectStore(LEASE_STORE);
-    const read = store.get(LOCK_NAME);
-    read.onsuccess = () => {
-      const current = read.result as LeaseRecord | undefined;
-      // Only the holder may renew; if we lost it, do not steal it back.
-      if (current && current.holder !== HOLDER_ID) return;
-      store.put({ name: LOCK_NAME, holder: HOLDER_ID, expiresAt: Date.now() + LEASE_TTL_MS });
-    };
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-    tx.onabort = () => resolve();
+    try {
+      const tx = db.transaction(LEASE_STORE, 'readwrite');
+      const store = tx.objectStore(LEASE_STORE);
+      const read = store.get(LOCK_NAME);
+      read.onsuccess = () => {
+        const current = read.result as LeaseRecord | undefined;
+        // Only the holder of this exact acquisition may renew; never steal back a lost lease.
+        if (!current || current.holder !== leaseToken) return;
+        store.put({ name: LOCK_NAME, holder: leaseToken, expiresAt: Date.now() + LEASE_TTL_MS });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }
 
-function releaseLease(db: IDBDatabase): Promise<void> {
+function releaseLease(db: IDBDatabase, leaseToken: string): Promise<void> {
   return new Promise((resolve) => {
-    const tx = db.transaction(LEASE_STORE, 'readwrite');
-    const store = tx.objectStore(LEASE_STORE);
-    const read = store.get(LOCK_NAME);
-    read.onsuccess = () => {
-      const current = read.result as LeaseRecord | undefined;
-      if (!current || current.holder === HOLDER_ID) store.delete(LOCK_NAME);
-    };
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-    tx.onabort = () => resolve();
+    try {
+      const tx = db.transaction(LEASE_STORE, 'readwrite');
+      const store = tx.objectStore(LEASE_STORE);
+      const read = store.get(LOCK_NAME);
+      read.onsuccess = () => {
+        const current = read.result as LeaseRecord | undefined;
+        if (current && current.holder === leaseToken) store.delete(LOCK_NAME);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }
 
 async function withLease<T>(task: () => Promise<T>): Promise<T | typeof BUSY> {
-  const db = await openLeaseDb();
-  // No lease store (e.g. an older queue DB version): run unguarded rather than
-  // refusing to sync. Single-tab correctness is unaffected.
-  if (!db) return task();
-
-  const acquired = await tryAcquireLease(db);
-  if (!acquired) {
-    db.close();
+  if (inTabLeaseBusy) {
     return BUSY;
   }
+  inTabLeaseBusy = true;
 
-  const renew = setInterval(() => {
-    void renewLease(db);
-  }, LEASE_RENEW_MS);
+  let db: IDBDatabase | null = null;
+  let renew: ReturnType<typeof setInterval> | null = null;
+  let acquired = false;
+  const leaseToken = mintLeaseToken();
 
   try {
+    db = await openLeaseDb();
+    // No lease store (e.g. an older queue DB version): inTabLeaseBusy still
+    // protects intra-tab concurrency without refusing to sync.
+    if (!db) {
+      return await task();
+    }
+
+    acquired = await tryAcquireLease(db, leaseToken);
+    if (!acquired) {
+      return BUSY;
+    }
+
+    const activeDb = db;
+    renew = setInterval(() => {
+      void renewLease(activeDb, leaseToken);
+    }, LEASE_RENEW_MS);
+
     return await task();
   } finally {
-    clearInterval(renew);
-    await releaseLease(db);
-    db.close();
+    if (renew !== null) clearInterval(renew);
+    if (db) {
+      if (acquired) {
+        await releaseLease(db, leaseToken);
+      }
+      db.close();
+    }
+    inTabLeaseBusy = false;
   }
 }
 

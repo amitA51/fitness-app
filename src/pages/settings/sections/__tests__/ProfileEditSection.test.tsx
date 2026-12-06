@@ -153,14 +153,26 @@ describe('ProfileEditSection visibility switch uses the shared SettingsToggle', 
     expect(fill.includes(expected) || fill.includes('rgb(49, 141, 120)')).toBe(true);
   });
 
-  it('moves the knob with insetInlineStart so it flips under dir="rtl"', async () => {
+  it('anchors on insetInlineStart and slides with RTL-aware GPU translateX under dir="rtl"', async () => {
     const { container: off } = await renderSection(false);
     const offKnob = partsOf(off).knob;
     expect(offKnob.style.insetInlineStart).toBe('4px');
     expect(offKnob.style.left).toBe('');
+    expect(offKnob.style.transform).toBe('');
+    expect(offKnob.className).toContain('transition-transform');
+    expect(offKnob.className).toContain('motion-reduce:transition-none');
+    expect(offKnob.className).toContain('translate-x-0');
+    expect(offKnob.className).not.toContain('translate-x-[20px]');
 
     const { container: on } = await renderSection(true);
-    expect(partsOf(on).knob.style.insetInlineStart).toBe('24px');
+    const onKnob = partsOf(on).knob;
+    expect(onKnob.style.insetInlineStart).toBe('4px');
+    expect(onKnob.style.left).toBe('');
+    expect(onKnob.style.transform).toBe('');
+    expect(onKnob.className).toContain('transition-transform');
+    expect(onKnob.className).toContain('motion-reduce:transition-none');
+    expect(onKnob.className).toContain('translate-x-[20px]');
+    expect(onKnob.className).toContain('rtl:-translate-x-[20px]');
   });
 
   it('keeps the row\u2019s own label, description and state wiring', async () => {

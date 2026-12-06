@@ -29,15 +29,15 @@ function toLocalDateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-function calBarHeight(day: DayAdherence): number {
+function calBarScale(day: DayAdherence): number {
   if (day.calories == null) return 0;
-  if (day.targetCalories == null || day.targetCalories <= 0) return 40; // fixed height when no target
-  return Math.round(Math.min(day.calories / day.targetCalories, 1.2) * 48);
+  if (day.targetCalories == null || day.targetCalories <= 0) return 40 / 48; // fixed height when no target
+  return Math.min(day.calories / day.targetCalories, 1);
 }
 
 function calBarColor(day: DayAdherence): string {
-  if (day.targetCalories == null || day.calories == null) return 'var(--fs-primary)';
-  return day.calories > day.targetCalories ? 'var(--fs-warn)' : 'var(--fs-primary)';
+  if (day.targetCalories == null || day.calories == null) return 'var(--nav-pill-bg)';
+  return day.calories > day.targetCalories ? 'var(--fs-warn)' : 'var(--nav-pill-bg)';
 }
 
 function buildAriaLabel(days: DayAdherence[], todayKey: string, showCalories: boolean): string {
@@ -127,7 +127,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
       >
         {days.map((day) => {
           const hasWorkout = day.sessions > 0;
-          const barH = calBarHeight(day);
+          const barScale = calBarScale(day);
           const barColor = calBarColor(day);
           const hasScheduled = day.scheduled > 0;
           const scheduledDone = hasScheduled && day.completedScheduled >= day.scheduled;
@@ -146,10 +146,9 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
               {/* Day letter — bold heading tone over an accent baseline for today */}
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  letterSpacing: '-0.01em',
-                  fontWeight: isToday ? 700 : 400,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: isToday ? 700 : 500,
                   color: isToday ? 'var(--fs-heading)' : 'var(--fs-muted)',
                   lineHeight: 1.4,
                   borderBottom: isToday ? '2px solid var(--fs-accent)' : '2px solid transparent',
@@ -164,6 +163,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
                 style={{
                   width: '100%',
                   aspectRatio: '1 / 1',
+                  borderRadius: 'var(--radius-sm)',
                   background: hasWorkout ? 'var(--fs-accent)' : 'transparent',
                   border: hasWorkout
                     ? '1px solid var(--fs-accent)'
@@ -180,7 +180,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
                       fontFamily: 'var(--font-mono)',
                       fontSize: 10,
                       fontWeight: 700,
-                      color: 'var(--fs-primary)',
+                      color: 'var(--color-ink-on-accent)',
                       lineHeight: 1,
                     }}
                   >
@@ -220,21 +220,21 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
                     style={{
                       width: '100%',
                       height: 48,
+                      borderRadius: 'var(--radius-sm)',
                       background: 'var(--fs-surface-2)',
                       position: 'relative',
                       overflow: 'hidden',
                     }}
                   >
-                    {/* Fill */}
+                    {/* Fill — GPU-composited scaleY instead of layout height */}
                     <div
                       style={{
                         position: 'absolute',
-                        bottom: 0,
-                        insetInlineStart: 0,
-                        width: '100%',
-                        height: barH,
+                        inset: 0,
                         background: barColor,
-                        transition: 'height 300ms ease',
+                        transformOrigin: 'bottom center',
+                        transform: `scaleY(${barScale})`,
+                        transition: 'transform 300ms var(--ease-out)',
                       }}
                     />
                   </div>
@@ -262,8 +262,8 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
       {summaryLine && (
         <p
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
             color: 'var(--fs-muted)',
             marginTop: 10,
             textAlign: 'center',

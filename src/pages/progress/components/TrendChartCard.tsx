@@ -21,6 +21,14 @@ interface TrendChartCardProps {
   ariaLabel?: string;
   /** Unit suffix shown in the scrub callout (e.g. "kg"). */
   valueUnit?: string;
+  /** Number of decimal places in scrub callouts & y-axis labels (default 0). */
+  valueDecimals?: number;
+  /** Optional raw/unsmoothed companion points drawn behind `data`. */
+  rawPoints?: GlowAreaPoint[];
+  /** Callout label for primary series when `rawPoints` is present. */
+  seriesLabel?: string;
+  /** Callout label for raw series when `rawPoints` is present. */
+  rawLabel?: string;
   /** Readable HTML x labels (see GlowAreaChart). Opt-in; off keeps the old look. */
   htmlAxisLabels?: boolean;
 }
@@ -33,6 +41,10 @@ export const TrendChartCard = memo(function TrendChartCard({
   height = 170,
   ariaLabel,
   valueUnit,
+  valueDecimals,
+  rawPoints,
+  seriesLabel,
+  rawLabel,
   htmlAxisLabels = false,
 }: TrendChartCardProps) {
   return (
@@ -50,7 +62,7 @@ export const TrendChartCard = memo(function TrendChartCard({
             color: 'var(--fs-ink)',
           }}
         >
-          {icon ?? <BarChart3 size={14} style={{ color: 'var(--fs-accent)' }} />}
+          {icon ?? <BarChart3 size={14} style={{ color: 'var(--fs-accent-text)' }} />}
           {title}
         </div>
         {meta && (
@@ -68,10 +80,14 @@ export const TrendChartCard = memo(function TrendChartCard({
       </div>
       <GlowAreaChart
         data={data}
+        rawPoints={rawPoints}
+        seriesLabel={seriesLabel}
+        rawLabel={rawLabel}
         height={height}
         xAxis
         interactive
         valueUnit={valueUnit}
+        valueDecimals={valueDecimals}
         htmlAxisLabels={htmlAxisLabels}
         ariaLabel={ariaLabel ?? title}
       />

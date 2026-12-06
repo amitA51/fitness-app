@@ -1,9 +1,10 @@
 import { AnimatePresence, animate, m, useDragControls, useMotionValue } from 'framer-motion';
 import type React from 'react';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Z_INDEX } from '../../constants/zIndex';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
 // The app-wide signal, not Framer's: it ORs the OS `prefers-reduced-motion`
 // query with the in-app "הפחתת אנימציות" toggle (reflected as
 // <html class="reduce-motion">). Framer's own hook reads only the OS query, so
@@ -90,14 +91,27 @@ const zIndexMap: Record<ZLevel, number> = {
   extreme: Z_INDEX.splash,
 };
 
-const blurPxMap: Record<BlurLevel, string | undefined> = {
-  none: undefined,
-  sm: 'blur(8px)',
-  md: 'blur(12px)',
-  // Modal content sits above persistent chrome. Cap even the legacy "xl" label
-  // at the non-navigation material budget to avoid layered backdrop sampling.
-  xl: 'blur(12px)',
-};
+// Ref-counted background `inert` lock on `#root` for portaled overlays so screen
+// reader virtual cursors (NVDA/JAWS/VoiceOver) cannot traverse behind stacked modals.
+let openPortalModalCount = 0;
+
+function setRootInert(inert: boolean): void {
+  if (typeof document === 'undefined') return;
+  const root = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
+  if (!root) return;
+  if (inert) {
+    root.inert = true;
+    root.setAttribute('inert', '');
+  } else {
+    root.inert = false;
+    root.removeAttribute('inert');
+  }
+}
+
+function isRtlDocument(): boolean {
+  if (typeof document === 'undefined') return true;
+  return (document.documentElement.dir || document.dir || 'rtl') !== 'ltr';
+}
 
 // Apple's exponential-decay momentum projection (Designing Fluid Interfaces):
 // where a flick would come to rest, so a throw dismisses even from a small drag.
@@ -123,26 +137,8 @@ const INTERACTIVE_SELECTOR =
  * Reusable modal overlay component with consistent styling.
  *
  * Uses portal rendering to ensure modals always appear above the navigation bar.
- * Includes focus trapping, scroll locking, and keyboard navigation support.
- *
- * @example
- * ```tsx
- * <ModalOverlay isOpen={isOpen} onClose={() => setIsOpen(false)}>
- *   <div className="bg-surface-glass p-6 rounded-xl">
- *     Modal content here
- *   </div>
- * </ModalOverlay>
- *
- * // Bottom sheet variant
- * <ModalOverlay isOpen={isOpen} onClose={onClose} variant="bottomSheet">
- *   <div className="w-full max-w-md">Bottom sheet content</div>
- * </ModalOverlay>
- *
- * // Fullscreen variant
- * <ModalOverlay isOpen={isOpen} onClose={onClose} variant="fullscreen">
- *   <div className="w-full h-full">Fullscreen content</div>
- * </ModalOverlay>
- * ```
+ * Includes focus trapping, ref-counted `#root` inert background isolation, scroll
+ * locking, desktop dialog/drawer trajectory branching, and Apple velocity handoff.
  */
 export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   isOpen,
@@ -172,6 +168,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
+  const isDesktop = useIsDesktop();
 
   // Premium timing — respect prefers-reduced-motion (durations collapse to 0)
   const backdropDuration = prefersReduced ? 0 : 0.24;
@@ -181,15 +178,12 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   // ── Bottom-sheet drag-to-dismiss ─────────────────────────────────────────
   // A grab-and-drag on the sheet handle (any element marked
   // [data-sheet-drag-handle]) tracks the finger 1:1 downward, rubber-bands
-  // upward, and on release either projects momentum to dismiss or springs home
-  // carrying the release velocity — the native iOS sheet feel. The drag lives on
-  // an INNER layer so the outer layer's enter/exit slide stays framer-managed and
-  // the two transforms never fight; the scrollable body keeps `pan-y` so content
-  // still scrolls (only the handle initiates a drag). Interruptible by design:
-  // a new grab re-starts from the live transform. Skill §2/§3/§5/§6/§9/§13.
+  // upward, and on release either hands the release velocity straight into the
+  // dismiss exit spring or springs home carrying the release velocity (Apple §5).
   const dragControls = useDragControls();
   const sheetY = useMotionValue(0);
   const dismissArmedRef = useRef(false);
+  const [dismissVelocity, setDismissVelocity] = useState<number | null>(null);
 
   // Reset the drag offset before a fresh open so a prior drag-dismiss doesn't
   // leave the sheet pre-offset on reopen. Layout effect → no painted flash.
@@ -197,8 +191,24 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
     if (isOpen) {
       sheetY.set(0);
       dismissArmedRef.current = false;
+      setDismissVelocity(null);
     }
   }, [isOpen, sheetY]);
+
+  // Ref-counted inert isolation on `#root` while any portaled modal is open.
+  useEffect(() => {
+    if (!isOpen || !usePortal) return;
+    openPortalModalCount += 1;
+    if (openPortalModalCount === 1) {
+      setRootInert(true);
+    }
+    return () => {
+      openPortalModalCount = Math.max(0, openPortalModalCount - 1);
+      if (openPortalModalCount === 0) {
+        setRootInert(false);
+      }
+    };
+  }, [isOpen, usePortal]);
 
   const measureSheetHeight = useCallback((): number => {
     const measured = contentRef.current?.offsetHeight;
@@ -214,9 +224,10 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   const startSheetDrag = useCallback(
     (e: React.PointerEvent) => {
       if (
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(min-width: 1024px)').matches
+        isDesktop ||
+        (typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(min-width: 1024px)').matches)
       ) {
         return;
       }
@@ -224,10 +235,11 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
       if (target?.closest(INTERACTIVE_SELECTOR)) return;
       if (target?.closest('[data-sheet-drag-handle]')) {
         dismissArmedRef.current = false;
+        setDismissVelocity(null);
         dragControls.start(e);
       }
     },
-    [dragControls]
+    [dragControls, isDesktop]
   );
 
   // One selection tick the moment the drag passes the dismiss threshold — the
@@ -246,8 +258,9 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
       const height = measureSheetHeight();
       const projected = info.offset.y + projectMomentum(info.velocity.y);
       if (onClose && (projected > height * 0.42 || info.velocity.y > 850)) {
-        // Exit animates the outer layer from its CURRENT presentation value, so
-        // the drag flows straight into the dismiss with no jump (§3).
+        // Hand the release velocity straight into the exit spring so a flick
+        // continues off-screen without decelerating at the boundary (Apple §5).
+        setDismissVelocity(Math.max(0, info.velocity.y));
         onClose();
         return;
       }
@@ -301,18 +314,24 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   const isNone = variant === 'none';
 
   // Bottom sheets enter/exit on a critically-damped spring (calm, no overshoot on
-  // a non-gesture open — §4); other variants keep the editorial ease. Reduced
-  // motion collapses to an instant cross-fade (§14). The drag adds its own
-  // velocity-aware spring on release (see handleSheetDragEnd).
+  // a non-gesture open — §4). Desktop branches spatial trajectories (Apple §7):
+  // dialog scales 0.96 + opacity from center; drawer slides from inline-end edge.
   const contentTransition = isBottomSheet
     ? prefersReduced
       ? { duration: 0 }
-      : {
-          type: 'spring' as const,
-          bounce: 0,
-          duration: Math.max(animationDuration, 0.45),
-          opacity: { duration: 0.3, ease: premiumEase },
-        }
+      : isDesktop
+        ? {
+            type: 'spring' as const,
+            bounce: 0,
+            duration: desktopMode === 'drawer' ? 0.36 : 0.3,
+            opacity: { duration: 0.22, ease: premiumEase },
+          }
+        : {
+            type: 'spring' as const,
+            bounce: 0,
+            duration: Math.max(animationDuration, 0.45),
+            opacity: { duration: 0.3, ease: premiumEase },
+          }
     : { duration: contentDuration, ease: premiumEase };
 
   // Position classes based on variant
@@ -326,13 +345,46 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
         ? 'flex items-center justify-center'
         : '';
 
+  const drawerOffscreenX = isRtlDocument() ? '-100%' : '100%';
+
   // Animation variants for content
   const contentAnimation = isBottomSheet
-    ? {
-        initial: { opacity: 0, y: '100%' },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: '100%' },
-      }
+    ? isDesktop
+      ? prefersReduced
+        ? {
+            initial: { opacity: 0 },
+            animate: { opacity: 1 },
+            exit: { opacity: 0 },
+          }
+        : desktopMode === 'drawer'
+          ? {
+              initial: { opacity: 0, x: drawerOffscreenX },
+              animate: { opacity: 1, x: 0 },
+              exit: { opacity: 0, x: drawerOffscreenX },
+            }
+          : {
+              initial: { opacity: 0, scale: 0.96 },
+              animate: { opacity: 1, scale: 1 },
+              exit: { opacity: 0, scale: 0.96 },
+            }
+      : {
+          initial: { opacity: 0, y: '100%' },
+          animate: { opacity: 1, y: 0 },
+          exit:
+            !prefersReduced && dismissVelocity !== null
+              ? {
+                  opacity: 0,
+                  y: '100%',
+                  transition: {
+                    type: 'spring' as const,
+                    bounce: 0,
+                    duration: Math.max(animationDuration, 0.36),
+                    velocity: dismissVelocity,
+                    opacity: { duration: 0.24, ease: premiumEase },
+                  },
+                }
+              : { opacity: 0, y: '100%' },
+        }
     : isFullscreen
       ? // §12 materialize-not-fade: a full-screen surface arrives as a sheet of
         // glass settling onto the screen (scale 1.02→1), not a bare fade.
@@ -362,6 +414,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
 
   // Modal variant uses the premium glass surface for content
   const useGlassContent = !isBottomSheet && !isFullscreen && !isNone;
+  const useScrimBlur = !isBottomSheet && blur !== 'none';
 
   const modalContent = (
     <AnimatePresence>
@@ -375,6 +428,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
           className={`
                         fixed inset-0
                         ${positionClasses}
+                        ${useScrimBlur ? 'scrim-blur' : ''}
                         ${
                           isBottomSheet
                             ? desktopMode === 'drawer'
@@ -390,12 +444,9 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
             .trim()}
           style={{
             zIndex: zIndexMap[zLevel],
-            // Centered modals can retain the capped material blur. Bottom sheets
-            // deliberately use a dim scrim only: their persistent nav is already
-            // the material plane, and stacking filters multiplies rasterization.
-            backgroundColor: `color-mix(in srgb, var(--fs-primary) ${backdropOpacity}%, transparent)`,
-            WebkitBackdropFilter: isBottomSheet ? undefined : blurPxMap[blur],
-            backdropFilter: isBottomSheet ? undefined : blurPxMap[blur],
+            // Scrim tint uses --fs-rubber (dark neutral) rather than raw --fs-primary;
+            // optional backdrop blur lives on `.scrim-blur` so HC & reduced-transparency clear it.
+            backgroundColor: `color-mix(in srgb, var(--fs-rubber) ${backdropOpacity}%, transparent)`,
           }}
           onClick={handleBackdropClick}
         >

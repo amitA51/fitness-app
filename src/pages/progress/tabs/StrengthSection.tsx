@@ -20,6 +20,7 @@ import { AnimatePresence, m } from 'framer-motion';
 import { ChevronDown, Dumbbell, Search, X } from 'lucide-react';
 import type React from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
+import { MuscleVolumeLandmarks } from '../../../components/insights/MuscleVolumeLandmarks';
 import PRHistoryTab from '../../../components/workout/PRHistoryTab';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -200,6 +201,9 @@ export const StrengthSection = memo(function StrengthSection({
       {progress.length > 0 ? (
         <>
           <StrengthVerdict summary={summary} />
+
+          {/* Compact weekly MEV/MAV/MRV set volume tracker */}
+          <MuscleVolumeLandmarks sessions={sessions} compact />
 
           {/* Quick search over tracked lifts */}
           {progress.length >= 5 && (
@@ -417,7 +421,7 @@ export const StrengthSection = memo(function StrengthSection({
                                 fontFamily: 'var(--font-mono)',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                color: i === 0 ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                                color: i === 0 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                                 width: 18,
                               }}
                               dir="ltr"
@@ -500,7 +504,7 @@ export const StrengthSection = memo(function StrengthSection({
                         fontFamily: 'var(--font-hebrew)',
                         fontSize: 13,
                         fontWeight: 600,
-                        color: 'var(--fs-accent)',
+                        color: 'var(--fs-accent-text)',
                       }}
                     >
                       {showAllPRs ? (

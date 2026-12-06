@@ -1,4 +1,5 @@
 import type { WorkoutSet } from '../../../types';
+import { generateWarmupRamp } from '../../../utils/warmupGenerator';
 import { isTimedHoldExercise } from './exerciseModes';
 import {
   DEFAULT_SUPERSET_ROUND_REST,
@@ -249,36 +250,32 @@ export const setReducer = (draft: WorkoutState, action: WorkoutAction): void => 
     }
 
     case 'ADD_WARMUP_RAMP': {
-      // Warm-up generator (Hevy warm-up-calculator pattern). Inserts a
-      // percentage ramp BEFORE the first working set: 40%×8 · 60%×5 · 80%×3 —
-      // the classic barbell ramp (VBTcoach: near-target singles tire you out;
-      // keep top-of-ramp reps low). Rounded to 2.5kg plates; a ramp lighter
-      // than one plate pair collapses to a single empty bar set. Idempotent:
-      // if warmups already exist, this is a no-op so it can't double-insert.
+      // Equipment-aware warm-up ramp generator: respects barbell bar-weight
+      // floor (>=20kg) and snaps non-barbell implements onto their loading grid.
+      // Idempotent: if warmups already exist, this is a no-op.
       if (!exercise) return;
       const sets = exercise.sets ?? [];
       if (sets.some((s) => s.isWarmup)) return;
 
-      const { workingWeight } = action.payload;
-      const rampReps = [8, 5, 3];
-      const rampPcts = [0.4, 0.6, 0.8];
-      const round25 = (w: number): number => Math.max(2.5, Math.round(w / 2.5) * 2.5);
+      const { workingWeight, reps, barWeight } = action.payload;
+      const isTimed = isTimedHoldExercise(exercise);
+      const steps = generateWarmupRamp({
+        workingWeight,
+        equipment: exercise.equipment,
+        exerciseName: exercise.name,
+        barWeight,
+        repsOverride: reps,
+      });
+      if (steps.length === 0) return;
 
-      const warmups: WorkoutSet[] = [];
-      let prevWeight = 0;
-      for (let i = 0; i < rampPcts.length; i++) {
-        if (!workingWeight || workingWeight < 20) break; // too light to need a ramp
-        const w = round25(workingWeight * rampPcts[i]!);
-        if (w >= workingWeight || w === prevWeight) continue;
-        const s = createEmptySet(i + 1, isTimedHoldExercise(exercise));
-        s.weight = w;
-        s.reps = isTimedHoldExercise(exercise) ? 0 : (action.payload.reps ?? rampReps[i]!);
-        if (isTimedHoldExercise(exercise) && action.payload.reps) s.duration = 30;
+      const warmups: WorkoutSet[] = steps.map((step, i) => {
+        const s = createEmptySet(i + 1, isTimed);
+        s.weight = step.weight;
+        s.reps = isTimed ? 0 : step.reps;
+        if (isTimed && reps) s.duration = 30;
         s.isWarmup = true;
-        warmups.push(s);
-        prevWeight = w;
-      }
-      if (warmups.length === 0) return;
+        return s;
+      });
 
       // Renumber everything: warmups first, then working sets resume numbering.
       const renumbered = [...warmups, ...sets].map((s, i) => ({
@@ -433,12 +430,22 @@ export const setReducer = (draft: WorkoutState, action: WorkoutAction): void => 
       const targetSet = targetSets[setIndex]!;
       if (updates.weight !== undefined) targetSet.weight = updates.weight;
       if (updates.reps !== undefined) targetSet.reps = updates.reps;
+      if (updates.notes !== undefined) targetSet.notes = updates.notes;
+      if ('rpe' in updates) targetSet.rpe = updates.rpe ?? null;
+      if ('rpeTag' in updates) targetSet.rpeTag = updates.rpeTag ?? null;
+      if (updates.isWarmup !== undefined) targetSet.isWarmup = updates.isWarmup;
+      if (updates.isDropSet !== undefined) targetSet.isDropSet = updates.isDropSet;
+      if (updates.isFailure !== undefined) targetSet.isFailure = updates.isFailure;
+      if (updates.isRestPause !== undefined) targetSet.isRestPause = updates.isRestPause;
       // Cardio fields: present-but-undefined clears the field (emptied input).
       for (const key of ['duration', 'distanceKm', 'inclinePct', 'avgHr'] as const) {
         if (!(key in updates)) continue;
         const value = updates[key];
-        if (value === undefined || !Number.isFinite(value) || value <= 0) delete targetSet[key];
-        else targetSet[key] = value;
+        if (value === undefined || !Number.isFinite(value) || value <= 0) {
+          targetSet[key] = undefined;
+        } else {
+          targetSet[key] = value;
+        }
       }
       break;
     }

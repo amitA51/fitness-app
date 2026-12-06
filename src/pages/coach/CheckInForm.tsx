@@ -94,9 +94,8 @@ function RatingSelector({
         id={labelId}
         className="block mb-2"
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
           fontWeight: 600,
           color: 'var(--fs-muted)',
         }}
@@ -115,9 +114,10 @@ function RatingSelector({
             style={{
               minWidth: 44,
               minHeight: 44,
-              background: value === n ? 'var(--fs-primary)' : 'var(--fs-surface)',
-              color: value === n ? 'var(--fs-accent)' : 'var(--fs-muted)',
-              border: '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-md)',
+              background: value === n ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+              color: value === n ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+              border: value === n ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
               cursor: 'pointer',
@@ -138,6 +138,9 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<StagedPhoto[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // If a check-in row saved but photo upload failed, retain its id so retrying
+  // with only the retained photos attaches them to the same check-in.
+  const [retryCheckInId, setRetryCheckInId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef(photos);
@@ -150,6 +153,10 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
       for (const p of photosRef.current) URL.revokeObjectURL(p.url);
     };
   }, []);
+
+  const hasTextFields =
+    weight.trim().length > 0 || mood !== null || energy !== null || notes.trim().length > 0;
+  const hasAnyValue = hasTextFields || photos.length > 0;
 
   const addFiles = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -171,44 +178,69 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
   const removePhoto = (index: number) => {
     const target = photos[index];
     if (target) URL.revokeObjectURL(target.url);
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
+    setPhotos((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (next.length === 0) setRetryCheckInId(null);
+      return next;
+    });
     setPhotoError(null);
   };
 
   const submit = async () => {
+    if (!hasAnyValue || busy) return;
     setBusy(true);
-    const { error, id } = await submitCheckIn({
-      weight: weight ? Number(weight) : null,
-      mood,
-      energy,
-      notes,
-    });
-    if (error) {
-      setBusy(false);
-      showToast('שמירת הצ׳ק-אין נכשלה', 'error');
-      return;
+    setPhotoError(null);
+
+    let checkInId: string | null = !hasTextFields && retryCheckInId ? retryCheckInId : null;
+    if (!checkInId) {
+      const { error, id } = await submitCheckIn({
+        weight: weight ? Number(weight) : null,
+        mood,
+        energy,
+        notes,
+      });
+      if (error) {
+        setBusy(false);
+        showToast('שמירת הצ׳ק-אין נכשלה', 'error');
+        return;
+      }
+      checkInId = id;
     }
 
-    if (id && photos.length > 0) {
+    let uploadErrorMsg: string | null = null;
+    if (checkInId && photos.length > 0) {
       const { refs, errors } = await uploadCheckInPhotos(
-        id,
+        checkInId,
         photos.map((p) => p.file)
       );
       if (refs.length > 0) {
-        const { error: linkErr } = await updateCheckInPhotos(id, refs);
-        if (linkErr) setPhotoError('שמירת התמונות נכשלה');
+        const { error: linkErr } = await updateCheckInPhotos(checkInId, refs);
+        if (linkErr) uploadErrorMsg = 'שמירת התמונות נכשלה. אפשר לנסות שוב.';
       }
-      if (errors.length > 0) setPhotoError('חלק מהתמונות לא הועלו');
+      if (!uploadErrorMsg && errors.length > 0) {
+        uploadErrorMsg = 'חלק מהתמונות לא הועלו. אפשר לנסות שוב.';
+      }
     }
 
     setBusy(false);
-    for (const p of photos) URL.revokeObjectURL(p.url);
     setWeight('');
     setMood(null);
     setEnergy(null);
     setNotes('');
+
+    if (uploadErrorMsg) {
+      // Retain staged photos and surface the error so the user can retry.
+      setPhotoError(uploadErrorMsg);
+      setRetryCheckInId(checkInId);
+      showToast('הצ׳ק-אין נשמר, אך העלאת חלק מהתמונות נכשלה', 'error');
+      onSaved();
+      return;
+    }
+
+    for (const p of photos) URL.revokeObjectURL(p.url);
     setPhotos([]);
     setPhotoError(null);
+    setRetryCheckInId(null);
     showToast('הצ׳ק-אין נשמר', 'success');
     onSaved();
   };
@@ -221,19 +253,39 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
           type="number"
           inputMode="decimal"
           value={weight}
-          onChange={(e) => setWeight(e.target.value)}
+          onChange={(e) => {
+            setWeight(e.target.value);
+            if (retryCheckInId) setRetryCheckInId(null);
+          }}
           placeholder="0.0"
           aria-label="משקל"
-          unit='ק"ג'
+          unit="ק״ג"
         />
       </div>
-      <RatingSelector label="מצב רוח" value={mood} onChange={setMood} />
-      <RatingSelector label="אנרגיה" value={energy} onChange={setEnergy} />
+      <RatingSelector
+        label="מצב רוח"
+        value={mood}
+        onChange={(v) => {
+          setMood(v);
+          if (retryCheckInId) setRetryCheckInId(null);
+        }}
+      />
+      <RatingSelector
+        label="אנרגיה"
+        value={energy}
+        onChange={(v) => {
+          setEnergy(v);
+          if (retryCheckInId) setRetryCheckInId(null);
+        }}
+      />
       <div className="mb-3">
         <Textarea
           label="הערות"
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => {
+            setNotes(e.target.value);
+            if (retryCheckInId) setRetryCheckInId(null);
+          }}
           rows={2}
           placeholder="איך עבר השבוע?"
           aria-label="הערות צ׳ק-אין"
@@ -244,9 +296,8 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
         <span
           className="block mb-2"
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
             fontWeight: 600,
             color: 'var(--fs-muted)',
           }}
@@ -259,7 +310,6 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
           type="file"
           accept="image/*"
           multiple
-          capture="environment"
           className="sr-only"
           aria-label="הוספת תמונות התקדמות"
           onChange={(e) => {
@@ -273,11 +323,12 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
             {photos.map((p, i) => (
               <div
                 key={p.url}
-                className="relative"
+                className="relative overflow-hidden"
                 style={{
                   aspectRatio: '1 / 1',
                   background: 'var(--fs-surface-2)',
                   border: '1px solid var(--fs-surface-2)',
+                  borderRadius: 'var(--radius-md)',
                 }}
               >
                 <img
@@ -290,22 +341,36 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
                   type="button"
                   onClick={() => removePhoto(i)}
                   aria-label={`הסרת תמונה ${i + 1}`}
-                  className="absolute active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                  className="absolute active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                   style={{
-                    top: 2,
-                    insetInlineEnd: 2,
-                    width: 28,
-                    height: 28,
+                    top: 0,
+                    insetInlineEnd: 0,
+                    width: 44,
+                    height: 44,
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'var(--fs-primary)',
-                    color: 'var(--color-ink-on-dark)',
+                    alignItems: 'flex-start',
+                    justifyContent: 'flex-end',
+                    padding: 4,
+                    background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
                   }}
                 >
-                  <X size={14} aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 9999,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'var(--fs-panel)',
+                      color: 'var(--color-ink-on-dark)',
+                    }}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </span>
                 </button>
               </div>
             ))}
@@ -329,10 +394,10 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
             role="alert"
             className="mt-2"
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-warn)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'var(--color-error-fg)',
             }}
           >
             {photoError}
@@ -353,8 +418,14 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
         </p>
       </div>
 
-      <Button variant="primary" fullWidth isLoading={busy} onClick={submit}>
-        שמירת צ׳ק-אין
+      <Button
+        variant="primary"
+        fullWidth
+        isLoading={busy}
+        disabled={!hasAnyValue || busy}
+        onClick={submit}
+      >
+        {retryCheckInId && !hasTextFields ? 'נסו שוב להעלות תמונות' : 'שמירת צ׳ק-אין'}
       </Button>
     </Section>
   );

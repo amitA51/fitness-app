@@ -48,7 +48,7 @@ async function ensureFonts(): Promise<void> {
     await Promise.all([
       fonts.load('800 220px Assistant', 'אימון 12'),
       fonts.load('700 72px Assistant', 'אימון 12'),
-      fonts.load('600 44px Assistant', 'ק"ג נפח'),
+      fonts.load('600 44px Assistant', 'ק״ג נפח'),
     ]);
     await fonts.ready;
   } catch {
@@ -73,11 +73,18 @@ function roundRect(
   ctx.closePath();
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = Number.parseInt(m[1] ?? '000000', 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+function colorToRgba(color: string, alpha: number): string {
+  const trimmed = color.trim();
+  const hexMatch = /^#?([0-9a-f]{6})$/i.exec(trimmed);
+  if (hexMatch) {
+    const n = Number.parseInt(hexMatch[1] ?? '000000', 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(trimmed);
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
+  }
+  return trimmed;
 }
 
 /**
@@ -92,10 +99,12 @@ export async function renderWorkoutShareCard(
   try {
     await ensureFonts();
 
-    const accent = readToken('--fs-accent', '#43c7a5');
-    const ink = readToken('--color-ink-on-dark', '#f5f7fa');
-    const muted = readToken('--fs-muted', '#a3a3a3');
-    const bg = readToken('--fs-bg-dark', '#111111');
+    const accent = readToken('--fs-accent', '#35b392');
+    const signal = readToken('--fs-signal', '#c9e045');
+    const surface = readToken('--fs-surface', '#ffffff');
+    const ink = readToken('--color-ink-on-dark', surface);
+    const muted = readToken('--fs-text-on-dark', colorToRgba(ink, 0.72));
+    const bg = readToken('--fs-panel', '#111111');
 
     const canvas = document.createElement('canvas');
     canvas.width = CARD_W;
@@ -107,7 +116,7 @@ export async function renderWorkoutShareCard(
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
     const glow = ctx.createRadialGradient(CARD_W / 2, 140, 60, CARD_W / 2, 140, 760);
-    glow.addColorStop(0, hexToRgba(accent, 0.18));
+    glow.addColorStop(0, colorToRgba(accent, 0.18));
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
@@ -140,7 +149,7 @@ export async function renderWorkoutShareCard(
 
     ctx.fillStyle = muted;
     ctx.font = '600 46px Assistant, system-ui, sans-serif';
-    ctx.fillText(stats.hero?.label ?? 'ק"ג נפח כולל', CARD_W / 2, 592);
+    ctx.fillText(stats.hero?.label ?? 'ק״ג נפח כולל', CARD_W / 2, 592);
 
     // Hairline divider
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
@@ -175,14 +184,14 @@ export async function renderWorkoutShareCard(
       const boxH = 104;
       const bx = (CARD_W - boxW) / 2;
       const by = 1020;
-      ctx.fillStyle = hexToRgba(accent, 0.14);
+      ctx.fillStyle = colorToRgba(signal, 0.14);
       roundRect(ctx, bx, by, boxW, boxH, boxH / 2);
       ctx.fill();
-      ctx.strokeStyle = hexToRgba(accent, 0.55);
+      ctx.strokeStyle = colorToRgba(signal, 0.55);
       ctx.lineWidth = 3;
       roundRect(ctx, bx, by, boxW, boxH, boxH / 2);
       ctx.stroke();
-      ctx.fillStyle = accent;
+      ctx.fillStyle = signal;
       ctx.textBaseline = 'middle';
       ctx.fillText(label, CARD_W / 2, by + boxH / 2 + 2);
       ctx.textBaseline = 'alphabetic';

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { type RunningLoad, longRunThresholdKm } from '../../../services/running';
 import { UNIT_KM, formatKm } from '../../../utils/cardio';
 import { getWeekStart } from '../../../utils/dateUtils';
+import { MileageSafetyCard } from '../../progress/tabs/cardio/MileageSafetyCard';
 import { Meter } from './Meter';
 import { WeeklyGoalSheet } from './WeeklyGoalSheet';
 import { EASY_SHARE_GUIDE, daysAgoText } from './coachFormat';
@@ -31,10 +32,12 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
   const runsThisWeek = load.recentRuns.filter((r) => r.at >= weekStart).length;
   const weekKm = load.thisWeekKm;
   const left = weeklyGoalKm ? weeklyGoalKm - weekKm : null;
-  // The same "last four weeks" average the goal card shows (goalProgress).
+  // Active-week-adjusted average matching goalProgress.
   const pastWeeks = load.weeklyKm.slice(0, -1);
   const pastTotal = pastWeeks.reduce((a, b) => a + b, 0);
-  const recentAvgKm = pastTotal > 0 ? pastTotal / pastWeeks.length : null;
+  const activePastWeeks = pastWeeks.filter((km) => km > 0).length;
+  const recentAvgKm =
+    load.activePriorAvgKm ?? (pastTotal > 0 ? pastTotal / Math.max(1, activePastWeeks) : null);
 
   // Before the first run there is nothing to count — no big zero, just what will appear.
   if (!hasRuns) {
@@ -140,6 +143,8 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
           </span>
         </li>
       </ul>
+
+      <MileageSafetyCard load={load} embedded />
 
       <WeeklyGoalSheet
         key={editing ? 'open' : 'closed'}

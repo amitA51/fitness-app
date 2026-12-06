@@ -33,7 +33,12 @@ export default function CoachGroups() {
     error,
     reload,
   } = useAsyncData<ClientGroup[]>(() => listGroups(), []);
-  const { data: clients } = useAsyncData<CoachClient[]>(() => listClients('active'), []);
+  const {
+    data: clients,
+    loading: clientsLoading,
+    error: clientsError,
+    reload: reloadClients,
+  } = useAsyncData<CoachClient[]>(() => listClients('active'), []);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<ClientGroup | null>(null);
@@ -118,16 +123,19 @@ export default function CoachGroups() {
                 type="button"
                 aria-expanded={isSelected}
                 onClick={() => setSelected(isSelected ? null : g)}
-                className="w-full flex items-center gap-3 text-right px-4 py-3 mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
+                className="w-full flex items-center gap-3 text-start px-4 py-3 mb-2 active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
                 style={{
-                  background: isSelected ? 'var(--fs-primary)' : 'var(--fs-surface)',
+                  background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                   border: isSelected
-                    ? '1px solid var(--fs-accent)'
+                    ? '2px solid var(--fs-accent)'
                     : '1px solid var(--fs-surface-2)',
-                  color: isSelected ? 'var(--fs-accent)' : 'var(--fs-ink)',
+                  borderRadius: 'var(--radius-xl)',
+                  boxShadow: 'var(--elevation-1)',
+                  color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                   fontFamily: 'var(--font-body)',
                   fontWeight: 600,
                   minHeight: 44,
+                  cursor: 'pointer',
                 }}
               >
                 <span className="flex-1 min-w-0">
@@ -137,9 +145,10 @@ export default function CoachGroups() {
                   {countLabel !== null && (
                     <span
                       style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 11,
-                        color: 'var(--fs-muted)',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 12,
+                        color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                        opacity: isSelected ? 0.8 : 1,
                         fontWeight: 400,
                       }}
                     >
@@ -160,7 +169,7 @@ export default function CoachGroups() {
                   aria-hidden="true"
                   style={{
                     flexShrink: 0,
-                    color: isSelected ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                    color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
                     transform: isSelected ? 'rotate(90deg)' : 'scaleX(-1)',
                   }}
                 />
@@ -174,6 +183,9 @@ export default function CoachGroups() {
         <GroupEditor
           group={selected}
           clients={clients}
+          clientsLoading={clientsLoading}
+          clientsError={clientsError}
+          onReloadClients={reloadClients}
           onSaved={refreshCounts}
           onDeleted={() => {
             setSelected(null);
@@ -188,11 +200,17 @@ export default function CoachGroups() {
 function GroupEditor({
   group,
   clients,
+  clientsLoading,
+  clientsError,
+  onReloadClients,
   onSaved,
   onDeleted,
 }: {
   group: ClientGroup;
   clients: CoachClient[];
+  clientsLoading: boolean;
+  clientsError: string | null;
+  onReloadClients: () => void;
   onSaved: () => void;
   onDeleted: () => void;
 }) {
@@ -301,12 +319,14 @@ function GroupEditor({
   return (
     <Section title={`עריכת "${group.name}"`}>
       <div className="mb-3">
-        {clients.length === 0 ? (
-          <EmptyState illustration="generic" size="small" title="אין מתאמנים פעילים להוספה" />
-        ) : membersState === 'loading' ? (
+        {clientsLoading || membersState === 'loading' ? (
           <ListSkeleton rows={3} />
+        ) : clientsError ? (
+          <SectionError onRetry={onReloadClients} />
         ) : membersState === 'error' ? (
           <SectionError onRetry={() => setMembersTick((t) => t + 1)} />
+        ) : clients.length === 0 ? (
+          <EmptyState illustration="generic" size="small" title="אין מתאמנים פעילים להוספה" />
         ) : (
           <>
             <div className="flex gap-4 mb-2">
@@ -314,9 +334,10 @@ function GroupEditor({
                 type="button"
                 onClick={() => setMembers(new Set(allClientIds))}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  color: 'var(--fs-accent)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--fs-accent-text)',
                   background: 'none',
                   border: 'none',
                   padding: '10px 0',
@@ -330,9 +351,10 @@ function GroupEditor({
                 type="button"
                 onClick={() => setMembers(new Set())}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  color: 'var(--fs-accent)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--fs-accent-text)',
                   background: 'none',
                   border: 'none',
                   padding: '10px 0',
@@ -358,7 +380,7 @@ function GroupEditor({
         variant="primary"
         fullWidth
         isLoading={savingMembers}
-        disabled={membersState !== 'ready'}
+        disabled={membersState !== 'ready' || clientsLoading || Boolean(clientsError)}
         onClick={saveMembers}
       >
         שמרו חברים

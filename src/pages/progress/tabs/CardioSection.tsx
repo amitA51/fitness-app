@@ -9,20 +9,23 @@
 import { Footprints } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCardioPrefs } from '../../../services/running/cardioPrefs';
+import { readAthleteProfile } from '../../../services/intelligence/profile';
+import { effectiveHrMax, useCardioPrefs } from '../../../services/running/cardioPrefs';
+import { computeAerobicEfficiency } from '../../../services/running/hrAnalytics';
+import { runningLoad } from '../../../services/running/trainingLoad';
 import type { WorkoutSession } from '../../../types';
 import {
   bestRecentRun,
   cardioRecords,
   datedEfforts,
-  runPaceTrend,
   totalsByActivity,
   totalsByDiscipline,
   weeklyCardio,
 } from '../../../utils/cardio';
-import { PaceTrend, WeeklyBars } from '../components/CardioCharts';
+import { PaceTrend, type PaceTrendPoint, WeeklyBars } from '../components/CardioCharts';
 import { SectionCard } from '../components/SectionCard';
 import { HrZonesCard } from './cardio/HrZonesCard';
+import { MileageSafetyCard } from './cardio/MileageSafetyCard';
 import { OtherCardioCard } from './cardio/OtherCardioCard';
 import { type PrefsEditing, PrefsSheet } from './cardio/PrefsSheet';
 import { RaceEstimateCard } from './cardio/RaceEstimateCard';
@@ -54,7 +57,31 @@ export const CardioSection = memo(function CardioSection({
     return first <= 0 ? all : all.slice(Math.min(first, all.length - 4));
   }, [sessions, hasRuns]);
   const thisWeek = weeks[weeks.length - 1];
-  const paces = useMemo(() => runPaceTrend(sessions), [sessions]);
+  const paces = useMemo<PaceTrendPoint[]>(
+    () =>
+      runs
+        .filter((e) => e.distanceKm >= 1 && e.durationSec > 0)
+        .map((e) => ({
+          sessionId: e.sessionId,
+          at: e.at,
+          date: e.date,
+          secPerKm: e.durationSec / e.distanceKm,
+          distanceKm: e.distanceKm,
+          runType: e.runType,
+          avgHr: e.avgHr,
+        }))
+        .slice(-20),
+    [runs]
+  );
+  const hrMax = useMemo(() => effectiveHrMax(prefs, readAthleteProfile().age), [prefs]);
+  const runLoad = useMemo(
+    () => (hasRuns ? runningLoad(sessions, { bands: null, hrMax: hrMax?.hrMax ?? null }) : null),
+    [hasRuns, sessions, hrMax]
+  );
+  const aerobicEfficiency = useMemo(
+    () => (hasRuns ? computeAerobicEfficiency(sessions) : null),
+    [hasRuns, sessions]
+  );
   const records = useMemo(() => cardioRecords(sessions), [sessions]);
   const best = useMemo(() => bestRecentRun(sessions), [sessions]);
 
@@ -72,7 +99,7 @@ export const CardioSection = memo(function CardioSection({
     return (
       <SectionCard rail={false}>
         <div className="flex flex-col items-center py-10 text-center gap-3">
-          <Footprints size={36} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+          <Footprints size={36} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
           <div style={{ display: 'grid', gap: 8, maxWidth: 290 }}>
             <p style={{ ...titleStyle, fontSize: 18 }}>עוד אין אירובי או ספורט</p>
             <p style={{ ...mutedStyle, fontSize: 14 }}>
@@ -96,7 +123,7 @@ export const CardioSection = memo(function CardioSection({
 
   return (
     <div className="space-y-4">
-      {/* This week against the goal, and the way to the running coach */}
+      {/* This week against the goal, ACWR safety gauge, and the way to the running coach */}
       {hasRuns && (
         <>
           <WeekGoalCard
@@ -104,6 +131,7 @@ export const CardioSection = memo(function CardioSection({
             goal={goal}
             onEditGoal={() => setEditing('goal')}
           />
+          {runLoad && <MileageSafetyCard load={runLoad} />}
           <RunningCoachLink />
         </>
       )}
@@ -127,7 +155,7 @@ export const CardioSection = memo(function CardioSection({
       {/* Getting faster? */}
       {paces.length >= 3 && (
         <SectionCard>
-          <PaceTrend points={paces} />
+          <PaceTrend points={paces} efficiency={aerobicEfficiency} />
         </SectionCard>
       )}
 
@@ -137,7 +165,7 @@ export const CardioSection = memo(function CardioSection({
 
       {best && <RaceEstimateCard best={best} />}
 
-      <HrZonesCard prefs={prefs} onEdit={() => setEditing('hr')} />
+      <HrZonesCard prefs={prefs} sessions={sessions} onEdit={() => setEditing('hr')} />
 
       {(others.length > 0 || otherActivities.length > 0) && (
         <OtherCardioCard

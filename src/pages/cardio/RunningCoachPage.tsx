@@ -41,8 +41,9 @@ function CoachSkeleton() {
 export default function RunningCoachPage() {
   const navigate = useNavigate();
   const { isFirstLoad, error, refreshData } = useData();
-  const [now] = useState(() => new Date());
-  const coach = useRunningCoach(now);
+  // Omit fixed `now` so useRunningCoach's midnight rollover refreshes overnight tabs.
+  const coach = useRunningCoach();
+  const now = new Date();
   const [goalSheet, setGoalSheet] = useState<'edit' | 'new' | null>(null);
 
   const goBack = useCallback(() => {

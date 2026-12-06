@@ -10,8 +10,10 @@ import { computeWorkoutXp } from '@/utils/workoutXp';
 import { awardSessionXp, getTotalXp } from '@/utils/xpStore';
 import { AnimatePresence, m } from 'framer-motion';
 import { CheckCircle as CheckCircleIcon, RotateCcw, Trophy, Zap } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { HABIT_HAPTIC_PATTERNS } from '../../hooks/useHaptics';
+import { useIsRTL } from '../../hooks/useIsRTL';
+import { arrowKeyTargetIndex } from '../../pages/progress/components/SegmentedControl';
 import { saveWorkoutSession } from '../../services/dataService';
 import { exportWorkoutHistoryCSV } from '../../services/exportService';
 import type { WorkoutSession } from '../../types';
@@ -28,6 +30,7 @@ import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import { formatDuration } from '../../utils/workoutFormatters';
 import { computeSessionStats } from '../../utils/workoutMath';
 import { type WorkoutShareStats, shareWorkoutCard } from '../../utils/workoutShareCard';
+import { WorkoutDebriefCard } from '../ai/WorkoutDebriefCard';
 import { cardioEffortText } from '../cardio/CardioEffortLine';
 import { MuscleMap } from '../fitness/MuscleMap';
 import { showToast } from '../ui/GlobalToast';
@@ -36,6 +39,20 @@ import { StatsGrid } from './components/StatsGrid';
 import { SummaryExerciseList } from './components/SummaryExerciseList';
 import { holdOrBodyweightLine } from './core/exerciseModes';
 import { useWorkoutSummaryData } from './summary/useWorkoutSummaryData';
+
+/** Isolates the optional AI debrief card so a missing AuthProvider in standalone tests or runtime AI errors can never disrupt the summary modal. */
+class DebriefErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  render(): React.ReactNode {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 interface WorkoutSummaryProps {
   isOpen: boolean;
@@ -206,6 +223,9 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     useWorkoutSummaryData(isOpen, session);
 
   const reduced = useReducedMotion();
+  const isRTL = useIsRTL();
+  const tabIdPrefix = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const mastheadRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLSpanElement>(null);
@@ -284,7 +304,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     // carries the full numbers.
     const liftReceipt =
       stats.totalVolume > 0
-        ? ` · ${stats.totalVolume.toLocaleString()} ק"ג · ${pluralizeHe(stats.totalSets, HE_NOUNS.set)}`
+        ? ` · ${stats.totalVolume.toLocaleString()} ק״ג · ${pluralizeHe(stats.totalSets, HE_NOUNS.set)}`
         : '';
     const receipt = `אימון · ${formatDuration(stats.durationSec)}${liftReceipt}${
       stats.cardioReceipt ? ` · ${stats.cardioReceipt}` : ''
@@ -303,7 +323,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           .filter((ex) => ex.bestSet)
           .sort((a, b) => (b.bestSet?.weight ?? 0) - (a.bestSet?.weight ?? 0))[0];
       if (top?.bestSet && top.name) {
-        headline = `${top.name} · ${top.bestSet.weight} ק"ג × ${top.bestSet.reps}`;
+        headline = `${top.name} · ${top.bestSet.weight} ק״ג × ${top.bestSet.reps}`;
       }
     }
 
@@ -394,12 +414,15 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
       originX = hr.left - cr.left + hr.width / 2;
       originY = hr.top - cr.top + hr.height / 2;
     }
-    // Resolve the lime token at runtime (no hardcoded hex) so the burst stays
-    // on-brand in both modes. Only the PR moment gets the lime palette.
+    // Resolve tokens at runtime (no hardcoded legacy hex) so the burst stays
+    // on-brand in light, dark, and high-contrast modes. Only the PR moment gets lime.
     let prColors: string[] | undefined;
     if (isPrCelebration) {
-      const signal = getComputedStyle(cont).getPropertyValue('--fs-signal').trim();
-      if (signal) prColors = [signal, '#F5F1EB', signal];
+      const computed = getComputedStyle(cont);
+      const signal = computed.getPropertyValue('--fs-signal').trim();
+      const lightInk = computed.getPropertyValue('--color-ink-on-dark').trim();
+      const accent = computed.getPropertyValue('--fs-accent').trim();
+      if (signal) prColors = [signal, lightInk || accent || signal, signal];
     }
     let burst: ReturnType<typeof fireSparks> = null;
     const timer = window.setTimeout(() => {
@@ -551,11 +574,10 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                   padding: '4px 10px',
                   borderRadius: 999,
                   background: 'var(--fs-signal)',
-                  color: 'var(--fs-primary)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  color: 'var(--color-ink-on-accent)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
                   fontWeight: 700,
-                  letterSpacing: '-0.01em',
                 }}
               >
                 <Trophy size={13} strokeWidth={2.5} aria-hidden="true" />
@@ -578,7 +600,12 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
               {pluralizeHe(stats.exerciseCount, HE_NOUNS.exercise)} ·{' '}
               {pluralizeHe(stats.totalSets, HE_NOUNS.set)} ·{' '}
               {stats.totalVolume > 0 ? (
-                <span dir="ltr">{stats.totalVolume.toLocaleString()} ק"ג</span>
+                <>
+                  <span dir="ltr" className="kinetic-number">
+                    {stats.totalVolume.toLocaleString()}
+                  </span>{' '}
+                  ק״ג
+                </>
               ) : (
                 '—'
               )}{' '}
@@ -587,27 +614,46 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           </div>
         </div>
 
-        {/* ── VIEW TABS ── */}
-        <div className="tab-row" style={{ margin: '12px 20px 0', flexShrink: 0 }} role="tablist">
-          {(['overview', 'details'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                setView(v);
-              }}
-              className={`tab${view === v ? ' active' : ''}`}
-              style={{
-                letterSpacing: '-0.01em',
-              }}
-            >
-              {v === 'overview' ? 'סקירה' : 'פרטים'}
-            </button>
-          ))}
+        {/* ── VIEW TABS (WAI-ARIA tablist with roving tabindex & RTL arrow keys) ── */}
+        <div
+          className="tab-row"
+          style={{ margin: '12px 20px 0', flexShrink: 0 }}
+          role="tablist"
+          aria-label="תצוגת סיכום אימון"
+        >
+          {(['overview', 'details'] as const).map((v, idx) => {
+            const isSelected = view === v;
+            return (
+              <button
+                key={v}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`${tabIdPrefix}-tab-${v}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`${tabIdPrefix}-panel-${v}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => setView(v)}
+                onKeyDown={(e) => {
+                  const nextIdx = arrowKeyTargetIndex(e.key, isRTL, idx, 2);
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  const nextView = nextIdx === 0 ? 'overview' : 'details';
+                  setView(nextView);
+                  tabRefs.current[nextIdx]?.focus();
+                }}
+                className={`tab focus-ring${isSelected ? ' active' : ''}`}
+                style={{
+                  minHeight: 44,
+                  letterSpacing: '-0.01em',
+                }}
+              >
+                {v === 'overview' ? 'סקירה' : 'פרטים'}
+              </button>
+            );
+          })}
         </div>
 
         {/* ── CONTENT ── */}
@@ -615,13 +661,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           className="flex-1 overflow-y-auto overscroll-contain px-5 py-5"
           style={{ background: 'var(--fs-bg)' }}
         >
-          <AnimatePresence mode="sync">
+          <AnimatePresence mode="wait">
             {view === 'overview' ? (
               <m.div
                 key="overview"
+                id={`${tabIdPrefix}-panel-overview`}
+                role="tabpanel"
+                aria-labelledby={`${tabIdPrefix}-tab-overview`}
+                tabIndex={0}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduced ? 0 : 0.14 }}
                 className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
               >
                 <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
@@ -658,7 +709,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                         }}
                       >
                         <span
-                          style={{ color: 'var(--fs-accent)', display: 'inline-flex' }}
+                          style={{ color: 'var(--fs-accent-text)', display: 'inline-flex' }}
                           aria-hidden="true"
                         >
                           <Zap size={16} strokeWidth={2.5} />
@@ -726,11 +777,15 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                         >
                           <div
                             style={{
-                              width: `${Math.min(100, (intoLevel / levelSpan) * 100)}%`,
+                              width: '100%',
                               height: '100%',
                               borderRadius: 999,
                               background: 'var(--fs-accent)',
-                              transition: 'width 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
+                              transform: `scaleX(${Math.min(1, Math.max(0, intoLevel / levelSpan))})`,
+                              transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                              transition: reduced
+                                ? 'none'
+                                : 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
                             }}
                           />
                         </div>
@@ -825,6 +880,15 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       </span>
                     )}
                   </div>
+                  {/* AI Post-Workout Debrief Card (opt-in, isolated by boundary) */}
+                  {session.id && session.exercises && session.exercises.length > 0 && (
+                    <DebriefErrorBoundary>
+                      <WorkoutDebriefCard
+                        session={session as WorkoutSession}
+                        prNames={Array.from(prExercises)}
+                      />
+                    </DebriefErrorBoundary>
+                  )}
                 </div>
 
                 {/* Desktop inline-end summary column (5/12): Muscle map + exercise highlights */}
@@ -844,14 +908,14 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       <span
                         style={{
                           fontFamily: 'var(--font-body)',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 600,
                           letterSpacing: '-0.01em',
                           color: 'var(--fs-muted)',
                           textAlign: 'start',
                         }}
                       >
-                        שרירים שעבדת
+                        שרירים שעבדו
                       </span>
                       <MuscleMap primary={workedMuscles} />
                     </div>
@@ -870,9 +934,14 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             ) : (
               <m.div
                 key="details"
+                id={`${tabIdPrefix}-panel-details`}
+                role="tabpanel"
+                aria-labelledby={`${tabIdPrefix}-tab-details`}
+                tabIndex={0}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduced ? 0 : 0.14 }}
                 className="flex flex-col gap-2"
               >
                 {stats.exerciseStats.map((ex, i) => {
@@ -904,7 +973,8 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                           <CheckCircleIcon
                             size={16}
                             strokeWidth={2.5}
-                            style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                            aria-hidden="true"
+                            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
                           />
                         )}
                         <span
@@ -945,7 +1015,6 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                         </span>
                         {ex.bestSet && (
                           <span
-                            dir="ltr"
                             style={{
                               fontFamily: 'var(--font-body)',
                               fontSize: 13,
@@ -954,7 +1023,13 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {ex.bestSet.weight} ק״ג × {ex.bestSet.reps}
+                            <span dir="ltr" className="kinetic-number">
+                              {ex.bestSet.weight}
+                            </span>{' '}
+                            ק״ג ×{' '}
+                            <span dir="ltr" className="kinetic-number">
+                              {ex.bestSet.reps}
+                            </span>
                           </span>
                         )}
                         {!ex.bestSet && ex.modeLine && (

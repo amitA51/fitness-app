@@ -21,10 +21,20 @@ export interface WorkoutInputOverlaysProps {
   onNumpadSubmitAdvance: () => void;
   onNumpadClear: () => void;
   onCloseNumpad: () => void;
+  /** Context/history forwarded into NumpadOverlay for smart presets & stepper seed. */
+  exerciseName?: string;
+  previousValue?: number;
+  lastWorkoutValue?: number;
+  currentValue?: number;
+  recentValues?: number[];
+  equipment?: string;
+  onOpenPlateCalcFromNumpad?: () => void;
   // Plate calculator
   showPlateCalc: boolean;
   onClosePlateCalc: () => void;
   currentSetWeight: number;
+  /** Apply the computed barbell weight straight back to the active set (UPDATE_SET). */
+  onApplyPlateWeight?: (weight: number) => void;
 }
 
 const WorkoutInputOverlays: React.FC<WorkoutInputOverlaysProps> = ({
@@ -36,9 +46,17 @@ const WorkoutInputOverlays: React.FC<WorkoutInputOverlaysProps> = ({
   onNumpadSubmitAdvance,
   onNumpadClear,
   onCloseNumpad,
+  exerciseName,
+  previousValue,
+  lastWorkoutValue,
+  currentValue,
+  recentValues,
+  equipment,
+  onOpenPlateCalcFromNumpad,
   showPlateCalc,
   onClosePlateCalc,
   currentSetWeight,
+  onApplyPlateWeight,
 }) => (
   <>
     {/* Numpad — only mounted while open */}
@@ -55,6 +73,13 @@ const WorkoutInputOverlays: React.FC<WorkoutInputOverlaysProps> = ({
           onSubmitAdvance={onNumpadSubmitAdvance}
           onClear={onNumpadClear}
           onClose={onCloseNumpad}
+          exerciseName={exerciseName}
+          previousValue={previousValue}
+          lastWorkoutValue={lastWorkoutValue}
+          currentValue={currentValue}
+          recentValues={recentValues}
+          equipment={equipment}
+          onOpenPlateCalc={onOpenPlateCalcFromNumpad}
         />
       </React.Suspense>
     )}
@@ -66,6 +91,7 @@ const WorkoutInputOverlays: React.FC<WorkoutInputOverlaysProps> = ({
           isOpen={showPlateCalc}
           onClose={onClosePlateCalc}
           initialTarget={currentSetWeight}
+          onApplyWeight={onApplyPlateWeight}
         />
       </React.Suspense>
     )}

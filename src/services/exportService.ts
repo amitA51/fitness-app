@@ -174,6 +174,27 @@ function downloadCSV(headers: string[], rows: string[][], filename: string): voi
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Trigger a browser download of a cloud DSAR account export payload as a
+ * timestamped JSON file (`sparkos-cloud-data-YYYY-MM-DD.json`).
+ */
+export function downloadCloudDsarExport(payload: unknown): string {
+  const filename = `sparkos-cloud-data-${todayStr()}.json`;
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  return filename;
+}
+
 // Share via Web Share API
 export async function shareReport(reportText: string): Promise<boolean> {
   if (!navigator.share) return false;

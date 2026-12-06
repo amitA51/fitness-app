@@ -69,7 +69,7 @@ describe('WorkoutSummary — muscles-worked recap', () => {
     );
 
     // The recap section heading is present...
-    expect(await screen.findByText('שרירים שעבדת')).toBeInTheDocument();
+    expect(await screen.findByText('שרירים שעבדו')).toBeInTheDocument();
     // ...and the MuscleMap (an aria-labelled role="img") rendered with it.
     const map = screen.getByRole('img', { name: /שריר/ });
     expect(map).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('WorkoutSummary — muscles-worked recap', () => {
 
     // Give the async summary effects a tick to settle, then assert absence.
     expect(await screen.findByText('איך היה האימון?')).toBeInTheDocument();
-    expect(screen.queryByText('שרירים שעבדת')).not.toBeInTheDocument();
+    expect(screen.queryByText('שרירים שעבדו')).not.toBeInTheDocument();
   });
 });
 
@@ -173,7 +173,7 @@ describe('WorkoutSummary — header and tiles agree', () => {
     // 2 + 1 working sets; the 10 × 20 warm-up is not counted.
     expect(header.textContent).toContain('3 סטים');
     // 60×8 + 60×8 + 60×8 = 1,440 kg; the warm-up would have made it 1,640.
-    expect(header.textContent).toMatch(/1,?440 ק"ג/);
+    expect(header.textContent).toMatch(/1,?440\s+ק״ג/);
   });
 
   it('shows the same set count and volume on the tiles', async () => {

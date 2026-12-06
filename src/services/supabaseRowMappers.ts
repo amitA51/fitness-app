@@ -91,6 +91,12 @@ const int = (v: unknown): number | null => {
   return n === null ? null : Math.round(n);
 };
 
+/** Round to 1 decimal place or null, preserving 0. For rich JSONB macro precision. */
+const round1 = (v: unknown): number | null => {
+  const n = num(v);
+  return n === null ? null : Math.round(n * 10) / 10;
+};
+
 // ===========================================================================
 // workout_templates
 // ===========================================================================
@@ -390,6 +396,7 @@ interface MacroLike {
   protein?: number;
   carbs?: number;
   fat?: number;
+  fiber?: number;
 }
 
 interface MealLike extends MacroLike {
@@ -421,12 +428,25 @@ const macrosOf = (l: NutritionPushInput): MacroLike => l.totalMacros ?? l;
 
 /**
  * Per-meal payload. Keeps the flat macro fields the existing pull mapper reads
- * AND preserves `totalMacros` + `foods`, which the old flattening threw away —
- * that is why a meal restored on another device had no food names, brands,
- * serving sizes or barcodes. Old rows without the extra keys still read fine.
+ * AND preserves `totalMacros` (with 1-decimal precision and `fiber`) + `foods`,
+ * which the old flattening threw away — that is why a meal restored on another
+ * device had no food names, brands, serving sizes, fiber, or barcodes. Old rows
+ * without the extra keys still read fine.
  */
 const mealPayload = (m: MealLike): CloudRow => {
   const macros = m.totalMacros ?? m;
+  const flatFiber = round1(macros.fiber);
+  const richMacros = m.totalMacros
+    ? {
+        calories: int(m.totalMacros.calories) ?? 0,
+        protein: round1(m.totalMacros.protein) ?? 0,
+        carbs: round1(m.totalMacros.carbs) ?? 0,
+        fat: round1(m.totalMacros.fat) ?? 0,
+        ...(round1(m.totalMacros.fiber) !== null
+          ? { fiber: round1(m.totalMacros.fiber) ?? 0 }
+          : {}),
+      }
+    : null;
   return {
     id: m.id,
     name: m.name,
@@ -435,7 +455,8 @@ const mealPayload = (m: MealLike): CloudRow => {
     protein: int(macros.protein) ?? 0,
     carbs: int(macros.carbs) ?? 0,
     fat: int(macros.fat) ?? 0,
-    totalMacros: m.totalMacros ?? null,
+    ...(flatFiber !== null ? { fiber: flatFiber } : {}),
+    totalMacros: richMacros,
     foods: m.foods ?? [],
   };
 };

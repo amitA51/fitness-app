@@ -1,5 +1,6 @@
 import {
   Bell,
+  ChevronLeft,
   CloudCheck,
   Crown,
   Database,
@@ -15,6 +16,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import PageHeader from '../components/ui/PageHeader';
 import { SectionLabel } from '../components/ui/SettingsSectionLabel';
 import { useIsAppAdmin } from '../hooks/useIsAppAdmin';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { deleteAllUserData } from '../services/settingsService';
 import { logger } from '../utils/logger';
@@ -62,9 +64,11 @@ const SETTINGS_NAV_GROUPS = [
 
 export default function Settings() {
   const location = useLocation();
+  const reducedMotion = useReducedMotion();
   const state = useSettingsState();
   const cloudSync = useCloudSync();
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [backupOpenSignal, setBackupOpenSignal] = useState(0);
 
   const {
     signingOut,
@@ -81,17 +85,30 @@ export default function Settings() {
   const signedIn = Boolean(state.authEmail);
   const syncBusy = cloudSync.isSyncingAll || cloudSync.isSyncingUp || cloudSync.isSyncingDown;
 
-  // Deep-link support (e.g. CommandPalette → /settings#backup): auto-open the
-  // data disclosure and scroll smoothly to the backup card.
+  // Deep-link support (e.g. CommandPalette → /settings#backup): force-open the
+  // data disclosure even if previously collapsed, and scroll respecting motion prefs.
   const openBackupOnLoad = location.hash === '#backup';
 
   useEffect(() => {
     if (location.hash !== '#backup') return;
-    const target = document.getElementById('backup');
-    if (target && typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [location.hash]);
+    // Reference location.key so repeated navigations to #backup re-trigger expansion.
+    void location.key;
+    setBackupOpenSignal((n) => n + 1);
+  }, [location.hash, location.key]);
+
+  useEffect(() => {
+    if (location.hash !== '#backup' || backupOpenSignal === 0) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const target = document.getElementById('backup');
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [location.hash, backupOpenSignal, reducedMotion]);
 
   const handleDeleteAllData = async () => {
     setDeleteError(null);
@@ -189,11 +206,21 @@ export default function Settings() {
                 className="text-xs leading-relaxed"
                 style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-hebrew)' }}
               >
-                {cloudConnected
-                  ? cloudSync.pendingSyncCount > 0
-                    ? `ממתינים לסנכרון: ${cloudSync.pendingSyncCount} שינויים.`
-                    : 'כל האימונים וההגדרות מגובים בחשבון שלך.'
-                  : 'הנתונים נשמרים מקומית. אפשר להתחבר או לייצא גיבוי JSON בכל עת.'}
+                {cloudConnected ? (
+                  cloudSync.pendingSyncCount > 0 ? (
+                    <>
+                      ממתינים לסנכרון:{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {cloudSync.pendingSyncCount}
+                      </span>{' '}
+                      שינויים.
+                    </>
+                  ) : (
+                    'כל האימונים וההגדרות מגובים בחשבון שלכם.'
+                  )
+                ) : (
+                  'הנתונים נשמרים מקומית. אפשר להתחבר או לייצא גיבוי JSON בכל עת.'
+                )}
               </p>
             </div>
           </aside>
@@ -214,7 +241,7 @@ export default function Settings() {
               {!appAdminLoading && isAppAdmin && (
                 <Link
                   to="/paywall"
-                  className="active:scale-[0.98]"
+                  className="active:scale-[0.98] focus-ring"
                   aria-label="פרימיום — הצטרפות לרשימת ההמתנה"
                   style={{
                     display: 'flex',
@@ -254,7 +281,7 @@ export default function Settings() {
                   <Crown
                     size={18}
                     aria-hidden="true"
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                    style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
                   />
                 </Link>
               )}
@@ -304,6 +331,68 @@ export default function Settings() {
               <ThemeSection showLabel={false} />
               <PWAInstallCard />
 
+              {/* Direct /accessibility entry outside collapsed disclosures (IS 5568) */}
+              <Link
+                to="/accessibility"
+                className="active:scale-[0.98] focus-ring"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: 20,
+                  padding: '14px 16px',
+                  minHeight: 44,
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--fs-surface-2)',
+                  borderRadius: 'var(--radius-asymmetric)',
+                  textDecoration: 'none',
+                }}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    style={{
+                      background: 'var(--fs-surface-2)',
+                      color: 'var(--fs-accent-text)',
+                    }}
+                  >
+                    <Eye size={16} />
+                  </span>
+                  <span className="flex flex-col min-w-0">
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontWeight: 600,
+                        fontSize: 15,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      הצהרת נגישות
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13,
+                        color: 'var(--fs-muted)',
+                      }}
+                    >
+                      התאמות נגישות, מקלדת ותקן ישראלי{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        5568
+                      </span>
+                    </span>
+                  </span>
+                </span>
+                <ChevronLeft
+                  size={18}
+                  aria-hidden="true"
+                  className="ltr:rotate-180 shrink-0"
+                  style={{ color: 'var(--fs-muted)' }}
+                />
+              </Link>
+
               <AdvancedSection id="settings-display-advanced">
                 <GuidanceSection />
               </AdvancedSection>
@@ -324,6 +413,7 @@ export default function Settings() {
                 id="settings-data-advanced"
                 label="גיבוי, פרטיות ומחיקה"
                 defaultOpen={openBackupOnLoad}
+                openSignal={backupOpenSignal}
               >
                 {isSupabaseConfigured() && signedIn && (
                   <>
@@ -349,7 +439,7 @@ export default function Settings() {
 
                 <div id="backup" className="scroll-mt-24">
                   <SectionLabel>גיבוי לקובץ</SectionLabel>
-                  <BackupSection />
+                  <BackupSection signedIn={signedIn} />
                 </div>
 
                 {signedIn && <BlockedUsersSection />}
@@ -376,7 +466,7 @@ export default function Settings() {
                     style={{
                       fontFamily: 'var(--font-hebrew)',
                       fontSize: '14px',
-                      color: 'var(--color-error)',
+                      color: 'var(--color-error-fg)',
                       marginTop: '-12px',
                       marginBottom: '20px',
                       paddingInline: '4px',

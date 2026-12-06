@@ -6,9 +6,10 @@
 // (rate-limited; direct INSERT policy dropped), toggle_like, report_content,
 // block_user.
 //
-// FAIL-SAFE-INERT: every call is wrapped so a missing table/RPC returns safe
-// defaults (empty list / no-op) without throwing to the UI. The app keeps
-// running before this migration is applied.
+// ERROR PROPAGATION: list readers accept `{ throwOnError?: boolean }` (default
+// true on DB/network errors so callers' error/retry UIs are reachable instead
+// of showing misleading empty states). Write/moderation paths return explicit
+// `{ error }` envelopes and never report false success on offline/catch.
 // ============================================================================
 
 import { supabase } from '../../lib/supabase';
@@ -119,6 +120,30 @@ async function resolveAuthorNames(authorIds: string[]): Promise<Map<string, stri
 }
 
 /**
+ * Resolve the current user's display name for newly created posts/comments so
+ * they show their real name immediately instead of falling back to "משתמש".
+ * Prefers `profiles.display_name` (matching the reloaded feed), then falls back
+ * to Supabase Auth `user_metadata`. Fail-safe: never throws.
+ */
+async function resolveSelfDisplayName(user: {
+  id: string;
+  user_metadata?: Record<string, unknown>;
+}): Promise<string | null> {
+  const names = await resolveAuthorNames([user.id]);
+  const profileName = names.get(user.id)?.trim();
+  if (profileName) return profileName;
+
+  const meta = user.user_metadata;
+  if (meta && typeof meta === 'object') {
+    for (const key of ['display_name', 'full_name', 'name'] as const) {
+      const raw = meta[key];
+      if (typeof raw === 'string' && raw.trim()) return raw.trim();
+    }
+  }
+  return null;
+}
+
+/**
  * The subset of postIds the given user has liked, resolved with a single query
  * scoped to that user's own reactions (no O(N) full-table read, no cross-user
  * data leak). Fail-safe: any failure yields an empty set (likedByMe = false).
@@ -152,16 +177,26 @@ async function resolveLikedPostIds(myId: string, postIds: string[]): Promise<Set
 /**
  * Latest posts for the feed, excluding content from blocked users (enforced by
  * RLS on the posts table). Display names are batch-resolved against profiles and
- * likedByMe is computed from the viewer's own reactions only. Returns an empty
- * array on any failure.
+ * likedByMe is computed from the viewer's own reactions only. Throws on DB/network
+ * failures unless `{ throwOnError: false }` is passed so feed error UI is reachable.
  */
-export async function listFeedPosts(opts?: { limit?: number; before?: string }): Promise<
-  FeedItem[]
-> {
-  if (!supabase) return [];
+export async function listFeedPosts(opts?: {
+  limit?: number;
+  before?: string;
+  topic?: string;
+  throwOnError?: boolean;
+}): Promise<FeedItem[]> {
+  const shouldThrow = opts?.throwOnError !== false;
+  if (!supabase) {
+    if (opts?.throwOnError === true) throw new Error('offline');
+    return [];
+  }
+
+  let myId: string | null = null;
+  let queryResult: { data: unknown; error: { message: string } | null };
   try {
     const user = await getCurrentUser();
-    const myId = user?.id ?? null;
+    myId = user?.id ?? null;
 
     // RLS already filters blocked authors. We deliberately avoid embeds: the
     // author_id FK targets auth.users (not profiles) so profiles!… would not
@@ -175,39 +210,45 @@ export async function listFeedPosts(opts?: { limit?: number; before?: string }):
     if (opts?.before) {
       query = query.lt('created_at', opts.before);
     }
-
-    const { data, error } = await query;
-    if (error) {
-      log.error('listFeedPosts failed', error);
-      return [];
+    if (opts?.topic) {
+      query = query.eq('topic', opts.topic);
     }
 
-    const rows = (data ?? []) as Row[];
-    const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
-    const postIds = rows.map((r) => asString(r.id)).filter((id): id is string => id !== null);
-
-    const [names, likedIds] = await Promise.all([
-      resolveAuthorNames(authorIds),
-      myId ? resolveLikedPostIds(myId, postIds) : Promise.resolve(new Set<string>()),
-    ]);
-
-    return rows.map((raw) =>
-      toPost(
-        {
-          ...raw,
-          author_name: names.get(asString(raw.author_id) ?? '') ?? null,
-          liked_by_me: likedIds.has(asString(raw.id) ?? ''),
-        },
-        myId
-      )
-    );
+    queryResult = await query;
   } catch (err) {
     log.error('listFeedPosts threw', err);
+    if (shouldThrow) throw err instanceof Error ? err : new Error('list_feed_failed');
     return [];
   }
+
+  if (queryResult.error) {
+    log.error('listFeedPosts failed', queryResult.error);
+    if (shouldThrow) throw new Error(queryResult.error.message);
+    return [];
+  }
+
+  const rows = (queryResult.data ?? []) as Row[];
+  const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
+  const postIds = rows.map((r) => asString(r.id)).filter((id): id is string => id !== null);
+
+  const [names, likedIds] = await Promise.all([
+    resolveAuthorNames(authorIds),
+    myId ? resolveLikedPostIds(myId, postIds) : Promise.resolve(new Set<string>()),
+  ]);
+
+  return rows.map((raw) =>
+    toPost(
+      {
+        ...raw,
+        author_name: names.get(asString(raw.author_id) ?? '') ?? null,
+        liked_by_me: likedIds.has(asString(raw.id) ?? ''),
+      },
+      myId
+    )
+  );
 }
 
-// ── Create post ───────────────────────────────────────────────────────────────
+// ── Create / delete post ──────────────────────────────────────────────────────
 
 export async function createPost(
   input: CreatePostInput
@@ -232,13 +273,38 @@ export async function createPost(
       return { post: null, error: error.message };
     }
 
+    const authorName = await resolveSelfDisplayName(user);
     return {
-      post: toPost({ ...(data as Row), author_name: null, liked_by_me: false }, user.id),
+      post: toPost({ ...(data as Row), author_name: authorName, liked_by_me: false }, user.id),
       error: null,
     };
   } catch (err) {
     log.error('createPost threw', err);
     return { post: null, error: err instanceof Error ? err.message : 'create_failed' };
+  }
+}
+
+/** Delete a post authored by the current user (defense-in-depth alongside RLS). */
+export async function deletePost(postId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'offline' };
+  if (!postId) return { error: 'invalid_post' };
+  const user = await getCurrentUser();
+  if (!user) return { error: 'unauthenticated' };
+
+  try {
+    const { error } = await supabase
+      .from('posts')
+      .delete()
+      .eq('id', postId)
+      .eq('author_id', user.id);
+    if (error) {
+      log.error('deletePost failed', error);
+      return { error: error.message };
+    }
+    return { error: null };
+  } catch (err) {
+    log.error('deletePost threw', err);
+    return { error: err instanceof Error ? err.message : 'delete_failed' };
   }
 }
 
@@ -265,32 +331,44 @@ export async function toggleLike(postId: string): Promise<boolean | null> {
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 
-export async function listComments(postId: string): Promise<PostComment[]> {
-  if (!supabase || !postId) return [];
+export async function listComments(
+  postId: string,
+  opts?: { throwOnError?: boolean }
+): Promise<PostComment[]> {
+  if (!postId) return [];
+  const shouldThrow = opts?.throwOnError !== false;
+  if (!supabase) {
+    if (opts?.throwOnError === true) throw new Error('offline');
+    return [];
+  }
+
+  let queryResult: { data: unknown; error: { message: string } | null };
   try {
     // author_id FKs auth.users, not profiles — resolve names in one batch query.
-    const { data, error } = await supabase
+    queryResult = await supabase
       .from('post_comments')
       .select('id, post_id, author_id, body, created_at')
       .eq('post_id', postId)
       .order('created_at', { ascending: true });
-
-    if (error) {
-      log.error('listComments failed', error);
-      return [];
-    }
-
-    const rows = (data ?? []) as Row[];
-    const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
-    const names = await resolveAuthorNames(authorIds);
-
-    return rows.map((raw) =>
-      toComment({ ...raw, author_name: names.get(asString(raw.author_id) ?? '') ?? null })
-    );
   } catch (err) {
     log.error('listComments threw', err);
+    if (shouldThrow) throw err instanceof Error ? err : new Error('list_comments_failed');
     return [];
   }
+
+  if (queryResult.error) {
+    log.error('listComments failed', queryResult.error);
+    if (shouldThrow) throw new Error(queryResult.error.message);
+    return [];
+  }
+
+  const rows = (queryResult.data ?? []) as Row[];
+  const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
+  const names = await resolveAuthorNames(authorIds);
+
+  return rows.map((raw) =>
+    toComment({ ...raw, author_name: names.get(asString(raw.author_id) ?? '') ?? null })
+  );
 }
 
 export async function addComment(
@@ -316,8 +394,9 @@ export async function addComment(
       return { comment: null, error: error.message };
     }
 
+    const authorName = await resolveSelfDisplayName(user);
     return {
-      comment: toComment({ ...(data as Row), author_name: null }),
+      comment: toComment({ ...(data as Row), author_name: authorName }),
       error: null,
     };
   } catch (err) {
@@ -326,10 +405,35 @@ export async function addComment(
   }
 }
 
+/** Delete a comment authored by the current user (defense-in-depth alongside RLS). */
+export async function deleteComment(commentId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'offline' };
+  if (!commentId) return { error: 'invalid_comment' };
+  const user = await getCurrentUser();
+  if (!user) return { error: 'unauthenticated' };
+
+  try {
+    const { error } = await supabase
+      .from('post_comments')
+      .delete()
+      .eq('id', commentId)
+      .eq('author_id', user.id);
+    if (error) {
+      log.error('deleteComment failed', error);
+      return { error: error.message };
+    }
+    return { error: null };
+  } catch (err) {
+    log.error('deleteComment threw', err);
+    return { error: err instanceof Error ? err.message : 'delete_failed' };
+  }
+}
+
 // ── Report (Apple Guideline 1.2, RPC) ────────────────────────────────────────
 
 export async function reportContent(input: ReportInput): Promise<{ error: string | null }> {
-  if (!supabase) return { error: null }; // silent no-op
+  if (!supabase) return { error: 'offline' };
+  if (!input.postId && !input.commentId) return { error: 'invalid_target' };
   try {
     const { error } = await supabase.rpc('report_content', {
       _post_id: input.postId ?? null,
@@ -343,14 +447,15 @@ export async function reportContent(input: ReportInput): Promise<{ error: string
     return { error: null };
   } catch (err) {
     log.error('reportContent threw', err);
-    return { error: null }; // fail-safe: don't surface to user
+    return { error: err instanceof Error ? err.message : 'report_failed' };
   }
 }
 
 // ── Block user (Apple Guideline 1.2, RPC) ────────────────────────────────────
 
 export async function blockUser(blockedId: string): Promise<{ error: string | null }> {
-  if (!supabase || !blockedId) return { error: null };
+  if (!supabase) return { error: 'offline' };
+  if (!blockedId) return { error: 'invalid_target' };
   try {
     const { error } = await supabase.rpc('block_user', { _blocked: blockedId });
     if (error) {
@@ -360,54 +465,64 @@ export async function blockUser(blockedId: string): Promise<{ error: string | nu
     return { error: null };
   } catch (err) {
     log.error('blockUser threw', err);
-    return { error: null }; // fail-safe
+    return { error: err instanceof Error ? err.message : 'block_failed' };
   }
 }
 
 /**
  * The users the current viewer has blocked, with display names batch-resolved
  * against profiles (blocked_id FKs auth.users, not profiles). RLS scopes
- * user_blocks to the caller's own rows. Returns [] on any failure (fail-safe).
+ * user_blocks to the caller's own rows. Throws on DB/network failures unless
+ * `{ throwOnError: false }` is passed so settings error UI is reachable.
  */
-export async function listBlockedUsers(): Promise<BlockedUser[]> {
-  if (!supabase) return [];
+export async function listBlockedUsers(opts?: { throwOnError?: boolean }): Promise<BlockedUser[]> {
+  const shouldThrow = opts?.throwOnError !== false;
+  if (!supabase) {
+    if (opts?.throwOnError === true) throw new Error('offline');
+    return [];
+  }
+
+  let queryResult: { data: unknown; error: { message: string } | null };
   try {
     const user = await getCurrentUser();
     if (!user) return [];
 
-    const { data, error } = await supabase
+    queryResult = await supabase
       .from('user_blocks')
       .select('blocked_id, created_at')
       .eq('blocker_id', user.id)
       .order('created_at', { ascending: false });
-
-    if (error) {
-      log.error('listBlockedUsers failed', error);
-      return [];
-    }
-
-    const rows = (data ?? []) as Row[];
-    const blockedIds = uniqueIds(rows.map((r) => asString(r.blocked_id)));
-    if (blockedIds.length === 0) return [];
-
-    const names = await resolveAuthorNames(blockedIds);
-
-    return blockedIds.map((userId) => ({
-      userId,
-      displayName: names.get(userId) ?? undefined,
-    }));
   } catch (err) {
     log.error('listBlockedUsers threw', err);
+    if (shouldThrow) throw err instanceof Error ? err : new Error('list_blocked_failed');
     return [];
   }
+
+  if (queryResult.error) {
+    log.error('listBlockedUsers failed', queryResult.error);
+    if (shouldThrow) throw new Error(queryResult.error.message);
+    return [];
+  }
+
+  const rows = (queryResult.data ?? []) as Row[];
+  const blockedIds = uniqueIds(rows.map((r) => asString(r.blocked_id)));
+  if (blockedIds.length === 0) return [];
+
+  const names = await resolveAuthorNames(blockedIds);
+
+  return blockedIds.map((userId) => ({
+    userId,
+    displayName: names.get(userId) ?? undefined,
+  }));
 }
 
 /**
  * Removes a block so the viewer sees that user's content again. RLS allows the
- * owner (blocker) to delete their own block rows. Fail-safe envelope.
+ * owner (blocker) to delete their own block rows.
  */
 export async function unblockUser(blockedId: string): Promise<{ error: string | null }> {
-  if (!supabase || !blockedId) return { error: null };
+  if (!supabase) return { error: 'offline' };
+  if (!blockedId) return { error: 'invalid_target' };
   const user = await getCurrentUser();
   if (!user) return { error: 'unauthenticated' };
   try {
@@ -423,14 +538,15 @@ export async function unblockUser(blockedId: string): Promise<{ error: string | 
     return { error: null };
   } catch (err) {
     log.error('unblockUser threw', err);
-    return { error: null }; // fail-safe
+    return { error: err instanceof Error ? err.message : 'unblock_failed' };
   }
 }
 
 // ── Follow / unfollow ─────────────────────────────────────────────────────────
 
 export async function followUser(followeeId: string): Promise<{ error: string | null }> {
-  if (!supabase || !followeeId) return { error: null };
+  if (!supabase) return { error: 'offline' };
+  if (!followeeId) return { error: 'invalid_target' };
   const user = await getCurrentUser();
   if (!user) return { error: 'unauthenticated' };
   try {
@@ -445,12 +561,13 @@ export async function followUser(followeeId: string): Promise<{ error: string | 
     return { error: null };
   } catch (err) {
     log.error('followUser threw', err);
-    return { error: null };
+    return { error: err instanceof Error ? err.message : 'follow_failed' };
   }
 }
 
 export async function unfollowUser(followeeId: string): Promise<{ error: string | null }> {
-  if (!supabase || !followeeId) return { error: null };
+  if (!supabase) return { error: 'offline' };
+  if (!followeeId) return { error: 'invalid_target' };
   const user = await getCurrentUser();
   if (!user) return { error: 'unauthenticated' };
   try {
@@ -466,6 +583,6 @@ export async function unfollowUser(followeeId: string): Promise<{ error: string 
     return { error: null };
   } catch (err) {
     log.error('unfollowUser threw', err);
-    return { error: null };
+    return { error: err instanceof Error ? err.message : 'unfollow_failed' };
   }
 }

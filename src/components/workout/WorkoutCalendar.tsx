@@ -242,8 +242,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
             key={day}
             style={{
               textAlign: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
+              fontFamily: 'var(--font-body)',
+              fontSize: 11,
               fontWeight: 600,
               color: 'var(--fs-muted)',
               letterSpacing: '-0.01em',
@@ -265,6 +265,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
       >
         {calendarDays.map((dayData, index) => {
           const count = dayData.date ? workoutCountByDay[dayData.date] || 0 : 0;
+          const intensity = count > 0 ? Math.min(count / maxWorkouts, 1) : 0;
+          const onAccentFill = count > 0 && intensity >= 0.75;
           const isToday = dayData.date === today;
           const isCurrentMonth = dayData.isCurrentMonth;
 
@@ -298,7 +300,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                 minHeight: 32,
                 position: 'relative',
                 opacity: isCurrentMonth ? 1 : 0.3,
-                cursor: navigable ? 'pointer' : isCurrentMonth ? 'default' : 'default',
+                cursor: navigable ? 'pointer' : 'default',
                 border: isToday ? '2px solid var(--fs-accent)' : '2px solid var(--fs-surface-2)',
                 display: 'flex',
                 alignItems: 'center',
@@ -312,7 +314,11 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                   fontFamily: 'var(--font-mono)',
                   fontSize: 11,
                   fontWeight: count > 0 ? 700 : 400,
-                  color: count > 0 ? 'var(--fs-primary)' : 'var(--fs-muted)',
+                  color: onAccentFill
+                    ? 'var(--color-ink-on-accent)'
+                    : count > 0
+                      ? 'var(--fs-ink)'
+                      : 'var(--fs-muted)',
                   letterSpacing: '0.02em',
                 }}
               >
@@ -328,7 +334,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                     bottom: 2,
                     width: 6,
                     height: 6,
-                    background: 'var(--fs-primary)',
+                    background: onAccentFill ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                   }}
                 />
               )}
@@ -345,8 +351,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 12,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
           color: 'var(--fs-muted)',
           letterSpacing: '-0.01em',
         }}
@@ -358,15 +364,15 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
               width: 16,
               height: 16,
               background: 'var(--fs-surface-2)',
-              border: '1px solid var(--fs-primary)',
+              border: '1px solid var(--fs-edge)',
             }}
           />
           <div
             style={{
               width: 16,
               height: 16,
-              background: 'var(--fs-signal)',
-              border: '1px solid var(--fs-primary)',
+              background: 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))',
+              border: '1px solid var(--fs-edge)',
             }}
           />
           <div
@@ -374,7 +380,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
               width: 16,
               height: 16,
               background: 'var(--fs-accent)',
-              border: '1px solid var(--fs-primary)',
+              border: '1px solid var(--fs-edge)',
             }}
           />
         </div>
@@ -386,7 +392,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
         style={{
           marginTop: 16,
           paddingTop: 12,
-          borderTop: '2px solid var(--fs-primary)',
+          borderTop: '2px solid var(--fs-edge)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -394,8 +400,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
       >
         <span
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
             color: 'var(--fs-muted)',
             letterSpacing: '-0.01em',
           }}

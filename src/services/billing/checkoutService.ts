@@ -16,8 +16,10 @@ import { logger } from '../../utils/logger';
 
 export type CheckoutError =
   | 'unauthenticated'
+  | 'forbidden'
   | 'billing_not_configured'
   | 'unknown_price'
+  | 'conflict'
   | 'rate_limited'
   | 'provider_unavailable'
   | 'offline'
@@ -100,6 +102,89 @@ export async function isBillingLive(scope: 'consumer' | 'coach' = 'consumer'): P
   return prices.length > 0;
 }
 
+interface ParsedFunctionError {
+  status: number | null;
+  code: string | null;
+}
+
+/**
+ * Extract HTTP status and JSON error code from a Supabase `FunctionsHttpError`
+ * (where `error.context` holds the non-2xx `Response`).
+ */
+async function parseFunctionError(error: unknown): Promise<ParsedFunctionError> {
+  const ctx =
+    error && typeof error === 'object' && 'context' in error
+      ? (error as { context?: unknown }).context
+      : undefined;
+
+  const isResponse = typeof Response !== 'undefined' && ctx instanceof Response;
+  const isResponseLike =
+    !isResponse &&
+    ctx !== null &&
+    typeof ctx === 'object' &&
+    typeof (ctx as { status?: unknown }).status === 'number' &&
+    typeof (ctx as { json?: unknown }).json === 'function';
+
+  if (!isResponse && !isResponseLike) {
+    return { status: null, code: null };
+  }
+
+  const response = ctx as Response;
+  const status = typeof response.status === 'number' ? response.status : null;
+  let code: string | null = null;
+  try {
+    const reader = typeof response.clone === 'function' ? response.clone() : response;
+    const body = (await reader.json()) as { error?: unknown; code?: unknown } | null;
+    if (body && typeof body === 'object') {
+      if (typeof body.error === 'string' && body.error.length > 0) {
+        code = body.error;
+      } else if (typeof body.code === 'string' && body.code.length > 0) {
+        code = body.code;
+      }
+    }
+  } catch {
+    // Non-JSON or empty response body — fall back to HTTP status mapping.
+  }
+
+  return { status, code };
+}
+
+const KNOWN_CHECKOUT_ERRORS: readonly CheckoutError[] = [
+  'unauthenticated',
+  'forbidden',
+  'billing_not_configured',
+  'unknown_price',
+  'conflict',
+  'rate_limited',
+  'provider_unavailable',
+];
+
+const CHECKOUT_ERROR_ALIASES: Readonly<Record<string, CheckoutError>> = {
+  coach_required: 'forbidden',
+  not_authorized: 'forbidden',
+  price_not_found: 'unknown_price',
+  not_found: 'unknown_price',
+  already_subscribed: 'conflict',
+  duplicate_subscription: 'conflict',
+};
+
+function mapCheckoutError(code: string | null, status: number | null): CheckoutError {
+  if (code) {
+    const direct = KNOWN_CHECKOUT_ERRORS.find((k) => k === code);
+    if (direct) return direct;
+    const aliased = CHECKOUT_ERROR_ALIASES[code];
+    if (aliased) return aliased;
+  }
+  if (status === 401) return 'unauthenticated';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'unknown_price';
+  if (status === 409) return 'conflict';
+  if (status === 429) return 'rate_limited';
+  if (status === 502 || status === 503) return 'provider_unavailable';
+  const offline = status === null && typeof navigator !== 'undefined' && navigator.onLine === false;
+  return offline ? 'offline' : 'server';
+}
+
 /**
  * Start a hosted checkout. Resolves with the provider URL; the caller is
  * responsible for navigating to it (a redirect must be a direct consequence of
@@ -114,27 +199,31 @@ export async function createCheckout(
     return { ok: false, error: 'offline' };
   }
 
-  const { data, error } = await supabase.functions.invoke('billing-checkout', {
-    body: { priceKey, quantity },
-  });
-
-  if (error) {
-    logger.db.error('createCheckout transport failure', error);
+  let data: unknown;
+  let error: unknown;
+  try {
+    const response = await supabase.functions.invoke('billing-checkout', {
+      body: { priceKey, quantity },
+    });
+    data = response.data;
+    error = response.error;
+  } catch (err) {
+    logger.db.error('createCheckout transport exception', err);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return { ok: false, error: offline ? 'offline' : 'server' };
   }
 
-  const res = (data ?? {}) as { ok?: boolean; url?: string; error?: string };
+  if (error) {
+    logger.db.error('createCheckout invocation failure', error);
+    const { status, code } = await parseFunctionError(error);
+    return { ok: false, error: mapCheckoutError(code, status) };
+  }
+
+  const res = (data ?? {}) as { ok?: boolean; url?: string; error?: string; code?: string };
   if (res.ok && res.url) return { ok: true, url: res.url };
 
-  const known: CheckoutError[] = [
-    'unauthenticated',
-    'billing_not_configured',
-    'unknown_price',
-    'rate_limited',
-    'provider_unavailable',
-  ];
-  return { ok: false, error: known.find((k) => k === res.error) ?? 'server' };
+  const rawCode = res.error ?? res.code ?? null;
+  return { ok: false, error: mapCheckoutError(rawCode, null) };
 }
 
 /** Hebrew, actionable message per failure. */
@@ -144,6 +233,10 @@ export function checkoutErrorMessage(error: CheckoutError): string {
       return 'הרכישה עדיין לא פעילה. הצטרפו לרשימת ההמתנה ונעדכן ברגע שתיפתח.';
     case 'unknown_price':
       return 'המסלול הזה אינו זמין כרגע. רעננו את העמוד ונסו שוב.';
+    case 'forbidden':
+      return 'אין הרשאה לרכישת מסלול זה בחשבון הנוכחי.';
+    case 'conflict':
+      return 'כבר קיים מנוי פעיל לחשבון זה. ניתן לנהל את המנוי מההגדרות.';
     case 'rate_limited':
       return 'נשלחו יותר מדי בקשות. נסו שוב בעוד כמה דקות.';
     case 'provider_unavailable':

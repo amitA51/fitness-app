@@ -2,8 +2,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutSession } from '../../types';
-import { DAYS, HEBREW_DAYS, getWeekEnd, getWeekStart } from '../../utils/dateUtils';
+import { DAYS, HEBREW_DAYS, getWeekEnd, getWeekStart, toLocalDateStr } from '../../utils/dateUtils';
 import { addRestDay, isRestDay, removeRestDay, useRestDaysVersion } from '../../utils/restDays';
+import { showToast } from '../ui/GlobalToast';
 
 interface WeeklyGridProps {
   sessions: WorkoutSession[];
@@ -40,23 +41,27 @@ export const WeeklyGrid = memo(function WeeklyGrid({
     targetWeekStart.setDate(targetWeekStart.getDate() + weekOffset * 7);
 
     const weekEnd = getWeekEnd(targetWeekStart);
+    const todayKey = toLocalDateStr(now);
     const done = new Set(
       sessions
         .filter((s) => s.status === 'completed')
-        .map((s) => s.date || s.startTime.split('T')[0])
+        .map((s) => {
+          if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) return s.date;
+          const parsed = new Date(s.startTime);
+          return Number.isNaN(parsed.getTime()) ? '' : toLocalDateStr(parsed);
+        })
+        .filter(Boolean)
     );
 
     const daysArray = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(targetWeekStart);
       d.setDate(d.getDate() + i);
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const dateStr = toLocalDateStr(d);
       return {
         letter: DAYS[d.getDay()],
         dayName: HEBREW_DAYS[d.getDay()],
         active: done.has(dateStr),
-        isToday: dateStr === today,
+        isToday: dateStr === todayKey,
         rest: isRestDay(dateStr),
         dateKey: dateStr,
         date: d,
@@ -137,14 +142,13 @@ export const WeeklyGrid = memo(function WeeklyGrid({
             {isCurrentWeek && (
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
-                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
                   background: 'var(--fs-accent)',
                   color: 'var(--color-ink-on-accent)',
                   padding: '2px 7px',
                   fontWeight: 600,
-                  borderRadius: 2,
+                  borderRadius: 4,
                 }}
               >
                 היום
@@ -205,16 +209,34 @@ export const WeeklyGrid = memo(function WeeklyGrid({
           ].join(' — ');
 
           const toggleRest = (): void => {
-            if (day.rest) removeRestDay(day.dateKey);
-            else addRestDay(day.dateKey);
+            if (day.active) return;
+            if (day.rest) {
+              removeRestDay(day.dateKey);
+              showToast(`הוסר סימון יום המנוחה (יום ${day.dayName})`, {
+                variant: 'info',
+                duration: 2400,
+              });
+            } else {
+              addRestDay(day.dateKey);
+              showToast(`יום ${day.dayName} סומן כיום מנוחה — הרצף נשמר`, {
+                variant: 'info',
+                duration: 2400,
+              });
+            }
           };
+
+          const actionHint = day.active
+            ? ''
+            : day.rest
+              ? '. הקישו לביטול סימון יום מנוחה'
+              : '. הקישו לסימון יום מנוחה';
 
           return (
             <button
-              key={day.date.toISOString().split('T')[0]}
+              key={day.dateKey}
               type="button"
               onClick={toggleRest}
-              aria-label={`${ariaLabel}. ${day.active ? '' : 'הקישו לסימון יום מנוחה'}`}
+              aria-label={`${ariaLabel}${actionHint}`}
               className={classes.join(' ')}
               style={{
                 // width: 100% pins the cell to its track so aspect-ratio derives

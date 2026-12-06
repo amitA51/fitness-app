@@ -18,7 +18,15 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronUp, Clock, Dumbbell, Search } from 'lucide-react';
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WorkoutExercise, WorkoutSession } from '../../../types';
 import {
@@ -304,32 +312,43 @@ const ExerciseLine = memo(function ExerciseLine({
           alignItems: 'baseline',
           gap: 6,
           flexShrink: 0,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
           letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
         }}
       >
         {bestSet.weight > 0 && (
           <>
-            <span style={{ color: 'var(--fs-heading)', fontWeight: 700 }}>{bestSet.weight}</span>
-            <span>ק"ג</span>
+            <span
+              dir="ltr"
+              className="kinetic-number"
+              style={{ color: 'var(--fs-heading)', fontWeight: 700 }}
+            >
+              {bestSet.weight}
+            </span>
+            <span>ק״ג</span>
             <span style={{ color: 'var(--fs-surface-2)' }}>×</span>
           </>
         )}
         {bestHold > 0 ? (
-          <span dir="ltr">
+          <span dir="ltr" className="kinetic-number">
             {workingSets.length} × {formatHold(bestHold)}
           </span>
         ) : (
-          <span>
+          <span dir="ltr" className="kinetic-number">
             {workingSets.length}×{bestSet.reps}
           </span>
         )}
         {totalVol > 0 && (
           <>
             <span style={{ color: 'var(--fs-surface-2)' }}>·</span>
-            <span>{formatVolume(totalVol)} ק"ג</span>
+            <span>
+              <span dir="ltr" className="kinetic-number">
+                {formatVolume(totalVol)}
+              </span>{' '}
+              ק״ג
+            </span>
           </>
         )}
       </span>
@@ -390,7 +409,7 @@ const SessionRow = memo(function SessionRow({
               fontSize: 11,
               fontWeight: 500,
               letterSpacing: '-0.01em',
-              color: today ? 'var(--fs-accent)' : 'var(--fs-muted)',
+              color: today ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
               marginBottom: 3,
             }}
           >
@@ -435,10 +454,14 @@ const SessionRow = memo(function SessionRow({
               <>
                 {exercises.length} תרגילים
                 <span style={{ color: 'var(--fs-surface-2)', margin: '0 4px' }}>·</span>
-                <span style={{ color: 'var(--fs-accent)' }} className="kinetic-number" dir="ltr">
+                <span
+                  style={{ color: 'var(--fs-accent-text)' }}
+                  className="kinetic-number"
+                  dir="ltr"
+                >
                   {formatVolume(session.totalVolume || 0)}
                 </span>{' '}
-                ק"ג
+                ק״ג
               </>
             )}
           </span>
@@ -467,8 +490,8 @@ const SessionRow = memo(function SessionRow({
               alignItems: 'center',
               gap: 14,
               marginBottom: 8,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
               color: 'var(--fs-muted)',
               letterSpacing: '-0.01em',
             }}
@@ -492,8 +515,8 @@ const SessionRow = memo(function SessionRow({
           {exercises.length > MAX_EXPANDED_EXERCISES && (
             <div
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
                 color: 'var(--fs-muted)',
                 textAlign: 'center',
                 padding: '6px 0',
@@ -548,8 +571,9 @@ const StatCard = memo(function StatCard({
     <Card variant="sunken" noPadding style={{ padding: '14px 16px' }}>
       <div
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          fontWeight: 600,
           letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
           marginBottom: 8,
@@ -666,7 +690,7 @@ function EmptyState({ compact }: { compact: boolean }) {
     <Card variant="elevated" asymmetric style={{ padding: '40px 20px', textAlign: 'center' }}>
       <Dumbbell
         size={28}
-        style={{ color: 'var(--fs-muted)', marginBottom: 10 }}
+        style={{ color: 'var(--fs-muted)', margin: '0 auto 10px' }}
         aria-hidden="true"
       />
       <div
@@ -682,14 +706,23 @@ function EmptyState({ compact }: { compact: boolean }) {
       </div>
       <div
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
+          fontFamily: 'var(--font-body)',
+          fontSize: 13,
           color: 'var(--fs-muted)',
           letterSpacing: '-0.01em',
+          marginBottom: 16,
         }}
       >
         התחילו להתאמן כדי לרשום את האימון הראשון שלכם
       </div>
+      <button
+        type="button"
+        onClick={() => navigate('/workout')}
+        className="btn-primary focus-ring w-full"
+        style={{ minHeight: 44 }}
+      >
+        התחלת אימון
+      </button>
     </Card>
   );
 }
@@ -773,9 +806,12 @@ const VirtualizedItems = memo(function VirtualizedItems({
     };
   }, [getScrollElement]);
 
+  const getItemKey = useCallback((index: number) => items[index]?.key ?? index, [items]);
+
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement,
+    getItemKey,
     estimateSize: (i) => {
       const item = items[i];
       if (item?.kind === 'header') return ESTIMATED_HEADER_HEIGHT;
@@ -845,6 +881,28 @@ export const WorkoutHistory = memo(function WorkoutHistory({
   const [typeFilter, setTypeFilter] = useState<'all' | 'strength' | 'cardio'>('all');
 
   const completed = useMemo(() => selectCompleted(sessions), [sessions]);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  const stats = useMemo(
+    () => (mode === 'full' ? computeStats(completed) : null),
+    [mode, completed]
+  );
+
+  const filtered = useMemo(() => {
+    if (mode !== 'full') return [];
+    const normalizedQuery = deferredSearchQuery.trim().toLowerCase();
+    return completed.filter((s) => {
+      if (typeFilter === 'cardio' && !isCardioSession(s)) return false;
+      if (typeFilter === 'strength' && isCardioSession(s)) return false;
+      if (normalizedQuery && !matchesQuery(s, normalizedQuery)) return false;
+      return true;
+    });
+  }, [mode, completed, typeFilter, deferredSearchQuery]);
+
+  const monthItems = useMemo(
+    () => (mode === 'full' ? buildMonthItems(filtered) : []),
+    [mode, filtered]
+  );
 
   const onToggle = useCallback((id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -932,28 +990,20 @@ export const WorkoutHistory = memo(function WorkoutHistory({
   }
 
   // ── Full mode ─────────────────────────────────────────────────────────────
-  const stats = computeStats(completed);
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filtered = completed.filter((s) => {
-    if (typeFilter === 'cardio' && !isCardioSession(s)) return false;
-    if (typeFilter === 'strength' && isCardioSession(s)) return false;
-    if (normalizedQuery && !matchesQuery(s, normalizedQuery)) return false;
-    return true;
-  });
-  const monthItems = buildMonthItems(filtered);
+  const fullStats = stats ?? computeStats(completed);
   const shouldVirtualize = filtered.length >= VIRTUALIZE_THRESHOLD;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Summary stat cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        <StatCard label="סה״כ אימונים" value={stats.totalWorkouts} />
-        <StatCard label="נפח ממוצע" value={formatVolume(stats.averageVolume)} />
-        <StatCard label="זמן ממוצע" value={`${stats.averageDuration}′`} />
+        <StatCard label="סה״כ אימונים" value={fullStats.totalWorkouts} />
+        <StatCard label="נפח ממוצע" value={formatVolume(fullStats.averageVolume)} />
+        <StatCard label="זמן ממוצע" value={`${fullStats.averageDuration}′`} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-        <StatCard label="השבוע" value={stats.workoutsThisWeek} />
-        <StatCard label="החודש" value={stats.workoutsThisMonth} />
+        <StatCard label="השבוע" value={fullStats.workoutsThisWeek} />
+        <StatCard label="החודש" value={fullStats.workoutsThisMonth} />
       </div>
 
       {/* Search + quick type filters */}
@@ -1009,7 +1059,7 @@ export const WorkoutHistory = memo(function WorkoutHistory({
                 onClick={() => setTypeFilter(chip.key)}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors focus-ring"
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
                   color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                   border: active ? '1px solid var(--fs-accent)' : '1px solid var(--color-border)',
@@ -1056,7 +1106,7 @@ export const WorkoutHistory = memo(function WorkoutHistory({
             className="focus-ring"
             style={{
               marginTop: 14,
-              minHeight: 40,
+              minHeight: 44,
               padding: '0 20px',
               borderRadius: 9999,
               border: '1px solid var(--color-border-strong)',

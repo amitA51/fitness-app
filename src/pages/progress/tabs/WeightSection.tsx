@@ -1,20 +1,42 @@
 // ============================================================================
-// WeightSection — weight sub-area of the Body tab (was WeightTab).
+// WeightSection — weight sub-area of the Body tab (MacroFactor-style EMA trend).
 // ============================================================================
-// The bespoke CSS bar chart is replaced with the converged GlowAreaChart, so
-// the weight trend reads identically to every other Progress trend. Hero stat,
-// BMI badge, and the trailing-window strip are preserved.
+// Pairs a smoothed 7-day EMA Trend Weight hero with the raw Scale Weight and a
+// noise-calming diff chip, a true 2-column 7-day rolling average + weekly rate
+// of change strip, range-scoped EMA + raw overlay chart, and a collapsible
+// recent weigh-ins list with edit/delete.
 
-import { Minus, Plus, Scale, TrendingDown, TrendingUp } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import {
+  ChevronDown,
+  Minus,
+  Pencil,
+  Plus,
+  Scale,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { GlowAreaPoint } from '../../../components/charts/GlowAreaChart';
-import type { BodyWeightEntry, WeightTrend } from '../../../services/bodyStatsService';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { showToast } from '../../../components/ui/GlobalToast';
+import { parseLocalDate } from '../../../services/analytics/shared';
+import {
+  type BodyWeightEntry,
+  type WeightRateGrade,
+  type WeightTrend,
+  compareWeighInsNewestFirst,
+  computeWeightEmaSeries,
+  computeWeightRateOfChange,
+  deleteBodyWeight,
+} from '../../../services/bodyStatsService';
+import { readAthleteProfile } from '../../../services/intelligence/profile';
 import { zoneColor } from '../../../utils/zoneColor';
-import { ChartSummary } from '../components/ChartSummary';
+import { ChartSummary, ChartSummaryNumber } from '../components/ChartSummary';
 import { SectionCard } from '../components/SectionCard';
 import { type SegmentOption, SegmentedControl } from '../components/SegmentedControl';
 import { TrendChartCard } from '../components/TrendChartCard';
-import { DEFAULT_RANGE, RANGE_DAYS, type RangeKey, sliceByRangeDays } from '../progressMetrics';
+import { DEFAULT_RANGE, RANGE_DAYS, type RangeKey } from '../progressMetrics';
 
 // Range options for the trend control. Labels are mono kickers (W/M/3M/6M/Y),
 // rendered LTR so the Latin shorthand reads correctly inside the RTL layout.
@@ -35,164 +57,295 @@ const RANGE_LABEL_HE: Record<RangeKey, string> = {
   Y: 'שנה',
 };
 
+const RECENT_LIMIT = 15;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Text-safe semantic color for goal-graded rate-of-change on light & dark surfaces. */
+function rateGradeTextColor(grade: WeightRateGrade): string {
+  if (grade === 'good') return 'var(--fs-accent-text)';
+  if (grade === 'attention') return 'var(--fs-warn)';
+  return 'var(--fs-ink)';
+}
+
+function formatShortDay(dateStr: string): string {
+  const parsed = parseLocalDate(dateStr.slice(0, 10));
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+}
+
+function formatFullDay(dateStr: string): string {
+  const parsed = parseLocalDate(dateStr.slice(0, 10));
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export const WeightSection = memo(function WeightSection({
   latestWeight,
-  weightTrend,
+  weightTrend: _weightTrend,
   bmi,
   bmiCategory,
   weightEntries,
   onAdd,
+  onEditEntry,
+  onDataChanged,
 }: {
   latestWeight: BodyWeightEntry | null;
+  /** Retained for backward compatibility with callers; WeightSection computes EMA + range stats directly. */
   weightTrend: WeightTrend | null;
   bmi: number | null;
   bmiCategory: { label: string; color: string } | null;
   weightEntries: BodyWeightEntry[];
   onAdd: () => void;
+  /** Open the weight editor pre-filled with an existing entry. */
+  onEditEntry?: (entry: BodyWeightEntry) => void;
+  /** Called after deleting a weigh-in so parent refreshes progress state. */
+  onDataChanged?: () => void;
 }) {
   const [range, setRange] = useState<RangeKey>(DEFAULT_RANGE);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<BodyWeightEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // Slice the already-loaded entries by the selected date window (no re-fetch),
-  // then sort + map to chart points. Replaces the fixed slice(-14) count.
-  const trendPoints = useMemo<GlowAreaPoint[]>(
+  const weightGoal = useMemo(() => readAthleteProfile().weightDirection ?? undefined, []);
+
+  const emaSeries = useMemo(() => computeWeightEmaSeries(weightEntries), [weightEntries]);
+
+  const rate = useMemo(
     () =>
-      sliceByRangeDays(weightEntries, RANGE_DAYS[range], (e) => e.date)
-        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-        .map((entry) => ({
-          x: new Date(entry.date).toLocaleDateString('he-IL', {
-            day: 'numeric',
-            month: 'numeric',
-          }),
-          y: entry.weight,
-        })),
-    [weightEntries, range]
+      computeWeightRateOfChange(weightEntries, {
+        windowDays: 14,
+        rangeDays: RANGE_DAYS[range],
+        weightGoal,
+      }),
+    [weightEntries, range, weightGoal]
   );
+
+  // Slice the already-computed continuous EMA series by local calendar date so
+  // short windows inherit real prior momentum and never suffer UTC shift.
+  const slicedEma = useMemo(() => {
+    const todayLocal = new Date();
+    todayLocal.setHours(23, 59, 59, 999);
+    const cutoffMs = todayLocal.getTime() - RANGE_DAYS[range] * DAY_MS;
+    return emaSeries.filter((point) => {
+      const t = parseLocalDate(point.date).getTime();
+      return !Number.isNaN(t) && t >= cutoffMs;
+    });
+  }, [emaSeries, range]);
+
+  const emaPoints = useMemo<GlowAreaPoint[]>(
+    () =>
+      slicedEma.map((point) => ({
+        x: formatShortDay(point.date),
+        y: Number(point.trendWeight.toFixed(1)),
+      })),
+    [slicedEma]
+  );
+
+  const rawPoints = useMemo<GlowAreaPoint[]>(
+    () =>
+      slicedEma.map((point) => ({
+        x: formatShortDay(point.date),
+        y: point.rawWeight,
+      })),
+    [slicedEma]
+  );
+
+  const sliceDeltaKg = useMemo(() => {
+    if (slicedEma.length < 2) return null;
+    const first = slicedEma[0];
+    const last = slicedEma[slicedEma.length - 1];
+    if (!first || !last) return null;
+    return Math.round((last.trendWeight - first.trendWeight) * 10) / 10;
+  }, [slicedEma]);
+
+  const recentEntries = useMemo(
+    () => [...weightEntries].sort(compareWeighInsNewestFirst).slice(0, RECENT_LIMIT),
+    [weightEntries]
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteBodyWeight(pendingDelete.id);
+      setPendingDelete(null);
+      showToast('השקילה נמחקה');
+      onDataChanged?.();
+    } catch {
+      showToast('מחיקת השקילה נכשלה. נסו שוב.', { variant: 'error' });
+    } finally {
+      setDeleting(false);
+    }
+  }, [pendingDelete, deleting, onDataChanged]);
+
+  const heroTrendWeight = rate.trendWeight ?? latestWeight?.weight ?? null;
+  const scaleDiff = rate.scaleVsTrendDiff;
+  const hasMultipleDays = emaSeries.length >= 2;
+  const rateTextColor = rateGradeTextColor(rate.grade);
 
   return (
     <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
-      <div
-        className={`space-y-4 min-w-0 ${weightEntries.length >= 2 ? 'lg:col-span-5' : 'lg:col-span-12'}`}
-      >
-        {/* Hero stat block */}
-        {latestWeight ? (
+      <div className={`space-y-4 min-w-0 ${hasMultipleDays ? 'lg:col-span-5' : 'lg:col-span-12'}`}>
+        {/* Hero stat block: Trend Weight beside Scale Weight */}
+        {latestWeight && heroTrendWeight !== null ? (
           <SectionCard style={{ padding: 20 }}>
-            {/* BMI needs a real height. When the height is unknown the number AND
-              the category are both withheld on purpose — a wrong height flips the
-              health CATEGORY LABEL, not merely a digit — so the chip is not
-              rendered at all. A bare "BMI —" is a label with nothing to label. */}
             {bmi !== null && (
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
-                  letterSpacing: '-0.01em',
-                  // Neutral data label — graded via the zone vocabulary, not lime.
-                  // (--fs-signal is reserved for PR celebration.)
-                  background: zoneColor('neutral'),
-                  color: 'var(--color-ink-on-dark)',
-                  padding: '3px 8px',
-                }}
-              >
-                BMI {bmi}
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 10,
+                    fontWeight: 600,
+                    background: zoneColor('neutral'),
+                    color: 'var(--color-ink-on-dark)',
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                  }}
+                >
+                  <span dir="ltr" className="kinetic-number">
+                    BMI {bmi}
+                  </span>
+                </span>
+                {bmiCategory && (
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      background: 'var(--fs-surface-2)',
+                      color: bmiCategory.color,
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    {bmiCategory.label}
+                  </span>
+                )}
+              </div>
             )}
-            <div
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 500,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-                // The chip above owns this gap; with no chip there is nothing to clear.
-                marginTop: bmi !== null ? 12 : 0,
-              }}
-            >
-              משקל נוכחי
-            </div>
-            {/* Hero weight paired with a secondary "change this week" stat so the
-              number reads in context rather than alone. */}
+
             <div
               style={{
                 display: 'flex',
                 alignItems: 'flex-end',
                 justifyContent: 'space-between',
                 gap: 16,
-                marginTop: 4,
+                marginTop: bmi !== null ? 14 : 0,
               }}
             >
-              <div>
+              {/* Primary Hero: Smoothed Trend Weight */}
+              <div style={{ minWidth: 0 }}>
                 <div
                   style={{
-                    fontFamily: 'var(--font-display)',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
                     fontWeight: 600,
-                    fontSize: 48,
-                    color: 'var(--fs-ink)',
-                    lineHeight: 0.9,
-                    direction: 'ltr',
-                    textAlign: 'start',
-                  }}
-                >
-                  {latestWeight.weight}
-                </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
                     color: 'var(--fs-muted)',
-                    letterSpacing: '-0.01em',
+                    marginBottom: 4,
                   }}
                 >
-                  ק״ג
+                  משקל מגמה (EMA 7 ימים)
                 </div>
-              </div>
-              {weightTrend && (
-                <div style={{ textAlign: 'end' }}>
-                  <div
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                  <span
                     className="kinetic-number"
                     dir="ltr"
                     style={{
-                      fontFamily: 'var(--font-mono)',
+                      fontFamily: 'var(--font-display)',
                       fontWeight: 600,
-                      fontSize: 18,
+                      fontSize: 46,
+                      color: 'var(--fs-ink)',
+                      lineHeight: 0.92,
+                    }}
+                  >
+                    {heroTrendWeight.toFixed(1)}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--fs-muted)',
+                    }}
+                  >
+                    ק״ג
+                  </span>
+                </div>
+              </div>
+
+              {/* Companion: Latest Raw Scale Weight */}
+              <div style={{ textAlign: 'end', flexShrink: 0 }}>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'var(--fs-muted)',
+                    marginBottom: 4,
+                  }}
+                >
+                  שקילה אחרונה
+                </div>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'baseline',
+                    gap: 4,
+                  }}
+                >
+                  <span
+                    className="kinetic-number"
+                    dir="ltr"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 600,
+                      fontSize: 22,
                       lineHeight: 1,
-                      // Weight change is directional, not "good/bad" — keep it neutral
-                      // ink (a goal can be either way). Lime stays reserved for PRs.
                       color: 'var(--fs-ink)',
                     }}
                   >
-                    {weightTrend.change > 0 ? '+' : ''}
-                    {weightTrend.change}
-                  </div>
-                  <div
+                    {latestWeight.weight.toFixed(1)}
+                  </span>
+                  <span
                     style={{
                       fontFamily: 'var(--font-body)',
                       fontSize: 11,
-                      fontWeight: 500,
                       color: 'var(--fs-muted)',
-                      letterSpacing: '-0.01em',
-                      marginTop: 4,
                     }}
                   >
-                    {`שינוי · ${weightTrend.direction}`}
-                  </div>
+                    ק״ג
+                  </span>
                 </div>
-              )}
+              </div>
             </div>
-            {bmiCategory && (
+
+            {/* Noise-calming diff chip */}
+            {scaleDiff !== null && emaSeries.length >= 2 && (
               <div
-                className="mt-3 inline-block"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
-                  // Use the category's own semantic color (set in getBMICategory),
-                  // not lime — --fs-signal is reserved for PR celebration.
-                  background: 'var(--fs-primary)',
-                  color: bmiCategory.color,
-                  padding: '4px 10px',
+                  marginTop: 12,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  background: 'var(--fs-surface-2)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  color: 'var(--fs-muted)',
                 }}
               >
-                {bmiCategory.label}
+                {Math.abs(scaleDiff) < 0.2 ? (
+                  <span>השקילה קרובה מאוד למגמה — יציב</span>
+                ) : (
+                  <span>
+                    <strong className="kinetic-number" dir="ltr" style={{ color: 'var(--fs-ink)' }}>
+                      {scaleDiff > 0 ? '+' : '−'}
+                      {Math.abs(scaleDiff).toFixed(1)}
+                    </strong>{' '}
+                    ק״ג {scaleDiff > 0 ? 'מעל' : 'מתחת'} למגמה · תנודה יומית רגילה
+                  </span>
+                )}
               </div>
             )}
           </SectionCard>
@@ -231,21 +384,65 @@ export const WeightSection = memo(function WeightSection({
           </SectionCard>
         )}
 
-        {/* Trend data strip — change-this-week lives in the hero, and the trailing
-          window is already explicit in the range control + chart kicker below, so
-          this strip is now a single complementary stat: the weekly average. */}
-        {weightTrend && (
-          <div className="data-strip" style={{ gridTemplateColumns: '1fr' }}>
+        {/* 2-column strip: true 7-day rolling average + goal-graded weekly rate of change */}
+        {latestWeight && (
+          <div className="data-strip" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
             <div>
-              <div className="val" style={{ direction: 'ltr', textAlign: 'start' }}>
-                {weightTrend.weeklyAvg}
+              <div className="val" style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <span className="kinetic-number" dir="ltr">
+                  {(rate.rolling7DayAvg ?? latestWeight.weight).toFixed(1)}
+                </span>
                 <em>ק״ג</em>
               </div>
-              <div className="lbl flex items-center gap-1.5">
-                {weightTrend.direction === 'עלייה' && <TrendingUp size={11} aria-hidden="true" />}
-                {weightTrend.direction === 'ירידה' && <TrendingDown size={11} aria-hidden="true" />}
-                {weightTrend.direction === 'יציב' && <Minus size={11} aria-hidden="true" />}
-                ממוצע שבועי
+              <div className="lbl">ממוצע 7 ימים</div>
+            </div>
+            <div>
+              <div
+                className="val"
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 4,
+                  color: rate.kgPerWeek !== null ? rateTextColor : 'var(--fs-muted)',
+                }}
+              >
+                {rate.kgPerWeek !== null ? (
+                  <>
+                    <span className="kinetic-number" dir="ltr">
+                      {rate.kgPerWeek > 0 ? '+' : rate.kgPerWeek < 0 ? '−' : ''}
+                      {Math.abs(rate.kgPerWeek).toFixed(2)}
+                    </span>
+                    <em>ק״ג/שב׳</em>
+                  </>
+                ) : (
+                  <span>—</span>
+                )}
+              </div>
+              <div className="lbl flex items-center gap-1">
+                {rate.kgPerWeek !== null ? (
+                  <>
+                    {rate.kgPerWeek > 0.05 && (
+                      <TrendingUp size={11} style={{ color: rateTextColor }} aria-hidden="true" />
+                    )}
+                    {rate.kgPerWeek < -0.05 && (
+                      <TrendingDown size={11} style={{ color: rateTextColor }} aria-hidden="true" />
+                    )}
+                    {Math.abs(rate.kgPerWeek) <= 0.05 && <Minus size={11} aria-hidden="true" />}
+                    <span>קצב שבועי</span>
+                    {rate.pctBwPerWeek !== null && (
+                      <span
+                        className="kinetic-number"
+                        dir="ltr"
+                        style={{ color: rateTextColor, fontWeight: 600 }}
+                      >
+                        ({rate.pctBwPerWeek > 0 ? '+' : ''}
+                        {rate.pctBwPerWeek.toFixed(1)}%)
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span>קצב שבועי · 3+ ימים</span>
+                )}
               </div>
             </div>
           </div>
@@ -263,10 +460,165 @@ export const WeightSection = memo(function WeightSection({
             הוסיפו משקל
           </button>
         )}
+
+        {/* Collapsible recent weigh-ins list with edit & delete */}
+        {recentEntries.length > 0 && (
+          <SectionCard rail={false} style={{ padding: '12px 16px' }}>
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((open) => !open)}
+              aria-expanded={historyOpen}
+              className="focus-ring flex items-center justify-between w-full"
+              style={{
+                minHeight: 44,
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                color: 'var(--fs-ink)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 13.5,
+                fontWeight: 600,
+              }}
+            >
+              <span>
+                שקילות אחרונות{' '}
+                <span
+                  className="kinetic-number"
+                  dir="ltr"
+                  style={{ color: 'var(--fs-muted)', fontWeight: 500, fontSize: 12 }}
+                >
+                  ({weightEntries.length})
+                </span>
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                style={{
+                  color: 'var(--fs-muted)',
+                  transform: historyOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.2s var(--ease-out, ease-out)',
+                }}
+              />
+            </button>
+
+            {historyOpen && (
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: '8px 0 0',
+                  padding: 0,
+                  borderTop: '1px solid var(--fs-surface-2)',
+                }}
+              >
+                {recentEntries.map((entry) => (
+                  <li
+                    key={entry.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      padding: '8px 0',
+                      borderBottom: '1px solid var(--fs-surface-2)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                        <span
+                          className="kinetic-number"
+                          dir="ltr"
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontSize: 16,
+                            fontWeight: 700,
+                            color: 'var(--fs-ink)',
+                          }}
+                        >
+                          {entry.weight.toFixed(1)}
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 11.5,
+                            color: 'var(--fs-muted)',
+                          }}
+                        >
+                          ק״ג
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12,
+                            color: 'var(--fs-muted)',
+                          }}
+                        >
+                          · {formatFullDay(entry.date)}
+                        </span>
+                      </div>
+                      {entry.notes && (
+                        <p
+                          style={{
+                            margin: '2px 0 0',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12,
+                            color: 'var(--fs-muted)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {entry.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                      {onEditEntry && (
+                        <button
+                          type="button"
+                          onClick={() => onEditEntry(entry)}
+                          aria-label={`עריכת שקילה מתאריך ${formatFullDay(entry.date)}`}
+                          className="focus-ring inline-flex items-center justify-center rounded-lg"
+                          style={{
+                            width: 44,
+                            height: 44,
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--fs-muted)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(entry)}
+                        aria-label={`מחיקת שקילה מתאריך ${formatFullDay(entry.date)}`}
+                        className="focus-ring inline-flex items-center justify-center rounded-lg"
+                        style={{
+                          width: 44,
+                          height: 44,
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--color-error-fg)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        )}
       </div>
 
-      {/* Converged trend chart — sits beside KPI column on desktop */}
-      {weightEntries.length >= 2 && (
+      {/* Converged EMA + raw trend chart — sits beside KPI column on desktop */}
+      {hasMultipleDays && (
         <div className="space-y-3 lg:col-span-7 min-w-0">
           <SegmentedControl
             options={RANGE_OPTIONS}
@@ -275,42 +627,70 @@ export const WeightSection = memo(function WeightSection({
             ariaLabel="טווח זמן למגמת המשקל"
             idPrefix="weight-range"
           />
-          {trendPoints.length >= 3 ? (
+          {emaPoints.length >= 3 ? (
             <div>
               <ChartSummary
-                kicker={`מגמת משקל · ${RANGE_LABEL_HE[range]} · ${trendPoints.length} מדידות`}
+                kicker={`מגמת משקל · ${RANGE_LABEL_HE[range]} · ${emaPoints.length} ימי מדידה`}
               >
-                {weightTrend
-                  ? weightTrend.direction === 'יציב'
-                    ? 'המשקל יציב לאורך התקופה האחרונה.'
-                    : `המשקל במגמת ${weightTrend.direction} לאורך התקופה האחרונה.`
-                  : 'מעקב אחר מגמת המשקל לאורך זמן.'}
+                {sliceDeltaKg === null || Math.abs(sliceDeltaKg) < 0.2 ? (
+                  <>מגמת המשקל יציבה לאורך {RANGE_LABEL_HE[range]}.</>
+                ) : sliceDeltaKg > 0 ? (
+                  <>
+                    עלייה של <ChartSummaryNumber value={`+${sliceDeltaKg.toFixed(1)}`} /> ק״ג במגמה
+                    לאורך {RANGE_LABEL_HE[range]}.
+                  </>
+                ) : (
+                  <>
+                    ירידה של <ChartSummaryNumber value={Math.abs(sliceDeltaKg).toFixed(1)} /> ק״ג
+                    במגמה לאורך {RANGE_LABEL_HE[range]}.
+                  </>
+                )}
               </ChartSummary>
               <TrendChartCard
-                title="מגמת משקל"
-                data={trendPoints}
-                valueUnit="kg"
-                ariaLabel="מגמת משקל הגוף לאורך זמן"
+                title="מגמת משקל (EMA)"
+                meta="קו מלא: מגמה · נקודות: שקילה"
+                data={emaPoints}
+                rawPoints={rawPoints}
+                seriesLabel="מגמה"
+                rawLabel="שקילה"
+                valueUnit="ק״ג"
+                valueDecimals={1}
+                ariaLabel="מגמת משקל הגוף (EMA) והשקילות היומיות לאורך זמן"
               />
             </div>
           ) : (
             <SectionCard rail={false} style={{ padding: 20 }}>
               <p
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
                   color: 'var(--fs-muted)',
                   textAlign: 'center',
                   margin: 0,
                 }}
               >
-                אין מספיק מדידות בטווח הזה — בחרו טווח רחב יותר
+                אין מספיק ימי מדידה בטווח הזה — בחרו טווח רחב יותר
               </p>
             </SectionCard>
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        variant="danger"
+        title="מחיקת שקילה"
+        description={
+          pendingDelete
+            ? `למחוק את השקילה של ${pendingDelete.weight.toFixed(1)} ק״ג מתאריך ${formatFullDay(pendingDelete.date)}?`
+            : ''
+        }
+        confirmLabel="מחיקה"
+        isPending={deleting}
+        pendingLabel="מוחקים…"
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 });

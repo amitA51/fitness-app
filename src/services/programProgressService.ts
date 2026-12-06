@@ -10,6 +10,7 @@
 import { BBT_PROGRAM_METADATA, TRAINING_DAYS, type TrainingDay } from '../data/bbtProgramMetadata';
 import { logger } from '../utils/logger';
 import { safeJsonParse } from '../utils/safeJson';
+import { emitProgramProgressUpdated } from './dataEvents';
 import { STORES, dbGetAll, dbPut } from './indexedDBCore';
 
 export { TRAINING_DAYS, type TrainingDay } from '../data/bbtProgramMetadata';
@@ -17,6 +18,9 @@ export { TRAINING_DAYS, type TrainingDay } from '../data/bbtProgramMetadata';
 const PROGRESS_KEY = 'bbt_program_progress_v1';
 /** Per-slot exercise substitutions chosen by the trainee (movement swaps). */
 const SWAPS_KEY = 'bbt_program_swaps_v1';
+/** Companion metadata storing the LWW timestamp for local exercise swaps. */
+const SWAPS_META_KEY = 'sparkos_program_swaps_meta';
+const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 /** Deterministic id for the single, reusable hidden "current day" template. */
 export const PROGRAM_DAY_TEMPLATE_ID = '__bbt_program_day__';
 
@@ -69,21 +73,72 @@ export const getProgress = (): ProgramProgress | null => {
   }
 };
 
+const getSwapsUpdatedAt = (localRaw: string): string => {
+  try {
+    const metaRaw = localStorage.getItem(SWAPS_META_KEY);
+    const metaStamp = metaRaw ? safeJsonParse<{ updatedAt?: string }>(metaRaw)?.updatedAt : null;
+    if (typeof metaStamp === 'string' && metaStamp.length > 0) {
+      return metaStamp;
+    }
+  } catch {
+    // Fall back to payload inspection below when metadata is unreadable.
+  }
+  return safeJsonParse<{ updatedAt?: string }>(localRaw)?.updatedAt ?? EPOCH_ISO;
+};
+
+const writeSwapsMeta = (updatedAt: string): void => {
+  try {
+    localStorage.setItem(SWAPS_META_KEY, JSON.stringify({ updatedAt }));
+  } catch (err) {
+    logger.app?.warn?.('Failed to persist program swaps metadata', err);
+  }
+};
+
 /**
  * Mirror a localStorage-only key into the cloud-synced `user_settings` store.
  *
  * Progress is user-scoped local data and gets correctly cleared on sign-out,
  * session expiry, and account switches. Mirroring makes that privacy-preserving
  * wipe recoverable after the next authenticated pull instead of resetting a
- * multi-week program permanently. This remains fire-and-forget: localStorage is
- * the synchronous source of truth and the offline queue retries uploads.
+ * multi-week program permanently. Attempts an immediate cloud upsert when online
+ * and authenticated, falling back to `offlineQueue` on failure or while offline.
  */
 const mirrorToCloud = (key: string, value: unknown, updatedAt: string): void => {
   void (async () => {
+    const row = { key, value, updatedAt, createdAt: updatedAt };
     try {
-      await dbPut(STORES.USER_SETTINGS, { key, value, updatedAt, createdAt: updatedAt });
+      await dbPut(STORES.USER_SETTINGS, row);
+    } catch (err) {
+      logger.app?.warn?.('Failed to mirror program state to IndexedDB', err);
+    }
+
+    let ownerId: string | undefined;
+    try {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (!offline) {
+        const { isSupabaseConfigured } = await import('../lib/supabase');
+        if (isSupabaseConfigured()) {
+          const { resolveCurrentUserOrNull } = await import('./supabaseAuth');
+          const user = await resolveCurrentUserOrNull();
+          if (user?.id) {
+            ownerId = user.id;
+            const { syncUserSetting } = await import('./supabaseMiscSync');
+            await syncUserSetting(user.id, row);
+            return;
+          }
+        }
+      }
+    } catch (err) {
+      logger.app?.warn?.('Immediate program state sync failed; falling back to queue', err);
+    }
+
+    try {
       const { queueMutation } = await import('./offlineQueue');
-      await queueMutation('setting:update', { key, value, updatedAt, createdAt: updatedAt });
+      if (ownerId) {
+        await queueMutation('setting:update', row, { ownerId });
+      } else {
+        await queueMutation('setting:update', row);
+      }
     } catch (err) {
       logger.app?.warn?.('Failed to mirror program state to the cloud', err);
     }
@@ -114,17 +169,41 @@ export const restoreProgramProgressFromCloud = async (): Promise<boolean> => {
 
     for (const key of [PROGRESS_KEY, SWAPS_KEY]) {
       const row = rows.find((candidate) => candidate.key === key);
-      if (!row || row.value == null) continue;
+      if (!row || row.value === undefined) continue;
 
       const localRaw = localStorage.getItem(key);
+
+      // Propagate an explicit reset tombstone (`value: null`) when newer than
+      // local state so resetting on one device clears other devices too.
+      if (row.value === null) {
+        if (key === PROGRESS_KEY && localRaw) {
+          const localUpdatedAt =
+            safeJsonParse<{ updatedAt?: string }>(localRaw)?.updatedAt ?? EPOCH_ISO;
+          if (row.updatedAt && row.updatedAt > localUpdatedAt) {
+            try {
+              localStorage.removeItem(PROGRESS_KEY);
+              restored = true;
+            } catch (err) {
+              logger.app?.warn?.('Failed to clear reset program progress', err);
+            }
+          }
+        }
+        continue;
+      }
+
       if (localRaw) {
         const localUpdatedAt =
-          safeJsonParse<{ updatedAt?: string }>(localRaw)?.updatedAt ?? '1970-01-01T00:00:00.000Z';
+          key === SWAPS_KEY
+            ? getSwapsUpdatedAt(localRaw)
+            : (safeJsonParse<{ updatedAt?: string }>(localRaw)?.updatedAt ?? EPOCH_ISO);
         if (!row.updatedAt || row.updatedAt <= localUpdatedAt) continue;
       }
 
       try {
         localStorage.setItem(key, JSON.stringify(row.value));
+        if (key === SWAPS_KEY && row.updatedAt) {
+          writeSwapsMeta(row.updatedAt);
+        }
         restored = true;
       } catch (err) {
         logger.app?.warn?.('Failed to write restored program state', err);
@@ -132,6 +211,10 @@ export const restoreProgramProgressFromCloud = async (): Promise<boolean> => {
     }
   } catch (err) {
     logger.app?.warn?.('Failed to restore program progress from the cloud', err);
+  }
+
+  if (restored) {
+    emitProgramProgressUpdated();
   }
   return restored;
 };
@@ -154,17 +237,19 @@ export const startProgram = (): ProgramProgress => {
 };
 
 export const resetProgram = (): void => {
+  const resetAt = new Date().toISOString();
   try {
     localStorage.removeItem(PROGRESS_KEY);
     localStorage.removeItem(SWAPS_KEY);
+    localStorage.removeItem(SWAPS_META_KEY);
   } catch (err) {
     logger.app?.warn?.('Failed to reset program progress', err);
   }
 
   // Preserve an explicit reset across the next cloud restore. Empty values are
   // tombstones for the existing user_settings upsert path.
-  mirrorToCloud(PROGRESS_KEY, null, new Date().toISOString());
-  mirrorToCloud(SWAPS_KEY, {}, new Date().toISOString());
+  mirrorToCloud(PROGRESS_KEY, null, resetAt);
+  mirrorToCloud(SWAPS_KEY, {}, resetAt);
 };
 
 export const isDayCompleted = (week: number, dayType: TrainingDay): boolean => {
@@ -220,12 +305,14 @@ export const getSwaps = (): Record<string, string> => {
 };
 
 const saveSwaps = (swaps: Record<string, string>): void => {
+  const updatedAt = new Date().toISOString();
   try {
     localStorage.setItem(SWAPS_KEY, JSON.stringify(swaps));
   } catch (err) {
     logger.app?.warn?.('Failed to persist program swaps', err);
   }
-  mirrorToCloud(SWAPS_KEY, swaps, new Date().toISOString());
+  writeSwapsMeta(updatedAt);
+  mirrorToCloud(SWAPS_KEY, swaps, updatedAt);
 };
 
 export const getSwapFor = (week: number, dayType: TrainingDay, order: number): string | null =>

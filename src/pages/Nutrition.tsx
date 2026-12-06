@@ -17,8 +17,9 @@ import { FoodLibrary } from './nutrition/components/FoodLibrary';
 import { GoalsEditor } from './nutrition/components/GoalsEditor';
 import { MacroStrip } from './nutrition/components/MacroStrip';
 import { EmptyMealState, GroupedMealLog, MealLogSkeleton } from './nutrition/components/MealLog';
-import { MealPresetCard } from './nutrition/components/MealPresetCard';
+import { MealPresetCard, SavedMealTemplateCard } from './nutrition/components/MealPresetCard';
 import { NutritionTrendChart } from './nutrition/components/NutritionTrendChart';
+import { ProteinDistributionCard } from './nutrition/components/ProteinDistributionCard';
 import { WaterHistoryChart } from './nutrition/components/WaterHistoryChart';
 import { useNutritionData } from './nutrition/hooks/useNutritionData';
 import { AdvancedSection } from './progress/components/SectionCard';
@@ -33,7 +34,14 @@ export default function NutritionPage() {
     todayEntries,
     todayMacros,
     macroGoals,
+    localGoalsConfig,
     coachTarget,
+    dayType,
+    toggleDayType,
+    hasYesterdayMeals,
+    latestWeightKg,
+    savedTemplates,
+    editingEntry,
     isLoading,
     loadError,
     retryLoad,
@@ -59,22 +67,25 @@ export default function NutritionPage() {
     carbsPct,
     fatPct,
     handleSaveMeal,
+    handleStartEditEntry,
     handleDeleteEntry,
     handleRepeatEntry,
+    handleCopyYesterday,
     handleQuickPreset,
+    handleSaveMealTemplate,
+    handleSaveEntryAsTemplate,
+    handleDeleteMealTemplate,
+    handleQuickSavedTemplate,
     goBack,
     goForward,
     handleAddFood,
     handleRemoveFood,
     handleServingsChange,
+    handleSetServings,
     handleCloseModal,
   } = useNutritionData();
 
-  // Adding from the "מזון" library tab stages the food AND opens the meal sheet,
-  // so the user immediately SEES it land under "מזונות שנבחרו" with the running
-  // total + "שמור ארוחה" CTA — instead of a tap that silently fills an invisible
-  // basket (which the library's own "...להוסיף ליומן" prompt had promised). The
-  // sheet's own in-list add stays raw (handleAddFood) so it doesn't re-open.
+  // Adding from the "מזון" library tab stages the food AND opens the meal sheet.
   const handleLibraryAdd = useCallback<typeof handleAddFood>(
     (food) => {
       handleAddFood(food);
@@ -83,19 +94,23 @@ export default function NutritionPage() {
     [handleAddFood, setShowAddMeal]
   );
 
+  const handleSaveBasketAsTemplate = useCallback(
+    (name: string) => {
+      handleSaveMealTemplate(name, selectedMealType, selectedFoods);
+    },
+    [handleSaveMealTemplate, selectedMealType, selectedFoods]
+  );
+
   const TABS = useMemo<{ key: MealTab; label: string; icon: React.ReactNode }[]>(
     () => [
-      { key: 'log', label: 'יומן', icon: <Clock size={15} /> },
-      { key: 'library', label: 'מזון', icon: <Search size={15} /> },
-      { key: 'presets', label: 'ארוחות', icon: <BookOpen size={15} /> },
+      { key: 'log', label: 'יומן', icon: <Clock size={15} aria-hidden="true" /> },
+      { key: 'library', label: 'מזון', icon: <Search size={15} aria-hidden="true" /> },
+      { key: 'presets', label: 'ארוחות', icon: <BookOpen size={15} aria-hidden="true" /> },
     ],
     []
   );
 
-  // Roving-tabindex arrow stepping, delegated to the shared SegmentedControl
-  // helper so this tablist moves by VISUAL direction like every other one in the
-  // app: in Hebrew ArrowLeft advances and ArrowRight goes back. This used to be a
-  // hand-rolled ArrowRight = +1 / ArrowLeft = -1 pair, which is inverted in RTL.
+  // Roving-tabindex arrow stepping delegated to the shared SegmentedControl helper.
   const handleTabKeyDown = useCallback(
     (e: React.KeyboardEvent, idx: number) => {
       const targetIdx = arrowKeyTargetIndex(e.key, isRTL, idx, TABS.length);
@@ -109,6 +124,8 @@ export default function NutritionPage() {
     [isRTL, TABS, setActiveTab]
   );
 
+  const panelTransition = { duration: shouldReduceMotion ? 0 : 0.14 };
+
   return (
     <div style={{ background: 'var(--fs-bg)' }} dir="rtl">
       {/* Header */}
@@ -116,17 +133,20 @@ export default function NutritionPage() {
         title="תזונה"
         eyebrow={
           <>
-            <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {todayMacros.calories || 0}/{macroGoals.calories}
+            <span
+              dir="ltr"
+              className="kinetic-number"
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+            >
+              {Math.round(todayMacros.calories || 0)}/{macroGoals.calories}
             </span>{' '}
-            קל׳
+            קק״ל
           </>
         }
       />
 
       <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 8 }}>
-        {/* Day axis — the control that scopes every number below it, placed first
-          so the viewed day frames the calorie/macro/meal data (not after it). */}
+        {/* Day axis — scopes every number below it */}
         <DateNavigator
           isToday={isToday}
           selectedDate={selectedDate}
@@ -142,25 +162,21 @@ export default function NutritionPage() {
           </CoachMark>
         </div>
 
-        {/* Responsive 2-column desktop split: sticky telemetry column (inline-start)
-            paired with the meal log / food library / presets workspace (inline-end).
-            Single-column mobile order is preserved naturally. */}
+        {/* Responsive 2-column desktop split */}
         <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start space-y-5 lg:space-y-0">
           {/* Summary & hydration column */}
           <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4 min-w-0">
             {isLoading ? (
               <div role="status" aria-busy="true" aria-label="טוען נתוני תזונה">
-                <SkeletonBox height={150} borderRadius="lg" className="mb-0" />
-                <div className="grid grid-cols-3 gap-px mt-px">
+                <SkeletonBox height={150} borderRadius="lg" className="mb-3" />
+                <div className="grid grid-cols-3 gap-2">
                   <SkeletonBox height={96} />
                   <SkeletonBox height={96} />
                   <SkeletonBox height={96} />
                 </div>
               </div>
             ) : loadError ? (
-              // Load failure used to leave a permanent skeleton — show an explicit
-              // error with a retry path instead.
-              <Card variant="elevated" asymmetric style={{ padding: 16 }}>
+              <Card variant="elevated" asymmetric role="alert" style={{ padding: 16 }}>
                 <div className="flex flex-col items-center py-8 text-center gap-3">
                   <CloudOff size={28} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
                   <p style={{ fontSize: 14, color: 'var(--fs-muted)', margin: 0 }}>
@@ -168,8 +184,8 @@ export default function NutritionPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => retryLoad()}
-                    className="btn-primary"
+                    onClick={() => void retryLoad()}
+                    className="btn-primary focus-ring"
                     style={{ minHeight: 44 }}
                   >
                     נסו שוב
@@ -185,10 +201,13 @@ export default function NutritionPage() {
                     coachTarget={coachTarget}
                     isToday={isToday}
                     onEditGoals={() => setShowGoalsEditor(true)}
+                    cyclingEnabled={localGoalsConfig.cyclingEnabled}
+                    dayType={dayType}
+                    onToggleDayType={toggleDayType}
                   />
                 </StaggerItem>
 
-                <StaggerItem>
+                <StaggerItem className="mt-3">
                   <MacroStrip
                     todayMacros={todayMacros}
                     macroGoals={macroGoals}
@@ -206,7 +225,7 @@ export default function NutritionPage() {
             <button
               type="button"
               onClick={() => setShowAddMeal(true)}
-              className="hidden lg:flex w-full items-center justify-center gap-2 focus-ring"
+              className="hidden lg:flex w-full items-center justify-center gap-2 focus-ring active:scale-[0.98]"
               style={{
                 minHeight: 48,
                 padding: '12px 20px',
@@ -227,60 +246,90 @@ export default function NutritionPage() {
 
           {/* Journal, food library, presets & 7-day trends workspace */}
           <div className="lg:col-span-7 space-y-4 min-w-0">
-            {/* Editorial Tab Bar — self-labeling (יומן / מזון / ארוחות), so no extra
-              umbrella heading above it. */}
+            {/* Tokenized Tab Bar (adapts cleanly to Light, Obsidian Dark & High-Contrast) */}
             <div className="pt-1 pb-2">
               <div
-                className="flex gap-1"
-                style={{ borderBottom: '2px solid var(--fs-primary)' }}
+                className="flex gap-1.5 pb-1.5"
+                style={{ borderBottom: '2px solid var(--fs-edge)' }}
                 role="tablist"
                 aria-label="תזונה"
               >
-                {TABS.map((tab, idx) => (
-                  <button
-                    type="button"
-                    key={tab.key}
-                    role="tab"
-                    id={`nutrition-tab-${tab.key}`}
-                    aria-selected={activeTab === tab.key}
-                    aria-controls={`nutrition-panel-${tab.key}`}
-                    tabIndex={activeTab === tab.key ? 0 : -1}
-                    onClick={() => setActiveTab(tab.key)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className={`tab-item ${activeTab === tab.key ? 'active' : ''} flex items-center gap-1.5`}
-                  >
-                    {tab.icon}
-                    {tab.label}
-                  </button>
-                ))}
+                {TABS.map((tab, idx) => {
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <button
+                      type="button"
+                      key={tab.key}
+                      role="tab"
+                      id={`nutrition-tab-${tab.key}`}
+                      aria-selected={isActive}
+                      aria-controls={`nutrition-panel-${tab.key}`}
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => setActiveTab(tab.key)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className="focus-ring flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                      style={{
+                        minHeight: 44,
+                        padding: '8px 14px',
+                        borderRadius: 'var(--radius-lg)',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        backgroundColor: isActive ? 'var(--nav-pill-bg)' : 'transparent',
+                        color: isActive ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                        transition: 'background-color 150ms ease, color 150ms ease',
+                      }}
+                    >
+                      {tab.icon}
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Tab Content */}
+            {/* Tab Content — mode="wait" prevents vertical stacking jumps during transitions */}
             <div>
-              <AnimatePresence mode="sync">
+              <AnimatePresence mode="wait">
                 {activeTab === 'log' && (
                   <m.div
                     key="log"
                     id="nutrition-panel-log"
                     role="tabpanel"
                     aria-labelledby="nutrition-tab-log"
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={panelTransition}
+                    className="space-y-4"
                   >
                     {isLoading ? (
                       <MealLogSkeleton />
                     ) : loadError ? null : todayEntries.length === 0 ? (
-                      // On loadError the journal stays blank — the error card above
-                      // owns the message; an "אין ארוחות עדיין" empty state would lie.
-                      <EmptyMealState onAdd={() => setShowAddMeal(true)} />
+                      <EmptyMealState
+                        onAdd={() => setShowAddMeal(true)}
+                        hasYesterdayMeals={hasYesterdayMeals}
+                        onCopyYesterday={handleCopyYesterday}
+                      />
                     ) : (
                       <GroupedMealLog
                         entries={todayEntries}
                         onDelete={handleDeleteEntry}
                         onRepeat={handleRepeatEntry}
+                        onEdit={handleStartEditEntry}
+                        onSaveTemplate={handleSaveEntryAsTemplate}
+                        hasYesterdayMeals={hasYesterdayMeals}
+                        onCopyYesterday={handleCopyYesterday}
+                      />
+                    )}
+
+                    {!isLoading && !loadError && (
+                      <ProteinDistributionCard
+                        entries={todayEntries}
+                        proteinGoal={macroGoals.protein}
+                        bodyWeightKg={latestWeightKg}
                       />
                     )}
                   </m.div>
@@ -292,10 +341,10 @@ export default function NutritionPage() {
                     id="nutrition-panel-library"
                     role="tabpanel"
                     aria-labelledby="nutrition-tab-library"
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={panelTransition}
                   >
                     <FoodLibrary
                       foods={filteredFoods}
@@ -313,27 +362,64 @@ export default function NutritionPage() {
                     id="nutrition-panel-presets"
                     role="tabpanel"
                     aria-labelledby="nutrition-tab-presets"
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2 }}
-                    className="space-y-3"
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={panelTransition}
+                    className="space-y-4"
                   >
-                    {presets.map((preset) => (
-                      <MealPresetCard
-                        key={preset.id}
-                        preset={preset}
-                        onSelect={(m) => handleQuickPreset(preset, m)}
-                      />
-                    ))}
+                    {savedTemplates.length > 0 && (
+                      <section className="space-y-3" aria-label="התבניות השמורות שלכם">
+                        <h3
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: 'var(--fs-muted)',
+                            margin: 0,
+                          }}
+                        >
+                          התבניות שלכם
+                        </h3>
+                        {savedTemplates.map((tpl) => (
+                          <SavedMealTemplateCard
+                            key={tpl.id}
+                            template={tpl}
+                            onSelect={(m) => void handleQuickSavedTemplate(tpl, m)}
+                            onDelete={handleDeleteMealTemplate}
+                          />
+                        ))}
+                      </section>
+                    )}
+
+                    <section className="space-y-3" aria-label="ארוחות מוכנות">
+                      {savedTemplates.length > 0 && (
+                        <h3
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: 'var(--fs-muted)',
+                            margin: 0,
+                          }}
+                        >
+                          ארוחות מוכנות
+                        </h3>
+                      )}
+                      {presets.map((preset) => (
+                        <MealPresetCard
+                          key={preset.id}
+                          preset={preset}
+                          onSelect={(m) => void handleQuickPreset(preset, m)}
+                        />
+                      ))}
+                    </section>
                   </m.div>
                 )}
               </AnimatePresence>
             </div>
 
-            {/* The last 7 days are history, not today: one closed disclosure keeps
-                both charts one tap away without two full-size cards under the log.
-                Children unmount while closed. */}
+            {/* 7-day history disclosure */}
             <AdvancedSection id="nutrition-history" label="7 הימים האחרונים">
               <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
               <WaterHistoryChart waterHistory={waterHistory} />
@@ -343,34 +429,38 @@ export default function NutritionPage() {
 
         {/* Mobile FAB (hidden on desktop where the inline CTA takes over) */}
         <m.button
+          type="button"
           onClick={() => setShowAddMeal(true)}
-          className="fixed bottom-24 z-40 flex lg:hidden items-center justify-center accent-glow"
+          className="fixed bottom-24 z-40 flex lg:hidden items-center justify-center rounded-full focus-ring"
           style={{
             width: '56px',
             height: '56px',
             background: 'var(--fs-accent)',
-            // Dark ink on the mint fill — readable in both themes (--fs-heading is
-            // near-white in dark mode and washes out the icon on bright mint).
             color: 'var(--color-ink-on-accent)',
-            border: '2px solid var(--fs-primary)',
+            border: 'none',
+            boxShadow: 'var(--shadow-glow-accent)',
             insetInlineEnd: '20px',
+            cursor: 'pointer',
           }}
           whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
           whileHover={shouldReduceMotion ? undefined : { scale: 1.06 }}
           aria-label="הוספת ארוחה"
         >
-          <Plus size={24} strokeWidth={2.5} />
+          <Plus size={24} strokeWidth={2.5} aria-hidden="true" />
         </m.button>
 
-        {/* Add Meal Modal */}
+        {/* Add / Edit Meal Modal */}
         <AddMealModal
           isOpen={showAddMeal}
+          isEditing={editingEntry !== null}
           selectedMealType={selectedMealType}
           onMealTypeChange={setSelectedMealType}
           selectedFoods={selectedFoods}
           onAddFood={handleAddFood}
           onRemoveFood={handleRemoveFood}
           onServingsChange={handleServingsChange}
+          onSetServings={handleSetServings}
+          onSaveAsTemplate={handleSaveBasketAsTemplate}
           onSave={handleSaveMeal}
           onClose={handleCloseModal}
           searchQuery={searchQuery}
@@ -381,6 +471,7 @@ export default function NutritionPage() {
         <GoalsEditor
           isOpen={showGoalsEditor}
           goals={macroGoals}
+          goalsConfig={localGoalsConfig}
           coachTarget={coachTarget}
           onSave={handleSaveGoals}
           onClose={() => setShowGoalsEditor(false)}

@@ -18,6 +18,7 @@ export const CardioPage = lazy(() => import('../pages/cardio/CardioPage'));
 export const CardioLogPage = lazy(() => import('../pages/cardio/CardioLogPage'));
 export const CardioLivePage = lazy(() => import('../pages/cardio/CardioLivePage'));
 export const RunningCoachPage = lazy(() => import('../pages/cardio/RunningCoachPage'));
+export const AiCoachPage = lazy(() => import('../pages/AiCoachPage'));
 
 // Coach platform pages
 export const CoachHome = lazy(() => import('../pages/coach/CoachHome'));
@@ -41,6 +42,13 @@ export const StravaCallbackPage = lazy(() => import('../pages/strava/StravaCallb
 export const CommunityFeed = lazy(() => import('../pages/community/CommunityFeed'));
 export const PublicProfilePage = lazy(() => import('../pages/profile/PublicProfilePage'));
 export const PaywallScreen = lazy(() => import('../pages/billing/PaywallScreen'));
+
+// Lazy-loaded workout route wrapper so WorkoutProvider, workoutReducer, and immer
+// stay completely out of the cold-boot entry bundle.
+export const WorkoutPlaceholder = lazy(async () => {
+  const mod = await import('./WorkoutPlaceholder');
+  return { default: mod.WorkoutPlaceholder };
+});
 
 export const WorkoutContent = lazy(async () => {
   const mod = await import('../components/workout/ActiveWorkoutNew');

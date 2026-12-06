@@ -4,20 +4,27 @@
  */
 
 import { AnimatePresence, m } from 'framer-motion';
-import { Plus, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Plus, Search, Sparkles, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import PageHeader from '../components/ui/PageHeader';
-import { useCloudTemplateReflection } from '../hooks/useCloudTemplateReflection';
+import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
 import { CreateTemplateModal } from './templates/components/CreateTemplateModal';
 import { TemplateList } from './templates/components/TemplateList';
 import { ErrorState, LoadingState } from './templates/components/TemplateStates';
 import { containerVariants, itemVariants } from './templates/constants';
 import { useTemplates } from './templates/hooks/useTemplates';
 
+const SmartWorkoutBuilderSheet = React.lazy(() =>
+  import('../components/ai/SmartWorkoutBuilderSheet').then((mod) => ({
+    default: mod.SmartWorkoutBuilderSheet,
+  }))
+);
+
 const TIP_DISMISSED_KEY = 'sparkos_templates_tip_dismissed';
 
 export default function Templates() {
-  useCloudTemplateReflection();
+  const [showSmartBuilder, setShowSmartBuilder] = useState(false);
+  const smartBuilderMounted = useMountWhileOpen(showSmartBuilder);
 
   const {
     templates,
@@ -105,59 +112,74 @@ export default function Templates() {
         />
 
         <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 12 }}>
-          {/* Primary action + quick search bar on desktop/mobile */}
-          {templates.length > 0 && (
-            <m.div
-              variants={itemVariants}
-              className="flex flex-col gap-3 sm:flex-row sm:items-center"
-            >
+          {/* Primary actions (AI Smart Builder + New Template) + quick search bar */}
+          <m.div
+            variants={itemVariants}
+            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap"
+          >
+            <div className="flex items-center gap-2.5 flex-wrap">
               <m.button
+                type="button"
                 whileTap={{ scale: 0.98 }}
-                onClick={() => setShowCreateModal(true)}
-                className="cta-secondary sm:!w-auto sm:px-6 shrink-0"
-                aria-label="יצירת תבנית חדשה"
+                onClick={() => setShowSmartBuilder(true)}
+                className="btn-primary focus-ring sm:!w-auto sm:px-5 shrink-0 inline-flex items-center justify-center gap-2"
+                style={{ minHeight: 44 }}
+                aria-label="בנייה חכמה של אימון בעזרת AI"
               >
-                <Plus size={18} strokeWidth={2.25} />
-                תבנית חדשה
+                <Sparkles size={17} strokeWidth={2.25} aria-hidden="true" />
+                <span>בנייה חכמה (AI)</span>
               </m.button>
 
-              {templates.length >= 4 && (
-                <div className="relative flex-1 min-w-0">
-                  <Search
-                    size={16}
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      insetInlineStart: 14,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: 'var(--fs-muted)',
-                      pointerEvents: 'none',
-                    }}
-                  />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="חיפוש תבנית או תרגיל..."
-                    aria-label="חיפוש תבניות"
-                    className="w-full focus-ring"
-                    style={{
-                      minHeight: 46,
-                      paddingInlineStart: 40,
-                      paddingInlineEnd: 14,
-                      background: 'var(--fs-surface)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 12,
-                      color: 'var(--fs-ink)',
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 14,
-                    }}
-                  />
-                </div>
+              {templates.length > 0 && (
+                <m.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setShowCreateModal(true)}
+                  className="cta-secondary sm:!w-auto sm:px-6 shrink-0"
+                  aria-label="יצירת תבנית חדשה"
+                >
+                  <Plus size={18} strokeWidth={2.25} aria-hidden="true" />
+                  תבנית חדשה
+                </m.button>
               )}
-            </m.div>
-          )}
+            </div>
+
+            {templates.length >= 4 && (
+              <div className="relative flex-1 min-w-[200px]">
+                <Search
+                  size={16}
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    insetInlineStart: 14,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--fs-muted)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="חיפוש תבנית או תרגיל..."
+                  aria-label="חיפוש תבניות"
+                  className="w-full focus-ring"
+                  style={{
+                    minHeight: 46,
+                    paddingInlineStart: 40,
+                    paddingInlineEnd: 14,
+                    background: 'var(--fs-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 12,
+                    color: 'var(--fs-ink)',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 14,
+                  }}
+                />
+              </div>
+            )}
+          </m.div>
 
           {templates.length > 0 && !tipDismissed && (
             <m.div
@@ -195,7 +217,7 @@ export default function Templates() {
                 type="button"
                 onClick={dismissTip}
                 aria-label="הסתרת ההסבר"
-                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 hover:bg-[var(--fs-surface-2)] focus-ring"
+                className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 hover:bg-[var(--fs-surface-2)] focus-ring"
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -255,6 +277,18 @@ export default function Templates() {
           />
         )}
       </AnimatePresence>
+
+      {smartBuilderMounted && (
+        <React.Suspense fallback={null}>
+          <SmartWorkoutBuilderSheet
+            isOpen={showSmartBuilder}
+            onClose={() => setShowSmartBuilder(false)}
+            onTemplateSaved={() => {
+              void loadTemplates();
+            }}
+          />
+        </React.Suspense>
+      )}
     </>
   );
 }

@@ -8,8 +8,9 @@ import {
   TrendingDown,
   Zap,
 } from 'lucide-react';
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import type { Exercise, SetTechnique, WorkoutSet } from '../../../types';
+import { isBarbellExercise } from '../../../utils/plateCalculator';
 
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
 
@@ -20,6 +21,10 @@ export interface DesktopSetTableProps {
   weightIncrement: number;
   isExerciseComplete: boolean;
   showLoadColumn: boolean;
+  /** Optional suggested working weight (progression target) so warmup ramp works before set 1 is typed. */
+  suggestedWeight?: number;
+  /** Optional resolved equipment key for barbell warmup threshold. */
+  equipment?: string;
   onUpdateActiveSet: (field: 'weight' | 'reps', value: number) => void;
   onEditSet: (setIndex: number, updates: Partial<WorkoutSet>) => void;
   onCompleteActiveSet: () => void;
@@ -44,6 +49,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
   weightIncrement,
   isExerciseComplete,
   showLoadColumn,
+  suggestedWeight,
+  equipment,
   onUpdateActiveSet,
   onEditSet,
   onCompleteActiveSet,
@@ -62,8 +69,21 @@ export const DesktopSetTable = memo(function DesktopSetTable({
     (sum, s) => (s.completedAt && !s.isWarmup ? sum + (s.weight || 0) * (s.reps || 0) : sum),
     0
   );
+  // Previous working sets only (guards against legacy warmups/skipped sets so
+  // working set #1 always aligns with previous working set #1 — WS-CRIT-04).
+  const workingPreviousSets = useMemo(
+    () => previousSets?.filter((s) => !s.isWarmup && !s.skipped),
+    [previousSets]
+  );
   const hasWarmups = sets.some((s) => s.isWarmup);
-  const activeWorkingWeight = activeSet?.weight ?? 0;
+  const effectiveWorkingWeight =
+    (activeSet?.weight ?? 0) || suggestedWeight || workingPreviousSets?.[0]?.weight || 0;
+  const minWarmupWeight = isBarbellExercise({
+    name: exercise.name,
+    equipment: equipment ?? exercise.equipment,
+  })
+    ? 40
+    : 20;
 
   let workingNumber = 0;
 
@@ -143,8 +163,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                 scope="col"
                 className="py-2.5 ps-4 pe-2 text-start"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
                   width: 84,
@@ -156,8 +176,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                 scope="col"
                 className="py-2.5 px-2 text-start"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
                   width: 140,
@@ -170,8 +190,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                   scope="col"
                   className="py-2.5 px-2 text-center"
                   style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12,
                     fontWeight: 700,
                     color: 'var(--fs-muted)',
                   }}
@@ -183,8 +203,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                 scope="col"
                 className="py-2.5 px-2 text-center"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
                 }}
@@ -208,8 +228,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                 scope="col"
                 className="py-2.5 ps-2 pe-4 text-end"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
                   width: 110,
@@ -224,9 +244,12 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             {sets.map((s, idx) => {
               const isActive = !isExerciseComplete && idx === activeSetIndex;
               const isCompleted = Boolean(s.completedAt);
-              const prev = previousSets?.[idx];
-              const hasPrev = Boolean(prev && ((prev.weight ?? 0) > 0 || (prev.reps ?? 0) > 0));
+              // Map working sets by 0-based working-set index (ignoring warmups)
+              // so prepended warmups never shift or pollute ghost previous sets.
+              const workingIdx = s.isWarmup ? -1 : workingNumber;
               if (!s.isWarmup) workingNumber += 1;
+              const prev = workingIdx >= 0 ? workingPreviousSets?.[workingIdx] : undefined;
+              const hasPrev = Boolean(prev && ((prev.weight ?? 0) > 0 || (prev.reps ?? 0) > 0));
               const setDisplayNum = s.isWarmup ? 'ח' : String(workingNumber);
 
               const typeBadge = s.isWarmup
@@ -267,11 +290,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                       aria-label={`סט ${idx + 1}${typeBadge ? ` (${typeBadge.label})` : ''} — לחיצה לשינוי סוג הסט`}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
                       style={{
-                        background: isActive
-                          ? 'var(--fs-heading)'
-                          : typeBadge
-                            ? 'var(--fs-surface-2)'
-                            : 'var(--fs-surface-2)',
+                        background: isActive ? 'var(--fs-heading)' : 'var(--fs-surface-2)',
                         color: isActive
                           ? 'var(--fs-surface)'
                           : typeBadge
@@ -279,7 +298,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                             : 'var(--fs-ink)',
                         border: 'none',
                         cursor: 'pointer',
-                        fontFamily: 'var(--font-mono)',
+                        fontFamily: typeBadge ? 'var(--font-body)' : 'var(--font-mono)',
                         fontSize: 12,
                         fontWeight: 700,
                         minHeight: 36,
@@ -403,7 +422,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                       aria-label={`דירוג מאמץ RPE לסט ${idx + 1}`}
                       value={s.rpe ? String(s.rpe) : ''}
                       onChange={(e) => {
-                        const val = e.target.value ? Number.parseFloat(e.target.value) : undefined;
+                        const val = e.target.value ? Number.parseFloat(e.target.value) : null;
                         onEditSet(idx, { rpe: val });
                       }}
                       className="rounded-lg px-2 py-1.5 text-center focus-ring"
@@ -537,25 +556,34 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             </button>
           )}
 
-          {onAddWarmupRamp && !isExerciseComplete && !hasWarmups && activeWorkingWeight >= 20 && (
-            <button
-              type="button"
-              onClick={() => onAddWarmupRamp(activeWorkingWeight)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
-              style={{
-                minHeight: 38,
-                background: 'transparent',
-                border: '1px solid var(--color-border)',
-                color: 'var(--fs-ink-muted)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 12.5,
-                cursor: 'pointer',
-              }}
-            >
-              <Flame size={14} style={{ color: 'var(--fs-warn)' }} aria-hidden="true" />
-              סטי חימום (40/60/80%)
-            </button>
-          )}
+          {onAddWarmupRamp &&
+            !isExerciseComplete &&
+            !hasWarmups &&
+            effectiveWorkingWeight >= minWarmupWeight && (
+              <button
+                type="button"
+                onClick={() => onAddWarmupRamp(effectiveWorkingWeight)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+                style={{
+                  minHeight: 44,
+                  background: 'transparent',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--fs-ink-muted)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                }}
+              >
+                <Flame size={14} style={{ color: 'var(--fs-warn)' }} aria-hidden="true" />
+                <span>
+                  חימום אוטומטי (מתוך{' '}
+                  <span dir="ltr" className="kinetic-number">
+                    {effectiveWorkingWeight}
+                  </span>{' '}
+                  ק״ג)
+                </span>
+              </button>
+            )}
 
           {activeSet?.isWarmup && !isExerciseComplete && onSkipSet && (
             <button
@@ -591,11 +619,13 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             >
               <span>נפח תרגיל:</span>
               <span
-                dir="ltr"
-                className="kinetic-number font-bold"
+                className="font-bold"
                 style={{ color: 'var(--fs-heading)', fontFamily: 'var(--font-display)' }}
               >
-                {Math.round(exerciseVolume).toLocaleString()} ק״ג
+                <span dir="ltr" className="kinetic-number">
+                  {Math.round(exerciseVolume).toLocaleString()}
+                </span>{' '}
+                ק״ג
               </span>
             </span>
           )}

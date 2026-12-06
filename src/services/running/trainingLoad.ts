@@ -7,7 +7,7 @@
 // Pure; takes `now`.
 
 import type { WorkoutSession } from '../../types';
-import { type DatedEffort, datedEfforts, weeklyCardio } from '../../utils/cardio';
+import { type DatedEffort, datedEfforts, longRunSpike, weeklyCardio } from '../../utils/cardio';
 import { type PaceBand, type PaceEffort, paceEffort } from './paceBands';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,6 +27,9 @@ export interface ClassifiedRun extends DatedEffort {
   intensity: PaceEffort | null;
 }
 
+/** 4-zone mileage ramp-rate & ACWR safety verdict. */
+export type RunningSafetyZone = 'under' | 'optimal' | 'caution' | 'danger';
+
 export interface RunningLoad {
   /** Runs (and treadmill runs) of the last 28 days, oldest first. */
   recentRuns: ClassifiedRun[];
@@ -38,6 +41,12 @@ export interface RunningLoad {
    * 8–35); null with no running in them.
    */
   priorFourWeekAvgKm: number | null;
+  /**
+   * Active-week-adjusted baseline over days 8–35: divides prior 4-week km by
+   * `Math.max(1, activePriorWeeks)` so cold-start runners with 1–2 active weeks
+   * are not penalized by empty pre-history weeks.
+   */
+  activePriorAvgKm: number | null;
   /** How many of those four rolling weeks had any running. */
   activePriorWeeks: number;
   /**
@@ -46,6 +55,16 @@ export interface RunningLoad {
    * signal (Nielsen 2014, Frandsen 2025); single-run jumps matter more.
    */
   rampFraction: number | null;
+  /** Acute:Chronic Workload Ratio (`kmLast7Days / activePriorAvgKm`), rounded to 2 decimals. */
+  acwr: number | null;
+  /** Calendar week-over-week change (`thisWeekKm` vs previous Sunday week), whole percent. */
+  weekOverWeekPct: number | null;
+  /** Largest single-run jump (>10%) in the last 7 days vs prior 30-day longest run, whole percent. */
+  longestRunJumpPct: number | null;
+  /** Conservative 10%-rule weekly ceiling (`1.10 × activePriorAvgKm`), rounded to 0.1 km. */
+  safeNextWeekCapKm: number | null;
+  /** Safety verdict combining ACWR, week-over-week ramp, and single-run jump; null without baseline. */
+  safetyZone: RunningSafetyZone | null;
   runsLast7Days: number;
   kmLast7Days: number;
   /** Share of last-28-day running time that was easy; null when nothing was classifiable. */
@@ -147,7 +166,53 @@ export function runningLoad(
   const priorTotal = priorBlocks.reduce((a, b) => a + b, 0);
   const priorFourWeekAvgKm = priorTotal > 0 ? priorTotal / 4 : null;
   const activePriorWeeks = priorBlocks.filter((km) => km > 0).length;
+  const activePriorAvgKm = priorTotal > 0 ? priorTotal / Math.max(1, activePriorWeeks) : null;
   const rampFraction = priorFourWeekAvgKm !== null ? kmLast7Days / priorFourWeekAvgKm - 1 : null;
+
+  const acwr =
+    activePriorAvgKm !== null && activePriorAvgKm > 0
+      ? Math.round((kmLast7Days / activePriorAvgKm) * 100) / 100
+      : null;
+
+  const lastWeekKm = weeklyKm.length >= 2 ? (weeklyKm[weeklyKm.length - 2] ?? 0) : 0;
+  const weekOverWeekPct =
+    lastWeekKm > 0 ? Math.round(((thisWeekKm - lastWeekKm) / lastWeekKm) * 100) : null;
+
+  let longestRunJumpPct: number | null = null;
+  for (const r of last7) {
+    if (r.distanceKm <= 0) continue;
+    const priorFrom = r.at - 30 * DAY_MS;
+    let longestPrior: number | null = null;
+    for (const prev of runs) {
+      if (prev.at < priorFrom || prev.at >= r.at || prev.distanceKm <= 0) continue;
+      if (longestPrior === null || prev.distanceKm > longestPrior) longestPrior = prev.distanceKm;
+    }
+    const spike = longRunSpike(r.distanceKm, longestPrior);
+    if (spike !== null) {
+      const pct = Math.round(spike * 100);
+      if (longestRunJumpPct === null || pct > longestRunJumpPct) longestRunJumpPct = pct;
+    }
+  }
+
+  const safeNextWeekCapKm =
+    activePriorAvgKm !== null ? Math.round(activePriorAvgKm * 1.1 * 10) / 10 : null;
+
+  let safetyZone: RunningSafetyZone | null = null;
+  if (acwr !== null) {
+    if (acwr > 1.5 || (longestRunJumpPct !== null && longestRunJumpPct > 30)) {
+      safetyZone = 'danger';
+    } else if (
+      acwr > 1.25 ||
+      (weekOverWeekPct !== null && weekOverWeekPct > 15) ||
+      (longestRunJumpPct !== null && longestRunJumpPct > 10)
+    ) {
+      safetyZone = 'caution';
+    } else if (acwr < 0.8) {
+      safetyZone = 'under';
+    } else {
+      safetyZone = 'optimal';
+    }
+  }
 
   let easySec = 0;
   let classifiedSec = 0;
@@ -184,8 +249,14 @@ export function runningLoad(
     weeklyKm,
     thisWeekKm,
     priorFourWeekAvgKm,
+    activePriorAvgKm,
     activePriorWeeks,
     rampFraction,
+    acwr,
+    weekOverWeekPct,
+    longestRunJumpPct,
+    safeNextWeekCapKm,
+    safetyZone,
     runsLast7Days: last7.length,
     kmLast7Days,
     easyShare: classifiedSec > 0 ? easySec / classifiedSec : null,

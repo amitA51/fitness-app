@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { onSyncQueueChanged } from '../../services/dataEvents';
 import { getQueueDepth, processQueue } from '../../services/offlineQueue';
 import { flushUnsyncedSessions, getUnsyncedRecordCounts } from '../../services/sessionDb';
 
@@ -83,6 +84,15 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
   useEffect(() => {
     void refreshQueueDepth();
   }, [refreshQueueDepth]);
+
+  // React immediately when mutations are queued (e.g. online 5xx failure),
+  // drained, or moved to dead-letter without waiting for an offline transition.
+  useEffect(() => {
+    if (isGuest) return;
+    return onSyncQueueChanged(() => {
+      void refreshQueueDepth();
+    });
+  }, [isGuest, refreshQueueDepth]);
 
   // A signed-out visitor with leftover queued rows used to poll every 5s
   // forever behind a banner they could never clear.
@@ -169,12 +179,16 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
       >
         <span className="breathing-dot warn" aria-hidden="true" />
         {queueDepth > 0 ? (
-          <span>
-            <span dir="ltr" className="kinetic-number">
-              {queueDepth}
-            </span>{' '}
-            {queueDepth === 1 ? 'פעולה אחת ממתינה לסנכרון' : 'פעולות ממתינות לסנכרון'}
-          </span>
+          queueDepth === 1 ? (
+            <span>פעולה אחת ממתינה לסנכרון</span>
+          ) : (
+            <span>
+              <span dir="ltr" className="kinetic-number">
+                {queueDepth}
+              </span>{' '}
+              פעולות ממתינות לסנכרון
+            </span>
+          )
         ) : (
           // The queue is empty and a record still exists only here.
           <span>{atRiskLabel}</span>
@@ -183,21 +197,25 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
           type="button"
           onClick={handleSyncNow}
           disabled={isSyncing}
-          aria-label="סנכרן עכשיו"
+          aria-label="סנכרון עכשיו"
           className="transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
           style={{
             fontSize: '13px',
             letterSpacing: '-0.01em',
             fontWeight: 600,
-            color: 'var(--fs-accent)',
+            color: 'var(--fs-accent-text)',
             background: 'transparent',
             border: 'none',
-            padding: '2px 6px',
+            minHeight: 44,
+            padding: '2px 10px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: isSyncing ? 'not-allowed' : 'pointer',
             opacity: isSyncing ? 0.5 : 1,
           }}
         >
-          {isSyncing ? 'מסנכרן…' : 'סנכרן עכשיו'}
+          {isSyncing ? 'מסנכרן…' : 'סנכרון עכשיו'}
         </button>
       </div>
     );
@@ -217,13 +235,17 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
     >
       <span className="breathing-dot warn" aria-hidden="true" />
       {queueDepth > 0 && !isGuest ? (
-        <span>
-          לא מחובר ·{' '}
-          <span dir="ltr" className="kinetic-number">
-            {queueDepth}
-          </span>{' '}
-          פעולות בתור
-        </span>
+        queueDepth === 1 ? (
+          <span>לא מחובר · פעולה אחת בתור</span>
+        ) : (
+          <span>
+            לא מחובר ·{' '}
+            <span dir="ltr" className="kinetic-number">
+              {queueDepth}
+            </span>{' '}
+            פעולות בתור
+          </span>
+        )
       ) : atRiskTotal > 0 ? (
         <span>לא מחובר · {atRiskLabel}</span>
       ) : (

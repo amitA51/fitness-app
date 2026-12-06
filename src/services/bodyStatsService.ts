@@ -98,6 +98,32 @@ export interface WeightTrend {
   dataPoints: number;
 }
 
+export interface WeightEmaPoint {
+  date: string;
+  rawWeight: number;
+  trendWeight: number;
+  diff: number;
+}
+
+export type WeightRateGrade = 'good' | 'neutral' | 'attention';
+
+export interface WeightRateOfChangeOptions {
+  windowDays?: number;
+  rangeDays?: number;
+  weightGoal?: 'lose' | 'gain' | 'maintain';
+}
+
+export interface WeightRateOfChange {
+  trendWeight: number | null;
+  latestRaw: number | null;
+  scaleVsTrendDiff: number | null;
+  rolling7DayAvg: number | null;
+  kgPerWeek: number | null;
+  pctBwPerWeek: number | null;
+  rangeDeltaKg: number | null;
+  grade: WeightRateGrade;
+}
+
 export async function addBodyWeight(
   entry: Omit<BodyWeightEntry, 'id' | 'createdAt'>
 ): Promise<BodyWeightEntry> {
@@ -272,25 +298,252 @@ export async function syncProfileWeightToLatest(): Promise<number | null> {
   }
 }
 
+const WEIGHT_DAY_MS = 24 * 60 * 60 * 1000;
+
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+function parseDateKeyUtcMs(dateKey: string): number {
+  const parts = dateKey.slice(0, 10).split('-').map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+  if (
+    year === undefined ||
+    month === undefined ||
+    day === undefined ||
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day)
+  ) {
+    return Number.NaN;
+  }
+  return Date.UTC(year, month - 1, day);
+}
+
+function calendarDaysDiff(earlierDateKey: string, laterDateKey: string): number {
+  const earlierMs = parseDateKeyUtcMs(earlierDateKey);
+  const laterMs = parseDateKeyUtcMs(laterDateKey);
+  if (!Number.isFinite(earlierMs) || !Number.isFinite(laterMs)) return 0;
+  return Math.round((laterMs - earlierMs) / WEIGHT_DAY_MS);
+}
+
+/**
+ * Deduplicate same-day weigh-ins using `compareWeighInsNewestFirst` so each
+ * calendar day (`YYYY-MM-DD`) keeps only its latest write, returned sorted
+ * ascending by date.
+ */
+export function dedupeDailyWeights(entries: BodyWeightEntry[]): BodyWeightEntry[] {
+  const newestFirst = [...entries]
+    .filter((entry) => Boolean(entry.date) && Number.isFinite(entry.weight) && entry.weight > 0)
+    .sort(compareWeighInsNewestFirst);
+
+  const byDay = new Map<string, BodyWeightEntry>();
+  for (const entry of newestFirst) {
+    const dayKey = entry.date.slice(0, 10);
+    if (!byDay.has(dayKey)) {
+      byDay.set(dayKey, entry);
+    }
+  }
+
+  return Array.from(byDay.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, entry]) => entry);
+}
+
+/**
+ * MacroFactor-style gap-aware exponential moving average over daily weigh-ins.
+ * Uses `alpha_dt = 1 - Math.pow(1 - alpha, Math.max(1, deltaDays))` so missed
+ * weigh-in days decay smoothly instead of freezing the trend line.
+ */
+export function computeWeightEmaSeries(entries: BodyWeightEntry[], alpha = 0.25): WeightEmaPoint[] {
+  const daily = dedupeDailyWeights(entries);
+  if (daily.length === 0) return [];
+
+  const safeAlpha = Number.isFinite(alpha) ? Math.min(1, Math.max(0.01, alpha)) : 0.25;
+  const first = daily[0]!;
+  let ema = first.weight;
+  let prevDate = first.date.slice(0, 10);
+
+  const series: WeightEmaPoint[] = [
+    {
+      date: prevDate,
+      rawWeight: round1(first.weight),
+      trendWeight: round2(ema),
+      diff: 0,
+    },
+  ];
+
+  for (let i = 1; i < daily.length; i++) {
+    const entry = daily[i]!;
+    const currDate = entry.date.slice(0, 10);
+    const deltaDays = Math.max(1, calendarDaysDiff(prevDate, currDate));
+    const alphaDt = 1 - (1 - safeAlpha) ** deltaDays;
+    ema = alphaDt * entry.weight + (1 - alphaDt) * ema;
+    const trendWeight = round2(ema);
+    series.push({
+      date: currDate,
+      rawWeight: round1(entry.weight),
+      trendWeight,
+      diff: round2(entry.weight - ema),
+    });
+    prevDate = currDate;
+  }
+
+  return series;
+}
+
+function gradeWeightRate(
+  pctBwPerWeek: number | null,
+  weightGoal?: 'lose' | 'gain' | 'maintain'
+): WeightRateGrade {
+  if (pctBwPerWeek === null || !weightGoal) return 'neutral';
+
+  if (weightGoal === 'lose') {
+    if (pctBwPerWeek <= -0.25 && pctBwPerWeek >= -1.0) return 'good';
+    if (pctBwPerWeek > 0.25 || pctBwPerWeek < -1.25) return 'attention';
+    return 'neutral';
+  }
+
+  if (weightGoal === 'gain') {
+    if (pctBwPerWeek >= 0.2 && pctBwPerWeek <= 0.6) return 'good';
+    if (pctBwPerWeek < -0.15 || pctBwPerWeek > 0.85) return 'attention';
+    return 'neutral';
+  }
+
+  const absRate = Math.abs(pctBwPerWeek);
+  if (absRate <= 0.25) return 'good';
+  if (absRate > 0.5) return 'attention';
+  return 'neutral';
+}
+
+/**
+ * Compute MacroFactor-style smoothed trend weight, 7-day rolling average,
+ * weekly rate of change (kg/wk and %BW/wk), range delta, and goal-aware grade.
+ */
+export function computeWeightRateOfChange(
+  entries: BodyWeightEntry[],
+  options: WeightRateOfChangeOptions = {}
+): WeightRateOfChange {
+  const { windowDays = 14, rangeDays, weightGoal } = options;
+  const daily = dedupeDailyWeights(entries);
+  if (daily.length === 0) {
+    return {
+      trendWeight: null,
+      latestRaw: null,
+      scaleVsTrendDiff: null,
+      rolling7DayAvg: null,
+      kgPerWeek: null,
+      pctBwPerWeek: null,
+      rangeDeltaKg: null,
+      grade: 'neutral',
+    };
+  }
+
+  const emaSeries = computeWeightEmaSeries(daily);
+  const latestPoint = emaSeries[emaSeries.length - 1]!;
+  const latestDate = latestPoint.date;
+
+  const recent7Days = daily.filter((entry) => {
+    const diff = calendarDaysDiff(entry.date.slice(0, 10), latestDate);
+    return diff >= 0 && diff < 7;
+  });
+  const rolling7DayAvg =
+    recent7Days.length > 0
+      ? round1(recent7Days.reduce((sum, entry) => sum + entry.weight, 0) / recent7Days.length)
+      : round1(latestPoint.rawWeight);
+
+  // Pick the earliest EMA point inside `windowDays` when it spans at least 3 days;
+  // otherwise fall back to the nearest point just prior to the window (up to 3x window)
+  // so sparse weigh-in habits still produce a stable weekly rate without 1-day noise.
+  const effectiveWindow = Math.max(3, windowDays);
+  const inWindowFirst = emaSeries.find(
+    (point) => calendarDaysDiff(point.date, latestDate) <= effectiveWindow
+  );
+  let anchor: WeightEmaPoint | undefined;
+  if (inWindowFirst && calendarDaysDiff(inWindowFirst.date, latestDate) >= 3) {
+    anchor = inWindowFirst;
+  } else {
+    const maxFallbackDays = Math.max(effectiveWindow * 3, 42);
+    for (let i = emaSeries.length - 2; i >= 0; i--) {
+      const candidate = emaSeries[i]!;
+      const span = calendarDaysDiff(candidate.date, latestDate);
+      if (span >= 3 && span <= maxFallbackDays) {
+        anchor = candidate;
+        break;
+      }
+    }
+  }
+
+  let kgPerWeek: number | null = null;
+  let pctBwPerWeek: number | null = null;
+  if (anchor) {
+    const spanDays = calendarDaysDiff(anchor.date, latestDate);
+    if (spanDays >= 3) {
+      const rawKgPerWeek = ((latestPoint.trendWeight - anchor.trendWeight) / spanDays) * 7;
+      kgPerWeek = round2(rawKgPerWeek);
+      pctBwPerWeek =
+        anchor.trendWeight > 0 ? round2((rawKgPerWeek / anchor.trendWeight) * 100) : null;
+    }
+  }
+
+  const rangeSlice =
+    typeof rangeDays === 'number' && rangeDays > 0
+      ? emaSeries.filter((point) => {
+          const diff = calendarDaysDiff(point.date, latestDate);
+          return diff >= 0 && diff <= rangeDays;
+        })
+      : emaSeries;
+  const rangeFirst = rangeSlice[0];
+  const rangeLast = rangeSlice[rangeSlice.length - 1];
+  const rangeDeltaKg =
+    rangeSlice.length >= 2 && rangeFirst && rangeLast
+      ? round1(rangeLast.trendWeight - rangeFirst.trendWeight)
+      : null;
+
+  return {
+    trendWeight: round1(latestPoint.trendWeight),
+    latestRaw: round1(latestPoint.rawWeight),
+    scaleVsTrendDiff: round1(latestPoint.rawWeight - latestPoint.trendWeight),
+    rolling7DayAvg,
+    kgPerWeek,
+    pctBwPerWeek,
+    rangeDeltaKg,
+    grade: gradeWeightRate(pctBwPerWeek, weightGoal),
+  };
+}
+
 export function calculateWeightTrend(entries: BodyWeightEntry[]): WeightTrend {
-  if (entries.length < 2)
+  const daily = dedupeDailyWeights(entries);
+  if (daily.length < 2) {
     return {
       change: 0,
       changePercent: 0,
       direction: 'יציב',
-      weeklyAvg: entries[0]?.weight || 0,
-      dataPoints: entries.length,
+      weeklyAvg: daily[0]?.weight ?? 0,
+      dataPoints: daily.length,
     };
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
-  const latest = sorted[sorted.length - 1]?.weight ?? 0;
-  const earliest = sorted[0]?.weight ?? 0;
-  const change = Math.round((latest - earliest) * 10) / 10;
+  }
+  const latestEntry = daily[daily.length - 1]!;
+  const earliestEntry = daily[0]!;
+  const latest = latestEntry.weight;
+  const earliest = earliestEntry.weight;
+  const change = round1(latest - earliest);
   const changePercent = earliest === 0 ? 0 : Math.round((change / earliest) * 1000) / 10;
-  const weeklyAvg =
-    Math.round((sorted.reduce((s, e) => s + e.weight, 0) / sorted.length) * 10) / 10;
+
+  // True 7-calendar-day rolling average anchored to the latest weigh-in date
+  // (previously averaged the entire 365-day slice).
+  const latestDateKey = latestEntry.date.slice(0, 10);
+  const recent7 = daily.filter((entry) => {
+    const diff = calendarDaysDiff(entry.date.slice(0, 10), latestDateKey);
+    return diff >= 0 && diff < 7;
+  });
+  const weeklyAvg = round1(
+    recent7.reduce((sum, entry) => sum + entry.weight, 0) / Math.max(1, recent7.length)
+  );
   const direction: WeightTrend['direction'] =
     Math.abs(change) < 0.3 ? 'יציב' : change > 0 ? 'עלייה' : 'ירידה';
-  return { change, changePercent, direction, weeklyAvg, dataPoints: entries.length };
+  return { change, changePercent, direction, weeklyAvg, dataPoints: daily.length };
 }
 
 export function calculateBMI(weightKg: number, heightCm: number): number {
@@ -300,9 +553,9 @@ export function calculateBMI(weightKg: number, heightCm: number): number {
 }
 
 export function getBMICategory(bmi: number): { label: string; color: string } {
-  if (bmi < 18.5) return { label: 'תת משקל', color: '#3b82f6' };
-  if (bmi < 25) return { label: 'משקל תקין', color: 'var(--color-success-fg)' };
-  if (bmi < 30) return { label: 'עודף משקל', color: '#f59e0b' };
+  if (bmi < 18.5) return { label: 'תת משקל', color: 'var(--fs-muted)' };
+  if (bmi < 25) return { label: 'משקל תקין', color: 'var(--fs-accent-text)' };
+  if (bmi < 30) return { label: 'עודף משקל', color: 'var(--fs-warn)' };
   return { label: 'השמנה', color: 'var(--color-error-fg)' };
 }
 
@@ -375,7 +628,13 @@ export async function getLatestMeasurement(): Promise<BodyMeasurement | null> {
     '9999-12-31'
   );
   if (all.length === 0) return null;
-  return all.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+  return (
+    all.sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+    )[0] ?? null
+  );
 }
 
 export async function addRecoveryLog(
@@ -571,9 +830,9 @@ function getScoreLabel(score: number): RecoveryScore['label'] {
 
 function getScoreColor(overall: number): string {
   if (overall <= 25) return 'var(--color-error-fg)';
-  if (overall <= 50) return '#f97316';
-  if (overall <= 75) return '#f59e0b';
-  return 'var(--color-success-fg)';
+  if (overall <= 50) return 'var(--fs-warn)';
+  if (overall <= 75) return 'var(--fs-muted)';
+  return 'var(--fs-accent-text)';
 }
 
 export function calculateRecoveryScore(log: RecoveryLog): RecoveryScore {
@@ -587,7 +846,10 @@ export function calculateRecoveryScore(log: RecoveryLog): RecoveryScore {
   const levelToScore = (level: number): number => ((clampLevel(level) - 1) / 4) * 100;
 
   const rawSleepScore = mapSleepHoursToScore(log.sleepHours);
-  const sleep = Math.round(rawSleepScore * (clampLevel(log.sleepQuality) / 5));
+  // Weighted additive sleep score (60% duration + 40% quality) so a neutral day
+  // (6–7h + 3/5 quality) scores ~48–56 instead of plunging below RECOVERY_BANDS.LOW
+  // (45) and triggering false deloads.
+  const sleep = Math.round(rawSleepScore * 0.6 + levelToScore(log.sleepQuality) * 0.4);
   const soreness = levelToScore(log.sorenessLevel);
   const energy = levelToScore(log.energyLevel);
   const stress = levelToScore(log.stressLevel);

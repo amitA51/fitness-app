@@ -12,6 +12,7 @@
 
 import { logger } from '../utils/logger';
 import { isTimeoutError, withTimeout } from '../utils/withTimeout';
+import { emitSyncQueueChanged } from './dataEvents';
 import { isRetriableError, isTransientError } from './offline-queue/errorClassification';
 import {
   clearDeadLetterStore,
@@ -168,6 +169,7 @@ export async function queueMutation(
         id: queueId,
         ...(superseded > 0 ? { supersededWrites: superseded } : {}),
       });
+      emitSyncQueueChanged();
       resolve();
     };
     tx.onerror = () => reject(tx.error);
@@ -199,8 +201,10 @@ export async function discardWritesObsoletedBy(
       cursor.continue();
     };
     tx.oncomplete = () => {
-      if (dropped > 0)
+      if (dropped > 0) {
         logger.sync.info('Dropped writes made obsolete by a delete', { type, dropped });
+        emitSyncQueueChanged();
+      }
       resolve(dropped);
     };
     tx.onerror = () => reject(tx.error);
@@ -301,6 +305,7 @@ async function processQueueInternal(): Promise<{ success: number; failed: number
   let failed = 0;
   let droppedCount = 0;
   let quarantinedCount = 0;
+  let queueChanged = false;
 
   const processedKeys = new Set<string>();
   let consecutiveTransient = 0;
@@ -310,156 +315,177 @@ async function processQueueInternal(): Promise<{ success: number; failed: number
   const order: QueuedMutation[] = [...mutations];
   let serverAnswered = false;
 
-  for (let index = 0; index < order.length; index++) {
-    const mutation = order[index];
-    if (!mutation) continue;
-    if (consecutiveTransient >= MAX_CONSECUTIVE_TRANSIENT_PER_PASS) {
-      logger.sync.info('Server not answering; leaving the rest of the queue for the next pass', {
-        remaining: order.length - index,
-      });
-      break;
-    }
-
-    if (
-      mutation.nextAttemptAt &&
-      mutation.nextAttemptAt > Date.now() &&
-      !backoffWaived.has(mutation.id) &&
-      !(serverAnswered && isDelayedOnlyByOutage(mutation))
-    ) {
-      if (isDelayedOnlyByOutage(mutation)) delayedByOutage.push(mutation);
-      continue;
-    }
-
-    if (isOwnerless(mutation.userId)) {
-      logger.sync.warn('Quarantining ownerless queued mutation', {
-        type: mutation.type,
-        id: mutation.id,
-        owner: mutation.userId ?? 'legacy',
-      });
-      if (await moveToDeadLetter(mutation, 'ownerless')) quarantinedCount++;
-      continue;
-    }
-    if (mutation.userId !== user.id) {
-      logger.sync.warn('Dropping queued mutation owned by another user', {
-        type: mutation.type,
-        id: mutation.id,
-      });
-      await deleteMutation(mutation.id);
-      continue;
-    }
-
-    const dedupKey = getDedupKey(mutation.type, mutation.payload);
-    if (dedupKey && processedKeys.has(dedupKey)) {
-      logger.sync.info('Skipping already-synced record in this pass', {
-        type: mutation.type,
-        id: mutation.id,
-      });
-      await deleteMutation(mutation.id);
-      continue;
-    }
-
-    if (!(await isStillQueued(mutation.id))) {
-      logger.sync.info('Queued mutation was removed during the pass; not replaying it', {
-        type: mutation.type,
-        id: mutation.id,
-      });
-      continue;
-    }
-
-    const syncFn = await getSyncFn(mutation.type, mutation.payload, user.id);
-    if (!syncFn) {
-      logger.sync.warn('Unknown mutation type, dropping', { type: mutation.type });
-      await deleteMutation(mutation.id);
-      continue;
-    }
-
-    try {
-      await withTimeout(syncFn(), MUTATION_TIMEOUT_MS, `queued ${mutation.type}`);
-      consecutiveTransient = 0;
-      await clearMarkerForMutation(mutation.type, mutation.payload);
-      const removed = await deleteMutationIfUnchanged(mutation.id, mutation.seq);
-      if (removed) {
-        if (dedupKey) processedKeys.add(dedupKey);
-      } else {
-        logger.sync.info('Mutation superseded while syncing; keeping newer revision queued', {
-          type: mutation.type,
-          id: mutation.id,
+  try {
+    for (let index = 0; index < order.length; index++) {
+      const mutation = order[index];
+      if (!mutation) continue;
+      if (consecutiveTransient >= MAX_CONSECUTIVE_TRANSIENT_PER_PASS) {
+        logger.sync.info('Server not answering; leaving the rest of the queue for the next pass', {
+          remaining: order.length - index,
         });
+        break;
       }
-      success++;
-      serverAnswered = true;
-      logger.sync.info('Synced queued mutation', { type: mutation.type, id: mutation.id });
-      if (delayedByOutage.length > 0) {
-        const resumed = delayedByOutage.splice(0);
-        for (const delayed of resumed) backoffWaived.add(delayed.id);
-        order.push(...resumed);
-      }
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
 
-      if (!isRetriableError(err)) {
-        logger.sync.error('Non-retriable error, moving mutation to dead letter', {
-          type: mutation.type,
-          id: mutation.id,
-          error: errMsg,
-        });
-        consecutiveTransient = 0;
-        if (await moveToDeadLetter({ ...mutation, lastError: errMsg }, 'permanent_error')) {
-          droppedCount++;
-        }
-        failed++;
+      if (
+        mutation.nextAttemptAt &&
+        mutation.nextAttemptAt > Date.now() &&
+        !backoffWaived.has(mutation.id) &&
+        !(serverAnswered && isDelayedOnlyByOutage(mutation))
+      ) {
+        if (isDelayedOnlyByOutage(mutation)) delayedByOutage.push(mutation);
         continue;
       }
 
-      const transient = isTransientError(err);
-      consecutiveTransient = transient ? consecutiveTransient + 1 : 0;
-      const retryCount = transient ? mutation.retryCount : mutation.retryCount + 1;
-      const transientFailures = (mutation.transientFailures ?? 0) + (transient ? 1 : 0);
-      const now = Date.now();
-      const retried: QueuedMutation = {
-        ...mutation,
-        retryCount,
-        transientFailures,
-        firstFailedAt: firstFailureOf(mutation, now),
-        lastError: errMsg,
-        nextAttemptAt: now + backoffFor(retryCount + transientFailures),
-      };
+      if (isOwnerless(mutation.userId)) {
+        logger.sync.warn('Quarantining ownerless queued mutation', {
+          type: mutation.type,
+          id: mutation.id,
+          owner: mutation.userId ?? 'legacy',
+        });
+        if (await moveToDeadLetter(mutation, 'ownerless')) {
+          quarantinedCount++;
+          queueChanged = true;
+        }
+        continue;
+      }
+      if (mutation.userId !== user.id) {
+        logger.sync.warn('Dropping queued mutation owned by another user', {
+          type: mutation.type,
+          id: mutation.id,
+        });
+        await deleteMutation(mutation.id);
+        queueChanged = true;
+        continue;
+      }
 
-      if (retried.retryCount >= MAX_RETRIES) {
-        logger.sync.error('Mutation exceeded max retries, moving to dead letter', {
-          type: retried.type,
-          id: retried.id,
-          errors: retried.lastError,
+      const dedupKey = getDedupKey(mutation.type, mutation.payload);
+      if (dedupKey && processedKeys.has(dedupKey)) {
+        logger.sync.info('Skipping already-synced record in this pass', {
+          type: mutation.type,
+          id: mutation.id,
         });
-        if (await moveToDeadLetter(retried, 'max_retries')) droppedCount++;
-      } else if (transient && isUnreachableTooLong(retried, now)) {
-        logger.sync.error('Server unreachable for this write for too long, moving to dead letter', {
-          type: retried.type,
-          id: retried.id,
-          firstFailedAt: retried.firstFailedAt,
-          transientFailures: retried.transientFailures,
+        await deleteMutation(mutation.id);
+        queueChanged = true;
+        continue;
+      }
+
+      if (!(await isStillQueued(mutation.id))) {
+        logger.sync.info('Queued mutation was removed during the pass; not replaying it', {
+          type: mutation.type,
+          id: mutation.id,
         });
-        if (await moveToDeadLetter(retried, 'unreachable')) droppedCount++;
-      } else {
-        const written = await putMutationIfUnchanged(retried, mutation.seq);
-        if (written) {
-          logger.sync.warn('Mutation failed, will retry', {
-            type: retried.type,
-            id: retried.id,
-            transient,
-            retryCount: retried.retryCount,
-            nextAttemptAt: retried.nextAttemptAt,
-            error: retried.lastError,
-          });
+        continue;
+      }
+
+      const syncFn = await getSyncFn(mutation.type, mutation.payload, user.id);
+      if (!syncFn) {
+        logger.sync.warn('Unknown mutation type, dropping', { type: mutation.type });
+        await deleteMutation(mutation.id);
+        queueChanged = true;
+        continue;
+      }
+
+      try {
+        await withTimeout(syncFn(), MUTATION_TIMEOUT_MS, `queued ${mutation.type}`);
+        consecutiveTransient = 0;
+        await clearMarkerForMutation(mutation.type, mutation.payload);
+        const removed = await deleteMutationIfUnchanged(mutation.id, mutation.seq);
+        queueChanged = true;
+        if (removed) {
+          if (dedupKey) processedKeys.add(dedupKey);
         } else {
-          logger.sync.info('Mutation failed but was superseded; newer revision kept', {
+          logger.sync.info('Mutation superseded while syncing; keeping newer revision queued', {
             type: mutation.type,
             id: mutation.id,
           });
         }
+        success++;
+        serverAnswered = true;
+        logger.sync.info('Synced queued mutation', { type: mutation.type, id: mutation.id });
+        if (delayedByOutage.length > 0) {
+          const resumed = delayedByOutage.splice(0);
+          for (const delayed of resumed) backoffWaived.add(delayed.id);
+          order.push(...resumed);
+        }
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+
+        if (!isRetriableError(err)) {
+          logger.sync.error('Non-retriable error, moving mutation to dead letter', {
+            type: mutation.type,
+            id: mutation.id,
+            error: errMsg,
+          });
+          consecutiveTransient = 0;
+          if (await moveToDeadLetter({ ...mutation, lastError: errMsg }, 'permanent_error')) {
+            droppedCount++;
+            queueChanged = true;
+          }
+          failed++;
+          continue;
+        }
+
+        const transient = isTransientError(err);
+        consecutiveTransient = transient ? consecutiveTransient + 1 : 0;
+        const retryCount = transient ? mutation.retryCount : mutation.retryCount + 1;
+        const transientFailures = (mutation.transientFailures ?? 0) + (transient ? 1 : 0);
+        const now = Date.now();
+        const retried: QueuedMutation = {
+          ...mutation,
+          retryCount,
+          transientFailures,
+          firstFailedAt: firstFailureOf(mutation, now),
+          lastError: errMsg,
+          nextAttemptAt: now + backoffFor(retryCount + transientFailures),
+        };
+
+        if (retried.retryCount >= MAX_RETRIES) {
+          logger.sync.error('Mutation exceeded max retries, moving to dead letter', {
+            type: retried.type,
+            id: retried.id,
+            errors: retried.lastError,
+          });
+          if (await moveToDeadLetter(retried, 'max_retries')) {
+            droppedCount++;
+            queueChanged = true;
+          }
+        } else if (transient && isUnreachableTooLong(retried, now)) {
+          logger.sync.error(
+            'Server unreachable for this write for too long, moving to dead letter',
+            {
+              type: retried.type,
+              id: retried.id,
+              firstFailedAt: retried.firstFailedAt,
+              transientFailures: retried.transientFailures,
+            }
+          );
+          if (await moveToDeadLetter(retried, 'unreachable')) {
+            droppedCount++;
+            queueChanged = true;
+          }
+        } else {
+          const written = await putMutationIfUnchanged(retried, mutation.seq);
+          if (written) {
+            logger.sync.warn('Mutation failed, will retry', {
+              type: retried.type,
+              id: retried.id,
+              transient,
+              retryCount: retried.retryCount,
+              nextAttemptAt: retried.nextAttemptAt,
+              error: retried.lastError,
+            });
+          } else {
+            logger.sync.info('Mutation failed but was superseded; newer revision kept', {
+              type: mutation.type,
+              id: mutation.id,
+            });
+          }
+        }
+        failed++;
       }
-      failed++;
     }
+  } finally {
+    if (queueChanged) emitSyncQueueChanged();
   }
 
   if (droppedCount > 0) {
@@ -520,6 +546,7 @@ export async function clearMutationQueue(): Promise<void> {
   await clearDeadLetterStore();
   retriableFailureNotified = false;
   logger.sync.info('Cleared mutation queue');
+  emitSyncQueueChanged();
 }
 
 /** Drop only entries owned by `userId`, leaving other accounts' held changes intact. */
@@ -546,6 +573,7 @@ export async function clearMutationQueueForOwner(userId: string | null): Promise
   });
   retriableFailureNotified = false;
   logger.sync.info('Cleared queued mutations for the outgoing account', { userId });
+  emitSyncQueueChanged();
 }
 
 const ADOPTION_LOCK_RETRY_MS = 3_000;
@@ -655,6 +683,7 @@ export async function retryDeadLetter(id: string): Promise<boolean> {
     req.onerror = () => reject(req.error);
   });
 
+  emitSyncQueueChanged();
   await processQueue();
   return true;
 }
@@ -677,6 +706,7 @@ export async function discardDeadLetter(id: string): Promise<void> {
     req.onerror = () => reject(req.error);
   });
   logger.sync.warn('Discarded dead-letter mutation on user request', { id });
+  emitSyncQueueChanged();
 }
 
 export async function exportDeadLetters(): Promise<string> {
@@ -713,6 +743,7 @@ export async function drainUnsyncedLedger(): Promise<void> {
     const result = await drainUnsyncedSessions();
     if (result.pushed > 0 || result.queued > 0) {
       logger.sync.info('Drained unsynced workouts from the ledger', result);
+      emitSyncQueueChanged();
     }
   } catch (err) {
     logger.sync.warn('Could not drain the unsynced-workout ledger', err);

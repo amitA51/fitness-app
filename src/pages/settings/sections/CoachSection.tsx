@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Dumbbell, UserCog, Users } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CoachRequestCard } from '../../../components/coach/CoachRequestCard';
 import { Button } from '../../../components/ui/Button';
@@ -39,8 +39,37 @@ export function CoachSection() {
   const [businessNameError, setBusinessNameError] = useState<string | null>(null);
   const [bioError, setBioError] = useState<string | null>(null);
 
+  const businessNameDirtyRef = useRef(false);
+  const bioDirtyRef = useRef(false);
   const businessNameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bioTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Hydrate fields when CoachContext finishes loading on cold mount (without
+  // overwriting anything the coach has already started typing).
+  useEffect(() => {
+    if (!coachProfile) {
+      businessNameDirtyRef.current = false;
+      bioDirtyRef.current = false;
+      setBusinessName('');
+      setBio('');
+      return;
+    }
+    if (!businessNameDirtyRef.current) {
+      setBusinessName(coachProfile.businessName ?? '');
+    }
+    if (!bioDirtyRef.current) {
+      setBio(coachProfile.bio ?? '');
+    }
+  }, [coachProfile]);
+
+  // Clear pending debounce timers on unmount so unmounted writes never fire.
+  useEffect(
+    () => () => {
+      if (businessNameTimer.current) clearTimeout(businessNameTimer.current);
+      if (bioTimer.current) clearTimeout(bioTimer.current);
+    },
+    []
+  );
 
   // ── Debounced save helpers ─────────────────────────────────────────────────
 
@@ -61,6 +90,7 @@ export function CoachSection() {
   );
 
   const handleBusinessNameChange = (value: string) => {
+    businessNameDirtyRef.current = true;
     setBusinessName(value);
     setBusinessNameError(null);
     if (businessNameTimer.current) clearTimeout(businessNameTimer.current);
@@ -70,6 +100,7 @@ export function CoachSection() {
   };
 
   const handleBioChange = (value: string) => {
+    bioDirtyRef.current = true;
     setBio(value);
     setBioError(null);
     if (bioTimer.current) clearTimeout(bioTimer.current);
@@ -85,7 +116,7 @@ export function CoachSection() {
     setLeaving(true);
     try {
       await disable();
-      showToast('חזרת לחשבון מתאמן', 'success');
+      showToast('חזרתם לחשבון מתאמן', 'success');
       navigate('/');
     } catch (err) {
       // The server refuses while active/pending client links exist.
@@ -122,7 +153,7 @@ export function CoachSection() {
         <div className="flex flex-col">
           <div className="flex items-center gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
             <IconBox>
-              <Dumbbell size={15} />
+              <Dumbbell size={15} aria-hidden="true" />
             </IconBox>
             <span
               className="flex-1"
@@ -162,7 +193,7 @@ export function CoachSection() {
               style={{
                 fontFamily: 'var(--font-body)',
                 fontSize: '12px',
-                color: 'var(--color-error)',
+                color: 'var(--color-error-fg)',
                 marginInline: '16px',
                 marginBottom: '8px',
                 marginTop: 0,
@@ -179,7 +210,7 @@ export function CoachSection() {
         <div className="flex flex-col">
           <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
             <IconBox>
-              <Users size={15} />
+              <Users size={15} aria-hidden="true" />
             </IconBox>
             <span
               style={{
@@ -221,7 +252,7 @@ export function CoachSection() {
               style={{
                 fontFamily: 'var(--font-body)',
                 fontSize: '12px',
-                color: 'var(--color-error)',
+                color: 'var(--color-error-fg)',
                 marginInline: '16px',
                 marginBottom: '8px',
                 marginTop: 0,
@@ -238,7 +269,7 @@ export function CoachSection() {
         <SettingsRow
           icon={
             <IconBox>
-              <UserCog size={15} />
+              <UserCog size={15} aria-hidden="true" />
             </IconBox>
           }
           label="ניהול מתאמנים"
@@ -248,21 +279,25 @@ export function CoachSection() {
             type="button"
             onClick={() => navigate('/coach')}
             aria-label="מעבר לניהול מתאמנים"
+            className="focus-ring"
             style={{
               background: 'none',
               border: 'none',
               cursor: 'pointer',
+              minWidth: 44,
+              minHeight: 44,
               padding: '4px',
               color: 'var(--fs-muted)',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <NavChevron size={18} aria-hidden="true" />
           </button>
         </SettingsRow>
 
-        {/* Leave coach mode — the reversible exit (server refuses with active clients) */}
+        {/* Leave coach mode — server refuses with active clients; returning requires team approval */}
         <div className="flex flex-col gap-3 ps-4 pe-4 py-4">
           <Button
             variant="secondary"
@@ -283,7 +318,7 @@ export function CoachSection() {
               lineHeight: 1.5,
             }}
           >
-            החשבון יחזור למצב מתאמן. אפשר לחזור למצב מאמן בכל עת.
+            החשבון יחזור למצב מתאמן. חזרה למצב מאמן בעתיד תדרוש אישור מחדש מצוות האפליקציה.
           </p>
         </div>
       </SettingsCard>

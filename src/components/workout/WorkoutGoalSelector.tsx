@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react';
 import { useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { WorkoutGoal } from '../../types';
@@ -24,7 +25,8 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: modal backdrop dismiss; keyboard users use Close button or Escape
     <div
-      className="fixed inset-0 z-overlay bg-[rgba(11,26,43,0.6)] backdrop-blur-[8px] flex items-center justify-center p-4"
+      className="glass-bar fixed inset-0 z-overlay flex items-center justify-center p-4"
+      style={{ background: 'var(--color-scrim)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-selector-title"
@@ -37,8 +39,9 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
         className="w-full max-w-md overflow-hidden"
         style={{
           background: 'var(--fs-surface)',
-          border: '2px solid var(--fs-primary)',
-          boxShadow: '0 4px 12px rgba(22,41,45,0.3)',
+          border: '2px solid var(--fs-edge)',
+          borderRadius: 'var(--radius-2xl)',
+          boxShadow: 'var(--shadow-elevated)',
         }}
       >
         {/* Masthead */}
@@ -75,7 +78,8 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                 className="w-full group text-start transition-ui duration-150 ease-out"
                 style={{
                   background: 'var(--fs-surface)',
-                  border: '2px solid var(--fs-primary)',
+                  border: '2px solid var(--fs-edge)',
+                  borderRadius: 'var(--radius-lg)',
                   padding: '16px 20px',
                   minHeight: 56,
                   cursor: 'pointer',
@@ -105,7 +109,6 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                       style={{
                         fontFamily: 'var(--font-display)',
                         color: 'var(--fs-ink)',
-                        letterSpacing: '0.02em',
                       }}
                     >
                       {goal.label}
@@ -113,7 +116,7 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                     <div
                       className="text-xs mt-0.5"
                       style={{
-                        fontFamily: 'var(--font-mono)',
+                        fontFamily: 'var(--font-body)',
                         color: 'var(--fs-muted)',
                         letterSpacing: '-0.01em',
                       }}
@@ -126,14 +129,12 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                     className="opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{ color: 'var(--fs-heading)' }}
                   >
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                      <path
-                        d="M8 4L14 10L8 16"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="square"
-                      />
-                    </svg>
+                    <ChevronLeft
+                      size={20}
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                      className="ltr:rotate-180"
+                    />
                   </span>
                 </div>
               </button>
@@ -144,14 +145,15 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
           <button
             type="button"
             onClick={onClose}
-            className="mt-5 w-full text-center transition-colors duration-150"
+            className="mt-5 w-full text-center transition-colors duration-150 focus-ring"
             style={{
               background: 'transparent',
               border: 'none',
+              minHeight: 44,
               padding: '12px',
               cursor: 'pointer',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
+              fontFamily: 'var(--font-body)',
+              fontSize: '13px',
               fontWeight: 600,
               letterSpacing: '-0.01em',
               color: 'var(--fs-muted)',

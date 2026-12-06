@@ -101,7 +101,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
             opacity: canGoPrev ? 1 : 0.35,
           }}
         >
-          <ChevronRightIcon size={18} strokeWidth={2.25} />
+          <ChevronRightIcon size={18} strokeWidth={2.25} aria-hidden="true" />
         </button>
 
         <div
@@ -128,13 +128,13 @@ const ExerciseNav = memo<ExerciseNavProps>(
                 fontFamily: 'var(--font-body)',
                 fontSize: 12,
                 letterSpacing: '-0.01em',
-                color: 'var(--fs-accent-2)',
+                color: 'var(--fs-accent-text)',
                 fontWeight: 600,
               }}
               aria-label={`${groupNoun}, תרגיל ${supersetPosition} מתוך ${supersetGroup.exercises.length}`}
             >
-              <Link2 size={12} strokeWidth={2.5} />
-              <span dir="ltr">
+              <Link2 size={12} strokeWidth={2.5} aria-hidden="true" />
+              <span dir="ltr" className="kinetic-number">
                 {supersetPosition}/{supersetGroup.exercises.length}
               </span>
             </span>
@@ -151,7 +151,14 @@ const ExerciseNav = memo<ExerciseNavProps>(
                 whiteSpace: 'nowrap',
               }}
             >
-              סבב {circuit.round} מתוך {circuit.totalRounds}
+              סבב{' '}
+              <span dir="ltr" className="kinetic-number">
+                {circuit.round}
+              </span>{' '}
+              מתוך{' '}
+              <span dir="ltr" className="kinetic-number">
+                {circuit.totalRounds}
+              </span>
             </span>
           ) : (
             totalSets > 0 && (
@@ -164,19 +171,25 @@ const ExerciseNav = memo<ExerciseNavProps>(
                   fontWeight: 600,
                 }}
               >
-                סט {completedSets}/{totalSets}
+                סט{' '}
+                <span dir="ltr" className="kinetic-number">
+                  {completedSets}/{totalSets}
+                </span>
               </span>
             )
           )}
-          <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>·</span>
+          <span style={{ color: 'var(--fs-muted)', fontSize: 13 }} aria-hidden="true">
+            ·
+          </span>
           <span
+            dir="ltr"
+            className="kinetic-number"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 500,
               letterSpacing: '-0.01em',
               color: 'var(--fs-muted)',
-              direction: 'ltr',
             }}
           >
             {currentIndex + 1}/{exercises.length}
@@ -203,7 +216,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
             opacity: canGoNext ? 1 : 0.35,
           }}
         >
-          <ChevronLeftIcon size={18} strokeWidth={2.25} />
+          <ChevronLeftIcon size={18} strokeWidth={2.25} aria-hidden="true" />
         </button>
 
         <button
@@ -221,7 +234,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
             cursor: 'pointer',
           }}
         >
-          <List size={17} strokeWidth={2.25} />
+          <List size={17} strokeWidth={2.25} aria-hidden="true" />
         </button>
 
         {onAddExercise && (
@@ -241,7 +254,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
               boxShadow: '0 6px 16px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
             }}
           >
-            <Plus size={18} strokeWidth={2.5} />
+            <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
           </button>
         )}
       </div>

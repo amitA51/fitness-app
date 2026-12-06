@@ -195,7 +195,7 @@ export function DesktopShowcase() {
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border)',
-          boxShadow: 'var(--shadow-sm)',
+          boxShadow: 'var(--shadow-card)',
         }}
         aria-hidden="true"
       >
@@ -217,7 +217,10 @@ export function DesktopShowcase() {
               color: 'var(--fs-accent-text)',
             }}
           >
-            +2.5 ק״ג מהשבוע שעבר
+            <bdi dir="ltr" className="kinetic-number">
+              +2.5
+            </bdi>{' '}
+            ק״ג מהשבוע שעבר
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2.5">

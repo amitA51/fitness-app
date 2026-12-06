@@ -1,4 +1,4 @@
-import { Check, Clock, Dumbbell, Sparkles, Target } from 'lucide-react';
+import { Check, ClipboardList, Clock, Dumbbell, Sparkles, Target } from 'lucide-react';
 import type { FirstWorkoutPick } from '../../../services/trainingProfile';
 import { cardioActivityConfig } from '../../../utils/cardio';
 import type { OnboardingData, OnboardingStep, OnboardingStepId } from '../types';
@@ -23,8 +23,8 @@ const GOAL_LABELS: Record<Exclude<OnboardingData['primaryGoal'], ''>, string> = 
 
 const EQUIPMENT_LABELS: Record<string, string> = {
   gym: 'חדר כושר מלא',
-  home_dumbbells: 'בית עם משקולות',
-  home_bench: 'בית עם ספסל ומשקולות',
+  home_full: 'בית עם ספסל ומשקולות',
+  home_minimal: 'בית עם משקולות',
   bodyweight: 'משקל גוף בלבד',
 };
 
@@ -41,6 +41,7 @@ export function OnboardingDesktopRail({
   data,
   previewPick,
 }: OnboardingDesktopRailProps) {
+  const isCoachPersona = data.persona === 'coach';
   const goalLabel = data.primaryGoal ? GOAL_LABELS[data.primaryGoal] : null;
   const equipmentLabel = data.equipment ? (EQUIPMENT_LABELS[data.equipment] ?? null) : null;
   const hasSummary = Boolean(
@@ -54,7 +55,7 @@ export function OnboardingDesktopRail({
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--color-border)',
-        boxShadow: 'var(--shadow-sm)',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
       <div className="space-y-6">
@@ -79,7 +80,7 @@ export function OnboardingDesktopRail({
               SparkOS
             </p>
             <p style={{ fontSize: 12, color: 'var(--fs-muted)', margin: 0 }}>
-              התאמת תוכנית האימונים שלכם
+              {isCoachPersona ? 'הקמת פרופיל המאמן שלכם' : 'התאמת תוכנית האימונים שלכם'}
             </p>
           </div>
         </div>
@@ -145,61 +146,134 @@ export function OnboardingDesktopRail({
           border: '1px solid var(--color-border)',
         }}
       >
-        <div className="flex items-center gap-2">
-          <Sparkles size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--fs-heading)',
-            }}
-          >
-            האימון הראשון שלכם נבנה
-          </span>
-        </div>
-
-        {hasSummary ? (
-          <div className="space-y-2 text-xs" style={{ color: 'var(--fs-ink)' }}>
-            {goalLabel && (
-              <div className="flex items-center gap-2">
-                <Target size={13} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-                <span>מטרה: {goalLabel}</span>
-              </div>
-            )}
-            {(data.daysPerWeek || data.sessionMinutes) && (
-              <div className="flex items-center gap-2">
-                <Clock size={13} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-                <span>
-                  {data.daysPerWeek ? `${data.daysPerWeek} אימונים בשבוע` : ''}
-                  {data.daysPerWeek && data.sessionMinutes ? ' · ' : ''}
-                  {data.sessionMinutes ? `${data.sessionMinutes} דק׳ לאימון` : ''}
-                </span>
-              </div>
-            )}
-            {equipmentLabel && (
-              <div className="flex items-center gap-2">
-                <Dumbbell size={13} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-                <span>ציוד: {equipmentLabel}</span>
-              </div>
-            )}
-            {previewPick && (
-              <div className="pt-2 mt-2" style={{ borderTop: '1px solid var(--color-separator)' }}>
-                <span style={{ color: 'var(--fs-muted)', display: 'block', marginBottom: 2 }}>
-                  המלצה מותאמת:
-                </span>
-                <span style={{ fontWeight: 700, color: 'var(--fs-heading)' }}>
-                  {previewPick.kind === 'cardio'
-                    ? cardioActivityConfig(previewPick.activity).label
-                    : `${previewPick.name} (${previewPick.exerciseCount} תרגילים)`}
-                </span>
-              </div>
-            )}
-          </div>
+        {isCoachPersona ? (
+          <>
+            <div className="flex items-center gap-2">
+              <ClipboardList
+                size={15}
+                style={{ color: 'var(--fs-accent-text)' }}
+                aria-hidden="true"
+              />
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: 'var(--fs-heading)',
+                }}
+              >
+                פתיחת חשבון מאמן
+              </span>
+            </div>
+            <p
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                color: 'var(--fs-muted)',
+                margin: 0,
+                lineHeight: 1.55,
+              }}
+            >
+              חשבונות מאמן נפתחים באישור הצוות. בסיום השלב הבא תוכלו לשלוח בקשה מההגדרות, ולהזמין
+              מתאמנים לבניית תוכניות ומעקב.
+            </p>
+          </>
         ) : (
-          <p style={{ fontSize: 12, color: 'var(--fs-muted)', margin: 0, lineHeight: 1.5 }}>
-            ענו על כמה שאלות קצרות ונתאים לכם אימון פתיחה מדויק לציוד ולזמן שלכם.
-          </p>
+          <>
+            <div className="flex items-center gap-2">
+              <Sparkles size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: 'var(--fs-heading)',
+                }}
+              >
+                האימון הראשון שלכם נבנה
+              </span>
+            </div>
+
+            {hasSummary ? (
+              <div className="space-y-2 text-xs" style={{ color: 'var(--fs-ink)' }}>
+                {goalLabel && (
+                  <div className="flex items-center gap-2">
+                    <Target
+                      size={13}
+                      style={{ color: 'var(--fs-accent-text)' }}
+                      aria-hidden="true"
+                    />
+                    <span>מטרה: {goalLabel}</span>
+                  </div>
+                )}
+                {(data.daysPerWeek || data.sessionMinutes) && (
+                  <div className="flex items-center gap-2">
+                    <Clock
+                      size={13}
+                      style={{ color: 'var(--fs-accent-text)' }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {data.daysPerWeek ? (
+                        <>
+                          <span dir="ltr" className="kinetic-number">
+                            {data.daysPerWeek}
+                          </span>{' '}
+                          אימונים בשבוע
+                        </>
+                      ) : null}
+                      {data.daysPerWeek && data.sessionMinutes ? ' · ' : ''}
+                      {data.sessionMinutes ? (
+                        <>
+                          <span dir="ltr" className="kinetic-number">
+                            {data.sessionMinutes}
+                          </span>{' '}
+                          דק׳ לאימון
+                        </>
+                      ) : null}
+                    </span>
+                  </div>
+                )}
+                {equipmentLabel && (
+                  <div className="flex items-center gap-2">
+                    <Dumbbell
+                      size={13}
+                      style={{ color: 'var(--fs-accent-text)' }}
+                      aria-hidden="true"
+                    />
+                    <span>ציוד: {equipmentLabel}</span>
+                  </div>
+                )}
+                {previewPick && (
+                  <div
+                    className="pt-2 mt-2"
+                    style={{ borderTop: '1px solid var(--color-separator)' }}
+                  >
+                    <span style={{ color: 'var(--fs-muted)', display: 'block', marginBottom: 2 }}>
+                      המלצה מותאמת:
+                    </span>
+                    <span style={{ fontWeight: 700, color: 'var(--fs-heading)' }}>
+                      {previewPick.kind === 'cardio' ? (
+                        cardioActivityConfig(previewPick.activity).label
+                      ) : (
+                        <>
+                          {previewPick.name} (
+                          <span dir="ltr" className="kinetic-number">
+                            {previewPick.exerciseCount}
+                          </span>{' '}
+                          תרגילים)
+                        </>
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p style={{ fontSize: 12, color: 'var(--fs-muted)', margin: 0, lineHeight: 1.5 }}>
+                ענו על כמה שאלות קצרות ונתאים לכם אימון פתיחה מדויק לציוד ולזמן שלכם.
+              </p>
+            )}
+          </>
         )}
       </div>
     </aside>

@@ -10,7 +10,13 @@ import type { CoachClient, CoachProfile, CoachSubscription } from '../../types/c
 import { logger } from '../../utils/logger';
 import { getCurrentUser } from '../supabaseAuth';
 import { notifyCoachLinksChanged } from './coachLinkEvents';
-import { requireClient, toCoachClient, toCoachProfile, toSubscription } from './mappers';
+import {
+  DEFAULT_SEAT_LIMIT,
+  requireClient,
+  toCoachClient,
+  toCoachProfile,
+  toSubscription,
+} from './mappers';
 
 // Embed profiles via the FKs that target public.profiles (the *_id_fkey
 // constraints point at auth.users, which PostgREST cannot embed) — see
@@ -26,7 +32,12 @@ export const isCoachEnabled = async (): Promise<boolean> => {
 };
 
 export const getMyCoachProfile = async (): Promise<CoachProfile | null> => {
-  const supabase = requireClient();
+  let supabase: ReturnType<typeof requireClient>;
+  try {
+    supabase = requireClient();
+  } catch {
+    return null;
+  }
   const user = await getCurrentUser();
   if (!user) return null;
   const { data, error } = await supabase
@@ -36,7 +47,9 @@ export const getMyCoachProfile = async (): Promise<CoachProfile | null> => {
     .maybeSingle();
   if (error) {
     logger.db.error('getMyCoachProfile failed', error);
-    return null;
+    // Throw on genuine DB errors so CoachContext preserves cached state instead
+    // of overwriting an active coach's profile with null.
+    throw new Error(error.message);
   }
   return data ? toCoachProfile(data) : null;
 };
@@ -59,7 +72,12 @@ export const leaveCoachMode = async (): Promise<void> => {
 // ---- Entitlements ----------------------------------------------------------
 
 export const getMySubscription = async (): Promise<CoachSubscription | null> => {
-  const supabase = requireClient();
+  let supabase: ReturnType<typeof requireClient>;
+  try {
+    supabase = requireClient();
+  } catch {
+    return null;
+  }
   const user = await getCurrentUser();
   if (!user) return null;
   const { data, error } = await supabase
@@ -69,7 +87,9 @@ export const getMySubscription = async (): Promise<CoachSubscription | null> => 
     .maybeSingle();
   if (error) {
     logger.db.error('getMySubscription failed', error);
-    return null;
+    // Throw on genuine DB errors so getSeatUsage never collapses a paid
+    // coach's seat limit to 1 and CoachContext keeps its last known plan.
+    throw new Error(error.message);
   }
   return data ? toSubscription(data) : null;
 };
@@ -94,7 +114,7 @@ export const getSeatUsage = async (): Promise<{ used: number; limit: number; ful
     throw new Error(countRes.error.message);
   }
   const used = countRes.count ?? 0;
-  const limit = sub?.seatLimit ?? 1;
+  const limit = sub?.seatLimit ?? DEFAULT_SEAT_LIMIT;
   return { used, limit, full: used >= limit };
 };
 
@@ -121,7 +141,12 @@ export const listClients = async (
 };
 
 export const getClientLink = async (clientId: string): Promise<CoachClient | null> => {
-  const supabase = requireClient();
+  let supabase: ReturnType<typeof requireClient>;
+  try {
+    supabase = requireClient();
+  } catch {
+    return null;
+  }
   const user = await getCurrentUser();
   if (!user) return null;
   const { data, error } = await supabase
@@ -132,7 +157,8 @@ export const getClientLink = async (clientId: string): Promise<CoachClient | nul
     .maybeSingle();
   if (error) {
     logger.db.error('getClientLink failed', error);
-    return null;
+    // Throw so ClientDetail surfaces SectionError instead of a ghost shell.
+    throw new Error(error.message);
   }
   return data ? toCoachClient(data) : null;
 };

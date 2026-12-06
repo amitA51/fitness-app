@@ -10,6 +10,7 @@ import { memo, useEffect, useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import { TIGHTNESS_AREAS } from '../../../services/bodyStatsService';
 import type { RecoveryLog } from '../../../services/bodyStatsService';
+import { todayStr } from '../../../utils/dateUtils';
 import { SliderInput } from '../components/SliderInput';
 import { SaveButton } from './AddWeightModal';
 
@@ -51,7 +52,7 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
     setSaving(true);
     try {
       await onSave({
-        date: new Date().toISOString().slice(0, 10),
+        date: todayStr(),
         sleepHours,
         sleepQuality,
         sorenessLevel,
@@ -168,8 +169,8 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
                     // Selection only changes the chip colors; a bounded transition avoids
                     // accidental layout work when this form is rerendered.
                     transition: 'background 0.15s var(--ease-out), color 0.15s var(--ease-out)',
-                    background: active ? 'var(--fs-primary)' : 'var(--fs-surface-2)',
-                    color: active ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                    background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
+                    color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
                   }}
                 >
                   {area}

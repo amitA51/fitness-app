@@ -50,16 +50,65 @@ import {
   toTarget,
 } from './programBuilderUtils';
 
+/** Hebrew weekday chips (Sunday = 0 … Saturday = 6). */
+const WEEKDAY_CHIPS: readonly { value: number; short: string; full: string }[] = [
+  { value: 0, short: 'א׳', full: 'ראשון' },
+  { value: 1, short: 'ב׳', full: 'שני' },
+  { value: 2, short: 'ג׳', full: 'שלישי' },
+  { value: 3, short: 'ד׳', full: 'רביעי' },
+  { value: 4, short: 'ה׳', full: 'חמישי' },
+  { value: 5, short: 'ו׳', full: 'שישי' },
+  { value: 6, short: 'ש׳', full: 'שבת' },
+];
+
+/**
+ * Sensible default weekday offsets (0=Sun…6=Sat) so 3-day splits land on
+ * Sun/Tue/Thu with recovery gaps instead of consecutive Sun/Mon/Tue.
+ */
+function defaultWeekdaysForCount(count: number): number[] {
+  if (count === 1) return [0];
+  if (count === 2) return [0, 3];
+  if (count === 3) return [0, 2, 4];
+  if (count === 4) return [0, 1, 3, 4];
+  if (count === 5) return [0, 1, 2, 3, 4];
+  if (count === 6) return [0, 1, 2, 3, 4, 5];
+  return Array.from({ length: count }, (_, i) => i % DAYS_PER_WEEK);
+}
+
+/** Map a saved library template's days into the builder's editable string shape. */
+function templateToEditableDays(tpl: CoachProgramTemplate): ProgramDay[] {
+  if (tpl.days.length === 0) return freshDays();
+  return tpl.days.map((day) => ({
+    name: day.name,
+    exercises: day.exercises.map((ex) => ({
+      exerciseName: ex.exerciseName,
+      exerciseId: ex.exerciseId,
+      targetMuscle: ex.targetMuscle,
+      sets: String(ex.sets),
+      reps: String(ex.reps),
+      weight: String(libraryRowWeight(ex) ?? ''),
+      minutes: ex.minutes ? String(ex.minutes) : '',
+      km: rowDistanceText(ex.exerciseName, ex.km),
+    })),
+  }));
+}
+
 export default function ProgramBuilder({
   clientId,
   groupId,
+  initialTemplate,
   isOpen,
   onClose,
+  onSaved,
 }: {
   clientId?: string | null;
   groupId?: string | null;
+  /** Pre-load an existing saved library template for in-place editing. */
+  initialTemplate?: CoachProgramTemplate | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Fired after a program is saved, assigned, or scheduled so sibling lists refresh. */
+  onSaved?: () => void;
 }) {
   const [programName, setProgramName] = useState('');
   const [days, setDays] = useState<ProgramDay[]>(freshDays);
@@ -92,29 +141,37 @@ export default function ProgramBuilder({
   } | null>(null);
   const [weekStart, setWeekStart] = useState('');
   const [weeksCount, setWeeksCount] = useState(DEFAULT_SCHEDULE_WEEKS);
+  const [dayWeekdays, setDayWeekdays] = useState<number[]>([]);
   const [scheduleError, setScheduleError] = useState('');
   const [scheduling, setScheduling] = useState(false);
 
-  // Fresh form each time the sheet opens — matches the previous unmount-on-close
-  // behaviour now that the component stays mounted for enter/exit animations.
+  // Fresh form (or pre-loaded template) each time the sheet opens — matches the
+  // previous unmount-on-close behaviour now that the component stays mounted.
   useEffect(() => {
     if (isOpen) {
-      setProgramName('');
-      setDays(freshDays());
+      if (initialTemplate) {
+        setProgramName(initialTemplate.name);
+        setDays(templateToEditableDays(initialTemplate));
+        setLoadedTemplateId(initialTemplate.id);
+      } else {
+        setProgramName('');
+        setDays(freshDays());
+        setLoadedTemplateId(null);
+      }
       setSubmitError('');
       setLibraryError(false);
       setTemplatesError(false);
       setInvalidDayIdx(null);
       setDirty(false);
       setConfirmClose(false);
-      setLoadedTemplateId(null);
       dayTemplateIdsRef.current = [];
       setScheduleStep(null);
       setWeekStart(nextSundayStr());
       setWeeksCount(DEFAULT_SCHEDULE_WEEKS);
+      setDayWeekdays([]);
       setScheduleError('');
     }
-  }, [isOpen]);
+  }, [isOpen, initialTemplate]);
 
   // Pull the canonical exercise library (built-ins are seeded on first read) so
   // the coach picks real exercises instead of typing free-text with empty ids.
@@ -396,7 +453,10 @@ export default function ProgramBuilder({
         payload: { programName: programName || 'תוכנית אימון', days: programDayRefs },
       });
       showToast('התוכנית שויכה', 'success');
-      // Don't close yet — offer the optional calendar-scheduling step.
+      onSaved?.();
+      // Don't close yet — offer the optional calendar-scheduling step with
+      // spaced weekday defaults (e.g. Sun/Tue/Thu for a 3-day split).
+      setDayWeekdays(defaultWeekdaysForCount(programDayRefs.length));
       setScheduleStep({ assignmentId: assignment.id, dayRefs: programDayRefs });
     } catch {
       showToast('שיוך התוכנית נכשל', 'error');
@@ -437,6 +497,7 @@ export default function ProgramBuilder({
       } else {
         showToast('התוכנית שויכה לקבוצה', 'success');
       }
+      onSaved?.();
       onClose();
     } catch {
       showToast('שיוך התוכנית לקבוצה נכשל', 'error');
@@ -479,6 +540,7 @@ export default function ProgramBuilder({
       setLoadedTemplateId(saved.id);
       setDirty(false);
       showToast('התבנית נשמרה בספרייה', 'success');
+      onSaved?.();
       // Refresh local templates list so the picker stays in sync.
       const updated = await listProgramTemplates();
       setTemplates(updated);
@@ -494,23 +556,7 @@ export default function ProgramBuilder({
     if (!id) return;
     const tpl = templates.find((t) => t.id === id);
     if (!tpl) return;
-    // Deep-map into the in-edit shape (string sets/reps). days come from JSON, so a
-    // plain map is JSON-safe and avoids structuredClone's unhandled-throw risk.
-    setDays(
-      tpl.days.map((day) => ({
-        name: day.name,
-        exercises: day.exercises.map((ex) => ({
-          exerciseName: ex.exerciseName,
-          exerciseId: ex.exerciseId,
-          targetMuscle: ex.targetMuscle,
-          sets: String(ex.sets),
-          reps: String(ex.reps),
-          weight: String(libraryRowWeight(ex) ?? ''),
-          minutes: ex.minutes ? String(ex.minutes) : '',
-          km: rowDistanceText(ex.exerciseName, ex.km),
-        })),
-      }))
-    );
+    setDays(templateToEditableDays(tpl));
     setProgramName(tpl.name);
     setSubmitError('');
     setInvalidDayIdx(null);
@@ -522,10 +568,10 @@ export default function ProgramBuilder({
   };
 
   // ── Post-assign scheduling step (client mode) ─────────────────────────────
-  // Places day i of the program on weekday i (week starts at the picked date,
-  // default next Sunday), repeated for the chosen number of weeks. Each week is
-  // scheduled separately so a partial failure is reported, and the underlying
-  // upsert conflict key keeps retries idempotent.
+  // Places each program day on its chosen weekday offset (week starts at the
+  // picked date, default next Sunday), repeated for the chosen number of weeks.
+  // Each week is scheduled separately so a partial failure is reported, and the
+  // underlying upsert conflict key keeps retries idempotent.
   const handleSchedule = async () => {
     if (!clientId || !scheduleStep) return;
     const weeks = Math.floor(Number(weeksCount));
@@ -543,7 +589,7 @@ export default function ProgramBuilder({
       const dayMap = scheduleStep.dayRefs.map((d, i) => ({
         templateId: d.templateId,
         name: d.name,
-        weekday: i,
+        weekday: dayWeekdays[i] ?? i % DAYS_PER_WEEK,
       }));
       let failedWeeks = 0;
       for (let w = 0; w < weeks; w++) {
@@ -557,10 +603,12 @@ export default function ProgramBuilder({
       }
       if (failedWeeks === 0) {
         showToast('התוכנית שובצה ביומן המתאמן', 'success');
+        onSaved?.();
         onClose();
       } else if (failedWeeks < weeks) {
         // Numbers render LTR inside the RTL string via embedded markers.
         showToast(`שובצו ⁨${weeks - failedWeeks}⁩ מתוך ⁨${weeks}⁩ שבועות`, 'success');
+        onSaved?.();
         onClose();
       } else {
         setScheduleError('השיבוץ ליומן נכשל. אפשר לנסות שוב או לדלג.');
@@ -669,9 +717,9 @@ export default function ProgramBuilder({
     <section aria-label="שיבוץ ליומן המתאמן">
       <h3
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 13,
+          fontWeight: 700,
           color: 'var(--fs-muted)',
           marginBottom: 10,
         }}
@@ -687,8 +735,7 @@ export default function ProgramBuilder({
           marginBottom: 16,
         }}
       >
-        התוכנית שויכה. אפשר לשבץ את ימי התוכנית ביומן המתאמן — כל יום בתורו, החל מתאריך ההתחלה, למשך
-        מספר השבועות שנבחר.
+        התוכנית שויכה. בחרו את ימי השבוע לכל אימון, תאריך התחלה ומספר שבועות לשיבוץ ביומן המתאמן.
       </p>
       <div className="flex gap-2 mb-4">
         <div className="flex-1">
@@ -718,6 +765,73 @@ export default function ProgramBuilder({
             }}
           />
         </div>
+      </div>
+      <div className="space-y-3 mb-4">
+        {scheduleStep.dayRefs.map((dayRef, idx) => {
+          const selectedDay = dayWeekdays[idx] ?? idx % DAYS_PER_WEEK;
+          return (
+            <div
+              key={dayRef.templateId}
+              style={{
+                padding: '10px 12px',
+                background: 'var(--fs-surface-2)',
+                borderRadius: 'var(--radius-xl)',
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--fs-ink)',
+                  marginBottom: 8,
+                }}
+              >
+                <bdi>{dayRef.name}</bdi>
+              </div>
+              <div
+                role="group"
+                aria-label={`יום בשבוע עבור ${dayRef.name}`}
+                className="grid grid-cols-7 gap-1"
+              >
+                {WEEKDAY_CHIPS.map((wd) => {
+                  const isSelected = selectedDay === wd.value;
+                  return (
+                    <button
+                      key={wd.value}
+                      type="button"
+                      aria-label={`יום ${wd.full}`}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setDayWeekdays((prev) => {
+                          const next = [...prev];
+                          next[idx] = wd.value;
+                          return next;
+                        })
+                      }
+                      className="active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                      style={{
+                        minHeight: 44,
+                        borderRadius: 'var(--radius-md)',
+                        border: isSelected
+                          ? '2px solid var(--fs-accent)'
+                          : '1px solid var(--fs-surface-2)',
+                        background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+                        color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13,
+                        fontWeight: isSelected ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {wd.short}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
       <p
         style={{
@@ -815,8 +929,7 @@ export default function ProgramBuilder({
             color: 'var(--fs-muted)',
             fontSize: 12,
             marginBottom: 8,
-            fontFamily: 'var(--font-mono)',
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
           }}
         >
           טוען ספריית תרגילים…
@@ -862,6 +975,7 @@ export default function ProgramBuilder({
               style={{
                 background: 'var(--fs-surface-2)',
                 border: `1px solid ${isInvalid ? 'var(--fs-warn)' : 'var(--fs-surface-2)'}`,
+                borderRadius: 'var(--radius-xl)',
               }}
             >
               <div className="flex items-end gap-2 mb-3">

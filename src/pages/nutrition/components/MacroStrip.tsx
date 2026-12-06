@@ -17,6 +17,9 @@ interface MacroStripProps {
 /** Staggered offset (s) between the three bars / count-ups. */
 const STAGGER = 0.08;
 
+/** Clean 1-decimal rounding with no trailing .0 or float artifacts. */
+const formatMacro = (value: number): string => String(Math.round((value || 0) * 10) / 10);
+
 export const MacroStrip = memo(function MacroStrip({
   todayMacros,
   macroGoals,
@@ -44,34 +47,41 @@ export const MacroStrip = memo(function MacroStrip({
   const fatNumRef = useRef<HTMLSpanElement>(null);
   const numRefs = [proteinNumRef, carbsNumRef, fatNumRef];
 
-  useCountUp(proteinNumRef, todayMacros.protein, { delay: 0 });
-  useCountUp(carbsNumRef, todayMacros.carbs, { delay: STAGGER });
-  useCountUp(fatNumRef, todayMacros.fat, { delay: STAGGER * 2 });
+  const roundedProtein = Math.round(todayMacros.protein || 0);
+  const roundedCarbs = Math.round(todayMacros.carbs || 0);
+  const roundedFat = Math.round(todayMacros.fat || 0);
+
+  useCountUp(proteinNumRef, roundedProtein, { delay: 0 });
+  useCountUp(carbsNumRef, roundedCarbs, { delay: STAGGER });
+  useCountUp(fatNumRef, roundedFat, { delay: STAGGER * 2 });
 
   const macroStrip = useMemo(
     () => [
       {
         label: 'PROTEIN',
         he: 'חלבון',
-        icon: <Beef size={12} />,
-        cur: todayMacros.protein,
-        goal: macroGoals.protein,
+        icon: <Beef size={12} aria-hidden="true" />,
+        cur: Math.round((todayMacros.protein || 0) * 10) / 10,
+        curRounded: roundedProtein,
+        goal: Math.round((macroGoals.protein || 0) * 10) / 10,
         pct: proteinPct,
       },
       {
         label: 'CARBS',
         he: 'פחמימות',
-        icon: <Wheat size={12} />,
-        cur: todayMacros.carbs,
-        goal: macroGoals.carbs,
+        icon: <Wheat size={12} aria-hidden="true" />,
+        cur: Math.round((todayMacros.carbs || 0) * 10) / 10,
+        curRounded: roundedCarbs,
+        goal: Math.round((macroGoals.carbs || 0) * 10) / 10,
         pct: carbsPct,
       },
       {
         label: 'FAT',
         he: 'שומן',
-        icon: <Droplets size={12} />,
-        cur: todayMacros.fat,
-        goal: macroGoals.fat,
+        icon: <Droplets size={12} aria-hidden="true" />,
+        cur: Math.round((todayMacros.fat || 0) * 10) / 10,
+        curRounded: roundedFat,
+        goal: Math.round((macroGoals.fat || 0) * 10) / 10,
         pct: fatPct,
       },
     ],
@@ -79,6 +89,9 @@ export const MacroStrip = memo(function MacroStrip({
       todayMacros.protein,
       todayMacros.carbs,
       todayMacros.fat,
+      roundedProtein,
+      roundedCarbs,
+      roundedFat,
       macroGoals.protein,
       macroGoals.carbs,
       macroGoals.fat,
@@ -94,34 +107,35 @@ export const MacroStrip = memo(function MacroStrip({
       style={{
         display: 'grid',
         gridTemplateColumns: '1fr 1fr 1fr',
-        border: '2px solid var(--fs-primary)',
-        borderTop: 'none',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
+        overflow: 'hidden',
+        background: 'var(--fs-surface)',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
       {macroStrip.map((m, i) => {
         // Zone semantics: on-track (at/under goal) = good (accent), OVER = attention
-        // (warn) — never lime. The bar fill stays visually clamped (pct caps at
-        // 100), but crossing the goal escalates the fill + number to warn so the
-        // overshoot isn't invisible. zoneColor is the single status vocabulary.
+        // (warn) — never lime.
         const isOver = m.cur > m.goal;
         const zone = isOver ? 'attention' : 'good';
         const tone = zoneColor(zone);
+        const diffGrams = Math.round(isOver ? m.cur - m.goal : Math.max(0, m.goal - m.cur));
         return (
           <div
             key={m.label}
-            className="glass-surface"
             style={{
               background: 'var(--fs-surface)',
-              padding: '18px 14px',
-              borderInlineStart: i > 0 ? '2px solid var(--fs-primary)' : 'none',
+              padding: '16px 12px',
+              borderInlineStart: i > 0 ? '1px solid var(--color-border)' : 'none',
             }}
           >
             <div
               className="flex items-center gap-1 mb-2"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '10px',
-                letterSpacing: '-0.01em',
+                fontFamily: 'var(--font-body)',
+                fontSize: '12px',
+                fontWeight: 600,
                 color: 'var(--fs-muted)',
               }}
             >
@@ -132,63 +146,71 @@ export const MacroStrip = memo(function MacroStrip({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 600,
-                fontSize: '32px',
-                lineHeight: 0.9,
+                fontSize: '30px',
+                lineHeight: 0.95,
                 color: isOver ? 'var(--fs-warn)' : 'var(--fs-ink)',
                 letterSpacing: '-0.02em',
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <span ref={numRefs[i]}>{m.cur}</span>
+              <span ref={numRefs[i]} dir="ltr" className="kinetic-number">
+                {m.curRounded}
+              </span>
               <em
                 style={{
                   fontStyle: 'normal',
-                  fontSize: '16px',
-                  // accent-2, not accent: mint "G" on the white card is 2.1:1
-                  color: 'var(--fs-accent-2)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  color: 'var(--fs-accent-text)',
                   marginInlineStart: '2px',
                 }}
               >
                 ג׳
               </em>
             </div>
-            <div className="mt-2 fs-progress-track" style={{ height: '4px' }}>
+            <div
+              className="mt-2 fs-progress-track"
+              role="progressbar"
+              tabIndex={-1}
+              aria-label={`${m.he} ${m.pct}%`}
+              aria-valuenow={m.pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              style={{ height: '4px' }}
+            >
               <div
                 className="fs-progress-fill"
                 style={{
                   height: '100%',
-                  transformOrigin: 'right center',
+                  transformOrigin: 'var(--progress-fill-origin-inline-start)',
                   transform: `scaleX(${reduced || mounted ? Math.max(0, Math.min(1, m.pct / 100)) : 0})`,
                   transition: reduced
                     ? 'none'
                     : `transform ${DUR.base}s cubic-bezier(${FRAMER_EASE.reveal.join(', ')}) ${i * STAGGER}s`,
-                  // Token-bar carries the zone grade: on-track = good (accent,
-                  // the .fs-progress-fill default), over = attention (warn).
                   background: isOver ? tone : undefined,
                 }}
               />
             </div>
             <div
-              className="mt-1"
-              dir="ltr"
+              className="mt-1.5"
               style={{
-                fontFamily: 'var(--font-hebrew)',
+                fontFamily: 'var(--font-body)',
                 fontSize: '11px',
                 textAlign: 'start',
                 color: isOver ? tone : 'var(--fs-muted)',
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {m.cur}/{m.goal}
+              <span dir="ltr" className="kinetic-number">
+                {formatMacro(m.cur)}/{formatMacro(m.goal)}
+              </span>
             </div>
-            {/* Grams-remaining verdict — mirrors CalorieHero's tense. Tone is
-                carried only by the number's zone: remaining = neutral muted (no
-                opinion until the goal lands), overshoot = attention (warn). The
-                Hebrew label is RTL; the inline number renders dir="ltr". */}
+            {/* Grams-remaining verdict — Hebrew stays RTL, numeric span isolated LTR, unit outside. */}
             <div
               className="mt-0.5"
               style={{
-                fontFamily: 'var(--font-hebrew)',
+                fontFamily: 'var(--font-body)',
                 fontSize: '11px',
                 textAlign: 'start',
                 color: isOver ? tone : 'var(--fs-muted)',
@@ -196,9 +218,10 @@ export const MacroStrip = memo(function MacroStrip({
               }}
             >
               {isOver ? 'חריגה ' : 'נותרו '}
-              <span dir="ltr">
-                {Math.round(isOver ? m.cur - m.goal : Math.max(0, m.goal - m.cur))}ג׳
-              </span>
+              <span dir="ltr" className="kinetic-number">
+                {diffGrams}
+              </span>{' '}
+              ג׳
             </div>
           </div>
         );

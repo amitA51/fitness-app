@@ -1,33 +1,123 @@
 // ============================================================================
-// SettingsToggle — dark-mode contrast regression tests
+// SettingsToggle — theme-token contrast & GPU RTL travel regression tests
 // ============================================================================
 // This is the toggle that actually ships (ThemeSection, NotificationsSection,
-// WorkoutPrefsSection). Its track border and OFF knob were both --fs-primary,
-// which does NOT invert (#16292d light -> #0a0a0a dark), so in dark they painted
-// #0a0a0a on the #262626 OFF track = 1.31:1: no visible edge, no visible knob.
+// WorkoutPrefsSection, SettingsPrimitives, ProfileEditSection). Its track
+// border and OFF knob were both --fs-primary, which does NOT invert (#16292d
+// light -> #0a0a0a dark), so in dark they painted #0a0a0a on the #262626 OFF
+// track = 1.31:1: no visible edge, no visible knob.
 //
 // An identical fix once landed on a near-duplicate component that nothing
-// rendered, which is why the live defect survived. These tests pin the live one:
+// rendered, which is why the live defect survived. These tests pin the live
+// component AND verify the CSS tokens in `tokens.css` across all themes:
 //
-//   1. track border   was var(--fs-primary)  -> 1.31:1 on the OFF fill (dark)
-//   2. OFF knob       was var(--fs-primary)  -> 1.31:1 on the OFF fill (dark)
-//   3. ON track fill  a light edge is 1.50:1 on the bright dark mint, so the
-//                     dark ON fill drops to #318d78 (accent x 0.64) -> 3.54:1
+//   1. track border   was var(--fs-primary) -> 1.31:1 on the OFF fill (dark)
+//   2. OFF knob       was var(--fs-primary) -> 1.31:1 on the OFF fill (dark)
+//   3. ON track fill  uses var(--toggle-track-on, var(--fs-accent)), declared
+//                     in :root (#43c7a5), html.dark (#318d78 = accent x 0.64 ->
+//                     3.54:1 vs --fs-ink), and html.high-contrast (#8efad8 ->
+//                     16.82:1 vs --fs-surface knob & card) so light, dark, and
+//                     high-contrast resolve via CSS with zero MutationObserver.
 // ============================================================================
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render } from '@testing-library/react';
-import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SettingsToggle, trackBackground } from '../SettingsToggle';
 
-/** Flush the MutationObserver callback that useIsDarkTheme subscribes with. */
-const setTheme = async (dark: boolean) => {
-  await act(async () => {
-    document.documentElement.classList.toggle('dark', dark);
-    // MutationObserver callbacks are microtask-scheduled.
-    await Promise.resolve();
-  });
-};
+const TOKENS = readFileSync(join(__dirname, '../../../styles/tokens.css'), 'utf8');
+const TRACK_ON_TOKEN = 'var(--toggle-track-on, var(--fs-accent))';
+const WCAG_NON_TEXT_FLOOR = 3;
+
+/** Every top-level declaration body belonging to `selector`, joined (handles
+ *  comma-separated selector lists like `html.high-contrast, html.a11y-contrast-high`). */
+function themeBlock(selector: string): string {
+  const stripped = TOKENS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const bodies: string[] = [];
+  let depth = 0;
+  let headerStart = 0;
+  let blockStart = -1;
+  let blockMatches = false;
+
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === '{') {
+      if (depth === 0) {
+        const header = stripped.slice(headerStart, i).trim();
+        if (!header.startsWith('@')) {
+          const selectors = header
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          blockMatches = selectors.includes(selector);
+        } else {
+          blockMatches = false;
+        }
+        blockStart = i + 1;
+      }
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        if (blockMatches && blockStart !== -1) {
+          bodies.push(stripped.slice(blockStart, i));
+        }
+        blockStart = -1;
+        blockMatches = false;
+        headerStart = i + 1;
+      }
+    } else if (ch === ';' && depth === 0) {
+      headerStart = i + 1;
+    }
+  }
+
+  expect(bodies.length, `no ${selector} block in tokens.css`).toBeGreaterThan(0);
+  return bodies.join('\n');
+}
+
+function declaration(block: string, token: string): string | null {
+  const match = new RegExp(`(?:^|[\\s;])${token}:\\s*([^;]+);`).exec(block);
+  return match?.[1]?.trim() ?? null;
+}
+
+/** Resolve `token` (following `var(--other)` aliases) inside the SAME theme block. */
+function resolveInBlock(selector: string, token: string): string {
+  const block = themeBlock(selector);
+  let current = declaration(block, token);
+  expect(current, `${token} is not declared in ${selector}`).not.toBeNull();
+  for (let hop = 0; hop < 4; hop++) {
+    const alias = /^var\(\s*(--[\w-]+)\s*\)$/.exec(current as string);
+    const nextToken = alias?.[1];
+    if (!nextToken) return current as string;
+    current = declaration(block, nextToken);
+    expect(current, `${nextToken} referenced by ${token} is missing in ${selector}`).not.toBeNull();
+  }
+  return current as string;
+}
+
+type Rgb = [number, number, number];
+
+function parseHex(hex: string): Rgb {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  expect(match, `expected 6-digit hex color, got ${hex}`).not.toBeNull();
+  const n = Number.parseInt((match as RegExpExecArray)[1] as string, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function luminance([r, g, b]: Rgb): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = luminance(parseHex(hexA));
+  const l2 = luminance(parseHex(hexB));
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
 
 const partsOf = (container: HTMLElement): { track: HTMLElement; knob: HTMLElement } => {
   const visual = container.querySelector<HTMLElement>('span[aria-hidden="true"]');
@@ -48,7 +138,7 @@ const expectFill = (el: HTMLElement, ...accepted: string[]) => {
 };
 
 afterEach(() => {
-  document.documentElement.classList.remove('dark');
+  document.documentElement.classList.remove('dark', 'high-contrast', 'a11y-contrast-high');
 });
 
 describe('SettingsToggle dark-mode contrast', () => {
@@ -89,22 +179,39 @@ describe('SettingsToggle dark-mode contrast', () => {
   });
 
   describe('checked track fill (defect 3)', () => {
-    it('is the resting mint token in light mode', () => {
-      expect(trackBackground(true, false)).toBe('var(--fs-accent)');
+    it('returns the --toggle-track-on CSS token when checked across themes', () => {
+      expect(trackBackground(true, false)).toBe(TRACK_ON_TOKEN);
+      expect(trackBackground(true, true)).toBe(TRACK_ON_TOKEN);
+      expect(trackBackground(true)).toBe(TRACK_ON_TOKEN);
     });
 
-    it('is a deeper mint in dark mode, so the --fs-ink edge clears 3:1', () => {
-      // #4ddcbb with every channel scaled 0.64 — same hue and saturation, lower
-      // value. Bright #4ddcbb left the edge at 1.50:1; this gives 3.54:1.
-      expect(trackBackground(true, true)).toBe('#318d78');
+    it('uses the resting mint token in light mode and clears 3:1 against --fs-ink', () => {
+      expect(declaration(themeBlock(':root'), '--toggle-track-on')).toBe('var(--fs-accent)');
+      const onFill = resolveInBlock(':root', '--toggle-track-on');
+      const offFill = resolveInBlock(':root', '--fs-surface-2');
+      const ink = resolveInBlock(':root', '--fs-ink');
+
+      expect(contrastRatio(ink, onFill)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+      expect(contrastRatio(ink, offFill)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
     });
 
-    it('is not a third accent hue — it is --fs-accent scaled per channel', () => {
-      const dark = trackBackground(true, true).replace('#', '');
-      const channel = (i: number) => Number.parseInt(dark.slice(i, i + 2), 16);
-      const [r, g, b] = [channel(0), channel(2), channel(4)];
-      // --fs-accent in dark = #4ddcbb
-      const [ar, ag, ab] = [77, 220, 187];
+    it('uses a deeper mint in dark mode so border, ON knob, and OFF track all clear 3:1', () => {
+      const darkOn = resolveInBlock('html.dark', '--toggle-track-on');
+      const darkOff = resolveInBlock('html.dark', '--fs-surface-2');
+      const darkInk = resolveInBlock('html.dark', '--fs-ink');
+      const darkSurface = resolveInBlock('html.dark', '--fs-surface');
+
+      // #4ddcbb scaled 0.64 per channel — bright #4ddcbb left the edge at 1.50:1; #318d78 gives 3.54:1.
+      expect(darkOn.toLowerCase()).toBe('#318d78');
+      expect(contrastRatio(darkInk, darkOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+      expect(contrastRatio(darkSurface, darkOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+      expect(contrastRatio(darkOn, darkOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+      expect(contrastRatio(darkInk, darkOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+    });
+
+    it('keeps dark --toggle-track-on in the --fs-accent hue (scaled per channel, not a third hue)', () => {
+      const [r, g, b] = parseHex(resolveInBlock('html.dark', '--toggle-track-on'));
+      const [ar, ag, ab] = parseHex(resolveInBlock('html.dark', '--fs-accent'));
 
       // Channel ratios are preserved => hue and saturation are unchanged.
       expect(r / g).toBeCloseTo(ar / ag, 2);
@@ -113,31 +220,73 @@ describe('SettingsToggle dark-mode contrast', () => {
       expect(g).toBeLessThan(ag);
     });
 
+    it('declares --toggle-track-on in high-contrast blocks and clears 3:1 on black surfaces', () => {
+      for (const selector of ['html.high-contrast', 'html.a11y-contrast-high']) {
+        const hcOn = resolveInBlock(selector, '--toggle-track-on');
+        const hcOff = resolveInBlock(selector, '--fs-surface-2');
+        const hcInk = resolveInBlock(selector, '--fs-ink');
+        const hcSurface = resolveInBlock(selector, '--fs-surface');
+
+        expect(contrastRatio(hcSurface, hcOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+        expect(contrastRatio(hcOn, hcOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+        expect(contrastRatio(hcInk, hcOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
+      }
+    });
+
     it('uses the same OFF fill in both themes', () => {
       expect(trackBackground(false, false)).toBe('var(--fs-surface-2)');
       expect(trackBackground(false, true)).toBe('var(--fs-surface-2)');
     });
   });
 
-  describe('theme reactivity', () => {
-    it('re-resolves the track fill when html.dark is toggled while mounted', async () => {
+  describe('CSS-token theme reactivity', () => {
+    it('binds the ON track to --toggle-track-on across light, dark, and high-contrast toggles', () => {
       const { container } = render(<SettingsToggle checked onChange={() => {}} label="מצב כהה" />);
       const { track } = partsOf(container);
 
-      expectFill(track, 'var(--fs-accent)');
+      expectFill(track, TRACK_ON_TOKEN);
 
-      await setTheme(true);
-      expectFill(track, '#318d78', 'rgb(49, 141, 120)');
+      document.documentElement.classList.add('dark');
+      expectFill(track, TRACK_ON_TOKEN);
 
-      await setTheme(false);
-      expectFill(track, 'var(--fs-accent)');
+      document.documentElement.classList.add('high-contrast');
+      expectFill(track, TRACK_ON_TOKEN);
+
+      document.documentElement.classList.remove('dark', 'high-contrast');
+      expectFill(track, TRACK_ON_TOKEN);
     });
 
-    it('picks up a theme that was already set before mount', () => {
+    it('uses --toggle-track-on immediately when dark mode is already set before mount', () => {
       document.documentElement.classList.add('dark');
       const { container } = render(<SettingsToggle checked onChange={() => {}} label="מצב כהה" />);
 
-      expectFill(partsOf(container).track, '#318d78', 'rgb(49, 141, 120)');
+      expectFill(partsOf(container).track, TRACK_ON_TOKEN);
+    });
+  });
+
+  describe('GPU-composited RTL-aware knob travel', () => {
+    it('anchors on logical insetInlineStart and translates via GPU transform classes', () => {
+      const { container: off } = render(
+        <SettingsToggle checked={false} onChange={() => {}} label="מצב כהה" />
+      );
+      const offKnob = partsOf(off).knob;
+      expect(offKnob.style.insetInlineStart).toBe('4px');
+      expect(offKnob.style.left).toBe('');
+      expect(offKnob.className).toContain('transition-transform');
+      expect(offKnob.className).toContain('motion-reduce:transition-none');
+      expect(offKnob.className).toContain('translate-x-0');
+      expect(offKnob.className).not.toContain('translate-x-[20px]');
+
+      const { container: on } = render(
+        <SettingsToggle checked onChange={() => {}} label="מצב כהה" />
+      );
+      const onKnob = partsOf(on).knob;
+      expect(onKnob.style.insetInlineStart).toBe('4px');
+      expect(onKnob.style.left).toBe('');
+      expect(onKnob.className).toContain('transition-transform');
+      expect(onKnob.className).toContain('motion-reduce:transition-none');
+      expect(onKnob.className).toContain('translate-x-[20px]');
+      expect(onKnob.className).toContain('rtl:-translate-x-[20px]');
     });
   });
 

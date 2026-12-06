@@ -2,6 +2,7 @@
 // Now with caching to prevent redundant data fetches
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getWorkoutSessions } from '../../../services/dataService';
+import { normalizeExerciseName } from '../../../services/prService';
 import type { WorkoutSession, WorkoutSet } from '../../../types';
 import { logger } from '../../../utils/logger';
 
@@ -97,16 +98,21 @@ export function loadRecentSessions(): Promise<WorkoutSession[]> {
   return sessionsInFlight;
 }
 
+const isCompletedWorkingSet = (set: WorkoutSet): boolean =>
+  !set.isWarmup && !set.skipped && Boolean(set.completedAt || set.isCompleted);
+
 /**
  * Fetches previous workout data for ghost value display
  * Shows what weight/reps were used last time for this exercise
  * Now with caching to prevent redundant fetches
  */
 export function usePreviousData(exerciseName: string | undefined): UsePreviousDataReturn {
+  const normalizedName = exerciseName ? normalizeExerciseName(exerciseName) : '';
+
   const [previousSets, setPreviousSets] = useState<WorkoutSet[] | null>(() => {
     // Initialize from cache if available
-    if (exerciseName) {
-      const cached = exerciseCache.get(exerciseName);
+    if (normalizedName) {
+      const cached = exerciseCache.get(normalizedName);
       if (cached && Date.now() - cached.timestamp < EXERCISE_CACHE_TTL) {
         return cached.sets;
       }
@@ -120,8 +126,17 @@ export function usePreviousData(exerciseName: string | undefined): UsePreviousDa
   const hasCachedData = useRef(false);
 
   const fetchPreviousData = useCallback(async (name: string, isCancelled: { current: boolean }) => {
+    const cacheKey = normalizeExerciseName(name);
+    if (!cacheKey) {
+      if (!isCancelled.current) {
+        setPreviousSets(null);
+        setIsLoading(false);
+      }
+      return;
+    }
+
     // Check exercise cache first
-    const cachedExercise = exerciseCache.get(name);
+    const cachedExercise = exerciseCache.get(cacheKey);
     if (cachedExercise && Date.now() - cachedExercise.timestamp < EXERCISE_CACHE_TTL) {
       if (!isCancelled.current) {
         setPreviousSets(cachedExercise.sets);
@@ -136,21 +151,26 @@ export function usePreviousData(exerciseName: string | undefined): UsePreviousDa
 
       if (isCancelled.current) return;
 
-      // Sessions are already sorted, no need to sort again
-      // Find most recent session with this exercise
-      const lastSession = sessions.find((s) => s.exercises.some((e) => e.exerciseName === name));
-
+      // Sessions are already sorted newest-first. Match completed sessions only,
+      // normalize exercise names, and keep completed working sets (excluding
+      // warmups and skipped sets) so working-set indices align across sessions.
       let result: WorkoutSet[] | null = null;
 
-      if (lastSession) {
-        const exData = lastSession.exercises.find((e) => e.exerciseName === name);
-        if (exData) {
-          result = exData.sets;
+      for (const session of sessions) {
+        if (session.status !== 'completed') continue;
+        const exData = session.exercises.find(
+          (e) => normalizeExerciseName(e.exerciseName ?? e.name) === cacheKey
+        );
+        if (!exData) continue;
+        const workingSets = (exData.sets ?? []).filter(isCompletedWorkingSet);
+        if (workingSets.length > 0) {
+          result = workingSets;
+          break;
         }
       }
 
       // Update cache
-      exerciseCache.set(name, { sets: result, timestamp: Date.now() });
+      exerciseCache.set(cacheKey, { sets: result, timestamp: Date.now() });
 
       if (!isCancelled.current) {
         setPreviousSets(result);
@@ -168,13 +188,13 @@ export function usePreviousData(exerciseName: string | undefined): UsePreviousDa
   }, []);
 
   useEffect(() => {
-    if (!exerciseName) {
+    if (!exerciseName || !normalizedName) {
       setPreviousSets(null);
       return;
     }
 
     // Check if we have valid cached data
-    const cached = exerciseCache.get(exerciseName);
+    const cached = exerciseCache.get(normalizedName);
     if (cached && Date.now() - cached.timestamp < EXERCISE_CACHE_TTL) {
       setPreviousSets(cached.sets);
       hasCachedData.current = true;
@@ -200,7 +220,7 @@ export function usePreviousData(exerciseName: string | undefined): UsePreviousDa
     return () => {
       isCancelled.current = true;
     };
-  }, [exerciseName, fetchPreviousData]);
+  }, [exerciseName, normalizedName, fetchPreviousData]);
 
   return { previousSets, isLoading, error };
 }
@@ -223,6 +243,7 @@ export function clearPreviousDataCache(): void {
  * Invalidate cache for a specific exercise
  */
 export function invalidateExerciseCache(exerciseName: string): void {
+  exerciseCache.delete(normalizeExerciseName(exerciseName));
   exerciseCache.delete(exerciseName);
 }
 

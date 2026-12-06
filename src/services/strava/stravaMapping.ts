@@ -217,6 +217,7 @@ export function stravaSessionFrom(
   if (summary.movingSec <= 0 && summary.elapsedSec <= 0) return null;
 
   const start = new Date(summary.startDate);
+  if (Number.isNaN(start.getTime())) return null;
   const durationSec = summary.movingSec > 0 ? summary.movingSec : summary.elapsedSec;
   const wallSec = Math.max(durationSec, summary.elapsedSec);
   const points = summary.polyline ? decodePolyline(summary.polyline) : [];

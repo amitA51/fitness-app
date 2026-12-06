@@ -174,7 +174,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
                 onClick={goToNextExercise}
                 className="inline-flex items-center gap-2 px-3.5 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] focus-ring"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   background: 'transparent',
                   border: '1px solid var(--color-border)',
                   color: 'var(--fs-ink-muted)',
@@ -273,43 +273,16 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
             </span>
           </button>
         ) : isExerciseComplete && !nextIncompleteAny ? (
-          <div
-            role="status"
-            className="fs-surface-card"
-            style={{
-              width: '100%',
-              minHeight: 60,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-full)',
-            }}
+          <button
+            type="button"
+            onClick={onFinishWorkout}
+            className="start-workout-btn focus-ring"
+            style={{ minHeight: 60 }}
+            aria-label="כל התרגילים הושלמו — סיום ושמירת האימון"
           >
-            <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontWeight: 600,
-                fontSize: 16,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-ink)',
-              }}
-            >
-              כל התרגילים הושלמו
-            </span>
-            <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                color: 'var(--fs-muted)',
-                letterSpacing: '-0.01em',
-              }}
-            >
-              הקישו ✓ למעלה כדי לשמור את האימון
-            </span>
-          </div>
+            <Check size={20} strokeWidth={3} aria-hidden="true" />
+            <span>כל התרגילים הושלמו · סיום האימון</span>
+          </button>
         ) : (
           <SlideToComplete
             label={completeLabel}
@@ -345,7 +318,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 600,
-              color: 'var(--fs-accent-2)',
+              color: 'var(--fs-accent-text)',
               letterSpacing: '-0.01em',
               flexShrink: 0,
             }}

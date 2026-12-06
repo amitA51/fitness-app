@@ -9,10 +9,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  type A11yPrefs,
+  applyA11yPrefsToDocument,
+  getA11yPrefs,
+  setA11yPrefs,
+  subscribeA11yPrefs,
+} from '../services/a11yPrefs';
+import { mirrorLocalKey } from '../services/localStateMirror';
 import type { AppSettings, WorkoutSettings } from '../types';
 import { setSoundEnabled } from '../utils/audio';
 import { setHapticsEnabled } from '../utils/haptics';
 import { safeJsonParse } from '../utils/safeJson';
+
+const A11Y_PREFS_STORAGE_KEY = 'sparkos_a11y_prefs_v1';
+const MIRROR_DEBOUNCE_MS = 350;
 
 /**
  * The ONLY definition of the workout-settings defaults.
@@ -182,13 +193,41 @@ const persistSettings = (settings: AppSettings): string | null => {
 };
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<AppSettings>(() => loadStoredSettings());
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const base = loadStoredSettings();
+    try {
+      if (localStorage.getItem(A11Y_PREFS_STORAGE_KEY) !== null) {
+        const prefs = getA11yPrefs();
+        return {
+          ...base,
+          workoutSettings: {
+            ...base.workoutSettings,
+            highContrast: prefs.contrast === 'high',
+            largeText: prefs.textSize > 100,
+            reducedAnimations: prefs.reduceMotion,
+          },
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return base;
+  });
 
   // Browser storage is cleared before a different auth identity is exposed.
   // Reset this provider's in-memory copy at the same point so stale settings
   // cannot remain visible until the next full reload.
+  const mirrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextMirrorRef = useRef(false);
+  const lastAdoptedRef = useRef<string | null>(null);
+
   useEffect(() => {
     const resetForUserChange = () => {
+      if (mirrorTimerRef.current !== null) {
+        clearTimeout(mirrorTimerRef.current);
+        mirrorTimerRef.current = null;
+      }
+      skipNextMirrorRef.current = true;
       setSettings({ ...DEFAULT_SETTINGS, darkMode: systemPrefersDark() });
     };
     window.addEventListener('auth:local-data-cleared', resetForUserChange);
@@ -222,7 +261,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   // Persist whenever settings change, but skip the initial render so we don't
-  // immediately rewrite the values we just loaded from storage.
+  // immediately rewrite the values we just loaded from storage. Debounce-mirror
+  // local edits to cloud so `localStateMirror` records fresh local timestamps
+  // and stale cloud pulls never clobber newer local settings.
   const hydratedRef = useRef(false);
   // The exact string last written by this provider. Used to tell our own value
   // apart from one written outside React (see the adopt effect below).
@@ -233,8 +274,32 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return;
     }
     const written = persistSettings(settings);
-    if (written !== null) lastWrittenRef.current = written;
+    if (written === null) return;
+    lastWrittenRef.current = written;
+
+    if (skipNextMirrorRef.current || written === lastAdoptedRef.current) {
+      skipNextMirrorRef.current = false;
+      lastAdoptedRef.current = null;
+      return;
+    }
+
+    if (mirrorTimerRef.current !== null) {
+      clearTimeout(mirrorTimerRef.current);
+    }
+    mirrorTimerRef.current = setTimeout(() => {
+      mirrorTimerRef.current = null;
+      mirrorLocalKey('appSettings');
+    }, MIRROR_DEBOUNCE_MS);
   }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (mirrorTimerRef.current !== null) {
+        clearTimeout(mirrorTimerRef.current);
+        mirrorTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Adopt a value written to `appSettings` from outside React instead of
   // overwriting it on the next toggle.
@@ -259,8 +324,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const parsed = safeJsonParse<Partial<AppSettings>>(raw);
       if (!parsed || typeof parsed !== 'object') return;
 
+      const merged = mergeSettings(parsed);
       lastWrittenRef.current = raw;
-      setSettings(mergeSettings(parsed));
+      lastAdoptedRef.current = JSON.stringify(merged);
+      setSettings(merged);
     };
 
     window.addEventListener('storage', adoptExternalWrite);
@@ -271,23 +338,120 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, []);
 
+  // Track the last accessibility booleans mirrored between Settings and the
+  // Regulation 35 `a11yPrefs` store so bi-directional syncing never loops.
+  const prevA11yMirroredRef = useRef({
+    highContrast: settings.workoutSettings.highContrast,
+    largeText: settings.workoutSettings.largeText,
+    reducedAnimations: settings.workoutSettings.reducedAnimations,
+  });
+
+  // Initial reconciliation + live subscription from `a11yPrefs` -> Settings.
   useEffect(() => {
+    const syncFromA11y = () => {
+      const prefs = getA11yPrefs();
+      const nextHighContrast = prefs.contrast === 'high';
+      const nextLargeText = prefs.textSize > 100;
+      const nextReducedAnimations = prefs.reduceMotion;
+
+      setSettings((prev) => {
+        const ws = prev.workoutSettings;
+        if (
+          ws.highContrast === nextHighContrast &&
+          ws.largeText === nextLargeText &&
+          ws.reducedAnimations === nextReducedAnimations
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          workoutSettings: {
+            ...ws,
+            highContrast: nextHighContrast,
+            largeText: nextLargeText,
+            reducedAnimations: nextReducedAnimations,
+          },
+        };
+      });
+    };
+
+    let hasStoredA11y = false;
+    try {
+      hasStoredA11y = localStorage.getItem(A11Y_PREFS_STORAGE_KEY) !== null;
+    } catch {
+      hasStoredA11y = false;
+    }
+
+    if (hasStoredA11y) {
+      applyA11yPrefsToDocument();
+    } else {
+      const { highContrast, largeText, reducedAnimations } = prevA11yMirroredRef.current;
+      const seedPatch: Partial<Omit<A11yPrefs, 'version'>> = {};
+      if (highContrast) seedPatch.contrast = 'high';
+      if (largeText) seedPatch.textSize = 115;
+      if (reducedAnimations) seedPatch.reduceMotion = true;
+      if (Object.keys(seedPatch).length > 0) {
+        setA11yPrefs(seedPatch);
+      } else {
+        applyA11yPrefsToDocument();
+      }
+    }
+
+    return subscribeA11yPrefs(syncFromA11y);
+  }, []);
+
+  const { highContrast, largeText, reducedAnimations } = settings.workoutSettings;
+  const { darkMode } = settings;
+
+  // Reflect Settings -> `a11yPrefs` and `<html>` classes.
+  useEffect(() => {
+    const prev = prevA11yMirroredRef.current;
+    const currentPrefs = getA11yPrefs();
+    const patch: Partial<Omit<A11yPrefs, 'version'>> = {};
+
+    if (highContrast !== prev.highContrast) {
+      if (highContrast && currentPrefs.contrast !== 'high') {
+        patch.contrast = 'high';
+      } else if (!highContrast && currentPrefs.contrast === 'high') {
+        patch.contrast = 'off';
+      }
+    }
+    if (largeText !== prev.largeText) {
+      if (largeText && currentPrefs.textSize === 100) {
+        patch.textSize = 115;
+      } else if (!largeText && currentPrefs.textSize !== 100) {
+        patch.textSize = 100;
+      }
+    }
+    if (
+      reducedAnimations !== prev.reducedAnimations &&
+      currentPrefs.reduceMotion !== reducedAnimations
+    ) {
+      patch.reduceMotion = reducedAnimations;
+    }
+
+    prevA11yMirroredRef.current = { highContrast, largeText, reducedAnimations };
+
+    if (Object.keys(patch).length > 0) {
+      setA11yPrefs(patch);
+    }
+
+    const latestPrefs = getA11yPrefs();
+    applyA11yPrefsToDocument(latestPrefs);
     document.documentElement.classList.toggle(
       'reduce-motion',
-      settings.workoutSettings.reducedAnimations
+      reducedAnimations || latestPrefs.reduceMotion
     );
     document.documentElement.classList.toggle(
       'high-contrast',
-      settings.workoutSettings.highContrast
+      highContrast || latestPrefs.contrast === 'high'
     );
-    document.documentElement.classList.toggle('large-text', settings.workoutSettings.largeText);
-    document.documentElement.classList.toggle('dark', settings.darkMode);
-  }, [
-    settings.workoutSettings.highContrast,
-    settings.workoutSettings.largeText,
-    settings.workoutSettings.reducedAnimations,
-    settings.darkMode,
-  ]);
+    document.documentElement.classList.toggle(
+      'large-text',
+      largeText || latestPrefs.textSize > 100
+    );
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [highContrast, largeText, reducedAnimations, darkMode]);
 
   // Sync haptics toggle to the shared utils/haptics module so legacy callers respect it.
   useEffect(() => {

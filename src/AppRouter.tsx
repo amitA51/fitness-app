@@ -24,9 +24,9 @@ import {
   RoleHome,
   TraineeGuard,
 } from './router/RouteGuards';
-import { WorkoutPlaceholder } from './router/WorkoutPlaceholder';
 import {
   AccessibilityStatement,
+  AiCoachPage,
   CardioLivePage,
   CardioLogPage,
   CardioPage,
@@ -59,6 +59,7 @@ import {
   Templates,
   TermsPage,
   WorkoutDetail,
+  WorkoutPlaceholder,
 } from './router/lazyPages';
 import { ROUTER_FUTURE } from './router/routerHelpers';
 import { trackFunnel } from './services/analytics/funnel';
@@ -171,6 +172,14 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
         element={
           <PageErrorBoundary pageLabel="מאמן הריצה">
             <RunningCoachPage />
+          </PageErrorBoundary>
+        }
+      />
+      <Route
+        path="/ai-coach"
+        element={
+          <PageErrorBoundary pageLabel="מאמן AI">
+            <AiCoachPage />
           </PageErrorBoundary>
         }
       />
