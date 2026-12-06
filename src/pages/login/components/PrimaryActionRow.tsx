@@ -21,7 +21,11 @@ export function PrimaryActionRow({
   const bannerHeight = useConsentBannerHeight();
   return (
     <div
-      className={cn('px-5 pb-8', className)}
+      className={cn(
+        'px-5 pb-8',
+        bannerHeight > 0 && 'lg:!static lg:!bg-transparent lg:!pt-0',
+        className
+      )}
       data-primary-action-row=""
       style={
         bannerHeight > 0
@@ -30,7 +34,7 @@ export function PrimaryActionRow({
               bottom: bannerHeight,
               zIndex: 1,
               paddingTop: 12,
-              background: 'var(--fs-bg)',
+              background: 'var(--fs-surface)',
             }
           : undefined
       }
