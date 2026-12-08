@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { memo, useMemo } from 'react';
+import type React from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { WorkoutSession } from '../../types';
 import { DAYS, HEBREW_DAYS, getWeekEnd, getWeekStart, toLocalDateStr } from '../../utils/dateUtils';
 import { addRestDay, isRestDay, removeRestDay, useRestDaysVersion } from '../../utils/restDays';
@@ -26,6 +28,28 @@ export const WeeklyGrid = memo(function WeeklyGrid({
   compact = false,
 }: WeeklyGridProps) {
   const isRTL = useIsRTL();
+  const reduced = useReducedMotion();
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  const handleStripPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (reduced) return;
+      const el = stripRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pctX = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+      el.style.setProperty('--helio-x', `${pctX.toFixed(1)}%`);
+      el.style.setProperty('--helio-active', '1');
+    },
+    [reduced]
+  );
+
+  const handleStripPointerLeave = useCallback(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.style.setProperty('--helio-active', '0');
+  }, []);
   // Temporal direction → visual arrow. "Back/past" points toward the reading
   // origin (right in RTL, left in LTR); "next/future" points the other way.
   const PrevIcon = isRTL ? ChevronRight : ChevronLeft;
@@ -183,8 +207,14 @@ export const WeeklyGrid = memo(function WeeklyGrid({
         </div>
       )}
 
-      {/* Day grid */}
+      {/* Day grid with Helio-inspired gliding pointer light trail */}
       <div
+        ref={stripRef}
+        onPointerMove={handleStripPointerMove}
+        onPointerLeave={handleStripPointerLeave}
+        onPointerUp={handleStripPointerLeave}
+        onPointerCancel={handleStripPointerLeave}
+        className="helio-week-strip"
         style={{
           display: 'grid',
           // minmax(0, 1fr): the .day-cell min-height (48px) + aspect-ratio gives
@@ -194,6 +224,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
           gap: 3,
         }}
       >
+        <span className="helio-week-trail" aria-hidden="true" />
         {days.map((day) => {
           const classes = ['day-cell'];
           if (day.active) classes.push('done');

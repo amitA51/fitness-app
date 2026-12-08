@@ -234,9 +234,16 @@ export default defineConfig({
           if (normalizedId.endsWith('/src/data/bbtProgram.generated.ts')) {
             return 'bbt-program';
           }
+          if (normalizedId.includes('/src/components/liquid-glass/')) {
+            return 'liquid-glass';
+          }
 
           const pkg = vendorPackageName(id);
           if (!pkg) return;
+
+          if (pkg.startsWith('@ui-sdk/')) {
+            return 'liquid-glass';
+          }
 
           if (pkg.startsWith('@tanstack/')) {
             return 'tanstack';

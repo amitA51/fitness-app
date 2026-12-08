@@ -1,5 +1,5 @@
 import { Check, Cloud, CloudOff, RefreshCw } from 'lucide-react';
-import { Button } from '../../../components/ui/Button';
+import { RelaySyncButton } from '../../../components/ui/RelaySyncButton';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { Divider } from '../components/Divider';
@@ -153,17 +153,15 @@ export function CloudSyncSection({
             </p>
           )}
 
-          {/* Sync All — the section's single primary; refresh icon = two-way sync. */}
-          <Button
-            variant="primary"
-            fullWidth
-            shape="sharp"
+          {/* Sync All — Relay animated groove button */}
+          <RelaySyncButton
+            idleLabel="סנכרון מלא"
+            syncingLabel="מסנכרנים..."
+            doneLabel="סונכרן"
+            isSyncing={isSyncingAll}
             disabled={disabled}
-            icon={<RefreshCw size={14} aria-hidden="true" />}
             onClick={onSyncAll}
-          >
-            {isSyncingAll ? 'מסנכרנים...' : 'סנכרון מלא'}
-          </Button>
+          />
         </div>
       </SettingsCard>
     </div>

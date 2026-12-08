@@ -7,8 +7,11 @@
 // the save action remain here. The sheet stays mounted and is driven by
 // `isOpen`; form state resets each time it opens.
 
+import { Calendar } from 'lucide-react';
 import { memo, useEffect, useId, useState } from 'react';
+import { GlassDateReel } from '../../../components/liquid-glass/glass-date-reel';
 import { Sheet } from '../../../components/ui/Sheet';
+import { TunerRulerPicker } from '../../../components/ui/TunerRulerPicker';
 import type { BodyWeightEntry } from '../../../services/bodyStatsService';
 import { todayStr } from '../../../utils/dateUtils';
 
@@ -17,15 +20,19 @@ export const AddWeightModal = memo(function AddWeightModal({
   onSave,
   onClose,
   initialEntry = null,
+  suggestedWeight = null,
 }: {
   isOpen: boolean;
   onSave: (weight: number, notes: string, date?: string) => Promise<void>;
   onClose: () => void;
   /** When provided, pre-fills the form to edit an existing weigh-in. */
   initialEntry?: BodyWeightEntry | null;
+  /** Latest known weigh-in used to centre the FM-dial ruler for new entries. */
+  suggestedWeight?: number | null;
 }) {
   const [weight, setWeight] = useState('');
   const [date, setDate] = useState(todayStr);
+  const [showDateReel, setShowDateReel] = useState(false);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +44,7 @@ export const AddWeightModal = memo(function AddWeightModal({
     if (isOpen) {
       setWeight(initialEntry ? String(initialEntry.weight) : '');
       setDate(initialEntry?.date?.slice(0, 10) || todayStr());
+      setShowDateReel(false);
       setNotes(initialEntry?.notes ?? '');
       setSaving(false);
       setError(null);
@@ -49,6 +57,20 @@ export const AddWeightModal = memo(function AddWeightModal({
   const isValidWeight = Number.isFinite(parsedWeight) && parsedWeight > 0 && parsedWeight < 700;
   const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const canSave = !!weight && isValidWeight && isValidDate && !saving;
+  const rulerValue = isValidWeight
+    ? Math.min(220, Math.max(30, parsedWeight))
+    : suggestedWeight && suggestedWeight >= 30 && suggestedWeight <= 220
+      ? suggestedWeight
+      : 75;
+  const today = todayStr();
+  const formattedDateLabel =
+    date === today
+      ? 'היום'
+      : new Date(`${date}T12:00:00`).toLocaleDateString('he-IL', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -127,6 +149,18 @@ export const AddWeightModal = memo(function AddWeightModal({
           >
             ק״ג
           </div>
+          <div style={{ marginTop: 16 }}>
+            <TunerRulerPicker
+              value={rulerValue}
+              onChange={(next) => setWeight(next.toFixed(1))}
+              min={30}
+              max={220}
+              step={0.1}
+              majorStep={1}
+              unit="ק״ג"
+              ariaLabel="גלילת סקאלת משקל בק״ג"
+            />
+          </div>
           {!!weight && !isValidWeight && (
             <p
               role="alert"
@@ -155,39 +189,113 @@ export const AddWeightModal = memo(function AddWeightModal({
           )}
         </div>
         <div>
-          <label
-            htmlFor={dateId}
+          <div
             style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-              marginBottom: 6,
-              display: 'block',
-              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 8,
             }}
           >
-            תאריך השקילה
-          </label>
-          <input
-            id={dateId}
-            type="date"
-            value={date}
-            max={todayStr()}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="תאריך השקילה"
-            style={{
-              width: '100%',
-              minHeight: 44,
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 12,
-              padding: '10px 14px',
-              color: 'var(--fs-ink)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              outline: 'none',
-            }}
-          />
+            <label
+              htmlFor={dateId}
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                color: 'var(--fs-muted)',
+                fontWeight: 600,
+              }}
+            >
+              תאריך השקילה
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowDateReel((open) => !open)}
+              aria-expanded={showDateReel}
+              className="liquid-glass-pill focus-ring inline-flex items-center gap-1.5"
+              style={{
+                minHeight: 36,
+                padding: '4px 12px',
+                borderRadius: 9999,
+                fontFamily: 'var(--font-body)',
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: 'var(--fs-accent-text)',
+                cursor: 'pointer',
+              }}
+            >
+              <Calendar size={13} aria-hidden="true" />
+              <span>{formattedDateLabel}</span>
+              <span style={{ opacity: 0.7 }}>{showDateReel ? '· סגירה' : '· גלגלת'}</span>
+            </button>
+          </div>
+          {showDateReel ? (
+            <div
+              className="liquid-glass-rail"
+              style={{
+                borderRadius: 18,
+                padding: '8px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <div dir="ltr">
+                <GlassDateReel
+                  mode="date"
+                  locale="he-IL"
+                  min="2020-01-01"
+                  max={today}
+                  value={date}
+                  onValueChange={(next) => {
+                    if (next) setDate(next.slice(0, 10));
+                  }}
+                  aria-label="בחירת תאריך השקילה"
+                />
+              </div>
+              {date !== today && (
+                <button
+                  type="button"
+                  onClick={() => setDate(today)}
+                  className="liquid-glass-pill focus-ring"
+                  style={{
+                    minHeight: 36,
+                    padding: '4px 14px',
+                    borderRadius: 9999,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: 'var(--fs-ink)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  חזרה להיום
+                </button>
+              )}
+            </div>
+          ) : (
+            <input
+              id={dateId}
+              type="date"
+              value={date}
+              max={today}
+              onChange={(e) => setDate(e.target.value)}
+              aria-label="תאריך השקילה"
+              style={{
+                width: '100%',
+                minHeight: 44,
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 12,
+                padding: '10px 14px',
+                color: 'var(--fs-ink)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 14,
+                outline: 'none',
+              }}
+            />
+          )}
         </div>
         <input
           type="text"

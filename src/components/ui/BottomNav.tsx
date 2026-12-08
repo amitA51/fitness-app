@@ -212,6 +212,7 @@ const TabVisual = memo(function TabVisual({
         <m.span
           layoutId="bottom-nav-active-pill"
           aria-hidden="true"
+          className="nav-liquid-pill"
           transition={reduced ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.32 }}
           style={{
             position: 'absolute',
@@ -219,7 +220,6 @@ const TabVisual = memo(function TabVisual({
             zIndex: 0,
             borderRadius: 999,
             background: 'var(--nav-pill-bg)',
-            boxShadow: 'var(--nav-pill-shadow)',
             pointerEvents: 'none',
           }}
         />

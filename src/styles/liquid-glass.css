@@ -1,0 +1,531 @@
+/* ============================================================================
+   SPARKOS FITNESS — Liquid Glass & Tactile Craft Layer
+   Complements tokens.css + components.css in Fresh Steel (light) & Obsidian (dark).
+   100% tokenized: zero hardcoded brand hex, zero third accents, HC & reduced-motion safe.
+   ============================================================================ */
+
+/* ── 1. Liquid Glass UI (bilalgursen/liquid-glass) Tailwind v3 compatibility ── */
+[data-dragging] .in-data-dragging\:cursor-grabbing {
+  cursor: grabbing;
+}
+
+[data-disabled] .in-data-disabled\:cursor-default {
+  cursor: default;
+}
+
+[data-disabled] .in-data-disabled\:opacity-50 {
+  opacity: 0.5;
+}
+
+[data-glass-moving] [data-glass-highlight] {
+  opacity: 0 !important;
+}
+
+/* ── 2. Scrolltide-inspired CSS @property specular liquid-glass surfaces ───── */
+@property --lg-glow-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Floating translucent glass dock & tab rails (nav, segmented rails, pills) */
+.liquid-glass-rail {
+  position: relative;
+  background: color-mix(in srgb, var(--fs-surface-2) 76%, transparent);
+  -webkit-backdrop-filter: saturate(185%) blur(18px);
+  backdrop-filter: saturate(185%) blur(18px);
+  border: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle), 0 4px 16px -6px rgba(13, 21, 22, 0.08);
+}
+
+html.dark .liquid-glass-rail {
+  background: color-mix(in srgb, var(--fs-surface-2) 84%, transparent);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+/* Active highlight pill inside a liquid-glass tab/segmented rail */
+.liquid-glass-active-pill {
+  background: var(--fs-surface);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-strong), 0 2px 10px -2px rgba(13, 21, 22, 0.12),
+    0 1px 2px rgba(13, 21, 22, 0.06);
+}
+
+html.dark .liquid-glass-active-pill {
+  background: color-mix(in srgb, var(--fs-surface) 92%, var(--fs-ink) 8%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px -2px rgba(0, 0, 0, 0.55);
+}
+
+/* Tactile glass pill button (quick actions, filter chips, floating controls) */
+.liquid-glass-pill {
+  position: relative;
+  overflow: hidden;
+  --lg-glow-opacity: 0;
+  background: color-mix(in srgb, var(--fs-surface) 88%, transparent);
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+  border: 1px solid color-mix(in srgb, var(--color-border) 90%, transparent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine), 0 2px 8px -3px rgba(13, 21, 22, 0.08);
+  transition:
+    transform var(--duration-fast) var(--ease-spring-snappy),
+    box-shadow var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease,
+    --lg-glow-opacity 240ms ease;
+}
+
+.liquid-glass-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--fs-surface-shine-strong) 85%, transparent) 0%,
+    transparent 52%
+  );
+  opacity: calc(0.45 + var(--lg-glow-opacity) * 0.4);
+}
+
+.liquid-glass-pill:hover {
+  --lg-glow-opacity: 1;
+  border-color: color-mix(in srgb, var(--fs-accent) 45%, var(--color-border));
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-strong), 0 6px 18px -6px rgba(13, 21, 22, 0.14);
+}
+
+.liquid-glass-pill:active {
+  transform: scale(0.965);
+}
+
+.liquid-glass-pill--accent {
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine), 0 4px 14px -4px
+    color-mix(in srgb, var(--fs-accent) 26%, transparent);
+}
+
+html.dark .liquid-glass-pill {
+  background: color-mix(in srgb, var(--fs-surface) 88%, var(--fs-surface-2) 12%);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .liquid-glass-pill--accent {
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 44%, rgba(255, 255, 255, 0.1));
+}
+
+/* ── 3. Elevated global glass & surface polish ─────────────────────────────── */
+
+/* Specular liquid-glass depth on Hero Start Workout CTA (strictly --fs-accent) */
+.home-start-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--fs-accent) 92%, #ffffff 8%) 0%,
+    var(--fs-accent) 52%,
+    color-mix(in srgb, var(--fs-accent) 88%, var(--fs-accent-2) 12%) 100%
+  );
+  border: 1px solid color-mix(in srgb, #ffffff 32%, var(--fs-accent));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-ink-on-accent) 14%, transparent),
+    0 14px 36px -6px color-mix(in srgb, var(--fs-accent) 36%, transparent),
+    0 4px 12px -2px rgba(13, 21, 22, 0.12);
+}
+
+.home-start-cta::before {
+  content: "";
+  position: absolute;
+  inset-inline: 12%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+}
+
+.home-start-cta:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.52), 0 18px 40px -6px
+    color-mix(in srgb, var(--fs-accent) 44%, transparent), 0 6px 16px -2px rgba(13, 21, 22, 0.14);
+}
+
+.home-start-cta:active {
+  transform: scale(0.985) translateY(0);
+}
+
+/* Machined specular rim on floating nav & cards */
+.glass-nav {
+  background: color-mix(in srgb, var(--fs-surface) 76%, transparent);
+  -webkit-backdrop-filter: saturate(200%) blur(24px);
+  backdrop-filter: saturate(200%) blur(24px);
+  border: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-strong), var(--shadow-glass);
+}
+
+html.dark .glass-nav {
+  background: color-mix(in srgb, var(--fs-surface) 74%, transparent);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 36px -10px rgba(0, 0, 0, 0.75);
+}
+
+.glass-surface,
+.fs-surface-card,
+.fs-surface-card-soft {
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine), var(--elevation-1);
+}
+
+html.dark .glass-surface,
+html.dark .fs-surface-card,
+html.dark .fs-surface-card-soft {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 28px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* ── 4. Brim-inspired liquid meniscus wave for WaterTracker ──────────────── */
+@keyframes brimWaveSlide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.brim-wave-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--fs-surface-2);
+  box-shadow: inset 0 1px 3px rgba(13, 21, 22, 0.08);
+}
+
+.brim-wave-svg {
+  animation: brimWaveSlide 3.6s linear infinite;
+  will-change: transform;
+}
+
+/* ── 5. Relay sync groove indeterminate shimmer ──────────────────────────── */
+@keyframes relayGrooveFlow {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.relay-groove-sheen {
+  animation: relayGrooveFlow 1.25s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+  will-change: transform;
+}
+
+/* ── 6. Ember & Tide — orbiting rim light on frosted switch knob ─────────── */
+@property --et-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes emberTideOrbit {
+  from {
+    --et-angle: 0deg;
+  }
+  to {
+    --et-angle: 360deg;
+  }
+}
+
+.ember-tide-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  background: conic-gradient(
+    from var(--et-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--fs-accent) 25%, transparent) 45deg,
+    var(--fs-accent) 115deg,
+    rgba(255, 255, 255, 0.92) 145deg,
+    color-mix(in srgb, var(--fs-accent-2) 65%, transparent) 190deg,
+    transparent 245deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: emberTideOrbit 4.2s linear infinite;
+}
+
+/* ── 7. Holo Card — 3D acrylic collector slab with dynamic foil glare ────── */
+.holo-slab-card {
+  --holo-rx: 0deg;
+  --holo-ry: 0deg;
+  --holo-x: 50%;
+  --holo-y: 50%;
+  --holo-active: 0;
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transform: perspective(900px) rotateX(var(--holo-rx)) rotateY(var(--holo-ry));
+  transition: transform 280ms var(--ease-out), box-shadow 260ms ease;
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-strong), inset 0 -1px 0
+    color-mix(in srgb, var(--color-border) 55%, transparent), var(--elevation-1);
+  will-change: transform;
+}
+
+.holo-slab-card:hover {
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-strong), 0 14px 32px -12px rgba(13, 21, 22, 0.2),
+    0 0 0 1px color-mix(in srgb, var(--fs-accent) 28%, transparent);
+}
+
+html.dark .holo-slab-card:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 18px 40px -12px rgba(0, 0, 0, 0.8), 0 0 24px
+    -8px color-mix(in srgb, var(--fs-accent) 30%, transparent);
+}
+
+.holo-slab-foil {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    118deg,
+    transparent 12%,
+    color-mix(in srgb, var(--fs-accent) 26%, transparent) 34%,
+    color-mix(in srgb, var(--fs-signal) 22%, transparent) 49%,
+    color-mix(in srgb, var(--fs-accent-2) 24%, transparent) 66%,
+    transparent 86%
+  );
+  background-size: 220% 220%;
+  background-position: var(--holo-x) var(--holo-y);
+  opacity: calc(0.2 + var(--holo-active) * 0.55);
+  transition: opacity 260ms ease;
+}
+
+.holo-slab-card[data-foil="glass"] .holo-slab-foil {
+  background: linear-gradient(
+    125deg,
+    transparent 18%,
+    color-mix(in srgb, var(--fs-accent) 14%, transparent) 44%,
+    color-mix(in srgb, #ffffff 18%, transparent) 54%,
+    transparent 80%
+  );
+  opacity: calc(0.14 + var(--holo-active) * 0.45);
+}
+
+.holo-slab-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle 170px at var(--holo-x) var(--holo-y),
+    rgba(255, 255, 255, 0.26) 0%,
+    transparent 68%
+  );
+  opacity: var(--holo-active);
+  transition: opacity 220ms ease;
+}
+
+.holo-slab-content {
+  position: relative;
+  z-index: 3;
+}
+
+.holo-slab-float {
+  display: inline-block;
+  transform: translateZ(14px);
+}
+
+/* ── 8. Glow Ring Orb — orbiting mint-teal-lime ring (Scrolltide Glow Ring) ─ */
+@property --glow-ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes glowRingSpin {
+  from {
+    --glow-ring-angle: 0deg;
+  }
+  to {
+    --glow-ring-angle: 360deg;
+  }
+}
+
+.glow-ring-orb {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow-ring-orb::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--glow-ring-angle),
+    color-mix(in srgb, var(--fs-accent) 20%, transparent) 0deg,
+    var(--fs-accent) 85deg,
+    var(--fs-signal) 155deg,
+    var(--fs-accent-2) 225deg,
+    color-mix(in srgb, var(--fs-accent) 20%, transparent) 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: glowRingSpin 3.8s linear infinite;
+}
+
+.glow-ring-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: -1;
+  background: conic-gradient(
+    from var(--glow-ring-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--fs-accent) 45%, transparent) 110deg,
+    color-mix(in srgb, var(--fs-signal) 35%, transparent) 165deg,
+    transparent 240deg
+  );
+  filter: blur(7px);
+  opacity: 0.72;
+  animation: glowRingSpin 3.8s linear infinite;
+}
+
+/* ── 9. BottomNav specular liquid-glass active pill ──────────────────────── */
+.nav-liquid-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+    var(--nav-pill-shadow);
+}
+
+html.dark .nav-liquid-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 18px -2px
+    color-mix(in srgb, var(--fs-accent) 42%, transparent);
+}
+
+/* ── 9b. Helio light trail across WeeklyGrid strip ───────────────────────── */
+.helio-week-strip {
+  --helio-x: 50%;
+  --helio-active: 0;
+  position: relative;
+  border-radius: 14px;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.helio-week-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    circle 84px at var(--helio-x) 50%,
+    color-mix(in srgb, var(--fs-accent) 26%, transparent) 0%,
+    transparent 72%
+  );
+  opacity: var(--helio-active);
+  transition: opacity 220ms ease;
+}
+
+.helio-week-strip > button {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── 9c. Step Path animated dashed pulse (Scrolltide Step Path) ──────────── */
+@keyframes stepPathFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.step-path-dash {
+  animation: stepPathFlow 2.2s linear infinite;
+}
+
+/* ── 10. Reduced-motion & High-Contrast safety overrides ─────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .brim-wave-svg,
+  .relay-groove-sheen,
+  .ember-tide-rim,
+  .glow-ring-orb::before,
+  .glow-ring-orb::after,
+  .step-path-dash {
+    animation: none !important;
+  }
+
+  .holo-slab-card {
+    transform: none !important;
+  }
+
+  .liquid-glass-pill:active,
+  .home-start-cta:hover,
+  .home-start-cta:active {
+    transform: none !important;
+  }
+}
+
+html.high-contrast .ember-tide-rim,
+html.high-contrast .holo-slab-foil,
+html.high-contrast .holo-slab-glare,
+html.high-contrast .glow-ring-orb::before,
+html.high-contrast .glow-ring-orb::after,
+html.high-contrast .helio-week-trail,
+html.a11y-contrast-high .ember-tide-rim,
+html.a11y-contrast-high .holo-slab-foil,
+html.a11y-contrast-high .holo-slab-glare,
+html.a11y-contrast-high .glow-ring-orb::before,
+html.a11y-contrast-high .glow-ring-orb::after,
+html.a11y-contrast-high .helio-week-trail {
+  display: none !important;
+}
+
+html.high-contrast .liquid-glass-rail,
+html.high-contrast .liquid-glass-pill,
+html.high-contrast .liquid-glass-active-pill,
+html.high-contrast .glass-nav,
+html.a11y-contrast-high .liquid-glass-rail,
+html.a11y-contrast-high .liquid-glass-pill,
+html.a11y-contrast-high .liquid-glass-active-pill,
+html.a11y-contrast-high .glass-nav {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--fs-surface) !important;
+  border: 2px solid var(--fs-edge) !important;
+  box-shadow: none !important;
+}
+
+html.high-contrast .home-start-cta,
+html.a11y-contrast-high .home-start-cta {
+  background: var(--fs-accent) !important;
+  border: 2px solid var(--fs-edge) !important;
+  box-shadow: none !important;
+}
+
+html.high-contrast .home-start-cta::before,
+html.high-contrast .liquid-glass-pill::before,
+html.a11y-contrast-high .home-start-cta::before,
+html.a11y-contrast-high .liquid-glass-pill::before {
+  display: none !important;
+}

@@ -15,6 +15,7 @@
 import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, memo } from 'react';
 import { UNIT_KM, formatKm } from '../../utils/cardio';
+import { CairnDotRing } from '../ui/CairnDotRing';
 
 interface WeekHeroProps {
   /** Completed sessions in the current Sunday-based week. */
@@ -113,70 +114,83 @@ export const WeekHero = memo(function WeekHero({
         )}
       </div>
 
-      {/* The numeral is the largest thing on the page. Digits are bidi-isolated
-          so "3 / 4" keeps its order inside the RTL column. */}
-      <p style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span
-          aria-hidden="true"
-          dir="ltr"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 'clamp(44px, 14vw, 60px)',
-            fontWeight: 700,
-            lineHeight: 0.95,
-            letterSpacing: '-0.03em',
-            fontVariantNumeric: 'tabular-nums',
-            color: 'var(--fs-ink)',
-          }}
-        >
-          {sessions}
-        </span>
-        {target !== null && (
-          <span
-            aria-hidden="true"
-            dir="ltr"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 20,
-              fontWeight: 600,
-              letterSpacing: '-0.01em',
-              fontVariantNumeric: 'tabular-nums',
-              color: 'var(--fs-muted)',
-            }}
-          >
-            / {target}
-          </span>
-        )}
-        <span className="sr-only">
-          {target !== null
-            ? `${sessions} אימונים מתוך ${target} השבוע`
-            : `${sessions} אימונים השבוע`}
-          {distanceKm > 0 && `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי`}
-        </span>
-      </p>
-
-      <p
-        aria-hidden="true"
+      {/* The numeral is the largest thing on the page, paired with a Cairn 24-dot ring
+          when a weekly target is active. Digits are bidi-isolated inside RTL. */}
+      <div
         style={{
-          margin: 0,
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          letterSpacing: '-0.01em',
-          color: 'var(--fs-muted)',
-          lineHeight: 1.35,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
         }}
       >
-        {target !== null ? 'אימונים מתוך היעד השבועי' : 'אימונים הושלמו'}
-        {distanceKm > 0 && (
-          <>
-            {' · '}
-            <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-              {formatKm(distanceKm)}
-            </span>{' '}
-            {UNIT_KM}
-          </>
-        )}
-      </p>
+        <div>
+          <p style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span
+              aria-hidden="true"
+              dir="ltr"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(44px, 14vw, 60px)',
+                fontWeight: 700,
+                lineHeight: 0.95,
+                letterSpacing: '-0.03em',
+                fontVariantNumeric: 'tabular-nums',
+                color: 'var(--fs-ink)',
+              }}
+            >
+              {sessions}
+            </span>
+            {target !== null && (
+              <span
+                aria-hidden="true"
+                dir="ltr"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 20,
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em',
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                / {target}
+              </span>
+            )}
+            <span className="sr-only">
+              {target !== null
+                ? `${sessions} אימונים מתוך ${target} השבוע`
+                : `${sessions} אימונים השבוע`}
+              {distanceKm > 0 && `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי`}
+            </span>
+          </p>
+
+          <p
+            aria-hidden="true"
+            style={{
+              margin: '6px 0 0',
+              fontFamily: 'var(--font-body)',
+              fontSize: 14,
+              letterSpacing: '-0.01em',
+              color: 'var(--fs-muted)',
+              lineHeight: 1.35,
+            }}
+          >
+            {target !== null ? 'אימונים מתוך היעד השבועי' : 'אימונים הושלמו'}
+            {distanceKm > 0 && (
+              <>
+                {' · '}
+                <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                  {formatKm(distanceKm)}
+                </span>{' '}
+                {UNIT_KM}
+              </>
+            )}
+          </p>
+        </div>
+
+        {pct !== null && <CairnDotRing percent={pct} size={68} />}
+      </div>
 
       {/* Target bar — fills from the reading start (right in RTL) because the
           track is a flex row, so direction mirrors it without a physical rule.

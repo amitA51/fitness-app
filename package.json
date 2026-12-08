@@ -45,6 +45,8 @@
     "@sentry/react": "^10.57.0",
     "@supabase/supabase-js": "^2.108.0",
     "@tanstack/react-virtual": "^3.14.2",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "framer-motion": "^12.40.0",
     "idb": "^8.0.3",
     "lucide-react": "^1.17.0",

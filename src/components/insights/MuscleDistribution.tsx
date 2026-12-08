@@ -6,11 +6,13 @@
 // colored progress bar scaled to the busiest group. Built on the canonical
 // `Card`, token colors only, RTL-correct via logical properties.
 
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { muscleLabel } from '../../constants/muscleNames';
 import { countsTowardMuscleWork } from '../../services/analytics/shared';
 import type { WorkoutSession } from '../../types';
+import { triggerHapticEffect } from '../../utils/haptics';
 import { sessionsInWeek, weekStartAt } from '../../utils/trainingWeek';
+import { VoltaRingChart, type VoltaSlice } from '../charts/VoltaRingChart';
 import { MuscleMap } from '../fitness/MuscleMap';
 import { Card } from '../ui/Card';
 
@@ -48,19 +50,37 @@ const computeWeeklyMuscles = (sessions: WorkoutSession[]): MuscleDatum[] => {
     .sort((a, b) => b.sets - a.sets);
 };
 
-// Rank fade: lead = accent, runner-up = accent-2, rest = muted. Never lime
-// (--fs-signal is reserved for PR celebration — using it to rank bars is a slop tell).
+// Rank fade: lead = accent, runner-up = accent-2, tertiary = blended accent-muted, rest = muted.
+// Never lime (--fs-signal is reserved for PR celebration).
 const barColor = (i: number): string =>
-  i === 0 ? 'var(--fs-accent)' : i === 1 ? 'var(--fs-accent-2)' : 'var(--fs-muted)';
+  i === 0
+    ? 'var(--fs-accent)'
+    : i === 1
+      ? 'var(--fs-accent-2)'
+      : i === 2
+        ? 'color-mix(in srgb, var(--fs-accent-2) 60%, var(--fs-muted))'
+        : 'var(--fs-muted)';
 
 export const MuscleDistribution = memo(function MuscleDistribution({
   sessions,
 }: MuscleDistributionProps) {
   const data = useMemo(() => computeWeeklyMuscles(sessions), [sessions]);
+  const [focusedMuscle, setFocusedMuscle] = useState<string | null>(null);
+
+  const top = useMemo(() => data.slice(0, TOP_N), [data]);
+  const voltaSlices = useMemo<VoltaSlice[]>(
+    () =>
+      top.map((item, i) => ({
+        id: item.muscle,
+        label: item.muscle,
+        value: item.sets,
+        color: barColor(i),
+      })),
+    [top]
+  );
 
   if (data.length === 0) return null;
 
-  const top = data.slice(0, TOP_N);
   const workedMuscles = data.map((d) => d.muscle);
   const maxSets = data[0]?.sets || 1;
   const lead = data[0];
@@ -123,15 +143,50 @@ export const MuscleDistribution = memo(function MuscleDistribution({
         </p>
       )}
 
-      <div style={{ marginBottom: 14 }}>
-        <MuscleMap primary={workedMuscles} />
+      <div className="flex flex-col sm:flex-row items-center gap-4" style={{ marginBottom: 14 }}>
+        <VoltaRingChart
+          slices={voltaSlices}
+          totalLabel="סה״כ השבוע"
+          unitLabel="סטים"
+          activeId={focusedMuscle}
+          onActiveChange={setFocusedMuscle}
+          size={146}
+        />
+        <div className="flex-1 w-full min-w-0">
+          <MuscleMap primary={focusedMuscle ? [focusedMuscle] : workedMuscles} />
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div style={{ display: 'grid', gap: 6 }}>
         {top.map((item, i) => {
           const pct = Math.round((item.sets / maxSets) * 100);
+          const isFocused = focusedMuscle === item.muscle;
+          const isDimmed = focusedMuscle !== null && !isFocused;
           return (
-            <div key={item.muscle}>
+            <button
+              type="button"
+              key={item.muscle}
+              onMouseEnter={() => setFocusedMuscle(item.muscle)}
+              onMouseLeave={() => setFocusedMuscle(null)}
+              onClick={() => {
+                triggerHapticEffect('selection', 'light');
+                setFocusedMuscle(isFocused ? null : item.muscle);
+              }}
+              aria-pressed={isFocused}
+              className="focus-ring text-start"
+              style={{
+                width: '100%',
+                border: 'none',
+                borderRadius: 10,
+                padding: '6px 8px',
+                cursor: 'pointer',
+                background: isFocused
+                  ? 'color-mix(in srgb, var(--fs-accent) 10%, transparent)'
+                  : 'transparent',
+                opacity: isDimmed ? 0.5 : 1,
+                transition: 'opacity 160ms ease, background-color 160ms ease',
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
@@ -144,7 +199,7 @@ export const MuscleDistribution = memo(function MuscleDistribution({
                   style={{
                     fontFamily: 'var(--font-body)',
                     fontSize: 13,
-                    fontWeight: 600,
+                    fontWeight: isFocused ? 700 : 600,
                     color: 'var(--fs-ink)',
                   }}
                 >
@@ -155,10 +210,13 @@ export const MuscleDistribution = memo(function MuscleDistribution({
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11,
                     fontWeight: 600,
-                    color: 'var(--fs-muted)',
+                    color: isFocused ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                   }}
                 >
-                  {item.sets} סטים
+                  <span dir="ltr" className="kinetic-number">
+                    {item.sets}
+                  </span>{' '}
+                  סטים
                 </span>
               </div>
               <div
@@ -183,7 +241,7 @@ export const MuscleDistribution = memo(function MuscleDistribution({
                   }}
                 />
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

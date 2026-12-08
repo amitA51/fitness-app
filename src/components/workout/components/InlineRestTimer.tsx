@@ -13,6 +13,12 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from '../../liquid-glass/glass-button-group';
+import { SplitFlapDigits } from '../../ui/SplitFlapDigits';
 import { useWorkoutSettings } from '../hooks/useWorkoutSettings';
 import { useRestTimer } from '../hooks/useWorkoutTimer';
 
@@ -365,7 +371,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                         style={{ animationDuration: prefersReduced ? undefined : '0.6s' }}
                       />
                     )}
-                    {formatted}
+                    <SplitFlapDigits value={formatted} />
                   </div>
                   <ChevronDown
                     size={16}
@@ -437,61 +443,53 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               </div>
             </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  handleAddTime(-15);
-                }}
-                onClick={(e) => {
-                  if (e.detail === 0) handleAddTime(-15);
-                }}
-                aria-label="הפחתת 15 שניות"
-                className="focus-ring transition-[transform,background-color] duration-100 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
-                style={{
-                  minWidth: 48,
-                  minHeight: 44,
-                  padding: '0 12px',
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-ink)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 9999,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              <GlassButtonGroup
+                aria-label="התאמת זמן מנוחה"
+                size="md"
+                material="tinted"
+                className="bg-[var(--fs-surface-2)] text-[var(--fs-ink)] border border-[var(--color-border)]"
               >
-                <span dir="ltr">-15</span>
-              </button>
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  handleAddTime(15);
-                }}
-                onClick={(e) => {
-                  if (e.detail === 0) handleAddTime(15);
-                }}
-                aria-label="הוספת 15 שניות"
-                className="focus-ring transition-[transform,background-color] duration-100 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
-                style={{
-                  minWidth: 48,
-                  minHeight: 44,
-                  padding: '0 12px',
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-ink)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 9999,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <span dir="ltr">+15</span>
-              </button>
+                <GlassButtonGroupItem
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleAddTime(-15);
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) handleAddTime(-15);
+                  }}
+                  aria-label="הפחתת 15 שניות"
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span dir="ltr">-15</span>
+                </GlassButtonGroupItem>
+                <GlassButtonGroupSeparator />
+                <GlassButtonGroupItem
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleAddTime(15);
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) handleAddTime(15);
+                  }}
+                  aria-label="הוספת 15 שניות"
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span dir="ltr">+15</span>
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
               <button
                 type="button"
                 onPointerDown={(e) => {

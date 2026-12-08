@@ -15,8 +15,10 @@ import { m } from 'framer-motion';
 import { Check, ChevronDown, Dumbbell, PartyPopper, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { GlassActionButton } from '../components/liquid-glass/glass-action-button';
 import { Stagger, StaggerItem } from '../components/motion/Stagger';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { StepPathTimeline } from '../components/ui/StepPathTimeline';
 // AppRouter lazy-loads this route. Rendering its full day cards is the explicit
 // catalog boundary, so this direct import cannot enter the Dashboard graph.
 import { BBT_PROGRAM, type BbtDay } from '../data/bbtProgram.generated';
@@ -212,6 +214,33 @@ export default function Program() {
                       background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
                       borderRadius: 999,
                     }}
+                  />
+                </div>
+                {/* Mesocycle Step Path milestone strip */}
+                <div style={{ marginTop: 14 }}>
+                  <StepPathTimeline
+                    orientation="horizontal"
+                    ariaLabel="בלוקי תוכנית 12 השבועות"
+                    items={BBT_PROGRAM.blocks.map((b, idx) => {
+                      const blockDaysTotal = b.weeks.length * TRAINING_DAYS.length;
+                      const blockDaysDone = b.weeks.reduce(
+                        (sum, w) => sum + TRAINING_DAYS.filter((dt) => isDone(w, dt)).length,
+                        0
+                      );
+                      const isCurrentBlock = b.weeks.includes(progress.currentWeek);
+                      return {
+                        id: b.name,
+                        badge: String(idx + 1),
+                        label: b.nameHe,
+                        sublabel: `${b.weeks[0]}–${b.weeks[b.weeks.length - 1]}`,
+                        status:
+                          blockDaysDone >= blockDaysTotal
+                            ? 'done'
+                            : isCurrentBlock
+                              ? 'current'
+                              : 'upcoming',
+                      };
+                    })}
                   />
                 </div>
               </div>
@@ -490,23 +519,20 @@ function ContinueCard({
           {day.exercises.length} תרגילים · {day.blockHe}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={starting}
-        className="start-workout-btn active:scale-[0.98]"
-        style={{
-          minHeight: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          opacity: starting ? 0.7 : 1,
-        }}
-      >
-        <Play size={18} aria-hidden fill="currentColor" />
-        {starting ? 'מתחיל…' : 'התחלת האימון'}
-      </button>
+      <div dir="ltr" className="w-full flex justify-center">
+        <GlassActionButton
+          material="tinted"
+          size="lg"
+          disabled={starting}
+          pendingLabel="מתחילים…"
+          successLabel="יוצאים לדרך"
+          icon={<Play size={16} aria-hidden="true" fill="currentColor" />}
+          onAction={onStart}
+          className="bg-[var(--fs-accent)] text-[var(--color-ink-on-accent)]"
+        >
+          התחלת האימון
+        </GlassActionButton>
+      </div>
     </div>
   );
 }

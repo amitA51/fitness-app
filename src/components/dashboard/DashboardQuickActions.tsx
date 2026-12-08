@@ -136,15 +136,9 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           key={id}
           type="button"
           onClick={onClick}
-          className="inline-flex items-center gap-2 shrink-0 px-3.5 rounded-xl transition-colors hover:bg-[var(--fs-surface-2)] active:scale-[0.98] focus-ring"
+          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent' : ''} inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full focus-ring`}
           style={{
             minHeight: 44,
-            background: accent
-              ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
-              : 'var(--fs-surface)',
-            border: accent
-              ? '1px solid color-mix(in srgb, var(--fs-accent) 40%, var(--color-border))'
-              : '1px solid var(--color-border)',
             color: accent ? 'var(--fs-heading)' : 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
             fontSize: 13.5,

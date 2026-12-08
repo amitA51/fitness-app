@@ -2,12 +2,14 @@ import { m } from 'framer-motion';
 import { Settings, Zap } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { greeting } from '../../utils/dateUtils';
 import { safeJsonParse } from '../../utils/safeJson';
 import { parseUserProfile } from '../../utils/validation';
 import { levelFromXp } from '../../utils/workoutLevels';
 import { getTotalXp } from '../../utils/xpStore';
+import { EmberTideThemeSwitch } from '../ui/EmberTideThemeSwitch';
 
 interface DashboardHeaderProps {
   hasSessionToday?: boolean;
@@ -39,6 +41,7 @@ export const DashboardHeader = memo(function DashboardHeader({
 
   const currentGreeting = useMemo(() => greeting(), []);
   const reduced = useReducedMotion();
+  const settingsCtx = useOptionalSettings();
 
   // Ambient XP presence: null until the lifter has earned their first XP
   // (fresh installs show no dead chrome), otherwise the current ladder level.
@@ -148,6 +151,16 @@ export const DashboardHeader = memo(function DashboardHeader({
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 mt-1">
+          {settingsCtx && (
+            <EmberTideThemeSwitch
+              isDark={settingsCtx.settings.darkMode}
+              onToggle={() =>
+                settingsCtx.updateSettings({ darkMode: !settingsCtx.settings.darkMode })
+              }
+              size="sm"
+              label="מעבר בין מצב בהיר למצב כהה"
+            />
+          )}
           {/* Level chip — quiet ambient presence for the XP ladder (hidden until
             the first session awards XP). Links to Progress, where the full
             level card lives. */}

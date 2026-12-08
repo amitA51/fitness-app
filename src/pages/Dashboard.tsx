@@ -437,6 +437,7 @@ export default function Dashboard() {
                 </span>
                 <span
                   aria-hidden="true"
+                  className="glow-ring-orb"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',

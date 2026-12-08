@@ -26,6 +26,7 @@ import './styles/tokens.css';
 import './styles/motion.css';
 import './styles/typography.css';
 import './styles/components.css';
+import './styles/liquid-glass.css';
 
 // Analytics / error-monitoring (Sentry + web-vitals) initialise ONLY after the
 // user grants analytics consent (Consent-Mode pattern). Until then they stay

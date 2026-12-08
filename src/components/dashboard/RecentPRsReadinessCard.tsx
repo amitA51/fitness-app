@@ -9,6 +9,7 @@ import type {
   TrainingLoadResult,
 } from '../../services/trainingLoadService';
 import type { PersonalRecord } from '../../types';
+import { HoloSlabCard } from '../ui/HoloSlabCard';
 
 const RECOMMENDATION_SHORT_HE: Record<TrainingLoadRecommendation, string> = {
   push: 'מוכנים להעלות עומס',
@@ -258,40 +259,45 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {topPRs.map((pr) => (
-              <div
+              <HoloSlabCard
                 key={pr.id}
-                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl"
+                foil="prism"
+                maxTilt={5}
+                className="rounded-xl"
                 style={{
                   background: 'var(--fs-surface-2)',
-                  borderInlineEnd: '2px solid var(--fs-accent)',
+                  borderInlineEnd: '2.5px solid var(--fs-accent)',
+                  padding: '10px 12px',
                 }}
               >
-                <span
-                  className="truncate"
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
-                  {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
-                </span>
-                <span
-                  dir="ltr"
-                  className="kinetic-number shrink-0"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 15,
-                    fontWeight: 700,
-                    color: 'var(--fs-heading)',
-                  }}
-                >
-                  {pr.weight} × {pr.reps}
-                </span>
-              </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span
+                    className="truncate"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number holo-slab-float shrink-0"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: 'var(--fs-heading)',
+                    }}
+                  >
+                    {pr.weight} × {pr.reps}
+                  </span>
+                </div>
+              </HoloSlabCard>
             ))}
           </div>
         </div>

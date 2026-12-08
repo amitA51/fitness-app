@@ -1,4 +1,5 @@
 import { Contrast, Eye, Moon, Type } from 'lucide-react';
+import { EmberTideThemeSwitch } from '../../../components/ui/EmberTideThemeSwitch';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
@@ -57,7 +58,12 @@ export function ThemeSection({ showLabel = true }: { showLabel?: boolean }) {
           label="מצב כהה"
           divider={true}
         >
-          <SettingsToggle checked={settings.darkMode} onChange={toggleDarkMode} label="מצב כהה" />
+          <EmberTideThemeSwitch
+            isDark={settings.darkMode}
+            onToggle={toggleDarkMode}
+            size="md"
+            label="מצב כהה"
+          />
         </SettingsRow>
 
         <SettingsRow

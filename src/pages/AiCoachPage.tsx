@@ -14,7 +14,6 @@ import {
   MessageSquare,
   Plus,
   RotateCcw,
-  Send,
   Sparkles,
   Square,
   Trash2,
@@ -37,6 +36,7 @@ import { useNavigate } from 'react-router-dom';
 import { AiAnswerFooter } from '../components/ai/AiAnswerFooter';
 import { QuickPromptBar } from '../components/ai/QuickPromptBar';
 import PageHeader from '../components/ui/PageHeader';
+import { SendHaloButton } from '../components/ui/SendHaloButton';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -1357,35 +1357,13 @@ export function AiCoachPage() {
                         עצירה
                       </button>
                     ) : (
-                      <button
+                      <SendHaloButton
                         ref={sendBtnRef}
-                        type="submit"
-                        aria-disabled={!canSend}
-                        aria-describedby={consent ? undefined : consentId}
-                        className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          minHeight: 48,
-                          minWidth: 48,
-                          padding: '0 18px',
-                          borderRadius: 'var(--radius-full)',
-                          border: 'none',
-                          background: 'var(--btn-primary-bg)',
-                          color: 'var(--btn-primary-text)',
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 15,
-                          fontWeight: 600,
-                          cursor: canSend ? 'pointer' : 'default',
-                          opacity: canSend ? 1 : 0.5,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Send size={17} className="rtl:-scale-x-100" aria-hidden="true" />
-                        <span>{consent ? 'שליחה' : 'אישור ושליחה'}</span>
-                      </button>
+                        canSend={canSend}
+                        fillRatio={Math.min(1, input.trim().length / 18)}
+                        label={consent ? 'שליחה' : 'אישור ושליחה'}
+                        ariaDescribedBy={consent ? undefined : consentId}
+                      />
                     )}
                   </div>
                 </form>

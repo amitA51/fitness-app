@@ -17,7 +17,9 @@ import { getCurrentUser } from '../../services/supabaseAuth';
 import { CoachRequestCard } from '../coach/CoachRequestCard';
 import { FadeIn } from '../motion/FadeIn';
 import { Button } from '../ui/Button';
+import { HoloSlabCard } from '../ui/HoloSlabCard';
 import { SkeletonBox } from '../ui/SkeletonLoader';
+import { StepPathTimeline } from '../ui/StepPathTimeline';
 
 export const PullToRefreshIndicator = memo(function PullToRefreshIndicator({
   isPulling,
@@ -186,152 +188,133 @@ export const FirstRunHero = memo(function FirstRunHero({
 }) {
   return (
     <FadeIn>
-      <section
-        aria-label="התחלה מהירה — האימון הראשון"
+      <HoloSlabCard
+        foil="glass"
+        maxTilt={3}
         className="fs-surface-card-soft"
         style={{
           padding: '28px 22px',
-          display: 'grid',
-          gap: 20,
+          borderRadius: 'var(--radius-2xl)',
         }}
       >
-        <span
-          aria-hidden="true"
+        <section
+          aria-label="התחלה מהירה — האימון הראשון"
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 52,
-            height: 52,
-            borderRadius: 9999,
-            background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-            color: 'var(--fs-accent-text)',
+            display: 'grid',
+            gap: 20,
           }}
         >
-          <Sparkles size={24} strokeWidth={1.75} />
-        </span>
-        <div style={{ display: 'grid', gap: 8 }}>
-          <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 28,
-              lineHeight: 1.12,
-              letterSpacing: '-0.022em',
-              color: 'var(--fs-ink)',
-              margin: 0,
-            }}
-          >
-            מה עושים עכשיו?
-          </h2>
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 15,
-              lineHeight: 1.47,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-muted)',
-              margin: 0,
-            }}
-          >
-            התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן התקדמות
-            השבוע, הרצף והתובנות.
-          </p>
-        </div>
-
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
-          {FIRST_RUN_STEPS.map((step) => (
-            <li key={step.n} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 28,
-                  height: 28,
-                  flexShrink: 0,
-                  borderRadius: 999,
-                  background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
-                  border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent)',
-                  color: 'var(--fs-accent-text)',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                {step.n}
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 15,
-                  fontWeight: 500,
-                  color: 'var(--fs-ink)',
-                  lineHeight: 1.35,
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                {step.label}
-              </span>
-            </li>
-          ))}
-        </ol>
-
-        <button
-          type="button"
-          onClick={onStartTemplate}
-          className="start-workout-btn active:scale-[0.98] focus-ring"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            width: '100%',
-            minHeight: 56,
-            padding: '14px 22px',
-            marginTop: 0,
-          }}
-        >
-          <Dumbbell size={18} aria-hidden="true" strokeWidth={2} />
-          בחרו תבנית מוכנה
-        </button>
-
-        <button type="button" onClick={onStartEmpty} className="cta-secondary focus-ring">
-          התחילו בלי תבנית
-        </button>
-
-        <button
-          type="button"
-          onClick={onCardio}
-          className="cta-ghost focus-ring"
-          style={{ width: '100%' }}
-        >
-          ריצה, יוגה, פאדל ועוד
-          <ChevronLeft
-            size={14}
+          <span
             aria-hidden="true"
-            className="ltr:rotate-180"
-            style={{ flexShrink: 0 }}
-          />
-        </button>
-
-        {!hasCoach && (
-          <Link
-            to="/my-coach"
-            className="cta-ghost focus-ring"
-            style={{ width: '100%', textDecoration: 'none' }}
+            className="glow-ring-orb"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 52,
+              height: 52,
+              borderRadius: 9999,
+              background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+              color: 'var(--fs-accent-text)',
+            }}
           >
-            יש לכם קוד מאמן?
+            <Sparkles size={24} strokeWidth={1.75} />
+          </span>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <h2
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
+                fontSize: 28,
+                lineHeight: 1.12,
+                letterSpacing: '-0.022em',
+                color: 'var(--fs-ink)',
+                margin: 0,
+              }}
+            >
+              מה עושים עכשיו?
+            </h2>
+            <p
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 15,
+                lineHeight: 1.47,
+                letterSpacing: '-0.01em',
+                color: 'var(--fs-muted)',
+                margin: 0,
+              }}
+            >
+              התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן התקדמות
+              השבוע, הרצף והתובנות.
+            </p>
+          </div>
+
+          <StepPathTimeline
+            orientation="vertical"
+            ariaLabel="שלבים להתחלת האימון הראשון"
+            items={FIRST_RUN_STEPS.map((step, idx) => ({
+              id: step.n,
+              badge: step.n,
+              label: step.label,
+              status: idx === 0 ? 'current' : 'upcoming',
+            }))}
+          />
+
+          <button
+            type="button"
+            onClick={onStartTemplate}
+            className="start-workout-btn active:scale-[0.98] focus-ring"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              width: '100%',
+              minHeight: 56,
+              padding: '14px 22px',
+              marginTop: 0,
+            }}
+          >
+            <Dumbbell size={18} aria-hidden="true" strokeWidth={2} />
+            בחרו תבנית מוכנה
+          </button>
+
+          <button type="button" onClick={onStartEmpty} className="cta-secondary focus-ring">
+            התחילו בלי תבנית
+          </button>
+
+          <button
+            type="button"
+            onClick={onCardio}
+            className="cta-ghost focus-ring"
+            style={{ width: '100%' }}
+          >
+            ריצה, יוגה, פאדל ועוד
             <ChevronLeft
               size={14}
               aria-hidden="true"
               className="ltr:rotate-180"
               style={{ flexShrink: 0 }}
             />
-          </Link>
-        )}
-      </section>
+          </button>
+
+          {!hasCoach && (
+            <Link
+              to="/my-coach"
+              className="cta-ghost focus-ring"
+              style={{ width: '100%', textDecoration: 'none' }}
+            >
+              יש לכם קוד מאמן?
+              <ChevronLeft
+                size={14}
+                aria-hidden="true"
+                className="ltr:rotate-180"
+                style={{ flexShrink: 0 }}
+              />
+            </Link>
+          )}
+        </section>
+      </HoloSlabCard>
     </FadeIn>
   );
 });

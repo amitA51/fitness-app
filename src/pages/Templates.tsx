@@ -8,9 +8,11 @@ import { Plus, Search, Sparkles, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import PageHeader from '../components/ui/PageHeader';
 import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
+import { type SegmentOption, SegmentedControl } from './progress/components/SegmentedControl';
 import { CreateTemplateModal } from './templates/components/CreateTemplateModal';
 import { TemplateList } from './templates/components/TemplateList';
 import { ErrorState, LoadingState } from './templates/components/TemplateStates';
+import { TemplateWalletStack } from './templates/components/TemplateWalletStack';
 import { containerVariants, itemVariants } from './templates/constants';
 import { useTemplates } from './templates/hooks/useTemplates';
 
@@ -21,6 +23,13 @@ const SmartWorkoutBuilderSheet = React.lazy(() =>
 );
 
 const TIP_DISMISSED_KEY = 'sparkos_templates_tip_dismissed';
+const VIEW_MODE_KEY = 'sparkos_templates_view';
+type TemplateViewMode = 'grid' | 'wallet';
+
+const VIEW_OPTIONS: readonly SegmentOption<TemplateViewMode>[] = [
+  { key: 'grid', label: 'כרטיסים' },
+  { key: 'wallet', label: 'ארנק' },
+];
 
 export default function Templates() {
   const [showSmartBuilder, setShowSmartBuilder] = useState(false);
@@ -48,6 +57,21 @@ export default function Templates() {
   } = useTemplates();
 
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<TemplateViewMode>(() => {
+    try {
+      return localStorage.getItem(VIEW_MODE_KEY) === 'wallet' ? 'wallet' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+  const handleViewModeChange = (next: TemplateViewMode) => {
+    setViewMode(next);
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, next);
+    } catch {
+      /* ignore storage errors */
+    }
+  };
   const [tipDismissed, setTipDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(TIP_DISMISSED_KEY) === 'true';
@@ -179,6 +203,17 @@ export default function Templates() {
                 />
               </div>
             )}
+            {templates.length >= 2 && (
+              <div style={{ minWidth: 168 }}>
+                <SegmentedControl
+                  options={VIEW_OPTIONS}
+                  value={viewMode}
+                  onChange={handleViewModeChange}
+                  ariaLabel="תצוגת תבניות"
+                  idPrefix="templates-view"
+                />
+              </div>
+            )}
           </m.div>
 
           {templates.length > 0 && !tipDismissed && (
@@ -247,6 +282,17 @@ export default function Templates() {
                 ניקוי החיפוש
               </button>
             </div>
+          ) : viewMode === 'wallet' && filteredFavorites.length + filteredRegular.length > 0 ? (
+            <TemplateWalletStack
+              templates={[...filteredFavorites, ...filteredRegular]}
+              deletingIds={deletingIds}
+              favoritingIds={favoritingIds}
+              onStart={handleStartTemplate}
+              onEdit={setEditingTemplate}
+              onToggleFavorite={handleToggleFavorite}
+              onDuplicate={handleDuplicate}
+              onDelete={handleDelete}
+            />
           ) : (
             <TemplateList
               favorites={filteredFavorites}

@@ -3,10 +3,12 @@ import { Activity, CloudOff, Heart, LayoutGrid, User } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { GlassLens } from '../components/liquid-glass/glass-lens';
 import { FadeIn } from '../components/motion/FadeIn';
 import { showToast } from '../components/ui/GlobalToast';
 import PageHeader from '../components/ui/PageHeader';
 import { useIsRTL } from '../hooks/useIsRTL';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   addBodyMeasurement,
   addBodyWeight,
@@ -69,6 +71,7 @@ export default function ProgressPage() {
   const navState = routeState as { tab?: string; subTab?: string; exercise?: string } | null;
   const [searchParams, setSearchParams] = useSearchParams();
   const isRTL = useIsRTL();
+  const reducedMotion = useReducedMotion();
   const [activeTab, setActiveTabState] = useState<ProgressTab>(() => {
     const requested = navState?.tab ?? searchParams.get('tab') ?? undefined;
     return TABS.some((t) => t.key === requested) ? (requested as ProgressTab) : 'overview';
@@ -276,55 +279,68 @@ export default function ProgressPage() {
           `px-5` (identical 20px) and the hand-rolled `pb-[max(7rem,…)]` that
           used to sit on the wash. */}
       <div className="page-shell page-shell--wide">
-        {/* Editorial Tab Bar — four primary sections */}
+        {/* Liquid Glass Tab Bar — four primary sections with WebGL2 travelling lens */}
         <FadeIn className="pt-4 pb-2">
           <div
-            className="flex gap-1 overflow-x-auto lg:gap-2"
+            data-glass-host
+            className="liquid-glass-rail relative isolate flex gap-1 p-1 rounded-full overflow-x-auto lg:inline-flex"
             style={{
-              borderBottom: '1px solid var(--fs-surface-2)',
               scrollbarWidth: 'none',
             }}
             role="tablist"
             aria-label="התקדמות"
           >
-            {TABS.map((tab, idx) => (
-              <button
-                type="button"
-                key={tab.key}
-                role="tab"
-                id={`progress-tab-${tab.key}`}
-                aria-selected={activeTab === tab.key}
-                aria-controls={`progress-panel-${tab.key}`}
-                tabIndex={activeTab === tab.key ? 0 : -1}
-                onClick={() => setActiveTab(tab.key)}
-                className="flex-1 lg:flex-none lg:px-5 lg:text-sm active:scale-[0.97] motion-reduce:active:scale-100"
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '10px 14px',
-                  minHeight: 44,
-                  justifyContent: 'center',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  letterSpacing: '-0.01em',
-                  fontWeight: activeTab === tab.key ? 600 : 500,
-                  color: activeTab === tab.key ? 'var(--fs-ink)' : 'var(--fs-muted)',
-                  background: 'none',
-                  border: 'none',
-                  borderBottom:
-                    activeTab === tab.key ? '2px solid var(--fs-accent)' : '2px solid transparent',
-                  cursor: 'pointer',
-                  transition: 'color 0.15s, border-color 0.15s, transform 0.1s',
-                  marginBottom: -1,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
+            <GlassLens value={activeTab} disabled={reducedMotion} />
+            {TABS.map((tab, idx) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  type="button"
+                  key={tab.key}
+                  role="tab"
+                  id={`progress-tab-${tab.key}`}
+                  aria-selected={isActive}
+                  aria-controls={`progress-panel-${tab.key}`}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => {
+                    if (!isActive) triggerHapticEffect('selection', 'light');
+                    setActiveTab(tab.key);
+                  }}
+                  className="relative flex-1 lg:flex-none lg:px-5 lg:text-sm rounded-full focus-ring active:scale-[0.97] motion-reduce:active:scale-100"
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '10px 14px',
+                    minHeight: 44,
+                    justifyContent: 'center',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 13,
+                    letterSpacing: '-0.01em',
+                    fontWeight: isActive ? 700 : 500,
+                    color: isActive ? 'var(--fs-ink)' : 'var(--fs-muted)',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    transition: 'color 150ms ease, transform 100ms ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isActive && (
+                    <span
+                      data-glass-highlight
+                      aria-hidden="true"
+                      className="liquid-glass-active-pill absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-20 inline-flex items-center gap-1.5">
+                    {tab.icon}
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </FadeIn>
 
@@ -450,6 +466,7 @@ export default function ProgressPage() {
         onSave={handleSaveWeight}
         onClose={handleCloseAddWeight}
         initialEntry={editingWeight}
+        suggestedWeight={latestWeight?.weight ?? null}
       />
       <AddMeasurementModal
         isOpen={showAddMeasurement}

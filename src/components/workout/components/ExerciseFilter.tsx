@@ -231,25 +231,50 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
           </button>
         )}
         <div className="exercise-filter-chips" role="group" aria-label="סינון לפי קבוצת שריר">
-          <button
-            type="button"
-            className="exercise-filter-chip"
-            aria-pressed={selectedMuscleGroup === 'all'}
-            onClick={() => onMuscleGroupChange('all')}
-          >
-            {ALL_LABEL}
-          </button>
-          {MUSCLE_FILTER_KEYS.map((group) => (
-            <button
-              type="button"
-              className="exercise-filter-chip"
-              key={group}
-              aria-pressed={selectedMuscleGroup === group}
-              onClick={() => onMuscleGroupChange(group)}
-            >
-              {translateMuscle(group)}
-            </button>
-          ))}
+          {(['all', ...MUSCLE_FILTER_KEYS] as const).map((group) => {
+            const isSelected = selectedMuscleGroup === group;
+            const label = group === 'all' ? ALL_LABEL : translateMuscle(group);
+            const showPourCount = isSelected && resultCount !== null && group !== 'all';
+            return (
+              <button
+                type="button"
+                className="exercise-filter-chip relative inline-flex items-center gap-1.5"
+                key={group}
+                aria-pressed={isSelected}
+                onClick={() => onMuscleGroupChange(group)}
+              >
+                <span>{label}</span>
+                <AnimatePresence initial={false}>
+                  {showPourCount && (
+                    <m.span
+                      key={resultCount}
+                      aria-hidden="true"
+                      dir="ltr"
+                      className="kinetic-number inline-flex items-center justify-center rounded-full px-1.5"
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.65 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65 }}
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 420, damping: 26 }
+                      }
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        lineHeight: '16px',
+                        minWidth: 18,
+                        background: 'color-mix(in srgb, currentColor 18%, transparent)',
+                      }}
+                    >
+                      {resultCount}
+                    </m.span>
+                  )}
+                </AnimatePresence>
+              </button>
+            );
+          })}
         </div>
         {resultCount !== null && (
           <p className="exercise-filter-row__count" role="status" aria-live="polite">

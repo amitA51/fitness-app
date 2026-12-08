@@ -280,25 +280,68 @@ export const WaterTracker = memo(function WaterTracker({
           </span>
         </div>
         <div
-          className="mt-2 fs-progress-track"
+          className="mt-2.5 brim-wave-track"
           role="progressbar"
           tabIndex={-1}
           aria-label="התקדמות שתיית מים"
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          style={{ height: 6 }}
+          style={{ height: 14 }}
         >
           <div
             ref={fillRef}
             className="fs-progress-fill"
             style={{
+              position: 'relative',
               height: '100%',
               width: '100%',
+              overflow: 'hidden',
+              borderRadius: 9999,
               transformOrigin: 'var(--progress-fill-origin-inline-start)',
               transform: `scaleX(${pct / 100})`,
               transition: reduced ? 'none' : fillTransition,
-              background: pct >= 100 ? goalReachedColor : undefined,
+              background:
+                pct >= 100
+                  ? goalReachedColor
+                  : 'linear-gradient(90deg, var(--fs-accent-2), var(--fs-accent))',
+            }}
+          >
+            {pct > 0 && (
+              <svg
+                aria-hidden="true"
+                className="brim-wave-svg"
+                viewBox="0 0 200 14"
+                preserveAspectRatio="none"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '200%',
+                  height: '100%',
+                  opacity: 0.28,
+                  pointerEvents: 'none',
+                }}
+              >
+                <path
+                  d="M0 5 Q 25 0, 50 5 T 100 5 T 150 5 T 200 5 L 200 0 L 0 0 Z"
+                  fill="#ffffff"
+                />
+              </svg>
+            )}
+          </div>
+          {/* Glossy liquid-glass specular top reflection */}
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              insetInline: 4,
+              top: 1.5,
+              height: 3,
+              borderRadius: 9999,
+              background:
+                'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)',
+              pointerEvents: 'none',
             }}
           />
         </div>

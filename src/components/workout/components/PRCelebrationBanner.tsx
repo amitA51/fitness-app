@@ -13,6 +13,7 @@ import { Trophy } from 'lucide-react';
 import React, { useEffect } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { type PersonalRecord, getPRDisplayText } from '../../../services/prService';
+import { GlassBadge } from '../../liquid-glass/glass-badge';
 
 const AUTO_HIDE_MS = 2500;
 
@@ -51,7 +52,7 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
           className="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none px-4"
         >
           <div
-            className="premium-dark-surface"
+            className="premium-dark-surface relative"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -64,6 +65,9 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
                 'var(--shadow-deep), 0 0 24px color-mix(in srgb, var(--fs-signal) 26%, transparent)',
             }}
           >
+            <GlassBadge className="absolute -top-2.5 start-3 bg-[var(--fs-signal)] text-[var(--fs-primary)]">
+              PR
+            </GlassBadge>
             <span
               style={{
                 width: 36,
