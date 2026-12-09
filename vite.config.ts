@@ -152,6 +152,22 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          // Camera form check: the MediaPipe WASM engine (~15 MB, content-hashed
+          // under /assets/) and the pose model (/pose/*.task, ~6 MB). Too big to
+          // precache for every install; cached on first camera use so the next
+          // workout works offline.
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              ((url.pathname.startsWith('/assets/') && url.pathname.endsWith('.wasm')) ||
+                (url.pathname.startsWith('/pose/') && url.pathname.endsWith('.task'))),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pose-model-cache',
+              expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           // NOTE: Supabase REST responses are intentionally NOT cached by the
           // service worker. Responses are scoped to the authenticated user and
           // caching them at the SW layer risks cross-user data leaks on shared

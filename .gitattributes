@@ -21,3 +21,6 @@
 *.woff binary
 *.woff2 binary
 *.ttf binary
+# MediaPipe pose model and WASM (camera form check)
+*.task binary
+*.wasm binary

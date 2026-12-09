@@ -36,9 +36,10 @@
 	<array>
 		<string>location</string>
 	</array>
-	<!-- A file picker inside the app can offer "Take Photo" for progress photos. -->
+	<!-- Progress photos, barcode scanning and the camera form check (rep counting
+	     and technique cues, processed on the device, never uploaded). -->
 	<key>NSCameraUsageDescription</key>
-	<string>המצלמה משמשת לצילום תמונות התקדמות, רק כשבוחרים לצלם.</string>
+	<string>המצלמה משמשת לצילום תמונות התקדמות, לסריקת ברקוד ולבדיקת תנועה באימון (ספירת חזרות והערות על הטכניקה). הווידאו נבדק בטלפון ולא נשלח לשום מקום.</string>
 	<!--
 	  Apple Health import (@capgo/capacitor-health, src/services/health/). Read
 	  only: workouts, heart rate, body weight. The app never writes to Health, but

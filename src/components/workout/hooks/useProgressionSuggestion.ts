@@ -9,10 +9,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { type RecoveryLog, getRecoveryLogsByDateRange } from '../../../services/bodyStatsService';
+import { type AthleteProfile, readAthleteProfile } from '../../../services/intelligence/profile';
 import {
   type ExerciseProgressionData,
   calculateProgression,
 } from '../../../services/progressionService';
+import { suggestStartWeight } from '../../../services/startWeight';
 import { calculateTrainingLoad } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
 import { toLocalDateStr } from '../../../utils/dateUtils';
@@ -121,6 +123,23 @@ export function toProgressionSuggestion(
     value,
     reason,
     ariaLabel: `${action}. ${reason}. לחיצה ממלאת את הסט הנוכחי`,
+  };
+}
+
+/** A first working weight for a never-logged exercise, or null. */
+export function startWeightSuggestion(
+  exerciseName: string,
+  profile: AthleteProfile = readAthleteProfile()
+): ProgressionSuggestion | null {
+  const start = suggestStartWeight(exerciseName, profile);
+  if (!start) return null;
+  return {
+    kind: 'hold',
+    weight: start.kg,
+    reps: null,
+    value: start.label,
+    reason: `משקל התחלה מוצע. ${start.hint}`,
+    ariaLabel: `להתחיל ב־${start.label}. ${start.hint}. לחיצה ממלאת את הסט הנוכחי`,
   };
 }
 
@@ -256,6 +275,10 @@ export function useProgressionSuggestion({
       recoveryScore,
       fatigueScore,
     });
+    // Never logged this movement: offer a first working weight from the
+    // trainee's bodyweight, sex, experience and age (IronM's starting-weight
+    // table) instead of an empty chip.
+    if (verdict.history.length === 0) return startWeightSuggestion(exerciseName);
     return toProgressionSuggestion(verdict);
   }, [
     coachPrescribed,

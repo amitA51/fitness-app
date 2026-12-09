@@ -3,6 +3,7 @@
 // No dark hero panel, no internal SlideToComplete
 
 import {
+  Camera,
   Check,
   ChevronLeft,
   Copy,
@@ -28,6 +29,7 @@ import {
   lazy,
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,6 +39,7 @@ import { translateMuscle } from '../../../constants/muscleNames';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useMountWhileOpen } from '../../../hooks/useMountWhileOpen';
+import { KIND_SETUP, formCheckKindFor } from '../../../services/formCheck/moves';
 import type { Exercise, RpeTag, SetSegment, SetTechnique, WorkoutSet } from '../../../types';
 import { resolveCardioActivity } from '../../../utils/cardio';
 import { isBarbellExercise } from '../../../utils/plateCalculator';
@@ -46,6 +49,7 @@ import type { IntervalResult } from '../core/intervalTimer';
 import type { SupersetGroup, SwapLibraryMeta } from '../core/workoutTypes';
 import { usePreviousSetData } from '../hooks/usePreviousSetData';
 import { useProgressionSuggestion } from '../hooks/useProgressionSuggestion';
+import { useWeightTypoGuard } from '../hooks/useWeightTypoGuard';
 import ActionChip from './ActionChip';
 import CardioSetInputs from './CardioSetInputs';
 import DesktopSetTable from './DesktopSetTable';
@@ -65,6 +69,8 @@ const IntervalTimer = lazy(() => import('./IntervalTimer'));
 const RPEPicker = lazy(() => import('./RPEPicker'));
 const SetEditBottomSheet = lazy(() => import('./SetEditBottomSheet'));
 const WorkoutToolsSheet = lazy(() => import('./WorkoutToolsSheet'));
+// The camera form check pulls in the pose engine: load it only when opened.
+const FormCheckOverlay = lazy(() => import('../../formCheck/FormCheckOverlay'));
 
 // ============================================================
 // TYPES
@@ -191,6 +197,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     const alternativesMounted = useMountWhileOpen(showAlternatives);
     const [showIntervalTimer, setShowIntervalTimer] = useState(false);
     const intervalTimerMounted = useMountWhileOpen(showIntervalTimer);
+    const [showFormCheck, setShowFormCheck] = useState(false);
+    const formCheckMounted = useMountWhileOpen(showFormCheck);
     const haptics = useHapticFeedback();
 
     const { previousSet, previousSets, showGhostWeight, showGhostReps } = usePreviousSetData(
@@ -200,6 +208,26 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       showGhostValues,
       exercise.sets
     );
+
+    // "800 instead of 80?" — a non-blocking toast with a one-tap revert when the
+    // typed weight is far stronger than last time (IronM's live weight guard).
+    const setsRef = useRef(exercise.sets);
+    setsRef.current = exercise.sets;
+    const revertWeight = useCallback(
+      (setId: string, w: number) => {
+        // The toast lives 6 s: the set may already be done. Fix THAT set.
+        const idx = setsRef.current?.findIndex((s) => s.id === setId) ?? -1;
+        if (idx === displaySetIndex || idx < 0 || !onEditSet) onUpdateSet('weight', w);
+        else onEditSet(idx, { weight: w });
+      },
+      [displaySetIndex, onEditSet, onUpdateSet]
+    );
+    useWeightTypoGuard({
+      setId: currentSet.id,
+      weight: currentSet.weight,
+      previousSets,
+      onRevert: revertWeight,
+    });
 
     const completedSetsCount = useMemo(
       () => exercise.sets?.filter((s) => s.completedAt).length || 0,
@@ -642,8 +670,18 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     const showInlineAddSet = !isExerciseComplete && !!onAddSet;
     const showUndoChip = completedSetsCount > 0 && !!onUndo;
     const showAiChip = !!onOpenAICoach;
+    // Camera form check: only for movements the camera can actually judge.
+    const formCheckKind = cardioActivity ? null : formCheckKindFor(exercise.name);
+    const showFormCheckChip = !!formCheckKind && !isExerciseComplete;
+    // The camera watches ONE exercise: if the workout moves on (a superset
+    // rotation, "next exercise"), close it rather than count into the new one.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only the identity change matters.
+    useEffect(() => {
+      setShowFormCheck(false);
+    }, [exercise.id]);
     // Chip count drives both whether the row renders and whether it can overflow.
     const actionChipCount =
+      (showFormCheckChip ? 1 : 0) +
       (showWarmupChip ? 1 : 0) +
       (showAlternativesChip ? 1 : 0) +
       (showInlineAddSet ? 1 : 0) +
@@ -789,6 +827,14 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             {/* Desktop direct tool strip — surfaces plate calc, AI coach, swap, superset & timer inline */}
             {isDesktop && (
               <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+                {showFormCheckChip && (
+                  <ActionChip
+                    icon={<Camera size={14} strokeWidth={2.5} aria-hidden="true" />}
+                    label="בדיקה במצלמה"
+                    onClick={() => setShowFormCheck(true)}
+                    ariaLabel="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
+                  />
+                )}
                 {showAiChip && (
                   <ActionChip
                     icon={<Sparkles size={14} strokeWidth={2.5} />}
@@ -1548,6 +1594,17 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     WebkitMaskImage: actionRowOverflows ? ACTION_ROW_EDGE_FADE : undefined,
                   }}
                 >
+                  {showFormCheckChip && (
+                    <ActionChip
+                      icon={<Camera size={14} strokeWidth={2.5} aria-hidden="true" />}
+                      label="מצלמה"
+                      onClick={() => {
+                        haptics.impact('light');
+                        setShowFormCheck(true);
+                      }}
+                      ariaLabel="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
+                    />
+                  )}
                   {showWarmupChip && onAddWarmupRamp && (
                     <ActionChip
                       icon={<Flame size={14} strokeWidth={2.5} aria-hidden="true" />}
@@ -1627,6 +1684,25 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             Each is gated on `*Mounted` so a sheet the user has not opened is
             never constructed, and a sheet being dismissed survives long enough
             to animate out. `isOpen` still drives the sheet's own transition. */}
+        {formCheckKind && formCheckMounted && (
+          <Suspense fallback={null}>
+            <FormCheckOverlay
+              isOpen={showFormCheck}
+              onClose={() => setShowFormCheck(false)}
+              exerciseName={exercise.name || ''}
+              kind={formCheckKind}
+              canLog={!isExerciseComplete}
+              onCount={(value) => {
+                // Holds (plank) are logged in seconds, everything else in reps.
+                if (timedHold || KIND_SETUP[formCheckKind].hold) {
+                  onEditSet?.(displaySetIndex, { duration: value });
+                } else onUpdateSet('reps', value);
+              }}
+              onCompleteSet={onCompleteSet}
+            />
+          </Suspense>
+        )}
+
         {toolsSheetMounted && (
           <Suspense fallback={null}>
             <WorkoutToolsSheet

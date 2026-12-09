@@ -32,7 +32,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AiAnswerFooter } from '../components/ai/AiAnswerFooter';
 import { QuickPromptBar } from '../components/ai/QuickPromptBar';
 import PageHeader from '../components/ui/PageHeader';
@@ -453,8 +453,22 @@ export function AiCoachPage() {
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
 
-  const [input, setInput] = useState('');
+  // Another screen can hand over a ready-made question (e.g. a camera form
+  // check report) via router state. It lands in the box, not sent: the
+  // trainee reads it, adds a line if they like, and sends it themselves.
+  const location = useLocation();
+  const [input, setInput] = useState(() => {
+    const prefill = (location.state as { prefill?: unknown } | null)?.prefill;
+    return typeof prefill === 'string' ? prefill.slice(0, QUESTION_MAX_CHARS) : '';
+  });
   const [consent, setConsent] = useState(() => hasAiShareConsent('coach'));
+  // Consume the hand-over once: a refresh or "back" must not refill the box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run once on arrival.
+  useEffect(() => {
+    if ((location.state as { prefill?: unknown } | null)?.prefill) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, []);
   const [streaming, setStreaming] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [streamingReply, setStreamingReply] = useState('');

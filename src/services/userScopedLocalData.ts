@@ -54,6 +54,9 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     'running_goal_v1',
     'cardio_last_activity',
     'cardio_live_v1',
+    // Camera form check: what it found per set, and the voice setting.
+    'form_check_history_v1',
+    'form_check_prefs_v1',
     // First run: the "I'm a coach" answer (appOnboarding COACH_INTENT_KEY) and
     // the built-in template releases already offered to this library
     // (dataService). Both belong to the account, like onboarding_completed.

@@ -14,6 +14,7 @@ import {
   calculateRecoveryScore,
   computeWeightRateOfChange,
 } from '../bodyStatsService';
+import { formCheckContextLines } from '../formCheck/history';
 import {
   type NutritionAdherence,
   computeNutritionAdherence,
@@ -142,6 +143,11 @@ export interface AIContext {
   weightTrend: WeightRateOfChange | null;
   /** Active schedule, target frequency, equipment, and program pointer. */
   activeSchedule: ActiveScheduleContext;
+  /**
+   * Latest camera form checks (≤3 from the last 30 days), already in Hebrew —
+   * measured on the device by rules, not guessed by a model.
+   */
+  formChecks?: readonly string[];
 }
 
 const normalizeExerciseName = (name: string | null | undefined): string =>
@@ -460,6 +466,19 @@ export function buildSystemPrompt(context: AIContext): string {
         ...noteSignals.map(
           (s) => `• ${s.date} · ${sanitize(s.exerciseName)}: ${sanitizeText(s.detail, 80)}`
         ),
+      ],
+    });
+  }
+
+  // Priority 9: Camera form checks — measured faults per rep, so "what was
+  // wrong with my squat?" is answered from data instead of guessed.
+  if (context.formChecks && context.formChecks.length > 0) {
+    sections.push({
+      id: 'formChecks',
+      priority: 9,
+      lines: [
+        '--- בדיקות תנועה במצלמה (נמדדו בטלפון לפי כללים, לא הערכה של מודל) ---',
+        ...context.formChecks.map((l) => `• ${sanitizeText(l, 160)}`),
       ],
     });
   }
@@ -932,6 +951,7 @@ export function buildContext(
     cardio: buildCardioSummary(sessions, now),
     recentPRs,
     painAndNoteSignals,
+    formChecks: formCheckContextLines(now),
     plateauAnalysis,
     weightTrend,
     activeSchedule,

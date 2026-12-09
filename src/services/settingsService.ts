@@ -6,7 +6,7 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { WorkoutSession } from '../types';
 import { logger } from '../utils/logger';
-import { calculateTDEE, getMacroGoalsForGoal } from '../utils/tdee';
+import { calculateBMR, calculateTDEE, getMacroGoalsForGoal, safeCalorieFloor } from '../utils/tdee';
 import { exportWorkoutHistoryCSV } from './exportService';
 import { STORES, dbGetAll, dbPut } from './indexedDBCore';
 import { MIRRORED_LOCAL_KEYS, mirrorLocalKey } from './localStateMirror';
@@ -52,6 +52,26 @@ export function computeMacrosFromProfile(input: ComputeMacrosInput): MacroResult
     input.activityLevel
   );
   return getMacroGoalsForGoal(tdee, input.weightGoal);
+}
+
+/**
+ * The calorie level a warning should start below for this profile: the safety
+ * floor (never under BMR; 1,500 / 1,200 kcal), but never above the body's own
+ * maintenance — a small, sedentary person may maintain under 1,500. Uses BMR
+ * alone when the activity level is unknown. 0 when it can't be computed.
+ */
+export function calorieFloorFromProfile(input: Omit<ComputeMacrosInput, 'weightGoal'>): number {
+  const bmr = calculateBMR(input.weightKg, input.heightCm, input.age, input.gender);
+  const floor = safeCalorieFloor(bmr, input.gender);
+  if (!floor) return 0;
+  const { tdee } = calculateTDEE(
+    input.weightKg,
+    input.heightCm,
+    input.age,
+    input.gender,
+    input.activityLevel
+  );
+  return tdee > 0 ? Math.min(floor, tdee) : floor;
 }
 
 // ─── DB Clear orchestration ─────────────────────────────────────────────────

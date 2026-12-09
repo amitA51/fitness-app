@@ -6,12 +6,27 @@ export type ActivityMultiplier = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export interface TDEEResult {
   bmr: number; // Base Metabolic Rate
   tdee: number; // Total Daily Energy Expenditure
-  cut: number; // Weight loss (-500 kcal)
+  cut: number; // Weight loss: TDEE − 500, never under the safety floor
   maintain: number; // Maintain weight
   bulk: number; // Gain weight (+300 kcal)
   protein: number; // Recommended protein (g)
   carbs: number; // Recommended carbs (g)
   fat: number; // Recommended fat (g)
+  /** Lowest safe daily target (see safeCalorieFloor); 0 when unknown. */
+  floor?: number;
+}
+
+/**
+ * Safety floor for any daily calorie target we compute: never below the
+ * resting burn (BMR), and never below 1,500 kcal for men / 1,200 kcal for
+ * everyone else — the floor IronM (github.com/thetahealth/ironm, Apache-2.0,
+ * metrics.safe_floor) enforces in code. Returns 0 when BMR is unknown.
+ */
+export const CALORIE_FLOOR_MALE = 1500;
+export const CALORIE_FLOOR_OTHER = 1200;
+export function safeCalorieFloor(bmr: number, gender: 'male' | 'female' | 'other' | ''): number {
+  if (!(bmr > 0)) return 0;
+  return Math.max(bmr, gender === 'male' ? CALORIE_FLOOR_MALE : CALORIE_FLOOR_OTHER);
 }
 
 export type WeightGoal = 'lose' | 'maintain' | 'gain';
@@ -97,8 +112,11 @@ export function calculateTDEE(
     return UNKNOWN_TDEE;
   }
   const tdee = Math.round(bmr * multiplier);
+  const floor = safeCalorieFloor(bmr, gender);
 
-  const cut = tdee - 500;
+  // A 500 kcal deficit, but never under the safety floor (and never above
+  // maintenance, for a very small, sedentary body whose floor sits near TDEE).
+  const cut = Math.min(tdee, Math.max(tdee - 500, floor));
   const maintain = tdee;
   const bulk = tdee + 300;
 
@@ -109,7 +127,7 @@ export function calculateTDEE(
   const carbs = Math.round((tdee * 0.4) / 4);
   const fat = Math.round((tdee - protein * 4 - carbs * 4) / 9);
 
-  return { bmr, tdee, cut, maintain, bulk, protein, carbs, fat };
+  return { bmr, tdee, cut, maintain, bulk, protein, carbs, fat, floor };
 }
 
 export function getMacroGoalsForGoal(

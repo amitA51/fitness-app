@@ -76,6 +76,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
+      Camera: the barcode scanner and the camera form check (src/services/formCheck)
+      open it through getUserMedia inside the WebView; Capacitor's WebChromeClient
+      asks for the runtime permission only when it is declared here. Frames are
+      processed on the device and never uploaded. Not required: phones and tablets
+      without a camera still install the app.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!--
       @capacitor/local-notifications 8.3.1 declares SCHEDULE_EXACT_ALARM in its own
       manifest. Workout reminders do not need minute precision, and every request
       is built with isExactNotification: false (src/services/localReminders.ts), so

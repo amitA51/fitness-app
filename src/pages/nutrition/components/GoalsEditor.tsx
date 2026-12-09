@@ -1,5 +1,5 @@
 import { Droplets, GlassWater, Lock, Repeat2, Sparkles, Zap } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { Sheet } from '../../../components/ui/Sheet';
 import { useIsRTL } from '../../../hooks/useIsRTL';
@@ -9,7 +9,10 @@ import {
   computeSuggestedRestDayMacros,
   readStoredNutritionGoals,
 } from '../../../services/nutritionService';
-import { computeMacrosFromProfile } from '../../../services/settingsService';
+import {
+  calorieFloorFromProfile,
+  computeMacrosFromProfile,
+} from '../../../services/settingsService';
 import { getWaterSettings, saveWaterSettings } from '../../../services/waterService';
 import type { MacroNutrients } from '../../../types';
 import { safeJsonParse } from '../../../utils/safeJson';
@@ -78,6 +81,41 @@ interface NumberFieldProps {
   disabled?: boolean;
   icon?: React.ReactNode;
   onChange: (value: number) => void;
+}
+
+function CalorieFloorNote({
+  floor,
+  calories,
+  restCalories,
+}: {
+  floor: number;
+  calories: number;
+  restCalories: number;
+}) {
+  const low = [calories, restCalories].filter((c) => c > 0 && c < floor);
+  if (!floor || low.length === 0) return null;
+  return (
+    <p
+      role="status"
+      style={{
+        margin: 0,
+        padding: '10px 12px',
+        borderRadius: 'var(--radius-md)',
+        background: 'color-mix(in srgb, var(--fs-warn) 10%, var(--fs-surface))',
+        border: '1px solid color-mix(in srgb, var(--fs-warn) 35%, transparent)',
+        color: 'var(--fs-ink)',
+        fontFamily: 'var(--font-body)',
+        fontSize: 13,
+        lineHeight: 1.5,
+      }}
+    >
+      היעד נמוך מהמינימום הבטוח לגוף שלך —{' '}
+      <span dir="ltr" className="kinetic-number">
+        {floor.toLocaleString('he-IL')}
+      </span>{' '}
+      קק״ל ביום (לא פחות ממה שהגוף שורף במנוחה). ירידה מתחת לזה — רק בליווי מקצועי.
+    </p>
+  );
 }
 
 function NumberField({ label, unit, value, disabled, icon, onChange }: NumberFieldProps) {
@@ -216,6 +254,20 @@ export const GoalsEditor = memo(function GoalsEditor({
     if (coachTarget) return;
     setRestDraft(computeSuggestedRestDayMacros(draft));
   };
+
+  // The safe minimum for this body (never below resting burn; 1,500 / 1,200).
+  // A lower target is allowed — some people diet under supervision — but the
+  // editor says so plainly instead of saving it silently.
+  const calorieFloor = useMemo(() => {
+    const stored = safeJsonParse<StoredProfile>(localStorage.getItem('user_profile')) ?? {};
+    return calorieFloorFromProfile({
+      weightKg: typeof stored.weight === 'number' ? stored.weight : null,
+      heightCm: typeof stored.height === 'number' ? stored.height : null,
+      age: typeof stored.age === 'number' ? stored.age : null,
+      gender: stored.gender ?? '',
+      activityLevel: stored.activityLevel ?? '',
+    });
+  }, []);
 
   const handleAutoCalc = () => {
     const stored = safeJsonParse<StoredProfile>(localStorage.getItem('user_profile')) ?? {};
@@ -361,6 +413,11 @@ export const GoalsEditor = memo(function GoalsEditor({
             onChange={(v) => setField(f.key, v)}
           />
         ))}
+        <CalorieFloorNote
+          floor={calorieFloor}
+          calories={draft.calories}
+          restCalories={cyclingEnabled ? restDraft.calories : 0}
+        />
 
         {/* Optional training-day vs rest-day macro cycling */}
         <div className="pt-4 mt-2 space-y-3" style={{ borderTop: '1px solid var(--color-border)' }}>
