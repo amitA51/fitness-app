@@ -158,7 +158,10 @@ beforeEach(async () => {
   core = await import('../indexedDBCore');
   await core.clearDatabase();
   pull = await import('../supabaseSyncPull');
-});
+  // resetModules() means every test re-imports the whole sync module graph;
+  // on a loaded CI runner with coverage instrumentation that has taken over
+  // the default 10 s hook timeout.
+}, 30_000);
 
 afterEach(() => {
   vi.useRealTimers();
