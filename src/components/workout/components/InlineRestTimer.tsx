@@ -1,26 +1,17 @@
-// InlineRestTimer - Fresh Steel compact rest timer
-// Accent progress ring · surface-2 bg · compact layout
-//
-// Final-5s urgency: the ring thickens (7→9px), recolors to --fs-warn, pulses
-// faster and gains a --fs-warn radial glow; heavy impact haptics fire at the
-// 3/2/1 marks (rest-end audio/haptics at 0 are owned by WorkoutProvider). ALL
-// escalation (pulse, glow, haptics) is gated by prefers-reduced-motion — when
-// reduced, only the color and the number change, with no pulse, glow, or haptic
-// escalation.
+// InlineRestTimer - Warm Copper Atmospheric Segmented-Arc Rest Card
+// Mirrors the video's active rest dial: pill badge + elapsed/total rest +
+// radial tick countdown arc with flanking -15/+15 circular buttons + live
+// 3-col telemetry tray (Volume | Sets | Next) + 1-tap post-set RIR quick-rate.
 
 import { ChevronDown, Link2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
-import {
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
-} from '../../liquid-glass/glass-button-group';
+import { SegmentedArcGauge } from '../../atmospheric';
 import { SplitFlapDigits } from '../../ui/SplitFlapDigits';
 import { useWorkoutSettings } from '../hooks/useWorkoutSettings';
-import { useRestTimer } from '../hooks/useWorkoutTimer';
+import { formatTime, useRestTimer } from '../hooks/useWorkoutTimer';
 
 const REST_PRESETS_SEC = [45, 60, 90, 120, 180, 300] as const;
 
@@ -41,31 +32,22 @@ function formatPresetLabel(seconds: number): { num: string; unit: string } {
 interface InlineRestTimerProps {
   active: boolean;
   endTime: number | null;
-  /** Configured total rest duration (seconds) from reducer state so +/-15s keeps ring progress accurate. */
   totalTime?: number;
   onSkip: () => void;
   onAddTime: (seconds: number) => void;
-  /** Direct SET_REST_TIME dispatch for preset pills (45/60/90/120/180/300s). */
   onSetRestTime?: (seconds: number) => void;
   nextSetHint?: string;
-  /** Planned weight (kg) for the upcoming set — shown as a dir="ltr" chip. */
   nextSetWeight?: number;
-  /** Planned reps for the upcoming set — shown as a dir="ltr" chip. */
   nextSetReps?: number;
-  /** Next exercise name when inside a superset/circuit. */
   supersetNextExerciseName?: string;
-  /** Current RPE value on the most recently completed set (highlights active RIR quick-rate pill). */
   lastCompletedSetRpe?: number | null;
-  /** 1-tap post-set RPE/RIR patch for the just-completed set during rest. */
   onRateLastSet?: (rpe: number | null) => void;
-  /** Freeze the countdown while the workout is paused. */
   isPaused?: boolean;
-  /**
-   * "התחל את הסט הבא": skip rest AND jump straight to entering the next set's
-   * weight (removes the skip-then-find-input step). Falls back to onSkip when
-   * not provided.
-   */
   onStartNextSet?: () => void;
+  /** Live workout telemetry rendered inside the recessed 3-col tray. */
+  totalVolume?: number;
+  completedWorkingSets?: number;
+  totalWorkingSets?: number;
 }
 
 const InlineRestTimer = memo<InlineRestTimerProps>(
@@ -84,13 +66,12 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
     onRateLastSet,
     isPaused = false,
     onStartNextSet,
+    totalVolume = 0,
+    completedWorkingSets = 0,
+    totalWorkingSets = 0,
   }) => {
-    // Tap the ring to expand into a large glanceable countdown + bigger target
-    // readout. Collapsed by default to keep the header compact.
     const [expanded, setExpanded] = useState(false);
-    // Body for the screen-off rest-end notification: the next-set hint plus the
-    // planned target (e.g. "הסט הבא · 02 · 60ק״ג × 8"). Falls back to the hint
-    // alone, then a generic body inside the hook.
+
     const notifyBody = (() => {
       const parts: string[] = [];
       if (supersetNextExerciseName) {
@@ -110,30 +91,20 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
 
     const {
       formatted,
-      progress: hookProgress,
       timeLeft,
       totalTime: hookTotalTime,
     } = useRestTimer(endTime, active, isPaused, notifyBody, configuredTotalTime);
 
-    // Keep ring total accurate across +/-15s taps by honoring reducer totalTime
-    // rather than resetting the ring to 0% whenever endTime changes.
-    const effectiveTotalTime = Math.max(configuredTotalTime ?? 0, hookTotalTime, timeLeft);
-    const progress =
-      effectiveTotalTime > 0
-        ? Math.min(100, Math.max(0, ((effectiveTotalTime - timeLeft) / effectiveTotalTime) * 100))
-        : hookProgress;
+    const effectiveTotalTime = Math.max(configuredTotalTime ?? 0, hookTotalTime, timeLeft, 1);
+    const remainingPct = Math.min(100, Math.max(0, (timeLeft / effectiveTotalTime) * 100));
 
     const prefersReduced = useReducedMotion();
     const haptics = useHapticFeedback();
-    // Audio cues honor voiceCountdownEnabled / countdownBeepEnabled inside these
-    // helpers, so we can call them unconditionally and let settings gate output.
     const { announceCountdown, announceReady, get } = useWorkoutSettings();
 
     const isFinalCountdown = active && timeLeft <= 5 && timeLeft > 0;
 
-    // Per-second escalation: heavy impact at the 3/2/1 marks.
-    // Rest-end (sec === 0) vibration & sound are owned solely by WorkoutProvider
-    // (REST_END) so foreground completion never double-buzzes or double-beeps.
+    // Heavy haptics at 3 / 2 / 1
     const lastSecondRef = useRef<number | null>(null);
     useEffect(() => {
       if (!active || isPaused) {
@@ -144,18 +115,13 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
       if (sec === lastSecondRef.current) return;
       const prev = lastSecondRef.current;
       lastSecondRef.current = sec;
-      // Only react to a genuine downward tick (skip the initial mount seed and
-      // any upward jump from +15s, which would otherwise misfire the buzz).
       if (prev === null || sec >= prev) return;
       if (sec === 3 || sec === 2 || sec === 1) {
         haptics.impact('heavy');
       }
     }, [timeLeft, active, isPaused, haptics]);
 
-    // ── COUNTDOWN AUDIO ───────────────────────────────────────────────────
-    // Per-second beeps/voice for 10..1s. At sec === 0, ONLY fire spoken voice
-    // when voiceCountdownEnabled is explicitly on — never audioBeep.playReady(),
-    // because WorkoutProvider plays the canonical rest-end sound once.
+    // Countdown audio cues
     const lastAudioSecondRef = useRef<number | null>(null);
     useEffect(() => {
       if (!active || isPaused) {
@@ -166,7 +132,6 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
       if (sec === lastAudioSecondRef.current) return;
       const prev = lastAudioSecondRef.current;
       lastAudioSecondRef.current = sec;
-      // Only react to a genuine downward tick (skip mount seed + +15s jumps).
       if (prev === null || sec >= prev) return;
       if (sec > 0 && sec <= 10) {
         announceCountdown(sec, effectiveTotalTime || sec);
@@ -175,8 +140,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
       }
     }, [timeLeft, active, isPaused, effectiveTotalTime, announceCountdown, announceReady, get]);
 
-    // Desktop keyboard convenience while resting: +/= adds 15s, - subtracts 15s,
-    // Escape skips rest (ignored when typing inside an input or when a dialog is open).
+    // Desktop keyboard shortcuts (+ / - / Escape)
     useEffect(() => {
       if (!active || isPaused) return;
       const onKeyDown = (e: KeyboardEvent) => {
@@ -209,13 +173,6 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
 
     if (!active) return null;
 
-    const size = 52;
-    // Final-5s urgency thickens the ring (7→9px) so it reads at a glance.
-    const stroke = isFinalCountdown ? 9 : 7;
-    const radius = (size - stroke) / 2;
-    const circumference = 2 * Math.PI * radius;
-    const offset = circumference * (1 - Math.min(1, Math.max(0, progress / 100)));
-
     const handleAddTime = (seconds: number) => {
       triggerHaptic('light');
       onAddTime(seconds);
@@ -241,13 +198,6 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
       onSkip();
     };
 
-    const handleToggleExpand = () => {
-      triggerHaptic('light');
-      setExpanded((prev) => !prev);
-    };
-
-    // "התחל את הסט הבא": skip rest and jump to entering the next set. Collapses
-    // the panel first so the header is clean when the numpad/input takes focus.
     const handleStartNextSet = () => {
       triggerHaptic('medium');
       setExpanded(false);
@@ -257,239 +207,68 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
     const hasTarget = nextSetWeight > 0 || nextSetReps > 0;
 
     return (
-      <>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label="טיימר מנוחה"
+        className="px-3.5 pt-2.5 pb-1 flex-shrink-0"
+      >
         <div
-          role="status"
-          aria-live="polite"
-          aria-label="טיימר מנוחה"
-          className="accent-glow"
+          data-atmo="strength"
+          className="atmo-hero-card max-w-[1360px] mx-auto w-full"
           style={{
-            padding: '10px 16px',
-            background: isFinalCountdown
-              ? 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-warn) 10%, var(--fs-surface)) 100%)'
-              : 'linear-gradient(180deg, var(--fs-surface) 0%, color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface)) 100%)',
-            borderBottom: isFinalCountdown
-              ? '2px solid var(--fs-warn)'
-              : '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+            padding: '13px 14px 12px',
+            borderRadius: 24,
             boxShadow:
               isFinalCountdown && !prefersReduced
-                ? '0 4px 20px color-mix(in srgb, var(--fs-warn) 35%, transparent)'
-                : 'var(--elevation-1)',
-            transition: prefersReduced ? 'none' : 'background 0.3s ease, box-shadow 0.3s ease',
-            flexShrink: 0,
+                ? '0 0 28px rgba(var(--atmo-strength-rgb), 0.36)'
+                : undefined,
           }}
         >
-          <div
-            className="max-w-[1360px] mx-auto w-full"
-            style={{
-              display: 'flex',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
-          >
-            <button
-              type="button"
-              onClick={handleToggleExpand}
-              aria-expanded={expanded}
-              aria-label={expanded ? 'כיווץ טיימר המנוחה' : 'הרחבת טיימר המנוחה'}
-              className="focus-ring rounded-xl transition-transform duration-150 active:scale-[0.98]"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                background: 'transparent',
-                border: 'none',
-                padding: '2px 4px',
-                margin: 0,
-                cursor: 'pointer',
-                textAlign: 'start',
-                font: 'inherit',
-                color: 'inherit',
-                minWidth: 0,
-              }}
-            >
-              <svg
-                width={size}
-                height={size}
-                viewBox={`0 0 ${size} ${size}`}
-                style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}
-                aria-hidden="true"
+          {/* Top bar: Rest pill (start) + Presets toggle & Skip pill (end) */}
+          <div className="flex items-center justify-between gap-2 mb-0.5">
+            <span className="atmo-pill" style={{ padding: '4px 11px', fontSize: 11.5 }}>
+              {supersetNextExerciseName ? (
+                <>
+                  <Link2 size={12} aria-hidden="true" />
+                  <span className="truncate max-w-[150px]">
+                    הבא בסופרסט: {supersetNextExerciseName}
+                  </span>
+                </>
+              ) : (
+                'מנוחה'
+              )}
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setExpanded((prev) => !prev);
+                }}
+                aria-expanded={expanded}
+                aria-label={expanded ? 'הסתרת זמני מנוחה מהירים' : 'זמני מנוחה מהירים'}
+                className="focus-ring inline-flex items-center gap-1 px-2.5 rounded-full text-xs font-semibold"
+                style={{
+                  minHeight: 34,
+                  background: 'var(--atmo-control-bg)',
+                  border: '1px solid var(--atmo-control-border)',
+                  color: 'var(--atmo-text)',
+                  cursor: 'pointer',
+                }}
               >
-                <circle
-                  className="ring-track"
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  fill="var(--fs-rubber)"
-                  strokeWidth={stroke}
-                />
-                {/* Final-5s: ring recolors to --fs-warn (.warn) — NOT .signal, which
-                  is reserved for PR celebration. Stroke also thickens (7→9px). */}
-                <circle
-                  className={`ring-progress${isFinalCountdown ? ' warn' : ''}`}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  fill="none"
-                  strokeWidth={stroke}
-                  strokeDasharray={circumference}
-                  strokeDashoffset={offset}
-                  strokeLinecap="round"
+                <span>זמנים</span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
                   style={{
-                    transition: prefersReduced
-                      ? 'none'
-                      : 'stroke-dashoffset 1s linear, stroke 0.3s ease, stroke-width 0.3s ease',
+                    transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: prefersReduced ? 'none' : 'transform 180ms ease',
                   }}
                 />
-              </svg>
+              </button>
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <div
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 28,
-                      lineHeight: 1,
-                      color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-heading)',
-                      fontVariantNumeric: 'tabular-nums',
-                      letterSpacing: '-0.02em',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      transition: 'color 0.2s ease',
-                    }}
-                  >
-                    {isFinalCountdown && (
-                      <span
-                        className="breathing-dot warn"
-                        aria-hidden="true"
-                        style={{ animationDuration: prefersReduced ? undefined : '0.6s' }}
-                      />
-                    )}
-                    <SplitFlapDigits value={formatted} />
-                  </div>
-                  <ChevronDown
-                    size={16}
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                    style={{
-                      color: 'var(--fs-muted)',
-                      transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: prefersReduced ? 'none' : 'transform 200ms ease',
-                      flexShrink: 0,
-                    }}
-                  />
-                </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 12,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--fs-accent-text)',
-                    marginTop: 2,
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 6,
-                  }}
-                >
-                  {supersetNextExerciseName ? (
-                    <span className="inline-flex items-center gap-1 truncate max-w-[200px]">
-                      <Link2
-                        size={12}
-                        strokeWidth={2.5}
-                        aria-hidden="true"
-                        style={{ flexShrink: 0 }}
-                      />
-                      <span className="truncate">הבא בסופרסט: {supersetNextExerciseName}</span>
-                    </span>
-                  ) : (
-                    <span>{nextSetHint || 'מנוחה'}</span>
-                  )}
-                  {(nextSetWeight > 0 || nextSetReps > 0) && (
-                    <span
-                      className="px-2 py-0.5 rounded-full inline-flex items-center gap-1"
-                      style={{
-                        background: 'var(--fs-surface-2)',
-                        color: 'var(--fs-heading)',
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 11,
-                        fontWeight: 600,
-                      }}
-                    >
-                      {nextSetWeight > 0 && (
-                        <>
-                          <span dir="ltr" className="kinetic-number">
-                            {nextSetWeight}
-                          </span>{' '}
-                          ק״ג
-                        </>
-                      )}
-                      {nextSetWeight > 0 && nextSetReps > 0 ? ' × ' : ''}
-                      {nextSetReps > 0 && (
-                        <span dir="ltr" className="kinetic-number">
-                          {nextSetReps}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-              <GlassButtonGroup
-                aria-label="התאמת זמן מנוחה"
-                size="md"
-                material="tinted"
-                className="bg-[var(--fs-surface-2)] text-[var(--fs-ink)] border border-[var(--color-border)]"
-              >
-                <GlassButtonGroupItem
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    handleAddTime(-15);
-                  }}
-                  onClick={(e) => {
-                    if (e.detail === 0) handleAddTime(-15);
-                  }}
-                  aria-label="הפחתת 15 שניות"
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
-                >
-                  <span dir="ltr">-15</span>
-                </GlassButtonGroupItem>
-                <GlassButtonGroupSeparator />
-                <GlassButtonGroupItem
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    handleAddTime(15);
-                  }}
-                  onClick={(e) => {
-                    if (e.detail === 0) handleAddTime(15);
-                  }}
-                  aria-label="הוספת 15 שניות"
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
-                >
-                  <span dir="ltr">+15</span>
-                </GlassButtonGroupItem>
-              </GlassButtonGroup>
               <button
                 type="button"
                 onPointerDown={(e) => {
@@ -500,20 +279,13 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                   if (e.detail === 0) handleSkip();
                 }}
                 aria-label="דילוג על המנוחה"
-                className="focus-ring transition-[transform,filter] duration-100 hover:brightness-[0.97] active:scale-95"
+                className="focus-ring px-3.5 rounded-full text-xs font-bold transition-transform active:scale-95"
                 style={{
-                  minWidth: 62,
-                  minHeight: 44,
-                  padding: '0 16px',
-                  background: 'var(--fs-accent)',
-                  color: 'var(--color-ink-on-accent)',
+                  minHeight: 34,
+                  background: 'var(--atmo-cta-bg)',
+                  color: 'var(--atmo-cta-text)',
                   border: 'none',
-                  borderRadius: 9999,
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: '0 4px 12px color-mix(in srgb, var(--fs-accent) 26%, transparent)',
                 }}
               >
                 דילוג
@@ -521,11 +293,128 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
             </div>
           </div>
 
-          {/* Zero-detour post-set RPE / RIR quick-rate strip */}
+          {/* Center Segmented Radial Rest Arc with -15 / +15 flanking circles */}
+          <SegmentedArcGauge
+            progress={remainingPct}
+            compact
+            ariaLabel={`זמן מנוחה נותר ${formatted} מתוך ${formatTime(effectiveTotalTime)}`}
+            value={<SplitFlapDigits value={formatted} />}
+            sublabel={
+              <>
+                מתוך{' '}
+                <span dir="ltr" className="kinetic-number">
+                  {formatTime(effectiveTotalTime)}
+                </span>{' '}
+                מנוחה
+              </>
+            }
+            leftControl={
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleAddTime(-15);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleAddTime(-15);
+                }}
+                aria-label="הפחתת 15 שניות"
+                className="atmo-dial-btn focus-ring"
+              >
+                <span dir="ltr">-15</span>
+              </button>
+            }
+            rightControl={
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleAddTime(15);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleAddTime(15);
+                }}
+                aria-label="הוספת 15 שניות"
+                className="atmo-dial-btn focus-ring"
+              >
+                <span dir="ltr">+15</span>
+              </button>
+            }
+          />
+
+          {/* Recessed 3-Column Live Session Telemetry Tray */}
+          <div className="atmo-kpi-tray mt-2">
+            <div className="atmo-kpi-cell" style={{ padding: '9px 10px' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>נפח</span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {Math.round(totalVolume).toLocaleString()}
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}>ק״ג</span>
+              </div>
+            </div>
+
+            <div className="atmo-kpi-cell" style={{ padding: '9px 10px' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>סטים</span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {completedWorkingSets}
+                </span>
+                {totalWorkingSets > 0 && (
+                  <span style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}>
+                    מתוך{' '}
+                    <span dir="ltr" className="kinetic-number">
+                      {totalWorkingSets}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="atmo-kpi-cell" style={{ padding: '9px 10px' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                הסט הבא
+              </span>
+              <span
+                dir="ltr"
+                className="kinetic-number truncate"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 15,
+                  color: 'var(--atmo-text)',
+                }}
+              >
+                {hasTarget
+                  ? `${nextSetWeight > 0 ? nextSetWeight : ''}${nextSetWeight > 0 && nextSetReps > 0 ? '×' : ''}${nextSetReps > 0 ? nextSetReps : ''}`
+                  : nextSetHint || '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* 1-tap post-set RPE/RIR quick-rate strip */}
           {onRateLastSet && (
             <div
-              className="max-w-[1360px] mx-auto w-full flex items-center justify-between gap-2 mt-2 pt-2"
-              style={{ borderTop: '0.5px solid var(--color-separator)' }}
+              className="flex items-center justify-between gap-2 mt-2.5 pt-2"
+              style={{ borderTop: '1px solid var(--atmo-tray-divider)' }}
               role="group"
               aria-label="דירוג מאמץ מהיר לסט שהסתיים"
             >
@@ -550,37 +439,20 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                       onClick={() => handleRateClick(opt.rpe)}
                       aria-pressed={selected}
                       aria-label={opt.ariaLabel}
-                      className="focus-ring transition-[background-color,color,border-color,transform] duration-100 active:scale-95"
+                      className="focus-ring px-2.5 py-1 rounded-full text-[11px] font-bold transition-transform active:scale-95"
                       style={{
-                        minHeight: 44,
-                        minWidth: 44,
-                        marginBlock: -6,
-                        padding: '6px 2px',
-                        background: 'transparent',
-                        border: 'none',
+                        minHeight: 32,
+                        background: selected
+                          ? 'var(--atmo-strength-accent)'
+                          : 'var(--atmo-control-bg)',
+                        color: selected ? '#0a0a0c' : 'var(--fs-ink)',
+                        border: selected
+                          ? '1px solid var(--atmo-strength-accent)'
+                          : '1px solid var(--atmo-control-border)',
                         cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
                       }}
                     >
-                      <span
-                        dir="ltr"
-                        className="kinetic-number"
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 9999,
-                          background: selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                          color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                          border: selected
-                            ? '1px solid var(--fs-accent)'
-                            : '1px solid var(--color-border)',
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <span dir="ltr" className="kinetic-number">
                         {opt.label}
                       </span>
                     </button>
@@ -589,196 +461,57 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               </div>
             </div>
           )}
-        </div>
 
-        {/* Expanded glanceable panel — large countdown + big next-set target +
-          a primary "start next set" affordance that skips rest and jumps to the
-          weight input. Urgency stays on --fs-warn (no lime). */}
-        {expanded && (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 14,
-              padding: '20px 16px 22px',
-              background: 'var(--fs-surface)',
-              borderBottom:
-                '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
+          {/* Expandable quick-preset rest durations drawer */}
+          {expanded && (
             <div
-              dir="ltr"
-              className="kinetic-number"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 72,
-                lineHeight: 1,
-                letterSpacing: '-0.026em',
-                color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-heading)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
+              className="mt-3 pt-3 flex flex-col gap-2.5"
+              style={{ borderTop: '1px solid var(--atmo-tray-divider)' }}
             >
-              {formatted}
-            </div>
-
-            {(hasTarget || supersetNextExerciseName) && (
-              <div
-                className="px-4 py-2 rounded-2xl"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: supersetNextExerciseName ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-                  }}
-                >
-                  {supersetNextExerciseName
-                    ? `הבא בסופרסט: ${supersetNextExerciseName}`
-                    : nextSetHint || 'הסט הבא'}
-                </span>
-                {hasTarget && (
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 22,
-                      color: 'var(--fs-heading)',
-                      fontVariantNumeric: 'tabular-nums',
-                      letterSpacing: '-0.015em',
-                    }}
-                  >
-                    {nextSetWeight > 0 && (
-                      <>
-                        <span dir="ltr" className="kinetic-number">
-                          {nextSetWeight}
-                        </span>{' '}
-                        ק״ג
-                      </>
-                    )}
-                    {nextSetWeight > 0 && nextSetReps > 0 ? ' × ' : ''}
-                    {nextSetReps > 0 && (
+              <div className="flex items-center justify-center flex-wrap gap-1.5">
+                {REST_PRESETS_SEC.map((preset) => {
+                  const { num, unit } = formatPresetLabel(preset);
+                  const isActivePreset = configuredTotalTime === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset)}
+                      aria-pressed={isActivePreset}
+                      className="focus-ring px-3 rounded-full text-xs font-bold transition-transform active:scale-95"
+                      style={{
+                        minHeight: 36,
+                        background: isActivePreset
+                          ? 'rgba(var(--atmo-strength-rgb), 0.22)'
+                          : 'var(--atmo-control-bg)',
+                        border: isActivePreset
+                          ? '1px solid rgba(var(--atmo-strength-rgb), 0.6)'
+                          : '1px solid var(--atmo-control-border)',
+                        color: isActivePreset ? 'var(--atmo-text)' : 'var(--fs-ink)',
+                        cursor: 'pointer',
+                      }}
+                    >
                       <span dir="ltr" className="kinetic-number">
-                        {nextSetReps}
-                      </span>
-                    )}
-                  </span>
-                )}
+                        {num}
+                      </span>{' '}
+                      {unit}
+                    </button>
+                  );
+                })}
               </div>
-            )}
 
-            {/* +/-30s fine adjustments + direct SET_REST_TIME presets (45s–300s) */}
-            <div className="flex items-center justify-center gap-2">
               <button
                 type="button"
-                onClick={() => handleAddTime(-30)}
-                aria-label="הפחתת 30 שניות"
-                className="focus-ring px-3.5 rounded-full text-xs font-bold transition-[background-color,border-color,transform] duration-150 hover:border-[var(--fs-accent)] active:scale-95"
-                style={{
-                  minHeight: 44,
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--fs-ink)',
-                  fontFamily: 'var(--font-body)',
-                  cursor: 'pointer',
-                }}
+                onClick={handleStartNextSet}
+                className="atmo-primary-cta focus-ring"
+                style={{ minHeight: 44, fontSize: 14 }}
               >
-                <span dir="ltr" className="kinetic-number">
-                  -30
-                </span>{' '}
-                שנ׳
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAddTime(30)}
-                aria-label="הוספת 30 שניות"
-                className="focus-ring px-3.5 rounded-full text-xs font-bold transition-[background-color,border-color,transform] duration-150 hover:border-[var(--fs-accent)] active:scale-95"
-                style={{
-                  minHeight: 44,
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--fs-ink)',
-                  fontFamily: 'var(--font-body)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span dir="ltr" className="kinetic-number">
-                  +30
-                </span>{' '}
-                שנ׳
+                התחלת הסט הבא
               </button>
             </div>
-
-            {/* Quick preset pills (45/60/90/120/180/300s) wired directly to SET_REST_TIME */}
-            <div className="flex items-center justify-center flex-wrap gap-2">
-              {REST_PRESETS_SEC.map((preset) => {
-                const { num, unit } = formatPresetLabel(preset);
-                const isActivePreset = configuredTotalTime === preset;
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset)}
-                    aria-pressed={isActivePreset}
-                    className="focus-ring px-3.5 rounded-full text-xs font-bold transition-[background-color,border-color,transform] duration-150 hover:border-[var(--fs-accent)] active:scale-95"
-                    style={{
-                      minHeight: 44,
-                      background: isActivePreset
-                        ? 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))'
-                        : 'var(--fs-surface-2)',
-                      border: isActivePreset
-                        ? '1px solid var(--fs-accent)'
-                        : '1px solid var(--color-border)',
-                      color: isActivePreset ? 'var(--fs-accent-text)' : 'var(--fs-ink)',
-                      fontFamily: 'var(--font-body)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span dir="ltr" className="kinetic-number">
-                      {num}
-                    </span>{' '}
-                    {unit}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleStartNextSet}
-              className="focus-ring transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-[0.98]"
-              style={{
-                width: '100%',
-                maxWidth: 320,
-                minHeight: 50,
-                padding: '0 22px',
-                background: 'var(--fs-accent)',
-                color: 'var(--color-ink-on-accent)',
-                border: 'none',
-                borderRadius: 9999,
-                fontFamily: 'var(--font-body)',
-                fontWeight: 700,
-                fontSize: 15,
-                cursor: 'pointer',
-                boxShadow: '0 6px 20px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-              }}
-            >
-              התחלת הסט הבא
-            </button>
-          </div>
-        )}
-      </>
+          )}
+        </div>
+      </div>
     );
   }
 );

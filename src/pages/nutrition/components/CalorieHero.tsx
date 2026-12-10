@@ -1,6 +1,6 @@
-import { RingProgress } from '@/components/charts/RingProgress';
-import { VerdictLine, VerdictNumber } from '@/components/insights/VerdictLine';
+import { SegmentedArcGauge, SegmentedMiniTicks } from '@/components/atmospheric';
 import { useCountUp } from '@/hooks/useCountUp';
+import type { MacroNutrients } from '@/types';
 import { formatThousands } from '@/utils/formatThousands';
 import { Dumbbell, Moon, SlidersHorizontal } from 'lucide-react';
 import { memo, useRef } from 'react';
@@ -16,10 +16,13 @@ interface CalorieHeroProps {
   cyclingEnabled?: boolean;
   dayType?: 'training' | 'rest';
   onToggleDayType?: () => void;
+  /** When supplied, renders the recessed 3-col macro tick-bar tray inside the hero card. */
+  todayMacros?: MacroNutrients;
+  macroGoals?: MacroNutrients;
+  proteinPct?: number;
+  carbsPct?: number;
+  fatPct?: number;
 }
-
-const RING_SIZE = 184;
-const RING_STROKE = 10;
 
 export const CalorieHero = memo(function CalorieHero({
   calories,
@@ -30,137 +33,199 @@ export const CalorieHero = memo(function CalorieHero({
   cyclingEnabled = false,
   dayType = 'training',
   onToggleDayType,
+  todayMacros,
+  macroGoals,
+  proteinPct = 0,
+  carbsPct = 0,
+  fatPct = 0,
 }: CalorieHeroProps) {
   const numberRef = useRef<HTMLSpanElement>(null);
 
-  // RingProgress wants the TRUE percentage so its over-achievement overlay can
-  // render past 100; derive it from the raw consumed/goal values.
   const consumed = Math.round(calories || 0);
   const truePct = goal > 0 ? Math.round((consumed / goal) * 100) : 0;
   const isOver = consumed > goal;
   const remaining = goal - consumed;
+  const heroDisplayNum = isOver ? Math.abs(remaining) : Math.max(0, remaining);
 
-  // Zone semantics for calories: under-budget = good (accent), OVER = attention
-  // (warn). Never lime — hitting a calorie target is not a PR.
-  const ringVariant = isOver ? 'warn' : 'accent';
-
-  // Count FROM the previously displayed value (re-tweens on each meal log).
-  useCountUp(numberRef, consumed, {
+  useCountUp(numberRef, heroDisplayNum, {
     fromPrevious: true,
     format: formatThousands,
-    pop: true,
+    pop: false,
   });
 
   const isTrainingDay = dayType === 'training';
+  const tone = isOver ? 'strength' : 'nutrition';
+
+  const macros =
+    todayMacros && macroGoals
+      ? [
+          {
+            key: 'protein',
+            label: 'חלבון',
+            cur: Math.round(todayMacros.protein || 0),
+            goal: Math.round(macroGoals.protein || 0),
+            pct: proteinPct,
+            color: 'var(--atmo-water-accent)',
+          },
+          {
+            key: 'carbs',
+            label: 'פחמימות',
+            cur: Math.round(todayMacros.carbs || 0),
+            goal: Math.round(macroGoals.carbs || 0),
+            pct: carbsPct,
+            color: 'var(--atmo-amber-accent)',
+          },
+          {
+            key: 'fat',
+            label: 'שומן',
+            cur: Math.round(todayMacros.fat || 0),
+            goal: Math.round(macroGoals.fat || 0),
+            pct: fatPct,
+            color: 'var(--atmo-nutrition-accent)',
+          },
+        ]
+      : null;
 
   return (
-    <div
-      className="section-spotlight magnetic-card glass-surface scrim-noise fade-rise-in"
-      style={{
-        position: 'relative',
-        padding: '24px 20px',
-        color: 'var(--fs-ink)',
-      }}
+    <section
+      data-atmo={tone}
+      className="atmo-hero-card fade-rise-in"
+      aria-label="סיכום קלוריות ומאקרו"
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        {/* On a past day "נצרך היום"/"נותרו להיום" is a lie — drop the today framing. */}
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          {isToday ? 'נצרך היום' : 'נצרך'}
+      {/* Top strip: pill badge (start) + eaten percentage & goals button (end) */}
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="atmo-pill">
+          {isOver ? 'מעל היעד' : isToday ? 'קלוריות שנותרו' : 'נותרו ליום'}
         </span>
 
-        <button
-          type="button"
-          onClick={onEditGoals}
-          className="flex items-center gap-1.5 focus-ring active:scale-[0.98]"
-          aria-label="עריכת יעדים"
-          style={{
-            minHeight: 44,
-            padding: '6px 12px',
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-full)',
-            color: 'var(--fs-ink)',
-            cursor: 'pointer',
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 600,
-          }}
-        >
-          <SlidersHorizontal size={13} aria-hidden="true" />
-          עריכת יעדים
-        </button>
+        <div className="flex items-center gap-2">
+          <span
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: 'var(--atmo-text)',
+            }}
+          >
+            <span dir="ltr" className="kinetic-number">
+              {truePct}%
+            </span>{' '}
+            נצרכו
+          </span>
+
+          <button
+            type="button"
+            onClick={onEditGoals}
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-92"
+            aria-label="עריכת יעדים"
+            title="עריכת יעדים"
+            style={{
+              width: 34,
+              height: 34,
+              background: 'var(--atmo-control-bg)',
+              border: '1px solid var(--atmo-control-border)',
+              color: 'var(--fs-ink)',
+              cursor: 'pointer',
+            }}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {/* Premium calorie gauge. Pass the TRUE percentage so an overshoot draws
-          RingProgress's over-achievement overlay (in warn) instead of silently
-          capping at a full accent ring. */}
-      <div className="mx-auto mt-1" style={{ width: RING_SIZE }}>
-        <RingProgress
-          value={truePct}
-          size={RING_SIZE}
-          strokeWidth={RING_STROKE}
-          variant={ringVariant}
-          ariaLabel={`${truePct}% מהיעד הקלורי`}
-          centerContent={
-            <div className="relative flex flex-col items-center justify-center text-center">
-              <span
-                ref={numberRef}
-                dir="ltr"
-                className="kinetic-number"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 42,
-                  lineHeight: 0.95,
-                  letterSpacing: '-0.03em',
-                  color: 'var(--fs-ink)',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {formatThousands(consumed)}
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 500,
-                  fontSize: 13,
-                  color: 'var(--fs-muted)',
-                  marginTop: 6,
-                }}
-              >
-                מתוך{' '}
-                <span dir="ltr" className="kinetic-number">
-                  {formatThousands(goal)}
-                </span>{' '}
-                קק״ל
-              </span>
-            </div>
-          }
-        />
-      </div>
+      {/* Segmented Radial Arc Gauge */}
+      <SegmentedArcGauge
+        progress={Math.min(100, truePct)}
+        ariaLabel={
+          isOver
+            ? `חריגה של ${Math.abs(remaining)} קלוריות מתוך יעד ${goal}`
+            : `נותרו ${Math.max(0, remaining)} קלוריות מתוך ${goal}, ${truePct}% נצרכו`
+        }
+        value={
+          <span ref={numberRef}>
+            {isOver ? `+${formatThousands(heroDisplayNum)}` : formatThousands(heroDisplayNum)}
+          </span>
+        }
+        sublabel={
+          <>
+            מתוך{' '}
+            <span dir="ltr" className="kinetic-number">
+              {formatThousands(goal)}
+            </span>{' '}
+            קק״ל
+          </>
+        }
+      />
 
-      {/* Daily takeaway — the stated "so what". Gender-neutral phrasing ("נותרו" / "חריגה"). */}
-      <VerdictLine
-        kicker={isOver ? 'מעל היעד' : isToday ? 'נותרו להיום' : 'נותרו'}
-        className="mt-3 text-center"
-      >
-        {isOver ? (
-          <>
-            חריגה של <VerdictNumber value={Math.abs(remaining)} zone="attention" /> קק״ל מהיעד
-          </>
-        ) : (
-          <>
-            נותרו <VerdictNumber value={remaining} zone="good" /> קק״ל{isToday ? ' להיום' : ''}
-          </>
-        )}
-      </VerdictLine>
+      {/* Recessed 3-Column Macro Tray with Mini Segmented Tick Bars */}
+      {macros && (
+        <div className="atmo-kpi-tray mt-3" role="group" aria-label="פירוט אבות מזון">
+          {macros.map((m, idx) => {
+            const overMacro = m.goal > 0 && m.cur > m.goal;
+            return (
+              <div key={m.key} className="atmo-kpi-cell">
+                <span
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: 'var(--fs-muted)',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {m.label}
+                </span>
+
+                <div className="flex items-baseline gap-1 flex-wrap">
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 17,
+                      lineHeight: 1.1,
+                      color: overMacro ? 'var(--fs-warn)' : 'var(--fs-ink)',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {m.cur}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    ג׳
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: 'var(--fs-muted)',
+                    }}
+                  >
+                    /{m.goal}
+                  </span>
+                </div>
+
+                <SegmentedMiniTicks
+                  percent={m.pct}
+                  color={overMacro ? 'var(--fs-warn)' : m.color}
+                  delayMs={idx * 70}
+                  ariaLabel={`${m.label} ${m.cur} מתוך ${m.goal} גרם`}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Context pills: coach-assigned badge & training/rest-day macro cycling toggle */}
       {(coachTarget || cyclingEnabled) && (
@@ -198,11 +263,11 @@ export const CalorieHero = memo(function CalorieHero({
               }
               className="focus-ring inline-flex items-center gap-1"
               style={{
-                minHeight: 44,
-                padding: '4px',
+                minHeight: 40,
+                padding: 3,
                 borderRadius: 'var(--radius-full)',
-                background: 'var(--fs-surface-2)',
-                border: '1px solid var(--color-border)',
+                background: 'var(--atmo-tray-bg)',
+                border: '1px solid var(--atmo-tray-border)',
                 cursor: coachTarget || !onToggleDayType ? 'not-allowed' : 'pointer',
                 opacity: coachTarget ? 0.55 : 1,
                 fontFamily: 'var(--font-body)',
@@ -213,7 +278,7 @@ export const CalorieHero = memo(function CalorieHero({
               <span
                 className="inline-flex items-center gap-1"
                 style={{
-                  padding: '6px 10px',
+                  padding: '5px 10px',
                   borderRadius: 'var(--radius-full)',
                   background: isTrainingDay ? 'var(--nav-pill-bg)' : 'transparent',
                   color: isTrainingDay ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
@@ -226,7 +291,7 @@ export const CalorieHero = memo(function CalorieHero({
               <span
                 className="inline-flex items-center gap-1"
                 style={{
-                  padding: '6px 10px',
+                  padding: '5px 10px',
                   borderRadius: 'var(--radius-full)',
                   background: !isTrainingDay ? 'var(--nav-pill-bg)' : 'transparent',
                   color: !isTrainingDay ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
@@ -240,6 +305,6 @@ export const CalorieHero = memo(function CalorieHero({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 });

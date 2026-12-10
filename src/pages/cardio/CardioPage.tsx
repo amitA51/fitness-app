@@ -7,6 +7,7 @@
 import { Activity, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SegmentedArcGauge } from '../../components/atmospheric';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
 import PageHeader from '../../components/ui/PageHeader';
 import { useData } from '../../contexts/DataContext';
@@ -148,33 +149,24 @@ export default function CardioPage() {
           {/* Secondary column (5/12): Weekly cardio summary, Running Coach, analytics link */}
           <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
             <section
+              data-atmo="cardio"
               aria-label="סיכום אירובי שבועי"
-              className="fs-surface-card p-5 space-y-4"
-              style={{ borderRadius: 'var(--radius-card)' }}
+              className="atmo-hero-card space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Activity
-                    size={16}
-                    style={{ color: 'var(--fs-accent-text)' }}
-                    aria-hidden="true"
-                  />
-                  <h2
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: 'var(--fs-heading)',
-                      margin: 0,
-                    }}
-                  >
-                    השבוע באירובי
-                  </h2>
-                </div>
+                <span className="atmo-pill">
+                  <Activity size={13} aria-hidden="true" />
+                  השבוע באירובי
+                </span>
                 <button
                   type="button"
                   className="cta-ghost focus-ring"
-                  style={{ minHeight: 36, paddingInline: 8, fontSize: 12.5 }}
+                  style={{
+                    minHeight: 36,
+                    paddingInline: 8,
+                    fontSize: 12.5,
+                    color: 'var(--atmo-text)',
+                  }}
                   onClick={() =>
                     navigate('/progress', { state: { tab: 'workouts', subTab: 'cardio' } })
                   }
@@ -184,10 +176,18 @@ export default function CardioPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
+              <SegmentedArcGauge
+                progress={Math.min(100, Math.round((week.minutes / 150) * 100))}
+                compact
+                ariaLabel={`השבוע באירובי: ${week.minutes} דקות, ${formatKm(week.distanceKm)} קילומטר`}
+                value={week.distanceKm > 0 ? formatKm(week.distanceKm) : week.minutes}
+                sublabel={week.distanceKm > 0 ? `${UNIT_KM} השבוע` : 'דקות השבוע'}
+              />
+
+              <div className="atmo-kpi-tray">
+                <div className="atmo-kpi-cell">
                   <div
-                    className="flex items-center gap-1 text-xs"
+                    className="flex items-center gap-1 text-[11.5px] font-semibold"
                     style={{ color: 'var(--fs-muted)' }}
                   >
                     <Flame size={12} aria-hidden="true" />
@@ -195,15 +195,15 @@ export default function CardioPage() {
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-2xl font-bold mt-1"
-                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                    className="kinetic-number text-xl font-bold"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
                   >
                     {week.count}
                   </div>
                 </div>
-                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
+                <div className="atmo-kpi-cell">
                   <div
-                    className="flex items-center gap-1 text-xs"
+                    className="flex items-center gap-1 text-[11.5px] font-semibold"
                     style={{ color: 'var(--fs-muted)' }}
                   >
                     <Clock size={12} aria-hidden="true" />
@@ -211,20 +211,20 @@ export default function CardioPage() {
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-2xl font-bold mt-1"
-                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                    className="kinetic-number text-xl font-bold"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
                   >
                     {week.minutes}
                   </div>
                 </div>
-                <div className="rounded-xl p-3" style={{ background: 'var(--fs-surface-2)' }}>
-                  <div className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+                <div className="atmo-kpi-cell">
+                  <div className="text-[11.5px] font-semibold" style={{ color: 'var(--fs-muted)' }}>
                     {UNIT_KM}
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-2xl font-bold mt-1"
-                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-accent-text)' }}
+                    className="kinetic-number text-xl font-bold"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--atmo-text)' }}
                   >
                     {formatKm(week.distanceKm)}
                   </div>

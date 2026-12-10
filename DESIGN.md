@@ -101,15 +101,29 @@ Scale: hero 120 · xl 88 · lg 48 · display 36 · sm 24 · title 20 · headline
 
 Hebrew-first, concise, confident. Sentence case in product chrome. Concrete action language. No emoji in chrome. Numbers are heroes.
 
+## Contextual Atmospheric Glow System
+
+Hero gauges and 2-column Bento cards carry domain-scoped ambient spotlight glows (`data-atmo="<tone>"`) tokenized in `src/styles/tokens.css` & `src/styles/atmospheric.css` across Fresh Steel (light), Obsidian (dark), and High-Contrast:
+
+| Tone | Domain | Light Accent | Dark Accent |
+|------|--------|-------------|-------------|
+| `nutrition` | Calories & Macros | `#239f81` | `#4ddcbb` |
+| `water` | Hydration (liquid wave) | `#2563eb` | `#4a90ff` |
+| `amber` | Protein / Goals | `#c27e14` | `#eab348` |
+| `readiness` | Recovery & Readiness | `#5b4ce6` | `#8e7bff` |
+| `strength` | Strength Workout & Rest | `#d4622a` | `#f08a54` |
+| `cardio` | Running & Weekly Sparkline | `#658d1b` | `#b5e550` |
+| `rose` | Consistency Equalizer | `#d13864` | `#f4628a` |
+
 ## Anti-slop guardrails (summary)
 
-1. The mint accent is intentional — **never hardcode** `#43c7a5`/`#4ddcbb`; use `var(--fs-accent)`.
-2. **No unowned third accent.** No decorative accent rails on every card.
-3. **Containers nest ≤ 2 levels.**
+1. Always use tokenized `--fs-*` and `--atmo-*` CSS variables — **never hardcode** brand or atmospheric hex in components.
+2. Each domain owns **one** atmospheric hue (`data-atmo`); lime `--fs-signal` remains PR celebration only.
+3. **Containers nest ≤ 2 levels.** (Hero Card → recessed KPI tray counts as 2.)
 4. Display font with explicit weight + tracking — never default to Inter/Roboto.
 5. Lucide only for icons.
 6. Clean solid body canvas (no mesh/grid noise).
 7. No forced ALL-CAPS product chrome; mono kickers stay sparse.
-8. Reserve motion for meaningful moments.
+8. Reserve motion for meaningful moments and honor `prefers-reduced-motion`.
 
 Full ruleset: `.claude/rules/common/design-aesthetics.md`.

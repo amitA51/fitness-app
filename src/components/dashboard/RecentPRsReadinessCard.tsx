@@ -9,6 +9,7 @@ import type {
   TrainingLoadResult,
 } from '../../services/trainingLoadService';
 import type { PersonalRecord } from '../../types';
+import { SegmentedArcGauge, SegmentedMiniTicks } from '../atmospheric';
 import { HoloSlabCard } from '../ui/HoloSlabCard';
 
 const RECOMMENDATION_SHORT_HE: Record<TrainingLoadRecommendation, string> = {
@@ -115,62 +116,113 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
         <div className="space-y-2.5">
           {showReadinessBadge && trainingLoad && (
             <div
-              className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl"
-              style={{
-                background: isLowReadiness
-                  ? 'var(--color-warning-muted)'
-                  : 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))',
-                border: isLowReadiness
-                  ? '1px solid color-mix(in srgb, var(--fs-warn) 40%, transparent)'
-                  : '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
-              }}
+              data-atmo={isLowReadiness ? 'strength' : 'readiness'}
+              className="atmo-hero-card"
+              style={{ padding: '14px 14px 12px', borderRadius: 20 }}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Activity
-                  size={16}
-                  aria-hidden="true"
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="atmo-pill" style={{ padding: '3px 10px', fontSize: 11.5 }}>
+                  <Activity size={12} aria-hidden="true" />
+                  מוכנות
+                </span>
+                <span
                   style={{
-                    color: isLowReadiness ? 'var(--color-error-fg)' : 'var(--fs-accent-text)',
-                    flexShrink: 0,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: 'var(--atmo-text)',
                   }}
-                />
-                <div className="min-w-0">
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: 'var(--fs-heading)',
-                      lineHeight: 1.3,
-                    }}
-                  >
-                    מוכנות{' '}
+                >
+                  {RECOMMENDATION_SHORT_HE[trainingLoad.recommendation]}
+                </span>
+              </div>
+
+              <SegmentedArcGauge
+                progress={trainingLoad.readinessScore}
+                compact
+                ariaLabel={`מוכנות ${trainingLoad.readinessScore} מתוך 100 — ${RECOMMENDATION_SHORT_HE[trainingLoad.recommendation]}`}
+                value={trainingLoad.readinessScore}
+                sublabel={todayRecoveryLog ? 'מבוסס על דיווח היום' : 'מבוסס על הדיווח האחרון'}
+              />
+
+              {todayRecoveryLog && (
+                <div className="atmo-kpi-tray mt-2" role="group" aria-label="מדדי התאוששות היום">
+                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      שינה
+                    </span>
                     <span
                       dir="ltr"
                       className="kinetic-number"
                       style={{
-                        color: isLowReadiness ? 'var(--color-error-fg)' : 'var(--fs-accent-text)',
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: 'var(--fs-ink)',
                       }}
                     >
-                      {trainingLoad.readinessScore}
+                      {todayRecoveryLog.sleepHours
+                        ? `${todayRecoveryLog.sleepHours}h`
+                        : `${todayRecoveryLog.sleepQuality}/5`}
                     </span>
-                    {' · '}
-                    {RECOMMENDATION_SHORT_HE[trainingLoad.recommendation]}
+                    <SegmentedMiniTicks
+                      count={10}
+                      percent={
+                        todayRecoveryLog.sleepHours
+                          ? Math.min(100, Math.round((todayRecoveryLog.sleepHours / 8) * 100))
+                          : Math.round(((todayRecoveryLog.sleepQuality - 1) / 4) * 100)
+                      }
+                      color="var(--atmo-water-accent)"
+                    />
                   </div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11.5,
-                      color: 'var(--fs-muted)',
-                      marginTop: 1,
-                    }}
-                  >
-                    {todayRecoveryLog
-                      ? 'מבוסס על דיווח ההתאוששות של היום'
-                      : 'מבוסס על דיווח ההתאוששות האחרון'}
+                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      אנרגיה
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="kinetic-number"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      {todayRecoveryLog.energyLevel}/5
+                    </span>
+                    <SegmentedMiniTicks
+                      count={10}
+                      percent={Math.round(((todayRecoveryLog.energyLevel - 1) / 4) * 100)}
+                      color="var(--atmo-readiness-accent)"
+                      delayMs={60}
+                    />
+                  </div>
+                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      רעננות
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="kinetic-number"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      {todayRecoveryLog.sorenessLevel}/5
+                    </span>
+                    <SegmentedMiniTicks
+                      count={10}
+                      percent={Math.round(((todayRecoveryLog.sorenessLevel - 1) / 4) * 100)}
+                      color="var(--atmo-rose-accent)"
+                      delayMs={120}
+                    />
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 

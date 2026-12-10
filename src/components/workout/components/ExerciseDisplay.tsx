@@ -52,6 +52,7 @@ import { useProgressionSuggestion } from '../hooks/useProgressionSuggestion';
 import { useWeightTypoGuard } from '../hooks/useWeightTypoGuard';
 import ActionChip from './ActionChip';
 import CardioSetInputs from './CardioSetInputs';
+import { ConnectedSetTimeline } from './ConnectedSetTimeline';
 import DesktopSetTable from './DesktopSetTable';
 import { InlineExerciseNote } from './InlineExerciseNote';
 import { PrescriptionBlock } from './PrescriptionBlock';
@@ -442,7 +443,6 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       (v: number) => onUpdateSet('weight', v),
       [onUpdateSet]
     );
-    const handleCommitGhostReps = useCallback((v: number) => onUpdateSet('reps', v), [onUpdateSet]);
 
     const canAddWarmupRamp =
       !!onAddWarmupRamp &&
@@ -728,20 +728,21 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               overflow: 'hidden',
               background: 'var(--fs-surface)',
               border: '1px solid var(--color-border)',
-              borderRadius: '22px 16px 22px 16px',
+              borderRadius: 22,
               padding: isDesktop ? '16px 20px 14px' : '14px 16px 12px',
               boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
             }}
           >
-            {/* Top accent gradient hairline */}
+            {/* Subtle top strength-tone hairline */}
             <div
               aria-hidden="true"
               style={{
                 position: 'absolute',
                 top: 0,
                 insetInline: 0,
-                height: 3,
-                background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
+                height: 2.5,
+                background:
+                  'linear-gradient(90deg, rgba(var(--atmo-strength-rgb), 0.75), var(--atmo-strength-accent))',
               }}
             />
 
@@ -1306,7 +1307,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   {activeIsWarmup && onSkipSet && <div style={{ height: 12, flexShrink: 0 }} />}
 
                   {/* Input cards — time + distance for cardio, seconds for a hold,
-                  reps (load optional) for bodyweight, weight × reps otherwise */}
+                  or the Connected Vertical Set Timeline for strength/bodyweight */}
                   {cardioActivity ? (
                     <CardioSetInputs
                       key={currentSet.id}
@@ -1319,7 +1320,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                       }}
                       onChange={(updates) => onEditSet?.(displaySetIndex, updates)}
                     />
-                  ) : (
+                  ) : timedHold ? (
                     <div
                       style={{
                         display: 'grid',
@@ -1345,29 +1346,38 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           onOpenPlateCalc={onOpenPlateCalc}
                         />
                       )}
-                      {timedHold ? (
-                        <TimedHoldInput
-                          key={currentSet.id}
-                          set={currentSet}
-                          previousSet={previousSet}
-                          onChange={(updates) => onEditSet?.(displaySetIndex, updates)}
-                          showButtons={enableQuickRepsButtons}
-                        />
-                      ) : (
-                        <SetInputCard
-                          label="חזרות"
-                          value={currentSet.reps || 0}
-                          ghostValue={previousSet?.reps}
-                          showGhost={showGhostReps}
-                          incrementAmount={1}
-                          onTap={handleRepsTap}
-                          onIncrement={handleIncrementReps}
-                          onDecrement={handleDecrementReps}
-                          onCommitGhost={handleCommitGhostReps}
-                          showButtons={enableQuickRepsButtons}
-                        />
-                      )}
+                      <TimedHoldInput
+                        key={currentSet.id}
+                        set={currentSet}
+                        previousSet={previousSet}
+                        onChange={(updates) => onEditSet?.(displaySetIndex, updates)}
+                        showButtons={enableQuickRepsButtons}
+                      />
                     </div>
+                  ) : (
+                    <ConnectedSetTimeline
+                      exercise={exercise}
+                      activeSetIndex={displaySetIndex}
+                      currentSet={currentSet}
+                      previousSet={previousSet}
+                      showGhostWeight={showGhostWeight}
+                      showGhostReps={showGhostReps}
+                      showLoadCard={showLoadCard}
+                      loadOptional={loadOptional}
+                      weightIncrement={weightIncrement}
+                      enableQuickWeightButtons={enableQuickWeightButtons}
+                      enableQuickRepsButtons={enableQuickRepsButtons}
+                      resolvedEquipment={resolvedEquipment}
+                      onTapWeight={handleWeightTap}
+                      onTapReps={handleRepsTap}
+                      onIncrementWeight={handleIncrementWeight}
+                      onDecrementWeight={handleDecrementWeight}
+                      onIncrementReps={handleIncrementReps}
+                      onDecrementReps={handleDecrementReps}
+                      onCopyPreviousBoth={canCopyPreviousBoth ? handleCopyPreviousBoth : undefined}
+                      onSelectCompletedSet={onEditSet ? handleSelectSetFromProgress : undefined}
+                      onOpenPlateCalc={onOpenPlateCalc}
+                    />
                   )}
                   {!cardioActivity && loadOptional && !showLoadCard && (
                     <button

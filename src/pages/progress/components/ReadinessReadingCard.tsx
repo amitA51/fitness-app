@@ -1,44 +1,14 @@
-// ============================================================================
-// ReadinessReadingCard — the first USER-FACING consumer of trainingLoadService.
-// ============================================================================
-// trainingLoadService is ~900 lines of tested deterministic coaching math whose
-// only readers were LLM prompt strings (ai/contextBuilder.ts interpolates
-// readinessScore into Hebrew prompt text). Nothing on screen changed when a user
-// filled in a recovery log. This card is the deterministic reader: it renders a
-// TrainingLoadResult as-is. No model call, no network — math rendered as text.
-//
-// WHY THE HEDGE IS THE WHOLE POINT
-// A previous card (CoachBriefCard) printed a confident 92/100 and was deleted:
-// with no recovery log every penalty was inert, so the figure was effectively
-// two-valued — 92 if you trained this week, 67 if you did not. The engine was
-// never the problem; it already reports WHICH inputs were real. This card obeys
-// those three flags instead of printing over them:
-//
-//   • !hasRecoveryData    → NO number and NO recommendation. Without a log the
-//     recovery penalty is a hard-coded default, so there is no reading to show.
-//     The card says that plainly and names the one action that creates one.
-//     This flag TAKES PRECEDENCE: when no reading is shown, caveats about the
-//     other two inputs would be footnotes on a computation we are withholding.
-//   • !hasRpeData         → reading shown, badged 'קריאה חלקית', the assumed
-//     effort (RPE 7) named, logging RPE offered as the sharpener.
-//   • !hasChronicBaseline → reading shown, badged 'קריאה חלקית', the load-vs-
-//     baseline row SUPPRESSED (its ratio is meaningless without a prior week),
-//     and a second week of history named as what fixes it.
-//
-// Copy register is plural-imperative ('מלאו', 'רשמו') per guidanceSteps.tsx.
-// Every number renders dir="ltr" inside the RTL layout.
-
+import { InsightBanner, SegmentedArcGauge, SegmentedMiniTicks } from '@/components/atmospheric';
 import { Activity, Info, Sparkles } from 'lucide-react';
 import { type ReactNode, memo, useMemo, useState } from 'react';
 import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
+import type { RecoveryLog } from '../../../services/bodyStatsService';
 import {
   type PlateauAlert,
   detectPlateausAndDeload,
 } from '../../../services/intelligence/plateauDetector';
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
-import { type Zone, zoneColor } from '../../../utils/zoneColor';
-import { SectionCard } from './SectionCard';
 
 /** The effort the engine assumes for a set with no logged RPE (DEFAULT_RPE_FACTOR 0.7). */
 const ASSUMED_RPE = 7;
@@ -50,25 +20,11 @@ const READINESS_LABEL: Record<TrainingLoadResult['readinessLabel'], string> = {
   low: 'מוכנות נמוכה',
 };
 
-const READINESS_ZONE: Record<TrainingLoadResult['readinessLabel'], Zone> = {
-  high: 'good',
-  good: 'good',
-  moderate: 'neutral',
-  low: 'attention',
-};
-
 const RECOMMENDATION_TEXT: Record<TrainingLoadResult['recommendation'], string> = {
   push: 'העלו עומס באימון הבא',
   maintain: 'שמרו על העומס הנוכחי',
   deload: 'הפחיתו עומס באימון הבא',
   rest: 'קחו יום מנוחה',
-};
-
-const RECOMMENDATION_ZONE: Record<TrainingLoadResult['recommendation'], Zone> = {
-  push: 'good',
-  maintain: 'neutral',
-  deload: 'attention',
-  rest: 'attention',
 };
 
 const CONSTRAINT_REASON: Record<TrainingLoadResult['primaryConstraint'], string> = {
@@ -79,7 +35,6 @@ const CONSTRAINT_REASON: Record<TrainingLoadResult['primaryConstraint'], string>
   balanced: 'אין גורם מגביל בולט — העומס וההתאוששות מאוזנים.',
 };
 
-/** A caveat row: what the engine had to assume, and what would remove the assumption. */
 function HedgeNote({ children }: { children: ReactNode }) {
   return (
     <p
@@ -90,6 +45,7 @@ function HedgeNote({ children }: { children: ReactNode }) {
         fontSize: 12,
         lineHeight: 1.6,
         color: 'var(--fs-muted)',
+        margin: 0,
       }}
     >
       <Info size={13} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 3 }} />
@@ -98,32 +54,17 @@ function HedgeNote({ children }: { children: ReactNode }) {
   );
 }
 
-function CardTitle() {
-  return (
-    <h3
-      className="section-title flex items-center gap-2"
-      style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
-        letterSpacing: '-0.01em',
-        color: 'var(--fs-muted)',
-        marginBlockEnd: 14,
-      }}
-    >
-      <Activity size={14} aria-hidden="true" />
-      קריאת מוכנות
-    </h3>
-  );
-}
-
 export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   load,
   sessions,
+  latestRecovery,
   onOpenDeloadSheet,
 }: {
   load: TrainingLoadResult;
   /** Optional sessions enabling the 1-tap AI deload sheet when recommendation is deload/rest. */
   sessions?: WorkoutSession[];
+  /** Optional latest recovery log to populate the recessed 3-col sleep/energy/soreness tray. */
+  latestRecovery?: RecoveryLog | null;
   /** Optional external handler override when the parent owns the deload sheet. */
   onOpenDeloadSheet?: () => void;
 }) {
@@ -144,172 +85,283 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
       reasons: [CONSTRAINT_REASON[load.primaryConstraint]],
     };
   }, [load, sessions]);
-  // No recovery log → the readiness number was built on a default penalty. Show
-  // the absence, not the number. (This is the exact failure that got the old
-  // CoachBriefCard deleted.)
+
+  // No recovery log → withhold score & recommendation honestly.
   if (!load.hasRecoveryData) {
     return (
-      <SectionCard style={{ padding: 20 }}>
-        <CardTitle />
+      <section data-atmo="readiness" className="atmo-hero-card" aria-label="קריאת מוכנות">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="atmo-pill">
+            <Activity size={13} aria-hidden="true" />
+            מוכנות
+          </span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
+            ממתין לדיווח
+          </span>
+        </div>
+
         <p
           style={{
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: 700,
-            lineHeight: 1.5,
+            lineHeight: 1.45,
             color: 'var(--fs-ink)',
-            marginBlockEnd: 8,
+            margin: '0 0 8px',
           }}
         >
           אין עדיין קריאת מוכנות
         </p>
-        <p style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--fs-muted)' }}>
+        <p style={{ fontSize: 13, lineHeight: 1.65, color: 'var(--fs-muted)', margin: 0 }}>
           בלי דיווח התאוששות החישוב מסתמך על ערך ברירת מחדל, ומספר כזה לא מספר עליכם כלום — לכן הוא
           לא מוצג. מלאו דיווח התאוששות (שינה, כאב שרירים, אנרגיה ולחץ) והקריאה תופיע כאן מיד, יחד עם
           המלצת העומס לאימון הבא.
         </p>
-      </SectionCard>
+      </section>
     );
   }
 
   const isPartial = !load.hasRpeData || !load.hasChronicBaseline;
-  const readinessColor = zoneColor(READINESS_ZONE[load.readinessLabel]);
-  const recommendationColor = zoneColor(RECOMMENDATION_ZONE[load.recommendation]);
+  const isCaution = load.recommendation === 'deload' || load.recommendation === 'rest';
+
+  const sleepHours = latestRecovery?.sleepHours ?? null;
+  const energyPct = latestRecovery ? Math.round(((latestRecovery.energyLevel - 1) / 4) * 100) : 0;
+  const sorenessPct = latestRecovery
+    ? Math.round(((latestRecovery.sorenessLevel - 1) / 4) * 100)
+    : 0;
+  const sleepPct = sleepHours !== null ? Math.min(100, Math.round((sleepHours / 8) * 100)) : 0;
 
   return (
-    <SectionCard style={{ padding: 20 }}>
-      <CardTitle />
+    <div className="space-y-3">
+      {/* Indigo Atmospheric Readiness Hero Card */}
+      <section data-atmo="readiness" className="atmo-hero-card" aria-label="קריאת מוכנות">
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="atmo-pill">
+              <Activity size={13} aria-hidden="true" />
+              מוכנות
+            </span>
+            {isPartial && (
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  background: 'var(--atmo-control-bg)',
+                  border: '1px solid var(--atmo-control-border)',
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                קריאה חלקית
+              </span>
+            )}
+          </div>
 
-      {/* The reading. Number is LTR-isolated inside the RTL column. */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <span
-          dir="ltr"
-          style={{
-            fontSize: 40,
-            fontWeight: 900,
-            lineHeight: 1,
-            color: readinessColor,
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {load.readinessScore}
-        </span>
-        <span dir="ltr" style={{ fontSize: 13, color: 'var(--fs-muted)' }}>
-          / 100
-        </span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: readinessColor }}>
-          {READINESS_LABEL[load.readinessLabel]}
-        </span>
-        {isPartial && (
           <span
             style={{
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12.5,
               fontWeight: 600,
-              padding: '3px 9px',
-              borderRadius: 999,
-              background: 'var(--fs-surface-2)',
-              color: 'var(--fs-muted)',
+              color: 'var(--atmo-text)',
             }}
           >
-            קריאה חלקית
+            {READINESS_LABEL[load.readinessLabel]}
           </span>
+        </div>
+
+        {/* Segmented Radial Readiness Gauge */}
+        <SegmentedArcGauge
+          progress={load.readinessScore}
+          ariaLabel={`ציון מוכנות ${load.readinessScore} מתוך 100 — ${READINESS_LABEL[load.readinessLabel]}`}
+          value={<span dir="ltr">{load.readinessScore}</span>}
+          sublabel={
+            <>
+              {READINESS_LABEL[load.readinessLabel]}
+              <span className="sr-only"> מתוך 100</span>
+            </>
+          }
+        />
+
+        {/* Recessed 3-Column Recovery Signals Tray (when real log exists) */}
+        {latestRecovery && (
+          <div className="atmo-kpi-tray mt-3" role="group" aria-label="מדדי התאוששות אחרונים">
+            <div className="atmo-kpi-cell">
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                שינה
+              </span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {sleepHours !== null ? `${sleepHours}h` : `${latestRecovery.sleepQuality}/5`}
+                </span>
+                {sleepHours !== null && (
+                  <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
+                    /8h
+                  </span>
+                )}
+              </div>
+              <SegmentedMiniTicks
+                percent={
+                  sleepHours !== null
+                    ? sleepPct
+                    : Math.round(((latestRecovery.sleepQuality - 1) / 4) * 100)
+                }
+                color="var(--atmo-water-accent)"
+                delayMs={0}
+              />
+            </div>
+
+            <div className="atmo-kpi-cell">
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                אנרגיה
+              </span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {latestRecovery.energyLevel}
+                </span>
+                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
+                  /5
+                </span>
+              </div>
+              <SegmentedMiniTicks
+                percent={energyPct}
+                color="var(--atmo-readiness-accent)"
+                delayMs={70}
+              />
+            </div>
+
+            <div className="atmo-kpi-cell">
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                רעננות
+              </span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {latestRecovery.sorenessLevel}
+                </span>
+                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
+                  /5
+                </span>
+              </div>
+              <SegmentedMiniTicks
+                percent={sorenessPct}
+                color="var(--atmo-rose-accent)"
+                delayMs={140}
+              />
+            </div>
+          </div>
         )}
-      </div>
 
-      <p style={{ fontSize: 12, color: 'var(--fs-muted)', marginBlockStart: 8 }}>
-        מחושב מדיווח ההתאוששות האחרון שלכם ומאימוני השבוע.
-      </p>
+        {/* Load-vs-baseline comparison (suppressed without baseline) */}
+        {load.hasChronicBaseline && (
+          <p
+            style={{
+              fontSize: 12,
+              color: 'var(--fs-muted)',
+              marginBlockStart: 12,
+              marginBlockEnd: 0,
+              textAlign: 'center',
+            }}
+          >
+            עומס השבוע מול הבסיס:{' '}
+            <span
+              dir="ltr"
+              className="kinetic-number"
+              style={{ color: 'var(--fs-ink)', fontWeight: 700 }}
+            >
+              {load.acuteChronicRatio.toFixed(2)}
+            </span>
+          </p>
+        )}
 
-      {/* The recommendation — the actionable half of the reading. */}
-      <p
-        style={{
-          fontSize: 15,
-          fontWeight: 700,
-          lineHeight: 1.5,
-          color: recommendationColor,
-          borderInlineStart: `3px solid ${recommendationColor}`,
-          paddingInlineStart: 10,
-          marginBlockStart: 16,
-        }}
-      >
-        {RECOMMENDATION_TEXT[load.recommendation]}
-      </p>
+        {/* Hedge caveats for partial inputs */}
+        {isPartial && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              marginBlockStart: 12,
+              paddingBlockStart: 12,
+              borderBlockStart: '1px solid var(--atmo-tray-divider)',
+            }}
+          >
+            {!load.hasRpeData && (
+              <HedgeNote>
+                לא רשמתם RPE באימוני השבוע, ולכן החישוב הניח מאמץ בינוני של{' '}
+                <span dir="ltr">{ASSUMED_RPE}</span>. רשמו RPE בסטים כדי לחדד את הקריאה.
+              </HedgeNote>
+            )}
+            {!load.hasChronicBaseline && (
+              <HedgeNote>
+                אין עדיין שבוע היסטוריה לפני השבוע הנוכחי, ולכן אי אפשר להשוות את העומס לבסיס. עוד
+                שבוע של אימונים והשוואת העומס תיכנס לקריאה.
+              </HedgeNote>
+            )}
+          </div>
+        )}
+      </section>
 
-      {(load.recommendation === 'deload' || load.recommendation === 'rest') &&
-        (onOpenDeloadSheet || deloadAlert) && (
-          <div style={{ marginBlockStart: 12 }}>
+      {/* Actionable Coach Insight Banner right below */}
+      <InsightBanner
+        tone={isCaution ? 'strength' : 'readiness'}
+        icon={<Activity size={18} strokeWidth={2.2} />}
+        title={RECOMMENDATION_TEXT[load.recommendation]}
+        subtitle={CONSTRAINT_REASON[load.primaryConstraint]}
+        trailing={
+          isCaution && (onOpenDeloadSheet || deloadAlert) ? (
             <button
               type="button"
               onClick={() => {
                 if (onOpenDeloadSheet) onOpenDeloadSheet();
                 else setSheetOpen(true);
               }}
-              className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+              className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.97]"
               style={{
-                minHeight: 44,
-                padding: '8px 14px',
+                minHeight: 38,
+                padding: '6px 12px',
                 borderRadius: 'var(--radius-full)',
-                border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, var(--color-border))',
-                background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
-                color: 'var(--fs-warn)',
+                border: '1px solid rgba(var(--atmo-strength-rgb), 0.45)',
+                background: 'rgba(var(--atmo-strength-rgb), 0.14)',
+                color: 'var(--atmo-strength-text)',
                 fontFamily: 'var(--font-body)',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              <Sparkles size={14} aria-hidden="true" />
+              <Sparkles size={13} aria-hidden="true" />
               בנו לי שבוע דלואד (AI)
             </button>
-          </div>
-        )}
+          ) : undefined
+        }
+      />
 
-      <p
-        style={{
-          fontSize: 13,
-          lineHeight: 1.7,
-          color: 'var(--fs-ink)',
-          marginBlockStart: 10,
-        }}
-      >
-        {CONSTRAINT_REASON[load.primaryConstraint]}
-      </p>
-
-      {/* Load vs the 3-week baseline. Suppressed without a baseline: the ratio
-          falls back to 1.0 there, which would read as "right on target". */}
-      {load.hasChronicBaseline && (
-        <p style={{ fontSize: 12, color: 'var(--fs-muted)', marginBlockStart: 10 }}>
-          עומס השבוע מול הבסיס:{' '}
-          <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {load.acuteChronicRatio.toFixed(2)}
-          </span>
-        </p>
-      )}
-
-      {isPartial && (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            marginBlockStart: 14,
-            paddingBlockStart: 14,
-            borderBlockStart: '1px solid var(--fs-surface-2)',
-          }}
-        >
-          {!load.hasRpeData && (
-            <HedgeNote>
-              לא רשמתם RPE באימוני השבוע, ולכן החישוב הניח מאמץ בינוני של{' '}
-              <span dir="ltr">{ASSUMED_RPE}</span>. רשמו RPE בסטים כדי לחדד את הקריאה.
-            </HedgeNote>
-          )}
-          {!load.hasChronicBaseline && (
-            <HedgeNote>
-              אין עדיין שבוע היסטוריה לפני השבוע הנוכחי, ולכן אי אפשר להשוות את העומס לבסיס. עוד
-              שבוע של אימונים והשוואת העומס תיכנס לקריאה.
-            </HedgeNote>
-          )}
-        </div>
-      )}
       {sheetOpen && deloadAlert && sessions && (
         <PlateauActionSheet
           isOpen={sheetOpen}
@@ -319,7 +371,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
           trainingLoad={load}
         />
       )}
-    </SectionCard>
+    </div>
   );
 });
 

@@ -8,6 +8,7 @@ import { Activity, ChevronLeft, Play } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { COACH_INTENT_KEY } from '../appOnboarding';
+import { DashboardBentoPair } from '../components/dashboard/DashboardBentoPair';
 import {
   CoachIntentEntry,
   DashboardSkeleton,
@@ -507,6 +508,15 @@ export default function Dashboard() {
                     />
                   }
                   historyAction={{ label: 'כל ההיסטוריה', onClick: goToHistory }}
+                />
+
+                <DashboardBentoPair
+                  sessions={completedSessions}
+                  volumeDeltaPct={homeStats.volumeDeltaPct}
+                  weekDistanceKm={homeStats.weekDistanceKm}
+                  cardioFirst={cardioFirst}
+                  onOpenStrength={goToStrength}
+                  onOpenHistory={goToHistory}
                 />
 
                 {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}

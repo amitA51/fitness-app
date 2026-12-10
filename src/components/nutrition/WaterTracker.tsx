@@ -1,9 +1,6 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { fireSparks } from '@/lib/gsapSparks';
-import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
-import { zoneColor } from '@/utils/zoneColor';
-import { Droplets, Minus, Plus } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { showToast } from '../../components/ui/GlobalToast';
 import {
   WATER_UPDATED_EVENT,
@@ -22,42 +19,30 @@ interface WaterTrackerProps {
   isToday?: boolean;
 }
 
-/** Resolve Fresh Steel droplet particle tokens at runtime (zero third-accent hex). */
-function resolveFreshSteelDropletColors(): string[] {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return ['var(--fs-accent)', 'var(--fs-accent-2)'];
+/** Format millilitres cleanly as liters (`1.25`) or ml when below 1L (`500`). */
+function formatWaterAmount(ml: number): { num: string; unit: string } {
+  if (ml >= 1000) {
+    const liters = Math.round((ml / 1000) * 100) / 100;
+    return { num: String(liters), unit: 'ליטר' };
   }
-  const styles = getComputedStyle(document.documentElement);
-  const accent = styles.getPropertyValue('--fs-accent').trim();
-  const accent2 = styles.getPropertyValue('--fs-accent-2').trim();
-  const accentText = styles.getPropertyValue('--fs-accent-text').trim();
-  const resolved = [accent, accent2, accentText].filter((c) => c.length > 0);
-  return resolved.length > 0 ? resolved : ['var(--fs-accent)', 'var(--fs-accent-2)'];
+  return { num: String(Math.round(ml)), unit: 'מ״ל' };
 }
 
-/** One-tap quick-add volumes; an amount equal to the glass size is hidden. */
-const QUICK_ADD_AMOUNTS_ML = [250, 500];
-
+/**
+ * Cobalt Atmospheric Liquid-Wave Water Bento Card.
+ * Features a layered rising wave background, glowing crest orb with drop stem,
+ * quick `+` corner button, and subtle `-` undo button.
+ */
 export const WaterTracker = memo(function WaterTracker({
   selectedDate,
   isToday = true,
 }: WaterTrackerProps) {
   const [totalMl, setTotalMl] = useState(0);
-  // Bumped only on user-initiated additions so the splash fires on add, never
-  // on initial load, date switches, or removals.
-  const [addTick, setAddTick] = useState(0);
   const [goalMl, setGoalMl] = useState(getWaterGoal);
   const [glassMl, setGlassMl] = useState(getGlassSize);
   const dateToShow = selectedDate ?? todayStr();
-
   const reduced = useReducedMotion();
-  const sparkContainerRef = useRef<HTMLDivElement>(null);
-  const fillRef = useRef<HTMLDivElement>(null);
-  const countRef = useRef<HTMLSpanElement>(null);
-  const prevPctRef = useRef<number | null>(null);
-  // Fires the goal celebration once per day. Latched true as soon as the day
-  // loads already at/over goal so re-opening the page (or further adds past
-  // 100%) doesn't re-fire it; reset whenever the shown day changes.
+  const glowId = useId();
   const goalCelebratedRef = useRef(false);
 
   const loadTotal = useCallback(async () => {
@@ -66,8 +51,7 @@ export const WaterTracker = memo(function WaterTracker({
     if (goalMl > 0 && t >= goalMl) goalCelebratedRef.current = true;
   }, [dateToShow, goalMl]);
 
-  // A fresh day starts un-celebrated. loadTotal re-latches if it's already done.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: dateToShow intentionally resets the per-day celebration latch.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dateToShow resets per-day celebration latch
   useEffect(() => {
     goalCelebratedRef.current = false;
   }, [dateToShow]);
@@ -96,93 +80,13 @@ export const WaterTracker = memo(function WaterTracker({
 
   const pct = goalMl > 0 ? Math.min(Math.max(0, Math.round((totalMl / goalMl) * 100)), 100) : 0;
   const glasses = glassMl > 0 ? Math.max(0, Math.round(totalMl / glassMl)) : 0;
-  const goalGlasses = glassMl > 0 ? Math.round(goalMl / glassMl) : 0;
-  // Hitting the daily hydration goal is on-track, NOT a PR — grade it with the
-  // 'good' zone (accent), never --fs-signal (lime, reserved for PR celebration).
-  const goalReachedColor = zoneColor('good');
-
-  // Track fill direction so increases get a pop overshoot and removals ease out
-  // using GPU-composited transform (never layout-thrashing width).
-  const [fillTransition, setFillTransition] = useState<string>('none');
-
-  useEffect(() => {
-    if (reduced) {
-      setFillTransition('none');
-      prevPctRef.current = pct;
-      return;
-    }
-    const prev = prevPctRef.current;
-    const isIncrease = prev !== null && pct > prev;
-    prevPctRef.current = pct;
-    const ease = isIncrease ? FRAMER_EASE.pop : FRAMER_EASE.out;
-    const dur = isIncrease ? DUR.base : DUR.fast;
-    setFillTransition(`transform ${dur}s cubic-bezier(${ease.join(', ')})`);
-  }, [pct, reduced]);
-
-  // Add-a-glass feedback: a tiny droplet splash at the fill's leading edge plus
-  // a quick pop on the glasses count. Skipped on first run and reduced motion.
-  useEffect(() => {
-    if (addTick === 0 || reduced) return;
-
-    const count = countRef.current;
-    let popAnim: Animation | null = null;
-    if (count && typeof count.animate === 'function') {
-      popAnim = count.animate(
-        [
-          { transform: 'scale(1)', offset: 0 },
-          { transform: 'scale(1.22)', offset: 0.5 },
-          { transform: 'scale(1)', offset: 1 },
-        ],
-        {
-          duration: DUR.micro * 2 * 1000,
-          easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
-          fill: 'none',
-        }
-      );
-    }
-
-    const container = sparkContainerRef.current;
-    const fill = fillRef.current;
-    if (!container || !fill) {
-      return () => {
-        popAnim?.cancel();
-      };
-    }
-
-    // Origin = the fill's leading (growing) edge. In RTL the fill is anchored
-    // to the right and grows left, so its left edge leads; LTR is mirrored.
-    const isRTL = document.dir === 'rtl';
-    const containerRect = container.getBoundingClientRect();
-    const fillRect = fill.getBoundingClientRect();
-    const edgeX = isRTL ? fillRect.left : fillRect.right;
-
-    const burst = fireSparks(container, {
-      count: 8,
-      colors: resolveFreshSteelDropletColors(),
-      originX: edgeX - containerRect.left,
-      originY: fillRect.top - containerRect.top + fillRect.height / 2,
-      angleMin: 240,
-      angleMax: 300,
-      minVelocity: 120,
-      maxVelocity: 260,
-      gravity: 700,
-      sizeMin: 4,
-      sizeMax: 8,
-      duration: 0.8,
-      mixedShapes: false,
-    });
-
-    return () => {
-      popAnim?.cancel();
-      burst?.kill();
-    };
-  }, [addTick, reduced]);
+  const goalGlasses = glassMl > 0 ? Math.max(1, Math.round(goalMl / glassMl)) : 8;
+  const { num, unit } = formatWaterAmount(totalMl);
 
   const handleAdd = useCallback(async () => {
     triggerHapticEffect('tap', 'light');
     setTotalMl((prev) => prev + glassMl);
     celebrateIfGoalReached(totalMl + glassMl);
-    setAddTick((t) => t + 1);
     try {
       await addWaterEntry(glassMl, dateToShow);
     } catch {
@@ -192,7 +96,7 @@ export const WaterTracker = memo(function WaterTracker({
 
   const handleRemove = useCallback(async () => {
     if (totalMl <= 0) return;
-    // Clamp removal to totalMl so raising glass size never writes a negative total.
+    triggerHapticEffect('tap', 'light');
     const delta = Math.min(glassMl, totalMl);
     setTotalMl((prev) => Math.max(0, prev - delta));
     try {
@@ -202,222 +106,223 @@ export const WaterTracker = memo(function WaterTracker({
     }
   }, [glassMl, totalMl, dateToShow]);
 
-  const handleQuickAdd = useCallback(
-    async (amountMl: number) => {
-      triggerHapticEffect('tap', 'light');
-      setTotalMl((prev) => prev + amountMl);
-      celebrateIfGoalReached(totalMl + amountMl);
-      setAddTick((t) => t + 1);
-      try {
-        await addWaterEntry(amountMl, dateToShow);
-      } catch {
-        setTotalMl((prev) => Math.max(0, prev - amountMl));
-      }
-    },
-    [totalMl, dateToShow, celebrateIfGoalReached]
-  );
+  // Visual wave fill height smoothly moves between 22% (empty ripple) and 76% (full)
+  const waveHeightPct = 22 + (pct / 100) * 54;
+  // Horizontal orb position shifts smoothly with progress (24% -> 82%)
+  const orbXPct = 24 + (pct / 100) * 56;
 
   return (
     <div
+      data-atmo="water"
       role="region"
       aria-label="מעקב שתייה"
-      className="magnetic-card glass-surface fs-accent-rail scrim-noise"
-      style={{
-        margin: '16px 0',
-        padding: '14px 16px',
-        border: '1px solid var(--color-border)',
-        background: 'var(--fs-surface)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 14,
-      }}
+      className="atmo-bento-card"
+      style={{ padding: 15, minHeight: 162 }}
     >
-      <Droplets size={20} style={{ color: 'var(--fs-accent)', flexShrink: 0 }} aria-hidden="true" />
-      <div ref={sparkContainerRef} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
-            {isToday ? 'מים היום' : 'מים'}
-          </span>
-          <span
-            aria-label={`${glasses} מתוך ${goalGlasses} כוסות`}
-            style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}
-          >
-            <span
-              ref={countRef}
-              className="kinetic-number"
-              dir="ltr"
-              aria-hidden="true"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 12,
-                letterSpacing: '-0.01em',
-                color: pct >= 100 ? 'var(--fs-accent-text)' : 'var(--fs-ink)',
-                fontWeight: 600,
-                fontVariantNumeric: 'tabular-nums',
-                display: 'inline-block',
-              }}
-            >
-              {glasses}/{goalGlasses}
-            </span>
-            <span
-              aria-hidden="true"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                color: 'var(--fs-muted)',
-                fontWeight: 600,
-              }}
-            >
-              כוסות
-            </span>
-          </span>
-        </div>
-        <div
-          className="mt-2.5 brim-wave-track"
-          role="progressbar"
-          tabIndex={-1}
-          aria-label="התקדמות שתיית מים"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          style={{ height: 14 }}
-        >
-          <div
-            ref={fillRef}
-            className="fs-progress-fill"
-            style={{
-              position: 'relative',
-              height: '100%',
-              width: '100%',
-              overflow: 'hidden',
-              borderRadius: 9999,
-              transformOrigin: 'var(--progress-fill-origin-inline-start)',
-              transform: `scaleX(${pct / 100})`,
-              transition: reduced ? 'none' : fillTransition,
-              background:
-                pct >= 100
-                  ? goalReachedColor
-                  : 'linear-gradient(90deg, var(--fs-accent-2), var(--fs-accent))',
-            }}
-          >
-            {pct > 0 && (
-              <svg
-                aria-hidden="true"
-                className="brim-wave-svg"
-                viewBox="0 0 200 14"
-                preserveAspectRatio="none"
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '200%',
-                  height: '100%',
-                  opacity: 0.28,
-                  pointerEvents: 'none',
-                }}
-              >
-                <path
-                  d="M0 5 Q 25 0, 50 5 T 100 5 T 150 5 T 200 5 L 200 0 L 0 0 Z"
-                  fill="#ffffff"
-                />
-              </svg>
-            )}
-          </div>
-          {/* Glossy liquid-glass specular top reflection */}
-          <span
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              insetInline: 4,
-              top: 1.5,
-              height: 3,
-              borderRadius: 9999,
-              background:
-                'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)',
-              pointerEvents: 'none',
-            }}
-          />
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <button
-          type="button"
-          onClick={handleRemove}
-          disabled={totalMl <= 0}
-          aria-label="הסרת כוס מים"
-          className="icon-btn focus-ring"
+      {/* Rising layered liquid wave artwork */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          insetInline: 0,
+          bottom: 0,
+          height: `${waveHeightPct}%`,
+          transition: reduced ? 'none' : 'height 520ms var(--ease-out)',
+          pointerEvents: 'none',
+          overflow: 'hidden',
+          borderRadius: '0 0 21px 21px',
+        }}
+      >
+        {/* Back wave layer */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 120"
+          preserveAspectRatio="none"
+          className="atmo-water-wave"
           style={{
-            width: 44,
-            height: 44,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--fs-surface-2)',
-            border: 'none',
-            cursor: totalMl <= 0 ? 'not-allowed' : 'pointer',
-            opacity: totalMl <= 0 ? 0.4 : 1,
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '200%',
+            height: '100%',
+            opacity: 0.34,
           }}
         >
-          <Minus size={16} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />
-        </button>
+          <path
+            d="M0 24 Q 40 8, 80 24 T 160 24 T 240 24 T 320 24 L 320 120 L 0 120 Z"
+            fill="var(--atmo-accent)"
+          />
+        </svg>
+
+        {/* Front wave layer */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 120"
+          preserveAspectRatio="none"
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            opacity: 0.5,
+          }}
+        >
+          <path
+            d="M0 16 Q 60 28, 120 14 T 240 18 T 320 12 L 320 120 L 0 120 Z"
+            fill="var(--atmo-accent)"
+          />
+        </svg>
+
+        {/* Glowing crest orb + delicate hairline vertical stem */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            overflow: 'visible',
+          }}
+        >
+          <defs>
+            <filter id={glowId} x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <line
+            x1={orbXPct}
+            y1={16}
+            x2={orbXPct}
+            y2={100}
+            stroke="rgba(255, 255, 255, 0.35)"
+            strokeWidth={0.8}
+          />
+        </svg>
+        <span
+          style={{
+            position: 'absolute',
+            left: `${orbXPct}%`,
+            top: 10,
+            width: 11,
+            height: 11,
+            borderRadius: '50%',
+            transform: 'translate(-50%, -50%)',
+            background: 'var(--atmo-orb-core)',
+            boxShadow: '0 0 0 4px rgba(var(--atmo-water-rgb), 0.36), 0 0 14px var(--atmo-accent)',
+            transition: reduced ? 'none' : 'left 520ms var(--ease-out)',
+          }}
+        />
+      </div>
+
+      {/* Header: label + circular quick-add (+) button */}
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <span
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--atmo-text)',
+          }}
+        >
+          מים
+        </span>
         <button
           type="button"
-          onClick={handleAdd}
+          onClick={() => void handleAdd()}
           aria-label={`הוספת כוס (${glassMl} מ״ל)`}
-          className="icon-btn accent-glow focus-ring"
+          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
           style={{
-            width: 44,
-            height: 44,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--fs-accent)',
-            border: 'none',
+            width: 36,
+            height: 36,
+            minWidth: 36,
+            minHeight: 36,
+            background: 'var(--atmo-control-bg)',
+            border: '1px solid var(--atmo-control-border)',
+            color: 'var(--fs-ink)',
             cursor: 'pointer',
           }}
         >
-          <Plus size={16} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
         </button>
-        {/* Quick-add pills. A quick-add equal to the glass size duplicates the
-            + button (two controls, one intent), so it is filtered out. */}
-        {QUICK_ADD_AMOUNTS_ML.filter((amount) => amount !== glassMl).map((amount) => (
+      </div>
+
+      {/* Big water figure */}
+      <div className="relative z-10 mt-1 flex items-baseline gap-1.5">
+        <span
+          dir="ltr"
+          className="kinetic-number"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 30,
+            lineHeight: 1,
+            letterSpacing: '-0.03em',
+            color: 'var(--fs-ink)',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {num}
+        </span>
+        <span
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--atmo-text)',
+          }}
+        >
+          {unit}
+        </span>
+      </div>
+
+      {/* Footer: glasses count + subtle remove button */}
+      <div className="relative z-10 mt-auto pt-6 flex items-center justify-between gap-1.5">
+        <span
+          aria-label={`${glasses} מתוך ${goalGlasses} כוסות`}
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--fs-ink)',
+            opacity: 0.92,
+          }}
+        >
+          <span dir="ltr" className="kinetic-number">
+            {glasses}
+          </span>{' '}
+          מתוך{' '}
+          <span dir="ltr" className="kinetic-number">
+            {goalGlasses}
+          </span>{' '}
+          כוסות
+        </span>
+
+        {totalMl > 0 && (
           <button
-            key={amount}
             type="button"
-            onClick={() => handleQuickAdd(amount)}
-            aria-label={`הוספת ${amount} מ״ל`}
-            className="focus-ring"
+            onClick={() => void handleRemove()}
+            aria-label="הסרת כוס מים"
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
             style={{
-              padding: '0 10px',
-              minWidth: 44,
-              height: 44,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              background: 'var(--fs-accent)',
-              border: 'none',
+              width: 28,
+              height: 28,
+              background: 'rgba(0, 0, 0, 0.22)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              color: '#ffffff',
               cursor: 'pointer',
-              borderRadius: 15,
-              fontFamily: 'var(--font-body)',
-              fontSize: '11px',
-              fontWeight: 700,
-              color: 'var(--color-ink-on-accent)',
+              flexShrink: 0,
             }}
           >
-            <span dir="ltr" className="kinetic-number" style={{ fontFamily: 'var(--font-mono)' }}>
-              +{amount}
-            </span>
-            <span style={{ fontSize: '10px', opacity: 0.9 }}>מ״ל</span>
+            <Minus size={13} strokeWidth={2.5} aria-hidden="true" />
           </button>
-        ))}
+        )}
       </div>
     </div>
   );

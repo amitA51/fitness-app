@@ -1,7 +1,17 @@
 import { AnimatePresence, m } from 'framer-motion';
-import { BookOpen, Clock, CloudOff, Plus, Search } from 'lucide-react';
+import {
+  AlertCircle,
+  BookOpen,
+  Check,
+  Clock,
+  CloudOff,
+  Plus,
+  Search,
+  Utensils,
+} from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
+import { BentoCurveVisual, BentoMetricCard, InsightBanner } from '../components/atmospheric';
 import { CoachMark } from '../components/guidance/CoachMark';
 import { Stagger, StaggerItem } from '../components/motion/Stagger';
 import { WaterTracker } from '../components/nutrition/WaterTracker';
@@ -10,12 +20,12 @@ import PageHeader from '../components/ui/PageHeader';
 import { SkeletonBox } from '../components/ui/SkeletonLoader';
 import { useIsRTL } from '../hooks/useIsRTL';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { formatThousands } from '../utils/formatThousands';
 import { AddMealModal } from './nutrition/components/AddMealModal';
 import { CalorieHero } from './nutrition/components/CalorieHero';
 import { DateNavigator } from './nutrition/components/DateNavigator';
 import { FoodLibrary } from './nutrition/components/FoodLibrary';
 import { GoalsEditor } from './nutrition/components/GoalsEditor';
-import { MacroStrip } from './nutrition/components/MacroStrip';
 import { EmptyMealState, GroupedMealLog, MealLogSkeleton } from './nutrition/components/MealLog';
 import { MealPresetCard, SavedMealTemplateCard } from './nutrition/components/MealPresetCard';
 import { NutritionTrendChart } from './nutrition/components/NutritionTrendChart';
@@ -152,6 +162,7 @@ export default function NutritionPage() {
           selectedDate={selectedDate}
           goBack={goBack}
           goForward={goForward}
+          onEditGoals={() => setShowGoalsEditor(true)}
         />
 
         {/* First-visit hint at the top of the nutrition body */}
@@ -204,11 +215,6 @@ export default function NutritionPage() {
                     cyclingEnabled={localGoalsConfig.cyclingEnabled}
                     dayType={dayType}
                     onToggleDayType={toggleDayType}
-                  />
-                </StaggerItem>
-
-                <StaggerItem className="mt-3">
-                  <MacroStrip
                     todayMacros={todayMacros}
                     macroGoals={macroGoals}
                     proteinPct={proteinPct}
@@ -216,10 +222,98 @@ export default function NutritionPage() {
                     fatPct={fatPct}
                   />
                 </StaggerItem>
+
+                {/* Sleek daily pacing coach insight banner */}
+                <StaggerItem className="mt-3">
+                  {(() => {
+                    const consumed = Math.round(todayMacros.calories || 0);
+                    const remaining = macroGoals.calories - consumed;
+                    const isOver = remaining < 0;
+                    if (consumed === 0) {
+                      return (
+                        <InsightBanner
+                          tone="nutrition"
+                          icon={<Utensils size={17} strokeWidth={2.2} />}
+                          title={isToday ? 'מוכנים ליום תזונה מדויק' : 'לא נרשמו ארוחות ביום זה'}
+                          subtitle="הוסיפו ארוחה ראשונה כדי לעקוב אחרי הקלוריות והחלבון."
+                        />
+                      );
+                    }
+                    if (isOver) {
+                      return (
+                        <InsightBanner
+                          tone="strength"
+                          icon={<AlertCircle size={18} strokeWidth={2.2} />}
+                          title={
+                            <>
+                              חריגה של{' '}
+                              <span dir="ltr" className="kinetic-number">
+                                {formatThousands(Math.abs(remaining))}
+                              </span>{' '}
+                              קק״ל
+                            </>
+                          }
+                          subtitle="עברתם את היעד — אפשר לאזן בארוחה הבאה או מחר."
+                        />
+                      );
+                    }
+                    return (
+                      <InsightBanner
+                        tone="nutrition"
+                        icon={<Check size={18} strokeWidth={2.5} />}
+                        title={isToday ? 'במסלול היום' : 'במסגרת היעד'}
+                        subtitle={
+                          remaining <= 150
+                            ? 'כמעט בדיוק על היעד היומי שלכם.'
+                            : `נותרו כ-${formatThousands(remaining)} קק״ל להמשך היום לשמירה על היעד.`
+                        }
+                      />
+                    );
+                  })()}
+                </StaggerItem>
               </Stagger>
             )}
 
-            <WaterTracker selectedDate={selectedDate} isToday={isToday} />
+            {/* 2-Column Atmospheric Bento Pair: Water Liquid Wave + Protein Goal Curve */}
+            <div className="grid grid-cols-2 gap-3">
+              <WaterTracker selectedDate={selectedDate} isToday={isToday} />
+
+              {(() => {
+                const proteinCur = Math.round(todayMacros.protein || 0);
+                const proteinGoal = Math.round(macroGoals.protein || 0);
+                const proteinLeft = Math.max(0, proteinGoal - proteinCur);
+                const statusBadge = proteinPct >= 95 ? 'הושג' : proteinPct >= 55 ? 'בדרך' : 'נמוך';
+
+                return (
+                  <BentoMetricCard
+                    tone="amber"
+                    label="חלבון"
+                    topEnd={
+                      <span className="atmo-pill" style={{ padding: '3px 9px', fontSize: 11 }}>
+                        {statusBadge}
+                      </span>
+                    }
+                    value={proteinCur}
+                    unit="ג׳"
+                    visual={<BentoCurveVisual percent={proteinPct} />}
+                    footer={
+                      proteinLeft === 0 ? (
+                        'יעד החלבון הושג!'
+                      ) : (
+                        <>
+                          נותרו{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {proteinLeft}
+                          </span>{' '}
+                          ג׳ {isToday ? 'היום' : ''}
+                        </>
+                      )
+                    }
+                    ariaLabel={`חלבון: ${proteinCur} מתוך ${proteinGoal} גרם`}
+                  />
+                );
+              })()}
+            </div>
 
             {/* Desktop primary CTA — replaces the floating mobile FAB on wide screens */}
             <button
