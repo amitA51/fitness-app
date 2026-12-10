@@ -29,6 +29,12 @@ the same web app inside Capacitor shells (`android/`, `ios/`).
   the cloud (no Mac needed).
 - Android `versionCode` comes from the CI build number.
 
+- Camera form check (1.1): uses the camera permission (Android `CAMERA`,
+  iOS `NSCameraUsageDescription` updated). Frames are processed on the device
+  and never stored or sent, so Play "Data safety" / Apple privacy labels need
+  no new collected-data type — but the listing should say the camera is used
+  for rep counting.
+
 ## Still to wire in code (next session)
 
 1. Privacy policy: add precise location (runs) and the AI provider; replace the
