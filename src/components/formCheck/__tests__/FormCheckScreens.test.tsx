@@ -1,0 +1,122 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import type { RecordedRep } from '../../../services/formCheck/session';
+import { FormCheckOverlay } from '../FormCheckOverlay';
+import { RepTimeline } from '../RepTimeline';
+
+// The camera runner needs getUserMedia + WASM; these screens are tested up to
+// the point where it would start.
+vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/formCheck/session')>()),
+  startLiveCoach: vi.fn(() => Promise.reject(new Error('no camera in tests'))),
+  analyseVideo: vi.fn(() => Promise.reject(new Error('no video in tests'))),
+}));
+
+const rep = (n: number, durationS: number, faults: RecordedRep['faults'] = []): RecordedRep => ({
+  n,
+  at: n * 3,
+  startAt: n * 3 - durationS,
+  durationS,
+  faults,
+  detail: '',
+  unclear: false,
+  judged: true,
+});
+
+describe('RepTimeline', () => {
+  it('shows one chip per rep with its time and fault', () => {
+    render(<RepTimeline reps={[rep(1, 1.2), rep(2, 1.5, ['depth']), rep(3, 2.4)]} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByText('לא עמוק')).toBeTruthy();
+    expect(screen.getByText('הכי איטית')).toBeTruthy();
+  });
+
+  it('jumps to a rep on tap and marks it selected', () => {
+    const onSelect = vi.fn();
+    render(
+      <RepTimeline
+        reps={[rep(1, 1.2), rep(2, 1.4)]}
+        selected={2}
+        onSelect={onSelect}
+        trace={[
+          { t: 0, v: 170 },
+          { t: 2, v: 90 },
+          { t: 4, v: 170 },
+        ]}
+        duration={6}
+      />
+    );
+    const second = screen.getByRole('button', { name: /חזרה 2/ });
+    expect(second.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /חזרה 1/ }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ n: 1 }));
+    expect(screen.getByRole('img', { name: /גרף התנועה/ })).toBeTruthy();
+  });
+
+  it('renders nothing without reps', () => {
+    const { container } = render(<RepTimeline reps={[]} />);
+    expect(container.textContent).toBe('');
+  });
+});
+
+function renderOverlay(canLog = true) {
+  const onCount = vi.fn();
+  const onCompleteSet = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <MemoryRouter>
+      <FormCheckOverlay
+        isOpen
+        onClose={onClose}
+        exerciseName="סקוואט | Back Squat"
+        kind="squat"
+        canLog={canLog}
+        onCount={onCount}
+        onCompleteSet={onCompleteSet}
+      />
+    </MemoryRouter>
+  );
+  return { onCount, onCompleteSet, onClose };
+}
+
+describe('FormCheckOverlay', () => {
+  it('opens on the live camera with the phone-placement tip and voice choices', () => {
+    renderOverlay();
+    expect(screen.getByRole('dialog', { name: /בדיקת תנועה במצלמה: סקוואט/ })).toBeTruthy();
+    expect(screen.getByText(/בודק עומק, נטייה ועקבים/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ספירה והערות' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /להפעיל מצלמה/ })).toBeTruthy();
+  });
+
+  it('shows a clear error when the camera cannot start', async () => {
+    renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /לנסות שוב/ })).toBeTruthy();
+  });
+
+  it('switches to the gallery-video tab', () => {
+    renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: 'סרטון מהגלריה' }));
+    expect(screen.getByText('סרטון של סט אחד')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /בחירת סרטון/ })).toBeTruthy();
+  });
+
+  it('remembers the voice choice', () => {
+    renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: 'רק ספירה' }));
+    expect(screen.getByRole('button', { name: 'רק ספירה' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"count"');
+  });
+
+  it('closes from the header', () => {
+    const { onClose } = renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: 'סגירת בדיקת התנועה' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+});

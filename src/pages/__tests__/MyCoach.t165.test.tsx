@@ -134,9 +134,13 @@ describe('MyCoach: unread coach messages on the coach row', () => {
 
     renderPage();
 
-    const button = await screen.findByRole('button', {
-      name: 'שליחת הודעה למאמן, 3 הודעות שלא נקראו',
-    });
+    // The page loads several lazy chunks first; under the coverage run on CI
+    // that takes longer than findBy's default 1 s.
+    const button = await screen.findByRole(
+      'button',
+      { name: 'שליחת הודעה למאמן, 3 הודעות שלא נקראו' },
+      { timeout: 5000 }
+    );
     expect(within(button).getByTestId('coach-unread-badge')).toHaveTextContent('3');
     // Same source as the bottom-nav badge, asked for this one thread.
     expect(svc.getUnreadCount).toHaveBeenCalledWith([{ coachId: 'coach-1', clientId: 'me' }]);
@@ -149,7 +153,11 @@ describe('MyCoach: unread coach messages on the coach row', () => {
     renderPage();
 
     expect(
-      await screen.findByRole('button', { name: 'שליחת הודעה למאמן, הודעה אחת שלא נקראה' })
+      await screen.findByRole(
+        'button',
+        { name: 'שליחת הודעה למאמן, הודעה אחת שלא נקראה' },
+        { timeout: 5000 }
+      )
     ).toBeInTheDocument();
   });
 

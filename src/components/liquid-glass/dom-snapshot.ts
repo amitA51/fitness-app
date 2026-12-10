@@ -114,7 +114,7 @@ function isLoaded(image: HTMLImageElement, onStale?: () => void) {
 const isSameOrigin = (src: string) => {
   try {
     const url = new URL(src, location.href)
-    return url.protocol === 'data:' || url.protocol === 'blob:' || url.origin === location.origin
+    return url.protocol === 'data:' || url.protocol === 'blob:' || url.origin === location.origin // origin-ok: same-origin check for snapshotting an image, not a link anyone opens
   } catch {
     return false
   }

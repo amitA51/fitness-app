@@ -21,6 +21,13 @@ vi.mock('../supabaseSync', () => ({
 
 // Stub the retry engine so sync wiring (tags + offline-queue descriptors) can
 // be asserted without real backoff timers or a configured Supabase.
+// These tests exercise the cloud-sync branch, which only runs when Supabase
+// is configured. CI runs the suite without the VITE_SUPABASE_* env vars, so
+// pin it here instead of depending on a local .env file.
+vi.mock('../../lib/supabase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/supabase')>()),
+  isSupabaseConfigured: () => true,
+}));
 vi.mock('../syncEngine', () => ({ syncWithRetry: vi.fn(() => Promise.resolve(true)) }));
 
 import {

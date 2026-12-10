@@ -35,6 +35,14 @@ export default defineConfig({
         '**/__tests__/**',
         '**/*.config.{ts,js}',
         '**/*.d.ts',
+        // Browser-only runtimes jsdom cannot execute, so a % here measures the
+        // test harness rather than the code: the WebGL "liquid glass" library
+        // (vendored-style; Biome ignores it too) and the camera / MediaPipe
+        // WASM runner. Their pure logic (formCheck analyser, rules, report) IS
+        // covered; these files only wire it to getUserMedia, WebGL and WASM.
+        'src/components/liquid-glass/**',
+        'src/services/formCheck/session.ts',
+        'src/services/formCheck/poseModel.ts',
       ],
       // Global regression FLOOR, pinned ~2pp below the current measured actual
       // (stmts 70.70%, branches 77.21%, funcs 64.95%, lines 70.70% over src/

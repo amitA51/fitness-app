@@ -271,6 +271,13 @@ vi.mock('../supabaseSync', () => ({
   syncPersonalRecord: vi.fn().mockResolvedValue(undefined),
   deleteCloudPersonalRecord: vi.fn(),
 }));
+// These tests exercise the cloud-sync branch, which only runs when Supabase
+// is configured. CI runs the suite without the VITE_SUPABASE_* env vars, so
+// pin it here instead of depending on a local .env file.
+vi.mock('../../lib/supabase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/supabase')>()),
+  isSupabaseConfigured: () => true,
+}));
 vi.mock('../syncEngine', () => ({
   syncWithRetry: vi.fn().mockResolvedValue(true),
 }));

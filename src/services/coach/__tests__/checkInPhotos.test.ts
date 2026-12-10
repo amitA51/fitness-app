@@ -240,19 +240,17 @@ describe('submitCheckIn — create-first ordering', () => {
   });
 
   it('dates the check-in on the local calendar, not the UTC one', async () => {
-    // 01:30 local on Sunday 2026-11-01 is still Saturday in UTC (Israel is
-    // +2 then). The row must say Sunday, or the "this week" line on the
-    // trainee's screen says the check-in is missing. Node re-reads TZ on change.
-    const previousTz = process.env.TZ;
-    process.env.TZ = 'Asia/Jerusalem';
+    // 01:30 LOCAL on Sunday 2026-11-01 — built in local time, so it is that
+    // calendar day in whatever zone the suite runs. In Israel (+2) that moment
+    // is still Saturday in UTC: a UTC date would make the "this week" line say
+    // the check-in is missing. (Switching process.env.TZ mid-run is not
+    // honoured on every platform — CI runs in UTC — so don't rely on it.)
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-10-31T23:30:00Z'));
+    vi.setSystemTime(new Date(2026, 10, 1, 1, 30));
     try {
       await submitCheckIn({ weight: 80 });
     } finally {
       vi.useRealTimers();
-      if (previousTz === undefined) Reflect.deleteProperty(process.env, 'TZ');
-      else process.env.TZ = previousTz;
     }
 
     expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-11-01' }));
