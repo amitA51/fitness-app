@@ -27,6 +27,8 @@ interface FormCheckOverlayProps {
   exerciseId?: string;
   /** The set being logged (it can be finished outside the camera). */
   setIndex?: number;
+  /** "סט 2 מתוך 4 · 60 ק״ג" — readable from where the phone stands. */
+  setLabel?: string;
   /** null = the camera can't count this exercise (it shows the picture and the rest). */
   kind: MoveKind | null;
   /** False once every set of the exercise is done: counts are not written. */
@@ -57,6 +59,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
     exerciseName,
     exerciseId,
     setIndex,
+    setLabel,
     kind,
     canLog,
     onCount,
@@ -121,7 +124,11 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
               <X size={20} aria-hidden />
             </button>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <span style={{ fontSize: 12, opacity: 0.7 }}>בדיקת תנועה</span>
+              {setLabel ? (
+                <span style={{ fontSize: 14, fontWeight: 600, opacity: 0.85 }}>{setLabel}</span>
+              ) : (
+                <span style={{ fontSize: 12, opacity: 0.7 }}>בדיקת תנועה</span>
+              )}
               <h2
                 style={{
                   margin: 0,

@@ -147,6 +147,24 @@ describe('FormCheckOverlay', () => {
     );
   });
 
+  it('shows which set is up under the exercise name', () => {
+    render(
+      <MemoryRouter>
+        <FormCheckOverlay
+          isOpen
+          onClose={vi.fn()}
+          exerciseName="סקוואט"
+          kind="squat"
+          setLabel="סט 2 מתוך 4 · 60 ק״ג"
+          canLog
+          onCount={vi.fn()}
+          onCompleteSet={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('סט 2 מתוך 4 · 60 ק״ג')).toBeTruthy();
+  });
+
   it('closes from the header', () => {
     const { onClose } = renderOverlay();
     fireEvent.click(screen.getByRole('button', { name: 'סגירת בדיקת התנועה' }));

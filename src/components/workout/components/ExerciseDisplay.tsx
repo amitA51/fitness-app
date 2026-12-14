@@ -42,6 +42,7 @@ import { KIND_SETUP, formCheckKindFor } from '../../../services/formCheck/moves'
 import type { Exercise, RpeTag, SetSegment, SetTechnique, WorkoutSet } from '../../../types';
 import { resolveCardioActivity } from '../../../utils/cardio';
 import { isBarbellExercise } from '../../../utils/plateCalculator';
+import { cameraSetLabel } from '../../formCheck/setLabel';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import { formatHold, isBodyweightExercise, isTimedHoldExercise } from '../core/exerciseModes';
 import type { IntervalResult } from '../core/intervalTimer';
@@ -1688,6 +1689,15 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               exerciseName={exercise.name || ''}
               exerciseId={exercise.id}
               setIndex={displaySetIndex}
+              setLabel={cameraSetLabel({
+                isComplete: isExerciseComplete,
+                isWarmup: activeIsWarmup,
+                warmupDone: warmupCompleted,
+                warmupTotal,
+                workingDone: workingCompleted,
+                workingTotal,
+                weight: currentSet.weight,
+              })}
               kind={formCheckKind}
               canLog={!isExerciseComplete}
               onNext={hasNextExercise ? onNextExercise : undefined}
