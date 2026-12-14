@@ -28,32 +28,59 @@ import { startLiveCoach } from '../session';
 
 const FRAME_MS = 1000 / 30;
 
-async function openLoop(voiceMode: 'mute' | 'cue' = 'mute') {
+interface FakeTrack {
+  readyState: 'live' | 'ended';
+  onended: (() => void) | null;
+  stop(): void;
+}
+
+function fakeStream() {
+  const track: FakeTrack = {
+    readyState: 'live',
+    onended: null,
+    stop() {
+      this.readyState = 'ended';
+    },
+  };
+  return { track, getTracks: () => [track], getVideoTracks: () => [track] };
+}
+
+async function openLoop(voiceMode: 'mute' | 'cue' = 'mute', onStatus?: (text: string) => void) {
   let onFrame: ((now: number, meta: { mediaTime: number }) => void) | null = null;
   const video = {
     readyState: 4,
     videoWidth: 960,
     videoHeight: 540,
     currentTime: 0,
-    play: async () => undefined,
-    pause: () => undefined,
+    paused: false,
+    srcObject: null as ReturnType<typeof fakeStream> | null,
+    play: vi.fn(async () => {
+      video.paused = false;
+    }),
+    pause: () => {
+      video.paused = true;
+    },
     requestVideoFrameCallback: (cb: typeof onFrame) => {
       onFrame = cb;
       return 1;
     },
-    cancelVideoFrameCallback: () => undefined,
-  } as unknown as HTMLVideoElement;
+    cancelVideoFrameCallback: () => {
+      onFrame = null;
+    },
+  };
   const canvas = { width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement;
+  const getUserMedia = vi.fn(async () => fakeStream());
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
-    value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    value: { getUserMedia },
   });
   const coach = await startLiveCoach({
-    video,
+    video: video as unknown as HTMLVideoElement,
     canvas,
     kind: 'squat',
     color: '#000',
     voiceMode,
+    callbacks: { onStatus },
   });
   let t = performance.now();
   let frame = 0;
@@ -65,11 +92,13 @@ async function openLoop(voiceMode: 'mute' | 'cue' = 'mute') {
       t += FRAME_MS;
       frame += 1;
       vi.spyOn(performance, 'now').mockReturnValue(t);
+      // A paused video, or one whose camera track ended, delivers no frames.
+      if (video.paused || video.srcObject?.track.readyState !== 'live') continue;
       onFrame?.(t, { mediaTime: frame / 30 });
     }
     return model.detect.mock.calls.length - before;
   };
-  return { coach, play };
+  return { coach, play, video, getUserMedia };
 }
 
 describe('live camera loop — resting between sets', () => {
@@ -163,5 +192,57 @@ describe('live camera loop — "deep enough" beep', () => {
   it('stays quiet with the voice off', async () => {
     await squats('mute', { shin: 40, thigh: 100, torso: 40 });
     expect(beep).not.toHaveBeenCalled();
+  });
+});
+
+describe('live camera loop — back from the background', () => {
+  const comeBack = async () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    // resume() awaits getUserMedia and play(): let those settle.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    model.detect.mockClear();
+    model.pose = null;
+  });
+
+  it('plays the video again when the phone paused it', async () => {
+    const { coach, play, video, getUserMedia } = await openLoop();
+    expect(play(1000)).toBeGreaterThan(25);
+    video.pause(); // the app went to the background
+    expect(play(1000)).toBe(0);
+    await comeBack();
+    expect(video.play).toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1); // the camera itself was fine
+    expect(play(1000)).toBeGreaterThan(25);
+    coach.stop();
+  });
+
+  it('reopens the camera when the phone ended it, and keeps counting', async () => {
+    const { coach, play, video, getUserMedia } = await openLoop();
+    play(1000);
+    const first = video.srcObject;
+    first?.track.stop(); // e.g. iOS ends the camera track in the background
+    video.pause();
+    expect(play(1000)).toBe(0);
+    await comeBack();
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(video.srcObject).not.toBe(first);
+    expect(play(1000)).toBeGreaterThan(25);
+    coach.stop();
+  });
+
+  it('says so when the camera cannot be reopened', async () => {
+    const onStatus = vi.fn();
+    const { coach, video, getUserMedia } = await openLoop('mute', onStatus);
+    getUserMedia.mockRejectedValueOnce(new Error('busy'));
+    video.srcObject?.track.stop();
+    await comeBack();
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(onStatus).toHaveBeenLastCalledWith(expect.stringMatching(/המצלמה נעצרה/));
+    coach.stop();
   });
 });

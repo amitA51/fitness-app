@@ -213,19 +213,20 @@ export async function startLiveCoach(opts: {
       ? new FormCheckError('no-camera-api', 'הדפדפן הזה לא תומך במצלמה.')
       : new FormCheckError('insecure', 'המצלמה עובדת רק בכתובת מאובטחת (https).');
   }
+  const constraints: MediaStreamConstraints = {
+    // The model looks at a 256-pixel crop: a 540p stream is plenty, and
+    // half the pixels of 720p to copy to the GPU on every frame.
+    video: {
+      facingMode: opts.rear ? 'environment' : 'user',
+      width: { ideal: 960 },
+      height: { ideal: 540 },
+      frameRate: { ideal: 30 },
+    },
+    audio: false,
+  };
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      // The model looks at a 256-pixel crop: a 540p stream is plenty, and
-      // half the pixels of 720p to copy to the GPU on every frame.
-      video: {
-        facingMode: opts.rear ? 'environment' : 'user',
-        width: { ideal: 960 },
-        height: { ideal: 540 },
-        frameRate: { ideal: 30 },
-      },
-      audio: false,
-    });
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
   } catch (err) {
     const name = (err as { name?: string })?.name;
     throw name === 'NotAllowedError' || name === 'SecurityError'
@@ -275,7 +276,9 @@ export async function startLiveCoach(opts: {
   };
   await lockScreen();
   const onVisible = () => {
-    if (document.visibilityState === 'visible') void lockScreen();
+    if (document.visibilityState !== 'visible') return;
+    void lockScreen();
+    void resume();
   };
   document.addEventListener('visibilitychange', onVisible);
 
@@ -321,6 +324,44 @@ export async function startLiveCoach(opts: {
       else on.onEvent?.(e);
     }
   };
+
+  // Back from the background (a message, a call): the phone pauses the video
+  // and may end the camera track. Without this the picture froze and nothing
+  // was counted for the rest of the workout.
+  let resuming = false;
+  const watchTrack = () => {
+    const track = stream.getVideoTracks()[0];
+    if (!track) return;
+    track.onended = () => {
+      if (document.visibilityState === 'visible') void resume();
+    };
+  };
+  const resume = async () => {
+    if (!running || resuming) return;
+    resuming = true;
+    try {
+      if (stream.getVideoTracks()[0]?.readyState === 'ended') {
+        const next = await navigator.mediaDevices.getUserMedia(constraints);
+        if (!running) {
+          for (const track of next.getTracks()) track.stop();
+          return;
+        }
+        stream = next;
+        video.srcObject = next;
+        watchTrack();
+      }
+      if (video.paused) await video.play();
+      // A frame callback asked for while the video was stopped may never come.
+      if (hasRvfc) video.cancelVideoFrameCallback(vfc);
+      cancelAnimationFrame(raf);
+      schedule();
+    } catch {
+      on.onStatus?.('המצלמה נעצרה. אפשר לסגור את המצלמה ולפתוח אותה שוב.');
+    } finally {
+      resuming = false;
+    }
+  };
+  watchTrack();
 
   const loop = (_now?: number, meta?: VideoFrameCallbackMetadata) => {
     if (!running) return;
