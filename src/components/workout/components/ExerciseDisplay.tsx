@@ -1696,8 +1696,16 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 warmupTotal,
                 workingDone: workingCompleted,
                 workingTotal,
-                weight: currentSet.weight,
               })}
+              weight={
+                showLoadCard && !cardioActivity && !isExerciseComplete
+                  ? {
+                      value: currentSet.weight || 0,
+                      onUp: handleIncrementWeight,
+                      onDown: handleDecrementWeight,
+                    }
+                  : undefined
+              }
               kind={formCheckKind}
               canLog={!isExerciseComplete}
               onNext={hasNextExercise ? onNextExercise : undefined}

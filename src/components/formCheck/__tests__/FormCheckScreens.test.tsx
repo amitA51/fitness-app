@@ -155,14 +155,40 @@ describe('FormCheckOverlay', () => {
           onClose={vi.fn()}
           exerciseName="סקוואט"
           kind="squat"
-          setLabel="סט 2 מתוך 4 · 60 ק״ג"
+          setLabel="סט 2 מתוך 4"
           canLog
           onCount={vi.fn()}
           onCompleteSet={vi.fn()}
         />
       </MemoryRouter>
     );
-    expect(screen.getByText('סט 2 מתוך 4 · 60 ק״ג')).toBeTruthy();
+    expect(screen.getByText('סט 2 מתוך 4')).toBeTruthy();
+    // No weight stepper for a set without one.
+    expect(screen.queryByRole('button', { name: 'הגדלת משקל' })).toBeNull();
+  });
+
+  it('changes the weight without leaving the camera', () => {
+    const onUp = vi.fn();
+    const onDown = vi.fn();
+    render(
+      <MemoryRouter>
+        <FormCheckOverlay
+          isOpen
+          onClose={vi.fn()}
+          exerciseName="לחיצת חזה"
+          kind="bench"
+          weight={{ value: 62.5, onUp, onDown }}
+          canLog
+          onCount={vi.fn()}
+          onCompleteSet={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('status', { name: 'משקל' }).textContent).toContain('62.5');
+    fireEvent.click(screen.getByRole('button', { name: 'הגדלת משקל' }));
+    fireEvent.click(screen.getByRole('button', { name: 'הפחתת משקל' }));
+    expect(onUp).toHaveBeenCalledTimes(1);
+    expect(onDown).toHaveBeenCalledTimes(1);
   });
 
   it('closes from the header', () => {

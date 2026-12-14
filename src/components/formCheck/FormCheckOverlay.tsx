@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import type { MoveKind } from '../../services/formCheck/rules';
 import { ModalOverlay } from '../ui/ModalOverlay';
 import { useOptionalRestControls } from '../workout/core/WorkoutContext';
+import { CameraWeight, type CameraWeightControl } from './CameraWeight';
 import { LiveCameraPanel } from './LiveCameraPanel';
 import { VideoAnalysisPanel } from './VideoAnalysisPanel';
 import { INK, STAGE_BG, Segmented } from './formCheckUi';
@@ -27,8 +28,10 @@ interface FormCheckOverlayProps {
   exerciseId?: string;
   /** The set being logged (it can be finished outside the camera). */
   setIndex?: number;
-  /** "סט 2 מתוך 4 · 60 ק״ג" — readable from where the phone stands. */
+  /** "סט 2 מתוך 4" — readable from where the phone stands. */
   setLabel?: string;
+  /** The set's load, steppable here (absent for bodyweight / cardio). */
+  weight?: CameraWeightControl;
   /** null = the camera can't count this exercise (it shows the picture and the rest). */
   kind: MoveKind | null;
   /** False once every set of the exercise is done: counts are not written. */
@@ -60,6 +63,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
     exerciseId,
     setIndex,
     setLabel,
+    weight,
     kind,
     canLog,
     onCount,
@@ -125,7 +129,11 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
             </button>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               {setLabel ? (
-                <span style={{ fontSize: 14, fontWeight: 600, opacity: 0.85 }}>{setLabel}</span>
+                <span
+                  style={{ fontSize: 14, fontWeight: 600, opacity: 0.85, whiteSpace: 'nowrap' }}
+                >
+                  {setLabel}
+                </span>
               ) : (
                 <span style={{ fontSize: 12, opacity: 0.7 }}>בדיקת תנועה</span>
               )}
@@ -144,6 +152,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
                 {title}
               </h2>
             </div>
+            {weight && <CameraWeight {...weight} />}
           </header>
 
           {kind && <Segmented label="מקור הווידאו" value={tab} options={TABS} onChange={setTab} />}
