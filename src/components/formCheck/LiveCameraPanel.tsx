@@ -34,6 +34,8 @@ import {
 } from './formCheckUi';
 
 const CUE_MS = 1800;
+/** How long "התרגיל הבא: …" stays on the picture after the workout moves on. */
+const NEXT_UP_MS = 5000;
 const VOICE_OPTIONS: readonly { id: VoiceMode; label: string }[] = [
   { id: 'mute', label: 'בלי קול' },
   { id: 'count', label: 'רק ספירה' },
@@ -152,10 +154,10 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     const [lastSummary, setLastSummary] = useState('');
     const [autoSave, setAutoSave] = useState<{ value: number; text: string } | null>(null);
 
-    const showCue = useCallback((c: { text: string; bad: boolean }) => {
+    const showCue = useCallback((c: { text: string; bad: boolean }, ms = CUE_MS) => {
       setCue(c);
       if (cueTimer.current) clearTimeout(cueTimer.current);
-      cueTimer.current = setTimeout(() => setCue(null), CUE_MS);
+      cueTimer.current = setTimeout(() => setCue(null), ms);
     }, []);
 
     const remember = useCallback((e: SetEvent) => {
@@ -357,9 +359,11 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       coach.switchKind(kind);
       const line = nextExerciseLine(exerciseName, kind);
       setStatus(line);
+      // The status line soon says where to stand; the name stays on the picture.
+      showCue({ text: `התרגיל הבא: ${exerciseName}`, bad: false }, NEXT_UP_MS);
       // Not urgent: the set summary that was just spoken finishes first.
       coach.voice.say(line);
-    }, [clearAutoSave, exerciseId, exerciseName, kind, setCarry]);
+    }, [clearAutoSave, exerciseId, exerciseName, kind, setCarry, showCue]);
 
     // The set was finished outside the camera (the workout screen, a keyboard
     // shortcut) while a count waited to be saved: it belonged to that set, so

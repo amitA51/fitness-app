@@ -72,8 +72,10 @@ function drawDepth(
   depth: number,
   color: string
 ) {
-  const w = Math.max(10, W / 64);
-  const x = W - w - Math.max(12, W / 40);
+  // Sized by the short side: a portrait 360-pixel stream still gets a bar
+  // that reads at arm's length.
+  const w = Math.max(14, Math.min(W, H) / 18);
+  const x = W - w - Math.max(12, W / 30);
   const top = H * 0.18;
   const h = H * 0.56;
   const bar = (y: number, height: number) => {
@@ -82,8 +84,12 @@ function drawDepth(
     else ctx.rect(x, y, w, height);
     ctx.fill();
   };
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  // Dark track with a light rim: visible on a bright wall and in a dim gym.
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   bar(top, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = Math.max(1.5, w / 8);
+  ctx.stroke();
   const filled = (Math.min(depth, DEPTH_MAX) / DEPTH_MAX) * h;
   if (filled > 1) {
     ctx.fillStyle = depth >= 1 ? color : 'rgba(255,255,255,0.85)';
@@ -96,6 +102,28 @@ function drawDepth(
   ctx.moveTo(x - w * 0.6, lineY);
   ctx.lineTo(x + w * 1.6, lineY);
   ctx.stroke();
+}
+
+/**
+ * Dev server only: every frame the live camera analysed (landmarks, 3D
+ * skeleton, events) collects on `window.__formCheckTrace`, so a live run can
+ * be replayed offline through the analyser. Stripped from production builds.
+ */
+function devTrace(
+  t: number,
+  lm: readonly Landmark[] | null,
+  world: readonly { x: number; y: number; z: number }[] | null,
+  events: readonly FormEvent[]
+) {
+  const w = window as unknown as { __formCheckTrace?: unknown[] };
+  if (!w.__formCheckTrace) return; // switched on by setting it to []
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  w.__formCheckTrace.push({
+    t: Math.round(t),
+    lm: lm?.map((p) => [r(p.x), r(p.y), r(p.visibility)]) ?? null,
+    w: world?.map((p) => [r(p.x), r(p.y), r(p.z)]) ?? null,
+    ev: events.filter((e) => e.type !== 'status').map((e) => e.type),
+  });
 }
 
 /** Draw the skeleton over the video, in the brand accent (and the depth gauge). */
@@ -224,6 +252,16 @@ export async function startLiveCoach(opts: {
     releaseStream();
     throw new FormCheckError('camera-busy', 'המצלמה לא נפתחה. אפשר לנסות שוב.');
   }
+  // The first detection compiles the GPU shaders — seconds on a phone. Do it
+  // now, while "loading" is on screen, not on the first frame of the set: in
+  // a live run it cost the first rep and a half.
+  if (video.readyState >= 2) {
+    try {
+      model.detect(video, performance.now());
+    } catch {
+      // A broken GPU path falls back to the CPU inside the model.
+    }
+  }
 
   // Keep the screen on during the set; the lock drops when the app goes to
   // the background, so take it again when it comes back.
@@ -311,6 +349,7 @@ export async function startLiveCoach(opts: {
         return;
       }
       const events = analyser ? analyser.step(lm, now, model.world) : [];
+      if (import.meta.env.DEV) devTrace(now, lm, model.world, events);
       const depth = analyser?.depth ?? null;
       draw(lm, depth);
       depthBeep(depth);
