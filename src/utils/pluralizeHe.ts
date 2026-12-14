@@ -23,6 +23,7 @@ export const HE_NOUNS = {
   day: { one: 'יום', many: 'ימים', oneWord: 'אחד' },
   workout: { one: 'אימון', many: 'אימונים', oneWord: 'אחד' },
   client: { one: 'מתאמן', many: 'מתאמנים', oneWord: 'אחד' },
+  rep: { one: 'חזרה', many: 'חזרות', oneWord: 'אחת' },
   // Feminine — "מדידה אחת", not "מדידה אחד".
   measurement: { one: 'מדידה', many: 'מדידות', oneWord: 'אחת' },
 } as const satisfies Record<string, HeNounForms>;

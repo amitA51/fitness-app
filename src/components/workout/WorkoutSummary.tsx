@@ -607,6 +607,8 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                   </span>{' '}
                   ק״ג
                 </>
+              ) : stats.totalReps > 0 ? (
+                pluralizeHe(stats.totalReps, HE_NOUNS.rep)
               ) : (
                 '—'
               )}{' '}

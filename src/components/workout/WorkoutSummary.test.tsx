@@ -176,6 +176,20 @@ describe('WorkoutSummary — header and tiles agree', () => {
     expect(header.textContent).toMatch(/1,?440\s+ק״ג/);
   });
 
+  it('shows the rep total instead of a dash for a bodyweight session', async () => {
+    renderSummary(
+      makeSession([
+        { ...makeExercise('squat', 'Squat', 'Legs'), sets: [makeSet(1, 8, 0), makeSet(2, 8, 0)] },
+      ])
+    );
+
+    const header = await screen.findByText(
+      (_, el) => el?.tagName === 'P' && /סטים/.test(el.textContent ?? '')
+    );
+    expect(header.textContent).toContain('16 חזרות');
+    expect(header.textContent).not.toContain('—');
+  });
+
   it('shows the same set count and volume on the tiles', async () => {
     renderSummary(sessionWithWarmup());
 
