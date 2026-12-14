@@ -33,6 +33,7 @@ import { type WorkoutShareStats, shareWorkoutCard } from '../../utils/workoutSha
 import { WorkoutDebriefCard } from '../ai/WorkoutDebriefCard';
 import { cardioEffortText } from '../cardio/CardioEffortLine';
 import { MuscleMap } from '../fitness/MuscleMap';
+import { CameraReviewCard } from '../formCheck/CameraReviewCard';
 import { showToast } from '../ui/GlobalToast';
 import { ModalOverlay } from '../ui/ModalOverlay';
 import { StatsGrid } from './components/StatsGrid';
@@ -880,6 +881,8 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       </span>
                     )}
                   </div>
+                  {/* What the camera saw (only when the workout was filmed) */}
+                  <CameraReviewCard startTime={session.startTime} endTime={session.endTime} />
                   {/* AI Post-Workout Debrief Card (opt-in, isolated by boundary) */}
                   {session.id && session.exercises && session.exercises.length > 0 && (
                     <DebriefErrorBoundary>

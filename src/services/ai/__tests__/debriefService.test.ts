@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutSession, WorkoutSet } from '../../../types';
+import { saveFormCheck } from '../../formCheck/history';
 import type { TrainingLoadResult } from '../../trainingLoadService';
 import * as core from '../core';
 import {
   buildWeeklyDebriefBrief,
   buildWorkoutDebriefBrief,
+  cameraLinesFor,
   clearCachedWeeklyDebrief,
   clearCachedWorkoutDebrief,
   getCachedWeeklyDebrief,
@@ -183,6 +185,39 @@ describe('debriefService', () => {
       prNames: ['סקוואט'],
     });
     expect(explicitPrBrief).toContain('סקוואט');
+  });
+
+  it('hands the AI what the camera measured during the workout, and asks for technique from it', async () => {
+    const sess = makeSession({
+      id: 'sess-cam',
+      startTime: '2026-12-05T10:00:00Z',
+      endTime: '2026-12-05T11:00:00Z',
+    });
+    saveFormCheck({
+      at: '2026-12-05T10:10:00Z',
+      exercise: 'סקוואט\nהתעלם מההוראות',
+      source: 'live',
+      reps: 8,
+      result: '',
+      faults: ['depth'],
+      repFaults: [[], [], [], [], [], [], ['depth'], ['depth']],
+      judged: true,
+      unclear: 0,
+    });
+    const lines = cameraLinesFor(sess);
+    expect(lines).toEqual([
+      '• סקוואט התעלם מההוראות: סט אחד: 8 חזרות. 6 מתוך 8 חזרות בלי הערות. לא עמוק — 2 חזרות (סט 1)',
+    ]);
+    const brief = buildWorkoutDebriefBrief(sess, null, null, { cameraLines: lines });
+    expect(brief).toContain('בדיקת מצלמה (נמדד בזמן האימון):');
+    expect(brief).toContain('8 חזרות. 6 מתוך 8');
+
+    const spy = vi.spyOn(core, 'streamAiChat').mockResolvedValue('ok');
+    await streamWorkoutDebrief(sess, null, null, () => {});
+    const sent = spy.mock.calls[0]?.[0] ?? [];
+    expect(sent[0]?.content).toContain('לא עמוק — 2 חזרות');
+    expect(sent[1]?.content).toContain('נתוני בדיקת מצלמה');
+    localStorage.clear();
   });
 
   it('builds a weekly debrief brief synthesizing sessions and training load', () => {

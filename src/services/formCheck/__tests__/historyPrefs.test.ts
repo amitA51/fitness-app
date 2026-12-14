@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { SetEvent } from '../analyser';
 import {
+  COACH_MAX_CHECKS,
   FORM_CHECK_HISTORY_KEY,
   faultsOfSet,
   formCheckContextLines,
+  liveSetEntry,
   readFormCheckHistory,
   recentChecksFor,
   saveFormCheck,
@@ -41,13 +44,56 @@ describe('form check history', () => {
     expect(readFormCheckHistory()).toHaveLength(1);
   });
 
-  it('hands the coach at most 3 checks from the last 30 days', () => {
+  it('hands the coach one line per exercise per day from the last 30 days', () => {
     saveFormCheck(entry('2026-10-01T10:00:00Z')); // too old
-    for (const d of ['01', '02', '03', '04']) saveFormCheck(entry(`2026-12-${d}T10:00:00Z`));
+    for (const d of ['01', '02', '03', '04', '05', '06', '07']) {
+      saveFormCheck(entry(`2026-12-${d}T10:00:00Z`));
+    }
     const lines = formCheckContextLines(new Date('2026-12-10T10:00:00Z'));
-    expect(lines).toHaveLength(3);
-    expect(lines[0]).toContain('04/12 סקוואט (מצלמה)');
+    expect(lines).toHaveLength(COACH_MAX_CHECKS);
+    expect(lines[0]).toContain('07/12 סקוואט (מצלמה)');
     expect(lines[0]).toContain('ירידה לא מספיק עמוקה');
+  });
+
+  it('folds a filmed workout into one line per exercise', () => {
+    saveFormCheck({ ...entry('2026-12-09T10:00:00Z'), faults: [] });
+    saveFormCheck(entry('2026-12-09T10:04:00Z'));
+    saveFormCheck({ ...entry('2026-12-09T10:08:00Z'), reps: 6 });
+    saveFormCheck(entry('2026-12-09T10:20:00Z', 'לחיצת חזה'));
+    const lines = formCheckContextLines(new Date('2026-12-10T10:00:00Z'));
+    expect(lines).toEqual([
+      expect.stringContaining('09/12 לחיצת חזה (מצלמה): 8 חזרות'),
+      '09/12 סקוואט (מצלמה): 3 סטים — 8·8·6 חזרות — ירידה לא מספיק עמוקה',
+    ]);
+  });
+
+  it('a set that went on after a pause is saved once, whole', () => {
+    const first: SetEvent = {
+      type: 'set',
+      mode: 'reps',
+      reps: 3,
+      faults: [[], [], ['depth']],
+      text: '',
+      repMs: [1500, 1600, 1700],
+      judged: true,
+      unclear: 0,
+    };
+    const rest: SetEvent = { ...first, reps: 2, faults: [[], []], repMs: [1800, 2100] };
+    const at = '2026-12-09T10:00:00Z';
+    const part = liveSetEntry('סקוואט', at, [first]);
+    const whole = liveSetEntry('סקוואט', at, [first, rest]);
+    if (!part || !whole) throw new Error('no entry');
+    saveFormCheck(part);
+    saveFormCheck(whole);
+    const all = readFormCheckHistory();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({
+      reps: 5,
+      result: '5 חזרות. בחזרה 3: לא עמוק',
+      faults: ['depth'],
+      repS: [1.5, 1.6, 1.7, 1.8, 2.1],
+      judged: true,
+    });
   });
 
   it('collects the faults of a hold set', () => {

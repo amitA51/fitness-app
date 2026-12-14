@@ -17,10 +17,10 @@ import type { RecordedRep, VideoResult } from './session';
 export const REPORT_TAG = 'בדיקת תנועה במצלמה';
 
 /** Minimum reps before a slowdown means anything. */
-const TEMPO_MIN_REPS = 4;
+export const TEMPO_MIN_REPS = 4;
 /** Last reps this much slower than the first ones ≈ close to failure. */
-const SLOWDOWN_NEAR_FAILURE = 0.3;
-const SLOWDOWN_STEADY = 0.1;
+export const SLOWDOWN_NEAR_FAILURE = 0.3;
+export const SLOWDOWN_STEADY = 0.1;
 
 export interface TempoInsight {
   readonly fastest: RecordedRep;
@@ -31,6 +31,13 @@ export interface TempoInsight {
 }
 
 const avg = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
+
+/** (avg of the last 2 − avg of the first 2) / avg of the first 2, in rep order. */
+export function slowdownOf(durations: readonly number[]): number {
+  const first = avg(durations.slice(0, 2));
+  const last = avg(durations.slice(-2));
+  return first > 0 ? (last - first) / first : 0;
+}
 
 /**
  * How the set's speed changed. Reps grinding slower toward the end is the
@@ -44,9 +51,7 @@ export function tempoInsight(reps: readonly RecordedRep[]): TempoInsight | null 
   const fastest = byTime[0];
   const slowest = byTime[byTime.length - 1];
   if (!fastest || !slowest) return null;
-  const first = avg(timed.slice(0, 2).map((r) => r.durationS));
-  const last = avg(timed.slice(-2).map((r) => r.durationS));
-  const slowdown = first > 0 ? (last - first) / first : 0;
+  const slowdown = slowdownOf(timed.map((r) => r.durationS));
   let note = `החזרה הארוכה: ${slowest.n} (${slowest.durationS.toFixed(1)} שנ׳)`;
   if (timed.length >= TEMPO_MIN_REPS) {
     const pct = Math.round(Math.abs(slowdown) * 100);

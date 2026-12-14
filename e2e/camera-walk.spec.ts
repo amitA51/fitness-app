@@ -131,5 +131,18 @@ test('the camera counts every set, saves it, and moves on to the next exercise',
   const squats = checks.filter((c) => c.exercise.startsWith('סקוואט'));
   expect(squats.map((c) => c.reps)).toEqual(Array.from({ length: SETS }, () => REPS));
   expect(squats.flatMap((c) => c.faults)).toEqual([]);
+
+  // Finish the workout: the summary says what the camera saw.
+  await bench.getByRole('button', { name: 'סגירת המצלמה' }).click();
+  await expect(bench).toBeHidden({ timeout: 10_000 });
+  await page.getByRole('button', { name: /סיום/ }).first().click();
+  await page.getByRole('button', { name: 'סיום ושמירה' }).click();
+  const short = page.getByRole('button', { name: 'כן, רשמו אותו' });
+  if (await short.isVisible({ timeout: 3_000 }).catch(() => false)) await short.click();
+  const review = page.getByRole('region', { name: 'מה המצלמה ראתה' });
+  await expect(review).toBeVisible({ timeout: 15_000 });
+  await expect(review.getByText(Array.from({ length: SETS }, () => REPS).join(' · '))).toBeVisible();
+  await review.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, '4-summary.png') });
   expect(problems).toEqual([]);
 });

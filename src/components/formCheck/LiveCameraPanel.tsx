@@ -6,7 +6,7 @@ import { ArrowLeft, Camera, Check, RefreshCw } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
-import { faultsOfSet, saveFormCheck } from '../../services/formCheck/history';
+import { liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import { POSE_DOWNLOAD_MB } from '../../services/formCheck/poseModel';
 import { readFormCheckPrefs, saveFormCheckPrefs } from '../../services/formCheck/prefs';
@@ -160,17 +160,15 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       cueTimer.current = setTimeout(() => setCue(null), ms);
     }, []);
 
-    const remember = useCallback((e: SetEvent) => {
-      saveFormCheck({
-        at: new Date().toISOString(),
-        // Read at call time: the camera outlives an exercise change.
-        exercise: latest.current.exerciseName,
-        source: 'live',
-        reps: e.mode === 'reps' ? e.reps : 0,
-        seconds: e.mode === 'hold' ? e.seconds : undefined,
-        result: e.text,
-        faults: faultsOfSet(e),
-      });
+    // The pieces of the set in progress (a pause splits it; the count carries
+    // on) and when it was first saved: it is saved again, whole, under that time.
+    const setParts = useRef<SetEvent[]>([]);
+    const setSavedAt = useRef<string | null>(null);
+    const remember = useCallback(() => {
+      setSavedAt.current ??= new Date().toISOString();
+      // Read at call time: the camera outlives an exercise change.
+      const entry = liveSetEntry(latest.current.exerciseName, setSavedAt.current, setParts.current);
+      if (entry) saveFormCheck(entry);
     }, []);
 
     const clearAutoSave = useCallback(() => {
@@ -202,7 +200,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           setStatus('לא נספר כלום בסט הזה. אפשר לרשום ידנית במסך האימון');
           return;
         }
-        if (p && !p.logged) remember(p.event);
+        if (p && !p.logged) remember();
         count(value);
         complete();
         const since = lastRepEnd.current;
@@ -283,13 +281,18 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           }
           const value = carry.current + (e.mode === 'hold' ? e.seconds : e.reps);
           const text = totalText(e, carry.current);
+          if (carry.current > 0) setParts.current = [...setParts.current, e];
+          else {
+            setParts.current = [e];
+            setSavedAt.current = null;
+          }
           setCarry(0);
           // One or two reps on their own: written only if the trainee says it was a set.
           const small = e.mode === 'reps' && value < MIN_AUTO_REPS;
           const logged = latest.current.canLog && value > 0 && !small;
           if (logged) {
             latest.current.onCount(value);
-            remember(e);
+            remember();
           }
           pending.current = { value, text, at: performance.now(), logged, event: e };
           setLastSummary(text);
@@ -350,6 +353,8 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       newSetPending.current = false;
       firstRepAt.current = null;
       lastRepEnd.current = null;
+      setParts.current = [];
+      setSavedAt.current = null;
       setCount(0);
       setReps([]);
       setLastSummary('');

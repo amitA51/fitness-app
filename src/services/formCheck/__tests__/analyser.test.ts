@@ -131,7 +131,7 @@ describe('form-check analyser — squat with the legs out of frame', () => {
         t += FRAME_MS;
       }
     };
-    feed(standFrames(40));
+    feed(standFrames(90)); // ~3 s: past the 2.5 s it waits for the legs to come into view
     expect(events.some((e) => e.type === 'start')).toBe(true);
     feed([...squatRep(DEEP), ...squatRep(DEEP), ...squatRep(DEEP)]);
     const reps = events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep');
@@ -139,6 +139,72 @@ describe('form-check analyser — squat with the legs out of frame', () => {
     expect(reps.every((r) => !r.judged && r.faults.length === 0)).toBe(true);
     const set = a.endSet().find((e) => e.type === 'set');
     expect(set?.text).toBe('3 חזרות — ספירה בלבד, הטכניקה לא נבדקה');
+  });
+});
+
+describe('form-check analyser — feet cut off for a moment', () => {
+  const cropLegs = (lm: Landmark[]): Landmark[] =>
+    lm.map((p, i) => (i >= 25 ? { ...p, y: 1.05, visibility: 0.3 } : p));
+  function film(poses: { pose: SidePose; legs: boolean }[]) {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const events: FormEvent[] = [];
+    let t = 0;
+    for (const { pose, legs } of poses) {
+      const lm = sidePose(pose);
+      events.push(...a.step(legs ? lm : cropLegs(lm), t));
+      t += FRAME_MS;
+    }
+    return { a, events };
+  }
+  const stand = (n: number, legs: boolean) => standFrames(n).map((pose) => ({ pose, legs }));
+  const squats = (...bottoms: SidePose[]) =>
+    bottoms.flatMap((b) => squatRep(b).map((pose) => ({ pose, legs: true })));
+  const judgedReps = (events: FormEvent[]) =>
+    events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep' && e.judged);
+
+  it('gives the trainee time to step back before counting without the legs', () => {
+    // Feet out for 1.5 s (stepping back after "להתרחק קצת"), then in view.
+    const { events } = film([...stand(45, false), ...stand(30, true), ...squats(DEEP, SHALLOW)]);
+    const reps = judgedReps(events);
+    expect(reps).toHaveLength(2);
+    expect(reps[1]?.faults).toContain('depth');
+  });
+
+  it('counts and judges with the ankles just below the bottom edge (phone low on the floor)', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const events: FormEvent[] = [];
+    let t = 0;
+    for (const p of [
+      ...standFrames(30),
+      ...squatRep(DEEP),
+      ...squatRep(DEEP),
+      ...squatRep(SHALLOW),
+    ]) {
+      const lm = sidePose(p);
+      const ankle = Math.max(lm[27]?.y ?? 0, lm[28]?.y ?? 0);
+      // The whole body lower, so the ankles sit 1% below the picture.
+      events.push(
+        ...a.step(
+          lm.map((q) => ({ ...q, y: q.y + 1.01 - ankle })),
+          t
+        )
+      );
+      t += FRAME_MS;
+    }
+    const reps = judgedReps(events);
+    expect(reps).toHaveLength(3);
+    expect(reps[2]?.faults).toContain('depth');
+  });
+
+  it('judges again once the legs are back in view before the set', () => {
+    // Out long enough to fall back to counting only, then back for a steady second.
+    const { events } = film([...stand(90, false), ...stand(45, true), ...squats(DEEP, SHALLOW)]);
+    expect(
+      events.some((e) => e.type === 'status' && e.text.includes('רואה רק את פלג הגוף העליון'))
+    ).toBe(true);
+    const reps = judgedReps(events);
+    expect(reps).toHaveLength(2);
+    expect(reps[1]?.faults).toContain('depth');
   });
 });
 
@@ -150,7 +216,7 @@ describe('form-check analyser — slow reps are still counted', () => {
     const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
     const events: FormEvent[] = [];
     let t = 0;
-    for (const p of [...standFrames(40), ...squatRep(DEEP, 120), ...standFrames(10)]) {
+    for (const p of [...standFrames(90), ...squatRep(DEEP, 120), ...standFrames(10)]) {
       events.push(...a.step(cropLegs(sidePose(p)), t));
       t += FRAME_MS;
     }

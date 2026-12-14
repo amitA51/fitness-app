@@ -90,6 +90,16 @@ const TRIM: readonly MoveKind[] = ['curl'];
 const LANDMARK_COUNT = 33;
 /** Count-only squats: shoulder drop, in standing torso lengths, to enter/leave a rep. */
 const COUNT_ONLY_ENTER = 0.4;
+/**
+ * Legs out of frame this long before the squat falls back to counting only:
+ * time to act on "להתרחק קצת" first. (18 frames — 0.6 s — locked a trainee
+ * whose feet were cut off for a moment out of every depth check.)
+ */
+const COUNT_ONLY_AFTER_MS = 2500;
+/** A whole side seen again this long (before a set) = judge the squat again. */
+const LEGS_BACK_MS = 1000;
+/** How far below the picture an ankle may sit and still count as seen (share of height). */
+const BOTTOM_SLACK = 0.05;
 const COUNT_ONLY_BACK = 0.15;
 /** "Standing still": moved less than this share of the body unit over the last STILL_FRAMES. */
 const STILL_FRAMES = 10;
@@ -137,6 +147,12 @@ export type SetEvent =
       readonly text: string;
       /** Rep numbers (1-based, as announced) dropped as picking up / putting down the weight. */
       readonly dropped?: number[];
+      /** How long each kept rep took, ms (aligned with `faults`). */
+      readonly repMs?: number[];
+      /** False when only counted (technique not checked from this angle). */
+      readonly judged?: boolean;
+      /** Reps partly out of view, so not judged. */
+      readonly unclear?: number;
     }
   | {
       readonly type: 'set';
@@ -271,7 +287,8 @@ export function createAnalyser(opts: {
   // This set is counted by one joint in 3D (the rules couldn't see enough).
   let anyMode = false;
   let blockedSince: number | null = null;
-  let upperReady = 0;
+  let upperSince: number | null = null;
+  let legsSince: number | null = null;
   let standShY: number | null = null;
   let standTorso: number | null = null;
   let maxShDrop = 0;
@@ -334,7 +351,8 @@ export function createAnalyser(opts: {
     ready = 0;
     standHipY = null;
     standStance = null;
-    upperReady = 0;
+    upperSince = null;
+    legsSince = null;
     standShY = null;
     standTorso = null;
     maxShDrop = 0;
@@ -413,12 +431,16 @@ export function createAnalyser(opts: {
       const kept = reps - drop.length;
       const faults = faultsByRep.filter((_, i) => !drop.includes(i)).map((f) => [...f]);
       const unclearReps = unclearByRep.filter((u, i) => u && !drop.includes(i)).length;
+      const judged = !countOnly && !anyMode;
       out.push({
         type: 'set',
         mode: 'reps',
         reps: kept,
         faults,
-        text: summary(kept, faults, !countOnly && !anyMode, unclearReps),
+        text: summary(kept, faults, judged, unclearReps),
+        repMs: repLog.filter((_, i) => !drop.includes(i)).map((r) => Math.round(r.t - r.start)),
+        judged,
+        unclear: unclearReps,
         ...(drop.length ? { dropped: drop.map((i) => i + 1) } : {}),
       });
     }
@@ -482,6 +504,9 @@ export function createAnalyser(opts: {
 
   const ok = (p: Landmark | undefined, v = 0.5): p is Landmark =>
     !!p && p.visibility >= v && p.y < 0.99 && p.y > 0.01 && p.x > 0.01 && p.x < 0.99;
+  /** Clearly seen, just past the bottom edge of the picture (≤ BOTTOM_SLACK). */
+  const justBelow = (p: Landmark | undefined): boolean =>
+    !!p && p.visibility >= 0.5 && p.y >= 0.99 && p.y < 1 + BOTTOM_SLACK && p.x > 0.01 && p.x < 0.99;
 
   const take = (lm: readonly Landmark[], s: 'l' | 'r'): SideJoints => {
     const idx = SIDE_INDEX[s];
@@ -961,9 +986,14 @@ export function createAnalyser(opts: {
   ): FormEvent[] {
     // One full side, shoulder to ankle, is enough: side-on, the far side is
     // naturally hidden.
-    const evenSide = BODY_POINTS.filter((_, k) => k % 2 === 0).every((i) => ok(lm[i]));
-    const oddSide = BODY_POINTS.filter((_, k) => k % 2 === 1).every((i) => ok(lm[i]));
-    if (countOnly) return squatCountOnly(lm, t, out);
+    // A phone low on the floor puts the ankles right at the bottom edge: when
+    // the trainee stands up they slip just below it, and dropping those frames
+    // merged two reps into one on live video. Placed a little past the edge,
+    // an ankle is still good for the knee angle (depth is hip against knee).
+    const seen = (i: number) => ok(lm[i]) || ((i === P.la || i === P.ra) && justBelow(lm[i]));
+    const evenSide = BODY_POINTS.filter((_, k) => k % 2 === 0).every(seen);
+    const oddSide = BODY_POINTS.filter((_, k) => k % 2 === 1).every(seen);
+    if (countOnly && !legsBack(evenSide || oddSide, t, out)) return squatCountOnly(lm, t, out);
     account(t, evenSide || oddSide);
     if (!evenSide && !oddSide) {
       missed(t);
@@ -972,8 +1002,8 @@ export function createAnalyser(opts: {
       // the shoulders drop (KineticAI's measure) — reps only, no depth/knee
       // judgement, since the legs aren't seen. Not in IronM; ours.
       if (!started && upperBodyVisible(lm)) {
-        upperReady += 1;
-        if (upperReady >= READY_FRAMES * 6) {
+        upperSince ??= t;
+        if (t - upperSince >= COUNT_ONLY_AFTER_MS) {
           countOnly = true;
           started = true;
           view = vote === 'slant' ? 'front' : vote;
@@ -981,7 +1011,7 @@ export function createAnalyser(opts: {
           status(out, 'רואה רק את פלג הגוף העליון — סופר חזרות בלי בדיקת עומק');
           return squatCountOnly(lm, t, out);
         }
-      } else upperReady = 0;
+      } else upperSince = null;
       if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
       status(
         out,
@@ -990,7 +1020,7 @@ export function createAnalyser(opts: {
       );
       return out;
     }
-    upperReady = 0;
+    upperSince = null;
     const kL = ang(at(lm, P.lh), at(lm, P.lk), at(lm, P.la));
     const kR = ang(at(lm, P.rh), at(lm, P.rk), at(lm, P.ra));
     if (!started) {
@@ -1021,6 +1051,36 @@ export function createAnalyser(opts: {
     else squatFront(lm, t, out);
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
     return out;
+  }
+
+  /**
+   * Counting only because the legs were out of frame: once a whole side is
+   * clearly back — before the set's first rep, for a steady second, the view
+   * settled — judge depth and knees again. Mid-set it stays: one set, one mode.
+   */
+  function legsBack(full: boolean, t: number, out: FormEvent[]): boolean {
+    if (!full || reps > 0 || phase !== 'up') {
+      legsSince = null;
+      return false;
+    }
+    legsSince ??= t;
+    const settled =
+      views.share('side') >= VIEW_AGREE
+        ? 'side'
+        : views.share('front') >= VIEW_AGREE
+          ? 'front'
+          : null;
+    if (t - legsSince < LEGS_BACK_MS || !settled) return false;
+    countOnly = false;
+    legsSince = null;
+    standHipY = null;
+    standStance = null;
+    hipStill.reset();
+    if (started) {
+      view = settled;
+      status(out, settled === 'side' ? 'מהצד: בודק עומק ונטייה' : 'מלפנים: בודק ברכיים');
+    }
+    return true;
   }
 
   /** One shoulder and one hip on the same side, clearly seen. */

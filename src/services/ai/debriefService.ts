@@ -16,6 +16,7 @@ import type { WorkoutExercise, WorkoutSession } from '../../types';
 import { completedSetsVolume, oneRepMax } from '../../utils/workoutMath';
 import { countsTowardMuscleWork } from '../analytics/shared';
 import type { RecoveryLog } from '../bodyStatsService';
+import { checksDuring, reviewChecks, reviewLines } from '../formCheck/workoutReview';
 import {
   type PlateauDetectionResult,
   detectPlateausAndDeload,
@@ -40,6 +41,21 @@ export interface CachedDebrief {
 
 export interface WorkoutDebriefOptions {
   prNames?: readonly string[];
+  /**
+   * What the camera measured during the workout, one line per exercise
+   * (formCheck/workoutReview). Read from the device when omitted.
+   */
+  cameraLines?: readonly string[];
+}
+
+/**
+ * Lines of the camera review saved on this device during `session`. The
+ * exercise name is the only typed text in them, so only it is sanitized (the
+ * rest is our own wording and numbers, whose "·" and "—" sanitize would strip).
+ */
+export function cameraLinesFor(session: Pick<WorkoutSession, 'startTime' | 'endTime'>): string[] {
+  const reviews = reviewChecks(checksDuring(session.startTime, session.endTime));
+  return reviewLines(reviews.map((r) => ({ ...r, exercise: sanitize(r.exercise, 40) })));
 }
 
 export interface WeeklyDebriefOptions {
@@ -318,6 +334,13 @@ export function buildWorkoutDebriefBrief(
     }
   }
 
+  // Camera form check: measured reps and technique, when the trainee filmed.
+  const camera = options?.cameraLines ?? [];
+  if (camera.length > 0) {
+    lines.push('בדיקת מצלמה (נמדד בזמן האימון):');
+    for (const line of camera.slice(0, 8)) lines.push(line.replace(/\s+/g, ' ').slice(0, 260));
+  }
+
   // High-RPE / failure / pain flags
   const painExercises = summaries.filter((s) => s.painSets > 0);
   const hardExercises = summaries.filter((s) => s.highRpeSets > 0 || s.failureSets > 0);
@@ -470,6 +493,10 @@ const WORKOUT_DEBRIEF_USER_PROMPT = [
   'כתבו 1 עד 2 משפטים קצרים בכל חלק, בגוף שני רבים, עם יעד מספרי קונקרטי (ק״ג או חזרות) המבוסס רק על הנתונים שסופקו. בלי הקדמות ובלי אימוג׳ים.',
 ].join('\n');
 
+/** Added when the camera filmed: technique feedback, from its numbers only. */
+const CAMERA_DEBRIEF_PROMPT =
+  'יש גם נתוני בדיקת מצלמה: שלבו בחלקים הרלוונטיים הערה אחת על הטכניקה (מה היה טוב ומה לתקן) לפי המספרים שלה בלבד, בלי להמציא.';
+
 const WEEKLY_DEBRIEF_USER_PROMPT = [
   'סכמו את שבוע האימונים ב-5 נקודות קצרות וחדות בעברית (גוף שני רבים, בלי הקדמות ובלי אימוג׳ים):',
   '- 2 הישגים או מגמות חיוביות מהנתונים',
@@ -490,10 +517,18 @@ export async function streamWorkoutDebrief(
   signal?: AbortSignal,
   options?: WorkoutDebriefOptions
 ): Promise<CachedDebrief> {
-  const brief = buildWorkoutDebriefBrief(session, previousSession, trainingLoad, options);
+  const cameraLines = options?.cameraLines ?? cameraLinesFor(session);
+  const brief = buildWorkoutDebriefBrief(session, previousSession, trainingLoad, {
+    ...options,
+    cameraLines,
+  });
+  const ask =
+    cameraLines.length > 0
+      ? `${WORKOUT_DEBRIEF_USER_PROMPT}\n${CAMERA_DEBRIEF_PROMPT}`
+      : WORKOUT_DEBRIEF_USER_PROMPT;
   const messages: AIMessage[] = [
     { role: 'system', content: brief },
-    { role: 'user', content: WORKOUT_DEBRIEF_USER_PROMPT },
+    { role: 'user', content: ask },
   ];
 
   const fullText = await streamAiChat(messages, onDelta, {

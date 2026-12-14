@@ -11,15 +11,15 @@
 import { logger } from '../../utils/logger';
 import { safeJsonParseOr } from '../../utils/safeJson';
 import type { SetEvent } from './analyser';
-import { RULE, type RuleId } from './rules';
+import { RULE, type RuleId, holdSummary, summary } from './rules';
 
 export const FORM_CHECK_HISTORY_KEY = 'form_check_history_v1';
-/** Keep at most this many entries on the device. */
-const MAX_ENTRIES = 60;
+/** Keep at most this many entries on the device (a filmed workout is ~20 sets). */
+const MAX_ENTRIES = 300;
 /** The coach sees checks from this many days back… */
 export const COACH_WINDOW_DAYS = 30;
-/** …and at most this many of them. */
-export const COACH_MAX_CHECKS = 3;
+/** …as at most this many lines (one per exercise per day). */
+export const COACH_MAX_CHECKS = 6;
 
 export interface FormCheckEntry {
   /** ISO timestamp. */
@@ -33,6 +33,14 @@ export interface FormCheckEntry {
   readonly result: string;
   /** Faults seen, most important first, de-duplicated. */
   readonly faults: readonly RuleId[];
+  /** Live sets: each rep's faults, in order. */
+  readonly repFaults?: readonly (readonly RuleId[])[];
+  /** Live sets: each rep's duration, seconds. */
+  readonly repS?: readonly number[];
+  /** False when only counted (technique not checked from that angle). */
+  readonly judged?: boolean;
+  /** Reps partly out of view (not judged). */
+  readonly unclear?: number;
 }
 
 const isEntry = (x: unknown): x is FormCheckEntry => {
@@ -51,16 +59,29 @@ export function readFormCheckHistory(): FormCheckEntry[] {
   if (typeof localStorage === 'undefined') return [];
   const parsed = safeJsonParseOr<unknown>(localStorage.getItem(FORM_CHECK_HISTORY_KEY), []);
   if (!Array.isArray(parsed)) return [];
-  return parsed
-    .filter(isEntry)
-    .map((e) => ({ ...e, faults: e.faults.filter((id): id is RuleId => id in RULE) }));
+  const known = (id: unknown): id is RuleId => typeof id === 'string' && id in RULE;
+  return parsed.filter(isEntry).map((e) => ({
+    ...e,
+    faults: e.faults.filter(known),
+    repFaults: Array.isArray(e.repFaults)
+      ? e.repFaults.map((f) => (Array.isArray(f) ? f.filter(known) : []))
+      : undefined,
+    repS: Array.isArray(e.repS) ? e.repS.filter((s) => typeof s === 'number') : undefined,
+  }));
 }
 
+/**
+ * Save a check. An entry with the same time and exercise replaces the old
+ * one: a set that went on after a pause is saved again, whole.
+ */
 export function saveFormCheck(entry: FormCheckEntry): void {
   if (typeof localStorage === 'undefined') return;
   if (!entry.reps && !entry.seconds) return; // nothing measured — nothing to remember
   try {
-    const next = [entry, ...readFormCheckHistory()].slice(0, MAX_ENTRIES);
+    const others = readFormCheckHistory().filter(
+      (e) => e.at !== entry.at || e.exercise !== entry.exercise
+    );
+    const next = [entry, ...others].slice(0, MAX_ENTRIES);
     localStorage.setItem(FORM_CHECK_HISTORY_KEY, JSON.stringify(next));
   } catch (err) {
     logger.workout.warn('form check: history not saved', err);
@@ -81,6 +102,59 @@ export function faultsOfSet(e: SetEvent): RuleId[] {
   return faultsOf([held]);
 }
 
+/**
+ * One history entry for a live set. `parts` are the set's pieces when a pause
+ * split it (the count carried on): they are saved as one set.
+ */
+export function liveSetEntry(
+  exercise: string,
+  at: string,
+  parts: readonly SetEvent[]
+): FormCheckEntry | null {
+  const last = parts[parts.length - 1];
+  if (!last) return null;
+  if (last.mode === 'hold') {
+    const seconds = parts.reduce((n, p) => n + (p.mode === 'hold' ? p.seconds : 0), 0);
+    const counts: Partial<Record<RuleId, number>> = {};
+    for (const p of parts) {
+      if (p.mode !== 'hold') continue;
+      for (const [id, n] of Object.entries(p.counts) as [RuleId, number][]) {
+        counts[id] = (counts[id] ?? 0) + n;
+      }
+    }
+    const merged: SetEvent = { type: 'set', mode: 'hold', seconds, counts, text: '' };
+    return {
+      at,
+      exercise,
+      source: 'live',
+      reps: 0,
+      seconds,
+      result: parts.length > 1 ? holdSummary(seconds, counts) : last.text,
+      faults: faultsOfSet(merged),
+    };
+  }
+  const reps = parts.flatMap((p) => (p.mode === 'reps' ? [p] : []));
+  const repFaults = reps.flatMap((p) => p.faults);
+  const judged = reps.every((p) => p.judged !== false);
+  const unclear = reps.reduce((n, p) => n + (p.unclear ?? 0), 0);
+  const count = repFaults.length;
+  const durations = reps.flatMap((p) => p.repMs ?? []);
+  return {
+    at,
+    exercise,
+    source: 'live',
+    reps: count,
+    result: parts.length > 1 ? summary(count, repFaults, judged, unclear) : last.text,
+    faults: faultsOf(repFaults),
+    repFaults,
+    ...(durations.length === count
+      ? { repS: durations.map((ms) => Math.round(ms / 100) / 10) }
+      : {}),
+    judged,
+    unclear,
+  };
+}
+
 /** Recent checks for one exercise (newest first). */
 export function recentChecksFor(exercise: string, limit = 3): FormCheckEntry[] {
   return readFormCheckHistory()
@@ -89,22 +163,32 @@ export function recentChecksFor(exercise: string, limit = 3): FormCheckEntry[] {
 }
 
 /**
- * Lines for the AI coach context: the latest checks within the window, e.g.
- * "09/12 סקוואט אחורי (מצלמה): 8 חזרות. בחזרות 5 ו־6: לא עמוק — ירידה לא מספיק עמוקה".
+ * Lines for the AI coach context: one per exercise per day within the window,
+ * newest first. A single set keeps its own line ("09/12 סקוואט (מצלמה): 8
+ * חזרות. בחזרות 5 ו־6: לא עמוק — ירידה לא מספיק עמוקה"); a filmed workout
+ * folds its sets ("14/12 סקוואט (מצלמה): 4 סטים — 8·8·7·6 חזרות — ירידה…").
  */
 export function formCheckContextLines(now: Date = new Date()): string[] {
   const cutoff = now.getTime() - COACH_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  return readFormCheckHistory()
-    .filter((e) => {
-      const t = Date.parse(e.at);
-      return Number.isFinite(t) && t >= cutoff;
-    })
-    .slice(0, COACH_MAX_CHECKS)
-    .map((e) => {
-      const d = new Date(e.at);
-      const day = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const how = e.source === 'video' ? 'סרטון' : 'מצלמה';
-      const names = e.faults.map((id) => RULE[id].name).join(', ');
-      return `${day} ${e.exercise} (${how}): ${e.result}${names ? ` — ${names}` : ''}`;
-    });
+  const groups = new Map<string, FormCheckEntry[]>();
+  for (const e of readFormCheckHistory()) {
+    const t = Date.parse(e.at);
+    if (!Number.isFinite(t) || t < cutoff) continue;
+    const d = new Date(t);
+    const day = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const key = `${day} ${e.exercise} (${e.source === 'video' ? 'סרטון' : 'מצלמה'})`;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return [...groups.entries()].slice(0, COACH_MAX_CHECKS).map(([key, sets]) => {
+    const names = faultsOf(sets.map((e) => e.faults))
+      .map((id) => RULE[id].name)
+      .join(', ');
+    const tail = names ? ` — ${names}` : '';
+    const first = sets[0];
+    if (sets.length === 1 && first) return `${key}: ${first.result}${tail}`;
+    const inOrder = [...sets].reverse();
+    const hold = inOrder.every((e) => !e.reps && e.seconds);
+    const amounts = inOrder.map((e) => (hold ? (e.seconds ?? 0) : e.reps)).join('·');
+    return `${key}: ${sets.length} סטים — ${amounts} ${hold ? 'שניות' : 'חזרות'}${tail}`;
+  });
 }
