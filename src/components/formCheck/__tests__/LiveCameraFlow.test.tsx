@@ -1,0 +1,472 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FormEvent } from '../../../services/formCheck/analyser';
+import { readFormCheckHistory } from '../../../services/formCheck/history';
+import type { CoachCallbacks } from '../../../services/formCheck/session';
+import type { RestControls } from '../../workout/core/WorkoutContext';
+import { CameraRest, formatRest, restSecondsLeft } from '../CameraRest';
+import { AUTO_SAVE_MS, LiveCameraPanel, RESUME_MS, nextExerciseLine } from '../LiveCameraPanel';
+
+// A fake camera: the test plays the analyser's events through the callbacks.
+const coach = vi.hoisted(() => ({
+  callbacks: null as CoachCallbacks | null,
+  said: [] as string[],
+  finishSet: vi.fn(() => null),
+  switchKind: vi.fn(),
+  stop: vi.fn(),
+}));
+
+vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/formCheck/session')>()),
+  startLiveCoach: vi.fn(async (opts: { callbacks?: CoachCallbacks }) => {
+    coach.callbacks = opts.callbacks ?? null;
+    return {
+      voice: {
+        mode: 'cue',
+        hear: () => undefined,
+        say: (text: string) => coach.said.push(text),
+      },
+      reps: 0,
+      finishSet: coach.finishSet,
+      switchKind: coach.switchKind,
+      stop: coach.stop,
+    };
+  }),
+}));
+
+const rep = (n: number, startedAt: number): FormEvent => ({
+  type: 'rep',
+  n,
+  faults: [],
+  detail: '',
+  startedAt,
+  durationMs: 1500,
+  unclear: false,
+  judged: true,
+});
+const setEnd = (reps: number): FormEvent => ({
+  type: 'set',
+  mode: 'reps',
+  reps,
+  faults: Array.from({ length: reps }, () => []),
+  text: `${reps} חזרות, כולן טובות`,
+});
+
+function emit(...events: FormEvent[]) {
+  act(() => {
+    for (const e of events) coach.callbacks?.onEvent?.(e);
+  });
+}
+
+function restControls(endInS: number | null, appSpeaks = false): RestControls {
+  return {
+    rest: {
+      active: endInS != null,
+      endTime: endInS == null ? null : Date.now() + endInS * 1000,
+      totalTime: 90,
+      timeLeft: endInS ?? 0,
+    },
+    isPaused: false,
+    appSpeaks,
+    skip: vi.fn(),
+    add: vi.fn(),
+  };
+}
+
+async function openCamera(rest: RestControls | null = restControls(null)) {
+  const onCount = vi.fn();
+  const onCompleteSet = vi.fn();
+  render(
+    <LiveCameraPanel
+      exerciseName="סקוואט"
+      kind="squat"
+      canLog
+      onCount={onCount}
+      onCompleteSet={onCompleteSet}
+      onClose={() => undefined}
+      rest={rest}
+    />
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+  });
+  return { onCount, onCompleteSet };
+}
+
+describe('live camera — the set ends by itself', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    localStorage.clear();
+    coach.callbacks = null;
+    coach.said = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saves the set and starts the rest a few seconds after the camera sees it end', async () => {
+    const rest = restControls(null);
+    const { onCount, onCompleteSet } = await openCamera(rest);
+    // The last rep ended ~15 s ago (the camera waits a while to be sure).
+    const t0 = performance.now() - 20500;
+    emit(rep(1, t0), rep(2, t0 + 2000), rep(3, t0 + 4000), setEnd(3));
+    expect(onCount).toHaveBeenLastCalledWith(3);
+    expect(screen.getByRole('button', { name: 'עוד לא סיימתי' })).toBeTruthy();
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS);
+    });
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+    // The rest really began at the last rep, not when the camera was sure.
+    const taken = (rest.add as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as number;
+    expect(taken).toBeLessThanOrEqual(-14);
+    expect(taken).toBeGreaterThanOrEqual(-16);
+  });
+
+  it('"not finished yet" keeps the count and carries on with the same set', async () => {
+    const { onCount, onCompleteSet } = await openCamera();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    fireEvent.click(screen.getByRole('button', { name: 'עוד לא סיימתי' }));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    // Two more reps after the pause: the set has five.
+    emit(rep(1, 20000), rep(2, 22000), setEnd(2));
+    expect(onCount).toHaveBeenLastCalledWith(5);
+  });
+
+  it('"not finished yet", then "finish set" with no new reps, saves the count so far', async () => {
+    const { onCount, onCompleteSet } = await openCamera();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    fireEvent.click(screen.getByRole('button', { name: 'עוד לא סיימתי' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
+    expect(onCount).toHaveBeenLastCalledWith(3);
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('never saves one or two reps by itself (a sip of water looks like a curl)', async () => {
+    const { onCount, onCompleteSet } = await openCamera();
+    emit(rep(1, 0), rep(2, 2000), setEnd(2));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    expect(onCount).not.toHaveBeenCalled();
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('לא נשמר');
+    // It was a (heavy) set after all: one tap saves it.
+    fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
+    expect(onCount).toHaveBeenLastCalledWith(2);
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a couple of stray reps once a real set starts long after', async () => {
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const { onCount, onCompleteSet } = await openCamera();
+      now.mockReturnValue(1000);
+      emit(rep(1, 0), setEnd(1));
+      now.mockReturnValue(1000 + RESUME_MS + 60000);
+      emit(rep(1, 60000), rep(2, 62000), rep(3, 64000), setEnd(3));
+      expect(onCount).toHaveBeenLastCalledWith(3);
+      expect(onCompleteSet).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('a rep during the countdown means it was only a pause', async () => {
+    const { onCompleteSet } = await openCamera();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    emit(rep(1, 9000));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'עוד לא סיימתי' })).toBeNull();
+  });
+
+  it('with "finish by tap" chosen, only writes the count', async () => {
+    localStorage.setItem('form_check_prefs_v1', JSON.stringify({ autoFinish: false }));
+    const { onCount, onCompleteSet } = await openCamera();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    expect(onCount).toHaveBeenLastCalledWith(3);
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('with "finish by tap", a set left unsaved is saved (without a rest) when the next starts', async () => {
+    localStorage.setItem('form_check_prefs_v1', JSON.stringify({ autoFinish: false }));
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const rest = restControls(null);
+      const { onCount, onCompleteSet } = await openCamera(rest);
+      now.mockReturnValue(1000);
+      emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+      // Two minutes later, the next set: it starts from one, not from four.
+      now.mockReturnValue(121000);
+      emit(rep(1, 120000));
+      expect(onCompleteSet).toHaveBeenCalledTimes(1);
+      expect(rest.skip).toHaveBeenCalled();
+      emit(rep(2, 122000), rep(3, 124000), setEnd(3));
+      expect(onCount).toHaveBeenLastCalledWith(3);
+    } finally {
+      now.mockRestore();
+    }
+  });
+});
+
+describe('camera rest timer', () => {
+  beforeEach(() => {
+    coach.said = [];
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('formats and reads the remaining time, frozen while paused', () => {
+    expect(formatRest(75)).toBe('1:15');
+    expect(formatRest(9.2)).toBe('0:10');
+    const now = Date.now();
+    expect(
+      restSecondsLeft({ active: true, endTime: now + 30000, totalTime: 90, timeLeft: 30 }, now)
+    ).toBe(30);
+    expect(
+      restSecondsLeft({ active: true, endTime: -12000, totalTime: 90, timeLeft: 12 }, now)
+    ).toBe(12);
+    expect(restSecondsLeft({ active: false, endTime: null, totalTime: 0, timeLeft: 0 }, now)).toBe(
+      0
+    );
+  });
+
+  it('counts down big, says when ten seconds are left and when rest is over', () => {
+    const controls = restControls(12);
+    const said: string[] = [];
+    render(<CameraRest controls={controls} say={(t) => said.push(t)} />);
+    expect(screen.getByRole('timer').textContent).toBe('0:12');
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(said).toEqual(['עוד עשר שניות']);
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(said).toEqual(['עוד עשר שניות', 'המנוחה נגמרה. לסט הבא']);
+    expect(screen.queryByRole('timer')).toBeNull();
+  });
+
+  it('says the rest is over even when the workout timer switches it off first', () => {
+    const controls = restControls(12);
+    const said: string[] = [];
+    const view = render(<CameraRest controls={controls} say={(t) => said.push(t)} />);
+    act(() => {
+      vi.advanceTimersByTime(11900);
+    });
+    const off = { ...controls, rest: { ...controls.rest, active: false } };
+    view.rerender(<CameraRest controls={off} say={(t) => said.push(t)} />);
+    expect(said).toEqual(['עוד עשר שניות', 'המנוחה נגמרה. לסט הבא']);
+  });
+
+  it('says nothing more when the rest is skipped', () => {
+    const controls = restControls(60);
+    const said: string[] = [];
+    const view = render(<CameraRest controls={controls} say={(t) => said.push(t)} />);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    const off = { ...controls, rest: { ...controls.rest, active: false } };
+    view.rerender(<CameraRest controls={off} say={(t) => said.push(t)} />);
+    expect(said).toEqual([]);
+  });
+
+  it('adds time and skips', () => {
+    const controls = restControls(60);
+    render(<CameraRest controls={controls} />);
+    fireEvent.click(screen.getByRole('button', { name: 'להוסיף 15 שניות מנוחה' }));
+    expect(controls.add).toHaveBeenCalledWith(15);
+    fireEvent.click(screen.getByRole('button', { name: 'לדלג על המנוחה' }));
+    expect(controls.skip).toHaveBeenCalled();
+  });
+
+  it('shows the rest on the camera screen between sets', async () => {
+    vi.useRealTimers();
+    await openCamera(restControls(45));
+    expect(screen.getByRole('timer').textContent).toBe('0:45');
+  });
+
+  it('speaks the rest itself only when the workout countdown is silent', async () => {
+    vi.useRealTimers();
+    const tick = () => new Promise((done) => setTimeout(done, 400));
+    await openCamera(restControls(10.2));
+    await act(tick);
+    expect(coach.said).toContain('עוד עשר שניות');
+  });
+
+  it('stays quiet when the workout countdown already speaks', async () => {
+    vi.useRealTimers();
+    const tick = () => new Promise((done) => setTimeout(done, 400));
+    await openCamera(restControls(10.2, true));
+    await act(tick);
+    expect(screen.getByRole('timer')).toBeTruthy();
+    expect(coach.said).not.toContain('עוד עשר שניות');
+  });
+});
+
+describe('the camera follows the workout', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    localStorage.clear();
+    coach.callbacks = null;
+    coach.said = [];
+    coach.switchKind.mockClear();
+    coach.stop.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type Props = Parameters<typeof LiveCameraPanel>[0];
+  async function film(props: Partial<Props> = {}) {
+    const onCount = vi.fn();
+    const onCompleteSet = vi.fn();
+    const base: Props = {
+      exerciseId: 'ex-1',
+      setIndex: 0,
+      exerciseName: 'סקוואט',
+      kind: 'squat',
+      canLog: true,
+      onCount,
+      onCompleteSet,
+      onClose: () => undefined,
+      ...props,
+    };
+    const view = render(<LiveCameraPanel {...base} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+    });
+    const moveTo = (next: Partial<Props>) => view.rerender(<LiveCameraPanel {...base} {...next} />);
+    return { onCount, onCompleteSet, moveTo };
+  }
+
+  it('moves on to the next exercise without closing the camera', async () => {
+    const { onCompleteSet, moveTo } = await film();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS);
+    });
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+    // The saved set moved the workout on to the next exercise.
+    moveTo({ exerciseId: 'ex-2', exerciseName: 'לחיצת חזה', kind: 'bench' });
+    expect(coach.stop).not.toHaveBeenCalled();
+    expect(coach.switchKind).toHaveBeenCalledWith('bench');
+    const line = nextExerciseLine('לחיצת חזה', 'bench');
+    expect(coach.said).toContain(line);
+    expect(screen.getByText(line)).toBeTruthy();
+    // Its reps are logged under its own name.
+    emit(rep(1, 30000), rep(2, 32000), rep(3, 34000), setEnd(3));
+    expect(readFormCheckHistory()[0]?.exercise).toBe('לחיצת חזה');
+  });
+
+  it('drops a count nobody saved when the trainee picks another exercise', async () => {
+    const { onCompleteSet, moveTo } = await film();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    moveTo({ exerciseId: 'ex-2', exerciseName: 'חתירה', kind: 'row' });
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    // The countdown belonged to the squat: it must not finish the row's set.
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'עוד לא סיימתי' })).toBeNull();
+  });
+
+  it('for an exercise it cannot count, "finish set" checks the set off as it is', async () => {
+    const { onCount, onCompleteSet, moveTo } = await film();
+    moveTo({ exerciseId: 'ex-2', exerciseName: 'פרפר במכונה', kind: null });
+    expect(coach.switchKind).toHaveBeenCalledWith(null);
+    expect(screen.getByText(nextExerciseLine('פרפר במכונה', null))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
+    expect(onCompleteSet).toHaveBeenCalledTimes(1);
+    expect(onCount).not.toHaveBeenCalled();
+  });
+
+  it('once every set is done, offers the next exercise', async () => {
+    const onNext = vi.fn();
+    await film({ canLog: false, onNext });
+    fireEvent.click(screen.getByRole('button', { name: /לתרגיל הבא/ }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /סיום סט/ })).toBeNull();
+  });
+
+  it('a set finished outside the camera during the countdown is not saved again into the next set', async () => {
+    const { onCount, onCompleteSet, moveTo } = await film();
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    expect(onCount).toHaveBeenCalledTimes(1);
+    // Finished from the workout screen (a keyboard shortcut): the next set is up.
+    moveTo({ setIndex: 1 });
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS * 2);
+    });
+    expect(onCompleteSet).not.toHaveBeenCalled();
+    expect(onCount).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'עוד לא סיימתי' })).toBeNull();
+  });
+
+  it('an extra set after the last one says it was not logged', async () => {
+    const { onCount } = await film({ canLog: false, onNext: vi.fn() });
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    expect(onCount).not.toHaveBeenCalled();
+    expect(screen.getByText(/כל הסטים של התרגיל כבר הושלמו — לא נרשם/)).toBeTruthy();
+  });
+
+  it('watches the new exercise if the workout moved on while the camera was opening', async () => {
+    const props = {
+      exerciseName: 'סקוואט',
+      canLog: true,
+      onCount: vi.fn(),
+      onCompleteSet: vi.fn(),
+      onClose: () => undefined,
+    };
+    const view = render(<LiveCameraPanel {...props} exerciseId="ex-1" kind="squat" />);
+    fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+    view.rerender(<LiveCameraPanel {...props} exerciseId="ex-2" kind="bench" />);
+    await act(async () => {});
+    expect(coach.switchKind).toHaveBeenCalledWith('bench');
+  });
+
+  it('before filming, just shows the new exercise', async () => {
+    const view = render(
+      <LiveCameraPanel
+        exerciseId="ex-1"
+        exerciseName="סקוואט"
+        kind="squat"
+        canLog
+        onCount={vi.fn()}
+        onCompleteSet={vi.fn()}
+        onClose={() => undefined}
+      />
+    );
+    view.rerender(
+      <LiveCameraPanel
+        exerciseId="ex-2"
+        exerciseName="פרפר במכונה"
+        kind={null}
+        canLog
+        onCount={vi.fn()}
+        onCompleteSet={vi.fn()}
+        onClose={() => undefined}
+      />
+    );
+    expect(coach.switchKind).not.toHaveBeenCalled();
+    expect(screen.getByText('את התרגיל הזה המצלמה לא סופרת')).toBeTruthy();
+  });
+});

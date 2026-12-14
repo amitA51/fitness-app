@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { type FormEvent, SET_IDLE_MS, createAnalyser } from '../analyser';
+import { DEPTH_MAX, type FormEvent, SET_IDLE_MS, createAnalyser } from '../analyser';
 import type { Landmark } from '../geometry';
-import { STAND, type SidePose, plankPose, sidePose, squatRep } from './syntheticPose';
+import {
+  type FrontPose,
+  STAND,
+  type SidePose,
+  armsOnly,
+  frontPose,
+  frontSquatRep,
+  plankPose,
+  presses,
+  sidePose,
+  squatRep,
+  worldWithElbow,
+} from './syntheticPose';
 
 const FRAME_MS = 33;
 
@@ -143,5 +155,176 @@ describe('form-check analyser — slow reps are still counted', () => {
       t += FRAME_MS;
     }
     expect(events.filter((e) => e.type === 'rep')).toHaveLength(1);
+  });
+});
+
+describe('form-check analyser — real-camera robustness', () => {
+  const hideLegs = (lm: Landmark[]): Landmark[] =>
+    lm.map((p, i) => (i >= 23 ? { ...p, visibility: 0.1 } : p));
+
+  /** One shallow rep (41 frames), with the legs hidden for `gap` frames from frame `from`. */
+  function shallowRepWithGap(gap: number, from = 18) {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const events: FormEvent[] = [];
+    let t = 0;
+    for (const p of standFrames(20)) {
+      events.push(...a.step(sidePose(p), t));
+      t += FRAME_MS;
+    }
+    squatRep(SHALLOW).forEach((p, i) => {
+      const lm = sidePose(p);
+      const hidden = i >= from && i < from + gap;
+      events.push(...a.step(hidden ? hideLegs(lm) : lm, t));
+      t += FRAME_MS;
+    });
+    events.push(...a.step(sidePose(STAND), t));
+    return events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep');
+  }
+
+  it('still judges a rep when the joints blink out for a couple of frames', () => {
+    const reps = shallowRepWithGap(2);
+    expect(reps).toHaveLength(1);
+    expect(reps[0]?.unclear).toBe(false);
+    expect(reps[0]?.faults).toContain('depth');
+  });
+
+  it('does not judge a rep that was out of sight for a long stretch', () => {
+    // The rep is under way by frame 13; then 18 frames (~0.6 s) unseen.
+    const reps = shallowRepWithGap(18, 13);
+    expect(reps).toHaveLength(1);
+    expect(reps[0]?.unclear).toBe(true);
+    expect(reps[0]?.faults).toEqual([]);
+  });
+
+  it('ignores a dip too quick to be a rep', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const warm = run(a, standFrames(20), 0);
+    const { events } = run(a, [...squatRep(DEEP, 5), ...standFrames(5)], warm.t);
+    expect(events.filter((e) => e.type === 'rep')).toHaveLength(0);
+  });
+
+  it('waits for the start position again before counting the next set', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const warm = run(a, standFrames(20), 0);
+    const first = run(a, squatRep(DEEP), warm.t);
+    a.endSet();
+    const next = run(a, [...standFrames(20), ...squatRep(DEEP)], first.t);
+    expect(next.events.filter((e) => e.type === 'start')).toHaveLength(1);
+    expect(next.events.filter((e) => e.type === 'rep')).toHaveLength(1);
+  });
+
+  it('starts at 10 fps after the same half second', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const events: FormEvent[] = [];
+    for (let i = 0; i < 8; i++) events.push(...a.step(sidePose(STAND), i * 100));
+    expect(events.some((e) => e.type === 'start')).toBe(true);
+  });
+});
+
+describe('form-check analyser — squat, front view (knees)', () => {
+  function frontSet(bottomKneeW: number) {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const stand: FrontPose = { drop: 0, kneeW: 0.2, ankW: 0.3 };
+    const poses = [
+      ...Array.from({ length: 20 }, () => stand),
+      ...frontSquatRep(bottomKneeW),
+      stand,
+    ];
+    const events = poses.flatMap((p, i) => a.step(frontPose(p), i * FRAME_MS));
+    return {
+      start: events.find((e) => e.type === 'start'),
+      reps: events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep'),
+      cues: events.filter((e) => e.type === 'cue'),
+    };
+  }
+
+  it('does not call a wide stance with the knees pushed out "caving"', () => {
+    // Standing wide, the knees are only ~2/3 of the feet apart; at the bottom
+    // they track over the toes. The old fixed 95% line called this valgus.
+    const { start, reps } = frontSet(0.28);
+    expect(start).toMatchObject({ view: 'front' });
+    expect(reps).toHaveLength(1);
+    expect(reps[0]?.faults).toEqual([]);
+  });
+
+  it('calls out knees caving in compared with the standing stance', () => {
+    const { reps, cues } = frontSet(0.1);
+    expect(reps).toHaveLength(1);
+    expect(reps[0]?.faults).toContain('valgus');
+    expect(cues).toContainEqual({ type: 'cue', id: 'valgus' });
+  });
+});
+
+describe('form-check analyser — counting from any angle', () => {
+  const benchSet = (world: boolean) => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'bench' });
+    const angles = [...Array.from({ length: 60 }, () => 160), ...presses(3), 160, 160, 160];
+    const events = angles.flatMap((deg, i) =>
+      a.step(armsOnly(), i * FRAME_MS, world ? worldWithElbow(deg) : null)
+    );
+    events.push(...a.endSet());
+    return events;
+  };
+
+  it('counts a bench press with the hips out of frame, by the elbow in 3D', () => {
+    const events = benchSet(true);
+    const reps = events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep');
+    expect(events.some((e) => e.type === 'start')).toBe(true);
+    expect(reps).toHaveLength(3);
+    expect(reps.every((r) => !r.judged && r.faults.length === 0)).toBe(true);
+    expect(events).toContainEqual({
+      type: 'status',
+      text: 'סופר חזרות מהזווית הזו — בלי בדיקת טכניקה',
+    });
+    const set = events.find((e) => e.type === 'set');
+    expect(set && 'text' in set ? set.text : '').toContain('ספירה בלבד');
+  });
+
+  it('without the 3D skeleton, still asks to see the hips', () => {
+    const events = benchSet(false);
+    expect(events.some((e) => e.type === 'start')).toBe(false);
+    expect(events.filter((e) => e.type === 'rep')).toHaveLength(0);
+  });
+});
+
+describe('form-check analyser — live depth gauge', () => {
+  /** The deepest gauge reading over the poses. */
+  function deepest(a: ReturnType<typeof createAnalyser>, poses: SidePose[], t0: number) {
+    let max = 0;
+    let t = t0;
+    for (const p of poses) {
+      a.step(sidePose(p), t);
+      max = Math.max(max, a.depth ?? 0);
+      t += FRAME_MS;
+    }
+    return { max, t };
+  }
+
+  it('fills past the line on a deep squat, stops short on a shallow one (the same call as the depth rule)', () => {
+    const a = createAnalyser({ width: 1280, height: 720, kind: 'squat' });
+    const warm = run(a, standFrames(20), 0);
+    expect(a.depth).toBeLessThan(0.05);
+    const deep = deepest(a, squatRep(DEEP), warm.t);
+    expect(deep.max).toBeGreaterThanOrEqual(1);
+    expect(deep.max).toBeLessThanOrEqual(DEPTH_MAX);
+    const shallow = deepest(a, squatRep(SHALLOW), deep.t);
+    expect(shallow.max).toBeGreaterThan(0.3);
+    expect(shallow.max).toBeLessThan(1);
+  });
+
+  it('shows nothing before the start, or where depth is not judged', () => {
+    const squat = createAnalyser({ width: 1280, height: 720, kind: 'squat' });
+    squat.step(sidePose(STAND), 0);
+    expect(squat.depth).toBeNull();
+    const curl = createAnalyser({ width: 1280, height: 720, kind: 'curl' });
+    run(curl, standFrames(30), 0);
+    expect(curl.depth).toBeNull();
+    const front = createAnalyser({ width: 1280, height: 720, kind: 'squat' });
+    let t = 0;
+    for (let i = 0; i < 20; i++) {
+      front.step(frontPose({ drop: 0, kneeW: 0.3, ankW: 0.3 }), t);
+      t += FRAME_MS;
+    }
+    expect(front.depth).toBeNull();
   });
 });

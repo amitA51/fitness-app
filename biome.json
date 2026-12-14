@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
   "files": {
-    "ignore": ["src/components/liquid-glass/**"]
+    "ignore": ["src/components/liquid-glass/**", "src/services/formCheck/__tests__/fixtures/**"]
   },
   "organizeImports": {
     "enabled": true

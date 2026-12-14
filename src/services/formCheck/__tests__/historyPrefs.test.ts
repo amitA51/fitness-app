@@ -61,14 +61,22 @@ describe('form check history', () => {
 });
 
 describe('form check preferences', () => {
-  it('defaults to counting with cues on the front camera', () => {
-    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false });
+  it('defaults to counting with cues on the front camera, ending sets by itself', () => {
+    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false, autoFinish: true });
   });
 
   it('round-trips and ignores bad values', () => {
-    saveFormCheckPrefs({ voice: 'mute', rear: true });
-    expect(readFormCheckPrefs()).toEqual({ voice: 'mute', rear: true });
-    localStorage.setItem('form_check_prefs_v1', JSON.stringify({ voice: 'loud', rear: 'yes' }));
-    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false });
+    saveFormCheckPrefs({ voice: 'mute', rear: true, autoFinish: false });
+    expect(readFormCheckPrefs()).toEqual({ voice: 'mute', rear: true, autoFinish: false });
+    localStorage.setItem(
+      'form_check_prefs_v1',
+      JSON.stringify({ voice: 'loud', rear: 'yes', autoFinish: 'no' })
+    );
+    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false, autoFinish: true });
+  });
+
+  it('keeps the choices saved before auto-finish existed', () => {
+    localStorage.setItem('form_check_prefs_v1', JSON.stringify({ voice: 'count', rear: true }));
+    expect(readFormCheckPrefs()).toEqual({ voice: 'count', rear: true, autoFinish: true });
   });
 });

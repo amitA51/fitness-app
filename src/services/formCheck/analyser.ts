@@ -30,8 +30,20 @@ import {
   type SideJoints,
   createGeometry,
 } from './geometry';
+import { COUNT_JOINT, type CountedRep, type Point3, createJointCounter } from './jointCounter';
 import { type AnyKind, type Flag, type Joints, RUN_FRAMES, buildKind } from './kinds';
 import { type MoveKind, RULE, type RuleId, byRank, holdSummary, summary } from './rules';
+import {
+  type RepLogEntry,
+  type ViewVote,
+  classifyView,
+  createSideLock,
+  createViewVote,
+  missingHint,
+  trimEdges,
+} from './tracking';
+
+export type { ViewVote } from './tracking';
 
 /** Still after reps for this long → the set is over. */
 export const SET_IDLE_MS = 12_000;
@@ -39,10 +51,42 @@ export const SET_IDLE_MS = 12_000;
 export const AWAY_MS = 5_000;
 /** Out of the plank position for this long → the hold is over. */
 const PLANK_OFF_MS = 1_500;
-/** Frames the start position must hold steady before counting begins. */
-const READY_FRAMES = 15;
-/** Exponential smoothing of landmarks against jitter. */
-const SMOOTHING = 0.5;
+/**
+ * How long the start position must be seen before counting begins. Short on
+ * purpose: on real video people go straight into the set and stand tall for
+ * only ~0.3 s between reps — half a second (IronM: 15 frames) never came.
+ */
+const READY_MS = 200;
+/** …over at least this many frames (a phone at 10 fps still needs a few looks). */
+const READY_FRAMES = 3;
+/**
+ * A rep is done once the trainee comes back this share of the way from the
+ * rep's extreme to where they themselves rest between reps — not to a fixed
+ * angle. On real video a "straight" arm often reads 145–155° (it isn't side-on
+ * to the lens), so IronM's fixed 150° return never came and the rep never
+ * closed.
+ */
+const RETURN_SHARE = 0.75;
+/** A "rep" faster than this was jitter, not a rep. */
+const MIN_REP_MS = 250;
+/**
+ * A rep counts as "not seen clearly" (faults not judged) only when the
+ * joints were lost for this long in one go, or for this share of the rep.
+ * One blurry frame used to throw the whole rep's judgement away.
+ */
+const UNCLEAR_GAP_MS = 500;
+const UNCLEAR_SHARE = 0.35;
+/**
+ * The rules can't run from where the phone stands (wrong angle, or the joints
+ * they judge out of frame) for this long: count by the main joint in 3D instead.
+ */
+const ANY_ANGLE_AFTER_MS = 1500;
+/** Share of the last second's frames that must agree on the camera view to start. */
+const VIEW_AGREE = 0.7;
+/** Families counted from any camera angle; their side-view faults are judged only side-on. */
+const ANY_VIEW: readonly MoveKind[] = ['curl'];
+/** Families whose first/last rep may be picking up / putting down the weight. */
+const TRIM: readonly MoveKind[] = ['curl'];
 const LANDMARK_COUNT = 33;
 /** Count-only squats: shoulder drop, in standing torso lengths, to enter/leave a rep. */
 const COUNT_ONLY_ENTER = 0.4;
@@ -69,8 +113,6 @@ function createStillness() {
   };
 }
 
-export type ViewVote = 'side' | 'front' | 'slant';
-
 export interface RepEvent {
   readonly type: 'rep';
   readonly n: number;
@@ -93,6 +135,8 @@ export type SetEvent =
       readonly reps: number;
       readonly faults: RuleId[][];
       readonly text: string;
+      /** Rep numbers (1-based, as announced) dropped as picking up / putting down the weight. */
+      readonly dropped?: number[];
     }
   | {
       readonly type: 'set';
@@ -112,7 +156,12 @@ export type FormEvent =
 
 export interface Analyser {
   readonly kind: MoveKind;
-  step(landmarks: readonly Landmark[] | null, t: number): FormEvent[];
+  /** `world`: MediaPipe's 3D landmarks for the same frame (counting from any angle). */
+  step(
+    landmarks: readonly Landmark[] | null,
+    t: number,
+    world?: readonly Point3[] | null
+  ): FormEvent[];
   /** End the set now (the "finish set" button). */
   endSet(): FormEvent[];
   reset(): void;
@@ -120,6 +169,24 @@ export interface Analyser {
   readonly seconds: number;
   /** The counted signal on the last frame (for drawing a movement timeline). */
   readonly metric: number | null;
+  /**
+   * How deep the trainee is on this frame: 0 at the top, 1 = deep enough
+   * (the depth rule passes), above 1 = deeper. null where depth isn't judged
+   * (no depth rule, wrong view, count-only).
+   */
+  readonly depth: number | null;
+}
+
+/** The gauge stops here: deeper than this reads as "plenty". */
+export const DEPTH_MAX = 1.25;
+/** Back up to this share of the depth line before the next "deep enough" beep. */
+export const DEPTH_REARM = 0.4;
+
+/** Share of the way from `top` to `target` (rest high: the metric falls). */
+function depthBetween(v: number, top: number, target: number): number | null {
+  const span = top - target;
+  if (Math.abs(span) < 1e-6) return null;
+  return Math.min(DEPTH_MAX, Math.max(0, (top - v) / span));
 }
 
 interface RepWrap {
@@ -134,8 +201,6 @@ interface SquatRep {
   minKnee: number;
   deep: boolean;
   leanBottom: number;
-  heelRun: number;
-  heel: boolean;
   turned: boolean;
   said: Set<RuleId>;
   unclear: boolean;
@@ -166,8 +231,27 @@ export function createAnalyser(opts: {
   const { ang, lean, horiz, dist, line, H } = g;
   const HOLD = FRONT_HOLDS.includes(kind);
   const BESPOKE = kind === 'squat' || kind === 'jumpsquat' || kind === 'raise' || kind === 'shrugs';
-  const K: AnyKind | null = HOLD || BESPOKE ? null : buildKind(kind, g);
   const UPPER = kind === 'raise' || kind === 'shrugs' || kind === 'pullup';
+  const anyView = ANY_VIEW.includes(kind);
+  // How much each rep of this set moved (e.g. curl body swing): the first
+  // reps are the trainee's own baseline for "more than usual".
+  let amounts: number[] = [];
+  const kindContext = {
+    side: () => view === 'side',
+    base: (): number | null => {
+      if (amounts.length < 3) return null;
+      const first = [...amounts.slice(0, 3)].sort((a, b) => a - b);
+      return first[1] ?? null;
+    },
+  };
+  // Rebuilt for every set: families with a baseline (bench hips, calf heel,
+  // fly arm, cossack hips) measure it again in the next set's start position.
+  const newKind = (): AnyKind | null => (HOLD || BESPOKE ? null : buildKind(kind, g, kindContext));
+  let K: AnyKind | null = newKind();
+  const sideLock = createSideLock();
+  const views = createViewVote();
+  const countSpec = COUNT_JOINT[kind];
+  const jc = countSpec ? createJointCounter(countSpec) : null;
 
   // ---- mutable per-set state (reset by fresh()) ----
   let reps = 0;
@@ -176,23 +260,23 @@ export function createAnalyser(opts: {
   let squatRep: SquatRep | null = null;
   let raiseRep: RaiseRep | null = null;
   let faultsByRep: RuleId[][] = [];
-  let unclearReps = 0;
+  let unclearByRep: boolean[] = [];
   let view: ViewVote | null = null;
   let started = false;
   let ready = 0;
-  let viewVote: ViewVote | null = null;
-  let standLeg: number | null = null;
-  let standHeel: number | null = null;
   let standHipY: number | null = null;
+  let standStance: number | null = null;
   // Count-only squats (feet out of frame): standing shoulder height and torso length.
   let countOnly = false;
+  // This set is counted by one joint in 3D (the rules couldn't see enough).
+  let anyMode = false;
+  let blockedSince: number | null = null;
   let upperReady = 0;
   let standShY: number | null = null;
   let standTorso: number | null = null;
   let maxShDrop = 0;
   const shStill = createStillness();
   const hipStill = createStillness();
-  let smoothed: Landmark[] | null = null;
   let valgusRun = 0;
   let lastRepAt = 0;
   let repStartAt = 0;
@@ -200,6 +284,8 @@ export function createAnalyser(opts: {
   let lastStatus = '';
   let ear: number | null = null;
   let peak: number | null = null;
+  /** Where this trainee's metric sits at rest between reps (learned per set). */
+  let restRef: number | null = null;
   let hold = 0;
   let holdFrom: number | null = null;
   let offSince: number | null = null;
@@ -209,7 +295,19 @@ export function createAnalyser(opts: {
   let inFault: RuleId | null = null;
   let lastTick = 0;
   let metric: number | null = null;
+  let depth: number | null = null;
+  let readySince: number | null = null;
+  let repLog: RepLogEntry[] = [];
+  // Joints lost during the current rep: since when, and for how long in total.
+  let missSince: number | null = null;
+  let missMs = 0;
+  let lastFrameT: number | null = null;
 
+  /**
+   * Between sets (keepView) the trainee gets back into the start position
+   * before the next set is counted, so baselines are measured afresh; only a
+   * count-only squat (legs out of frame) stays count-only.
+   */
   const fresh = (keepView: boolean) => {
     reps = 0;
     phase = 'up';
@@ -217,31 +315,38 @@ export function createAnalyser(opts: {
     squatRep = null;
     raiseRep = null;
     faultsByRep = [];
-    unclearReps = 0;
-    if (!keepView) {
-      view = null;
-      started = false;
-      ear = null;
-      countOnly = false;
-    }
+    unclearByRep = [];
+    view = null;
+    started = false;
+    ear = null;
+    if (!keepView) countOnly = false;
+    anyMode = false;
+    blockedSince = null;
+    jc?.reset();
+    K = newKind();
+    amounts = [];
+    repLog = [];
+    readySince = null;
+    missSince = null;
+    missMs = 0;
+    sideLock.reset();
+    views.reset();
     ready = 0;
-    viewVote = null;
-    standLeg = null;
-    standHeel = null;
     standHipY = null;
+    standStance = null;
     upperReady = 0;
     standShY = null;
     standTorso = null;
     maxShDrop = 0;
     shStill.reset();
     hipStill.reset();
-    smoothed = null;
     valgusRun = 0;
     lastRepAt = 0;
     repStartAt = 0;
     lastSeen = 0;
     lastStatus = '';
     peak = null;
+    restRef = null;
     hold = 0;
     holdFrom = null;
     offSince = null;
@@ -255,19 +360,34 @@ export function createAnalyser(opts: {
 
   const at = (lm: readonly Landmark[], i: number): Landmark => lm[i] ?? MISSING;
 
-  const smooth = (lm: readonly Landmark[]): Landmark[] => {
-    const prev = smoothed;
-    smoothed = prev
-      ? lm.map((p, i) => {
-          const q = prev[i] ?? p;
-          return {
-            x: q.x + SMOOTHING * (p.x - q.x),
-            y: q.y + SMOOTHING * (p.y - q.y),
-            visibility: p.visibility ?? 1,
-          };
-        })
-      : lm.map((p) => ({ x: p.x, y: p.y, visibility: p.visibility ?? 1 }));
-    return smoothed;
+  /** The rep in progress, whichever family it belongs to. */
+  const activeRep = (): { unclear: boolean } | null =>
+    phase === 'down' ? (rep ?? squatRep ?? raiseRep) : null;
+
+  /** The joints a rep needs were not seen on this frame. */
+  const missed = (t: number) => {
+    const r = activeRep();
+    if (!r) return;
+    missSince ??= t;
+    if (t - missSince > UNCLEAR_GAP_MS) r.unclear = true;
+  };
+  /** Book the time between frames as seen or missed. */
+  const account = (t: number, seen: boolean) => {
+    if (phase === 'down' && !seen && lastFrameT != null) missMs += t - lastFrameT;
+    if (seen) missSince = null;
+    lastFrameT = t;
+  };
+
+  /** The start position held for READY_MS, over at least READY_FRAMES frames. */
+  const readyHeld = (ok: boolean, t: number): boolean => {
+    if (!ok) {
+      ready = 0;
+      readySince = null;
+      return false;
+    }
+    ready += 1;
+    readySince ??= t;
+    return ready >= READY_FRAMES && t - readySince >= READY_MS;
   };
 
   const status = (out: FormEvent[], text: string) => {
@@ -289,12 +409,17 @@ export function createAnalyser(opts: {
         });
       }
     } else if (reps) {
+      const drop = TRIM.includes(kind) ? trimEdges(repLog, K?.rest === 'low') : [];
+      const kept = reps - drop.length;
+      const faults = faultsByRep.filter((_, i) => !drop.includes(i)).map((f) => [...f]);
+      const unclearReps = unclearByRep.filter((u, i) => u && !drop.includes(i)).length;
       out.push({
         type: 'set',
         mode: 'reps',
-        reps,
-        faults: faultsByRep.map((f) => [...f]),
-        text: summary(reps, faultsByRep, !countOnly, unclearReps),
+        reps: kept,
+        faults,
+        text: summary(kept, faults, !countOnly && !anyMode, unclearReps),
+        ...(drop.length ? { dropped: drop.map((i) => i + 1) } : {}),
       });
     }
     fresh(true);
@@ -308,15 +433,24 @@ export function createAnalyser(opts: {
     flags: readonly Flag[],
     detail: string,
     t: number,
-    unclear: boolean,
-    judged = true
-  ) => {
+    unclearSoFar: boolean,
+    judged = true,
+    far: number | null = null
+  ): boolean => {
     phase = 'up';
+    const duration = t - repStartAt;
+    const lostShare = duration > 0 ? missMs / duration : 0;
+    missMs = 0;
+    missSince = null;
+    // Too quick to be a real rep: a jitter spike crossed both thresholds.
+    if (duration < MIN_REP_MS) return false;
+    const unclear = unclearSoFar || lostShare > UNCLEAR_SHARE;
     reps += 1;
     lastRepAt = t;
-    const faults = byRank(clean(flags));
+    repLog.push({ start: repStartAt, t, far: far ?? 0 });
+    const faults = byRank(clean(unclear ? [] : flags));
     faultsByRep.push(faults);
-    if (unclear && judged) unclearReps += 1;
+    unclearByRep.push(unclear && judged);
     out.push({
       type: 'rep',
       n: reps,
@@ -327,6 +461,7 @@ export function createAnalyser(opts: {
       unclear,
       judged,
     });
+    return !unclear;
   };
 
   /**
@@ -372,16 +507,16 @@ export function createAnalyser(opts: {
     };
   };
 
-  // Side view: read the side nearer the camera (better visibility). Split
-  // stances also need the far leg; the front leg is the one with the lower ankle.
+  // Side view: read the side nearer the camera (better visibility), and keep
+  // reading it (sideLock). Split stances also need the far leg; the front leg
+  // is the one with the lower ankle.
   const pick = (
     lm: readonly Landmark[],
     need: readonly JointKey[],
+    t: number,
     both: readonly JointKey[] = []
   ): Joints | null => {
-    const score = (s: 'l' | 'r') =>
-      need.reduce((n, k) => n + at(lm, SIDE_INDEX[s][k]).visibility, 0);
-    const near = score('l') >= score('r') ? 'l' : 'r';
+    const near = sideLock.pick(lm, need, t);
     const j = take(lm, near);
     const o = take(lm, near === 'l' ? 'r' : 'l');
     if (!need.every((k) => ok(j[k]))) return null;
@@ -419,11 +554,18 @@ export function createAnalyser(opts: {
 
   const notClear = (): string => 'לא רואה טוב — כדאי להזיז את הטלפון';
 
-  function step(raw: readonly Landmark[] | null, t: number): FormEvent[] {
+  function step(
+    raw: readonly Landmark[] | null,
+    t: number,
+    world: readonly Point3[] | null = null
+  ): FormEvent[] {
     const out: FormEvent[] = [];
+    depth = null; // set again below by the families that judge depth
     const usable = raw && raw.length >= LANDMARK_COUNT ? raw : null;
     if (!usable) {
       metric = null;
+      missed(t);
+      account(t, false);
       if (HOLD && started && hold) {
         offPlank(out, t);
         return out;
@@ -436,7 +578,12 @@ export function createAnalyser(opts: {
       return out;
     }
     lastSeen = t;
-    const lm = smooth(usable);
+    // No smoothing of our own: MediaPipe already smooths landmarks in video
+    // mode, and on the eval clips a second filter only added lag.
+    const lm = usable;
+    // Fed on every frame, so it knows the start position by the time it's needed.
+    const counted = jc ? jc.push(lm, world, t) : null;
+    if (anyMode) return anyAngle(counted, t, out);
     // Front or side: shoulder width against torso length (works lying down too).
     const shW = dist(at(lm, P.ls), at(lm, P.rs));
     const mid = (a: Landmark, b: Landmark) => ({
@@ -445,9 +592,10 @@ export function createAnalyser(opts: {
       visibility: 1,
     });
     const torso = dist(mid(at(lm, P.ls), at(lm, P.rs)), mid(at(lm, P.lh), at(lm, P.rh))) || 1;
-    const vote: ViewVote = shW / torso > 0.45 ? 'front' : shW / torso < 0.28 ? 'side' : 'slant';
+    const vote = classifyView(shW, torso);
+    views.push(vote, t);
     if (kind === 'squat' || kind === 'jumpsquat') return squat(lm, t, out, vote);
-    if (kind === 'raise' || kind === 'shrugs') return raise(lm, t, out, vote);
+    if (kind === 'raise' || kind === 'shrugs') return raise(lm, t, out);
 
     const need: readonly JointKey[] =
       kind === 'plank'
@@ -456,39 +604,36 @@ export function createAnalyser(opts: {
           ? ['s', 'h', 'a']
           : (K?.need ?? []);
     const front = K?.view === 'front';
-    const j = front ? pair(lm, need, !!K?.head) : pick(lm, need, K?.both ?? []);
+    const j = front ? pair(lm, need, !!K?.head) : pick(lm, need, t, K?.both ?? []);
+    account(t, !!j);
     if (!j) {
-      if (phase === 'down' && rep) rep.unclear = true;
+      missed(t);
+      if (stuck(t, out)) return out;
       if (HOLD && started && hold) {
         offPlank(out, t);
         return out;
       }
+      if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
       status(
         out,
-        started
-          ? notClear()
-          : UPPER
-            ? 'להתרחק קצת — הכתפיים והידיים צריכות להיכנס לתמונה'
-            : 'להתרחק קצת — כל הגוף צריך להיכנס לתמונה'
+        missingHint(lm, front ? need : [...need, ...(K?.both ?? [])], (p) => ok(p)) ??
+          (started ? notClear() : 'להיכנס לתמונה — כל הגוף צריך להיראות')
       );
       return out;
     }
     if (!started) {
       // A side plank seen side-on stacks the shoulders and reads as "front":
-      // any angle is fine for it.
-      if (kind !== 'sideplank' && vote !== (front ? 'front' : 'side')) {
-        ready = 0;
-        status(
-          out,
-          front
-            ? 'לעמוד מול הטלפון, לא בצד ולא באלכסון'
-            : 'לעמוד עם הצד לטלפון, לא מולו ולא באלכסון'
-        );
+      // any angle is fine for it. Curls are counted from any angle.
+      const want = front ? 'front' : 'side';
+      if (kind !== 'sideplank' && !anyView && views.share(want) < VIEW_AGREE) {
+        readyHeld(false, t);
+        if (stuck(t, out)) return out;
+        status(out, viewHint(want, views.top));
         return out;
       }
+      blockedSince = null;
       const set = HOLD ? horiz(j.s, j.a) < 35 : (K?.ready(j) ?? false);
-      ready = set ? ready + 1 : 0;
-      if (ready < READY_FRAMES) {
+      if (!readyHeld(set, t)) {
         status(
           out,
           set
@@ -500,14 +645,88 @@ export function createAnalyser(opts: {
         return out;
       }
       started = true;
-      view = vote;
-      out.push({ type: 'start', view: vote });
-      status(out, 'מתחילים');
+      view = anyView ? (views.top ?? vote) : kind === 'sideplank' ? vote : want;
+      out.push({ type: 'start', view });
+      status(
+        out,
+        anyView && view !== 'side' ? 'סופר חזרות. כדי לבדוק גם תנופה — לצלם מהצד' : 'מתחילים'
+      );
     }
+    blockedSince = null;
     if (HOLD) return plank(j, t, out);
     if (K) cycle(K, j, t, out);
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
     return out;
+  }
+
+  /**
+   * The rules can't run from here: wrong angle, or the joints they judge are
+   * out of frame (the hips on a bench filmed close). After ANY_ANGLE_AFTER_MS
+   * of that, with the main joint in view, the set goes on counted by that
+   * joint in 3D — only between reps, so no rep is counted twice.
+   */
+  function stuck(t: number, out: FormEvent[]): boolean {
+    if (!jc || anyMode) return false;
+    if (started && (phase !== 'up' || !jc.resting)) return false;
+    blockedSince ??= t;
+    if (t - blockedSince < ANY_ANGLE_AFTER_MS || !jc.seen) return false;
+    anyMode = true;
+    if (!started) {
+      started = true;
+      view = views.top ?? 'slant';
+      out.push({ type: 'start', view });
+    }
+    status(out, 'סופר חזרות מהזווית הזו — בלי בדיקת טכניקה');
+    return true;
+  }
+
+  /** A set counted by one joint in 3D: reps only, nothing judged. */
+  function anyAngle(counted: CountedRep | null, t: number, out: FormEvent[]): FormEvent[] {
+    metric = jc?.value ?? null;
+    if (counted) {
+      reps += 1;
+      lastRepAt = t;
+      repLog.push({ start: counted.startedAt, t, far: 0 });
+      faultsByRep.push([]);
+      unclearByRep.push(false);
+      out.push({
+        type: 'rep',
+        n: reps,
+        faults: [],
+        detail: 'ספירה בלבד — מהזווית הזו הטכניקה לא נבדקת',
+        startedAt: counted.startedAt,
+        durationMs: counted.durationMs,
+        unclear: false,
+        judged: false,
+      });
+    }
+    if (reps && jc?.resting && t - lastRepAt > SET_IDLE_MS) endSet(out);
+    return out;
+  }
+
+  /** What to tell a trainee who stands at the wrong angle to the phone. */
+  function viewHint(want: 'front' | 'side', now: ViewVote | null): string {
+    if (want === 'front') {
+      return now === 'side' ? 'להסתובב עם הפנים לטלפון' : 'להסתובב עוד קצת — הפנים ישר לטלפון';
+    }
+    return now === 'front'
+      ? 'להסתובב עם הצד לטלפון'
+      : 'להסתובב עוד קצת — הצד ישר לטלפון, לא באלכסון';
+  }
+
+  /**
+   * Where the way back ends a rep: most of the way to the trainee's own rest
+   * (RETURN_SHARE), never stricter than the family's fixed `back` line, and
+   * never closer to `enter` than half the fixed gap — so a rep can't end and
+   * restart on the same few degrees of noise.
+   */
+  function returnLine(k: AnyKind, far: number): number {
+    if (restRef == null) return k.back;
+    const own = far + RETURN_SHARE * (restRef - far);
+    const loosest = k.enter + (k.back - k.enter) / 2;
+    return k.rest === 'low'
+      ? Math.min(loosest, Math.max(k.back, own))
+      : Math.max(loosest, Math.min(k.back, own));
   }
 
   // Generic rep: at rest (up) → leaves rest (down) → back past `back` = one.
@@ -517,9 +736,11 @@ export function createAnalyser(opts: {
     const v = k.metric(j);
     metric = v;
     const low = k.rest === 'low';
+    if (k.target != null) depth = depthBetween(v, restRef ?? k.back, k.target);
     if (phase === 'up') {
       peak = peak == null ? v : low ? Math.min(peak, v) : Math.max(peak, v);
       if (low ? v > k.enter : v < k.enter) {
+        if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
         phase = 'down';
         repStartAt = t;
         rep = { state: k.start(j, peak), far: v, turned: false, said: new Set(), unclear: false };
@@ -540,8 +761,19 @@ export function createAnalyser(opts: {
         cue(out, r, k.judge(r.state));
       }
     }
-    if (low ? v < k.back : v > k.back) {
-      finishRep(out, r.unclear ? [] : k.judge(r.state), k.detail(r.state), t, r.unclear);
+    r.far = low ? Math.max(r.far, v) : Math.min(r.far, v);
+    if (low ? v < returnLine(k, r.far) : v > returnLine(k, r.far)) {
+      const state = r.state;
+      const clear = finishRep(
+        out,
+        r.unclear ? [] : k.judge(state),
+        k.detail(state),
+        t,
+        r.unclear,
+        true,
+        r.far
+      );
+      if (clear && k.amount) amounts.push(k.amount(state));
     }
   }
 
@@ -587,16 +819,19 @@ export function createAnalyser(opts: {
   // Lateral / front raise and shrugs: front view, upper body only. A raise is
   // counted when the wrists come up near shoulder height and back down; a
   // shrug is judged against the relaxed ear–shoulder distance taken at the start.
-  function raise(
-    lm: readonly Landmark[],
-    t: number,
-    out: FormEvent[],
-    vote: ViewVote
-  ): FormEvent[] {
+  function raise(lm: readonly Landmark[], t: number, out: FormEvent[]): FormEvent[] {
     const need = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
-    if (!need.every((i) => ok(lm[i]))) {
-      if (phase === 'down' && raiseRep) raiseRep.unclear = true;
-      status(out, started ? notClear() : 'להתרחק קצת — פלג הגוף העליון צריך להיכנס לתמונה');
+    const seen = need.every((i) => ok(lm[i]));
+    account(t, seen);
+    if (!seen) {
+      missed(t);
+      if (stuck(t, out)) return out;
+      if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
+      status(
+        out,
+        missingHint(lm, ['ear', 's', 'e', 'w', 'h'], (p) => ok(p)) ??
+          (started ? notClear() : 'להתרחק קצת — פלג הגוף העליון צריך להיכנס לתמונה')
+      );
       return out;
     }
     const arm = (s: number, e: number, w: number) =>
@@ -610,18 +845,19 @@ export function createAnalyser(opts: {
       dist(at(lm, 11), at(lm, 12));
     metric = kind === 'shrugs' ? earNow : lift;
     if (!started) {
-      if (vote !== 'front') {
-        ready = 0;
-        status(out, 'לעמוד מול הטלפון');
+      if (views.share('front') < VIEW_AGREE) {
+        readyHeld(false, t);
+        if (stuck(t, out)) return out;
+        status(out, viewHint('front', views.top));
         return out;
       }
+      blockedSince = null;
       // Shrugs must start relaxed and steady, or the baseline is wrong.
       const down =
         lift < -0.6 &&
         (kind !== 'shrugs' || ready < 3 || Math.abs(earNow / (ear ?? earNow) - 1) < 0.08);
-      ready = down ? ready + 1 : 0;
       if (down) ear = ear == null ? earNow : ear * 0.8 + earNow * 0.2;
-      if (ready < READY_FRAMES) {
+      if (!readyHeld(down, t)) {
         status(out, down ? 'לא לזוז — מתחילים עוד רגע' : 'ידיים למטה, כתפיים רפויות');
         return out;
       }
@@ -653,17 +889,23 @@ export function createAnalyser(opts: {
     } else if (raiseRep) {
       const r = raiseRep;
       r.top = Math.max(r.top, lift);
+      r.min = Math.min(r.min, earNow / baseEar);
       r.shrugRun = earNow < baseEar * RULE.shrug.limit ? r.shrugRun + 1 : 0;
       if (r.shrugRun >= RUN_FRAMES) r.shrug = true;
       cue(out, r, [r.shrug && 'shrug']);
       if (lift < -0.6) {
-        finishRep(
+        // Also a shrug: the shoulders came up clearly more than in this set's
+        // first reps (the usual pattern as the set gets hard).
+        const base = kindContext.base();
+        const creeping = base != null && base - r.min > (RULE.shrug.rise ?? 1);
+        const clear = finishRep(
           out,
-          r.unclear ? [] : [r.shrug && 'shrug'],
+          r.unclear ? [] : [(r.shrug || creeping) && 'shrug'],
           `הרמה עד ${Math.round((1 + r.top) * 100)}% מגובה הכתף`,
           t,
           r.unclear
         );
+        if (clear) amounts.push(r.min);
       }
     }
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -722,15 +964,16 @@ export function createAnalyser(opts: {
     const evenSide = BODY_POINTS.filter((_, k) => k % 2 === 0).every((i) => ok(lm[i]));
     const oddSide = BODY_POINTS.filter((_, k) => k % 2 === 1).every((i) => ok(lm[i]));
     if (countOnly) return squatCountOnly(lm, t, out);
+    account(t, evenSide || oddSide);
     if (!evenSide && !oddSide) {
-      if (phase === 'down' && squatRep) squatRep.unclear = true;
+      missed(t);
       // Gyms rarely leave room to film head to toe. With shoulders and hips
       // clearly in frame for a steady second, fall back to counting by how far
       // the shoulders drop (KineticAI's measure) — reps only, no depth/knee
       // judgement, since the legs aren't seen. Not in IronM; ours.
       if (!started && upperBodyVisible(lm)) {
         upperReady += 1;
-        if (upperReady >= READY_FRAMES * 2) {
+        if (upperReady >= READY_FRAMES * 6) {
           countOnly = true;
           started = true;
           view = vote === 'slant' ? 'front' : vote;
@@ -739,29 +982,40 @@ export function createAnalyser(opts: {
           return squatCountOnly(lm, t, out);
         }
       } else upperReady = 0;
-      status(out, started ? notClear() : 'להתרחק קצת — מהראש עד הרגליים בתמונה');
+      if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
+      status(
+        out,
+        missingHint(lm, ['s', 'h', 'k', 'a'], (p) => ok(p)) ??
+          (started ? notClear() : 'להתרחק קצת — מהראש עד הרגליים בתמונה')
+      );
       return out;
     }
     upperReady = 0;
     const kL = ang(at(lm, P.lh), at(lm, P.lk), at(lm, P.la));
     const kR = ang(at(lm, P.rh), at(lm, P.rk), at(lm, P.ra));
     if (!started) {
-      if (vote === 'slant') {
-        ready = 0;
-        status(out, 'לעמוד עם הצד לטלפון או מולו — לא באלכסון');
+      const settled =
+        views.share('side') >= VIEW_AGREE
+          ? 'side'
+          : views.share('front') >= VIEW_AGREE
+            ? 'front'
+            : null;
+      if (!settled) {
+        readyHeld(false, t);
+        if (stuck(t, out)) return out;
+        status(out, 'להסתובב עם הצד לטלפון או עם הפנים אליו — לא באלכסון');
         return out;
       }
+      blockedSince = null;
       const standing = Math.max(kL, kR) > 160;
-      ready = standing && vote === viewVote ? ready + 1 : standing ? 1 : 0;
-      viewVote = vote;
-      if (ready < READY_FRAMES) {
+      if (!readyHeld(standing, t)) {
         status(out, standing ? 'לא לזוז — מתחילים עוד רגע' : 'קודם לעמוד ישר');
         return out;
       }
       started = true;
-      view = vote;
-      out.push({ type: 'start', view: vote });
-      status(out, vote === 'side' ? 'מהצד: בודק עומק, נטייה ועקבים' : 'מלפנים: בודק ברכיים');
+      view = settled;
+      out.push({ type: 'start', view: settled });
+      status(out, settled === 'side' ? 'מהצד: בודק עומק ונטייה' : 'מלפנים: בודק ברכיים');
     }
     if (view === 'side') squatSide(lm, t, out);
     else squatFront(lm, t, out);
@@ -775,8 +1029,10 @@ export function createAnalyser(opts: {
   }
 
   function squatCountOnly(lm: readonly Landmark[], t: number, out: FormEvent[]): FormEvent[] {
-    if (!upperBodyVisible(lm)) {
-      if (phase === 'down' && squatRep) squatRep.unclear = true;
+    const upperSeen = upperBodyVisible(lm);
+    account(t, upperSeen);
+    if (!upperSeen) {
+      missed(t);
       status(out, notClear());
       if (reps && lastSeen && t - lastRepAt > SET_IDLE_MS) endSet(out);
       return out;
@@ -811,8 +1067,6 @@ export function createAnalyser(opts: {
           minKnee: 180,
           deep: true,
           leanBottom: 0,
-          heelRun: 0,
-          heel: false,
           turned: false,
           said: new Set(),
           unclear: false,
@@ -839,18 +1093,22 @@ export function createAnalyser(opts: {
   }
 
   function squatSide(lm: readonly Landmark[], t: number, out: FormEvent[]) {
-    const j = pick(lm, ['s', 'h', 'k', 'a']) ?? { ...take(lm, 'l') };
-    const { s: sh, h: hip, k: knee, a: ank, heel, toe } = j;
+    const j = pick(lm, ['s', 'h', 'k', 'a'], t) ?? { ...take(lm, 'l') };
+    const { s: sh, h: hip, k: knee, a: ank } = j;
     const knA = ang(hip, knee, ank);
     metric = knA;
     const lk = lean(sh, hip);
     const leg = dist(hip, knee) + dist(knee, ank);
-    // Heel lift is measured in the STANDING leg length: squatting shortens the
-    // leg on screen.
-    if (knA > 160) standLeg = standLeg ? standLeg * 0.9 + leg * 0.1 : leg;
-    const heelUp = standLeg ? -(heel.y * H) / standLeg : 0;
+    if (kind === 'squat' && leg > 0) {
+      // Standing, the hip sits a thigh's length above the knee; deep enough
+      // is RULE.depth.limit of the leg above it (or lower).
+      const above = ((knee.y - hip.y) * H) / leg;
+      depth = depthBetween(above, dist(hip, knee) / leg, RULE.depth.limit);
+    }
+    // No heel-lift check: on real video the heel point of a flat foot drifted
+    // up to 11% of the leg length at the bottom of a squat — as much as a real
+    // lift. A cue that is wrong half the time teaches nothing.
     if (phase === 'up') {
-      if (knA > 160) standHeel = standHeel == null ? heelUp : standHeel * 0.9 + heelUp * 0.1;
       if (knA < 120) {
         phase = 'down';
         repStartAt = t;
@@ -858,8 +1116,6 @@ export function createAnalyser(opts: {
           minKnee: knA,
           deep: false,
           leanBottom: lk,
-          heelRun: 0,
-          heel: false,
           turned: false,
           said: new Set(),
           unclear: false,
@@ -876,14 +1132,7 @@ export function createAnalyser(opts: {
       r.leanBottom = lk;
     }
     if ((hip.y - knee.y) * H > -RULE.depth.limit * leg) r.deep = true;
-    // Deep squats hide the foot behind the hips and the heel point wanders:
-    // only judge heels while the foot is clearly seen.
-    const seen = knA > 70 && heel.visibility > 0.75 && toe.visibility > 0.75;
-    r.heelRun =
-      standHeel != null && seen && heelUp - standHeel > RULE.heel.limit ? r.heelRun + 1 : 0;
-    if (r.heelRun >= RUN_FRAMES) r.heel = true;
     if (kind !== 'jumpsquat') {
-      cue(out, r, [r.heel && 'heel']);
       if (!r.turned && knA > r.minKnee + 10) {
         r.turned = true;
         cue(out, r, [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean']);
@@ -893,7 +1142,7 @@ export function createAnalyser(opts: {
     const flags: Flag[] =
       r.unclear || kind === 'jumpsquat'
         ? []
-        : [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean', r.heel && 'heel'];
+        : [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean'];
     if (knA > 160) {
       finishRep(
         out,
@@ -926,7 +1175,12 @@ export function createAnalyser(opts: {
     metric = drop;
     const kneeW = Math.abs(at(lm, P.lk).x - at(lm, P.rk).x);
     const ankW = Math.abs(at(lm, P.la).x - at(lm, P.ra).x);
+    const stance = kneeW / (ankW || 1);
     if (phase === 'up') {
+      // The trainee's own knees-to-ankles ratio standing tall: a wide stance
+      // reads ~0.6 before any squat. Knees caving = well under it.
+      if (drop < 0.05)
+        standStance = standStance == null ? stance : standStance * 0.8 + stance * 0.2;
       if (drop > 0.25) {
         phase = 'down';
         repStartAt = t;
@@ -934,8 +1188,6 @@ export function createAnalyser(opts: {
           minKnee: 180,
           deep: true,
           leanBottom: 0,
-          heelRun: 0,
-          heel: false,
           turned: false,
           said: new Set(),
           unclear: false,
@@ -949,7 +1201,7 @@ export function createAnalyser(opts: {
     const r = squatRep;
     if (!r) return;
     r.maxDrop = Math.max(r.maxDrop, drop);
-    valgusRun = kneeW < ankW * RULE.valgus.limit ? valgusRun + 1 : 0;
+    valgusRun = standStance != null && stance < standStance * RULE.valgus.limit ? valgusRun + 1 : 0;
     // Knees caving can hurt: say it during the rep, even on jump squats.
     if (valgusRun >= RUN_FRAMES && !r.valgus) {
       r.valgus = true;
@@ -983,6 +1235,9 @@ export function createAnalyser(opts: {
     },
     get metric() {
       return metric;
+    },
+    get depth() {
+      return depth;
     },
   };
 }

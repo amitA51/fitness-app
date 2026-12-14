@@ -9,9 +9,14 @@ export interface FormCheckPrefs {
   readonly voice: VoiceMode;
   /** Rear camera: a training partner films. */
   readonly rear: boolean;
+  /**
+   * When the camera sees the set end (racked, walked away, stood still), save
+   * the set and start the rest timer by itself — no tap needed.
+   */
+  readonly autoFinish: boolean;
 }
 
-const DEFAULTS: FormCheckPrefs = { voice: 'cue', rear: false };
+const DEFAULTS: FormCheckPrefs = { voice: 'cue', rear: false, autoFinish: true };
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
 export function readFormCheckPrefs(): FormCheckPrefs {
@@ -23,6 +28,7 @@ export function readFormCheckPrefs(): FormCheckPrefs {
   return {
     voice: raw.voice && VOICES.includes(raw.voice) ? raw.voice : DEFAULTS.voice,
     rear: typeof raw.rear === 'boolean' ? raw.rear : DEFAULTS.rear,
+    autoFinish: typeof raw.autoFinish === 'boolean' ? raw.autoFinish : DEFAULTS.autoFinish,
   };
 }
 

@@ -107,6 +107,27 @@ describe('voice', () => {
     expect(speak).toHaveBeenCalledTimes(2);
   });
 
+  it('counts on from the reps before a pause and sums the set', () => {
+    const speak = vi.fn();
+    const v = createVoice(speak, 'count');
+    v.offset = 8;
+    v.hear([
+      {
+        type: 'rep',
+        n: 1,
+        faults: [],
+        detail: '',
+        startedAt: 0,
+        durationMs: 1000,
+        unclear: false,
+        judged: true,
+      },
+      { type: 'set', mode: 'reps', reps: 1, faults: [[]], text: 'חזרה אחת, כולן טובות' },
+    ]);
+    expect(speak).toHaveBeenNthCalledWith(1, 'תשע', false);
+    expect(speak).toHaveBeenNthCalledWith(2, 'סך הכול 9 חזרות בסט', true);
+  });
+
   it('does not repeat the same correction rep after rep', () => {
     const speak = vi.fn();
     const v = createVoice(speak, 'cue');

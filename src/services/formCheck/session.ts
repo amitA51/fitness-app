@@ -6,7 +6,10 @@
 // are processed on the device and never stored or uploaded.
 // ============================================================================
 
+import { playBeep, unlockAudio } from '../../utils/audio';
 import {
+  DEPTH_MAX,
+  DEPTH_REARM,
   type FormEvent,
   type RepEvent,
   type SetEvent,
@@ -22,6 +25,13 @@ import { type Voice, type VoiceMode, browserSpeaker, createVoice, unlockSpeech }
 export const VIDEO_MAX_S = 180;
 /** A clip that reports neither metadata nor an error within this long is refused. */
 const METADATA_TIMEOUT_MS = 15_000;
+/** No rep, hold or cue for this long = resting between sets. */
+const IDLE_AFTER_MS = 10_000;
+/**
+ * While resting, look at most this often: every third frame of a 30 fps
+ * camera (10 fps). A hair under 100 ms, or rounding makes it every fourth.
+ */
+const IDLE_FRAME_MS = 90;
 
 export type FormCheckErrorCode =
   | 'insecure'
@@ -50,18 +60,57 @@ function modelError(err: unknown): FormCheckError {
       );
 }
 
-/** Draw the skeleton over the video, in the brand accent. */
+/**
+ * The live depth gauge: a bar at the edge of the picture that fills as the
+ * trainee goes down, with a line where the rep becomes deep enough. It turns
+ * the accent colour once past the line — "how much lower" at a glance.
+ */
+function drawDepth(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  depth: number,
+  color: string
+) {
+  const w = Math.max(10, W / 64);
+  const x = W - w - Math.max(12, W / 40);
+  const top = H * 0.18;
+  const h = H * 0.56;
+  const bar = (y: number, height: number) => {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, height, w / 2);
+    else ctx.rect(x, y, w, height);
+    ctx.fill();
+  };
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  bar(top, h);
+  const filled = (Math.min(depth, DEPTH_MAX) / DEPTH_MAX) * h;
+  if (filled > 1) {
+    ctx.fillStyle = depth >= 1 ? color : 'rgba(255,255,255,0.85)';
+    bar(top, filled);
+  }
+  const lineY = top + h / DEPTH_MAX;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(2, W / 400);
+  ctx.beginPath();
+  ctx.moveTo(x - w * 0.6, lineY);
+  ctx.lineTo(x + w * 1.6, lineY);
+  ctx.stroke();
+}
+
+/** Draw the skeleton over the video, in the brand accent (and the depth gauge). */
 export function createPainter(
   canvas: HTMLCanvasElement,
   color: string
-): (lm: readonly Landmark[] | null) => void {
+): (lm: readonly Landmark[] | null, depth?: number | null) => void {
   const ctx = canvas.getContext('2d');
-  return (lm) => {
+  return (lm, depth = null) => {
     if (!ctx) return;
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     if (!lm) return;
+    if (depth != null) drawDepth(ctx, W, H, depth, color);
     ctx.lineWidth = Math.max(3, W / 200);
     ctx.lineCap = 'round';
     ctx.strokeStyle = color;
@@ -96,6 +145,11 @@ export interface LiveCoach {
   readonly reps: number;
   /** End the set now: speaks the summary, returns reps (or seconds for holds). */
   finishSet(): SetEvent | null;
+  /**
+   * The workout moved on: watch another exercise with the camera still open.
+   * null = an exercise the camera can't count — it only shows the picture.
+   */
+  switchKind(next: MoveKind | null): void;
   stop(): void;
 }
 
@@ -106,7 +160,8 @@ export interface LiveCoach {
 export async function startLiveCoach(opts: {
   video: HTMLVideoElement;
   canvas: HTMLCanvasElement;
-  kind: MoveKind;
+  /** null = only show the picture (an exercise the camera can't count). */
+  kind: MoveKind | null;
   color: string;
   voiceMode: VoiceMode;
   /** Use the rear camera (someone else films). */
@@ -117,6 +172,7 @@ export async function startLiveCoach(opts: {
 }): Promise<LiveCoach> {
   const { video, canvas, kind, callbacks: on = {} } = opts;
   unlockSpeech();
+  unlockAudio(); // the "deep enough" beep comes from a camera frame, not a tap
   on.onStatus?.('טוען את זיהוי התנועה…');
   let model: PoseModel;
   try {
@@ -132,10 +188,13 @@ export async function startLiveCoach(opts: {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
+      // The model looks at a 256-pixel crop: a 540p stream is plenty, and
+      // half the pixels of 720p to copy to the GPU on every frame.
       video: {
         facingMode: opts.rear ? 'environment' : 'user',
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 960 },
+        height: { ideal: 540 },
+        frameRate: { ideal: 30 },
       },
       audio: false,
     });
@@ -185,31 +244,62 @@ export async function startLiveCoach(opts: {
   const voice = createVoice(browserSpeaker(), opts.voiceMode);
   const draw = createPainter(canvas, opts.color);
   let analyser: ReturnType<typeof createAnalyser> | null = null;
+  let watching: MoveKind | null = kind;
   let running = true;
   let lastTime = -1;
   let frames = 0;
   let fpsAt = performance.now();
   let raf = 0;
+  let vfc = 0;
+  // Between sets nothing happens for minutes: run the model at 10 fps then
+  // (counting holds at 10 fps on the test clips) to keep the phone cool.
+  let lastActive = performance.now();
+  let lastDetect = 0;
+  // One short beep per rep when it gets deep enough (with the voice on).
+  let deepBeeped = false;
+  const depthBeep = (depth: number | null) => {
+    if (depth == null) return;
+    if (depth < DEPTH_REARM) deepBeeped = false;
+    else if (depth >= 1 && !deepBeeped) {
+      deepBeeped = true;
+      if (voice.mode !== 'mute') playBeep(1320, 70);
+    }
+  };
+  // One callback per frame the camera actually delivered. requestAnimationFrame
+  // with a currentTime check ran the model twice on some frames and skipped
+  // others on a live stream.
+  const hasRvfc = typeof video.requestVideoFrameCallback === 'function';
+  const schedule = () => {
+    if (!running) return;
+    if (hasRvfc) vfc = video.requestVideoFrameCallback(loop);
+    else raf = requestAnimationFrame(loop);
+  };
 
   const emit = (events: readonly FormEvent[]) => {
     voice.hear(events);
     for (const e of events) {
+      if (e.type !== 'status' && e.type !== 'set') lastActive = performance.now();
       if (e.type === 'status') on.onStatus?.(e.text);
       else on.onEvent?.(e);
     }
   };
 
-  const loop = () => {
+  const loop = (_now?: number, meta?: VideoFrameCallbackMetadata) => {
     if (!running) return;
-    if (video.readyState >= 2 && video.currentTime !== lastTime) {
-      lastTime = video.currentTime;
+    const frameTime = meta?.mediaTime ?? video.currentTime;
+    const at = performance.now();
+    const resting = at - lastActive > IDLE_AFTER_MS && at - lastDetect < IDLE_FRAME_MS;
+    const current = watching;
+    if (current && video.readyState >= 2 && frameTime !== lastTime && !resting) {
+      lastDetect = at;
+      lastTime = frameTime;
       if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         analyser = null;
       }
       if (!analyser && canvas.width && canvas.height) {
-        analyser = createAnalyser({ width: canvas.width, height: canvas.height, kind });
+        analyser = createAnalyser({ width: canvas.width, height: canvas.height, kind: current });
       }
       const now = performance.now();
       let lm: readonly Landmark[] | null;
@@ -220,8 +310,11 @@ export async function startLiveCoach(opts: {
         on.onStatus?.('זיהוי התנועה נעצר. אפשר לסגור ולנסות שוב.');
         return;
       }
-      draw(lm);
-      if (analyser) emit(analyser.step(lm, now));
+      const events = analyser ? analyser.step(lm, now, model.world) : [];
+      const depth = analyser?.depth ?? null;
+      draw(lm, depth);
+      depthBeep(depth);
+      emit(events);
       frames += 1;
       if (now - fpsAt >= 1000) {
         on.onFps?.(Math.round((frames * 1000) / (now - fpsAt)));
@@ -229,9 +322,9 @@ export async function startLiveCoach(opts: {
         fpsAt = now;
       }
     }
-    raf = requestAnimationFrame(loop);
+    schedule();
   };
-  raf = requestAnimationFrame(loop);
+  schedule();
 
   return {
     voice,
@@ -243,9 +336,19 @@ export async function startLiveCoach(opts: {
       emit(events);
       return (events.find((e) => e.type === 'set') as SetEvent | undefined) ?? null;
     },
+    switchKind(next) {
+      // A fresh analyser: the new exercise starts from its own start position.
+      watching = next;
+      analyser = null;
+      deepBeeped = false;
+      voice.offset = 0;
+      lastActive = performance.now();
+      draw(null);
+    },
     stop() {
       running = false;
       cancelAnimationFrame(raf);
+      if (hasRvfc) video.cancelVideoFrameCallback(vfc);
       document.removeEventListener('visibilitychange', onVisible);
       video.pause();
       releaseStream();
@@ -310,7 +413,16 @@ export function createRecorder(kind: MoveKind) {
         r.view = e.view;
       } else if (e.type === 'rep') r.reps.push(toRecorded(e, r.reps.length + 1, at));
       else if (e.type === 'cue') r.cues.push({ id: e.id, at });
-      else if (e.type === 'set') r.sets.push({ ...e, at });
+      else if (e.type === 'set') {
+        // Reps the set end trimmed (picking the weight up / putting it down)
+        // were already listed: take them out and renumber the set's reps.
+        if (e.mode === 'reps' && e.dropped?.length) {
+          const first = r.reps.length - e.reps - e.dropped.length;
+          const gone = new Set(e.dropped.map((n) => first + n - 1));
+          r.reps = r.reps.filter((_, i) => !gone.has(i)).map((x, i) => ({ ...x, n: i + 1 }));
+        }
+        r.sets.push({ ...e, at });
+      }
     }
   };
   return {
@@ -452,7 +564,7 @@ export async function analyseVideo(opts: {
         return;
       }
       draw(lm);
-      const events = analyser.step(lm, at * 1000);
+      const events = analyser.step(lm, at * 1000, model.world);
       rec.frame(lm, events, at, analyser.metric);
       for (const e of events) {
         if (e.type === 'status') opts.onStatus?.(e.text);

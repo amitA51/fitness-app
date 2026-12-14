@@ -1,7 +1,8 @@
 // FormCheckOverlay — full-screen camera form check for the exercise on screen.
 // Two ways in: the live camera during the set, or a clip from the gallery.
 // Opened from the active-workout exercise card; it writes the counted reps
-// (or hold seconds) into the current set and can finish the set.
+// (or hold seconds) into the current set and can finish the set. It follows
+// the workout: when the workout moves on, the open camera moves on with it.
 //
 // Credits: the movement rules, thresholds and flow are ported from IronM
 // (github.com/thetahealth/ironm, Apache-2.0); per-rep replay/timing is an idea
@@ -12,6 +13,7 @@ import { memo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MoveKind } from '../../services/formCheck/rules';
 import { ModalOverlay } from '../ui/ModalOverlay';
+import { useOptionalRestControls } from '../workout/core/WorkoutContext';
 import { LiveCameraPanel } from './LiveCameraPanel';
 import { VideoAnalysisPanel } from './VideoAnalysisPanel';
 import { INK, STAGE_BG, Segmented } from './formCheckUi';
@@ -21,13 +23,20 @@ interface FormCheckOverlayProps {
   onClose: () => void;
   /** Catalog name ("עברית | English"); the Hebrew half is shown. */
   exerciseName: string;
-  kind: MoveKind;
+  /** Identity of the exercise on screen: a change moves the camera on to it. */
+  exerciseId?: string;
+  /** The set being logged (it can be finished outside the camera). */
+  setIndex?: number;
+  /** null = the camera can't count this exercise (it shows the picture and the rest). */
+  kind: MoveKind | null;
   /** False once every set of the exercise is done: counts are not written. */
   canLog: boolean;
   /** Write the counted reps (or seconds, for holds) into the current set. */
   onCount: (value: number) => void;
   /** Finish the current set (rest starts as usual). */
   onCompleteSet: () => void;
+  /** Go to the next exercise (offered once every set here is done). */
+  onNext?: () => void;
 }
 
 type Tab = 'live' | 'video';
@@ -42,9 +51,29 @@ const hebrewOf = (name: string) => {
 };
 
 export const FormCheckOverlay = memo<FormCheckOverlayProps>(
-  ({ isOpen, onClose, exerciseName, kind, canLog, onCount, onCompleteSet }) => {
+  ({
+    isOpen,
+    onClose,
+    exerciseName,
+    exerciseId,
+    setIndex,
+    kind,
+    canLog,
+    onCount,
+    onCompleteSet,
+    onNext,
+  }) => {
     const navigate = useNavigate();
     const [tab, setTab] = useState<Tab>('live');
+    // A clip belongs to the exercise it was checked for: when the workout
+    // moves on, go back to the live camera (which follows it).
+    const [tabExercise, setTabExercise] = useState(exerciseId);
+    if (tabExercise !== exerciseId) {
+      setTabExercise(exerciseId);
+      setTab('live');
+    }
+    // The rest timer lives behind this full-screen view: show it here too.
+    const rest = useOptionalRestControls();
     const title = hebrewOf(exerciseName);
 
     return (
@@ -110,21 +139,25 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
             </div>
           </header>
 
-          <Segmented label="מקור הווידאו" value={tab} options={TABS} onChange={setTab} />
+          {kind && <Segmented label="מקור הווידאו" value={tab} options={TABS} onChange={setTab} />}
 
-          {tab === 'live' ? (
+          {tab === 'live' || !kind ? (
             <LiveCameraPanel
               key="live"
+              exerciseId={exerciseId}
+              setIndex={setIndex}
               exerciseName={title}
               kind={kind}
               canLog={canLog}
               onCount={onCount}
               onCompleteSet={onCompleteSet}
               onClose={onClose}
+              onNext={onNext}
+              rest={rest}
             />
           ) : (
             <VideoAnalysisPanel
-              key="video"
+              key={`video-${exerciseId ?? ''}`}
               exerciseName={title}
               kind={kind}
               canLog={canLog}

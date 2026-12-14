@@ -84,7 +84,7 @@ describe('FormCheckOverlay', () => {
   it('opens on the live camera with the phone-placement tip and voice choices', () => {
     renderOverlay();
     expect(screen.getByRole('dialog', { name: /בדיקת תנועה במצלמה: סקוואט/ })).toBeTruthy();
-    expect(screen.getByText(/בודק עומק, נטייה ועקבים/)).toBeTruthy();
+    expect(screen.getByText(/בודק עומק ונטייה/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'ספירה והערות' }).getAttribute('aria-pressed')).toBe(
       'true'
     );
@@ -112,6 +112,39 @@ describe('FormCheckOverlay', () => {
       'true'
     );
     expect(localStorage.getItem('form_check_prefs_v1')).toContain('"count"');
+  });
+
+  it('follows the workout back to the live camera, and hides the clip tab where nothing is counted', () => {
+    const props = {
+      isOpen: true,
+      onClose: vi.fn(),
+      canLog: true,
+      onCount: vi.fn(),
+      onCompleteSet: vi.fn(),
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <FormCheckOverlay {...props} exerciseId="a" exerciseName="סקוואט" kind="squat" />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'סרטון מהגלריה' }));
+    expect(screen.getByText('סרטון של סט אחד')).toBeTruthy();
+    rerender(
+      <MemoryRouter>
+        <FormCheckOverlay {...props} exerciseId="b" exerciseName="פרפר במכונה" kind={null} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText('סרטון של סט אחד')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'סרטון מהגלריה' })).toBeNull();
+    expect(screen.getByText('את התרגיל הזה המצלמה לא סופרת')).toBeTruthy();
+    rerender(
+      <MemoryRouter>
+        <FormCheckOverlay {...props} exerciseId="c" exerciseName="שכיבות סמיכה" kind="pushup" />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: 'מצלמה חיה' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
   });
 
   it('closes from the header', () => {

@@ -110,6 +110,8 @@ export interface FormRule {
   /** Lower = said first. Things that can hurt come first. */
   readonly rank: number;
   readonly limit: number;
+  /** Also a fault: this much more than the set's own first reps (curl swing). */
+  readonly rise?: number;
   /** What is measured — shown in the report so the number is traceable. */
   readonly measure: string;
   /** When it counts as a fault. */
@@ -128,9 +130,13 @@ export const RULES: readonly FormRule[] = [
     cue: 'ברכיים החוצה',
     short: 'ברכיים פנימה',
     rank: 1,
-    limit: 0.95,
-    measure: 'המרחק בין הברכיים ביחס למרחק בין הקרסוליים, בזמן הירידה (4 פריימים ברצף)',
-    bad: 'הברכיים צרות מ־95% מרוחב הקרסוליים',
+    // Relative to the trainee's own standing stance: in a wide stance the
+    // knees are narrower than the ankles even standing tall (0.6 on video),
+    // so IronM's absolute 0.95 called every wide squat "knees in".
+    limit: 0.85,
+    measure:
+      'בזמן הירידה: המרחק בין הברכיים ביחס למרחק בין הקרסוליים, לעומת אותו יחס בעמידה (4 פריימים ברצף)',
+    bad: 'הברכיים מתקרבות זו לזו ביותר מ־15% לעומת העמידה',
     why: 'שרירי הישבן הצדדיים לא עובדים, או שהמשקל כבד מדי',
   },
   {
@@ -141,9 +147,12 @@ export const RULES: readonly FormRule[] = [
     cue: 'עמוק יותר',
     short: 'לא עמוק',
     rank: 2,
-    limit: 0.06,
+    // IronM: 0.06. On real side-on video a squat to parallel read 0.01–0.08
+    // (MediaPipe reads deep knee bends straighter than they are): 0.10 only
+    // flags squats clearly above parallel.
+    limit: 0.1,
     measure: 'בנקודה הנמוכה: כמה מפרק הירך גבוה מהברך, ביחס לאורך הרגל',
-    bad: 'מפרק הירך גבוה מהברך ביותר מ־6% מאורך הרגל',
+    bad: 'מפרק הירך גבוה מהברך ביותר מ־10% מאורך הרגל',
     why: 'חוסר גמישות בקרסול או בירך, או משקל כבד מדי',
   },
   {
@@ -221,9 +230,10 @@ export const RULES: readonly FormRule[] = [
     cue: 'מוט צמוד לרגליים',
     short: 'מוט רחוק',
     rank: 1,
-    limit: 0.18,
-    measure: 'המרחק האופקי בין שורש כף היד לקרסול, ביחס לאורך הרגל (4 פריימים ברצף)',
-    bad: 'יותר מ־18% מאורך הרגל',
+    limit: 0.3,
+    measure:
+      'בחצי התחתון של התנועה: המרחק האופקי בין שורש כף היד לקו הרגל באותו גובה, ביחס לאורך הרגל (4 פריימים ברצף)',
+    bad: 'יותר מ־30% מאורך הרגל',
     why: 'הגב הרחב לא מכווץ, המוט בורח קדימה ומעמיס על הגב התחתון',
   },
   {
@@ -234,9 +244,10 @@ export const RULES: readonly FormRule[] = [
     cue: 'ישבן אחורה',
     short: 'יותר מדי ברך',
     rank: 2,
-    limit: 125,
+    // IronM: 125. MediaPipe reads a 120–150° knee ~10° more bent than it is.
+    limit: 110,
     measure: 'זווית הברך בנקודה הנמוכה',
-    bad: 'הברך מתכופפת אל מתחת ל־125° — התרגיל הופך לסקוואט',
+    bad: 'הברך מתכופפת אל מתחת ל־110° — התרגיל הופך לסקוואט',
     why: 'הקיפול לא מגיע מהירך',
   },
   // ---- Split squats, lunges ----
@@ -248,9 +259,12 @@ export const RULES: readonly FormRule[] = [
     cue: 'עוד קצת למטה',
     short: 'לא עמוק',
     rank: 1,
-    limit: 0.15,
-    measure: 'בנקודה הנמוכה: כמה מפרק הירך גבוה מהברך הקדמית, ביחס לאורך הרגל',
-    bad: 'יותר מ־15% מאורך הרגל',
+    // IronM measured hip-above-knee height; on video that flagged lunges with
+    // the back knee near the floor (the front shin leans forward, so the thigh
+    // isn't level). The front-knee angle doesn't care about shin lean.
+    limit: 115,
+    measure: 'בנקודה הנמוכה: זווית הברך הקדמית',
+    bad: 'הברך הקדמית לא מתכופפת אל מתחת ל־115°',
     why: 'צעד קצר מדי, או חשש מכאב בברך',
   },
   {
@@ -316,9 +330,12 @@ export const RULES: readonly FormRule[] = [
     cue: 'כתפיים למטה',
     short: 'כתפיים עולות',
     rank: 1,
-    limit: 0.8,
-    measure: 'המרחק אוזן–כתף לעומת עמידה רפויה (4 פריימים ברצף)',
-    bad: 'מתקצר אל מתחת ל־80%',
+    // On video a clean raise to shoulder height already reads 0.72–0.76
+    // (the shoulder point rises with the arm); IronM's 0.8 fired every rep.
+    limit: 0.62,
+    rise: 0.1,
+    measure: 'המרחק אוזן–כתף בשיא ההרמה לעומת עמידה רפויה, ולעומת שלוש ההרמות הראשונות בסט',
+    bad: 'מתקצר אל מתחת ל־62%, או יותר מ־10% מתחת לשלוש ההרמות הראשונות',
     why: 'משקל כבד מדי, והטרפז לוקח את העבודה',
   },
   {
@@ -356,9 +373,10 @@ export const RULES: readonly FormRule[] = [
     cue: 'גוף יציב',
     short: 'תנופה',
     rank: 1,
-    limit: 12,
-    measure: 'טווח התנודה של קו כתף–ירך לאורך החזרה',
-    bad: 'יותר מ־12°',
+    limit: 30,
+    rise: 8,
+    measure: 'טווח התנודה של קו כתף–ירך לאורך החזרה, לעומת שלוש החזרות הראשונות בסט',
+    bad: 'יותר מ־8° מעבר לשלוש החזרות הראשונות, או יותר מ־30° בכל מקרה',
     why: 'משקל כבד מדי, והגוף זורק את המשקולת',
   },
   {

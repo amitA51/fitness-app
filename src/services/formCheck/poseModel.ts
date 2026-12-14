@@ -14,6 +14,7 @@ import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import type { Landmark } from './geometry';
+import type { Point3 } from './jointCounter';
 
 // Versioned file name: the service worker caches it for 90 days, so a new
 // model must get a new name rather than replace this one.
@@ -23,6 +24,8 @@ export const POSE_DOWNLOAD_MB = 20;
 
 export interface PoseModel {
   detect(frame: HTMLVideoElement, timestampMs: number): readonly Landmark[] | null;
+  /** The 3D "world" skeleton (metres) of the last detect() — null when nobody was found. */
+  readonly world: readonly Point3[] | null;
   readonly onCpu: boolean;
 }
 
@@ -65,17 +68,23 @@ export function loadPoseModel(): Promise<PoseModel> {
       }
       let swapping: Promise<void> | null = null;
       let broken = false;
+      let world: readonly Point3[] | null = null;
       const model: PoseModel = {
         get onCpu() {
           return onCpu;
         },
+        get world() {
+          return world;
+        },
         detect(frame, timestampMs) {
+          world = null;
           if (broken) throw new Error('pose model unavailable');
           if (swapping) return null;
           try {
             const res = lm.detectForVideo(frame, stamp(timestampMs));
             const first = res.landmarks?.[0];
             if (!first) return null;
+            world = res.worldLandmarks?.[0]?.map((p) => ({ x: p.x, y: p.y, z: p.z })) ?? null;
             return first.map((p) => ({ x: p.x, y: p.y, visibility: p.visibility ?? 1 }));
           } catch (err) {
             if (onCpu) {

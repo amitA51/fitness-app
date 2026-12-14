@@ -2,8 +2,9 @@
 // the one fault that matters, and fills the count into the logged set.
 // Flow and behaviour follow IronM's live form check (Apache-2.0); see
 // services/formCheck for the engine.
-import { Camera, Check, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Camera, Check, RefreshCw } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
 import { faultsOfSet, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
@@ -16,7 +17,9 @@ import {
   type RecordedRep,
   startLiveCoach,
 } from '../../services/formCheck/session';
-import type { VoiceMode } from '../../services/formCheck/voice';
+import { type VoiceMode, totalText } from '../../services/formCheck/voice';
+import type { RestControls } from '../workout/core/WorkoutContext';
+import { CameraRest } from './CameraRest';
 import { RepTimeline } from './RepTimeline';
 import {
   BigCount,
@@ -40,43 +43,106 @@ const CAMERA_OPTIONS: readonly { id: 'front' | 'rear'; label: string }[] = [
   { id: 'front', label: 'מצלמה קדמית' },
   { id: 'rear', label: 'מצלמה אחורית' },
 ];
+const FINISH_OPTIONS: readonly { id: 'auto' | 'tap'; label: string }[] = [
+  { id: 'auto', label: 'סיום סט אוטומטי' },
+  { id: 'tap', label: 'סיום בלחיצה' },
+];
+/** After the camera sees the set end, wait this long before saving it (a chance to say "not yet"). */
+export const AUTO_SAVE_MS = 5000;
+/**
+ * The rest timer starts when the set is saved, which can be a while after the
+ * last rep (the camera waits to be sure). Count that time as rest, up to this.
+ */
+const MAX_BACKDATE_S = 25;
+/** Fewer reps are never saved by themselves: a sip from a bottle looks like a curl. */
+export const MIN_AUTO_REPS = 3;
+/** Moving again within this long after the camera saw the set end = it was only a pause. */
+export const RESUME_MS = 15000;
+
+/** A set the camera saw end that nobody saved yet. */
+interface PendingSet {
+  readonly value: number;
+  readonly text: string;
+  /** performance.now() when the camera saw it end. */
+  readonly at: number;
+  /** Already written into the set row (and the check history). */
+  readonly logged: boolean;
+  readonly event: SetEvent;
+}
 
 interface LiveCameraPanelProps {
+  /** The exercise on screen. When it changes, the open camera moves on to it. */
+  exerciseId?: string;
+  /** The set being logged. It can change outside the camera (a keyboard shortcut). */
+  setIndex?: number;
   exerciseName: string;
-  kind: MoveKind;
+  /** null = the camera can't count this exercise: it shows the picture and the rest only. */
+  kind: MoveKind | null;
   /** False once every set of the exercise is done: nothing more is written. */
   canLog: boolean;
   onCount: (value: number) => void;
   onCompleteSet: () => void;
   onClose: () => void;
+  /** Go to the next exercise (offered once every set here is done). */
+  onNext?: () => void;
+  /** The workout's rest timer, shown on the camera between sets (null outside a workout). */
+  rest?: RestControls | null;
 }
 
 /** Ignore a second "finish set" tap within this window (a double tap). */
 const FINISH_DEBOUNCE_MS = 1500;
 
+/** What the camera says when the workout moves on to another exercise. */
+export function nextExerciseLine(name: string, kind: MoveKind | null): string {
+  return kind
+    ? `התרגיל הבא: ${name}. ${VIEW_LABEL[KIND_SETUP[kind].view]}`
+    : `התרגיל הבא: ${name}. את התרגיל הזה המצלמה לא סופרת`;
+}
+
 type Phase = 'setup' | 'loading' | 'running' | 'error';
 
 export const LiveCameraPanel = memo<LiveCameraPanelProps>(
-  ({ exerciseName, kind, canLog, onCount, onCompleteSet, onClose }) => {
-    const setup = KIND_SETUP[kind];
-    const unit = setup.hold ? 'שניות' : 'חזרות';
+  ({
+    exerciseId,
+    setIndex,
+    exerciseName,
+    kind,
+    canLog,
+    onCount,
+    onCompleteSet,
+    onClose,
+    onNext,
+    rest = null,
+  }) => {
+    const setup = kind ? KIND_SETUP[kind] : null;
+    const unit = setup?.hold ? 'שניות' : 'חזרות';
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const coachRef = useRef<LiveCoach | null>(null);
     const cueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const pendingSet = useRef<SetEvent | null>(null);
     const firstRepAt = useRef<number | null>(null);
     // The coach outlives renders: read the parent's latest callbacks through
     // refs so a count never lands on the set that was current when it started.
-    const latest = useRef({ onCount, onCompleteSet, canLog });
-    latest.current = { onCount, onCompleteSet, canLog };
+    const latest = useRef({ onCount, onCompleteSet, canLog, rest, exerciseName, kind });
+    latest.current = { onCount, onCompleteSet, canLog, rest, exerciseName, kind };
     // The next rep starts a fresh chip row (after an automatic set end).
     const newSetPending = useRef(false);
     // Bumped on unmount / restart, so a camera that finishes opening late is closed.
     const generation = useRef(0);
     const lastFinishAt = useRef(0);
+    // A set the camera saw end but nobody saved yet. If the trainee keeps
+    // going, it was a pause, not the end: its count carries into the set.
+    const pending = useRef<PendingSet | null>(null);
+    const carry = useRef(0);
+    const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // True while "סיום סט" itself ends the set (no auto-save countdown then).
+    const finishing = useRef(false);
+    /** performance.now() of the last rep's end — when the rest really began. */
+    const lastRepEnd = useRef<number | null>(null);
 
     const [prefs, setPrefs] = useState(readFormCheckPrefs);
+    const prefsRef = useRef(prefs);
+    prefsRef.current = prefs;
     const [phase, setPhase] = useState<Phase>('setup');
     const [error, setError] = useState('');
     const [status, setStatus] = useState('');
@@ -84,6 +150,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     const [cue, setCue] = useState<{ text: string; bad: boolean } | null>(null);
     const [reps, setReps] = useState<RecordedRep[]>([]);
     const [lastSummary, setLastSummary] = useState('');
+    const [autoSave, setAutoSave] = useState<{ value: number; text: string } | null>(null);
 
     const showCue = useCallback((c: { text: string; bad: boolean }) => {
       setCue(c);
@@ -91,33 +158,102 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       cueTimer.current = setTimeout(() => setCue(null), CUE_MS);
     }, []);
 
-    const remember = useCallback(
-      (e: SetEvent) => {
-        saveFormCheck({
-          at: new Date().toISOString(),
-          exercise: exerciseName,
-          source: 'live',
-          reps: e.mode === 'reps' ? e.reps : 0,
-          seconds: e.mode === 'hold' ? e.seconds : undefined,
-          result: e.text,
-          faults: faultsOfSet(e),
-        });
+    const remember = useCallback((e: SetEvent) => {
+      saveFormCheck({
+        at: new Date().toISOString(),
+        // Read at call time: the camera outlives an exercise change.
+        exercise: latest.current.exerciseName,
+        source: 'live',
+        reps: e.mode === 'reps' ? e.reps : 0,
+        seconds: e.mode === 'hold' ? e.seconds : undefined,
+        result: e.text,
+        faults: faultsOfSet(e),
+      });
+    }, []);
+
+    const clearAutoSave = useCallback(() => {
+      if (autoTimer.current) clearTimeout(autoTimer.current);
+      autoTimer.current = null;
+      setAutoSave(null);
+    }, []);
+
+    /** The count carried over a pause; the voice counts on from it too. */
+    const setCarry = useCallback((value: number) => {
+      carry.current = value;
+      if (coachRef.current) coachRef.current.voice.offset = value;
+    }, []);
+
+    /** Save the set and start the rest (counting the seconds since the last rep). */
+    const commitSet = useCallback(
+      (value: number) => {
+        const p = pending.current;
+        clearAutoSave();
+        pending.current = null;
+        setCarry(0);
+        const { canLog: can, onCount: count, onCompleteSet: complete } = latest.current;
+        if (!can) {
+          setStatus('כל הסטים של התרגיל כבר הושלמו');
+          return;
+        }
+        if (value <= 0) {
+          // Nothing counted: never finish an empty set behind the trainee's back.
+          setStatus('לא נספר כלום בסט הזה. אפשר לרשום ידנית במסך האימון');
+          return;
+        }
+        if (p && !p.logged) remember(p.event);
+        count(value);
+        complete();
+        const since = lastRepEnd.current;
+        lastRepEnd.current = null;
+        if (since != null) {
+          const restedS = Math.round((performance.now() - since) / 1000);
+          if (restedS >= 2) latest.current.rest?.add(-Math.min(restedS, MAX_BACKDATE_S));
+        }
+        setCount(0);
+        newSetPending.current = true;
+        firstRepAt.current = null;
+        setStatus('הסט נשמר. מנוחה — המצלמה ממשיכה לסט הבא');
       },
-      [exerciseName]
+      [clearAutoSave, remember, setCarry]
     );
+
+    /** Moving again after the camera saw the set end: a pause, or — long after — a new set. */
+    const resumeAfterPending = useCallback(() => {
+      const p = pending.current;
+      if (!p) return;
+      pending.current = null;
+      clearAutoSave();
+      if (performance.now() - p.at <= RESUME_MS) {
+        setCarry(p.value);
+        newSetPending.current = false;
+        return;
+      }
+      // A new set. A real one nobody tapped to save is saved now, without a
+      // rest (the trainee is already working); a couple of stray reps are dropped.
+      setCarry(0);
+      const { canLog: can, onCompleteSet: complete, rest: restNow } = latest.current;
+      if (p.logged && can) {
+        complete();
+        restNow?.skip();
+        setStatus('הסט הקודם נשמר. סט חדש');
+      }
+    }, [clearAutoSave, setCarry]);
 
     const handleEvent = useCallback(
       (e: FormEvent) => {
         if (e.type === 'rep') {
+          resumeAfterPending();
           if (firstRepAt.current == null) firstRepAt.current = e.startedAt;
-          setCount(e.n);
+          lastRepEnd.current = e.startedAt + e.durationMs;
+          const n = carry.current + e.n;
+          setCount(n);
           const base = firstRepAt.current;
           const fresh = newSetPending.current;
           newSetPending.current = false;
           setReps((prev) => [
             ...(fresh ? [] : prev),
             {
-              n: e.n,
+              n,
               at: (e.startedAt + e.durationMs - base) / 1000,
               startAt: (e.startedAt - base) / 1000,
               durationS: e.durationMs / 1000,
@@ -127,27 +263,53 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               judged: e.judged,
             },
           ]);
-          showCue(cueText(e.faults[0], e.n));
+          showCue(cueText(e.faults[0], n));
         } else if (e.type === 'cue') {
           showCue(cueText(e.id, 0));
         } else if (e.type === 'tick') {
-          setCount(e.seconds);
+          resumeAfterPending();
+          setCount(carry.current + e.seconds);
         } else if (e.type === 'start') {
-          setReps([]);
           setLastSummary('');
         } else if (e.type === 'set') {
-          const value = e.mode === 'hold' ? e.seconds : e.reps;
-          if (latest.current.canLog && value > 0) latest.current.onCount(value);
-          pendingSet.current = e;
-          newSetPending.current = true;
-          remember(e);
-          setLastSummary(e.text);
+          if (e.mode === 'reps' && e.dropped?.length) {
+            // Picking up / putting down the weight was counted as a rep: drop it.
+            const gone = new Set(e.dropped.map((n) => carry.current + n));
+            setReps((prev) =>
+              prev.filter((r) => !gone.has(r.n)).map((r, i) => ({ ...r, n: i + 1 }))
+            );
+          }
+          const value = carry.current + (e.mode === 'hold' ? e.seconds : e.reps);
+          const text = totalText(e, carry.current);
+          setCarry(0);
+          // One or two reps on their own: written only if the trainee says it was a set.
+          const small = e.mode === 'reps' && value < MIN_AUTO_REPS;
+          const logged = latest.current.canLog && value > 0 && !small;
+          if (logged) {
+            latest.current.onCount(value);
+            remember(e);
+          }
+          pending.current = { value, text, at: performance.now(), logged, event: e };
+          setLastSummary(text);
           setCount(0);
           firstRepAt.current = null;
-          setStatus(`${e.text}. נרשם בסט — כדי לסיים אותו: "סיום סט"`);
+          if (finishing.current) return; // "סיום סט" saves it right away
+          newSetPending.current = true;
+          if (!latest.current.canLog) {
+            setStatus(`${text}. כל הסטים של התרגיל כבר הושלמו — לא נרשם`);
+          } else if (small) {
+            setStatus(`${text}. לא נשמר — אם זה היה סט: "סיום סט"`);
+          } else if (logged && prefsRef.current.autoFinish) {
+            setAutoSave({ value, text });
+            if (autoTimer.current) clearTimeout(autoTimer.current);
+            autoTimer.current = setTimeout(() => commitSet(value), AUTO_SAVE_MS);
+            setStatus(`${text}. שומר את הסט ומתחיל מנוחה…`);
+          } else {
+            setStatus(`${text}. נרשם בסט — כדי לסיים אותו: "סיום סט"`);
+          }
         }
       },
-      [remember, showCue]
+      [commitSet, remember, resumeAfterPending, setCarry, showCue]
     );
 
     const stop = useCallback(() => {
@@ -155,16 +317,64 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       coachRef.current?.stop();
       coachRef.current = null;
       if (cueTimer.current) clearTimeout(cueTimer.current);
+      if (autoTimer.current) clearTimeout(autoTimer.current);
+      autoTimer.current = null;
     }, []);
 
     // Leaving the screen mid-set keeps what was counted: write it into the set
     // (without finishing the set), then switch the camera off.
     const closeKeepingCount = useCallback(() => {
+      finishing.current = true;
       coachRef.current?.finishSet();
+      finishing.current = false;
+      // "שומר ומתחיל מנוחה…" was on screen: keep that promise.
+      if (autoTimer.current && pending.current) commitSet(pending.current.value);
       stop();
-    }, [stop]);
+    }, [commitSet, stop]);
 
     useEffect(() => closeKeepingCount, [closeKeepingCount]);
+
+    // The workout moved on (the last set saved, a superset turn, or another
+    // exercise picked): the camera stays open and watches the new exercise.
+    // A count of the old one nobody saved is dropped — the callbacks now
+    // write into the new exercise.
+    const shownExercise = useRef(exerciseId);
+    useEffect(() => {
+      if (shownExercise.current === exerciseId) return;
+      shownExercise.current = exerciseId;
+      clearAutoSave();
+      pending.current = null;
+      setCarry(0);
+      newSetPending.current = false;
+      firstRepAt.current = null;
+      lastRepEnd.current = null;
+      setCount(0);
+      setReps([]);
+      setLastSummary('');
+      setCue(null);
+      const coach = coachRef.current;
+      if (!coach) return; // not filming yet: the setup screen shows the new exercise
+      coach.switchKind(kind);
+      const line = nextExerciseLine(exerciseName, kind);
+      setStatus(line);
+      // Not urgent: the set summary that was just spoken finishes first.
+      coach.voice.say(line);
+    }, [clearAutoSave, exerciseId, exerciseName, kind, setCarry]);
+
+    // The set was finished outside the camera (the workout screen, a keyboard
+    // shortcut) while a count waited to be saved: it belonged to that set, so
+    // it must not be saved again into the next one. The camera's own saves
+    // clear `pending` before the set changes, so they pass through untouched.
+    const shownSet = useRef(setIndex);
+    useEffect(() => {
+      if (shownSet.current === setIndex) return;
+      shownSet.current = setIndex;
+      if (!pending.current) return;
+      clearAutoSave();
+      pending.current = null;
+      setCarry(0);
+      setStatus('הסט נשמר. מנוחה — המצלמה ממשיכה לסט הבא');
+    }, [clearAutoSave, setCarry, setIndex]);
 
     const start = useCallback(async () => {
       const video = videoRef.current;
@@ -174,11 +384,12 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       const gen = generation.current;
       setPhase('loading');
       setError('');
+      const watching = latest.current.kind;
       try {
         const coach = await startLiveCoach({
           video,
           canvas,
-          kind,
+          kind: watching,
           color: accentColor(),
           voiceMode: prefs.voice,
           rear: prefs.rear,
@@ -191,38 +402,52 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           return;
         }
         coachRef.current = coach;
+        // The workout moved on while the camera was opening (the first model
+        // download can take a while): watch the exercise on screen now.
+        if (latest.current.kind !== watching) coach.switchKind(latest.current.kind);
         setPhase('running');
       } catch (err) {
         if (generation.current !== gen) return;
         setError(err instanceof FormCheckError ? err.message : 'המצלמה לא נפתחה. אפשר לנסות שוב.');
         setPhase('error');
       }
-    }, [handleEvent, kind, prefs.rear, prefs.voice, stop]);
+    }, [handleEvent, prefs.rear, prefs.voice, stop]);
 
     const finishSet = useCallback(() => {
       const now = Date.now();
       if (now - lastFinishAt.current < FINISH_DEBOUNCE_MS) return;
       lastFinishAt.current = now;
-      const ev = coachRef.current?.finishSet() ?? pendingSet.current;
-      pendingSet.current = null;
-      const value = ev ? (ev.mode === 'hold' ? ev.seconds : ev.reps) : 0;
-      if (!latest.current.canLog) {
-        setStatus('כל הסטים של התרגיל כבר הושלמו');
+      const { kind: counting, canLog: can, onCompleteSet: complete } = latest.current;
+      if (!counting) {
+        // Nothing is counted here: the button checks the set off as it is
+        // in the workout, like the workout screen's own button.
+        if (!can) {
+          setStatus('כל הסטים של התרגיל כבר הושלמו');
+          return;
+        }
+        complete();
+        setStatus('הסט נשמר. מנוחה');
         return;
       }
-      if (value <= 0) {
-        // Nothing counted: never finish an empty set behind the trainee's back.
-        setStatus('לא נספר כלום בסט הזה. אפשר לרשום ידנית במסך האימון');
-        return;
-      }
-      latest.current.onCount(value);
-      latest.current.onCompleteSet();
-      setCount(0);
-      setReps([]);
+      finishing.current = true;
+      coachRef.current?.finishSet();
+      finishing.current = false;
+      // The set event (if any reps were counted) left its total in `pending`;
+      // after "עוד לא סיימתי" with no new reps, the count is still in `carry`.
+      commitSet(pending.current?.value ?? carry.current);
+    }, [commitSet]);
+
+    // "Not finished yet": keep the count and carry on with the same set.
+    const keepGoing = useCallback(() => {
+      const p = pending.current;
+      clearAutoSave();
+      if (!p) return;
+      setCarry(p.value);
+      pending.current = null;
       newSetPending.current = false;
-      firstRepAt.current = null;
-      setStatus('הסט נשמר. אפשר לנוח — המצלמה ממשיכה לסט הבא');
-    }, []);
+      setCount(p.value);
+      setStatus(`ממשיכים — הספירה ממשיכה מ־${p.value}`);
+    }, [clearAutoSave, setCarry]);
 
     const updatePrefs = (next: typeof prefs) => {
       setPrefs(next);
@@ -230,12 +455,18 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       if (coachRef.current) coachRef.current.voice.mode = next.voice;
     };
 
+    const sayLine = useCallback((text: string) => coachRef.current?.voice.say(text, true), []);
     const running = phase === 'running';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0 }}>
         <Stage videoRef={videoRef} canvasRef={canvasRef} mirror={!prefs.rear}>
-          {running && <BigCount value={count} unit={unit} />}
+          {running && setup && <BigCount value={count} unit={unit} />}
           <CueBubble cue={running ? cue : null} />
+          {running && rest && !autoSave && (
+            // One voice at a time: if the workout's own countdown speaks, it
+            // covers the rest; the camera stays quiet.
+            <CameraRest controls={rest} say={rest.appSpeaks ? undefined : sayLine} />
+          )}
           {!running && (
             <div
               style={{
@@ -264,9 +495,11 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
                   fontSize: 18,
                 }}
               >
-                {VIEW_LABEL[setup.view]}
+                {setup ? VIEW_LABEL[setup.view] : 'את התרגיל הזה המצלמה לא סופרת'}
               </p>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>{setup.tip}</p>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>
+                {setup ? setup.tip : 'היא תציג את המנוחה ותתחיל לספור לבד בתרגיל הבא שהיא מכירה.'}
+              </p>
               <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>
                 הווידאו נשאר בטלפון — לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
                 <span dir="ltr">{POSE_DOWNLOAD_MB}</span> מגה.
@@ -297,6 +530,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
             {status}
           </p>
         )}
+        {running && autoSave && <AutoSaveStrip text={autoSave.text} onKeepGoing={keepGoing} />}
         {running && reps.length > 0 && <RepTimeline reps={reps} />}
         {running && !reps.length && lastSummary && (
           <p style={{ margin: 0, fontSize: 13, color: INK, opacity: 0.75, textAlign: 'center' }}>
@@ -318,14 +552,29 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
             onChange={(id) => updatePrefs({ ...prefs, rear: id === 'rear' })}
           />
         )}
+        {!running && (
+          <Segmented
+            label="סיום הסט"
+            value={prefs.autoFinish ? 'auto' : 'tap'}
+            options={FINISH_OPTIONS}
+            onChange={(id) => updatePrefs({ ...prefs, autoFinish: id === 'auto' })}
+          />
+        )}
 
         <div style={{ display: 'flex', gap: 8 }}>
           {running ? (
             <>
-              <PillButton primary onClick={finishSet}>
-                <Check size={18} strokeWidth={2.6} aria-hidden />
-                סיום סט
-              </PillButton>
+              {canLog || !onNext ? (
+                <PillButton primary onClick={finishSet}>
+                  <Check size={18} strokeWidth={2.6} aria-hidden />
+                  סיום סט
+                </PillButton>
+              ) : (
+                <PillButton primary onClick={onNext}>
+                  לתרגיל הבא
+                  <ArrowLeft size={18} strokeWidth={2.4} aria-hidden />
+                </PillButton>
+              )}
               <PillButton
                 onClick={() => {
                   closeKeepingCount();
@@ -352,3 +601,73 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
 );
 
 LiveCameraPanel.displayName = 'LiveCameraPanel';
+
+/** "8 חזרות — שומר את הסט" with a draining bar and a way to say "not yet". */
+function AutoSaveStrip({ text, onKeepGoing }: { text: string; onKeepGoing: () => void }) {
+  const bar = useRef<HTMLDivElement | null>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced || !bar.current?.animate) return;
+    const anim = bar.current.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], {
+      duration: AUTO_SAVE_MS,
+      easing: 'linear',
+      fill: 'forwards',
+    });
+    return () => anim.cancel();
+  }, [reduced]);
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 14px',
+        borderRadius: 'var(--radius-xl)',
+        background: 'rgba(255,255,255,0.08)',
+        color: INK,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <p style={{ margin: 0, flex: 1, fontSize: 15, fontWeight: 700 }}>
+          {text}. שומר ומתחיל מנוחה…
+        </p>
+        <button
+          type="button"
+          onClick={onKeepGoing}
+          className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          style={{
+            minHeight: 44,
+            padding: '0 14px',
+            borderRadius: 'var(--radius-full)',
+            fontWeight: 700,
+            fontSize: 14,
+            whiteSpace: 'nowrap',
+            color: INK,
+            background: 'rgba(255,255,255,0.14)',
+            border: '1px solid rgba(255,255,255,0.2)',
+          }}
+        >
+          עוד לא סיימתי
+        </button>
+      </div>
+      <div
+        aria-hidden
+        style={{
+          height: 4,
+          borderRadius: 'var(--radius-full)',
+          background: 'rgba(255,255,255,0.15)',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          ref={bar}
+          style={{
+            height: '100%',
+            background: 'var(--fs-accent)',
+            transformOrigin: 'right',
+          }}
+        />
+      </div>
+    </div>
+  );
+}

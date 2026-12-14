@@ -8,7 +8,7 @@
 // rep is just its number; holds announce every 10 seconds.
 // ============================================================================
 
-import type { FormEvent } from './analyser';
+import type { FormEvent, SetEvent } from './analyser';
 import { RULE, type RuleId } from './rules';
 
 export type VoiceMode = 'mute' | 'count' | 'cue';
@@ -44,13 +44,25 @@ export function countWord(n: number): string {
   return COUNT_WORDS[n] ?? String(n);
 }
 
+/** The set's summary — or, when it went on after a pause, the total of both parts. */
+export function totalText(e: SetEvent, carried: number): string {
+  if (carried <= 0) return e.text;
+  const total = carried + (e.mode === 'hold' ? e.seconds : e.reps);
+  return `סך הכול ${total} ${e.mode === 'hold' ? 'שניות' : 'חזרות'} בסט`;
+}
+
 export interface Voice {
   mode: VoiceMode;
+  /** Already counted before a pause: rep numbers and seconds go on from it. */
+  offset: number;
   hear(events: readonly FormEvent[]): void;
+  /** Say a line that is not an analyser event (the rest countdown). Silent when muted. */
+  say(text: string, urgent?: boolean): void;
 }
 
 export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
   let mode: VoiceMode = initial;
+  let offset = 0;
   let lastFault: RuleId | null = null;
   let saidThisRep = false;
   // Cues and summaries are "urgent": a rep number must not cut them off.
@@ -64,6 +76,13 @@ export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
     set mode(m: VoiceMode) {
       mode = m;
     },
+    get offset() {
+      return offset;
+    },
+    set offset(n: number) {
+      offset = n;
+    },
+    say,
     hear(events) {
       for (const e of events) {
         if (e.type === 'start') say('יאללה, מתחילים');
@@ -74,17 +93,19 @@ export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
             saidThisRep = true;
           }
         } else if (e.type === 'tick') {
-          if (e.seconds % 10 === 0) say(`${e.seconds} שניות`);
+          const seconds = offset + e.seconds;
+          if (seconds % 10 === 0) say(`${seconds} שניות`);
           lastFault = null; // back in position: a new sag deserves a new cue
         } else if (e.type === 'rep') {
           const top = e.faults[0] ?? null;
+          const n = offset + e.n;
           if (mode === 'cue' && top && top !== lastFault && !saidThisRep) {
-            say(`${countWord(e.n)}, ${RULE[top].cue}`, true);
-          } else say(countWord(e.n));
+            say(`${countWord(n)}, ${RULE[top].cue}`, true);
+          } else say(countWord(n));
           lastFault = top;
           saidThisRep = false;
         } else if (e.type === 'set') {
-          say(e.text, true);
+          say(totalText(e, offset), true);
           lastFault = null;
         }
       }

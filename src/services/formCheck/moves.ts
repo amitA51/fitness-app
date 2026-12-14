@@ -167,7 +167,7 @@ export const KIND_SETUP: Readonly<Record<MoveKind, KindSetup>> = {
     view: 'any',
     hold: false,
     upperOnly: false,
-    tip: 'מהצד הטלפון בודק עומק, נטייה ועקבים; מלפנים — ברכיים. 2–3 מטרים, וכל הגוף בתמונה.',
+    tip: 'מהצד הטלפון בודק עומק ונטייה; מלפנים — ברכיים. 2–3 מטרים, וכל הגוף בתמונה.',
   },
   jumpsquat: { view: 'any', hold: false, upperOnly: false, tip: FRONT_FULL },
   pushup: { view: 'side', hold: false, upperOnly: false, tip: SIDE_LYING },

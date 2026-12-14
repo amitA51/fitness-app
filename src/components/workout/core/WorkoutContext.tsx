@@ -1,6 +1,7 @@
 // Workout Context - Split contexts to prevent unnecessary re-renders
 import type React from 'react';
 import { createContext, useContext, useMemo } from 'react';
+import { DEFAULT_WORKOUT_SETTINGS } from '../../../contexts/SettingsContext';
 import { type WorkoutSet, createWorkoutSet } from '../../../types';
 import { resolveActiveSet } from './setHelpers';
 import type { WorkoutAction, WorkoutDerivedValue, WorkoutState } from './workoutTypes';
@@ -133,6 +134,43 @@ export const useWorkoutSettings = useWorkoutSettingsRaw;
 export function useRestTimer() {
   const state = useWorkoutState();
   return state.restTimer;
+}
+
+export interface RestControls {
+  readonly rest: WorkoutState['restTimer'];
+  readonly isPaused: boolean;
+  /** The workout's own rest countdown already speaks (the voice-countdown setting). */
+  readonly appSpeaks: boolean;
+  skip(): void;
+  /** Add (or, with a negative value, take away) rest seconds. */
+  add(seconds: number): void;
+}
+
+/**
+ * The rest timer for screens that may also render outside a workout (the
+ * camera form check): null instead of throwing when there is no provider.
+ */
+export function useOptionalRestControls(): RestControls | null {
+  const state = useContext(WorkoutStateContext);
+  const dispatch = useContext(WorkoutDispatchContext);
+  const rest = state?.restTimer;
+  const isPaused = state?.isPaused ?? false;
+  const appSpeaks =
+    state?.appSettings?.workoutSettings?.voiceCountdownEnabled ??
+    DEFAULT_WORKOUT_SETTINGS.voiceCountdownEnabled;
+  return useMemo(
+    () =>
+      rest && dispatch
+        ? {
+            rest,
+            isPaused,
+            appSpeaks,
+            skip: () => dispatch({ type: 'SKIP_REST' }),
+            add: (seconds: number) => dispatch({ type: 'ADD_REST_TIME', payload: seconds }),
+          }
+        : null,
+    [rest, isPaused, appSpeaks, dispatch]
+  );
 }
 
 /**

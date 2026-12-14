@@ -29,7 +29,6 @@ import {
   lazy,
   memo,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -673,12 +672,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     // Camera form check: only for movements the camera can actually judge.
     const formCheckKind = cardioActivity ? null : formCheckKindFor(exercise.name);
     const showFormCheckChip = !!formCheckKind && !isExerciseComplete;
-    // The camera watches ONE exercise: if the workout moves on (a superset
-    // rotation, "next exercise"), close it rather than count into the new one.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: only the identity change matters.
-    useEffect(() => {
-      setShowFormCheck(false);
-    }, [exercise.id]);
+    // The camera follows the workout: when it moves on (the last set saved, a
+    // superset turn, "next exercise") the open camera switches to the new
+    // exercise — or, for one it can't count, keeps only the picture and the rest.
     // Chip count drives both whether the row renders and whether it can overflow.
     const actionChipCount =
       (showFormCheckChip ? 1 : 0) +
@@ -1684,17 +1680,20 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             Each is gated on `*Mounted` so a sheet the user has not opened is
             never constructed, and a sheet being dismissed survives long enough
             to animate out. `isOpen` still drives the sheet's own transition. */}
-        {formCheckKind && formCheckMounted && (
+        {formCheckMounted && (
           <Suspense fallback={null}>
             <FormCheckOverlay
               isOpen={showFormCheck}
               onClose={() => setShowFormCheck(false)}
               exerciseName={exercise.name || ''}
+              exerciseId={exercise.id}
+              setIndex={displaySetIndex}
               kind={formCheckKind}
               canLog={!isExerciseComplete}
+              onNext={hasNextExercise ? onNextExercise : undefined}
               onCount={(value) => {
                 // Holds (plank) are logged in seconds, everything else in reps.
-                if (timedHold || KIND_SETUP[formCheckKind].hold) {
+                if (timedHold || (formCheckKind && KIND_SETUP[formCheckKind].hold)) {
                   onEditSet?.(displaySetIndex, { duration: value });
                 } else onUpdateSet('reps', value);
               }}

@@ -52,7 +52,32 @@ export interface KindDef<R> {
   readonly fast?: boolean;
   /** How far the metric must come back from its extreme to count as "turned". */
   readonly turn?: number;
+  /** How much the rep moved where it shouldn't (e.g. body swing), kept per set as a baseline. */
+  amount?(r: R): number;
+  /**
+   * The metric at which the rep is deep enough (the family's depth rule
+   * passes). Drives the live depth gauge; families without a depth rule
+   * have none.
+   */
+  readonly target?: number;
 }
+
+/** What a family may ask the analyser about the set in progress. */
+export interface KindContext {
+  /** The trainee is filmed side-on (side-view faults can be judged). */
+  side(): boolean;
+  /** The typical `amount` of this set's first reps, once there are three. */
+  base(): number | null;
+}
+
+const SIDE_ON: KindContext = { side: () => true, base: () => null };
+
+/**
+ * "Arms straight" for a start position. A straight arm that isn't exactly
+ * side-on to the lens reads 140–155° on video; IronM's 150° kept some
+ * trainees from ever starting.
+ */
+const STRAIGHT = 140;
 
 /** A fault must hold this many frames in a row before it counts. */
 export const RUN_FRAMES = 4;
@@ -86,8 +111,17 @@ const def = <R>(k: KindDef<R>): AnyKind => k;
  * one per analyser. Squat, raises, shrugs and the holds have bespoke code in
  * the analyser and return null here.
  */
-export function buildKind(kind: string, g: Geometry): AnyKind | null {
+export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON): AnyKind | null {
   const { ang, lean, dist, horiz, line, W, H } = g;
+  // Body swing in a curl: much more than this set's first reps (getting
+  // sloppy as it gets hard), or a lot outright. A fixed 12° fired on clean
+  // reps — real strict curls still sway 10–20° on video (IronM §380).
+  const swung = (d: number): boolean => {
+    const b = ctx.base();
+    return (
+      d > RULE.swing.limit || (b != null && d - b > (RULE.swing.rise ?? Number.POSITIVE_INFINITY))
+    );
+  };
   const elbow = (j: SideJoints) => ang(j.s, j.e, j.w);
   const elbows = (j: Joints) => (ang(j.l.s, j.l.e, j.l.w) + ang(j.r.s, j.r.e, j.r.w)) / 2;
   // Wrist height vs shoulder in arm lengths: 0 level, 1 straight up, −1 hanging.
@@ -123,6 +157,19 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
   };
   const dropSec = (r: Drop) => (r.tMin - (r.t0 ?? r.tMin)) / 1000;
 
+  /** x of the hip–knee–ankle line at height y (the ankle's x below it, the hip's above). */
+  const legXAt = (j: SideJoints, y: number): number => {
+    for (const [p, q] of [
+      [j.h, j.k],
+      [j.k, j.a],
+    ] as const) {
+      const lo = Math.min(p.y, q.y);
+      const hi = Math.max(p.y, q.y);
+      if (y >= lo && y <= hi && hi > lo) return p.x + ((q.x - p.x) * (y - p.y)) / (q.y - p.y);
+    }
+    return y > j.a.y ? j.a.x : j.h.x;
+  };
+
   switch (kind) {
     case 'pushup':
     case 'kneepush': {
@@ -134,7 +181,8 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         rest: 'high',
         enter: 110,
         back: 150,
-        ready: (j) => elbow(j) > 150 && horiz(j.s, j[end]) < 40,
+        target: RULE.shallowPush.limit,
+        ready: (j) => elbow(j) > STRAIGHT && horiz(j.s, j[end]) < 40,
         metric: elbow,
         start: (j) => ({ minElbow: elbow(j), sagRun: 0, pikeRun: 0, sag: false, pike: false }),
         frame: (j, r) => {
@@ -181,8 +229,11 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
           const leg = dist(j.h, j.k) + dist(j.k, j.a);
           r.minKnee = Math.min(r.minKnee, ang(j.h, j.k, j.a));
           r.minHip = Math.min(r.minHip, hip);
-          const far = (Math.abs(j.w.x - j.a.x) * W) / (leg || 1);
-          r.barRun = streak(r.barRun, !gm && hip < 150 && far > RULE.bar.limit);
+          // Horizontal gap between the hands and the leg at the hands' height:
+          // with bent knees a bar right against the shins is well in front of
+          // the ankle, so measuring to the ankle called every rep "far".
+          const far = (Math.abs(j.w.x - legXAt(j, j.w.y)) * W) / (leg || 1);
+          r.barRun = streak(r.barRun, !gm && hip < 120 && far > RULE.bar.limit);
           if (r.barRun >= RUN_FRAMES) r.bar = true;
         },
         live: (r) => [r.bar && 'bar'],
@@ -199,22 +250,22 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         need: ['s', 'h', 'k', 'a'],
         both: ['k', 'a'],
         rest: 'high',
-        enter: 120,
+        // Counts a shallow rep too (130°), so it can be called out as shallow.
+        enter: 130,
         back: 150,
         ready: (j) => ang(j.h, j.front.k, j.front.a) > 150,
         metric: (j) => ang(j.h, j.front.k, j.front.a),
-        start: () => ({ minKnee: 180, hipAbove: Number.POSITIVE_INFINITY, leanBottom: 0 }),
+        target: RULE.splitDepth.limit,
+        start: () => ({ minKnee: 180, leanBottom: 0 }),
         frame: (j, r) => {
           const kn = ang(j.h, j.front.k, j.front.a);
-          const leg = dist(j.h, j.front.k) + dist(j.front.k, j.front.a);
           if (kn < r.minKnee) {
             r.minKnee = kn;
             r.leanBottom = lean(j.s, j.h);
           }
-          r.hipAbove = Math.min(r.hipAbove, ((j.front.k.y - j.h.y) * H) / (leg || 1));
         },
         judge: (r) => [
-          r.hipAbove > RULE.splitDepth.limit && 'splitDepth',
+          r.minKnee > RULE.splitDepth.limit && 'splitDepth',
           r.leanBottom > RULE.splitLean.limit && 'splitLean',
         ],
         detail: (r) => `ברך קדמית בנקודה הנמוכה: ${deg(r.minKnee)}, נטייה: ${deg(r.leanBottom)}`,
@@ -267,7 +318,7 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         back: 150,
         ready: (j) => {
           base = base == null ? j.h.y : base * 0.8 + j.h.y * 0.2;
-          return elbow(j) > 150 && horiz(j.s, j.h) < 50 && j.w.y < j.s.y;
+          return elbow(j) > STRAIGHT && horiz(j.s, j.h) < 50 && j.w.y < j.s.y;
         },
         metric: elbow,
         start: () => ({ minElbow: 180, t0: null as number | null, tMin: 0, upRun: 0, up: false }),
@@ -458,7 +509,7 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         rest: 'high',
         enter: 120,
         back: 155,
-        ready: (j) => elbow(j) > 155 && horiz(j.s, j.h) < 30 && j.w.y < j.s.y,
+        ready: (j) => elbow(j) > STRAIGHT + 5 && horiz(j.s, j.h) < 30 && j.w.y < j.s.y,
         metric: elbow,
         start: () => ({ minElbow: 180, t0: null as number | null, tMin: 0, arm: newSpan() }),
         frame: (j, r, t) => {
@@ -473,13 +524,14 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         detail: (r) => `מרפק בנקודה הנמוכה: ${deg(r.minElbow)}, תזוזת זרוע: ${deg(spread(r.arm))}`,
       });
     case 'curl':
+      // Counted from any angle; swing and elbow drift are judged side-on only.
       return def({
         view: 'side',
         need: ['s', 'e', 'w', 'h'],
         rest: 'high',
         enter: 120,
         back: 150,
-        ready: (j) => elbow(j) > 150 && lean(j.s, j.h) < 20,
+        ready: (j) => elbow(j) > STRAIGHT && lean(j.s, j.h) < 20,
         metric: elbow,
         start: () => ({
           minElbow: 180,
@@ -496,9 +548,13 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
           r.driftRun = streak(r.driftRun, lean(j.e, j.s) > RULE.elbowDrift.limit);
           if (r.driftRun >= RUN_FRAMES) r.drift = true;
         },
-        live: (r) => [r.hi - r.lo > RULE.swing.limit && 'swing', r.drift && 'elbowDrift'],
-        judge: (r) => [r.hi - r.lo > RULE.swing.limit && 'swing', r.drift && 'elbowDrift'],
-        detail: (r) => `מרפק בשיא: ${deg(r.minElbow)}, תנודת גוף: ${deg(r.hi - r.lo)}`,
+        amount: (r) => r.hi - r.lo,
+        live: (r) => (ctx.side() ? [swung(r.hi - r.lo) && 'swing', r.drift && 'elbowDrift'] : []),
+        judge: (r) => (ctx.side() ? [swung(r.hi - r.lo) && 'swing', r.drift && 'elbowDrift'] : []),
+        detail: (r) =>
+          ctx.side()
+            ? `מרפק בשיא: ${deg(r.minElbow)}, תנודת גוף: ${deg(r.hi - r.lo)}`
+            : `מרפק בשיא: ${deg(r.minElbow)}`,
       });
     case 'dip':
       return def({
@@ -529,7 +585,7 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         rest: 'high',
         enter: 110,
         back: 150,
-        ready: (j) => elbow(j) > 150 && j.w.y < j.s.y && j.e.y < j.s.y,
+        ready: (j) => elbow(j) > STRAIGHT && j.w.y < j.s.y && j.e.y < j.s.y,
         metric: elbow,
         start: () => ({ minElbow: 180, archRun: 0, arch: false, fwdRun: 0, fwd: false }),
         frame: (j, r) => {
@@ -616,7 +672,7 @@ export function buildKind(kind: string, g: Geometry): AnyKind | null {
         rest: 'high',
         enter: 110,
         back: 130,
-        ready: (j) => elbows(j) > 150 && j.l.w.y < j.nose.y && j.r.w.y < j.nose.y,
+        ready: (j) => elbows(j) > STRAIGHT && j.l.w.y < j.nose.y && j.r.w.y < j.nose.y,
         metric: elbows,
         // `peak`: how straight the arms got while hanging before this pull.
         start: (_j, peak) => ({ from: peak ?? 180, over: Number.POSITIVE_INFINITY, minElbow: 180 }),
