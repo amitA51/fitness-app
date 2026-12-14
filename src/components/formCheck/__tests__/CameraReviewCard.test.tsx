@@ -40,6 +40,8 @@ describe('CameraReviewCard', () => {
     expect(screen.getByText('12 מתוך 14 חזרות בלי הערות')).toBeTruthy();
     expect(screen.getByText('לא עמוק — 2 חזרות (סט 2)')).toBeTruthy();
     expect(screen.getByText(/בסט האחרון החזרות האטו ב־45% — קרוב לכישלון/)).toBeTruthy();
+    // The smart summary may not be on this screen (guest, offline): no promise.
+    expect(screen.queryByText(/הסיכום החכם/)).toBeNull();
   });
 
   it('shows nothing when the camera was not used in this workout', () => {

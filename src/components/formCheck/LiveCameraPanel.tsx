@@ -6,7 +6,7 @@ import { ArrowLeft, Camera, Check, RefreshCw } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
-import { liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
+import { type SetPlace, liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import { POSE_DOWNLOAD_MB } from '../../services/formCheck/poseModel';
 import { readFormCheckPrefs, saveFormCheckPrefs } from '../../services/formCheck/prefs';
@@ -77,6 +77,10 @@ interface LiveCameraPanelProps {
   exerciseId?: string;
   /** The set being logged. It can change outside the camera (a keyboard shortcut). */
   setIndex?: number;
+  /** Its working-set number (1-based), kept with the check for the workout summary. */
+  setNumber?: number;
+  /** It is a warm-up set. */
+  warmup?: boolean;
   exerciseName: string;
   /** null = the camera can't count this exercise: it shows the picture and the rest only. */
   kind: MoveKind | null;
@@ -107,6 +111,8 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
   ({
     exerciseId,
     setIndex,
+    setNumber,
+    warmup = false,
     exerciseName,
     kind,
     canLog,
@@ -125,8 +131,26 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     const firstRepAt = useRef<number | null>(null);
     // The coach outlives renders: read the parent's latest callbacks through
     // refs so a count never lands on the set that was current when it started.
-    const latest = useRef({ onCount, onCompleteSet, canLog, rest, exerciseName, kind });
-    latest.current = { onCount, onCompleteSet, canLog, rest, exerciseName, kind };
+    const latest = useRef({
+      onCount,
+      onCompleteSet,
+      canLog,
+      rest,
+      exerciseName,
+      kind,
+      setNumber,
+      warmup,
+    });
+    latest.current = {
+      onCount,
+      onCompleteSet,
+      canLog,
+      rest,
+      exerciseName,
+      kind,
+      setNumber,
+      warmup,
+    };
     // The next rep starts a fresh chip row (after an automatic set end).
     const newSetPending = useRef(false);
     // Bumped on unmount / restart, so a camera that finishes opening late is closed.
@@ -164,10 +188,21 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     // on) and when it was first saved: it is saved again, whole, under that time.
     const setParts = useRef<SetEvent[]>([]);
     const setSavedAt = useRef<string | null>(null);
+    const setSavedPlace = useRef<SetPlace>({});
     const remember = useCallback(() => {
-      setSavedAt.current ??= new Date().toISOString();
+      if (!setSavedAt.current) {
+        setSavedAt.current = new Date().toISOString();
+        // Which set it was is fixed when it is first saved.
+        const { setNumber: n, warmup: w } = latest.current;
+        setSavedPlace.current = w ? { warmup: true } : { set: n };
+      }
       // Read at call time: the camera outlives an exercise change.
-      const entry = liveSetEntry(latest.current.exerciseName, setSavedAt.current, setParts.current);
+      const entry = liveSetEntry(
+        latest.current.exerciseName,
+        setSavedAt.current,
+        setParts.current,
+        setSavedPlace.current
+      );
       if (entry) saveFormCheck(entry);
     }, []);
 

@@ -1689,6 +1689,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               exerciseName={exercise.name || ''}
               exerciseId={exercise.id}
               setIndex={displaySetIndex}
+              setNumber={
+                (exercise.sets ?? []).slice(0, displaySetIndex + 1).filter((s) => !s.isWarmup)
+                  .length
+              }
+              warmup={activeIsWarmup}
               setLabel={cameraSetLabel({
                 isComplete: isExerciseComplete,
                 isWarmup: activeIsWarmup,

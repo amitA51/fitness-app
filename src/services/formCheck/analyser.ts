@@ -153,6 +153,8 @@ export type SetEvent =
       readonly judged?: boolean;
       /** Reps partly out of view, so not judged. */
       readonly unclear?: number;
+      /** Per kept rep: partly out of view (aligned with `faults`). */
+      readonly repUnclear?: boolean[];
     }
   | {
       readonly type: 'set';
@@ -441,6 +443,7 @@ export function createAnalyser(opts: {
         repMs: repLog.filter((_, i) => !drop.includes(i)).map((r) => Math.round(r.t - r.start)),
         judged,
         unclear: unclearReps,
+        repUnclear: unclearByRep.filter((_, i) => !drop.includes(i)),
         ...(drop.length ? { dropped: drop.map((i) => i + 1) } : {}),
       });
     }
@@ -534,17 +537,20 @@ export function createAnalyser(opts: {
 
   // Side view: read the side nearer the camera (better visibility), and keep
   // reading it (sideLock). Split stances also need the far leg; the front leg
-  // is the one with the lower ankle.
+  // is the one with the lower ankle. `ankleEdge`: an ankle just below the
+  // picture still counts as seen (see squat()).
   const pick = (
     lm: readonly Landmark[],
     need: readonly JointKey[],
     t: number,
-    both: readonly JointKey[] = []
+    both: readonly JointKey[] = [],
+    ankleEdge = false
   ): Joints | null => {
     const near = sideLock.pick(lm, need, t);
     const j = take(lm, near);
     const o = take(lm, near === 'l' ? 'r' : 'l');
-    if (!need.every((k) => ok(j[k]))) return null;
+    const seen = (k: JointKey) => ok(j[k]) || (ankleEdge && k === 'a' && justBelow(j[k]));
+    if (!need.every(seen)) return null;
     let front = j;
     let back = o;
     if (both.length) {
@@ -1153,7 +1159,11 @@ export function createAnalyser(opts: {
   }
 
   function squatSide(lm: readonly Landmark[], t: number, out: FormEvent[]) {
-    const j = pick(lm, ['s', 'h', 'k', 'a'], t) ?? { ...take(lm, 'l') };
+    // squat() let in a side whose ankle is just below the picture: read that
+    // side — never the hidden far leg.
+    const j =
+      pick(lm, ['s', 'h', 'k', 'a'], t, [], true) ??
+      take(lm, ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]) ? 'l' : 'r');
     const { s: sh, h: hip, k: knee, a: ank } = j;
     const knA = ang(hip, knee, ank);
     metric = knA;

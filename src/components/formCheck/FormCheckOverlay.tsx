@@ -28,6 +28,9 @@ interface FormCheckOverlayProps {
   exerciseId?: string;
   /** The set being logged (it can be finished outside the camera). */
   setIndex?: number;
+  /** Working-set number of that set (1-based), and whether it is a warm-up. */
+  setNumber?: number;
+  warmup?: boolean;
   /** "סט 2 מתוך 4" — readable from where the phone stands. */
   setLabel?: string;
   /** The set's load, steppable here (absent for bodyweight / cardio). */
@@ -62,6 +65,8 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
     exerciseName,
     exerciseId,
     setIndex,
+    setNumber,
+    warmup,
     setLabel,
     weight,
     kind,
@@ -162,6 +167,8 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
               key="live"
               exerciseId={exerciseId}
               setIndex={setIndex}
+              setNumber={setNumber}
+              warmup={warmup}
               exerciseName={title}
               kind={kind}
               canLog={canLog}

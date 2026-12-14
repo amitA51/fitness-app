@@ -96,6 +96,34 @@ describe('form check history', () => {
     });
   });
 
+  it('keeps which set of the workout it was, and leaves unclear reps out of the pace', () => {
+    const e: SetEvent = {
+      type: 'set',
+      mode: 'reps',
+      reps: 4,
+      faults: [[], [], [], []],
+      text: '',
+      repMs: [1500, 1600, 4000, 1700],
+      repUnclear: [false, false, true, false],
+      judged: true,
+      unclear: 1,
+    };
+    const at = '2026-12-09T10:00:00Z';
+    const entry = liveSetEntry('סקוואט', at, [e], { set: 2 });
+    expect(entry).toMatchObject({ set: 2, repS: [1.5, 1.6, 1.7] });
+    expect(entry?.warmup).toBeUndefined();
+    expect(liveSetEntry('סקוואט', at, [e], { warmup: true })).toMatchObject({ warmup: true });
+  });
+
+  it('leaves warm-up sets out of the coach context', () => {
+    saveFormCheck({ ...entry('2026-12-09T10:00:00Z'), reps: 5, warmup: true });
+    saveFormCheck(entry('2026-12-09T10:04:00Z'));
+    saveFormCheck({ ...entry('2026-12-09T10:08:00Z'), reps: 6 });
+    expect(formCheckContextLines(new Date('2026-12-10T10:00:00Z'))).toEqual([
+      '09/12 סקוואט (מצלמה): 2 סטים — 8·6 חזרות — ירידה לא מספיק עמוקה',
+    ]);
+  });
+
   it('collects the faults of a hold set', () => {
     expect(
       faultsOfSet({ type: 'set', mode: 'hold', seconds: 30, counts: { pike: 1, sag: 2 }, text: '' })

@@ -35,12 +35,26 @@ export interface FormCheckEntry {
   readonly faults: readonly RuleId[];
   /** Live sets: each rep's faults, in order. */
   readonly repFaults?: readonly (readonly RuleId[])[];
-  /** Live sets: each rep's duration, seconds. */
+  /**
+   * Live sets: each clearly seen rep's duration, seconds, in order. Reps partly
+   * out of view are left out — they tend to look slow.
+   */
   readonly repS?: readonly number[];
   /** False when only counted (technique not checked from that angle). */
   readonly judged?: boolean;
   /** Reps partly out of view (not judged). */
   readonly unclear?: number;
+  /** Live sets: the working set's number in the workout (1-based). */
+  readonly set?: number;
+  /** Live sets: a warm-up set (not counted as a set of the exercise). */
+  readonly warmup?: boolean;
+}
+
+/** Which set of the workout a live check belongs to. */
+export interface SetPlace {
+  /** Working-set number, 1-based. */
+  readonly set?: number;
+  readonly warmup?: boolean;
 }
 
 const isEntry = (x: unknown): x is FormCheckEntry => {
@@ -67,6 +81,8 @@ export function readFormCheckHistory(): FormCheckEntry[] {
       ? e.repFaults.map((f) => (Array.isArray(f) ? f.filter(known) : []))
       : undefined,
     repS: Array.isArray(e.repS) ? e.repS.filter((s) => typeof s === 'number') : undefined,
+    set: typeof e.set === 'number' && e.set > 0 ? e.set : undefined,
+    warmup: e.warmup === true ? true : undefined,
   }));
 }
 
@@ -109,10 +125,15 @@ export function faultsOfSet(e: SetEvent): RuleId[] {
 export function liveSetEntry(
   exercise: string,
   at: string,
-  parts: readonly SetEvent[]
+  parts: readonly SetEvent[],
+  place: SetPlace = {}
 ): FormCheckEntry | null {
   const last = parts[parts.length - 1];
   if (!last) return null;
+  const where = {
+    ...(place.set ? { set: place.set } : {}),
+    ...(place.warmup ? { warmup: true } : {}),
+  };
   if (last.mode === 'hold') {
     const seconds = parts.reduce((n, p) => n + (p.mode === 'hold' ? p.seconds : 0), 0);
     const counts: Partial<Record<RuleId, number>> = {};
@@ -131,6 +152,7 @@ export function liveSetEntry(
       seconds,
       result: parts.length > 1 ? holdSummary(seconds, counts) : last.text,
       faults: faultsOfSet(merged),
+      ...where,
     };
   }
   const reps = parts.flatMap((p) => (p.mode === 'reps' ? [p] : []));
@@ -139,6 +161,8 @@ export function liveSetEntry(
   const unclear = reps.reduce((n, p) => n + (p.unclear ?? 0), 0);
   const count = repFaults.length;
   const durations = reps.flatMap((p) => p.repMs ?? []);
+  const unclearRep = reps.flatMap((p) => p.repMs?.map((_, i) => p.repUnclear?.[i] === true) ?? []);
+  const clearS = durations.length === count ? durations.filter((_, i) => !unclearRep[i]) : [];
   return {
     at,
     exercise,
@@ -147,11 +171,10 @@ export function liveSetEntry(
     result: parts.length > 1 ? summary(count, repFaults, judged, unclear) : last.text,
     faults: faultsOf(repFaults),
     repFaults,
-    ...(durations.length === count
-      ? { repS: durations.map((ms) => Math.round(ms / 100) / 10) }
-      : {}),
+    ...(clearS.length ? { repS: clearS.map((ms) => Math.round(ms / 100) / 10) } : {}),
     judged,
     unclear,
+    ...where,
   };
 }
 
@@ -173,7 +196,7 @@ export function formCheckContextLines(now: Date = new Date()): string[] {
   const groups = new Map<string, FormCheckEntry[]>();
   for (const e of readFormCheckHistory()) {
     const t = Date.parse(e.at);
-    if (!Number.isFinite(t) || t < cutoff) continue;
+    if (!Number.isFinite(t) || t < cutoff || e.warmup) continue;
     const d = new Date(t);
     const day = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
     const key = `${day} ${e.exercise} (${e.source === 'video' ? 'סרטון' : 'מצלמה'})`;

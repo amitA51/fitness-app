@@ -138,9 +138,6 @@ export const CameraReviewCard = memo<CameraReviewCardProps>(({ startTime, endTim
       {reviews.map((r) => (
         <ExerciseBlock key={r.exercise} review={r} />
       ))}
-      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--fs-muted)' }}>
-        הסיכום החכם של האימון מתייחס גם לנתונים האלה.
-      </p>
     </section>
   );
 });

@@ -52,6 +52,21 @@ describe('what the camera saw in a workout', () => {
     ]);
   });
 
+  it('numbers sets as in the workout and leaves warm-ups out', () => {
+    const reviews = reviewChecks([
+      set('2026-12-14T10:00:00Z', 'סקוואט', clean(5), { warmup: true }),
+      set('2026-12-14T10:03:00Z', 'סקוואט', [['depth'], ...clean(7)], { set: 2 }),
+      set('2026-12-14T10:09:00Z', 'סקוואט', clean(8), { set: 4 }),
+      set('2026-12-14T10:12:00Z', 'לחיצת חזה', clean(10), { warmup: true }),
+    ]);
+    expect(reviews).toHaveLength(1);
+    expect(reviews[0]).toMatchObject({
+      amounts: [8, 8],
+      judgedReps: 16,
+      faults: [{ id: 'depth', count: 1, sets: [2] }],
+    });
+  });
+
   it('does not call unclear reps clean', () => {
     const [r] = reviewChecks([set('2026-12-14T10:00:00Z', 'סקוואט', clean(8), { unclear: 2 })]);
     expect(r).toMatchObject({ judgedReps: 6, cleanReps: 6 });

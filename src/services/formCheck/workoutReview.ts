@@ -72,7 +72,8 @@ function reviewOne(exercise: string, sets: readonly FormCheckEntry[]): ExerciseR
   const countOnlySets: number[] = [];
   let lastTempo: ExerciseReview['lastTempo'] = null;
   sets.forEach((e, i) => {
-    const set = i + 1;
+    // The set's number in the workout; older checks didn't keep it.
+    const set = e.set ?? i + 1;
     if (hold || !e.reps) {
       for (const id of e.faults) note(id, set);
       return;
@@ -111,10 +112,16 @@ function reviewOne(exercise: string, sets: readonly FormCheckEntry[]): ExerciseR
   };
 }
 
-/** Group a workout's checks by exercise, in the order they were filmed. */
+/**
+ * Group a workout's checks by exercise, in the order they were filmed.
+ * Warm-up sets are left out: they are not sets of the exercise.
+ */
 export function reviewChecks(entries: readonly FormCheckEntry[]): ExerciseReview[] {
   const byExercise = new Map<string, FormCheckEntry[]>();
-  for (const e of entries) byExercise.set(e.exercise, [...(byExercise.get(e.exercise) ?? []), e]);
+  for (const e of entries) {
+    if (e.warmup) continue;
+    byExercise.set(e.exercise, [...(byExercise.get(e.exercise) ?? []), e]);
+  }
   return [...byExercise.entries()].map(([exercise, sets]) => reviewOne(exercise, sets));
 }
 

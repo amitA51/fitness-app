@@ -196,6 +196,30 @@ describe('form-check analyser — feet cut off for a moment', () => {
     expect(reps[2]?.faults).toContain('depth');
   });
 
+  it('reads the leg nearer the camera with the ankles just below the edge', () => {
+    // Right side to the camera; the far (left) leg is hidden and its points are
+    // junk — here, a leg that never bends.
+    const LEFT = [7, 11, 13, 15, 23, 25, 27, 29, 31];
+    const still = sidePose(STAND);
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const events: FormEvent[] = [];
+    let t = 0;
+    for (const p of [...standFrames(30), ...squatRep(DEEP), ...squatRep(DEEP)]) {
+      const lm = sidePose(p).map((q, i) =>
+        LEFT.includes(i) ? { ...(still[i] ?? q), visibility: 0.3 } : q
+      );
+      const ankle = lm[28]?.y ?? 0;
+      events.push(
+        ...a.step(
+          lm.map((q) => ({ ...q, y: q.y + 1.01 - ankle })),
+          t
+        )
+      );
+      t += FRAME_MS;
+    }
+    expect(judgedReps(events)).toHaveLength(2);
+  });
+
   it('judges again once the legs are back in view before the set', () => {
     // Out long enough to fall back to counting only, then back for a steady second.
     const { events } = film([...stand(90, false), ...stand(45, true), ...squats(DEEP, SHALLOW)]);

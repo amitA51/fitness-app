@@ -377,6 +377,21 @@ describe('the camera follows the workout', () => {
     expect(readFormCheckHistory()[0]?.exercise).toBe('לחיצת חזה');
   });
 
+  it('keeps which set of the workout each check was, warm-ups marked', async () => {
+    const { moveTo } = await film({ setNumber: 0, warmup: true });
+    emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
+    act(() => {
+      vi.advanceTimersByTime(AUTO_SAVE_MS);
+    });
+    moveTo({ setIndex: 1, setNumber: 1, warmup: false });
+    emit(rep(1, 30000), rep(2, 32000), rep(3, 34000), setEnd(3));
+    const [working, warm] = readFormCheckHistory();
+    expect(warm).toMatchObject({ warmup: true });
+    expect(warm?.set).toBeUndefined();
+    expect(working).toMatchObject({ set: 1 });
+    expect(working?.warmup).toBeUndefined();
+  });
+
   it('drops a count nobody saved when the trainee picks another exercise', async () => {
     const { onCompleteSet, moveTo } = await film();
     emit(rep(1, 0), rep(2, 2000), rep(3, 4000), setEnd(3));
