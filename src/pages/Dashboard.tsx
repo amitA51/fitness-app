@@ -4,33 +4,22 @@
  * Deep analytics (consistency, muscle distribution, full history) live in Progress.
  */
 
-import { Activity, ChevronLeft, Play } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { COACH_INTENT_KEY } from '../appOnboarding';
-import { DashboardBentoPair } from '../components/dashboard/DashboardBentoPair';
 import {
   CoachIntentEntry,
   DashboardSkeleton,
-  FindCoachCard,
   FirstRunHero,
   InsightErrorChip,
   PullToRefreshIndicator,
-  SectionTitle,
 } from '../components/dashboard/DashboardCards';
+import { DashboardContentGrid } from '../components/dashboard/DashboardContentGrid';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
 import { DashboardQuickActions } from '../components/dashboard/DashboardQuickActions';
-import { InsightCard } from '../components/dashboard/InsightCard';
-import { LastWorkoutCard } from '../components/dashboard/LastWorkoutCard';
-import { ProgramCard } from '../components/dashboard/ProgramCard';
-import { RecentPRsReadinessCard } from '../components/dashboard/RecentPRsReadinessCard';
-import { RunningNextRow } from '../components/dashboard/RunningNextRow';
+import { DashboardStartCta } from '../components/dashboard/DashboardStartCta';
 import { StartWorkoutSheet } from '../components/dashboard/StartWorkoutSheet';
-import { TemplateStrip } from '../components/dashboard/TemplateQuickStart';
 import { TodaysWorkoutCard } from '../components/dashboard/TodaysWorkoutCard';
-import { WeekHero } from '../components/dashboard/WeekHero';
-import { WeeklyGrid } from '../components/dashboard/WeeklyGrid';
-import { WorkoutStreak } from '../components/dashboard/WorkoutStreak';
 import { computeHomeStats, headerSubtitle } from '../components/dashboard/homeStats';
 import type { DashboardInsight } from '../components/dashboard/insightPicker';
 import { pickDashboardInsight } from '../components/dashboard/insightPicker';
@@ -53,10 +42,7 @@ import {
 import { onWorkoutSaved } from '../services/dataEvents';
 import { TRAINING_DAYS, getProgress } from '../services/programProgressService';
 import { getWorkoutTemplates } from '../services/templateDb';
-import {
-  type TrainingLoadRecommendation,
-  calculateTrainingLoad,
-} from '../services/trainingLoadService';
+import { calculateTrainingLoad } from '../services/trainingLoadService';
 import {
   getDeclaredDaysPerWeek,
   getTrainingInterests,
@@ -69,24 +55,84 @@ import { logger } from '../utils/logger';
 const SmartWorkoutBuilderSheet = lazy(() => import('../components/ai/SmartWorkoutBuilderSheet'));
 const AddRecoveryModal = lazy(() => import('./progress/modals/AddRecoveryModal'));
 
-const noop = () => {};
+interface DashboardState {
+  templates: WorkoutTemplate[];
+  templatesError: boolean;
+  recoveryLogs: RecoveryLog[];
+  isStartSheetOpen: boolean;
+  isSmartBuilderOpen: boolean;
+  smartBuilderMounted: boolean;
+  isRecoveryModalOpen: boolean;
+  recoveryModalMounted: boolean;
+  reportedHasSchedule: boolean | null;
+  coachPlanKey: number;
+}
 
-const CTA_READINESS_LABEL: Record<TrainingLoadRecommendation, string> = {
-  push: 'מוכנים להעלות עומס',
-  maintain: 'מוכנים לשמור על הקצב',
-  deload: 'מומלץ עומס קל יותר',
-  rest: 'מומלץ יום מנוחה',
+type DashboardAction =
+  | { type: 'templates-loaded'; templates: WorkoutTemplate[] }
+  | { type: 'templates-error' }
+  | { type: 'recovery-loaded'; logs: RecoveryLog[] }
+  | { type: 'recovery-saved'; log: RecoveryLog }
+  | { type: 'set-start-sheet'; open: boolean }
+  | { type: 'open-smart-builder' }
+  | { type: 'close-smart-builder' }
+  | { type: 'open-recovery-modal' }
+  | { type: 'close-recovery-modal' }
+  | { type: 'set-schedule-reported'; hasSchedule: boolean }
+  | { type: 'bump-coach-plan' };
+
+const INITIAL_DASHBOARD_STATE: DashboardState = {
+  templates: [],
+  templatesError: false,
+  recoveryLogs: [],
+  isStartSheetOpen: false,
+  isSmartBuilderOpen: false,
+  smartBuilderMounted: false,
+  isRecoveryModalOpen: false,
+  recoveryModalMounted: false,
+  reportedHasSchedule: null,
+  coachPlanKey: 0,
 };
+
+function dashboardReducer(state: DashboardState, action: DashboardAction): DashboardState {
+  switch (action.type) {
+    case 'templates-loaded':
+      return { ...state, templates: action.templates, templatesError: false };
+    case 'templates-error':
+      return { ...state, templatesError: true };
+    case 'recovery-loaded':
+      return { ...state, recoveryLogs: action.logs };
+    case 'recovery-saved':
+      return {
+        ...state,
+        recoveryLogs: [...state.recoveryLogs.filter((r) => r.date !== action.log.date), action.log],
+        isRecoveryModalOpen: false,
+      };
+    case 'set-start-sheet':
+      return { ...state, isStartSheetOpen: action.open };
+    case 'open-smart-builder':
+      return {
+        ...state,
+        isStartSheetOpen: false,
+        smartBuilderMounted: true,
+        isSmartBuilderOpen: true,
+      };
+    case 'close-smart-builder':
+      return { ...state, isSmartBuilderOpen: false };
+    case 'open-recovery-modal':
+      return { ...state, recoveryModalMounted: true, isRecoveryModalOpen: true };
+    case 'close-recovery-modal':
+      return { ...state, isRecoveryModalOpen: false };
+    case 'set-schedule-reported':
+      return { ...state, reportedHasSchedule: action.hasSchedule };
+    case 'bump-coach-plan':
+      return { ...state, coachPlanKey: state.coachPlanKey + 1 };
+  }
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
-  const [isStartSheetOpen, setIsStartSheetOpen] = useState(false);
-  const [isSmartBuilderOpen, setIsSmartBuilderOpen] = useState(false);
-  const [smartBuilderMounted, setSmartBuilderMounted] = useState(false);
-  const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
-  const [recoveryModalMounted, setRecoveryModalMounted] = useState(false);
-  const [recoveryLogs, setRecoveryLogs] = useState<RecoveryLog[]>([]);
+  const [state, dispatch] = useReducer(dashboardReducer, INITIAL_DASHBOARD_STATE);
 
   const { sessions: dataContextSessions, refreshData, isFirstLoad = false } = useData();
   const {
@@ -102,14 +148,13 @@ export default function Dashboard() {
     [weekOverWeekDeltas, muscleGroups]
   );
 
-  const [templatesError, setTemplatesError] = useState(false);
   const loadTemplates = useCallback(async () => {
     try {
-      setTemplates(await getWorkoutTemplates());
-      setTemplatesError(false);
+      const next = await getWorkoutTemplates();
+      dispatch({ type: 'templates-loaded', templates: next });
     } catch (err) {
       logger.workout.warn('Failed to load templates on dashboard', err);
-      setTemplatesError(true);
+      dispatch({ type: 'templates-error' });
     }
   }, []);
 
@@ -119,7 +164,7 @@ export default function Dashboard() {
       const weekAgo = new Date(today);
       weekAgo.setDate(weekAgo.getDate() - 7);
       const logs = await getRecoveryLogsByDateRange(toLocalDateStr(weekAgo), toLocalDateStr(today));
-      setRecoveryLogs(logs);
+      dispatch({ type: 'recovery-loaded', logs });
     } catch (err) {
       logger.db.warn('Failed to load local recovery logs on dashboard', err);
     }
@@ -151,70 +196,71 @@ export default function Dashboard() {
 
   const todayKey = toLocalDateStr(new Date());
   const todayRecoveryLog = useMemo(
-    () => recoveryLogs.find((r) => r.date === todayKey) ?? null,
-    [recoveryLogs, todayKey]
+    () => state.recoveryLogs.find((r) => r.date === todayKey) ?? null,
+    [state.recoveryLogs, todayKey]
   );
   const trainingLoad = useMemo(
-    () => calculateTrainingLoad(completedSessions, recoveryLogs),
-    [completedSessions, recoveryLogs]
+    () => calculateTrainingLoad(completedSessions, state.recoveryLogs),
+    [completedSessions, state.recoveryLogs]
   );
 
-  const [hasCoachSchedule, setHasCoachSchedule] = useState(false);
-  const handleScheduleChange = useCallback((has: boolean) => setHasCoachSchedule(has), []);
-  const [coachPlanKey, setCoachPlanKey] = useState(0);
-  const handleCoachScheduleChanged = useCallback(() => setCoachPlanKey((k) => k + 1), []);
+  const handleScheduleChange = useCallback(
+    (hasSchedule: boolean) => dispatch({ type: 'set-schedule-reported', hasSchedule }),
+    []
+  );
+  const handleCoachScheduleChanged = useCallback(() => dispatch({ type: 'bump-coach-plan' }), []);
 
-  const coachPlan = useCoachPlan(coachPlanKey);
+  const coachPlan = useCoachPlan(state.coachPlanKey);
+  const hasCoachSchedule =
+    state.reportedHasSchedule !== null
+      ? state.reportedHasSchedule
+      : coachPlan.coached && coachPlan.rows.some((r) => r.scheduledDate === todayKey);
   const coachFocus = pickCoachFocus(coachPlan, hasCoachSchedule, todayKey);
   const coachLeadsToday = coachFocus.kind === 'today';
 
   const showFirstRunHero = !showSkeleton && !insightsError && !hasAnySession && !coachLeadsToday;
 
-  const sortedTemplates = useMemo(() => {
-    return [...templates.filter((t) => t.isFavorite), ...templates.filter((t) => !t.isFavorite)];
-  }, [templates]);
+  const { sortedTemplates, lastUsedTemplate } = useMemo(() => {
+    const favorites: WorkoutTemplate[] = [];
+    const regular: WorkoutTemplate[] = [];
+    let latest: WorkoutTemplate | null = null;
+    let latestMs = Number.NEGATIVE_INFINITY;
 
-  const lastUsedTemplate = useMemo(() => {
-    const completed = [...templates].filter((t) => t.lastUsed);
-    if (completed.length === 0) return null;
-    completed.sort((a, b) => {
-      const ta = a.lastUsed ? new Date(a.lastUsed).getTime() : 0;
-      const tb = b.lastUsed ? new Date(b.lastUsed).getTime() : 0;
-      return tb - ta;
-    });
-    return completed[0] ?? null;
-  }, [templates]);
+    for (const t of state.templates) {
+      if (t.isFavorite) favorites.push(t);
+      else regular.push(t);
+      if (t.lastUsed) {
+        const ts = new Date(t.lastUsed).getTime();
+        if (!Number.isNaN(ts) && ts > latestMs) {
+          latestMs = ts;
+          latest = t;
+        }
+      }
+    }
+    return { sortedTemplates: [...favorites, ...regular], lastUsedTemplate: latest };
+  }, [state.templates]);
 
-  const openStartSheet = useCallback(() => setIsStartSheetOpen(true), []);
-  const closeStartSheet = useCallback(() => setIsStartSheetOpen(false), []);
-
-  const openSmartBuilder = useCallback(() => {
-    setIsStartSheetOpen(false);
-    setSmartBuilderMounted(true);
-    setIsSmartBuilderOpen(true);
-  }, []);
-  const closeSmartBuilder = useCallback(() => setIsSmartBuilderOpen(false), []);
+  const openStartSheet = useCallback(() => dispatch({ type: 'set-start-sheet', open: true }), []);
+  const closeStartSheet = useCallback(() => dispatch({ type: 'set-start-sheet', open: false }), []);
+  const openSmartBuilder = useCallback(() => dispatch({ type: 'open-smart-builder' }), []);
+  const closeSmartBuilder = useCallback(() => dispatch({ type: 'close-smart-builder' }), []);
+  const openRecoveryModal = useCallback(() => dispatch({ type: 'open-recovery-modal' }), []);
+  const closeRecoveryModal = useCallback(() => dispatch({ type: 'close-recovery-modal' }), []);
 
   const openAiCoach = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/ai-coach');
   }, [navigate]);
 
   const openFormLab = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/form-lab');
   }, [navigate]);
 
   const openExercises = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/exercises');
   }, [navigate]);
-
-  const openRecoveryModal = useCallback(() => {
-    setRecoveryModalMounted(true);
-    setIsRecoveryModalOpen(true);
-  }, []);
-  const closeRecoveryModal = useCallback(() => setIsRecoveryModalOpen(false), []);
 
   const handleSaveRecovery = useCallback(async (entry: Omit<RecoveryLog, 'id' | 'createdAt'>) => {
     try {
@@ -222,8 +268,7 @@ export default function Dashboard() {
         ...entry,
         date: toLocalDateStr(new Date()),
       });
-      setRecoveryLogs((prev) => [...prev.filter((r) => r.date !== saved.date), saved]);
-      setIsRecoveryModalOpen(false);
+      dispatch({ type: 'recovery-saved', log: saved });
       showToast('דיווח ההתאוששות נשמר');
     } catch (err) {
       logger.db.warn('Failed to save recovery log from dashboard', err);
@@ -232,22 +277,22 @@ export default function Dashboard() {
   }, []);
 
   const handleContinueLast = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     if (lastUsedTemplate) navigate(`/workout/${lastUsedTemplate.id}`);
   }, [lastUsedTemplate, navigate]);
 
   const handlePickTemplate = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/templates');
   }, [navigate]);
 
   const handleEmptyWorkout = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/workout', { state: { startEmpty: true } });
   }, [navigate]);
 
   const handleCardio = useCallback(() => {
-    setIsStartSheetOpen(false);
+    dispatch({ type: 'set-start-sheet', open: false });
     navigate('/cardio');
   }, [navigate]);
 
@@ -317,44 +362,60 @@ export default function Dashboard() {
     () =>
       computeHomeStats({
         sessions: completedSessions,
-        templates,
+        templates: state.templates,
         records: allPRs,
         programSessionsPerWeek: declaredSessionsPerWeek,
       }),
-    [completedSessions, templates, allPRs, declaredSessionsPerWeek]
+    [completedSessions, state.templates, allPRs, declaredSessionsPerWeek]
   );
 
   const headerLine =
     coachHeaderLine(coachFocus, new Date()) ?? (hasAnySession ? headerSubtitle(homeStats) : null);
 
   const showNoviceHint = hasAnySession && completedSessions.length < 3 && !coachLeadsToday;
+  const handleTemplateSaved = useCallback(() => {
+    void loadTemplates();
+  }, [loadTemplates]);
 
-  const quickActionsStrip = hasAnySession ? (
-    <DashboardQuickActions
-      lastUsedTemplate={lastUsedTemplate}
-      onContinueLast={handleContinueLast}
-      onEmptyWorkout={handleEmptyWorkout}
-      onCardio={handleCardio}
-      onOpenBodyStats={goToBodyStats}
-      onOpenRecovery={goToRecovery}
-      onOpenAiCoach={openAiCoach}
-      onOpenSmartBuilder={openSmartBuilder}
-      onOpenFormLab={openFormLab}
-      onOpenExercises={openExercises}
-      onQuickLogRecovery={openRecoveryModal}
-      hasRecoveryToday={Boolean(todayRecoveryLog)}
-    />
-  ) : null;
+  const quickActionsStrip = useMemo(
+    () =>
+      hasAnySession ? (
+        <DashboardQuickActions
+          lastUsedTemplate={lastUsedTemplate}
+          onContinueLast={handleContinueLast}
+          onEmptyWorkout={handleEmptyWorkout}
+          onCardio={handleCardio}
+          onOpenBodyStats={goToBodyStats}
+          onOpenRecovery={goToRecovery}
+          onOpenAiCoach={openAiCoach}
+          onOpenSmartBuilder={openSmartBuilder}
+          onOpenFormLab={openFormLab}
+          onOpenExercises={openExercises}
+          onQuickLogRecovery={openRecoveryModal}
+          hasRecoveryToday={Boolean(todayRecoveryLog)}
+        />
+      ) : null,
+    [
+      hasAnySession,
+      lastUsedTemplate,
+      handleContinueLast,
+      handleEmptyWorkout,
+      handleCardio,
+      goToBodyStats,
+      goToRecovery,
+      openAiCoach,
+      openSmartBuilder,
+      openFormLab,
+      openExercises,
+      openRecoveryModal,
+      todayRecoveryLog,
+    ]
+  );
 
   return (
     <div
       dir="rtl"
-      className="ambient-mesh ambient-mesh-soft min-h-screen min-h-[100dvh]"
-      style={{
-        background: 'var(--fs-bg)',
-        touchAction: 'pan-y',
-        WebkitOverflowScrolling: 'touch',
-      }}
+      className="ambient-mesh ambient-mesh-soft db-page-root min-h-screen min-h-[100dvh]"
       {...handlers}
     >
       <PullToRefreshIndicator
@@ -366,7 +427,7 @@ export default function Dashboard() {
 
       <DashboardHeader hasSessionToday={hasSessionToday} subtitle={headerLine} />
 
-      <div className="page-shell page-shell--wide" style={{ paddingTop: 12 }}>
+      <div className="page-shell page-shell--wide db-page-shell-offset">
         <div className="page-stack-loose">
           <TodaysWorkoutCard
             coachPlan={coachPlan}
@@ -374,129 +435,28 @@ export default function Dashboard() {
             onScheduleChanged={handleCoachScheduleChanged}
           />
 
-          {!showFirstRunHero && coachLeadsToday && (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={openStartSheet}
-                className="cta-ghost transition-ui focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
-                aria-haspopup="dialog"
-                aria-expanded={isStartSheetOpen}
-                style={{ width: '100%', gap: 6 }}
-              >
-                בחירת אימון אחר
-                <ChevronLeft
-                  size={14}
-                  aria-hidden="true"
-                  className="ltr:rotate-180"
-                  style={{ flexShrink: 0 }}
-                />
-              </button>
-              {quickActionsStrip}
-            </div>
-          )}
-          {!showFirstRunHero && !coachLeadsToday && (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={openStartSheet}
-                className="home-start-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-                aria-haspopup="dialog"
-                aria-expanded={isStartSheetOpen}
-                aria-label={hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
-              >
-                <span style={{ display: 'grid', gap: 4, textAlign: 'start', minWidth: 0 }}>
-                  {todayRecoveryLog && trainingLoad.hasRecoveryData && (
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        alignSelf: 'start',
-                        padding: '3px 10px',
-                        borderRadius: 9999,
-                        background:
-                          'color-mix(in srgb, var(--color-ink-on-accent) 12%, transparent)',
-                        color: 'var(--color-ink-on-accent)',
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        lineHeight: 1.25,
-                        maxWidth: '100%',
-                      }}
-                    >
-                      <Activity size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span className="truncate">
-                        מוכנות{' '}
-                        <span dir="ltr" className="kinetic-number">
-                          {trainingLoad.readinessScore}
-                        </span>
-                        {' · '}
-                        {CTA_READINESS_LABEL[trainingLoad.recommendation]}
-                      </span>
-                    </span>
-                  )}
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 20,
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.15,
-                    }}
-                  >
-                    {hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
-                  </span>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 13.5,
-                      fontWeight: 600,
-                      color: 'color-mix(in srgb, var(--color-ink-on-accent) 82%, var(--fs-accent))',
-                      lineHeight: 1.35,
-                    }}
-                  >
-                    {hasSessionToday
-                      ? 'לחצו לבחירת תבנית או אימון ריק'
-                      : 'תבנית מוכנה · בנייה חכמה · או אימון ריק'}
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="glow-ring-orb"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 44,
-                    height: 44,
-                    borderRadius: 9999,
-                    background: 'var(--fs-panel)',
-                    color: 'var(--color-ink-on-dark)',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Play
-                    size={18}
-                    fill="currentColor"
-                    aria-hidden="true"
-                    style={{ transform: 'translateX(1.5px)' }}
-                  />
-                </span>
-              </button>
-
-              {quickActionsStrip}
-            </div>
+          {!showFirstRunHero && (
+            <DashboardStartCta
+              coachLeadsToday={coachLeadsToday}
+              isStartSheetOpen={state.isStartSheetOpen}
+              hasSessionToday={hasSessionToday}
+              todayRecoveryLog={todayRecoveryLog}
+              trainingLoad={trainingLoad}
+              onOpenStartSheet={openStartSheet}
+              quickActions={quickActionsStrip}
+            />
           )}
 
           {showNoviceHint && (
             <CoachMark hintKey="hintDashboard" dismissLabel="הבנתי" dismissAriaLabel="הבנתי, סגירה">
-              לחצו על הכפתור למעלה — בחרו תבנית או אימון ריק, והאפליקציה תנחה אתכם בסטים.
+              לחצו על הכפתור למעלה: בחרו תבנית או אימון ריק, והאפליקציה תנחה אתכם בסטים.
             </CoachMark>
           )}
 
           {showSkeleton ? (
-            <DashboardSkeleton hasTemplatesSection={templatesError || sortedTemplates.length > 0} />
+            <DashboardSkeleton
+              hasTemplatesSection={state.templatesError || sortedTemplates.length > 0}
+            />
           ) : insightsError && !hasAnySession ? (
             <InsightErrorChip message={insightsError} onRetry={refreshData} />
           ) : !hasAnySession ? (
@@ -514,104 +474,37 @@ export default function Dashboard() {
               )}
             </>
           ) : (
-            <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
-              {insightsError && (
-                <div className="lg:col-span-12">
-                  <InsightErrorChip message={insightsError} onRetry={refreshData} />
-                </div>
-              )}
-
-              {/* Primary desktop column (8/12): Weekly progress, last workout, quick-start templates */}
-              <div className="flex flex-col gap-5 lg:col-span-8 min-w-0">
-                <WeekHero
-                  sessions={homeStats.thisWeek}
-                  target={homeStats.target}
-                  volumeDeltaPct={homeStats.volumeDeltaPct}
-                  distanceKm={homeStats.weekDistanceKm}
-                  strip={
-                    <WeeklyGrid
-                      compact
-                      sessions={workoutSessions}
-                      weekOffset={0}
-                      onPrevWeek={noop}
-                      onNextWeek={noop}
-                    />
-                  }
-                  historyAction={{ label: 'כל ההיסטוריה', onClick: goToHistory }}
-                />
-
-                <DashboardBentoPair
-                  sessions={completedSessions}
-                  volumeDeltaPct={homeStats.volumeDeltaPct}
-                  weekDistanceKm={homeStats.weekDistanceKm}
-                  cardioFirst={cardioFirst}
-                  onOpenStrength={goToStrength}
-                  onOpenHistory={goToHistory}
-                />
-
-                {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}
-
-                {templatesError ? (
-                  <section className="section-block">
-                    <SectionTitle
-                      text="תבניות"
-                      action={{ label: 'כל התבניות', onClick: goToTemplates }}
-                    />
-                    <InsightErrorChip
-                      message="לא הצלחנו לטעון את התבניות"
-                      onRetry={loadTemplates}
-                    />
-                  </section>
-                ) : sortedTemplates.length > 0 ? (
-                  <section className="section-block">
-                    <SectionTitle
-                      text="תבניות"
-                      action={{ label: 'כל התבניות', onClick: goToTemplates }}
-                    />
-                    <TemplateStrip templates={sortedTemplates} onNavigate={handleNavigate} />
-                  </section>
-                ) : null}
-              </div>
-
-              {/* Secondary desktop rail (4/12): Plan, Streak, PRs & Readiness, Insight, Coach */}
-              <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
-                {cardioFirst && <RunningNextRow />}
-                {programActive && !hasCoachSchedule && <ProgramCard />}
-                {!cardioFirst && <RunningNextRow />}
-
-                <WorkoutStreak
-                  sessions={workoutSessions}
-                  recommendation={
-                    trainingLoad.hasRecoveryData ? trainingLoad.recommendation : undefined
-                  }
-                />
-
-                <RecentPRsReadinessCard
-                  allPRs={allPRs}
-                  muscleGroups={muscleGroups}
-                  completedSessions={completedSessions}
-                  onOpenStrength={goToStrength}
-                  trainingLoad={trainingLoad}
-                  todayRecoveryLog={todayRecoveryLog}
-                  onLogRecovery={openRecoveryModal}
-                />
-
-                <InsightCard insight={dashboardInsight} onSelect={handleSelectInsight} />
-
-                {!programActive && !hasCoachSchedule && <ProgramCard />}
-
-                {hasCoachIntent ? (
-                  <CoachIntentEntry />
-                ) : (
-                  <FindCoachCard coached={coachPlan.coached} />
-                )}
-              </div>
-            </div>
+            <DashboardContentGrid
+              insightsError={insightsError}
+              onRefreshData={refreshData}
+              homeStats={homeStats}
+              workoutSessions={workoutSessions}
+              completedSessions={completedSessions}
+              allPRs={allPRs}
+              muscleGroups={muscleGroups}
+              trainingLoad={trainingLoad}
+              todayRecoveryLog={todayRecoveryLog}
+              dashboardInsight={dashboardInsight}
+              sortedTemplates={sortedTemplates}
+              templatesError={state.templatesError}
+              cardioFirst={cardioFirst}
+              programActive={programActive}
+              hasCoachSchedule={hasCoachSchedule}
+              hasCoachIntent={hasCoachIntent}
+              coached={coachPlan.coached}
+              onGoToHistory={goToHistory}
+              onGoToStrength={goToStrength}
+              onGoToTemplates={goToTemplates}
+              onReloadTemplates={loadTemplates}
+              onNavigate={handleNavigate}
+              onOpenRecoveryModal={openRecoveryModal}
+              onSelectInsight={handleSelectInsight}
+            />
           )}
         </div>
 
         <StartWorkoutSheet
-          isOpen={isStartSheetOpen}
+          isOpen={state.isStartSheetOpen}
           onClose={closeStartSheet}
           lastUsedTemplate={lastUsedTemplate}
           onContinueLast={handleContinueLast}
@@ -622,20 +515,20 @@ export default function Dashboard() {
           onAiCoach={openAiCoach}
         />
 
-        {smartBuilderMounted && (
+        {state.smartBuilderMounted && (
           <Suspense fallback={null}>
             <SmartWorkoutBuilderSheet
-              isOpen={isSmartBuilderOpen}
+              isOpen={state.isSmartBuilderOpen}
               onClose={closeSmartBuilder}
-              onTemplateSaved={() => void loadTemplates()}
+              onTemplateSaved={handleTemplateSaved}
             />
           </Suspense>
         )}
 
-        {recoveryModalMounted && (
+        {state.recoveryModalMounted && (
           <Suspense fallback={null}>
             <AddRecoveryModal
-              isOpen={isRecoveryModalOpen}
+              isOpen={state.isRecoveryModalOpen}
               onSave={handleSaveRecovery}
               onClose={closeRecoveryModal}
             />

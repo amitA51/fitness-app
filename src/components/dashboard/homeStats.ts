@@ -15,12 +15,8 @@
 // has already loaded.
 
 import type { WorkoutSession } from '../../types';
-import {
-  cardioActivityConfig,
-  cardioEffortsOf,
-  isCardioSession,
-  sessionCardioTotals,
-} from '../../utils/cardio';
+import { cardioActivityConfig } from '../../utils/cardio/activities';
+import { cardioEffortsOf, isCardioSession, sessionCardioTotals } from '../../utils/cardio/session';
 import {
   completedOnly,
   sessionVolume,

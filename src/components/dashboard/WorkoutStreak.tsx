@@ -12,7 +12,6 @@ import {
   addRestDay,
   computeStreakWithRests,
   getRestDays,
-  isRestDay,
   toRestDayKey,
   useRestDaysVersion,
 } from '../../utils/restDays';
@@ -44,41 +43,41 @@ export const WorkoutStreak = memo(function WorkoutStreak({
   sessions,
   recommendation,
 }: WorkoutStreakProps) {
-  const streak = useWorkoutStreak(sessions);
+  const { current: currentStreak, best: bestStreak, activeToday } = useWorkoutStreak(sessions);
   const restDaysVersion = useRestDaysVersion();
   const reduced = useReducedMotion();
   const currentRef = useRef<HTMLSpanElement>(null);
   const bestRef = useRef<HTMLSpanElement>(null);
 
   const [lastSeen] = useState<number>(readLastSeenStreak);
-  const shouldAnimate = streak.current > lastSeen;
+  const shouldAnimate = currentStreak > lastSeen;
   const glowEnabled = shouldAnimate && !reduced;
 
   useEffect(() => {
-    if (streak.current <= 0) return;
+    if (currentStreak <= 0) return;
     try {
-      localStorage.setItem(LAST_SEEN_STREAK_KEY, String(streak.current));
+      localStorage.setItem(LAST_SEEN_STREAK_KEY, String(currentStreak));
     } catch (err) {
       logger.app.warn('Failed to persist last-seen streak', err);
     }
-  }, [streak.current]);
+  }, [currentStreak]);
 
-  useCountUp(currentRef, streak.current, {
+  useCountUp(currentRef, currentStreak, {
     duration: DUR.base,
     pop: true,
     enabled: shouldAnimate,
   });
-  useCountUp(bestRef, streak.best, { duration: DUR.base, enabled: shouldAnimate });
+  useCountUp(bestRef, bestStreak, { duration: DUR.base, enabled: shouldAnimate });
 
   // Forgiving streak rescue: when current===0 && best>0, check whether marking
   // yesterday as a planned rest day via computeStreakWithRests rescues >= 2 days.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: restDaysVersion forces recompute when the rest-day ledger changes
   const rescueState = useMemo(() => {
+    const existingRests = restDaysVersion >= 0 ? getRestDays() : new Set<string>();
     const now = new Date();
     const todayKey = toRestDayKey(now);
-    const todayIsRest = isRestDay(todayKey);
+    const todayIsRest = existingRests.has(todayKey);
 
-    if (streak.current > 0 || streak.best <= 0) {
+    if (currentStreak > 0 || bestStreak <= 0) {
       return {
         canRescue: false,
         rescuedStreak: 0,
@@ -99,77 +98,50 @@ export const WorkoutStreak = memo(function WorkoutStreak({
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayKey = toRestDayKey(yesterday);
 
-    const existingRests = getRestDays();
     if (completedDays.has(yesterdayKey) || existingRests.has(yesterdayKey)) {
       return { canRescue: false, rescuedStreak: 0, yesterdayKey, todayKey, todayIsRest };
     }
 
     const withYesterdayRest = new Set([...existingRests, yesterdayKey]);
-    const { currentStreak } = computeStreakWithRests(completedDays, withYesterdayRest, now);
+    const { currentStreak: rescued } = computeStreakWithRests(
+      completedDays,
+      withYesterdayRest,
+      now
+    );
 
     return {
-      canRescue: currentStreak >= 2,
-      rescuedStreak: currentStreak,
+      canRescue: rescued >= 2,
+      rescuedStreak: rescued,
       yesterdayKey,
       todayKey,
       todayIsRest,
     };
-  }, [sessions, streak.current, streak.best, restDaysVersion]);
+  }, [sessions, currentStreak, bestStreak, restDaysVersion]);
 
   const handleRescueYesterday = () => {
     if (!rescueState.yesterdayKey) return;
     addRestDay(rescueState.yesterdayKey);
-    showToast('אתמול סומן כיום מנוחה — הרצף נשמר', { variant: 'info', duration: 3000 });
+    showToast('אתמול סומן כיום מנוחה, הרצף נשמר', { variant: 'info', duration: 3000 });
   };
 
   const handleMarkTodayRest = () => {
     addRestDay(rescueState.todayKey);
-    showToast('היום סומן כיום מנוחה — הרצף נשמר', { variant: 'info', duration: 3000 });
+    showToast('היום סומן כיום מנוחה, הרצף נשמר', { variant: 'info', duration: 3000 });
   };
 
-  if (streak.current === 0) {
+  if (currentStreak === 0) {
     if (!rescueState.canRescue) return null;
 
     return (
-      <div
-        role="status"
+      <output
         aria-label={`אפשר לשמור על רצף של ${rescueState.rescuedStreak} ימים`}
-        className={DASHBOARD_SURFACE_CARD}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          padding: '16px 18px',
-          color: 'var(--fs-ink)',
-        }}
+        className={`${DASHBOARD_SURFACE_CARD} db-streak-card`}
       >
         <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 36,
-              height: 36,
-              borderRadius: 9999,
-              background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
-              color: 'var(--fs-accent-text)',
-              flexShrink: 0,
-            }}
-          >
+          <span aria-hidden="true" className="db-streak-orb db-streak-orb--sm">
             <ShieldCheck size={18} strokeWidth={2} />
           </span>
-          <p
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: 13.5,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-              lineHeight: 1.4,
-            }}
-          >
+          <p className="db-streak-rescue-text">
             יום מנוחה אתמול? רצף של{' '}
             <span dir="ltr" className="kinetic-number" style={{ color: 'var(--fs-accent-text)' }}>
               {rescueState.rescuedStreak}
@@ -180,78 +152,36 @@ export const WorkoutStreak = memo(function WorkoutStreak({
         <button
           type="button"
           onClick={handleRescueYesterday}
-          className={`inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
-          style={{
-            minHeight: 44,
-            padding: '10px 16px',
-            background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
-            border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
-            color: 'var(--fs-heading)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13.5,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          className={`db-streak-rescue-btn inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
         >
           <CalendarCheck
             size={15}
             aria-hidden="true"
-            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+            className="shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
           />
           שמרו על הרצף · סימון אתמול כיום מנוחה
         </button>
-      </div>
+      </output>
     );
   }
 
-  const showTodayRestAction =
-    recommendation === 'rest' && !streak.activeToday && !rescueState.todayIsRest;
+  const showTodayRestAction = recommendation === 'rest' && !activeToday && !rescueState.todayIsRest;
 
   return (
-    <div
-      role="status"
-      aria-label={`רצף אימונים: ${streak.current} ימים`}
-      className={DASHBOARD_SURFACE_CARD}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        padding: '16px 18px',
-        color: 'var(--fs-ink)',
-      }}
+    <output
+      aria-label={`רצף אימונים: ${currentStreak} ימים`}
+      className={`${DASHBOARD_SURFACE_CARD} db-streak-card`}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span
-          aria-hidden="true"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 40,
-            height: 40,
-            borderRadius: 9999,
-            background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
-            color: 'var(--fs-accent-text)',
-            flexShrink: 0,
-          }}
-        >
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="db-streak-orb">
           <Flame size={19} strokeWidth={2} />
         </span>
 
-        <span
-          style={{
-            fontWeight: 500,
-            display: 'inline-flex',
-            alignItems: 'baseline',
-            gap: 6,
-            minWidth: 0,
-          }}
-        >
+        <span className="font-medium inline-flex items-baseline gap-1.5 min-w-0">
           <m.span
-            // The former GSAP tween started after the 0.6s count, glowed for one
-            // DUR.base pass, then yoyoed out for another. This key intentionally
-            // replays that same one-shot only when a new streak is earned.
-            key={`${streak.current}-${glowEnabled ? 'glow' : 'still'}`}
+            // Replays the one-shot glow pass only when a new streak is earned.
+            key={`${currentStreak}-${glowEnabled ? 'glow' : 'still'}`}
             initial={glowEnabled ? { filter: NO_GLOW } : false}
             animate={
               glowEnabled
@@ -274,89 +204,32 @@ export const WorkoutStreak = memo(function WorkoutStreak({
                   }
                 : { duration: 0 }
             }
-            style={{ display: 'inline-block' }}
+            className="inline-block"
           >
-            <span
-              ref={currentRef}
-              className="kinetic-number"
-              dir="ltr"
-              style={{
-                display: 'inline-block',
-                fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(24px, 5.5vw, 28px)',
-                fontWeight: 700,
-                lineHeight: 1,
-                letterSpacing: '-0.02em',
-                color: 'var(--fs-accent-text)',
-              }}
-            >
-              {streak.current}
+            <span ref={currentRef} className="kinetic-number db-streak-number" dir="ltr">
+              {currentStreak}
             </span>
           </m.span>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 15,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
-            {streak.current === 1 ? 'יום ברצף' : 'ימים ברצף'}
-          </span>
+          <span className="db-streak-unit">{currentStreak === 1 ? 'יום ברצף' : 'ימים ברצף'}</span>
         </span>
 
-        {streak.activeToday && (
-          <span
-            aria-label="פעיל היום"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '3px 9px',
-              borderRadius: 9999,
-              background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-              color: 'var(--fs-accent-text)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              lineHeight: 1.2,
-              flexShrink: 0,
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'inline-block',
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: 'var(--fs-accent)',
-              }}
-            />
+        {activeToday && (
+          <span aria-label="פעיל היום" className="db-streak-today-pill">
+            <span aria-hidden="true" className="db-streak-today-dot" />
             היום
           </span>
         )}
 
-        {streak.best > streak.current && (
-          <span
-            style={{
-              marginInlineStart: 'auto',
-              color: 'var(--fs-muted)',
-              fontSize: 13,
-              fontFamily: 'var(--font-body)',
-              flexShrink: 0,
-              whiteSpace: 'nowrap',
-            }}
-          >
+        {bestStreak > currentStreak && (
+          <span className="db-streak-best">
             שיא{' '}
             <span
               ref={bestRef}
-              className="kinetic-number"
+              className="kinetic-number font-bold"
               dir="ltr"
-              style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+              style={{ color: 'var(--fs-ink)' }}
             >
-              {streak.best}
+              {bestStreak}
             </span>
           </span>
         )}
@@ -366,28 +239,18 @@ export const WorkoutStreak = memo(function WorkoutStreak({
         <button
           type="button"
           onClick={handleMarkTodayRest}
-          className={`inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
-          style={{
-            minHeight: 44,
-            padding: '10px 14px',
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-            color: 'var(--fs-ink)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13.5,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className={`db-streak-rest-btn inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
         >
           <CalendarCheck
             size={15}
             aria-hidden="true"
-            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+            className="shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
           />
           סימון היום כיום מנוחה
         </button>
       )}
-    </div>
+    </output>
   );
 });
 

@@ -1,0 +1,468 @@
+/* ============================================================================
+   ExercisesPage — Exercise Library & How-To Guide Browser
+   Tokens only (tokens.css); logical properties only (RTL-first).
+   4-state parity: Light, Dark, Light HC, Dark HC + Reduced Motion.
+   ============================================================================ */
+
+.ex-page {
+  background: var(--fs-bg);
+}
+
+.ex-page-content {
+  padding-top: 14px;
+}
+
+/* ---- Search & Filter Toolbar -------------------------------------------- */
+
+.ex-search-label {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-search-icon {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--fs-muted);
+  pointer-events: none;
+}
+
+.ex-search-input {
+  width: 100%;
+  min-height: 46px;
+  padding-inline-start: 42px;
+  padding-inline-end: 14px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  box-shadow: var(--elevation-1);
+}
+
+.ex-search-input--has-clear {
+  padding-inline-end: 48px;
+}
+
+.ex-search-clear {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  border: none;
+  color: var(--fs-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ex-camera-toggle {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: color-mix(in srgb, var(--fs-accent) 11%, var(--fs-surface));
+  color: var(--fs-accent-text);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 36%, transparent);
+}
+
+.ex-camera-toggle--active {
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  border-color: var(--fs-accent);
+}
+
+.ex-camera-badge {
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+}
+
+.ex-camera-badge--active {
+  background: color-mix(in srgb, var(--color-ink-on-accent) 16%, transparent);
+}
+
+.ex-result-count {
+  display: inline-block;
+  margin: 0;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-reset-chip {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--fs-link);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ex-chip-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ex-filter-chip {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border);
+}
+
+.ex-filter-chip--equipment {
+  padding-inline: 14px;
+  font-size: 13px;
+  background: var(--fs-surface-2);
+}
+
+.ex-filter-chip--selected {
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  border-color: transparent;
+}
+
+/* ---- Library Card ------------------------------------------------------- */
+
+.ex-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elevation-1);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 150ms var(--ease-out), border-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ex-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.ex-card-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.015em;
+  color: var(--fs-ink);
+}
+
+.ex-card-en {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--fs-muted);
+}
+
+.ex-card-chevron {
+  color: var(--fs-muted);
+}
+
+.ex-chip-primary {
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+}
+
+.ex-chip-outline {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-chip-camera {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, transparent);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+}
+
+.ex-card-pr-strip {
+  border-top: 1px solid var(--color-separator);
+}
+
+.ex-card-pr-label {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-card-pr-icon {
+  color: var(--fs-accent-text);
+}
+
+.ex-card-pr-value {
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+}
+
+.ex-muted-unit {
+  color: var(--fs-muted);
+  font-weight: 500;
+}
+
+.ex-accent-text {
+  color: var(--fs-accent-text);
+}
+
+/* ---- Detail Sheet Body -------------------------------------------------- */
+
+.ex-detail-en {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-detail-notes {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-detail-steps-card {
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-xl);
+}
+
+.ex-detail-section-title {
+  color: var(--fs-ink);
+  font-family: var(--font-display);
+}
+
+.ex-detail-section-title--muted {
+  color: var(--fs-muted);
+  font-family: var(--font-display);
+}
+
+.ex-detail-step-item {
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+}
+
+.ex-detail-step-badge {
+  width: 22px;
+  height: 22px;
+  background: var(--fs-surface);
+  color: var(--fs-accent-text);
+}
+
+.ex-detail-image-frame {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface-2);
+}
+
+.ex-detail-image {
+  aspect-ratio: 850 / 567;
+}
+
+.ex-detail-muscle-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.ex-detail-muscle-legend {
+  border-top: 1px solid var(--color-separator);
+}
+
+.ex-detail-legend-row {
+  color: var(--fs-ink);
+}
+
+.ex-detail-legend-label {
+  color: var(--fs-muted);
+  font-weight: 600;
+}
+
+.ex-detail-dot-primary {
+  width: 9px;
+  height: 9px;
+  background: var(--fs-accent);
+}
+
+.ex-detail-dot-secondary {
+  width: 9px;
+  height: 9px;
+  background: color-mix(in srgb, var(--fs-accent) 42%, var(--fs-surface-2));
+}
+
+/* ---- History Section ---------------------------------------------------- */
+
+.ex-history-error {
+  background: var(--color-error-muted);
+  border-radius: var(--radius-lg);
+  color: var(--fs-ink);
+}
+
+.ex-history-error-icon {
+  color: var(--color-error-fg);
+  flex-shrink: 0;
+}
+
+.ex-history-retry-btn {
+  min-height: 44px;
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ex-history-kpi {
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.ex-history-kpi-label {
+  color: var(--fs-muted);
+}
+
+.ex-history-kpi-val {
+  color: var(--fs-ink);
+  font-family: var(--font-display);
+}
+
+.ex-history-kpi-val--accent {
+  color: var(--fs-accent-text);
+  font-family: var(--font-display);
+}
+
+.ex-history-set-row {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ex-history-set-date {
+  color: var(--fs-muted);
+  font-size: 13px;
+}
+
+.ex-history-set-val {
+  color: var(--fs-ink);
+}
+
+.ex-history-rpe {
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+}
+
+.ex-history-empty {
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.ex-history-empty-icon {
+  background: var(--fs-surface);
+  color: var(--fs-accent-text);
+}
+
+.ex-history-empty-copy {
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+}
+
+/* ---- Sheet Footer & Page Empty / Load More ------------------------------ */
+
+.ex-footer-btn-primary {
+  min-height: 48px;
+  font-size: 15.5px;
+  padding-block: 12px;
+  padding-inline: 18px;
+}
+
+.ex-footer-btn-secondary {
+  min-height: 48px;
+  font-size: 15px;
+  padding-block: 12px;
+  padding-inline: 18px;
+}
+
+.ex-empty-icon {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2));
+  color: var(--fs-accent-text);
+}
+
+.ex-empty-title {
+  font-family: var(--font-display);
+  color: var(--fs-heading);
+  line-height: 1.25;
+}
+
+.ex-empty-desc {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
+.ex-empty-reset-btn {
+  min-height: 48px;
+  padding-inline: 24px;
+  font-size: 15px;
+}
+
+.ex-load-more-btn {
+  min-height: 48px;
+  padding-inline: 28px;
+  font-size: 15px;
+}
+
+/* ---- High-Contrast Parity (Light HC + Dark HC) -------------------------- */
+
+html.high-contrast .ex-card,
+html.a11y-contrast-high .ex-card,
+html.high-contrast .ex-search-input,
+html.a11y-contrast-high .ex-search-input,
+html.high-contrast .ex-detail-muscle-card,
+html.a11y-contrast-high .ex-detail-muscle-card,
+html.high-contrast .ex-history-set-row,
+html.a11y-contrast-high .ex-history-set-row {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+html.high-contrast .ex-camera-toggle,
+html.a11y-contrast-high .ex-camera-toggle,
+html.high-contrast .ex-filter-chip,
+html.a11y-contrast-high .ex-filter-chip {
+  border-width: 1.5px;
+}
+
+html.high-contrast .ex-camera-toggle:not(.ex-camera-toggle--active),
+html.a11y-contrast-high .ex-camera-toggle:not(.ex-camera-toggle--active) {
+  background: var(--fs-surface);
+  border-color: var(--fs-accent);
+}
+
+/* ---- Reduced Motion ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-card:hover {
+    transform: none;
+  }
+}
+
+html.reduce-motion .ex-card:hover,
+html.a11y-reduce-motion .ex-card:hover {
+  transform: none;
+}

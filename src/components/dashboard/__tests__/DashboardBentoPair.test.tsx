@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../../../types';
-import { buildCardioSession } from '../../../utils/cardio';
+import { buildCardioSession } from '../../../utils/cardio/session';
+import { DashboardBentoPair } from '../DashboardBentoPair';
 import {
-  DashboardBentoPair,
   computeCardioDistanceDeltaPct,
   computeDashboardBentoMetrics,
   countCompletedWorkingSets,
-} from '../DashboardBentoPair';
+} from '../dashboardBentoMetrics';
 
 // Fixed Wednesday inside a Sunday-based week (Sun 2026-05-10 .. Sat 2026-05-16)
 const WED = new Date(2026, 4, 13, 12, 0, 0, 0);

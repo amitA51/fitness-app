@@ -1,3 +1,5 @@
+import './dashboard.css';
+
 /**
  * Shared Dashboard surface & interaction class contracts.
  *

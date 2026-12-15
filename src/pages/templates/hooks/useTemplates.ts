@@ -11,7 +11,7 @@ import {
   updateWorkoutTemplate,
 } from '../../../services/workoutDb';
 import type { WorkoutTemplate, WorkoutTemplateExercise } from '../../../types';
-import type { TemplateExerciseInput } from '../components/CreateTemplateModal';
+import type { TemplateExerciseInput } from '../types';
 
 /** Legacy: the free-quota trigger was dropped (2026-08). Kept only so a stale server rejection still maps to an honest message. */
 const FREE_TEMPLATE_LIMIT_MESSAGE = 'לא הצלחנו לשמור את התבנית. בדקו את החיבור ונסו שוב.';
@@ -32,10 +32,7 @@ export function useTemplates() {
       setError(null);
       // First-run seeding: a brand-new library gets the built-in Hebrew
       // starter templates, so the home screen's recommended path ("בחרו תבנית
-      // מוכנה") always lands on real content instead of a dead end. Safe since
-      // the free-quota trigger was dropped (20260824000000) — the loop can no
-      // longer fail halfway against a 3-template cap. Idempotent: it checks
-      // for existing built-ins first and is skipped once any template exists.
+      // מוכנה") always lands on real content instead of a dead end.
       if ((await getWorkoutTemplateCount()) === 0) {
         await initializeBuiltInWorkoutTemplates();
       }
@@ -49,20 +46,26 @@ export function useTemplates() {
   }, []);
 
   useEffect(() => {
-    loadTemplates();
+    void loadTemplates();
     return onTemplatesChanged(loadTemplates);
   }, [loadTemplates]);
 
   const { favorites, regular } = useMemo(() => {
-    const sorted = [...templates].sort((a, b) => {
+    const sorted = templates.slice().sort((a, b) => {
       const aTime = a.lastUsed ? new Date(a.lastUsed).getTime() : 0;
       const bTime = b.lastUsed ? new Date(b.lastUsed).getTime() : 0;
       return bTime - aTime;
     });
-    return {
-      favorites: sorted.filter((t) => t.isFavorite),
-      regular: sorted.filter((t) => !t.isFavorite),
-    };
+    const favList: WorkoutTemplate[] = [];
+    const regularList: WorkoutTemplate[] = [];
+    for (const template of sorted) {
+      if (template.isFavorite) {
+        favList.push(template);
+      } else {
+        regularList.push(template);
+      }
+    }
+    return { favorites: favList, regular: regularList };
   }, [templates]);
 
   /** Maps the sheet's draft rows onto the stored template shape, preserving
@@ -102,9 +105,6 @@ export function useTemplates() {
         timesUsed: 0,
         isFavorite: false,
       }).catch((err) => {
-        // Legacy quota rejections (trigger dropped) still map to an honest
-        // message instead of the old paywall redirect — same shape as
-        // handleDuplicate below.
         if (isFreeTemplateLimitError(err)) {
           showToast(FREE_TEMPLATE_LIMIT_MESSAGE, 'error');
           setShowCreateModal(false);
@@ -113,9 +113,6 @@ export function useTemplates() {
         throw err;
       });
       if (!newTemplate) return;
-      // Stay on the templates screen. Saving a template used to navigate
-      // straight into a live workout, so the user never saw the thing they
-      // just built and had no way back in to add exercises.
       setTemplates((prev) => [...prev, newTemplate]);
       setShowCreateModal(false);
       showToast('התבנית נשמרה');
@@ -197,8 +194,6 @@ export function useTemplates() {
       timesUsed: 0,
       isFavorite: false,
     }).catch((err) => {
-      // Legacy quota rejections (trigger dropped) still map to an honest
-      // message instead of the old paywall redirect.
       if (isFreeTemplateLimitError(err)) {
         showToast(FREE_TEMPLATE_LIMIT_MESSAGE, 'error');
         setShowCreateModal(false);

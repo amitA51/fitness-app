@@ -6,6 +6,8 @@ import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 
 const COACH_PLAN_LOOKAHEAD_DAYS = 14;
+const HE_WEEKDAY_FMT = new Intl.DateTimeFormat('he-IL', { weekday: 'long' });
+const HE_DAY_MONTH_FMT = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' });
 
 export interface CoachPlan {
   coached: boolean;
@@ -18,7 +20,7 @@ export function useCoachPlan(refreshKey = 0): CoachPlan {
   const [plan, setPlan] = useState<CoachPlan>(NO_COACH_PLAN);
 
   useEffect(() => {
-    void refreshKey;
+    if (refreshKey < 0) return;
     let active = true;
     const load = async () => {
       try {
@@ -63,16 +65,18 @@ export function pickCoachFocus(
   today: string
 ): CoachFocus {
   if (!plan.coached) return { kind: 'none' };
-  const planned = plan.rows.filter((r) => r.status === 'planned');
-  const todayRow = planned.find((r) => r.scheduledDate === today);
-  if (todayRow) {
-    return cardShowsToday
-      ? { kind: 'today', title: todayRow.title?.trim() || null }
-      : { kind: 'none' };
+  let nextRow: ScheduledWorkout | null = null;
+  for (const r of plan.rows) {
+    if (r.status !== 'planned') continue;
+    if (r.scheduledDate === today) {
+      return cardShowsToday ? { kind: 'today', title: r.title?.trim() || null } : { kind: 'none' };
+    }
+    if (!nextRow && r.scheduledDate > today) {
+      nextRow = r;
+    }
   }
-  const next = planned.find((r) => r.scheduledDate > today);
-  if (!next) return { kind: 'none' };
-  return { kind: 'next', title: next.title?.trim() || null, date: next.scheduledDate };
+  if (!nextRow) return { kind: 'none' };
+  return { kind: 'next', title: nextRow.title?.trim() || null, date: nextRow.scheduledDate };
 }
 
 const isolate = (text: string): string => `\u2068${text}\u2069`;
@@ -83,8 +87,8 @@ function upcomingDayLabel(dateKey: string, now: Date): string {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.round((date.getTime() - startOfToday.getTime()) / 86_400_000);
   if (days === 1) return 'מחר';
-  if (days > 1 && days < 7) return `ב${date.toLocaleDateString('he-IL', { weekday: 'long' })}`;
-  return `ב־${date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}`;
+  if (days > 1 && days < 7) return `ב${HE_WEEKDAY_FMT.format(date)}`;
+  return `ב־${HE_DAY_MONTH_FMT.format(date)}`;
 }
 
 export function coachHeaderLine(focus: CoachFocus, now: Date): string | null {

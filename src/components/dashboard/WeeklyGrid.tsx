@@ -5,8 +5,11 @@ import { useIsRTL } from '../../hooks/useIsRTL';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { WorkoutSession } from '../../types';
 import { DAYS, HEBREW_DAYS, getWeekEnd, getWeekStart, toLocalDateStr } from '../../utils/dateUtils';
-import { addRestDay, isRestDay, removeRestDay, useRestDaysVersion } from '../../utils/restDays';
+import { addRestDay, getRestDays, removeRestDay, useRestDaysVersion } from '../../utils/restDays';
 import { showToast } from '../ui/GlobalToast';
+import './dashboard.css';
+
+const HE_SHORT_MONTH_FMT = new Intl.DateTimeFormat('he-IL', { month: 'short' });
 
 interface WeeklyGridProps {
   sessions: WorkoutSession[];
@@ -50,15 +53,16 @@ export const WeeklyGrid = memo(function WeeklyGrid({
     if (!el) return;
     el.style.setProperty('--helio-active', '0');
   }, []);
-  // Temporal direction → visual arrow. "Back/past" points toward the reading
+
+  // Temporal direction -> visual arrow. "Back/past" points toward the reading
   // origin (right in RTL, left in LTR); "next/future" points the other way.
   const PrevIcon = isRTL ? ChevronRight : ChevronLeft;
   const NextIcon = isRTL ? ChevronLeft : ChevronRight;
 
-  const restDaysVersion = useRestDaysVersion(); // re-render when the ledger changes
+  const restDaysVersion = useRestDaysVersion();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: restDaysVersion deliberately forces recompute — isRestDay() reads external ledger state inside the memo
   const { days, weekLabel, isCurrentWeek } = useMemo(() => {
+    const restDaySet = restDaysVersion >= 0 ? getRestDays() : new Set<string>();
     const now = new Date();
     const currentWeekStart = getWeekStart(now);
     const targetWeekStart = new Date(currentWeekStart);
@@ -66,14 +70,16 @@ export const WeeklyGrid = memo(function WeeklyGrid({
 
     const weekEnd = getWeekEnd(targetWeekStart);
     const todayKey = toLocalDateStr(now);
-    const done = new Set(
-      sessions.flatMap((s) => {
-        if (s.status !== 'completed') return [];
-        if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) return [s.date];
+    const done = new Set<string>();
+    for (const s of sessions) {
+      if (s.status !== 'completed') continue;
+      if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) {
+        done.add(s.date);
+      } else {
         const parsed = new Date(s.startTime);
-        return Number.isNaN(parsed.getTime()) ? [] : [toLocalDateStr(parsed)];
-      })
-    );
+        if (!Number.isNaN(parsed.getTime())) done.add(toLocalDateStr(parsed));
+      }
+    }
 
     const daysArray = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(targetWeekStart);
@@ -84,25 +90,25 @@ export const WeeklyGrid = memo(function WeeklyGrid({
         dayName: HEBREW_DAYS[d.getDay()],
         active: done.has(dateStr),
         isToday: dateStr === todayKey,
-        rest: isRestDay(dateStr),
+        rest: restDaySet.has(dateStr),
         dateKey: dateStr,
         date: d,
       };
     });
 
-    let weekLabel: string;
+    let label: string;
     if (weekOffset === 0) {
-      weekLabel = 'השבוע';
+      label = 'השבוע';
     } else if (weekOffset === -1) {
-      weekLabel = 'שבוע שעבר';
+      label = 'שבוע שעבר';
     } else if (weekOffset === 1) {
-      weekLabel = 'שבוע הבא';
+      label = 'שבוע הבא';
     } else {
       const startDay = targetWeekStart.getDate();
       const endDay = weekEnd.getDate();
-      const startMonth = targetWeekStart.toLocaleDateString('he-IL', { month: 'short' });
-      const endMonth = weekEnd.toLocaleDateString('he-IL', { month: 'short' });
-      weekLabel =
+      const startMonth = HE_SHORT_MONTH_FMT.format(targetWeekStart);
+      const endMonth = HE_SHORT_MONTH_FMT.format(weekEnd);
+      label =
         startMonth === endMonth
           ? `${startDay} - ${endDay} ${startMonth}`
           : `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
@@ -110,93 +116,38 @@ export const WeeklyGrid = memo(function WeeklyGrid({
 
     return {
       days: daysArray,
-      weekLabel,
+      weekLabel: label,
       isCurrentWeek: weekOffset === 0,
     };
-    // restDaysVersion: isRestDay() reads the ledger during memo construction.
   }, [sessions, weekOffset, restDaysVersion]);
+
+  const isPerfectWeek = days.every((d) => d.active);
 
   return (
     <div>
       {/* Week navigation */}
       {!compact && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 14,
-          }}
-        >
+        <div className="db-week-nav">
           <button
             type="button"
             onClick={onPrevWeek}
-            className="focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              border: '1px solid var(--color-border)',
-              background: 'var(--fs-surface)',
-              cursor: 'pointer',
-              color: 'var(--fs-ink)',
-            }}
+            className="db-week-nav-btn focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
             aria-label="שבוע קודם"
           >
             <PrevIcon size={18} aria-hidden="true" />
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 15,
-                color: 'var(--fs-ink)',
-              }}
-            >
-              {weekLabel}
-            </span>
-            {isCurrentWeek && (
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  background: 'var(--fs-accent)',
-                  color: 'var(--color-ink-on-accent)',
-                  padding: '2px 8px',
-                  fontWeight: 700,
-                  borderRadius: 'var(--radius-full)',
-                  lineHeight: 1.3,
-                }}
-              >
-                היום
-              </span>
-            )}
+          <div className="flex items-center gap-2">
+            <span className="db-week-nav-label">{weekLabel}</span>
+            {isCurrentWeek && <span className="db-week-today-badge">היום</span>}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onNextWeek}
               disabled={weekOffset >= 0}
-              className="focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 44,
-                height: 44,
-                borderRadius: 14,
-                border: '1px solid var(--color-border)',
-                background: 'var(--fs-surface)',
-                cursor: weekOffset >= 0 ? 'not-allowed' : 'pointer',
-                color: 'var(--fs-ink)',
-                opacity: weekOffset >= 0 ? 0.35 : 1,
-              }}
+              className="db-week-nav-btn focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
               aria-label="שבוע הבא"
             >
               <NextIcon size={18} aria-hidden="true" />
@@ -212,33 +163,23 @@ export const WeeklyGrid = memo(function WeeklyGrid({
         onPointerLeave={handleStripPointerLeave}
         onPointerUp={handleStripPointerLeave}
         onPointerCancel={handleStripPointerLeave}
-        className="helio-week-strip"
-        style={{
-          display: 'grid',
-          // minmax(0, 1fr): the .day-cell min-height (48px) + aspect-ratio gives
-          // each column a 48px min-content width, which overflows narrow screens
-          // and clips the last day. Allow columns to shrink below min-content.
-          gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-          gap: 3,
-          padding: 2,
-        }}
+        className="helio-week-strip db-week-grid"
       >
         <span className="helio-week-trail" aria-hidden="true" />
         {days.map((day) => {
-          const isPerfectWeek = days.every((d) => d.active);
-          const classes = ['day-cell', 'focus-ring', 'transition-ui'];
+          const classes = ['day-cell', 'db-week-cell', 'focus-ring', 'transition-ui'];
           if (day.active) classes.push('done');
           if (isPerfectWeek && day.active) classes.push('perfect-week');
           if (day.isToday) classes.push('today');
           if (day.rest && !day.active) classes.push('rest');
 
           // State is conveyed visually by color only — voice it for screen
-          // readers: "יום ראשון — אימון הושלם" / "יום מנוחה" / "ללא אימון".
+          // readers: "יום ראשון, אימון הושלם" / "יום מנוחה" / "ללא אימון".
           const ariaLabel = [
             `יום ${day.dayName}`,
             ...(day.isToday ? ['היום'] : []),
-            day.active ? 'אימון הושלם' : day.rest ? 'יום מנוחה — הרצף נשמר' : 'ללא אימון',
-          ].join(' — ');
+            day.active ? 'אימון הושלם' : day.rest ? 'יום מנוחה, הרצף נשמר' : 'ללא אימון',
+          ].join(', ');
 
           const toggleRest = (): void => {
             if (day.active) return;
@@ -250,7 +191,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               });
             } else {
               addRestDay(day.dateKey);
-              showToast(`יום ${day.dayName} סומן כיום מנוחה — הרצף נשמר`, {
+              showToast(`יום ${day.dayName} סומן כיום מנוחה, הרצף נשמר`, {
                 variant: 'info',
                 duration: 2400,
               });
@@ -263,6 +204,12 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               ? '. הקישו לביטול סימון יום מנוחה'
               : '. הקישו לסימון יום מנוחה';
 
+          const dotClass = day.active
+            ? isPerfectWeek
+              ? 'db-week-today-dot db-week-today-dot--perfect'
+              : 'db-week-today-dot db-week-today-dot--done'
+            : 'db-week-today-dot';
+
           return (
             <button
               key={day.dateKey}
@@ -270,60 +217,21 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               onClick={toggleRest}
               aria-label={`${ariaLabel}${actionHint}`}
               className={classes.join(' ')}
-              style={{
-                // width: 100% pins the cell to its track so aspect-ratio derives
-                // height from width (not the 48px min-height transferred back as
-                // width, which overflowed the row on narrow screens).
-                width: '100%',
-                aspectRatio: '1 / 1',
-                fontSize: day.isToday ? 15 : 14,
-                fontWeight: day.isToday || day.active ? 700 : 600,
+              style={
                 // Fill and ink for every state live in `.day-cell*` — one source
                 // of truth. The only thing left inline is the today ring on an
-                // ALREADY-TRAINED cell: `.day-cell.today` draws its ring in
-                // --fs-accent, which IS the dark trained fill (1.00:1 — the ring
-                // disappears). On a filled cell the ring is redrawn in the fill's
-                // own ink instead: 15.12:1 light / 10.98:1 dark.
-                ...(day.active && day.isToday
+                // ALREADY-TRAINED cell, redrawn in the fill's own ink.
+                day.active && day.isToday
                   ? { boxShadow: 'inset 0 0 0 1.5px var(--nav-pill-text)' }
-                  : {}),
-              }}
+                  : undefined
+              }
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 2,
-                  lineHeight: 1,
-                }}
-              >
+              <span className="db-week-cell-inner">
                 <span>{day.letter}</span>
                 {day.isToday ? (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 4,
-                      height: 4,
-                      borderRadius: 9999,
-                      background: day.active
-                        ? isPerfectWeek
-                          ? 'var(--color-ink-on-accent)'
-                          : 'var(--nav-pill-text)'
-                        : 'var(--fs-accent)',
-                    }}
-                  />
+                  <span aria-hidden="true" className={dotClass} />
                 ) : day.rest && !day.active ? (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 4,
-                      height: 4,
-                      borderRadius: 9999,
-                      border: '1.5px solid currentColor',
-                    }}
-                  />
+                  <span aria-hidden="true" className="db-week-rest-dot" />
                 ) : null}
               </span>
             </button>
@@ -333,16 +241,8 @@ export const WeeklyGrid = memo(function WeeklyGrid({
 
       {/* Discovery hint — rest-day affordance is invisible until needed. */}
       {!compact && (
-        <p
-          style={{
-            margin: '10px 2px 0',
-            color: 'var(--fs-muted)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            lineHeight: 1.5,
-          }}
-        >
-          יום מנוחה מתוכנן שומר על הרצף — הקישו על יום פנוי בשבוע כדי לסמן אותו.
+        <p className="db-week-hint">
+          יום מנוחה מתוכנן שומר על הרצף. הקישו על יום פנוי בשבוע כדי לסמן אותו.
         </p>
       )}
     </div>

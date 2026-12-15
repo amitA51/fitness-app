@@ -1,7 +1,7 @@
 import { ChevronLeft, Footprints, TrendingDown, TrendingUp } from 'lucide-react';
-import { type ReactNode, memo } from 'react';
-import { UNIT_KM, formatKm } from '../../utils/cardio';
-import { SegmentedArcGauge } from '../atmospheric';
+import { type ReactNode, memo, useMemo } from 'react';
+import { UNIT_KM, formatKm } from '../../utils/cardio/format';
+import { SegmentedArcGauge } from '../atmospheric/SegmentedArcGauge';
 import { TACTILE_PRESS } from './surfaceStyles';
 
 interface WeekHeroProps {
@@ -15,6 +15,8 @@ interface WeekHeroProps {
   distanceKm?: number;
   /** The week's seven day cells, rendered inside the recessed lower tray. */
   strip?: ReactNode;
+  /** Idiomatic children alternative to `strip` for the recessed lower tray. */
+  children?: ReactNode;
   /** One quiet link to the full history, in the header row. */
   historyAction?: { label: string; onClick: () => void };
 }
@@ -25,6 +27,7 @@ export const WeekHero = memo(function WeekHero({
   volumeDeltaPct,
   distanceKm = 0,
   strip,
+  children,
   historyAction,
 }: WeekHeroProps) {
   const pct =
@@ -34,13 +37,23 @@ export const WeekHero = memo(function WeekHero({
         ? 100
         : 0;
   const up = (volumeDeltaPct ?? 0) >= 0;
+  const trayContent = strip ?? children;
+
+  const gaugeValue = useMemo(
+    () => (
+      <span className="inline-flex items-baseline gap-0.5">
+        <span>{sessions}</span>
+        {target !== null && <span className="db-week-target-denom">/{target}</span>}
+      </span>
+    ),
+    [sessions, target]
+  );
 
   return (
     <section
       data-atmo="readiness"
-      className="atmo-hero-card"
+      className="atmo-hero-card db-week-hero"
       aria-labelledby="week-hero-kicker"
-      style={{ display: 'grid', gap: 12 }}
     >
       {/* Top strip: pill badge + delta + history link */}
       <div className="flex items-center justify-between gap-2">
@@ -50,26 +63,7 @@ export const WeekHero = memo(function WeekHero({
           </span>
 
           {volumeDeltaPct !== null && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                flexShrink: 0,
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-full)',
-                background: up ? 'rgba(var(--atmo-nutrition-rgb), 0.14)' : 'var(--atmo-control-bg)',
-                border: up
-                  ? '1px solid rgba(var(--atmo-nutrition-rgb), 0.28)'
-                  : '1px solid var(--atmo-control-border)',
-                color: up ? 'var(--atmo-nutrition-text)' : 'var(--fs-muted)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 700,
-                lineHeight: 1.2,
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <span className={`db-week-delta ${up ? 'db-week-delta--up' : ''}`}>
               {up ? (
                 <TrendingUp size={13} aria-hidden="true" />
               ) : (
@@ -88,26 +82,15 @@ export const WeekHero = memo(function WeekHero({
           <button
             type="button"
             onClick={historyAction.onClick}
-            className={`section-heading-action focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
-            style={{
-              flexShrink: 0,
-              minHeight: 44,
-              paddingInline: 4,
-              color: 'var(--atmo-text)',
-            }}
+            className={`section-heading-action db-week-history-btn focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
           >
             {historyAction.label}
-            <ChevronLeft
-              size={15}
-              aria-hidden="true"
-              className="ltr:rotate-180"
-              style={{ flexShrink: 0 }}
-            />
+            <ChevronLeft size={15} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
           </button>
         )}
       </div>
 
-      {/* Center Segmented Radial Arc Gauge — keep sublabel concise inside the horseshoe opening so it never collides with lower arc ticks */}
+      {/* Center Segmented Radial Arc Gauge — keep sublabel concise inside the horseshoe opening */}
       <SegmentedArcGauge
         progress={pct}
         compact
@@ -117,51 +100,21 @@ export const WeekHero = memo(function WeekHero({
             : `${sessions} אימונים השבוע`) +
           (distanceKm > 0 ? `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי` : '')
         }
-        value={
-          <span className="inline-flex items-baseline gap-0.5">
-            <span>{sessions}</span>
-            {target !== null && (
-              <span
-                style={{
-                  fontSize: 21,
-                  fontWeight: 600,
-                  letterSpacing: '-0.02em',
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                /{target}
-              </span>
-            )}
-          </span>
-        }
+        value={gaugeValue}
         sublabel={target !== null ? 'אימונים השבוע' : 'אימונים הושלמו'}
       />
 
       {/* Cardio distance pill below the arc baseline so it never crowds the radial ticks */}
       {distanceKm > 0 && (
         <div className="flex justify-center -mt-1">
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '3px 10px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--atmo-control-bg)',
-              border: '1px solid var(--atmo-control-border)',
-              color: 'var(--fs-ink)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              lineHeight: 1.25,
-            }}
-          >
+          <span className="db-week-cardio-pill">
             <Footprints
               size={12}
               aria-hidden="true"
-              style={{ color: 'var(--atmo-accent)', flexShrink: 0 }}
+              className="shrink-0"
+              style={{ color: 'var(--atmo-accent)' }}
             />
-            <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
+            <span dir="ltr" className="kinetic-number font-bold">
               {formatKm(distanceKm)}
             </span>
             <span style={{ color: 'var(--fs-muted)' }}>{UNIT_KM} אירובי השבוע</span>
@@ -170,18 +123,7 @@ export const WeekHero = memo(function WeekHero({
       )}
 
       {/* Recessed 7-day strip tray — lean inline padding maximizes 7-cell tap width on 390px viewports */}
-      {strip && (
-        <div
-          style={{
-            borderRadius: 18,
-            padding: '6px 3px',
-            background: 'var(--atmo-tray-bg)',
-            border: '1px solid var(--atmo-tray-border)',
-          }}
-        >
-          {strip}
-        </div>
-      )}
+      {trayContent && <div className="db-week-tray">{trayContent}</div>}
     </section>
   );
 });

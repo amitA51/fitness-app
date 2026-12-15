@@ -1,0 +1,178 @@
+import { Camera, RotateCcw, Search, X } from 'lucide-react';
+import { memo, useId, useRef } from 'react';
+import { cn } from '../../utils/styles';
+import {
+  EQUIPMENT_FILTER_CHIPS,
+  MUSCLE_FILTER_CHIPS,
+  TOTAL_CAMERA_SUPPORTED,
+} from './catalogIndex';
+import './exercisesPage.css';
+
+interface ExerciseFilterToolbarProps {
+  searchQuery: string;
+  selectedMuscle: string;
+  selectedEquipment: string;
+  cameraOnly: boolean;
+  filteredCount: number;
+  hasActiveFilters: boolean;
+  onSearchChange: (query: string) => void;
+  onMuscleChange: (muscleKey: string) => void;
+  onEquipmentChange: (equipmentKey: string) => void;
+  onToggleCameraOnly: () => void;
+  onResetFilters: () => void;
+}
+
+export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
+  searchQuery,
+  selectedMuscle,
+  selectedEquipment,
+  cameraOnly,
+  filteredCount,
+  hasActiveFilters,
+  onSearchChange,
+  onMuscleChange,
+  onEquipmentChange,
+  onToggleCameraOnly,
+  onResetFilters,
+}: ExerciseFilterToolbarProps) {
+  const searchInputId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <section aria-label="חיפוש וסינון תרגילים" className="flex flex-col gap-3">
+      {/* Search field with visible accessible label above */}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={searchInputId} className="ex-search-label text-xs font-semibold">
+          חיפוש תרגיל
+        </label>
+        <div className="relative w-full">
+          <Search size={17} aria-hidden="true" className="ex-search-icon" />
+          <input
+            ref={searchInputRef}
+            id={searchInputId}
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            dir="auto"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="חיפוש לפי שם, שריר או ציוד..."
+            className={cn(
+              'ex-search-input focus-ring',
+              searchQuery.length > 0 && 'ex-search-input--has-clear'
+            )}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                onSearchChange('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label="ניקוי החיפוש"
+              className="ex-search-clear inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100 transition-transform focus-ring"
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Dedicated Camera-Supported Toggle + Active Results Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onToggleCameraOnly}
+          aria-pressed={cameraOnly}
+          className={cn(
+            'ex-camera-toggle inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+            cameraOnly && 'ex-camera-toggle--active'
+          )}
+        >
+          <Camera size={16} strokeWidth={2.2} aria-hidden="true" />
+          <span>נתמך במצלמה</span>
+          <span
+            dir="ltr"
+            className={cn(
+              'ex-camera-badge kinetic-number rounded-full px-2 py-0.5 text-xs font-bold',
+              cameraOnly && 'ex-camera-badge--active'
+            )}
+          >
+            {TOTAL_CAMERA_SUPPORTED}
+          </span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <output aria-live="polite" className="ex-result-count text-xs font-semibold">
+            <span dir="ltr" className="kinetic-number">
+              {filteredCount}
+            </span>{' '}
+            {filteredCount === 1 ? 'תרגיל תואם' : 'תרגילים תואמים'}
+          </output>
+
+          {hasActiveFilters && filteredCount > 0 && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="ex-reset-chip inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>איפוס סינון</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Muscle Group Quick Filter Strip */}
+      <fieldset className="ex-chip-fieldset">
+        <legend className="sr-only">סינון לפי קבוצת שריר</legend>
+        <div className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
+          {MUSCLE_FILTER_CHIPS.map((chip) => {
+            const isSelected = selectedMuscle === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => onMuscleChange(chip.key)}
+                aria-pressed={isSelected}
+                className={cn(
+                  'ex-filter-chip shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                  isSelected && 'ex-filter-chip--selected'
+                )}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {/* Equipment Quick Filter Strip */}
+      <fieldset className="ex-chip-fieldset">
+        <legend className="sr-only">סינון לפי ציוד</legend>
+        <div className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
+          {EQUIPMENT_FILTER_CHIPS.map((chip) => {
+            const isSelected = selectedEquipment === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => onEquipmentChange(chip.key)}
+                aria-pressed={isSelected}
+                className={cn(
+                  'ex-filter-chip ex-filter-chip--equipment shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                  isSelected && 'ex-filter-chip--selected'
+                )}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+    </section>
+  );
+});

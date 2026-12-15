@@ -1,13 +1,25 @@
 /**
- * WorkoutDetail helpers — previous-session derivation and share-text assembly.
- * Kept out of the page component so the presentation tree stays focused.
+ * WorkoutDetail helpers — previous-session derivation, title/template payload
+ * builders, heaviest-lift selection, and share-text assembly.
  */
 
 import { cardioEffortText } from '../../components/cardio/CardioEffortLine';
-import type { WorkoutSession } from '../../types';
-import { cardioEffortOf, isCardioSession } from '../../utils/cardio';
+import { splitExerciseName } from '../../components/workout/core/exerciseDisplayName';
+import { resolveMuscleKey, translateMuscle } from '../../constants/muscleNames';
+import type { WorkoutExercise, WorkoutSession, WorkoutSet, WorkoutTemplate } from '../../types';
+import { cardioEffortOf, isCardioSession } from '../../utils/cardio/session';
 import { formatDuration, formatHebrewDate, formatVolume } from '../../utils/dateUtils';
-import { computeSessionStats } from '../../utils/workoutMath';
+import { type ExerciseStats, computeSessionStats } from '../../utils/workoutMath';
+
+/** Deterministic hidden scratch template ID used by "חזרה על האימון". */
+export const REPEAT_WORKOUT_TEMPLATE_ID = 'repeat-workout-session-scratch';
+
+export const GOAL_TYPE_LABELS: Record<string, string> = {
+  strength: 'כוח',
+  hypertrophy: 'נפח ושריר',
+  endurance: 'סיבולת',
+  maintenance: 'תחזוקה',
+};
 
 /** Shared neutral chip styling for muscle tags / highlights. */
 export const MUSCLE_COLOR = {
@@ -19,7 +31,7 @@ export const MUSCLE_COLOR = {
 /**
  * Pick the session to compare against: the most recent completed session with
  * the same template that started before `current`, falling back to the nearest
- * prior completed session of any template.
+ * prior completed session of any template. Single-pass O(n) scan.
  */
 export function derivePreviousSession(
   current: WorkoutSession,
@@ -28,28 +40,160 @@ export function derivePreviousSession(
   const currentStart = new Date(current.startTime).getTime();
   // A gym session is never compared with a run (volume 0 would read as a collapse).
   const currentIsCardio = isCardioSession(current);
-  const sameKind = (s: WorkoutSession) => isCardioSession(s) === currentIsCardio;
-  const priorSameTemplate = current.templateId
-    ? sessions
-        .filter(
-          (s) =>
-            s.id !== current.id &&
-            s.templateId === current.templateId &&
-            s.status === 'completed' &&
-            new Date(s.startTime).getTime() < currentStart
-        )
-        .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())[0]
-    : undefined;
-  const fallback = sessions
-    .filter(
-      (s) =>
-        s.id !== current.id &&
-        s.status === 'completed' &&
-        sameKind(s) &&
-        new Date(s.startTime).getTime() < currentStart
-    )
-    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())[0];
-  return priorSameTemplate ?? fallback ?? null;
+
+  let bestSameTemplate: WorkoutSession | null = null;
+  let bestSameTemplateTime = Number.NEGATIVE_INFINITY;
+  let bestFallback: WorkoutSession | null = null;
+  let bestFallbackTime = Number.NEGATIVE_INFINITY;
+
+  for (const s of sessions) {
+    if (s.id === current.id || s.status !== 'completed') continue;
+    const startMs = new Date(s.startTime).getTime();
+    if (startMs >= currentStart) continue;
+
+    if (
+      current.templateId &&
+      s.templateId === current.templateId &&
+      startMs > bestSameTemplateTime
+    ) {
+      bestSameTemplate = s;
+      bestSameTemplateTime = startMs;
+    }
+
+    if (isCardioSession(s) === currentIsCardio && startMs > bestFallbackTime) {
+      bestFallback = s;
+      bestFallbackTime = startMs;
+    }
+  }
+
+  return bestSameTemplate ?? bestFallback;
+}
+
+function deriveWorkingTargetReps(workingSets: readonly WorkoutSet[]): number {
+  const positiveReps: number[] = [];
+  for (const s of workingSets) {
+    if (typeof s.reps === 'number' && Number.isFinite(s.reps) && s.reps > 0) {
+      positiveReps.push(s.reps);
+    }
+  }
+  if (positiveReps.length === 0) return 0;
+  positiveReps.sort((a, b) => a - b);
+  const mid = Math.floor(positiveReps.length / 2);
+  return positiveReps[mid] ?? positiveReps[0] ?? 0;
+}
+
+export function deriveWorkoutTitle(session: WorkoutSession): string {
+  const seen = new Set<string>();
+  const translatedMuscles: string[] = [];
+
+  for (const ex of session.exercises ?? []) {
+    const label = translateMuscle(resolveMuscleKey(ex));
+    if (label && label !== 'אחר' && !seen.has(label)) {
+      seen.add(label);
+      translatedMuscles.push(label);
+      if (translatedMuscles.length === 2) break;
+    }
+  }
+
+  if (translatedMuscles.length > 0) {
+    return translatedMuscles.join(' + ');
+  }
+  if (session.goalType && GOAL_TYPE_LABELS[session.goalType]) {
+    return `אימון ${GOAL_TYPE_LABELS[session.goalType]}`;
+  }
+  const firstRaw = session.exercises?.[0]?.exerciseName || session.exercises?.[0]?.name;
+  if (firstRaw) return splitExerciseName(firstRaw).primary;
+  return 'אימון כוח';
+}
+
+export function deriveSessionMuscleKeys(session: WorkoutSession): string[] {
+  const seen = new Set<string>();
+  const muscles: string[] = [];
+  for (const ex of session.exercises ?? []) {
+    const key = resolveMuscleKey(ex);
+    if (key.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      muscles.push(key);
+    }
+  }
+  return muscles;
+}
+
+export function deriveHeaviestLift(
+  exerciseStats: readonly ExerciseStats[]
+): { exerciseName: string; weight: number; reps: number } | null {
+  let heaviest: ExerciseStats | null = null;
+  let heaviestWeight = Number.NEGATIVE_INFINITY;
+
+  for (const ex of exerciseStats) {
+    if (!ex.bestSet || !ex.name) continue;
+    if (ex.bestSet.weight > heaviestWeight) {
+      heaviest = ex;
+      heaviestWeight = ex.bestSet.weight;
+    }
+  }
+
+  if (!heaviest?.bestSet || !heaviest.name) return null;
+  return {
+    exerciseName: splitExerciseName(heaviest.name).primary,
+    weight: heaviest.bestSet.weight,
+    reps: heaviest.bestSet.reps,
+  };
+}
+
+export function buildTemplatePayloadFromSession(
+  session: WorkoutSession,
+  name: string
+): Omit<WorkoutTemplate, 'id' | 'createdAt'> {
+  return {
+    name,
+    description: '',
+    exercises: (session.exercises ?? []).map((ex: WorkoutExercise, idx: number) => {
+      const allSets = ex.sets ?? [];
+      const completedWorking: WorkoutSet[] = [];
+      const fallbackWorking: WorkoutSet[] = [];
+
+      for (const s of allSets) {
+        if (s.isWarmup || s.skipped) continue;
+        fallbackWorking.push(s);
+        if (Boolean(s.completedAt) || s.isCompleted) {
+          completedWorking.push(s);
+        }
+      }
+
+      const workingSets = completedWorking.length > 0 ? completedWorking : fallbackWorking;
+      const targetSets = Math.max(1, workingSets.length);
+      const targetReps = deriveWorkingTargetReps(workingSets);
+
+      return {
+        id: ex.id || `ex_${idx}`,
+        exerciseId: ex.exerciseId || ex.id || `exercise_${idx}`,
+        exerciseName: ex.exerciseName || ex.name || 'תרגיל',
+        targetMuscle: ex.targetMuscle || ex.muscleGroup || 'Other',
+        targetSets,
+        targetReps,
+        targetWeight: null,
+        restSeconds: ex.targetRestTime || ex.restSeconds || 90,
+        order: idx,
+        notes: ex.notes ?? '',
+        ...(ex.name !== undefined ? { name: ex.name } : {}),
+        ...(ex.muscleGroup !== undefined ? { muscleGroup: ex.muscleGroup } : {}),
+        ...(ex.targetRestTime !== undefined ? { targetRestTime: ex.targetRestTime } : {}),
+        ...(ex.tempo ? { tempo: ex.tempo } : {}),
+        ...(ex.programExtras ? { programExtras: ex.programExtras } : {}),
+        sets: workingSets.map((s) => ({
+          reps: s.reps,
+          weight: s.weight,
+        })),
+      };
+    }),
+    muscleGroups: deriveSessionMuscleKeys(session),
+    isBuiltin: false,
+    updatedAt: new Date().toISOString(),
+    lastUsed: null,
+    timesUsed: 0,
+    isFavorite: false,
+  };
 }
 
 /**
@@ -67,17 +211,18 @@ export function buildShareText(session: WorkoutSession): string {
 
   const exerciseLines = session.exercises
     .map((ex) => {
+      const displayName = splitExerciseName(ex.exerciseName || ex.name).primary;
       const cardio = cardioEffortOf(ex);
-      if (cardio) return `• ${ex.name ?? ex.exerciseName} - ${cardioEffortText(cardio)}`;
+      if (cardio) return `• ${displayName} - ${cardioEffortText(cardio)}`;
       const completedSets = ex.sets.filter((s) => s.isCompleted).length;
-      return `• ${ex.name} - ${completedSets} סטים`;
+      return `• ${displayName} - ${completedSets} סטים`;
     })
     .join('\n');
 
   return [
     `סיכום אימון - ${date}`,
     `משך: ${duration}`,
-    `נפח כולל: ${volume} ק"ג`,
+    `נפח כולל: ${volume} ק״ג`,
     `סטים: ${totalSets} | חזרות: ${totalReps}`,
     '',
     'תרגילים:',

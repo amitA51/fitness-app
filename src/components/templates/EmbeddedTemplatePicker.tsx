@@ -7,33 +7,41 @@
 // the canonical Templates page (pages/Templates.tsx + useTemplates). This picker
 // is the lightweight, pick-only slice for "choose a template to pull exercises
 // from" — it owns NO CRUD, just loads templates and reports the chosen one.
-// Built on the canonical Card primitive, token colors, RTL-correct, ≥44px rows.
+// Built on the canonical Card primitive, token colors, RTL-correct, >=44px rows.
 
 import { ChevronLeft, Dumbbell } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
-import { useIsRTL } from '../../hooks/useIsRTL';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onTemplatesChanged } from '../../services/dataEvents';
 import { getWorkoutTemplates } from '../../services/workoutDb';
 import type { WorkoutTemplate } from '../../types';
 import { logger } from '../../utils/logger';
 import { Card } from '../ui/Card';
 import { SkeletonBox } from '../ui/SkeletonLoader';
+import './embeddedTemplatePicker.css';
 
 interface EmbeddedTemplatePickerProps {
   /** Called with the chosen template (favorites are surfaced first). */
   onSelectTemplate: (template: WorkoutTemplate) => void;
 }
 
-const estimateDurationLabel = (template: WorkoutTemplate): string => {
+const SKELETON_KEYS = ['tpl-sk-1', 'tpl-sk-2', 'tpl-sk-3'] as const;
+
+interface DurationEstimate {
+  readonly value: number | null;
+  readonly unit: string;
+}
+
+function estimateDuration(template: WorkoutTemplate): DurationEstimate {
   const totalSets = template.exercises.reduce(
     (sum, ex) => sum + (ex.sets?.length || ex.targetSets || 3),
     0
   );
   const mins = totalSets * 3;
-  if (mins < 60) return `${mins} דק׳`;
+  if (mins < 60) return { value: mins, unit: 'דק׳' };
   const hours = Math.round(mins / 60);
-  return hours === 1 ? 'שעה' : `${hours} שעות`;
-};
+  if (hours === 1) return { value: null, unit: 'שעה' };
+  return { value: hours, unit: 'שעות' };
+}
 
 const TemplateRow = memo(function TemplateRow({
   template,
@@ -42,122 +50,106 @@ const TemplateRow = memo(function TemplateRow({
   template: WorkoutTemplate;
   onSelect: (template: WorkoutTemplate) => void;
 }) {
-  const isRTL = useIsRTL();
+  const duration = estimateDuration(template);
+
   return (
-    <Card variant="elevated" asymmetric noPadding interactive className="fs-accent-rail">
-      <button
-        type="button"
-        onClick={() => onSelect(template)}
-        className="focus-ring"
-        aria-label={`בחירת תבנית ${template.name}`}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          width: '100%',
-          minHeight: 64,
-          padding: '14px 16px',
-          textAlign: 'start',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'inherit',
-        }}
-      >
-        <span
-          aria-hidden="true"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            flexShrink: 0,
-            borderRadius: 14,
-            background: 'var(--fs-surface-2)',
-            color: 'var(--fs-accent)',
-          }}
+    <li>
+      <Card variant="elevated" asymmetric noPadding interactive className="fs-accent-rail">
+        <button
+          type="button"
+          onClick={() => onSelect(template)}
+          className="embedded-tpl-row-btn focus-ring"
+          aria-label={`בחירת תבנית ${template.name}`}
         >
-          <Dumbbell size={20} aria-hidden="true" />
-        </span>
-        <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3 }}>
-          <span
-            className="line-clamp-1"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 16,
-              color: 'var(--fs-heading)',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {template.name}
+          <span aria-hidden="true" className="embedded-tpl-icon">
+            <Dumbbell size={20} aria-hidden="true" />
           </span>
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--fs-muted)',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {template.exercises.length} תרגילים · {estimateDurationLabel(template)}
+          <span className="embedded-tpl-body">
+            <span className="embedded-tpl-title line-clamp-1">
+              <bdi>{template.name}</bdi>
+            </span>
+            <span className="embedded-tpl-meta">
+              <span>
+                <span dir="ltr" className="kinetic-number">
+                  {template.exercises.length}
+                </span>{' '}
+                תרגילים
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {duration.value !== null ? (
+                  <>
+                    <span dir="ltr" className="kinetic-number">
+                      {duration.value}
+                    </span>{' '}
+                    {duration.unit}
+                  </>
+                ) : (
+                  duration.unit
+                )}
+              </span>
+            </span>
           </span>
-        </span>
-        <ChevronLeft
-          size={18}
-          aria-hidden="true"
-          style={{
-            flexShrink: 0,
-            color: 'var(--fs-muted)',
-            transform: isRTL ? undefined : 'rotate(180deg)',
-          }}
-        />
-      </button>
-    </Card>
+          <ChevronLeft size={18} aria-hidden="true" className="embedded-tpl-chevron" />
+        </button>
+      </Card>
+    </li>
   );
 });
 
 export const EmbeddedTemplatePicker = memo(function EmbeddedTemplatePicker({
   onSelectTemplate,
 }: EmbeddedTemplatePickerProps) {
-  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [state, setState] = useState<{ templates: WorkoutTemplate[]; isLoading: boolean }>({
+    templates: [],
+    isLoading: true,
+  });
+  const mountedRef = useRef(true);
 
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      try {
-        const data = await getWorkoutTemplates();
-        if (mounted) setTemplates(data);
-      } catch (err) {
-        logger.workout.warn('Failed to load templates in picker', err);
-      } finally {
-        if (mounted) setIsLoading(false);
+  const loadTemplates = useCallback(async () => {
+    try {
+      const data = await getWorkoutTemplates();
+      if (mountedRef.current) {
+        setState({ templates: data, isLoading: false });
+      }
+    } catch (err) {
+      logger.workout.warn('Failed to load templates in picker', err);
+      if (mountedRef.current) {
+        setState((prev) => ({ ...prev, isLoading: false }));
       }
     }
-    load();
-    const off = onTemplatesChanged(load);
-    return () => {
-      mounted = false;
-      off();
-    };
   }, []);
 
-  const sorted = useMemo(
-    () => [...templates.filter((t) => t.isFavorite), ...templates.filter((t) => !t.isFavorite)],
-    [templates]
-  );
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadTemplates();
+    const off = onTemplatesChanged(() => {
+      void loadTemplates();
+    });
+    return () => {
+      mountedRef.current = false;
+      off();
+    };
+  }, [loadTemplates]);
 
-  if (isLoading && templates.length === 0) {
+  const sorted = useMemo(() => {
+    const favorites: WorkoutTemplate[] = [];
+    const regular: WorkoutTemplate[] = [];
+    for (const template of state.templates) {
+      if (template.isFavorite) {
+        favorites.push(template);
+      } else {
+        regular.push(template);
+      }
+    }
+    return [...favorites, ...regular];
+  }, [state.templates]);
+
+  if (state.isLoading && state.templates.length === 0) {
     return (
-      <output
-        aria-live="polite"
-        aria-label="טוען תבניות"
-        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-      >
-        {[0, 1, 2].map((i) => (
-          <SkeletonBox key={i} height={64} borderRadius="var(--radius-asymmetric)" />
+      <output aria-live="polite" aria-label="טוען תבניות" className="embedded-tpl-skeleton-list">
+        {SKELETON_KEYS.map((key) => (
+          <SkeletonBox key={key} height={64} borderRadius="var(--radius-asymmetric)" />
         ))}
       </output>
     );
@@ -165,39 +157,19 @@ export const EmbeddedTemplatePicker = memo(function EmbeddedTemplatePicker({
 
   if (sorted.length === 0) {
     return (
-      <Card variant="sunken" asymmetric style={{ padding: '32px 20px', textAlign: 'center' }}>
-        <div
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 16,
-            color: 'var(--fs-ink)',
-            marginBottom: 6,
-          }}
-        >
-          אין תבניות עדיין
-        </div>
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            lineHeight: 1.45,
-            color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
-          }}
-        >
-          צרו תבנית במסך התבניות והיא תופיע כאן.
-        </div>
+      <Card variant="sunken" asymmetric className="embedded-tpl-empty">
+        <p className="embedded-tpl-empty-title">אין תבניות עדיין</p>
+        <p className="embedded-tpl-empty-desc">צרו תבנית במסך התבניות והיא תופיע כאן.</p>
       </Card>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <ul className="embedded-tpl-list" aria-label="רשימת תבניות אימון">
       {sorted.map((template) => (
         <TemplateRow key={template.id} template={template} onSelect={onSelectTemplate} />
       ))}
-    </div>
+    </ul>
   );
 });
 

@@ -1,16 +1,15 @@
 // ============================================================================
 // ConsistencyScore — 4-week workout consistency view.
 // ============================================================================
-// Extracted verbatim (logic-preserving) from the inline Dashboard block so the
-// computation + visual live in one reusable, prop-driven place. Shows the
-// overall 4-week consistency percentage, a per-week bar visualization, and the
-// total session count. Built on the canonical `Card`, token colors only,
+// Shows the overall 4-week consistency percentage, a per-week bar visualization,
+// and the total session count. Built on the canonical `Card`, token colors only,
 // RTL-correct via logical properties.
 
 import { memo, useMemo } from 'react';
 import type { WorkoutSession } from '../../types';
-import { pctToZone, zoneColor } from '../../utils/zoneColor';
+import { pctToZone } from '../../utils/zoneColor';
 import { Card } from '../ui/Card';
+import './insights.css';
 
 export interface ConsistencyScoreProps {
   /** Source sessions; filtered to completed internally. */
@@ -19,6 +18,19 @@ export interface ConsistencyScoreProps {
 
 const WEEK_MS = 7 * 86400000;
 
+const WEEK_SLOT_META = [
+  { id: 'week-3-ago', label: 'לפני 3 שבועות' },
+  { id: 'week-2-ago', label: 'לפני 2 שבועות' },
+  { id: 'last-week', label: 'שבוע שעבר' },
+  { id: 'this-week', label: 'השבוע' },
+] as const;
+
+interface WeekSlot {
+  id: string;
+  label: string;
+  count: number;
+}
+
 interface ConsistencyData {
   /** Number of the last 4 weeks with at least one session. */
   weeksActive: number;
@@ -26,36 +38,36 @@ interface ConsistencyData {
   totalSessions: number;
   /** weeksActive / 4 as a rounded percentage. */
   consistencyPct: number;
-  /** [3 weeks ago, 2 weeks ago, last week, this week]. */
-  weekCounts: number[];
+  /** Ordered oldest -> current week slots. */
+  weekSlots: WeekSlot[];
 }
 
 const computeConsistency = (sessions: WorkoutSession[]): ConsistencyData => {
-  const completed = sessions.filter((s) => s.status === 'completed');
   const now = Date.now();
-  const weekCounts: number[] = [0, 0, 0, 0];
+  const counts = [0, 0, 0, 0];
 
-  for (const s of completed) {
+  for (const s of sessions) {
+    if (s.status !== 'completed') continue;
     const diffWeeks = Math.floor((now - new Date(s.startTime).getTime()) / WEEK_MS);
     const idx = 3 - diffWeeks;
     if (idx >= 0 && idx < 4) {
-      weekCounts[idx] = (weekCounts[idx] ?? 0) + 1;
+      counts[idx] = (counts[idx] ?? 0) + 1;
     }
   }
 
-  const weeksActive = weekCounts.filter((c) => c > 0).length;
-  const totalSessions = weekCounts.reduce((a, b) => a + b, 0);
+  let weeksActive = 0;
+  let totalSessions = 0;
+  const weekSlots: WeekSlot[] = WEEK_SLOT_META.map((meta, idx) => {
+    const count = counts[idx] ?? 0;
+    if (count > 0) weeksActive += 1;
+    totalSessions += count;
+    return { id: meta.id, label: meta.label, count };
+  });
+
   const consistencyPct = Math.round((weeksActive / 4) * 100);
 
-  return { weeksActive, totalSessions, consistencyPct, weekCounts };
+  return { weeksActive, totalSessions, consistencyPct, weekSlots };
 };
-
-// Zone-graded color: >=75 good (accent) / >=50 neutral (muted) / else attention (warn).
-// Mid-tier is muted, NOT lime — --fs-signal is reserved for PR celebration.
-const pctColor = (pct: number): string => zoneColor(pctToZone(pct));
-
-const weekLabel = (i: number): string =>
-  i === 3 ? 'השבוע' : i === 2 ? 'שבוע שעבר' : `לפני ${3 - i} שבועות`;
 
 export const ConsistencyScore = memo(function ConsistencyScore({
   sessions,
@@ -64,131 +76,43 @@ export const ConsistencyScore = memo(function ConsistencyScore({
 
   if (data.totalSessions === 0) return null;
 
+  const zone = pctToZone(data.consistencyPct);
+
   return (
     <Card
       variant="elevated"
       asymmetric
       noPadding
-      className="magnetic-card glass-surface fs-accent-rail"
-      style={{ padding: '16px 18px' }}
+      className="magnetic-card glass-surface fs-accent-rail ins-card"
     >
-      {/* Identity strip — distinguishes this card from its siblings
-          (MuscleDistribution / MuscleBalanceInsight) while keeping them a family.
-          Sharp 0 radius, accent for consistency. */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          insetInline: 0,
-          top: 0,
-          height: 3,
-          borderRadius: 12,
-          background: 'var(--fs-accent)',
-        }}
-      />
+      <div aria-hidden="true" className="ins-rail ins-rail--accent" />
+
       {/* Top row: consistency percentage + label */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 12,
-        }}
-      >
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 14,
-            fontWeight: 700,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          עקביות 4 שבועות
-        </span>
-        <span
-          className="kinetic-number"
-          dir="ltr"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 20,
-            fontWeight: 600,
-            color: pctColor(data.consistencyPct),
-          }}
-        >
+      <div className="ins-header-row">
+        <span className="ins-title">עקביות 4 שבועות</span>
+        <span className="kinetic-number ins-metric-hero ins-zone-text" data-zone={zone} dir="ltr">
           {data.consistencyPct}%
         </span>
       </div>
 
       {/* 4-week bar visualization */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-        {data.weekCounts.map((count, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: positional 4-week bars, fixed-length array, never reordered
-          <div key={i} style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                height: 40,
-                background: count > 0 ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                borderRadius: 6,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: count > 0 ? 1 : 0.3,
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: count > 0 ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
-                }}
-              >
-                {count}
+      <div className="consistency__grid">
+        {data.weekSlots.map((slot) => (
+          <div key={slot.id} className="consistency__slot">
+            <div className="consistency__bar" data-active={slot.count > 0 ? 'true' : undefined}>
+              <span dir="ltr" className="kinetic-number consistency__count">
+                {slot.count}
               </span>
             </div>
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 9,
-                color: 'var(--fs-muted)',
-                marginTop: 4,
-                display: 'block',
-              }}
-            >
-              {weekLabel(i)}
-            </span>
+            <span className="consistency__label">{slot.label}</span>
           </div>
         ))}
       </div>
 
       {/* Bottom row: total sessions label */}
-      <div
-        style={{
-          marginTop: 12,
-          borderTop: '1px solid var(--fs-surface-2)',
-          paddingTop: 10,
-          display: 'flex',
-          justifyContent: 'space-between',
-        }}
-      >
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
-          }}
-        >
-          סה"כ אימונים (4 שבועות)
-        </span>
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--fs-ink)',
-          }}
-        >
+      <div className="consistency__footer">
+        <span className="consistency__footer-label">סה״כ אימונים (4 שבועות)</span>
+        <span dir="ltr" className="kinetic-number consistency__footer-value">
           {data.totalSessions}
         </span>
       </div>

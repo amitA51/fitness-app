@@ -12,6 +12,7 @@ import {
 import { memo } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
+import './dashboard.css';
 
 interface DashboardQuickActionsProps {
   lastUsedTemplate: WorkoutTemplate | null;
@@ -163,8 +164,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
 
   return (
     <section
-      className={`no-scrollbar flex items-center gap-2 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:flex-wrap lg:overflow-visible ${edgeFadeClass}`}
-      style={{ scrollbarWidth: 'none' }}
+      className={`no-scrollbar db-quick-actions-strip flex items-center gap-2 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:flex-wrap lg:overflow-visible ${edgeFadeClass}`}
       aria-label="פעולות מהירות"
     >
       {actions.map(({ id, label, icon: Icon, accent, onClick }) => (
@@ -172,26 +172,15 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           key={id}
           type="button"
           onClick={onClick}
-          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent' : ''} inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
-          style={{
-            minHeight: 44,
-            color: accent ? 'var(--fs-heading)' : 'var(--fs-ink)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13.5,
-            fontWeight: accent ? 700 : 600,
-            lineHeight: 1.2,
-            cursor: 'pointer',
-            maxWidth: 240,
-          }}
+          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent db-quick-action-pill--accent' : ''} db-quick-action-pill inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
+          style={{ minHeight: 44 }}
         >
           <Icon
             size={15}
             strokeWidth={2}
             aria-hidden="true"
-            style={{
-              color: 'var(--fs-accent-text)',
-              flexShrink: 0,
-            }}
+            className="shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
           />
           <span className="truncate">
             {id === 'continue-last' && lastUsedTemplate ? (

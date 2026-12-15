@@ -1,0 +1,284 @@
+/* ============================================================================
+   Guidance components (CoachMark, WelcomeGuideSheet)
+   Fresh Steel / Obsidian / Light HC / Dark HC · Logical properties (RTL-first)
+   ============================================================================ */
+
+/* ---- CoachMark ------------------------------------------------------------- */
+
+.coach-mark {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  border-radius: var(--radius-2xl);
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 30%, var(--color-border));
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .coach-mark {
+  background: color-mix(in srgb, var(--fs-accent) 9%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 26%, var(--color-border));
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .coach-mark,
+html.a11y-contrast-high .coach-mark {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+.coach-mark__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+  color: var(--fs-accent-text);
+}
+
+html.high-contrast .coach-mark__icon,
+html.a11y-contrast-high .coach-mark__icon {
+  background: var(--fs-surface-2);
+  border: 1.5px solid var(--fs-accent);
+  color: var(--fs-accent);
+}
+
+.coach-mark__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block-start: 3px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--fs-ink);
+  text-align: start;
+}
+
+.coach-mark__dismiss-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), filter 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .coach-mark__dismiss-pill:hover {
+    filter: brightness(0.95);
+  }
+}
+
+.coach-mark__dismiss-pill:active {
+  transform: scale(0.96);
+}
+
+.coach-mark__dismiss-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: calc(var(--space-2) * -1);
+  margin-block: calc(var(--space-2) * -1);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fs-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .coach-mark__dismiss-icon:hover {
+    background: var(--fs-overlay-hover);
+    color: var(--fs-ink);
+  }
+}
+
+.coach-mark__dismiss-icon:active {
+  transform: scale(0.95);
+}
+
+html.high-contrast .coach-mark__dismiss-pill,
+html.a11y-contrast-high .coach-mark__dismiss-pill {
+  border-color: var(--fs-accent);
+}
+
+html.high-contrast .coach-mark__dismiss-icon,
+html.a11y-contrast-high .coach-mark__dismiss-icon {
+  color: var(--fs-ink);
+}
+
+/* ---- WelcomeGuideSheet ----------------------------------------------------- */
+
+.welcome-guide__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.welcome-guide__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-asymmetric);
+  background: var(--fs-panel);
+  color: var(--fs-accent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .welcome-guide__badge {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
+}
+
+html.high-contrast .welcome-guide__badge,
+html.a11y-contrast-high .welcome-guide__badge {
+  border-width: 2px;
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+.welcome-guide__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-headline);
+  line-height: 1.3;
+  color: var(--fs-heading);
+}
+
+.welcome-guide__copy {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--fs-muted);
+}
+
+.welcome-guide__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.welcome-guide__progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.welcome-guide__dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.welcome-guide__dot-slot {
+  display: block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 0;
+}
+
+.welcome-guide__dot-slot[data-active="true"] {
+  margin-inline-end: 13px;
+}
+
+.welcome-guide__dot-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  transform: scaleX(1);
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+
+.welcome-guide__dot-slot[data-active="true"] .welcome-guide__dot-fill {
+  background: var(--fs-accent);
+  transform: scaleX(2.857);
+}
+
+html.high-contrast .welcome-guide__dot-fill,
+html.a11y-contrast-high .welcome-guide__dot-fill {
+  background: var(--fs-muted);
+}
+
+html.high-contrast .welcome-guide__dot-slot[data-active="true"] .welcome-guide__dot-fill,
+html.a11y-contrast-high .welcome-guide__dot-slot[data-active="true"] .welcome-guide__dot-fill {
+  background: var(--fs-accent);
+}
+
+.welcome-guide__counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.welcome-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-mark__dismiss-pill,
+  .coach-mark__dismiss-icon,
+  .welcome-guide__dot-fill {
+    transition: none;
+  }
+
+  .coach-mark__dismiss-pill:active,
+  .coach-mark__dismiss-icon:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .coach-mark__dismiss-pill,
+html.reduce-motion .coach-mark__dismiss-icon,
+html.reduce-motion .welcome-guide__dot-fill,
+html.a11y-reduce-motion .coach-mark__dismiss-pill,
+html.a11y-reduce-motion .coach-mark__dismiss-icon,
+html.a11y-reduce-motion .welcome-guide__dot-fill {
+  transition: none;
+}
+
+html.reduce-motion .coach-mark__dismiss-pill:active,
+html.reduce-motion .coach-mark__dismiss-icon:active,
+html.a11y-reduce-motion .coach-mark__dismiss-pill:active,
+html.a11y-reduce-motion .coach-mark__dismiss-icon:active {
+  transform: none;
+}

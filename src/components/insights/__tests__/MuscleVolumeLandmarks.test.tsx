@@ -71,7 +71,7 @@ describe('MuscleVolumeLandmarks', () => {
 
   it('anchors every filled progress bar to the RTL-safe logical origin token (no hardcoded 100% 50%)', () => {
     const { container } = render(<MuscleVolumeLandmarks sessions={sampleSessions} />);
-    const tracks = container.querySelectorAll('[role="img"]');
+    const tracks = container.querySelectorAll('[data-landmark-track]');
     expect(tracks.length).toBeGreaterThan(0);
 
     const fillBars = Array.from(container.querySelectorAll('div')).filter((el) =>

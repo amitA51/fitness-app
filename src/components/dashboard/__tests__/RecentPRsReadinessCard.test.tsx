@@ -132,6 +132,8 @@ describe('RecentPRsReadinessCard', () => {
   });
 
   it('keeps container nesting <= 2 when readiness telemetry is active (single outer .atmo-hero-card)', () => {
+    const todayDate = toLocalDateStr(new Date());
+    const todayCreatedAt = new Date().toISOString();
     const { container } = render(
       <MemoryRouter>
         <RecentPRsReadinessCard
@@ -161,14 +163,14 @@ describe('RecentPRsReadinessCard', () => {
           }}
           todayRecoveryLog={{
             id: 'rec-1',
-            date: toLocalDateStr(new Date()),
+            date: todayDate,
             sleepQuality: 4,
             sleepHours: 7.5,
             energyLevel: 4,
             sorenessLevel: 4,
             stressLevel: 4,
             tightAreas: [],
-            createdAt: new Date().toISOString(),
+            createdAt: todayCreatedAt,
           }}
         />
       </MemoryRouter>

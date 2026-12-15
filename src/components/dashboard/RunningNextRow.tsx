@@ -46,28 +46,17 @@ export const RunningNextRow = memo(function RunningNextRow() {
       >
         <ActivityIcon activity="run" />
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2, textAlign: 'start' }}>
-        <span className="truncate" style={{ fontSize: 13, color: 'var(--fs-muted)' }}>
+      <span className="flex-1 min-w-0 grid gap-0.5 text-start">
+        <span className="truncate text-[13px]" style={{ color: 'var(--fs-muted)' }}>
           {goalLine}
         </span>
-        <span
-          className="truncate"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 16,
-            lineHeight: 1.25,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          {nextLine}
-        </span>
+        <span className="truncate db-running-title">{nextLine}</span>
       </span>
       <ChevronLeft
         size={18}
         aria-hidden="true"
-        className="ltr:rotate-180"
-        style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+        className="ltr:rotate-180 shrink-0"
+        style={{ color: 'var(--fs-muted)' }}
       />
     </button>
   );

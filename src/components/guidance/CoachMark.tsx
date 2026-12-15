@@ -5,14 +5,16 @@
 // Settings re-launch clears the flags).
 //
 // A11y: lives on Z_INDEX.overlay so it never covers the welcome sheet; uses an
-// aria-live="polite" region so screen readers announce it; the visible
-// "הבנתי" dismiss button doubles as the keyboard/Esc affordance.
+// HTML <output> (implicit role="status") with aria-live="polite" so screen
+// readers announce it; the visible "הבנתי" dismiss button doubles as the
+// keyboard/Esc affordance.
 
 import { Lightbulb, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Z_INDEX } from '../../constants/zIndex';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { type GuidanceHintKey, dismissHint, isHintDismissed } from '../../services/guidanceService';
+import './guidance.css';
 
 interface CoachMarkProps {
   /** Which contextual hint flag this chip is tracked by. */
@@ -38,118 +40,65 @@ export function CoachMark({
   // Lazy init: don't render at all if already dismissed (or storage unavailable
   // returns "not dismissed" → we show it, which is the safe default).
   const [visible, setVisible] = useState<boolean>(() => !isHintDismissed(hintKey));
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLOutputElement>(null);
 
-  const handleDismiss = useCallback(() => {
+  const dismissCoachMark = useCallback(() => {
     dismissHint(hintKey);
     setVisible(false);
   }, [hintKey]);
 
+  const onEscapeDismiss = useEffectEvent(() => {
+    dismissCoachMark();
+  });
+
   // Esc dismisses while focus is inside the chip (non-modal — only when focused).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onEscapeDismiss is a React 19 useEffectEvent callback and must not be in effect deps
   useEffect(() => {
     if (!visible) return;
     const node = rootRef.current;
     if (!node) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleDismiss();
+      if (e.key === 'Escape') onEscapeDismiss();
     };
     node.addEventListener('keydown', onKeyDown);
     return () => node.removeEventListener('keydown', onKeyDown);
-  }, [visible, handleDismiss]);
+  }, [visible]);
 
   if (!visible) return null;
 
   return (
-    <div
+    <output
       ref={rootRef}
-      role="status"
       aria-live="polite"
-      className={reduceMotion ? undefined : 'fade-rise-in'}
-      style={{
-        position: 'relative',
-        zIndex: Z_INDEX.overlay,
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 'var(--space-3)',
-        padding: '14px 16px',
-        background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
-        border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-        borderRadius: 'var(--radius-2xl)',
-        boxShadow: 'none',
-      }}
+      className={reduceMotion ? 'coach-mark' : 'coach-mark fade-rise-in'}
+      style={{ zIndex: Z_INDEX.overlay }}
     >
-      <span
-        aria-hidden="true"
-        className="shrink-0 inline-flex items-center justify-center"
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 9999,
-          background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-          color: 'var(--fs-accent)',
-          marginTop: 0,
-        }}
-      >
+      <span aria-hidden="true" className="coach-mark__icon">
         <Lightbulb size={16} strokeWidth={2.2} aria-hidden="true" />
       </span>
 
-      <p
-        className="flex-1"
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          lineHeight: 1.5,
-          letterSpacing: '-0.01em',
-          color: 'var(--fs-ink)',
-          margin: 0,
-          textAlign: 'start',
-        }}
-      >
-        {children}
-      </p>
+      <p className="coach-mark__text">{children}</p>
 
       {dismissLabel ? (
         <button
           type="button"
-          onClick={handleDismiss}
+          onClick={dismissCoachMark}
           aria-label={dismissAriaLabel}
-          className="shrink-0 inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 active:scale-[0.96]"
-          style={{
-            minHeight: 36,
-            padding: '0 14px',
-            borderRadius: 9999,
-            background: 'var(--fs-accent)',
-            color: 'var(--color-ink-on-accent)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-            border: 'none',
-            cursor: 'pointer',
-          }}
+          className="coach-mark__dismiss-pill focus-ring"
         >
           {dismissLabel}
         </button>
       ) : (
         <button
           type="button"
-          onClick={handleDismiss}
+          onClick={dismissCoachMark}
           aria-label={dismissAriaLabel}
-          className="shrink-0 inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 active:scale-[0.96]"
-          style={{
-            width: 44,
-            height: 44,
-            marginInlineStart: 'calc(var(--space-2) * -1)',
-            marginBlock: 'calc(var(--space-2) * -1)',
-            borderRadius: 'var(--radius-md)',
-            background: 'transparent',
-            color: 'var(--fs-muted)',
-          }}
+          className="coach-mark__dismiss-icon focus-ring"
         >
           <X size={18} aria-hidden="true" />
         </button>
       )}
-    </div>
+    </output>
   );
 }
 

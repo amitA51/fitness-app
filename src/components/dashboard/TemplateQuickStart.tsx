@@ -27,39 +27,14 @@ export const TemplateItem = memo(function TemplateItem({ template, onClick }: Te
     <button
       type="button"
       onClick={onClick}
-      className={`${DASHBOARD_SURFACE_CARD} magnetic-card focus-ring group text-start ${TACTILE_PRESS}`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '12px 14px',
-        minWidth: 200,
-        minHeight: 64,
-        flexShrink: 0,
-        scrollSnapAlign: 'start',
-        cursor: 'pointer',
-      }}
+      className={`${DASHBOARD_SURFACE_CARD} db-template-item magnetic-card focus-ring group text-start ${TACTILE_PRESS}`}
     >
       <div className="min-w-0 flex-1 space-y-1">
-        <div
-          className="truncate"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 14.5,
-            lineHeight: 1.2,
-            color: 'var(--fs-heading)',
-            letterSpacing: '-0.01em',
-          }}
-        >
+        <div className="truncate db-template-title">
           <bdi>{template.name}</bdi>
         </div>
-        <div
-          className="flex items-center gap-1.5 text-xs truncate"
-          style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
-        >
-          <Dumbbell size={11} aria-hidden="true" style={{ flexShrink: 0 }} />
+        <div className="flex items-center gap-1.5 text-xs truncate db-template-meta">
+          <Dumbbell size={12} aria-hidden="true" className="shrink-0" />
           <span>
             {count === 1 ? (
               'תרגיל אחד'
@@ -77,15 +52,11 @@ export const TemplateItem = memo(function TemplateItem({ template, onClick }: Te
         </div>
       </div>
       <span
-        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 ease-out [@media(hover:hover)]:group-hover:scale-105 motion-reduce:group-hover:scale-100"
-        style={{
-          background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-          color: 'var(--fs-accent-text)',
-        }}
+        className="size-9 rounded-full flex items-center justify-center shrink-0 db-template-play-orb transition-transform duration-150 ease-out [@media(hover:hover)]:group-hover:scale-105 motion-reduce:group-hover:scale-100"
         aria-hidden="true"
       >
         {/* Media play triangle always points right (timeline convention, never flipped in RTL). */}
-        <Play size={13} fill="currentColor" style={{ transform: 'translateX(1px)' }} />
+        <Play size={13} fill="currentColor" className="db-play-nudge-sm" />
       </span>
     </button>
   );
@@ -104,11 +75,11 @@ const TemplateItemWithNav = memo(function TemplateItemWithNav({
   template: WorkoutTemplate;
   onNavigate: (path: string) => void;
 }) {
-  const handleClick = useCallback(
+  const handleOpenTemplate = useCallback(
     () => onNavigate(`/workout/${template.id}`),
     [onNavigate, template.id]
   );
-  return <TemplateItem template={template} onClick={handleClick} />;
+  return <TemplateItem template={template} onClick={handleOpenTemplate} />;
 });
 
 export const TemplateStrip = memo(function TemplateStrip({
@@ -127,11 +98,7 @@ export const TemplateStrip = memo(function TemplateStrip({
 
   return (
     <div
-      className={`no-scrollbar flex gap-2.5 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:overflow-visible ${edgeFadeClass}`}
-      style={{
-        scrollbarWidth: 'none',
-        scrollSnapType: 'x proximity',
-      }}
+      className={`no-scrollbar db-template-strip flex gap-2.5 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:overflow-visible ${edgeFadeClass}`}
     >
       {templates.slice(0, 6).map((t) => (
         <TemplateItemWithNav key={t.id} template={t} onNavigate={onNavigate} />
@@ -141,25 +108,7 @@ export const TemplateStrip = memo(function TemplateStrip({
           type="button"
           onClick={handleShowAll}
           aria-label={`הצגת עוד ${extraCount} תבניות`}
-          className={`focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '10px 16px',
-            minWidth: 56,
-            minHeight: 64,
-            flexShrink: 0,
-            scrollSnapAlign: 'start',
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-2xl)',
-            cursor: 'pointer',
-            fontFamily: 'var(--font-display)',
-            fontSize: 13.5,
-            color: 'var(--fs-ink)',
-            fontWeight: 700,
-          }}
+          className={`db-template-more-btn focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
         >
           <span dir="ltr" className="kinetic-number">
             +{extraCount}

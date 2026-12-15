@@ -12,7 +12,7 @@ vi.mock('../templates/hooks/useTemplates', () => ({
 
 vi.mock('../../components/ai/SmartWorkoutBuilderSheet', () => ({
   SmartWorkoutBuilderSheet: ({ isOpen }: { isOpen: boolean }) =>
-    isOpen ? <div role="dialog" aria-label="Smart Builder" /> : null,
+    isOpen ? <dialog open aria-label="Smart Builder" /> : null,
 }));
 
 const makeTemplate = (

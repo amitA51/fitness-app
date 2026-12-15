@@ -69,60 +69,20 @@ const StartOption = memo(function StartOption({
       >
         {icon}
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3 }}>
+      <span className="flex-1 min-w-0 grid gap-0.5">
         {badge && (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignSelf: 'start',
-              padding: accent ? '2px 8px' : 0,
-              borderRadius: accent ? 'var(--radius-full)' : 0,
-              background: accent
-                ? 'color-mix(in srgb, var(--fs-accent) 16%, transparent)'
-                : 'transparent',
-              fontFamily: 'var(--font-body)',
-              fontSize: 11.5,
-              fontWeight: 700,
-              lineHeight: 1.25,
-              color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-            }}
-          >
+          <span className={`db-start-badge ${accent ? 'db-start-badge--accent' : ''}`}>
             {badge}
           </span>
         )}
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 16.5,
-            lineHeight: 1.2,
-            color: 'var(--fs-heading)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </span>
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            lineHeight: 1.35,
-            color: 'var(--fs-muted)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {subtitle}
-        </span>
+        <span className="db-start-title">{title}</span>
+        <span className="db-start-subtitle">{subtitle}</span>
       </span>
       <ChevronLeft
         size={18}
         aria-hidden="true"
+        className="shrink-0"
         style={{
-          flexShrink: 0,
           color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
           transform: isRTL ? undefined : 'rotate(180deg)',
         }}
@@ -170,18 +130,9 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
 
   return (
     <Sheet isOpen={isOpen} onClose={onClose} title="התחלת אימון">
-      <p
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          lineHeight: 1.5,
-          color: 'var(--fs-muted)',
-          margin: '0 0 14px',
-          textAlign: 'start',
-        }}
-      >
+      <p className="db-start-intro">
         {hasLast
-          ? 'בחרו איך להתחיל — מומלץ להמשיך מהתבנית האחרונה.'
+          ? 'בחרו איך להתחיל: מומלץ להמשיך מהתבנית האחרונה.'
           : 'מומלץ לבחור תבנית מוכנה עם תרגילים. אימון ריק מתאים אם אתם יודעים בדיוק מה תרצו.'}
       </p>
 
@@ -214,7 +165,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
             badge={!hasLast ? 'מומלץ למתחילים' : undefined}
             icon={hasLast ? ICON_TEMPLATES : ICON_SPARKLES}
             title="בחרו תבנית מוכנה"
-            subtitle="תרגילים מוכנים מראש — פשוט להתחיל"
+            subtitle="תרגילים מוכנים מראש, פשוט להתחיל"
             onClick={onPickTemplate}
           />
         </StaggerItem>
@@ -222,7 +173,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           <StartOption
             icon={ICON_EMPTY}
             title="אימון ריק"
-            subtitle="הוסיפו תרגילים תוך כדי — למתקדמים"
+            subtitle="הוסיפו תרגילים תוך כדי, למתקדמים"
             onClick={onEmptyWorkout}
           />
         </StaggerItem>
@@ -230,7 +181,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           <StartOption
             icon={ICON_CARDIO}
             title="ריצה או אירובי"
-            subtitle="ריצה, הליכה, רכיבה, הליכון ועוד — עם שעון ו־GPS"
+            subtitle="ריצה, הליכה, רכיבה, הליכון ועוד, עם שעון ו־GPS"
             onClick={onCardio}
           />
         </StaggerItem>

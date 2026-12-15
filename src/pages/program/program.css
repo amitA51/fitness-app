@@ -1,0 +1,692 @@
+/* ============================================================================
+   Program page & sub-components — Fresh Steel / Obsidian / High Contrast
+   Tokens only (tokens.css); logical properties only (RTL-first).
+   ============================================================================ */
+
+.prog-page {
+  background: var(--fs-bg);
+  color: var(--fs-ink);
+  min-height: 100dvh;
+}
+
+/* ---- Hero Header ----------------------------------------------------------- */
+
+.prog-header {
+  padding-block-start: max(20px, env(safe-area-inset-top, 20px));
+  padding-block-end: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prog-header__kicker {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fs-accent-text);
+}
+
+.prog-header__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 8vw, 44px);
+  line-height: 1.02;
+  color: var(--fs-heading);
+}
+
+.prog-header__subtitle {
+  margin: 2px 0 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-muted);
+}
+
+.prog-progress {
+  margin-block-start: 10px;
+}
+
+.prog-progress__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  margin-block-end: 6px;
+}
+
+.prog-progress__track {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  overflow: hidden;
+}
+
+.prog-progress__fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: var(--progress-fill-origin-inline-start);
+  background: linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2));
+  border-radius: var(--radius-full);
+}
+
+.prog-timeline-wrap {
+  margin-block-start: 14px;
+}
+
+/* ---- Continue Card & Completion Banner ------------------------------------- */
+
+.prog-continue-card {
+  margin-block: 14px 4px;
+  padding: 20px;
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prog-continue-card__kicker {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fs-accent-text);
+  margin-block-end: 4px;
+}
+
+.prog-continue-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--fs-heading);
+}
+
+.prog-continue-card__meta {
+  margin-block-start: 3px;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  color: var(--fs-muted);
+}
+
+.prog-continue-card__cta-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.prog-complete-banner {
+  margin-block: 12px;
+  padding: 20px;
+  border-radius: var(--radius-2xl);
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-glow-accent);
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* ---- Week Selector --------------------------------------------------------- */
+
+.prog-weeks {
+  padding-block-start: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.prog-weeks__block-title {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fs-muted);
+  margin-block-end: 8px;
+}
+
+/* LTR flex flow keeps week progression reading 1 -> 12 left-to-right. */
+.prog-weeks__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  direction: ltr;
+}
+
+.prog-week-btn {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 48px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  touch-action: manipulation;
+  transition: transform 130ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
+    color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prog-week-btn:hover {
+    background: var(--fs-surface-2);
+  }
+}
+
+.prog-week-btn:active {
+  transform: scale(0.96);
+}
+
+.prog-week-btn[data-completed="true"] {
+  border-color: color-mix(in srgb, var(--fs-accent) 50%, var(--color-border));
+  background: color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface));
+}
+
+.prog-week-btn[data-current="true"] {
+  border-width: 2px;
+  border-color: var(--fs-accent);
+}
+
+.prog-week-btn[data-active="true"] {
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  border-color: var(--fs-accent);
+}
+
+.prog-week-btn__num {
+  line-height: 1;
+}
+
+.prog-week-btn__bar {
+  width: 22px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  overflow: hidden;
+}
+
+.prog-week-btn[data-active="true"] .prog-week-btn__bar {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.prog-week-btn__bar-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: var(--progress-fill-origin-inline-start);
+  background: var(--fs-accent);
+}
+
+.prog-week-btn[data-active="true"] .prog-week-btn__bar-fill {
+  background: var(--color-ink-on-accent);
+}
+
+/* ---- Days List, Error & Skeleton ------------------------------------------- */
+
+.prog-days-section {
+  padding-block: 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prog-days-heading {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  margin-block-end: 2px;
+}
+
+.prog-error-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.prog-error-card__icon {
+  color: var(--fs-muted);
+}
+
+.prog-error-card__text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-muted);
+}
+
+.prog-error-card__retry {
+  min-height: 44px;
+}
+
+.prog-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prog-skeleton-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  overflow: hidden;
+}
+
+.prog-skeleton-card[data-current="true"] {
+  border-width: 2px;
+  border-color: var(--fs-accent);
+}
+
+.prog-skeleton-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.prog-skeleton-card__meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.prog-skeleton-card__body {
+  padding: 0 16px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.prog-skeleton-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-inset);
+  display: grid;
+  gap: 7px;
+}
+
+.prog-skeleton-row__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.prog-skeleton-row__chips {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- DayCard & Exercise Items ---------------------------------------------- */
+
+.prog-day-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: border-color 150ms ease;
+}
+
+.prog-day-card[data-current="true"] {
+  border-width: 2px;
+  border-color: var(--fs-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prog-day-card:not([data-current="true"]):hover {
+    border-color: var(--color-border-strong);
+  }
+}
+
+.prog-day-card__trigger {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  color: var(--fs-ink);
+  cursor: pointer;
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.prog-day-card__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+}
+
+.prog-day-card__icon[data-done="true"] {
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.prog-day-card__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.prog-day-card__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15.5px;
+  color: var(--fs-heading);
+}
+
+.prog-day-card__sub {
+  font-family: var(--font-body);
+  color: var(--fs-muted);
+  font-size: 13px;
+}
+
+.prog-day-card__chevron {
+  color: var(--fs-muted);
+  flex-shrink: 0;
+  transition: transform 180ms var(--ease-out);
+}
+
+.prog-day-card__chevron[data-expanded="true"] {
+  transform: rotate(180deg);
+}
+
+.prog-day-card__panel {
+  padding: 0 16px 16px;
+}
+
+.prog-exercise-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prog-exercise-item {
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface-inset);
+  border: 1px solid var(--color-border);
+}
+
+.prog-exercise-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.prog-exercise-item__name {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--fs-ink);
+}
+
+.prog-exercise-item__swapped {
+  margin-inline-start: 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-accent-text);
+}
+
+.prog-exercise-item__prescription {
+  color: var(--fs-accent-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.prog-exercise-item__en {
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  margin-block-start: 3px;
+  text-align: start;
+}
+
+.prog-exercise-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+.prog-tag {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-muted);
+}
+
+.prog-tag--accent {
+  background: var(--fs-accent);
+  border-color: transparent;
+  color: var(--color-ink-on-accent);
+}
+
+.prog-swaps {
+  margin-block-start: 10px;
+}
+
+.prog-swaps__label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  margin-block-end: 6px;
+}
+
+.prog-swaps__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prog-swap-pill {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  touch-action: manipulation;
+  transition: transform 130ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
+    color 150ms ease;
+}
+
+.prog-swap-pill:active {
+  transform: scale(0.97);
+}
+
+.prog-swap-pill[aria-pressed="true"] {
+  border-color: var(--fs-accent);
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.prog-start-day-btn {
+  margin-block-start: 14px;
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.prog-start-day-btn:disabled {
+  opacity: 0.7;
+}
+
+/* ---- Reset footer ---------------------------------------------------------- */
+
+.prog-reset-wrap {
+  padding-block: 8px 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.prog-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 130ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prog-reset-btn:hover {
+    background: var(--fs-overlay-hover);
+    color: var(--fs-ink);
+  }
+}
+
+.prog-reset-btn:active {
+  transform: scale(0.98);
+}
+
+/* ---- Obsidian Dark & High Contrast 4-state parity -------------------------- */
+
+html.dark .prog-continue-card,
+html.dark .prog-day-card,
+html.dark .prog-error-card {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .prog-continue-card,
+html.a11y-contrast-high .prog-continue-card,
+html.high-contrast .prog-complete-banner,
+html.a11y-contrast-high .prog-complete-banner,
+html.high-contrast .prog-day-card,
+html.a11y-contrast-high .prog-day-card,
+html.high-contrast .prog-error-card,
+html.a11y-contrast-high .prog-error-card,
+html.high-contrast .prog-exercise-item,
+html.a11y-contrast-high .prog-exercise-item,
+html.high-contrast .prog-week-btn,
+html.a11y-contrast-high .prog-week-btn,
+html.high-contrast .prog-swap-pill,
+html.a11y-contrast-high .prog-swap-pill,
+html.high-contrast .prog-tag,
+html.a11y-contrast-high .prog-tag {
+  border-width: 2px;
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .prog-progress__track,
+html.a11y-contrast-high .prog-progress__track {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
+}
+
+html.high-contrast .prog-week-btn[data-active="true"],
+html.a11y-contrast-high .prog-week-btn[data-active="true"],
+html.high-contrast .prog-day-card[data-current="true"],
+html.a11y-contrast-high .prog-day-card[data-current="true"],
+html.high-contrast .prog-swap-pill[aria-pressed="true"],
+html.a11y-contrast-high .prog-swap-pill[aria-pressed="true"] {
+  border-color: var(--fs-accent);
+}
+
+html.high-contrast .prog-reset-btn,
+html.a11y-contrast-high .prog-reset-btn {
+  border-color: var(--color-border);
+  color: var(--fs-ink);
+}
+
+/* ---- Reduced motion -------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .prog-week-btn,
+  .prog-day-card,
+  .prog-day-card__chevron,
+  .prog-swap-pill,
+  .prog-reset-btn {
+    transition: none;
+  }
+
+  .prog-week-btn:active,
+  .prog-swap-pill:active,
+  .prog-reset-btn:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .prog-week-btn,
+html.reduce-motion .prog-day-card,
+html.reduce-motion .prog-day-card__chevron,
+html.reduce-motion .prog-swap-pill,
+html.reduce-motion .prog-reset-btn,
+html.a11y-reduce-motion .prog-week-btn,
+html.a11y-reduce-motion .prog-day-card,
+html.a11y-reduce-motion .prog-day-card__chevron,
+html.a11y-reduce-motion .prog-swap-pill,
+html.a11y-reduce-motion .prog-reset-btn {
+  transition: none;
+}
+
+html.reduce-motion .prog-week-btn:active,
+html.reduce-motion .prog-swap-pill:active,
+html.reduce-motion .prog-reset-btn:active,
+html.a11y-reduce-motion .prog-week-btn:active,
+html.a11y-reduce-motion .prog-swap-pill:active,
+html.a11y-reduce-motion .prog-reset-btn:active {
+  transform: none;
+}

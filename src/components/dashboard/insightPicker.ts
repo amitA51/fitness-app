@@ -1,17 +1,6 @@
 // ============================================================================
 // insightPicker — pure priority picker for the dashboard insight card.
 // ============================================================================
-// Consumes only locally-computed fields from useFitnessInsights (no AI calls).
-// Priority is chosen to NOT duplicate sibling dashboard surfaces:
-//   1. Positive exercise progression (week-over-week volume) — nothing else on
-//      the dashboard surfaces per-exercise progression.
-//   2. Most-neglected muscle (any group, including Chest/Back/Legs) within the
-//      useful window — this insight is the only dashboard surface that calls out
-//      an overdue muscle.
-// When neither qualifies the picker returns null and the card renders nothing.
-// An always-fillable affirmation (a monthly workout count, a "balanced split")
-// restates data already shown elsewhere on the page — it is not an insight, and
-// labelling it one makes the slot untrustworthy.
 
 import type { MuscleGroupLastTrained, ProgressDelta } from '../../services/analyticsService';
 
@@ -35,9 +24,12 @@ export interface InsightPickerInput {
 export function pickDashboardInsight(input: InsightPickerInput): DashboardInsight | null {
   // 1. Best positive progression — needs volume in BOTH weeks (a real trend,
   //    not a first appearance) and a meaningful gain.
-  const bestDelta = input.weekOverWeekDeltas
-    .filter((d) => d.previousVolume > 0 && d.currentVolume > 0 && d.change >= MIN_PROGRESSION_PCT)
-    .reduce<ProgressDelta | null>((best, d) => (!best || d.change > best.change ? d : best), null);
+  let bestDelta: ProgressDelta | null = null;
+  for (const d of input.weekOverWeekDeltas) {
+    if (d.previousVolume > 0 && d.currentVolume > 0 && d.change >= MIN_PROGRESSION_PCT) {
+      if (!bestDelta || d.change > bestDelta.change) bestDelta = d;
+    }
+  }
   if (bestDelta) {
     return {
       kind: 'progression',
@@ -47,12 +39,12 @@ export function pickDashboardInsight(input: InsightPickerInput): DashboardInsigh
   }
 
   // 2. Most-neglected muscle (any group) within the useful window.
-  const neglected = input.muscleGroups
-    .filter((m) => m.daysSince >= NEGLECT_MIN_DAYS && m.daysSince <= NEGLECT_MAX_DAYS)
-    .reduce<MuscleGroupLastTrained | null>(
-      (worst, m) => (!worst || m.daysSince > worst.daysSince ? m : worst),
-      null
-    );
+  let neglected: MuscleGroupLastTrained | null = null;
+  for (const m of input.muscleGroups) {
+    if (m.daysSince >= NEGLECT_MIN_DAYS && m.daysSince <= NEGLECT_MAX_DAYS) {
+      if (!neglected || m.daysSince > neglected.daysSince) neglected = m;
+    }
+  }
   if (neglected) {
     return { kind: 'neglected', muscle: neglected.muscle, daysSince: neglected.daysSince };
   }

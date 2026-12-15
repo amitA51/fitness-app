@@ -9,7 +9,7 @@
 import { Activity, ChevronLeft, Dumbbell, Trophy } from 'lucide-react';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { UNIT_KM, formatKm } from '../../utils/cardio';
+import { UNIT_KM, formatKm } from '../../utils/cardio/format';
 import { formatThousandsDecimal } from '../../utils/formatThousands';
 import { formatDuration } from '../../utils/workoutFormatters';
 import type { LastWorkoutRecap } from './homeStats';
@@ -19,44 +19,16 @@ interface LastWorkoutCardProps {
   recap: LastWorkoutRecap;
 }
 
-const statStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-body)',
-  fontSize: 13,
-  fontWeight: 500,
-  color: 'var(--fs-muted)',
-};
-
 export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWorkoutCardProps) {
   const isCardioOnly = recap.distanceKm > 0 && recap.volume === 0;
 
   return (
     <Link
       to={`/detail/${recap.id}`}
-      className={`${DASHBOARD_SURFACE_CARD} magnetic-card focus-ring ${TACTILE_PRESS}`}
+      className={`${DASHBOARD_SURFACE_CARD} db-last-workout-link magnetic-card focus-ring ${TACTILE_PRESS}`}
       aria-label={`האימון האחרון: ${recap.name}, ${recap.dateLabel}`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 14,
-        padding: '16px 18px',
-        textDecoration: 'none',
-        color: 'inherit',
-      }}
     >
-      <span
-        aria-hidden="true"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 40,
-          height: 40,
-          borderRadius: 9999,
-          background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
-          color: 'var(--fs-accent-text)',
-          flexShrink: 0,
-        }}
-      >
+      <span aria-hidden="true" className="db-last-workout-orb">
         {isCardioOnly ? (
           <Activity size={18} strokeWidth={2} />
         ) : (
@@ -64,74 +36,38 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
         )}
       </span>
 
-      <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--fs-muted)',
-            lineHeight: 1.25,
-          }}
-        >
-          האימון האחרון · {recap.dateLabel}
-        </span>
+      <span className="min-w-0 flex-1 grid gap-1">
+        <span className="db-last-workout-kicker">האימון האחרון · {recap.dateLabel}</span>
 
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 17,
-            lineHeight: 1.2,
-            letterSpacing: '-0.015em',
-            color: 'var(--fs-ink)',
-            overflowWrap: 'anywhere',
-          }}
-        >
+        <span className="db-last-workout-name">
           <bdi>{recap.name}</bdi>
         </span>
 
-        <span
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-            marginBlockStart: 2,
-          }}
-        >
+        <span className="db-last-workout-stats">
           {recap.durationSec > 0 && (
-            <span style={statStyle}>{formatDuration(recap.durationSec)}</span>
+            <span className="db-last-workout-stat">{formatDuration(recap.durationSec)}</span>
           )}
           {recap.durationSec > 0 && recap.volume > 0 && (
-            <span aria-hidden="true" style={statStyle}>
+            <span aria-hidden="true" className="db-last-workout-stat">
               ·
             </span>
           )}
           {recap.volume > 0 && (
-            <span style={statStyle}>
-              <span
-                dir="ltr"
-                className="kinetic-number"
-                style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
-              >
+            <span className="db-last-workout-stat">
+              <span dir="ltr" className="kinetic-number db-last-workout-stat-strong">
                 {formatThousandsDecimal(Math.round(recap.volume))}
               </span>{' '}
               ק״ג
             </span>
           )}
           {recap.distanceKm > 0 && (
-            <span style={statStyle}>
+            <span className="db-last-workout-stat">
               {(recap.durationSec > 0 || recap.volume > 0) && (
-                <span aria-hidden="true" style={{ marginInlineEnd: 8 }}>
+                <span aria-hidden="true" className="me-2">
                   ·
                 </span>
               )}
-              <span
-                dir="ltr"
-                className="kinetic-number"
-                style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
-              >
+              <span dir="ltr" className="kinetic-number db-last-workout-stat-strong">
                 {formatKm(recap.distanceKm)}
               </span>{' '}
               {UNIT_KM}
@@ -139,19 +75,13 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
           )}
           {recap.prCount > 0 && (
             <span
-              className="inline-flex items-center gap-1"
+              className="inline-flex items-center gap-1 db-last-workout-pr-pill"
               style={{
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-full)',
                 background: 'var(--fs-signal)',
                 color: 'var(--color-on-mustard)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 11.5,
-                fontWeight: 700,
-                lineHeight: 1.3,
               }}
             >
-              <Trophy size={11} strokeWidth={2.3} aria-hidden="true" />
+              <Trophy size={12} strokeWidth={2.3} aria-hidden="true" />
               {recap.prCount === 1 ? (
                 'שיא חדש'
               ) : (
@@ -170,8 +100,8 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
       <ChevronLeft
         size={18}
         aria-hidden="true"
-        className="ltr:rotate-180"
-        style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+        className="ltr:rotate-180 shrink-0"
+        style={{ color: 'var(--fs-muted)' }}
       />
     </Link>
   );

@@ -316,7 +316,7 @@ describe('ExercisesPage', () => {
     expect(within(dialog).queryByText('מה המצלמה בודקת')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('img', { name: /שרירים בעבודה:/ })).toBeInTheDocument();
     expect(
-      within(dialog).getByText('עדיין לא ביצעתם את התרגיל הזה — בואו נתחיל!')
+      within(dialog).getByText('עדיין לא ביצעתם את התרגיל הזה, בואו נתחיל!')
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole('button', { name: 'בדיקת טכניקה במצלמה' })

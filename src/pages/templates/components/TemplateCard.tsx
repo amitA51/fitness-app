@@ -1,20 +1,12 @@
 import { m } from 'framer-motion';
 import { Clock, Copy, Dumbbell, Pencil, Play, Plus, Star, Trash2 } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
-import { useHighContrast } from '../../../components/charts/useHighContrast';
-import { resolveMuscleKey, translateMuscle } from '../../../constants/muscleNames';
+import { splitExerciseName } from '../../../components/workout/core/exerciseDisplayName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../../../types';
-import { formatLastUsed, springTransition } from '../constants';
-
-function formatExercisePreview(name: string | undefined): string {
-  const raw = (name ?? '').trim();
-  if (!raw) return 'תרגיל';
-  const pipe = raw.indexOf('|');
-  if (pipe === -1) return raw;
-  const he = raw.slice(0, pipe).trim();
-  return he || raw;
-}
+import { cn } from '../../../utils/styles';
+import { formatLastUsed, springTransition, summarizeTemplateMuscles } from '../constants';
+import '../templates.css';
 
 interface TemplateCardProps {
   template: WorkoutTemplate;
@@ -40,7 +32,6 @@ export const TemplateCard = memo(function TemplateCard({
   isFavoriting,
 }: TemplateCardProps) {
   const reduced = useReducedMotion();
-  const highContrast = useHighContrast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   // An empty template can't run a workout. Its primary action is filling it,
   // not starting it — otherwise the tap lands the user in a blank session.
@@ -62,83 +53,35 @@ export const TemplateCard = memo(function TemplateCard({
     }
   };
 
-  // Unique muscle groups in template order, Hebrew labels, max two shown —
-  // "חזה · גב" tells the lifter what this session is at a glance without
-  // reading every chip.
-  const muscleSummary = (() => {
-    const seen: string[] = [];
-    for (const ex of template.exercises) {
-      // SSOT translation — same labels every other surface shows, so a muscle
-      // can never read differently between cards and insights again.
-      const he = translateMuscle(resolveMuscleKey(ex));
-      if (he && !seen.includes(he)) seen.push(he);
-      if (seen.length >= 2) break;
-    }
-    return seen.join(' · ');
-  })();
+  const muscleSummary = summarizeTemplateMuscles(template);
 
   return (
-    <m.div
+    <m.article
       initial={reduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={
         reduced ? { duration: 0 } : { ...springTransition, delay: Math.min(index, 6) * 0.04 }
       }
-      className="template-card flex flex-col justify-between h-full transition-transform duration-150 [@media(hover:hover)]:hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
-      style={{
-        border: highContrast ? '2px solid var(--color-border)' : '1px solid var(--color-border)',
-        boxShadow: highContrast ? 'none' : undefined,
-      }}
+      className="template-card tpl-card flex flex-col justify-between h-full"
     >
       <div>
         {/* Eyebrow row */}
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              color: template.isFavorite ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-            }}
-          >
+          <span className={cn('tpl-card-eyebrow', template.isFavorite && 'tpl-card-eyebrow--fav')}>
             {formatLastUsed(template.lastUsed)}
           </span>
           {template.isFavorite && (
-            <Star
-              size={14}
-              fill="var(--fs-accent)"
-              aria-hidden="true"
-              style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
-            />
+            <Star size={14} fill="var(--fs-accent)" aria-hidden="true" className="tpl-card-star" />
           )}
         </div>
 
         {/* Title */}
-        <h3
-          className="line-clamp-2"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 20,
-            lineHeight: 1.2,
-            color: 'var(--fs-heading)',
-            letterSpacing: '-0.02em',
-            margin: '0 0 6px',
-          }}
-        >
-          {template.name}
+        <h3 className="tpl-card-title line-clamp-2">
+          <bdi>{template.name}</bdi>
         </h3>
 
         {/* Stats line */}
-        <div
-          className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mb-3.5"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            color: 'var(--fs-muted)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
+        <div className="tpl-card-stats flex items-center flex-wrap gap-x-2.5 gap-y-1 mb-3.5">
           <span className="inline-flex items-center gap-1.5">
             <Dumbbell size={12} aria-hidden="true" />
             <span dir="ltr" className="kinetic-number">
@@ -172,29 +115,12 @@ export const TemplateCard = memo(function TemplateCard({
         {template.exercises.length > 0 && (
           <div className="flex gap-1.5 flex-wrap mb-4">
             {template.exercises.slice(0, 3).map((ex) => (
-              <span
-                key={ex.id}
-                className="chip max-w-full truncate"
-                style={{
-                  fontSize: 12,
-                  border: '1px solid var(--color-border)',
-                }}
-              >
-                {formatExercisePreview(ex.exerciseName)}
+              <span key={ex.id} className="chip tpl-card-chip max-w-full truncate">
+                {splitExerciseName(ex.exerciseName).primary}
               </span>
             ))}
             {template.exercises.length > 3 && (
-              <span
-                dir="ltr"
-                className="chip kinetic-number"
-                style={{
-                  fontSize: 12,
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--fs-muted)',
-                  fontWeight: 700,
-                }}
-              >
+              <span dir="ltr" className="chip tpl-card-chip-more kinetic-number">
                 +{template.exercises.length - 3}
               </span>
             )}
@@ -203,22 +129,12 @@ export const TemplateCard = memo(function TemplateCard({
       </div>
 
       {/* Action row — one full-width primary action (>= 48px), secondary tools beneath. */}
-      <div
-        className="pt-3 mt-auto"
-        style={{ borderTop: '1px solid var(--color-border)', display: 'grid', gap: 10 }}
-      >
+      <div className="tpl-card-footer pt-3 mt-auto">
         <m.button
           type="button"
           whileTap={reduced ? undefined : { scale: 0.98 }}
           onClick={() => (isEmpty ? onEdit(template) : onStart(template.id))}
-          className="start-workout-btn focus-ring whitespace-nowrap"
-          style={{
-            minHeight: 48,
-            fontSize: 15,
-            boxShadow: highContrast
-              ? 'none'
-              : '0 6px 18px color-mix(in srgb, var(--fs-accent) 22%, transparent)',
-          }}
+          className="start-workout-btn tpl-card-start-btn focus-ring whitespace-nowrap"
           aria-label={
             isEmpty ? `הוספת תרגילים לתבנית: ${template.name}` : `התחלת אימון: ${template.name}`
           }
@@ -235,6 +151,7 @@ export const TemplateCard = memo(function TemplateCard({
             </>
           )}
         </m.button>
+
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {!isEmpty && (
@@ -242,16 +159,7 @@ export const TemplateCard = memo(function TemplateCard({
                 type="button"
                 whileTap={reduced ? undefined : { scale: 0.96 }}
                 onClick={() => onEdit(template)}
-                className="chip focus-ring"
-                style={{
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--fs-ink)',
-                  minWidth: 44,
-                  minHeight: 44,
-                  padding: '0 14px',
-                  justifyContent: 'center',
-                }}
+                className="chip tpl-tool-btn focus-ring"
                 aria-label={`עריכת תבנית: ${template.name}`}
               >
                 <Pencil size={15} aria-hidden="true" />
@@ -262,25 +170,17 @@ export const TemplateCard = memo(function TemplateCard({
               whileTap={reduced || isFavoriting ? undefined : { scale: 0.96 }}
               onClick={() => onToggleFavorite(template)}
               disabled={isFavoriting}
-              className="chip focus-ring"
-              style={{
-                background: template.isFavorite ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                border: template.isFavorite
-                  ? '1px solid transparent'
-                  : '1px solid var(--color-border)',
-                color: template.isFavorite ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                minWidth: 44,
-                minHeight: 44,
-                padding: '0 14px',
-                justifyContent: 'center',
-                opacity: isFavoriting ? 0.6 : 1,
-              }}
+              className={cn(
+                'chip tpl-tool-btn focus-ring',
+                template.isFavorite && 'tpl-tool-btn--fav',
+                isFavoriting && 'tpl-tool-btn--busy'
+              )}
               aria-label={template.isFavorite ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
               aria-busy={isFavoriting}
             >
               {isFavoriting ? (
                 <div
-                  className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin"
+                  className="size-4 rounded-full border-2 border-current border-t-transparent animate-spin"
                   aria-hidden="true"
                 />
               ) : (
@@ -295,16 +195,7 @@ export const TemplateCard = memo(function TemplateCard({
               type="button"
               whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => onDuplicate(template)}
-              className="chip focus-ring"
-              style={{
-                background: 'var(--fs-surface-2)',
-                border: '1px solid var(--color-border)',
-                color: 'var(--fs-ink)',
-                minWidth: 44,
-                minHeight: 44,
-                padding: '0 14px',
-                justifyContent: 'center',
-              }}
+              className="chip tpl-tool-btn focus-ring"
               aria-label={`שכפול תבנית: ${template.name}`}
             >
               <Copy size={15} aria-hidden="true" />
@@ -316,17 +207,11 @@ export const TemplateCard = memo(function TemplateCard({
             onClick={handleDeleteClick}
             onBlur={() => setConfirmDelete(false)}
             disabled={isDeleting}
-            className="chip focus-ring"
-            style={{
-              background: confirmDelete ? 'var(--color-error)' : 'var(--fs-surface-2)',
-              border: confirmDelete ? '1px solid transparent' : '1px solid var(--color-border)',
-              color: confirmDelete ? 'var(--color-ink-on-error)' : 'var(--color-error-fg)',
-              minWidth: 44,
-              minHeight: 44,
-              padding: '0 14px',
-              justifyContent: 'center',
-              opacity: isDeleting ? 0.6 : 1,
-            }}
+            className={cn(
+              'chip tpl-tool-btn focus-ring',
+              confirmDelete ? 'tpl-tool-btn--confirm' : 'tpl-tool-btn--danger',
+              isDeleting && 'tpl-tool-btn--busy'
+            )}
             aria-label={
               confirmDelete ? `אישור מחיקת ${template.name}` : `מחיקת תבנית: ${template.name}`
             }
@@ -334,18 +219,18 @@ export const TemplateCard = memo(function TemplateCard({
           >
             {isDeleting ? (
               <div
-                className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin"
+                className="size-4 rounded-full border-2 border-current border-t-transparent animate-spin"
                 aria-hidden="true"
               />
             ) : (
               <>
                 <Trash2 size={15} aria-hidden="true" />
-                {confirmDelete && <span className="me-1 font-bold">?</span>}
+                {confirmDelete && <span className="ms-1 font-bold">?</span>}
               </>
             )}
           </m.button>
         </div>
       </div>
-    </m.div>
+    </m.article>
   );
 });

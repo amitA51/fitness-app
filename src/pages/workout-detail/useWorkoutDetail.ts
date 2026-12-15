@@ -37,6 +37,7 @@ export function useWorkoutDetail(id: string | undefined): WorkoutDetailState {
     async function loadSession() {
       try {
         setLoading(true);
+        setError(null);
         // Load the session and recent history in parallel to avoid a waterfall;
         // the previous session is derived from the same fetch.
         const [data, recentSessions] = await Promise.all([
@@ -61,7 +62,7 @@ export function useWorkoutDetail(id: string | undefined): WorkoutDetailState {
       }
     }
 
-    loadSession();
+    void loadSession();
     return () => {
       cancelled = true;
     };

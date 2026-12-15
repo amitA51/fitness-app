@@ -4,6 +4,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../../../types';
 import { itemVariants, springTransition } from '../constants';
 import { TemplateCard } from './TemplateCard';
+import '../templates.css';
 
 interface TemplateListProps {
   favorites: WorkoutTemplate[];
@@ -45,47 +46,19 @@ export function TemplateList({
             initial={reduced ? false : { scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={reduced ? { duration: 0 } : { ...springTransition, delay: 0.08 }}
-            className="w-16 h-16 mb-6 flex items-center justify-center"
-            style={{
-              background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border))',
-              color: 'var(--fs-accent-text)',
-              borderRadius: 9999,
-            }}
+            className="tpl-list-empty-icon size-16 mb-6 flex items-center justify-center"
           >
             <Dumbbell size={28} strokeWidth={1.75} aria-hidden="true" />
           </m.div>
-          <p
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 26,
-              fontWeight: 600,
-              color: 'var(--fs-heading)',
-              letterSpacing: '-0.022em',
-              marginBottom: 8,
-              lineHeight: 1.15,
-            }}
-          >
-            אין תבניות עדיין
-          </p>
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 15,
-              color: 'var(--fs-muted)',
-              maxWidth: '30ch',
-              lineHeight: 1.5,
-              marginBottom: 20,
-            }}
-          >
-            תבנית = רשימת התרגילים של אימון קבוע. לחצו על הכפתור, תנו לתבנית שם והוסיפו לה תרגילים.
+          <p className="tpl-list-empty-title">אין תבניות עדיין</p>
+          <p className="tpl-list-empty-desc">
+            תבנית היא רשימת התרגילים של אימון קבוע. לחצו על הכפתור, תנו לה שם והוסיפו תרגילים.
           </p>
           <m.button
             type="button"
             whileTap={reduced ? undefined : { scale: 0.98 }}
             onClick={onCreateClick}
-            className="start-workout-btn focus-ring whitespace-nowrap"
-            style={{ maxWidth: 320, minHeight: 48 }}
+            className="tpl-list-empty-btn start-workout-btn focus-ring whitespace-nowrap"
           >
             <Plus size={18} strokeWidth={2.25} aria-hidden="true" />
             יצירת תבנית ראשונה
@@ -95,9 +68,15 @@ export function TemplateList({
 
       {/* Favorites Section */}
       {favorites.length > 0 && (
-        <m.div variants={reduced ? undefined : itemVariants} className="section-block mb-2">
+        <m.section
+          variants={reduced ? undefined : itemVariants}
+          aria-labelledby="templates-favorites-heading"
+          className="section-block mb-2"
+        >
           <div className="section-heading">
-            <h2 className="section-heading-title">מועדפים</h2>
+            <h2 id="templates-favorites-heading" className="section-heading-title">
+              מועדפים
+            </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 lg:gap-4 items-stretch">
             {favorites.map((template, index) => (
@@ -115,15 +94,22 @@ export function TemplateList({
               />
             ))}
           </div>
-        </m.div>
+        </m.section>
       )}
 
       {/* All Templates Section */}
       {regular.length > 0 && (
-        <m.div variants={reduced ? undefined : itemVariants} className="section-block mb-2">
+        <m.section
+          variants={reduced ? undefined : itemVariants}
+          aria-label={favorites.length > 0 ? undefined : 'כל התבניות'}
+          aria-labelledby={favorites.length > 0 ? 'templates-all-heading' : undefined}
+          className="section-block mb-2"
+        >
           {favorites.length > 0 && (
             <div className="section-heading">
-              <h2 className="section-heading-title">כל התבניות</h2>
+              <h2 id="templates-all-heading" className="section-heading-title">
+                כל התבניות
+              </h2>
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 lg:gap-4 items-stretch">
@@ -142,7 +128,7 @@ export function TemplateList({
               />
             ))}
           </div>
-        </m.div>
+        </m.section>
       )}
     </>
   );
