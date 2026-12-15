@@ -50,9 +50,9 @@ const SORT_ORDER: StrengthSort[] = ['recent', 'improved', 'heaviest', 'alpha'];
 const PR_BOARD_COLLAPSED = 5;
 
 const kicker: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
-  letterSpacing: '-0.01em',
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 700,
   color: 'var(--fs-muted)',
 };
 
@@ -126,14 +126,14 @@ function Chip({
       type="button"
       aria-pressed={ariaPressed}
       onClick={onClick}
-      className="shrink-0 active:scale-[0.97] motion-reduce:active:scale-100"
+      className="focus-ring shrink-0 active:scale-[0.97] motion-reduce:active:scale-100"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 4,
-        minHeight: 40,
+        gap: 6,
+        minHeight: 44,
         paddingInline: 14,
-        border: 'none',
+        border: active ? '1px solid transparent' : '1px solid var(--color-border)',
         borderRadius: 999,
         cursor: 'pointer',
         background: active ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
@@ -142,7 +142,8 @@ function Chip({
         fontSize: 13,
         fontWeight: 600,
         whiteSpace: 'nowrap',
-        transition: 'background 0.15s, color 0.15s, transform 0.1s',
+        transition:
+          'background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 100ms ease',
       }}
     >
       {children}
@@ -288,9 +289,9 @@ export const StrengthSection = memo(function StrengthSection({
           {/* Quick search over tracked lifts */}
           {progress.length >= 5 && (
             <div
-              className="relative flex items-center rounded-xl px-3"
+              className="relative flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-[var(--fs-accent)]"
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--color-border)',
               }}
@@ -310,17 +311,18 @@ export const StrengthSection = memo(function StrengthSection({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="ניקוי חיפוש תרגילים"
-                  className="inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-surface-2)]"
+                  className="focus-ring inline-flex items-center justify-center rounded-lg"
                   style={{
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
+                    marginInlineEnd: -10,
                     border: 'none',
                     background: 'transparent',
                     color: 'var(--fs-muted)',
                     cursor: 'pointer',
                   }}
                 >
-                  <X size={14} aria-hidden="true" />
+                  <X size={15} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -436,8 +438,10 @@ export const StrengthSection = memo(function StrengthSection({
           <button
             type="button"
             onClick={() => setIsPRBoardOpen((o) => !o)}
-            className="flex items-center justify-between w-full outline-none"
+            aria-expanded={isPRBoardOpen}
+            className="focus-ring flex items-center justify-between w-full rounded-lg"
             style={{
+              minHeight: 44,
               background: 'none',
               border: 'none',
               padding: 0,
@@ -447,16 +451,21 @@ export const StrengthSection = memo(function StrengthSection({
           >
             <div className="flex items-baseline gap-2">
               <h3 style={kicker}>שיאים אישיים · PR</h3>
-              <span style={{ ...kicker, fontSize: 9 }} dir="ltr">
+              <span
+                className="kinetic-number"
+                style={{ ...kicker, fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                dir="ltr"
+              >
                 {prBoard.length}
               </span>
             </div>
             <ChevronDown
               size={16}
+              aria-hidden="true"
               style={{
                 color: 'var(--fs-muted)',
                 transform: isPRBoardOpen ? 'rotate(180deg)' : 'none',
-                transition: 'transform 0.2s ease',
+                transition: reduced ? 'none' : 'transform 180ms var(--ease-out)',
               }}
             />
           </button>
@@ -575,14 +584,14 @@ export const StrengthSection = memo(function StrengthSection({
                       type="button"
                       onClick={() => setShowAllPRs((v) => !v)}
                       aria-expanded={showAllPRs}
-                      className="active:scale-[0.98] motion-reduce:active:scale-100"
+                      className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                       style={{
                         marginTop: 10,
                         width: '100%',
                         minHeight: 44,
                         background: 'transparent',
-                        border: '1px solid var(--fs-surface-2)',
-                        borderRadius: 10,
+                        border: '1px solid var(--color-border)',
+                        borderRadius: 'var(--radius-lg)',
                         cursor: 'pointer',
                         fontFamily: 'var(--font-hebrew)',
                         fontSize: 13,

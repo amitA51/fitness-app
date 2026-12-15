@@ -327,7 +327,7 @@ export const WorkoutsTab = memo(function WorkoutsTab({
         >
           {/* The big three — squat/bench/deadlift e1RM, at the strength surface
               instead of on Overview. Self-hides until one is trained. */}
-          <BigThreeCard sessions={sessions} onSelect={openExercise} />
+          <BigThreeCard sessions={sessions} onSelect={openExercise} hideHeaderCalculator />
 
           <StrengthSection
             key={pick.token}

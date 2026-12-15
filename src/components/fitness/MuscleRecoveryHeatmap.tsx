@@ -15,9 +15,10 @@
 //   and prefers-reduced-motion honored via useReducedMotion().
 // ============================================================================
 
+import { m } from 'framer-motion';
 import { Activity, ChevronLeft, Clock, Dumbbell, Layers, Sparkles, X } from 'lucide-react';
 import type React from 'react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useId, useMemo, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -27,6 +28,7 @@ import {
   computeMuscleRecovery,
 } from '../../services/analytics/muscleRecovery';
 import type { WorkoutSession } from '../../types';
+import { useHighContrast } from '../charts/useHighContrast';
 import type { MuscleRegion } from './muscleMapData';
 
 export interface MuscleRecoveryHeatmapProps {
@@ -84,7 +86,9 @@ function pair(leftPath: string): readonly [string, string] {
   return [leftPath, mirrorPathX(leftPath)] as const;
 }
 
-// Shared quiet body contour (head, neck, torso frame, wrists/hands, knees, feet).
+// Shared quiet body contour (unified athletic silhouette + head, neck, joints, hands, feet).
+const SILHOUETTE_BODY_OUTLINE =
+  'M 61 46 L 44 47 Q 30 48 27 59 L 23 106 L 13 148 Q 9 157 13 164 Q 19 166 23 159 L 25 148 L 36 110 L 43 74 Q 43 102 45 128 Q 43 140 43 152 Q 41 178 47 205 L 47 215 Q 44 237 49 260 L 46 270 Q 53 273 61 270 L 61 260 L 63 215 L 64 204 L 68 150 L 70 148 L 72 150 L 76 204 L 77 215 L 79 260 L 79 270 Q 87 273 94 270 L 91 260 Q 96 237 93 215 L 93 205 Q 99 178 97 152 Q 97 140 95 128 Q 97 102 97 74 L 104 110 L 115 148 L 117 159 Q 121 166 127 164 Q 131 157 127 148 L 117 106 L 113 59 Q 110 48 96 47 L 79 46 Z';
 const SILHOUETTE_HEAD =
   'M 70 10 C 78 10 82 16 82 24 C 82 32 77 38 70 38 C 63 38 58 32 58 24 C 58 16 62 10 70 10 Z';
 const SILHOUETTE_NECK = 'M 64 37 L 76 37 L 79 47 L 61 47 Z';
@@ -92,6 +96,36 @@ const SILHOUETTE_PELVIS_FRONT = 'M 48 128 L 92 128 L 95 144 L 74 149 L 70 146 L 
 const SILHOUETTE_HANDS = pair('M 14 150 Q 11 157 14 163 Q 19 165 22 159 L 23 150 Z');
 const SILHOUETTE_KNEES = pair('M 49 205 L 62 205 L 61 214 L 50 214 Z');
 const SILHOUETTE_FEET = pair('M 50 261 L 59 261 L 60 269 Q 53 272 47 269 Z');
+
+interface HaloAnchor {
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+}
+
+function mirrorHalo(cx: number, cy: number, r: number): readonly HaloAnchor[] {
+  return [
+    { cx, cy, r },
+    { cx: SVG_AXIS_X * 2 - cx, cy, r },
+  ] as const;
+}
+
+const REGION_HALOS: Record<MuscleRegion, readonly HaloAnchor[]> = {
+  shoulders: mirrorHalo(36, 60, 22),
+  chest: mirrorHalo(57, 65, 25),
+  biceps: mirrorHalo(34, 89, 22),
+  triceps: mirrorHalo(34, 89, 22),
+  forearms: mirrorHalo(24, 128, 22),
+  abs: [{ cx: 70, cy: 102, r: 30 }],
+  obliques: mirrorHalo(51, 102, 22),
+  traps: [{ cx: 70, cy: 61, r: 30 }],
+  lats: mirrorHalo(55, 83, 25),
+  lowerback: [{ cx: 70, cy: 114, r: 26 }],
+  glutes: mirrorHalo(58, 141, 24),
+  quads: mirrorHalo(56, 175, 32),
+  hamstrings: mirrorHalo(56, 179, 30),
+  calves: mirrorHalo(55, 237, 26),
+};
 
 const FRONT_REGIONS: readonly RegionPathDef[] = [
   {
@@ -299,6 +333,7 @@ interface AnatomyFigureProps {
   selectedRegion: MuscleRegion | null;
   onSelect: (region: MuscleRegion) => void;
   reduced: boolean;
+  highContrast: boolean;
   decorativeOnly?: boolean;
 }
 
@@ -309,10 +344,27 @@ const AnatomyFigure = memo(function AnatomyFigure({
   selectedRegion,
   onSelect,
   reduced,
+  highContrast,
   decorativeOnly = false,
 }: AnatomyFigureProps) {
+  const uid = useId();
   const regions = side === 'front' ? FRONT_REGIONS : BACK_REGIONS;
   const [focusedRegion, setFocusedRegion] = useState<MuscleRegion | null>(null);
+
+  const haloGradId = `mrh-halo-${side}-${uid}`;
+  const hcHatchId = `mrh-hatch-${side}-${uid}`;
+  const hcDotsId = `mrh-dots-${side}-${uid}`;
+
+  const selectedInThisSide = useMemo(
+    () =>
+      !decorativeOnly && selectedRegion && regions.some((r) => r.region === selectedRegion)
+        ? selectedRegion
+        : null,
+    [decorativeOnly, selectedRegion, regions]
+  );
+
+  const selectedItem = selectedInThisSide ? byId[selectedInThisSide] : null;
+  const haloAnchors = selectedInThisSide ? REGION_HALOS[selectedInThisSide] : [];
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<SVGGElement>, region: MuscleRegion) => {
@@ -331,16 +383,64 @@ const AnatomyFigure = memo(function AnatomyFigure({
         aria-hidden={decorativeOnly || undefined}
         role={decorativeOnly ? undefined : 'group'}
         aria-label={decorativeOnly ? undefined : `מפת שרירים — ${caption}`}
-        className="w-full max-w-[152px] sm:max-w-[164px] h-auto block select-none"
+        className="w-full max-w-[152px] sm:max-w-[166px] h-auto block select-none"
+        style={{ overflow: 'visible' }}
       >
         <title>{caption}</title>
+
+        <defs>
+          {selectedItem && !highContrast && (
+            <radialGradient id={haloGradId} cx="50%" cy="50%" r="50%">
+              <stop
+                offset="0%"
+                stopColor={statusSwatchColor(selectedItem.status)}
+                stopOpacity={0.38}
+              />
+              <stop
+                offset="55%"
+                stopColor={statusSwatchColor(selectedItem.status)}
+                stopOpacity={0.14}
+              />
+              <stop
+                offset="100%"
+                stopColor={statusSwatchColor(selectedItem.status)}
+                stopOpacity={0}
+              />
+            </radialGradient>
+          )}
+          {/* Accessible High-Contrast geometric texture patterns (color-independent status cues) */}
+          <pattern
+            id={hcHatchId}
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--fs-surface)" strokeWidth="1.9" />
+          </pattern>
+          <pattern id={hcDotsId} width="5.5" height="5.5" patternUnits="userSpaceOnUse">
+            <circle cx="2.75" cy="2.75" r="1.2" fill="var(--fs-surface)" />
+          </pattern>
+        </defs>
+
+        {/* Subtle unified athletic body contour outline behind all muscle plates */}
+        <path
+          d={SILHOUETTE_BODY_OUTLINE}
+          fill={highContrast ? 'none' : 'var(--fs-surface-2)'}
+          fillOpacity={decorativeOnly ? 0.22 : 0.34}
+          stroke={highContrast ? 'var(--color-border)' : 'var(--color-border-strong)'}
+          strokeOpacity={highContrast ? 0.72 : 0.44}
+          strokeWidth={highContrast ? 1.5 : 1.1}
+          strokeLinejoin="round"
+          pointerEvents="none"
+        />
 
         {/* Quiet anatomical frame (head, neck, joints, hands, feet) */}
         <g
           fill="var(--fs-surface-2)"
-          stroke="var(--fs-surface)"
-          strokeWidth={1.1}
-          opacity={decorativeOnly ? 0.65 : 0.85}
+          stroke={highContrast ? 'var(--color-border)' : 'var(--fs-surface)'}
+          strokeWidth={highContrast ? 1.25 : 1.1}
+          opacity={decorativeOnly ? 0.65 : highContrast ? 0.95 : 0.85}
           pointerEvents="none"
         >
           <path d={SILHOUETTE_HEAD} />
@@ -357,14 +457,67 @@ const AnatomyFigure = memo(function AnatomyFigure({
           ))}
         </g>
 
+        {/* Quiet anatomical centerline cue (sternum/collarbone front, spine back) */}
+        {!decorativeOnly && (
+          <g
+            stroke={highContrast ? 'var(--color-border)' : 'var(--color-border-strong)'}
+            strokeOpacity={highContrast ? 0.35 : 0.24}
+            strokeWidth={0.9}
+            strokeLinecap="round"
+            pointerEvents="none"
+          >
+            {side === 'front' ? (
+              <path d="M 56 49 Q 70 52 84 49" fill="none" />
+            ) : (
+              <line x1={70} y1={48} x2={70} y2={125} strokeDasharray="2 3" />
+            )}
+          </g>
+        )}
+
+        {/* Smooth radial highlight halo behind the selected muscle region */}
+        {selectedItem && !highContrast && (
+          <g pointerEvents="none">
+            {haloAnchors.map((anchor) => (
+              <circle
+                key={`${anchor.cx}-${anchor.cy}`}
+                cx={anchor.cx}
+                cy={anchor.cy}
+                r={anchor.r}
+                fill={`url(#${haloGradId})`}
+                style={{
+                  transition: reduced ? 'none' : 'opacity 200ms var(--ease-out)',
+                }}
+              />
+            ))}
+          </g>
+        )}
+
         {/* Interactive muscle plates */}
         {regions.map(({ region, paths }) => {
           const item = byId[region];
           const isSelected = !decorativeOnly && selectedRegion === region;
           const isFocused = !decorativeOnly && focusedRegion === region;
-          const fill = decorativeOnly ? 'var(--fs-surface-2)' : regionFillColor(item.status);
-          const stroke = isSelected || isFocused ? 'var(--fs-ink)' : 'var(--fs-surface)';
-          const strokeWidth = isSelected || isFocused ? 2.2 : 1.25;
+          const isDimmed = !decorativeOnly && selectedRegion !== null && !isSelected && !isFocused;
+          const fill = decorativeOnly
+            ? 'var(--fs-surface-2)'
+            : highContrast && item.status !== 'untrained'
+              ? statusSwatchColor(item.status)
+              : regionFillColor(item.status);
+          const stroke =
+            isSelected || isFocused
+              ? 'var(--fs-ink)'
+              : highContrast
+                ? 'var(--color-border)'
+                : 'var(--fs-surface)';
+          const strokeWidth = isSelected || isFocused ? 2.4 : highContrast ? 1.5 : 1.25;
+          const hcPatternOverlay =
+            highContrast && !decorativeOnly
+              ? item.status === 'fatigued'
+                ? `url(#${hcHatchId})`
+                : item.status === 'recovering'
+                  ? `url(#${hcDotsId})`
+                  : null
+              : null;
 
           if (decorativeOnly) {
             return (
@@ -397,6 +550,7 @@ const AnatomyFigure = memo(function AnatomyFigure({
               onKeyDown={(e) => handleKeyDown(e, region)}
               className="cursor-pointer focus-ring"
               style={{
+                opacity: isDimmed ? (highContrast ? 0.72 : 0.64) : 1,
                 transition: reduced ? 'none' : 'opacity 180ms var(--ease-out)',
               }}
             >
@@ -415,6 +569,10 @@ const AnatomyFigure = memo(function AnatomyFigure({
                   }}
                 />
               ))}
+              {hcPatternOverlay &&
+                paths.map((d) => (
+                  <path key={`hc-${d}`} d={d} fill={hcPatternOverlay} pointerEvents="none" />
+                ))}
               {/* Subtle midline separation ticks on abs for crisp athletic geometry */}
               {region === 'abs' && (
                 <g stroke="var(--fs-surface)" strokeWidth={1} opacity={0.55} pointerEvents="none">
@@ -448,8 +606,8 @@ const AnatomyFigure = memo(function AnatomyFigure({
 
 const LEGEND_ITEMS: readonly { status: MuscleRecoveryStatus; label: string; range: string }[] = [
   { status: 'fresh', label: 'מוכן', range: '85%+' },
-  { status: 'recovering', label: 'בהתאוששות', range: '50-84%' },
-  { status: 'fatigued', label: 'עייף', range: '<50%' },
+  { status: 'recovering', label: 'בהתאוששות', range: '50–84%' },
+  { status: 'fatigued', label: 'עייף', range: '0–49%' },
   { status: 'untrained', label: 'לא אומן', range: '' },
 ];
 
@@ -461,6 +619,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
   className,
 }: MuscleRecoveryHeatmapProps) {
   const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
   const isWide = useMediaQuery('(min-width: 640px)');
 
   const [activeSide, setActiveSide] = useState<ViewSide>('front');
@@ -523,8 +682,8 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
       style={{
         background: 'var(--fs-surface)',
         borderRadius: 'var(--radius-2xl)',
-        border: '1px solid var(--color-border)',
-        boxShadow: 'var(--shadow-card)',
+        border: highContrast ? '2px solid var(--color-border)' : '1px solid var(--color-border)',
+        boxShadow: highContrast ? 'none' : 'var(--shadow-card)',
         padding: 20,
         color: 'var(--fs-ink)',
       }}
@@ -608,6 +767,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
               selectedRegion={null}
               onSelect={handleSelectRegion}
               reduced={reduced}
+              highContrast={highContrast}
               decorativeOnly
             />
             <AnatomyFigure
@@ -617,6 +777,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
               selectedRegion={null}
               onSelect={handleSelectRegion}
               reduced={reduced}
+              highContrast={highContrast}
               decorativeOnly
             />
           </div>
@@ -720,31 +881,45 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
               <div key={entry.status} className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="w-3 h-3 rounded-full shrink-0"
                   style={{
-                    background: regionFillColor(entry.status),
-                    border: '1px solid var(--color-border)',
+                    backgroundColor:
+                      highContrast && entry.status !== 'untrained'
+                        ? statusSwatchColor(entry.status)
+                        : regionFillColor(entry.status),
+                    backgroundImage: highContrast
+                      ? entry.status === 'fatigued'
+                        ? 'repeating-linear-gradient(45deg, transparent 0 2px, var(--fs-surface) 2px 3.5px)'
+                        : entry.status === 'recovering'
+                          ? 'radial-gradient(var(--fs-surface) 1px, transparent 1.2px)'
+                          : undefined
+                      : undefined,
+                    backgroundSize:
+                      highContrast && entry.status === 'recovering' ? '4px 4px' : undefined,
+                    border: highContrast
+                      ? '1.5px solid var(--color-border)'
+                      : '1px solid var(--color-border)',
                   }}
                 />
                 <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-ink)' }}>
                   {entry.label}
                 </span>
                 {entry.range && (
-                  <span
+                  <bdo
                     dir="ltr"
                     className="kinetic-number"
                     style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}
                   >
                     {entry.range}
-                  </span>
+                  </bdo>
                 )}
               </div>
             ))}
           </div>
 
           {/* Interactive SVG Body Map */}
-          <div className="flex items-start justify-center gap-4 py-1">
-            {(isWide || activeSide === 'front') && (
+          {isWide ? (
+            <div className="flex items-start justify-center gap-6 py-1">
               <AnatomyFigure
                 side="front"
                 caption="חזית"
@@ -752,9 +927,8 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 selectedRegion={selectedRegion}
                 onSelect={(r) => handleSelectRegion(r, false)}
                 reduced={reduced}
+                highContrast={highContrast}
               />
-            )}
-            {(isWide || activeSide === 'back') && (
               <AnatomyFigure
                 side="back"
                 caption="גב"
@@ -762,13 +936,36 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 selectedRegion={selectedRegion}
                 onSelect={(r) => handleSelectRegion(r, false)}
                 reduced={reduced}
+                highContrast={highContrast}
               />
-            )}
-          </div>
+            </div>
+          ) : (
+            <m.div
+              key={activeSide}
+              initial={reduced ? false : { opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+              className="flex items-start justify-center py-1"
+            >
+              <AnatomyFigure
+                side={activeSide}
+                caption={activeSide === 'front' ? 'חזית' : 'גב'}
+                byId={report.byId}
+                selectedRegion={selectedRegion}
+                onSelect={(r) => handleSelectRegion(r, false)}
+                reduced={reduced}
+                highContrast={highContrast}
+              />
+            </m.div>
+          )}
 
           {/* Inline Detail Panel (Level 2 container — no deeper nesting) */}
           {selectedItem ? (
-            <div
+            <m.div
+              key={selectedItem.id}
+              initial={reduced ? false : { opacity: 0, y: 4, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
               role="region"
               aria-live="polite"
               aria-label={`פירוט התאוששות: ${selectedItem.nameHe}`}
@@ -776,7 +973,9 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
               style={{
                 background: 'var(--fs-bg)',
                 borderRadius: 'var(--radius-xl)',
-                border: '1px solid var(--color-border)',
+                border: highContrast
+                  ? '2px solid var(--color-border)'
+                  : '1px solid var(--color-border)',
                 padding: 16,
               }}
             >
@@ -835,18 +1034,22 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 </button>
               </div>
 
-              {/* Recovery progress track (fills inline-start -> inline-end in RTL) */}
+              {/* Recovery progress track (GPU scaleX anchored at inline-start in RTL) */}
               <div
                 aria-hidden="true"
                 className="w-full h-2 rounded-full overflow-hidden mb-3"
-                style={{ background: 'var(--fs-surface-2)' }}
+                style={{
+                  background: 'var(--fs-surface-2)',
+                  border: highContrast ? '1px solid var(--color-border)' : undefined,
+                }}
               >
                 <div
-                  className="h-full rounded-full"
+                  className="w-full h-full rounded-full"
                   style={{
-                    width: `${selectedItem.recoveryPct}%`,
+                    transform: `scaleX(${Math.max(0, Math.min(1, selectedItem.recoveryPct / 100))})`,
+                    transformOrigin: 'var(--progress-fill-origin-inline-start)',
                     background: statusSwatchColor(selectedItem.status),
-                    transition: reduced ? 'none' : 'width 260ms var(--ease-out)',
+                    transition: reduced ? 'none' : 'transform 260ms var(--ease-out)',
                   }}
                 />
               </div>
@@ -859,21 +1062,19 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                   borderBottom: '1px solid var(--color-border)',
                 }}
               >
-                <div className="min-w-0">
+                <div className="min-w-0 text-start">
                   <div style={{ fontSize: 11, color: 'var(--fs-muted)', marginBottom: 2 }}>
                     התאוששות
                   </div>
-                  <div
-                    dir="ltr"
-                    className="kinetic-number font-bold text-start"
-                    style={{ fontSize: 16, color: 'var(--fs-ink)' }}
-                  >
-                    {selectedItem.recoveryPct}%
+                  <div className="font-bold" style={{ fontSize: 16, color: 'var(--fs-ink)' }}>
+                    <span dir="ltr" className="kinetic-number">
+                      {selectedItem.recoveryPct}%
+                    </span>
                   </div>
                 </div>
 
                 <div
-                  className="min-w-0 ps-2"
+                  className="min-w-0 ps-2 text-start"
                   style={{ borderInlineStart: '1px solid var(--color-border)' }}
                 >
                   <div
@@ -899,7 +1100,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 </div>
 
                 <div
-                  className="min-w-0 ps-2"
+                  className="min-w-0 ps-2 text-start"
                   style={{ borderInlineStart: '1px solid var(--color-border)' }}
                 >
                   <div
@@ -909,12 +1110,10 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                     <Layers size={11} aria-hidden="true" />
                     <span>סטים (7 ימים)</span>
                   </div>
-                  <div
-                    dir="ltr"
-                    className="kinetic-number font-bold text-start"
-                    style={{ fontSize: 16, color: 'var(--fs-ink)' }}
-                  >
-                    {selectedItem.recentWorkingSets}
+                  <div className="font-bold" style={{ fontSize: 16, color: 'var(--fs-ink)' }}>
+                    <span dir="ltr" className="kinetic-number">
+                      {selectedItem.recentWorkingSets}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -958,10 +1157,10 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 to={`/templates?muscle=${encodeURIComponent(selectedItem.id)}`}
                 className="focus-ring w-full inline-flex items-center justify-center gap-2 rounded-full px-5 font-semibold whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
-                  minHeight: 44,
+                  minHeight: 48,
                   background: 'var(--btn-primary-bg)',
                   color: 'var(--btn-primary-text)',
-                  fontSize: 14,
+                  fontSize: 14.5,
                   textDecoration: 'none',
                   transition: reduced ? 'none' : 'transform 120ms var(--ease-out)',
                 }}
@@ -969,7 +1168,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 <span>תבניות לשריר הזה</span>
                 <ChevronLeft size={16} aria-hidden="true" />
               </ActionLink>
-            </div>
+            </m.div>
           ) : (
             <p
               className="text-center"

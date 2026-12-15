@@ -13,7 +13,7 @@ import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
 const cardStyle: React.CSSProperties = {
   background: 'var(--fs-surface)',
   borderRadius: 'var(--radius-asymmetric)',
-  border: '1px solid var(--fs-surface-2)',
+  border: '1px solid var(--color-border)',
   boxShadow: 'var(--shadow-card)',
   padding: 16,
 };

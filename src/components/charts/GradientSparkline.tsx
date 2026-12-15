@@ -1,6 +1,7 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
+import { useHighContrast } from './useHighContrast';
 
 // Line draw-on duration (seconds). Uses the shared DUR.count token so this
 // matches GlowAreaChart's line draw — both chart surfaces draw at one speed.
@@ -38,13 +39,14 @@ function buildPoints(data: number[], width: number, height: number, padding: num
   });
 }
 
-// Smoothed cubic-bezier path using simple averaging of neighbors.
-function buildSmoothPath(points: PointXY[]): string {
+// Smoothed cubic-bezier path with vertical clamping so curves never clip bounds.
+function buildSmoothPath(points: PointXY[], minY: number, maxY: number): string {
   if (points.length === 0) return '';
   if (points.length === 1) {
     const p = points[0]!;
     return `M ${p.x} ${p.y}`;
   }
+  const clampY = (y: number) => Math.min(maxY, Math.max(minY, y));
   const first = points[0]!;
   let path = `M ${first.x} ${first.y}`;
   for (let i = 0; i < points.length - 1; i++) {
@@ -53,9 +55,9 @@ function buildSmoothPath(points: PointXY[]): string {
     const p2 = points[i + 1]!;
     const p3 = points[i + 2 < points.length ? i + 2 : i + 1]!;
     const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
     const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
     path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
   }
   return path;
@@ -74,9 +76,13 @@ export const GradientSparkline = memo(function GradientSparkline({
   const gradientId = `spark-grad-${reactId}`;
   const glowId = `spark-glow-${reactId}`;
   const padding = 4;
+  const highContrast = useHighContrast();
 
   const points = useMemo(() => buildPoints(data, width, height, padding), [data, width, height]);
-  const linePath = useMemo(() => buildSmoothPath(points), [points]);
+  const linePath = useMemo(
+    () => buildSmoothPath(points, padding, height - padding),
+    [points, height]
+  );
 
   const areaPath = useMemo(() => {
     if (points.length < 2) return '';
@@ -150,7 +156,7 @@ export const GradientSparkline = memo(function GradientSparkline({
       anims.push(
         dot.animate(
           [
-            { opacity: 0, transform: 'scale(0)' },
+            { opacity: 0, transform: 'scale(0.75)' },
             { opacity: 1, transform: 'scale(1)' },
           ],
           {
@@ -192,30 +198,42 @@ export const GradientSparkline = memo(function GradientSparkline({
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={accent} stopOpacity={0.45} />
+          <stop offset="0%" stopColor={accent} stopOpacity={0.28} />
           <stop offset="100%" stopColor={accent} stopOpacity={0} />
         </linearGradient>
-        <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor={accent} floodOpacity="0.35" />
-        </filter>
+        {!highContrast && (
+          <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor={accent} floodOpacity="0.28" />
+          </filter>
+        )}
       </defs>
-      {showArea && areaPath && <path ref={areaRef} d={areaPath} fill={`url(#${gradientId})`} />}
+      {showArea && !highContrast && areaPath && (
+        <path ref={areaRef} d={areaPath} fill={`url(#${gradientId})`} />
+      )}
       {linePath && (
         <path
           ref={lineRef}
           d={linePath}
           fill="none"
           stroke={accent}
-          strokeWidth={2}
+          strokeWidth={highContrast ? 2.5 : 2.15}
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter={`url(#${glowId})`}
+          filter={highContrast ? undefined : `url(#${glowId})`}
         />
       )}
       {endPoint && (
         <g>
-          <circle ref={dotRef} cx={endPoint.x} cy={endPoint.y} r={3.5} fill={accent} />
-          {live && !prefersReduced && (
+          <circle
+            ref={dotRef}
+            cx={endPoint.x}
+            cy={endPoint.y}
+            r={3.5}
+            fill={accent}
+            stroke="var(--fs-surface)"
+            strokeWidth={1.5}
+          />
+          {live && !prefersReduced && !highContrast && (
             <circle
               cx={endPoint.x}
               cy={endPoint.y}

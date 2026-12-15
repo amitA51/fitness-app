@@ -1,5 +1,7 @@
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { CSSProperties, ReactNode } from 'react';
 import { memo } from 'react';
+import { useHighContrast } from './useHighContrast';
 
 export type RingVariant = 'accent' | 'signal' | 'warn';
 
@@ -43,6 +45,8 @@ export const RingProgress = memo(function RingProgress({
   centerContent,
   ariaLabel,
 }: RingProgressProps) {
+  const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
   const trueValue = Number.isNaN(value) ? 0 : Math.max(0, value);
   const basePct = clamp0to100(trueValue);
   // Over-achievement: anything past 100% renders as a second, inset arc rather
@@ -63,12 +67,20 @@ export const RingProgress = memo(function RingProgress({
   const color = colorOverride ?? variantColor(variant);
   // When an explicit color is given it must override the class stroke too, so the
   // arc, glow and tip all read in the same graded color.
-  const strokeOverrideStyle: CSSProperties | undefined = colorOverride
-    ? {
-        stroke: colorOverride,
-        filter: `drop-shadow(0 0 6px color-mix(in srgb, ${colorOverride} 40%, transparent))`,
-      }
-    : undefined;
+  const strokeOverrideStyle: CSSProperties | undefined =
+    colorOverride || reduced || highContrast
+      ? {
+          ...(colorOverride ? { stroke: colorOverride } : null),
+          ...(highContrast
+            ? { filter: 'none' }
+            : colorOverride
+              ? {
+                  filter: `drop-shadow(0 0 6px color-mix(in srgb, ${colorOverride} 36%, transparent))`,
+                }
+              : null),
+          ...(reduced ? { transition: 'none' } : null),
+        }
+      : undefined;
 
   // Leading-edge tip dot: the signature "premium gauge" cue. Sits at the end of
   // the drawn arc (angle = -90° start + basePct of a full turn) and carries the
@@ -120,6 +132,7 @@ export const RingProgress = memo(function RingProgress({
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
+          strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
           transform={`rotate(-90 ${cx} ${cy})`}
@@ -134,12 +147,14 @@ export const RingProgress = memo(function RingProgress({
             r={insetRadius}
             fill="none"
             strokeWidth={Math.max(3, strokeWidth - 3)}
+            strokeLinecap="round"
             strokeDasharray={insetCircumference}
             strokeDashoffset={insetDashOffset}
             transform={`rotate(-90 ${cx} ${cy})`}
             style={{
               ...(colorOverride ? { stroke: colorOverride } : null),
-              filter: `drop-shadow(0 0 8px ${color})`,
+              filter: highContrast ? 'none' : `drop-shadow(0 0 6px ${color})`,
+              ...(reduced ? { transition: 'none' } : null),
             }}
           />
         )}
@@ -150,7 +165,7 @@ export const RingProgress = memo(function RingProgress({
               cy={cy}
               r={strokeWidth / 2}
               fill={color}
-              style={{ filter: `drop-shadow(0 0 6px ${color})` }}
+              style={highContrast ? undefined : { filter: `drop-shadow(0 0 5px ${color})` }}
             />
           </g>
         )}
@@ -160,6 +175,7 @@ export const RingProgress = memo(function RingProgress({
           centerContent
         ) : (
           <span
+            dir="ltr"
             className="kinetic-number large"
             style={{ fontSize: defaultCenterFontSize, lineHeight: 1 }}
           >
@@ -170,9 +186,9 @@ export const RingProgress = memo(function RingProgress({
           <span
             style={{
               marginTop: 4,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
+              fontFamily: 'var(--font-body)',
+              fontSize: 11,
+              fontWeight: 600,
               color: 'var(--fs-muted)',
             }}
           >

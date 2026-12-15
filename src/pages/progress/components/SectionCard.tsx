@@ -29,7 +29,7 @@ export const SectionCard = memo(function SectionCard({
       style={{
         background: 'var(--fs-surface)',
         borderRadius: 'var(--radius-asymmetric)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         boxShadow: 'var(--shadow-card)',
         padding: 16,
         position: 'relative',
@@ -43,12 +43,11 @@ export const SectionCard = memo(function SectionCard({
           style={{
             position: 'absolute',
             insetInlineStart: 0,
-            top: 0,
-            bottom: 0,
-            width: 4,
+            top: 14,
+            bottom: 14,
+            width: 3,
             background: 'var(--fs-accent)',
-            borderStartStartRadius: 'var(--radius-asymmetric)',
-            borderEndStartRadius: 'var(--radius-asymmetric)',
+            borderRadius: 999,
           }}
         />
       )}
@@ -123,8 +122,8 @@ export const AdvancedSection = memo(function AdvancedSection({
           width: '100%',
           minHeight: 44,
           background: 'transparent',
-          border: '1px solid var(--fs-surface-2)',
-          borderRadius: 10,
+          border: '1px solid var(--color-border)',
+          borderRadius: 'var(--radius-lg)',
           cursor: 'pointer',
           fontFamily: 'var(--font-hebrew)',
           fontSize: 13,

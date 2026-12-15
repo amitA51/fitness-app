@@ -414,7 +414,7 @@ const ExerciseLibraryCard = memo<ExerciseLibraryCardProps>(({ item, history, onS
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="group flex flex-col justify-between gap-3 p-4 text-start w-full active:scale-[0.98] motion-reduce:active:scale-100 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
+      className="group flex flex-col justify-between gap-3 p-4 h-full text-start w-full active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-[var(--color-border-strong)] motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--color-border)',
@@ -535,7 +535,7 @@ const ExerciseLibraryCard = memo<ExerciseLibraryCardProps>(({ item, history, onS
                 <span dir="ltr" className="kinetic-number">
                   {formatWeight(history.bestWeighted.weight)}×{history.bestWeighted.reps}
                 </span>
-                <span style={{ color: 'var(--fs-muted)', fontWeight: 500 }}>ק&quot;ג</span>
+                <span style={{ color: 'var(--fs-muted)', fontWeight: 500 }}>ק״ג</span>
                 {Math.round(history.bestWeighted.e1RM) > history.bestWeighted.weight && (
                   <>
                     <span aria-hidden="true" style={{ color: 'var(--fs-muted)' }}>
@@ -728,7 +728,7 @@ function ExerciseDetailContent({
 
       {/* Visual How-To Guide: Live 60fps kinematic guide for camera-supported moves */}
       {item.formCheckKind !== null ? (
-        <ExerciseFormGuide kind={item.formCheckKind} mode="full" surface="card" />
+        <ExerciseFormGuide kind={item.formCheckKind} mode="full" surface="card" hideHeader />
       ) : (
         instructionSteps.length > 0 && (
           <section
@@ -932,7 +932,7 @@ function ExerciseDetailContent({
                         {formatWeight(history.bestWeighted.weight)}×{history.bestWeighted.reps}
                       </span>{' '}
                       <span className="text-xs font-medium" style={{ color: 'var(--fs-muted)' }}>
-                        ק&quot;ג
+                        ק״ג
                       </span>
                     </>
                   ) : history.bestReps ? (
@@ -977,7 +977,7 @@ function ExerciseDetailContent({
                         {Math.round(history.bestWeighted.e1RM)}
                       </span>{' '}
                       <span className="text-xs font-medium" style={{ color: 'var(--fs-muted)' }}>
-                        ק&quot;ג
+                        ק״ג
                       </span>
                     </>
                   ) : (
@@ -1020,7 +1020,7 @@ function ExerciseDetailContent({
                                 className="text-xs font-medium"
                                 style={{ color: 'var(--fs-muted)' }}
                               >
-                                ק&quot;ג
+                                ק״ג
                               </span>
                             </>
                           ) : set.reps > 0 ? (
@@ -1470,7 +1470,7 @@ export function ExercisesPage() {
           <div
             role="group"
             aria-label="סינון לפי קבוצת שריר"
-            className="flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5"
+            className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5"
           >
             {MUSCLE_FILTER_CHIPS.map((chip) => {
               const isSelected = selectedMuscle === chip.key;
@@ -1504,7 +1504,7 @@ export function ExercisesPage() {
           <div
             role="group"
             aria-label="סינון לפי ציוד"
-            className="flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5"
+            className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5"
           >
             {EQUIPMENT_FILTER_CHIPS.map((chip) => {
               const isSelected = selectedEquipment === chip.key;
@@ -1525,7 +1525,7 @@ export function ExercisesPage() {
                     cursor: 'pointer',
                     background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
                     color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
-                    border: isSelected ? '1px solid transparent' : '1px solid transparent',
+                    border: isSelected ? '1px solid transparent' : '1px solid var(--color-border)',
                   }}
                 >
                   {chip.label}

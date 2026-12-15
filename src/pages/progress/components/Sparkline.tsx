@@ -9,6 +9,7 @@
 // vertically aligned.
 
 import { memo } from 'react';
+import { useHighContrast } from '../../../components/charts/useHighContrast';
 
 interface SparklineProps {
   /** Series values, oldest → newest. */
@@ -27,6 +28,7 @@ export const Sparkline = memo(function Sparkline({
   color = 'var(--fs-muted)',
   strokeWidth = 1.5,
 }: SparklineProps) {
+  const highContrast = useHighContrast();
   const padY = strokeWidth + 1;
 
   if (values.length < 2) {
@@ -66,9 +68,19 @@ export const Sparkline = memo(function Sparkline({
     y: padY + (1 - (v - min) / range) * innerH,
   }));
 
-  const line = pts
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ');
+  const clampY = (y: number) => Math.min(height - padY, Math.max(padY, y));
+  let line = `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i === 0 ? 0 : i - 1]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1]!;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    line += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
   const last = pts[pts.length - 1]!;
   const first = pts[0]!;
   const area = `${line} L ${last.x.toFixed(1)} ${height} L ${first.x.toFixed(1)} ${height} Z`;
@@ -81,16 +93,23 @@ export const Sparkline = memo(function Sparkline({
       aria-hidden="true"
       style={{ display: 'block', overflow: 'visible' }}
     >
-      <path d={area} fill={color} fillOpacity={0.12} />
+      {!highContrast && <path d={area} fill={color} fillOpacity={0.14} />}
       <path
         d={line}
         fill="none"
         stroke={color}
-        strokeWidth={strokeWidth}
+        strokeWidth={highContrast ? strokeWidth + 0.5 : strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={last.x} cy={last.y} r={strokeWidth + 0.6} fill={color} />
+      <circle
+        cx={last.x}
+        cy={last.y}
+        r={strokeWidth + 0.7}
+        fill={color}
+        stroke="var(--fs-surface)"
+        strokeWidth={1}
+      />
     </svg>
   );
 });

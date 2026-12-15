@@ -5,9 +5,10 @@
 // ============================================================================
 
 import { AnimatePresence, m } from 'framer-motion';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { triggerHapticEffect } from '../../utils/haptics';
+import { useHighContrast } from './useHighContrast';
 
 export interface VoltaSlice {
   id: string;
@@ -36,6 +37,8 @@ export const VoltaRingChart = memo(function VoltaRingChart({
   size = 152,
 }: VoltaRingChartProps) {
   const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const total = useMemo(() => slices.reduce((sum, s) => sum + s.value, 0), [slices]);
 
   const geometry = useMemo(() => {
@@ -99,7 +102,8 @@ export const VoltaRingChart = memo(function VoltaRingChart({
           cy={cy}
           r={radius}
           fill="none"
-          stroke="var(--fs-surface-2)"
+          stroke={highContrast ? 'var(--color-border)' : 'var(--fs-surface-2)'}
+          strokeOpacity={highContrast ? 0.35 : 1}
           strokeWidth={13}
         />
 
@@ -107,6 +111,7 @@ export const VoltaRingChart = memo(function VoltaRingChart({
         <g transform={`rotate(-90 ${cx} ${cy})`}>
           {geometry.map((slice) => {
             const isSelected = activeId === slice.id;
+            const isFocused = focusedId === slice.id;
             const isDimmed = activeId !== null && !isSelected;
             return (
               <m.circle
@@ -122,19 +127,30 @@ export const VoltaRingChart = memo(function VoltaRingChart({
                 initial={false}
                 animate={{
                   strokeWidth: isSelected ? 17.5 : 13,
-                  opacity: isDimmed ? 0.32 : 1,
+                  opacity: isDimmed ? (highContrast ? 0.45 : 0.32) : 1,
                   // Transform back into rotated group coords (y = -x, x = y)
                   translateX: isSelected && !reduced ? -slice.pushY : 0,
                   translateY: isSelected && !reduced ? slice.pushX : 0,
                 }}
                 transition={reduced ? { duration: 0 } : SLICE_SPRING}
-                style={{ cursor: 'pointer', outline: 'none' }}
+                className="focus-ring"
+                style={{
+                  cursor: 'pointer',
+                  filter:
+                    isFocused && !highContrast
+                      ? `drop-shadow(0 0 6px color-mix(in srgb, ${slice.color} 55%, transparent))`
+                      : undefined,
+                }}
                 tabIndex={0}
                 role="button"
                 aria-pressed={isSelected}
                 aria-label={`${slice.label}: ${slice.value} ${unitLabel} (${slice.pct}%)`}
                 onMouseEnter={() => onActiveChange(slice.id)}
-                onFocus={() => onActiveChange(slice.id)}
+                onFocus={() => {
+                  setFocusedId(slice.id);
+                  onActiveChange(slice.id);
+                }}
+                onBlur={() => setFocusedId((prev) => (prev === slice.id ? null : prev))}
                 onClick={() => {
                   triggerHapticEffect('selection', 'light');
                   onActiveChange(isSelected ? null : slice.id);
@@ -182,7 +198,7 @@ export const VoltaRingChart = memo(function VoltaRingChart({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
-                fontSize: 30,
+                fontSize: Math.max(22, Math.round(size * 0.2)),
                 lineHeight: 1,
                 letterSpacing: '-0.03em',
                 color: 'var(--fs-ink)',
@@ -197,7 +213,7 @@ export const VoltaRingChart = memo(function VoltaRingChart({
                 fontSize: 11.5,
                 fontWeight: 700,
                 color: activeSlice ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-                maxWidth: 92,
+                maxWidth: Math.round(size * 0.62),
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -209,8 +225,8 @@ export const VoltaRingChart = memo(function VoltaRingChart({
               className="kinetic-number"
               dir="ltr"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
+                fontFamily: activeSlice ? 'var(--font-mono)' : 'var(--font-body)',
+                fontSize: 10.5,
                 fontWeight: 600,
                 color: 'var(--fs-muted)',
               }}

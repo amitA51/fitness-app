@@ -377,7 +377,7 @@ export default function Program() {
                                     ? '2px solid var(--fs-accent)'
                                     : weekCompleted
                                       ? '1px solid color-mix(in srgb, var(--fs-accent) 50%, var(--color-border))'
-                                      : '1px solid var(--fs-surface-2)',
+                                      : '1px solid var(--color-border)',
                                   background: active
                                     ? 'var(--fs-accent)'
                                     : weekCompleted
@@ -420,7 +420,9 @@ export default function Program() {
                                       style={{
                                         display: 'block',
                                         height: '100%',
-                                        width: `${Math.round((doneInWeek / TRAINING_DAYS.length) * 100)}%`,
+                                        width: '100%',
+                                        transform: `scaleX(${Math.min(1, doneInWeek / TRAINING_DAYS.length)})`,
+                                        transformOrigin: 'var(--progress-fill-origin-inline-start)',
                                         background: active
                                           ? 'var(--color-ink-on-accent)'
                                           : 'var(--fs-accent)',
@@ -464,8 +466,8 @@ export default function Program() {
                     <div
                       role="alert"
                       style={{
-                        borderRadius: 16,
-                        border: '1px solid var(--fs-surface-2)',
+                        borderRadius: 'var(--radius-xl)',
+                        border: '1px solid var(--color-border)',
                         background: 'var(--fs-surface)',
                         padding: '28px 20px',
                         display: 'flex',
@@ -502,6 +504,7 @@ export default function Program() {
                           isCurrent={selectedWeek === progress.currentWeek && dt === currentDayType}
                           expanded={expanded === dt}
                           starting={starting}
+                          reduceMotion={reduceMotion}
                           onToggle={() => setExpanded((e) => (e === dt ? null : dt))}
                           onStart={() => handleStart(selectedWeek, dt)}
                           onSwap={(order, choice) => handleSwap(selectedWeek, dt, order, choice)}
@@ -582,8 +585,8 @@ function ProgramDaysSkeleton({
           <div
             key={dt}
             style={{
-              borderRadius: 16,
-              border: isCurrent ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+              borderRadius: 'var(--radius-xl)',
+              border: isCurrent ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
               background: 'var(--fs-surface)',
               overflow: 'hidden',
             }}
@@ -654,13 +657,14 @@ function ContinueCard({
     <div
       style={{
         margin: '14px 0 4px',
-        padding: 18,
-        borderRadius: 18,
-        border: '1px solid var(--fs-surface-2)',
+        padding: 20,
+        borderRadius: 'var(--radius-2xl)',
+        border: '1px solid var(--color-border)',
         background: 'var(--fs-surface)',
+        boxShadow: 'var(--shadow-card)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
+        gap: 14,
       }}
     >
       <div>
@@ -712,6 +716,7 @@ function DayCard({
   isCurrent,
   expanded,
   starting,
+  reduceMotion,
   onToggle,
   onStart,
   onSwap,
@@ -723,16 +728,19 @@ function DayCard({
   isCurrent: boolean;
   expanded: boolean;
   starting: boolean;
+  reduceMotion: boolean;
   onToggle: () => void;
   onStart: () => void;
   onSwap: (order: number, choice: string | null) => void;
 }) {
   return (
     <div
+      className="transition-colors [@media(hover:hover)]:hover:border-[var(--color-border-strong)]"
       style={{
-        borderRadius: 16,
-        border: isCurrent ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+        borderRadius: 'var(--radius-xl)',
+        border: isCurrent ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
         background: 'var(--fs-surface)',
+        boxShadow: 'var(--shadow-card)',
         overflow: 'hidden',
       }}
     >
@@ -742,6 +750,7 @@ function DayCard({
         className="focus-ring"
         style={{
           width: '100%',
+          minHeight: 56,
           display: 'flex',
           alignItems: 'center',
           gap: 12,
@@ -756,8 +765,8 @@ function DayCard({
       >
         <div
           style={{
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             borderRadius: 999,
             display: 'flex',
             alignItems: 'center',
@@ -770,9 +779,14 @@ function DayCard({
           {done ? <Check size={16} aria-hidden /> : <Dumbbell size={15} aria-hidden />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>{day.dayHe}</div>
-          <div style={{ color: 'var(--fs-muted)', fontSize: 12 }}>
-            {day.exercises.length} תרגילים{done ? ' · הושלם' : ''}
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--fs-heading)' }}>
+            {day.dayHe}
+          </div>
+          <div style={{ color: 'var(--fs-muted)', fontSize: 12.5 }}>
+            <span dir="ltr" className="kinetic-number">
+              {day.exercises.length}
+            </span>{' '}
+            תרגילים{done ? ' · הושלם' : ''}
           </div>
         </div>
         <ChevronDown
@@ -781,7 +795,7 @@ function DayCard({
           style={{
             color: 'var(--fs-muted)',
             transform: expanded ? 'rotate(180deg)' : 'none',
-            transition: 'transform 0.2s',
+            transition: reduceMotion ? 'none' : 'transform 180ms var(--ease-out)',
           }}
         />
       </button>
@@ -813,9 +827,10 @@ function DayCard({
                 <li
                   key={ex.order}
                   style={{
-                    padding: '10px 12px',
-                    borderRadius: 12,
+                    padding: '12px',
+                    borderRadius: 'var(--radius-lg)',
                     background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
                   }}
                 >
                   <div
@@ -910,7 +925,7 @@ function DayCard({
                                 cursor: 'pointer',
                                 border: active
                                   ? '1px solid var(--fs-accent)'
-                                  : '1px solid var(--fs-surface)',
+                                  : '1px solid var(--color-border)',
                                 background: active ? 'var(--fs-accent)' : 'var(--fs-surface)',
                                 color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                               }}
@@ -930,11 +945,11 @@ function DayCard({
             type="button"
             onClick={onStart}
             disabled={starting}
-            className="start-workout-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+            className="start-workout-btn focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               marginTop: 14,
               width: '100%',
-              minHeight: 46,
+              minHeight: 48,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

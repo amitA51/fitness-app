@@ -118,9 +118,9 @@ function ProgressAnswerLine({
     >
       <span
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
+          fontWeight: 700,
           color: 'var(--fs-muted)',
         }}
       >
@@ -546,9 +546,9 @@ export const OverviewTab = memo(function OverviewTab({
               <Flame size={16} style={{ color: zoneTextColor(verdict.zone) }} aria-hidden="true" />
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 700,
                   color: 'var(--fs-muted)',
                 }}
               >
@@ -659,9 +659,9 @@ export const OverviewTab = memo(function OverviewTab({
                 <Trophy size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
                 <span
                   style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
-                    letterSpacing: '-0.01em',
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12,
+                    fontWeight: 700,
                     color: 'var(--fs-muted)',
                   }}
                 >

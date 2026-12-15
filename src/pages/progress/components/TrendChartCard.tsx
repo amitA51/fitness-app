@@ -50,27 +50,29 @@ export const TrendChartCard = memo(function TrendChartCard({
   return (
     <div
       className="magnetic-card glass-surface scrim-noise fs-accent-rail"
-      style={{ padding: 16, borderRadius: 'var(--radius-asymmetric)' }}
+      style={{ padding: 16, borderRadius: 'var(--radius-2xl)' }}
     >
-      <div className="flex items-center justify-between" style={{ marginBottom: 10, gap: 8 }}>
+      <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 8 }}>
         <div
-          className="flex items-center gap-2"
+          className="flex items-center gap-2 min-w-0"
           style={{
             fontFamily: 'var(--font-display)',
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: 700,
-            color: 'var(--fs-ink)',
+            color: 'var(--fs-heading)',
           }}
         >
-          {icon ?? <BarChart3 size={14} style={{ color: 'var(--fs-accent-text)' }} />}
-          {title}
+          {icon ?? <BarChart3 size={15} style={{ color: 'var(--fs-accent-text)' }} />}
+          <span className="truncate">{title}</span>
         </div>
         {meta && (
           <span
+            className="shrink-0"
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
+              fontFamily: 'var(--font-body)',
+              fontVariantNumeric: 'tabular-nums',
+              fontSize: 11.5,
+              fontWeight: 500,
               color: 'var(--fs-muted)',
             }}
           >

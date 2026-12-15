@@ -20,7 +20,6 @@ import { TrendingDown, TrendingUp } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WorkoutSession } from '../../../types';
-import { zoneColor } from '../../../utils/zoneColor';
 import { type StrengthSnapshotEntry, strengthSnapshot } from '../progressMetrics';
 import { exerciseLabel } from '../strengthFormat';
 import { SectionCard } from './SectionCard';
@@ -32,16 +31,17 @@ const ROWS = 3;
 function DeltaKg({ delta }: { delta: number | null }) {
   if (delta === null || delta === 0) return null;
   const up = delta > 0;
-  const color = zoneColor(up ? 'good' : 'attention');
+  const color = up ? 'var(--fs-accent-text)' : 'var(--atmo-strength-text)';
   const Icon = up ? TrendingUp : TrendingDown;
   return (
     <span
+      className="kinetic-number"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 2,
         fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 700,
         letterSpacing: '-0.01em',
         color,
@@ -78,20 +78,20 @@ export const StrengthSnapshotCard = memo(function StrengthSnapshotCard({
 
   return (
     <SectionCard>
-      <div style={{ marginBottom: 10 }}>
+      <div style={{ marginBottom: 12 }}>
         <span
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 700,
             color: 'var(--fs-muted)',
           }}
         >
-          הכי מאומנים · 1RM משוער
+          הכי מאומנים · <span dir="ltr">1RM</span> משוער
         </span>
       </div>
 
-      <div style={{ display: 'grid', gap: 6 }}>
+      <div style={{ display: 'grid', gap: 8 }}>
         {entries.map((entry) => (
           <button
             key={entry.exerciseName}
@@ -109,23 +109,23 @@ export const StrengthSnapshotCard = memo(function StrengthSnapshotCard({
               justifyContent: 'space-between',
               gap: 12,
               width: '100%',
-              minHeight: 44,
+              minHeight: 46,
               padding: '8px 12px',
               background: 'var(--fs-surface-2)',
               color: 'var(--fs-ink)',
-              border: 'none',
-              borderRadius: 10,
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               textAlign: 'start',
-              transition: 'transform 0.15s var(--ease-out, ease-out)',
+              transition: 'transform 120ms var(--ease-out)',
             }}
           >
             <span
               style={{
                 fontFamily: 'var(--font-hebrew)',
-                fontSize: 12,
-                fontWeight: 500,
-                color: 'var(--fs-muted)',
+                fontSize: 13,
+                fontWeight: 600,
+                color: 'var(--fs-ink)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -152,14 +152,13 @@ export const StrengthSnapshotCard = memo(function StrengthSnapshotCard({
               </span>
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
-                  fontWeight: 700,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: 600,
                   color: 'var(--fs-muted)',
-                  letterSpacing: '-0.01em',
                 }}
               >
-                ק"ג
+                ק״ג
               </span>
             </span>
           </button>

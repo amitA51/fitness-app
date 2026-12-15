@@ -51,9 +51,9 @@ const SUB_TABS: readonly SegmentOption<BodySubTab>[] = [
 // ----------------------------------------------------------------------------
 
 const photoKicker: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
-  letterSpacing: '-0.01em',
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 700,
   color: 'var(--fs-muted)',
 };
 
@@ -98,8 +98,20 @@ function ThenAndNow({
                 </span>
               )}
             </div>
-            <figcaption dir="ltr" style={{ ...photoKicker, fontSize: 9, marginTop: 4 }}>
-              {i === 0 ? 'אז' : 'היום'} · {p.date}
+            <figcaption
+              dir="rtl"
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: 'var(--fs-muted)',
+                marginTop: 6,
+              }}
+            >
+              {i === 0 ? 'אז' : 'היום'} ·{' '}
+              <span dir="ltr" className="kinetic-number">
+                {p.date}
+              </span>
             </figcaption>
           </figure>
         ))}
@@ -412,8 +424,8 @@ export const BodyTab = memo(function BodyTab({
             <button
               type="button"
               onClick={onAddWeight}
-              className="btn-primary"
-              style={{ minHeight: 44 }}
+              className="btn-primary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{ minHeight: 48 }}
             >
               הוסיפו משקל
             </button>

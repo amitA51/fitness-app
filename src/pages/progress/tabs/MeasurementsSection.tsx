@@ -41,18 +41,18 @@ export const MeasurementsSection = memo(function MeasurementsSection({
       <SectionCard style={{ padding: 20 }}>
         <h2
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 700,
             color: 'var(--fs-muted)',
-            marginBottom: 16,
+            margin: '0 0 16px',
           }}
         >
           עדכון אחרון · מידות
         </h2>
 
         {latestMeasurement ? (
-          <div className="divide-y divide-[var(--fs-surface-2)] lg:divide-y-0 lg:grid lg:grid-cols-2 lg:gap-3">
+          <div className="grid grid-cols-2 gap-2.5 lg:gap-3">
             {Object.entries(MEASUREMENT_LABELS).map(([key, label]) => {
               const curr = latestMeasurement[key as keyof BodyMeasurement] as number | undefined;
               const prevVal = prev?.[key as keyof BodyMeasurement] as number | undefined;
@@ -60,50 +60,69 @@ export const MeasurementsSection = memo(function MeasurementsSection({
               return (
                 <div
                   key={key}
-                  className="flex items-center justify-between py-3.5 lg:px-4 lg:py-3.5 lg:rounded-xl lg:bg-[var(--fs-surface-2)]"
+                  className="flex flex-col justify-between gap-2 rounded-xl px-3.5 py-3"
+                  style={{
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
+                  }}
                 >
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-hebrew)',
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    {label}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    {diff !== null && diff !== 0 && (
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: 11,
-                          letterSpacing: '-0.01em',
-                          color: 'var(--fs-muted)',
-                          background: 'var(--fs-surface)',
-                          padding: '2px 8px',
-                          borderRadius: 6,
-                          direction: 'ltr',
-                        }}
-                      >
-                        {diff > 0 ? '+' : ''}
-                        {diff}
-                      </span>
-                    )}
+                  <div className="flex items-center justify-between gap-1.5">
                     <span
                       style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 600,
-                        fontSize: 20,
+                        fontFamily: 'var(--font-hebrew)',
+                        fontSize: 13.5,
+                        fontWeight: 700,
                         color: 'var(--fs-ink)',
-                        direction: 'ltr',
+                      }}
+                    >
+                      {label}
+                    </span>
+                    {diff !== null && diff !== 0 && (
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          color: 'var(--fs-muted)',
+                          background: 'var(--fs-surface)',
+                          border: '1px solid var(--color-border)',
+                          padding: '2px 7px',
+                          borderRadius: 'var(--radius-full)',
+                        }}
+                      >
+                        {diff > 0 ? '+' : '−'}
+                        {Math.abs(diff)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      dir="ltr"
+                      className="kinetic-number"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 24,
+                        lineHeight: 1,
+                        color: curr ? 'var(--fs-ink)' : 'var(--fs-muted)',
                       }}
                     >
                       {curr ? `${curr}` : '—'}
                     </span>
-                    <span className="eyebrow" style={{ color: 'var(--fs-muted)' }}>
-                      ס״מ
-                    </span>
+                    {curr && (
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        ס״מ
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -123,7 +142,12 @@ export const MeasurementsSection = memo(function MeasurementsSection({
             >
               עדיין לא תועדו מידות
             </p>
-            <button type="button" onClick={onAdd} className="btn-primary" style={{ minHeight: 44 }}>
+            <button
+              type="button"
+              onClick={onAdd}
+              className="btn-primary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{ minHeight: 48 }}
+            >
               הוספת מידות ראשונות
             </button>
           </div>
@@ -135,8 +159,8 @@ export const MeasurementsSection = memo(function MeasurementsSection({
         <button
           type="button"
           onClick={onAdd}
-          className="btn-primary w-full flex items-center justify-center gap-2"
-          style={{ minHeight: 44 }}
+          className="btn-primary focus-ring w-full flex items-center justify-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+          style={{ minHeight: 48 }}
         >
           <Plus size={16} aria-hidden="true" />
           הוספת מדידה

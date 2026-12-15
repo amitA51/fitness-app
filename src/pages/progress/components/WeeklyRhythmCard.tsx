@@ -20,6 +20,7 @@
 // Hebrew prose around it is RTL.
 
 import { memo, useMemo } from 'react';
+import { useHighContrast } from '../../../components/charts/useHighContrast';
 import type { WorkoutSession } from '../../../types';
 import { completeTrainingWeeks, sessionsPerWeekSeries } from '../../../utils/trainingWeek';
 import { ChartSummary, ChartSummaryNumber } from './ChartSummary';
@@ -48,6 +49,7 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
   /** Sessions/week the weeks are judged against, or null when unknown. */
   target: number | null;
 }) {
+  const highContrast = useHighContrast();
   const series = useMemo(() => sessionsPerWeekSeries(sessions, WEEKS), [sessions]);
   const complete = useMemo(() => completeTrainingWeeks(sessions), [sessions]);
 
@@ -128,15 +130,19 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
               style={{
                 flex: 1,
                 height,
-                borderRadius: 4,
+                borderRadius: '6px 6px 2px 2px',
                 background: w.isCurrent
-                  ? 'color-mix(in srgb, var(--fs-accent) 28%, transparent)'
+                  ? highContrast
+                    ? 'transparent'
+                    : 'color-mix(in srgb, var(--fs-accent) 28%, transparent)'
                   : hit
                     ? 'var(--fs-accent)'
                     : 'var(--fs-surface-2)',
                 border: w.isCurrent
-                  ? '1px dashed color-mix(in srgb, var(--fs-accent) 60%, transparent)'
-                  : 'none',
+                  ? '1.5px dashed var(--fs-accent)'
+                  : highContrast
+                    ? '1px solid var(--color-border)'
+                    : 'none',
               }}
             />
           );
@@ -150,15 +156,15 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
         style={{
           display: 'flex',
           justifyContent: 'space-between',
-          marginTop: 6,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
-          letterSpacing: '-0.01em',
+          marginTop: 8,
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          fontWeight: 500,
           color: 'var(--fs-muted)',
         }}
       >
-        <span>לפני {weeksLabel(series.length)}</span>
-        <span>השבוע</span>
+        <span dir="rtl">לפני {weeksLabel(series.length)}</span>
+        <span dir="rtl">השבוע</span>
       </div>
     </SectionCard>
   );

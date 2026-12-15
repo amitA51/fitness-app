@@ -8,6 +8,7 @@
 import { Disc3, Minus, Plus } from 'lucide-react';
 import type React from 'react';
 import { memo, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   MAX_ESTIMATE_REPS,
   type RepMaxRow,
@@ -16,6 +17,7 @@ import {
   buildRepMaxTable,
   estimateOneRepMax,
 } from '../../utils/strengthStandards';
+import { useHighContrast } from '../charts/useHighContrast';
 import { Sheet } from '../ui/Sheet';
 import PlateCalculatorOverlay from '../workout/overlays/PlateCalculatorOverlay';
 
@@ -81,6 +83,8 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
   const idPrefix = useId();
   const weightInputId = `${idPrefix}-weight`;
   const repsInputId = `${idPrefix}-reps`;
+  const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
 
   const [weightInput, setWeightInput] = useState<string>(() =>
     formatKg(sanitizeInitialWeight(initialWeight))
@@ -169,11 +173,16 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
             aria-live="polite"
             aria-atomic="true"
             style={{
-              background: 'var(--fs-panel)',
+              backgroundColor: 'var(--fs-panel)',
+              backgroundImage: highContrast
+                ? 'none'
+                : 'radial-gradient(ellipse 90% 80% at 85% 15%, rgba(var(--fs-accent-rgb), 0.16) 0%, transparent 72%)',
               color: 'var(--color-ink-on-dark)',
-              border: '1px solid var(--fs-border-on-dark)',
+              border: highContrast
+                ? '2px solid var(--color-border)'
+                : '1px solid var(--fs-border-on-dark)',
               borderRadius: 'var(--radius-xl)',
-              padding: '18px 20px',
+              padding: '20px',
             }}
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -241,10 +250,10 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                 disabled={estimatedOneRm <= 0}
                 className="focus-ring inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
-                  minHeight: 44,
-                  paddingInline: 16,
+                  minHeight: 48,
+                  paddingInline: 18,
                   borderRadius: 'var(--radius-full)',
-                  border: 'none',
+                  border: highContrast ? '2px solid var(--color-border)' : 'none',
                   background: 'var(--fs-accent)',
                   color: 'var(--color-ink-on-accent)',
                   fontFamily: 'var(--font-hebrew)',
@@ -252,7 +261,7 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                   fontWeight: 700,
                   cursor: estimatedOneRm > 0 ? 'pointer' : 'not-allowed',
                   opacity: estimatedOneRm > 0 ? 1 : 0.45,
-                  transition: 'transform 0.1s var(--ease-out, ease-out)',
+                  transition: reduced ? 'none' : 'transform 120ms var(--ease-out)',
                 }}
               >
                 <Disc3 size={16} aria-hidden="true" />
@@ -290,7 +299,10 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                 >
                   <Minus size={18} aria-hidden="true" />
                 </button>
-                <div style={stepperInputShell}>
+                <div
+                  className="focus-within:ring-2 focus-within:ring-[var(--fs-accent)]"
+                  style={stepperInputShell}
+                >
                   <input
                     id={weightInputId}
                     type="number"
@@ -360,7 +372,10 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                 >
                   <Minus size={18} aria-hidden="true" />
                 </button>
-                <div style={stepperInputShell}>
+                <div
+                  className="focus-within:ring-2 focus-within:ring-[var(--fs-accent)]"
+                  style={stepperInputShell}
+                >
                   <input
                     id={repsInputId}
                     type="number"
@@ -464,17 +479,19 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                       aria-pressed={active}
                       className="focus-ring whitespace-nowrap active:scale-[0.97] motion-reduce:active:scale-100"
                       style={{
-                        minHeight: 40,
-                        paddingInline: 12,
-                        border: 'none',
+                        minHeight: 44,
+                        paddingInline: 14,
+                        border: active && highContrast ? '1.5px solid var(--color-border)' : 'none',
                         borderRadius: 'var(--radius-full)',
                         cursor: 'pointer',
                         background: active ? 'var(--nav-pill-bg)' : 'transparent',
                         color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                         fontFamily: 'var(--font-hebrew)',
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 700,
-                        transition: 'background 0.15s, color 0.15s',
+                        transition: reduced
+                          ? 'none'
+                          : 'background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 100ms ease',
                       }}
                     >
                       <span dir="ltr" className="kinetic-number">
@@ -570,15 +587,21 @@ export const OneRepMaxCalculatorSheet = memo(function OneRepMaxCalculatorSheet({
                                 minHeight: 74,
                                 padding: '10px 12px',
                                 background: isPeak
-                                  ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))'
+                                  ? highContrast
+                                    ? 'var(--fs-surface-2)'
+                                    : 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))'
                                   : 'var(--fs-surface-2)',
-                                border: isPeak
-                                  ? '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))'
-                                  : '1px solid var(--color-border)',
+                                border: highContrast
+                                  ? '2px solid var(--color-border)'
+                                  : isPeak
+                                    ? '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))'
+                                    : '1px solid var(--color-border)',
                                 borderRadius: 'var(--radius-lg)',
                                 cursor: 'pointer',
                                 textAlign: 'start',
-                                transition: 'transform 0.1s var(--ease-out, ease-out)',
+                                transition: reduced
+                                  ? 'none'
+                                  : 'transform 120ms var(--ease-out), border-color 150ms var(--ease-out)',
                               }}
                             >
                               <div className="flex items-center justify-between gap-1">

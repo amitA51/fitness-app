@@ -12,6 +12,7 @@
 
 import { translateMuscle } from '../../constants/muscleNames';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useHighContrast } from '../charts/useHighContrast';
 import { type MuscleRegion, regionsForMuscles } from './muscleMapData';
 
 type Ellipse = { t: 'e'; cx: number; cy: number; rx: number; ry: number };
@@ -78,15 +79,17 @@ function BodyView({
   secondary,
   caption,
   reduced,
+  highContrast,
 }: {
   shapes: Shape[];
   primary: Set<MuscleRegion>;
   secondary: Set<MuscleRegion>;
   caption: string;
   reduced: boolean;
+  highContrast: boolean;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
       <svg
         viewBox="0 0 100 250"
         aria-hidden="true"
@@ -94,9 +97,19 @@ function BodyView({
       >
         <title>{caption}</title>
         {shapes.map((s, i) => {
+          const isPrimary = Boolean(s.region && primary.has(s.region));
+          const isSecondary = Boolean(s.region && secondary.has(s.region));
           const fill = fillFor(s.region, primary, secondary);
+          const stroke = highContrast
+            ? isPrimary || isSecondary
+              ? 'var(--fs-ink)'
+              : 'var(--color-border)'
+            : 'var(--fs-surface)';
           const common = {
             fill,
+            stroke,
+            strokeWidth: isPrimary ? 1.2 : 0.8,
+            strokeDasharray: highContrast && isSecondary ? '3 2' : undefined,
             style: reduced ? undefined : { transition: 'fill 220ms var(--ease-out)' },
           };
           return s.t === 'e' ? (
@@ -110,9 +123,9 @@ function BodyView({
       </svg>
       <span
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          fontWeight: 600,
           color: 'var(--fs-muted)',
         }}
       >
@@ -137,6 +150,7 @@ export interface MuscleMapProps {
  */
 export function MuscleMap({ primary = [], secondary = [], className }: MuscleMapProps) {
   const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
 
   // Cheap pure derivations (tiny arrays) — recomputed per render, no memo needed.
   const primaryRegions = regionsForMuscles(primary);
@@ -169,6 +183,7 @@ export function MuscleMap({ primary = [], secondary = [], className }: MuscleMap
         secondary={secondaryRegions}
         caption="חזית"
         reduced={reduced}
+        highContrast={highContrast}
       />
       <BodyView
         shapes={BACK}
@@ -176,6 +191,7 @@ export function MuscleMap({ primary = [], secondary = [], className }: MuscleMap
         secondary={secondaryRegions}
         caption="גב"
         reduced={reduced}
+        highContrast={highContrast}
       />
     </div>
   );

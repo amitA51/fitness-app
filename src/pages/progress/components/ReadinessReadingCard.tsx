@@ -190,13 +190,12 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
             role="group"
             aria-label="מדדי התאוששות אחרונים"
           >
-            <div className="atmo-kpi-cell">
+            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                 שינה
               </span>
-              <div className="flex items-baseline gap-1">
+              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
                 <span
-                  dir="ltr"
                   className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -208,29 +207,28 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                   {sleepHours !== null ? `${sleepHours}h` : `${latestRecovery.sleepQuality}/5`}
                 </span>
                 {sleepHours !== null && (
-                  <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
-                    /8h
-                  </span>
+                  <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/8h</span>
                 )}
               </div>
-              <SegmentedMiniTicks
-                percent={
-                  sleepHours !== null
-                    ? sleepPct
-                    : Math.round(((latestRecovery.sleepQuality - 1) / 4) * 100)
-                }
-                color="var(--atmo-water-accent)"
-                delayMs={0}
-              />
+              <div className="pt-0.5">
+                <SegmentedMiniTicks
+                  percent={
+                    sleepHours !== null
+                      ? sleepPct
+                      : Math.round(((latestRecovery.sleepQuality - 1) / 4) * 100)
+                  }
+                  color="var(--atmo-water-accent)"
+                  delayMs={0}
+                />
+              </div>
             </div>
 
-            <div className="atmo-kpi-cell">
+            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                 אנרגיה
               </span>
-              <div className="flex items-baseline gap-1">
+              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
                 <span
-                  dir="ltr"
                   className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -241,24 +239,23 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 >
                   {latestRecovery.energyLevel}
                 </span>
-                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
-                  /5
-                </span>
+                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
               </div>
-              <SegmentedMiniTicks
-                percent={energyPct}
-                color="var(--atmo-nutrition-accent)"
-                delayMs={70}
-              />
+              <div className="pt-0.5">
+                <SegmentedMiniTicks
+                  percent={energyPct}
+                  color="var(--atmo-nutrition-accent)"
+                  delayMs={70}
+                />
+              </div>
             </div>
 
-            <div className="atmo-kpi-cell">
+            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                 רעננות
               </span>
-              <div className="flex items-baseline gap-1">
+              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
                 <span
-                  dir="ltr"
                   className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -269,22 +266,21 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 >
                   {latestRecovery.sorenessLevel}
                 </span>
-                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
-                  /5
-                </span>
+                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
               </div>
-              <SegmentedMiniTicks
-                percent={sorenessPct}
-                color="var(--atmo-strength-accent)"
-                delayMs={140}
-              />
+              <div className="pt-0.5">
+                <SegmentedMiniTicks
+                  percent={sorenessPct}
+                  color="var(--atmo-strength-accent)"
+                  delayMs={140}
+                />
+              </div>
             </div>
 
-            <div className="atmo-kpi-cell">
+            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>לחץ</span>
-              <div className="flex items-baseline gap-1">
+              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
                 <span
-                  dir="ltr"
                   className="kinetic-number"
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -295,15 +291,15 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 >
                   {latestRecovery.stressLevel}
                 </span>
-                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
-                  /5
-                </span>
+                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
               </div>
-              <SegmentedMiniTicks
-                percent={stressPct}
-                color="var(--atmo-readiness-accent)"
-                delayMs={210}
-              />
+              <div className="pt-0.5">
+                <SegmentedMiniTicks
+                  percent={stressPct}
+                  color="var(--atmo-readiness-accent)"
+                  delayMs={210}
+                />
+              </div>
             </div>
           </div>
         )}

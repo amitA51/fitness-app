@@ -7,10 +7,16 @@
 // lime (--fs-signal is reserved for PR celebration). Pure presentational.
 
 import type { ReactNode } from 'react';
-import { type Zone, zoneColor } from '../../../utils/zoneColor';
+import type { Zone } from '../../../utils/zoneColor';
+
+function zoneTextColor(zone: Zone): string {
+  if (zone === 'good') return 'var(--fs-accent-text)';
+  if (zone === 'attention') return 'var(--atmo-strength-text)';
+  return 'var(--fs-ink)';
+}
 
 interface ChartSummaryProps {
-  /** Short mono uppercase label, e.g. "מגמת נפח · 14 אימונים". */
+  /** Short editorial label, e.g. "מגמת נפח · 14 אימונים". */
   kicker: string;
   /** The takeaway sentence — may embed <ChartSummaryNumber> for the figure. */
   children: ReactNode;
@@ -22,16 +28,18 @@ export function ChartSummary({ kicker, children }: ChartSummaryProps) {
       <span
         style={{
           display: 'block',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 11.5,
+          fontWeight: 700,
           color: 'var(--fs-muted)',
           marginBottom: 4,
         }}
       >
         {kicker}
       </span>
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--fs-ink)' }}>{children}</p>
+      <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--fs-ink)' }}>
+        {children}
+      </p>
     </div>
   );
 }
@@ -39,7 +47,11 @@ export function ChartSummary({ kicker, children }: ChartSummaryProps) {
 /** The single tinted, LTR number inside a ChartSummary sentence. */
 export function ChartSummaryNumber({ value, zone = 'neutral' }: { value: ReactNode; zone?: Zone }) {
   return (
-    <span className="kinetic-number" dir="ltr" style={{ fontWeight: 700, color: zoneColor(zone) }}>
+    <span
+      className="kinetic-number"
+      dir="ltr"
+      style={{ fontWeight: 700, color: zoneTextColor(zone) }}
+    >
       {value}
     </span>
   );

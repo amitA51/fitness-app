@@ -8,11 +8,21 @@
 import { AnimatePresence, m } from 'framer-motion';
 import { Clock, Copy, Dumbbell, Pencil, Play, Plus, Star, Trash2 } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
+import { useHighContrast } from '../../../components/charts/useHighContrast';
 import { resolveMuscleKey, translateMuscle } from '../../../constants/muscleNames';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../../../types';
 import { triggerHapticEffect } from '../../../utils/haptics';
 import { formatLastUsed } from '../constants';
+
+function formatExerciseChip(name: string | undefined): string {
+  const raw = (name ?? '').trim();
+  if (!raw) return 'תרגיל';
+  const pipe = raw.indexOf('|');
+  if (pipe === -1) return raw;
+  const he = raw.slice(0, pipe).trim();
+  return he || raw;
+}
 
 interface TemplateWalletStackProps {
   templates: WorkoutTemplate[];
@@ -48,6 +58,7 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
   onDelete,
 }: TemplateWalletStackProps) {
   const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
   const [activeId, setActiveId] = useState<string | null>(() => templates[0]?.id ?? null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -85,22 +96,30 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
             key={template.id}
             layout={!reduced}
             transition={reduced ? { duration: 0 } : PASS_SPRING}
-            className="glass-surface relative overflow-hidden"
+            className="glass-surface relative overflow-hidden transition-colors [@media(hover:hover)]:hover:border-[var(--color-border-strong)]"
             style={{
               marginTop: idx === 0 ? 0 : isOpen ? 10 : -14,
               zIndex: isOpen ? templates.length + 2 : idx + 1,
               borderRadius: 'var(--radius-2xl)',
-              border: isOpen
-                ? '1.5px solid color-mix(in srgb, var(--fs-accent) 55%, var(--color-border))'
-                : '1px solid var(--color-border)',
+              border: highContrast
+                ? isOpen
+                  ? '2px solid var(--fs-accent)'
+                  : '2px solid var(--color-border)'
+                : isOpen
+                  ? '1.5px solid color-mix(in srgb, var(--fs-accent) 55%, var(--color-border))'
+                  : '1px solid var(--color-border)',
               background: isOpen
                 ? 'var(--fs-surface)'
-                : idx % 2 === 0
+                : highContrast
                   ? 'var(--fs-surface)'
-                  : 'color-mix(in srgb, var(--fs-surface) 88%, var(--fs-surface-2) 12%)',
-              boxShadow: isOpen
-                ? 'inset 0 1px 0 var(--fs-surface-shine-strong), var(--elevation-2)'
-                : 'inset 0 1px 0 var(--fs-surface-shine), 0 -4px 14px rgba(13, 21, 22, 0.08)',
+                  : idx % 2 === 0
+                    ? 'var(--fs-surface)'
+                    : 'color-mix(in srgb, var(--fs-surface) 88%, var(--fs-surface-2) 12%)',
+              boxShadow: highContrast
+                ? 'none'
+                : isOpen
+                  ? 'inset 0 1px 0 var(--fs-surface-shine-strong), var(--elevation-2)'
+                  : 'inset 0 1px 0 var(--fs-surface-shine), 0 -4px 14px rgba(13, 21, 22, 0.08)',
             }}
           >
             {/* Top accent strip — differentiates passes in the wallet */}
@@ -186,8 +205,8 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
               <span
                 className="shrink-0"
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11.5,
                   fontWeight: 600,
                   color: isOpen ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                 }}
@@ -221,7 +240,11 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                       <Clock size={12} aria-hidden="true" />
                       {template.timesUsed > 0 ? (
                         <span>
-                          בוצע <span dir="ltr">{template.timesUsed}</span> פעמים
+                          בוצע{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {template.timesUsed}
+                          </span>{' '}
+                          פעמים
                         </span>
                       ) : (
                         <span>תבנית חדשה</span>
@@ -231,25 +254,38 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                     {template.exercises.length > 0 && (
                       <div className="flex gap-1.5 flex-wrap">
                         {template.exercises.slice(0, 4).map((ex) => (
-                          <span key={ex.id} className="chip">
-                            {ex.exerciseName || 'תרגיל'}
+                          <span
+                            key={ex.id}
+                            className="chip max-w-full truncate"
+                            style={{ fontSize: 12, border: '1px solid var(--color-border)' }}
+                          >
+                            {formatExerciseChip(ex.exerciseName)}
                           </span>
                         ))}
                         {template.exercises.length > 4 && (
-                          <span className="chip" style={{ background: 'var(--fs-surface-2)' }}>
+                          <span
+                            dir="ltr"
+                            className="chip kinetic-number"
+                            style={{
+                              fontSize: 12,
+                              background: 'var(--fs-surface-2)',
+                              border: '1px solid var(--color-border)',
+                              fontWeight: 700,
+                            }}
+                          >
                             +{template.exercises.length - 4}
                           </span>
                         )}
                       </div>
                     )}
 
-                    {/* Primary Start/Fill CTA + Compact secondary tools */}
+                    {/* Primary Start/Fill CTA (>= 48px) + Compact secondary tools */}
                     <div className="flex flex-col gap-2.5">
                       <button
                         type="button"
                         onClick={() => (isEmpty ? onEdit(template) : onStart(template.id))}
-                        className="btn-primary focus-ring w-full inline-flex items-center justify-center gap-2"
-                        style={{ minHeight: 46 }}
+                        className="btn-primary focus-ring w-full inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
+                        style={{ minHeight: 48 }}
                       >
                         {isEmpty ? (
                           <>
@@ -258,7 +294,7 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                           </>
                         ) : (
                           <>
-                            <Play size={16} aria-hidden="true" className="rtl:-scale-x-100" />
+                            <Play size={16} aria-hidden="true" />
                             <span>התחלת אימון</span>
                           </>
                         )}
@@ -270,7 +306,7 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                             type="button"
                             onClick={() => onEdit(template)}
                             aria-label={`עריכת ${template.name}`}
-                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full"
+                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
                             style={{ width: 44, height: 44, color: 'var(--fs-ink)' }}
                           >
                             <Pencil size={15} aria-hidden="true" />
@@ -284,11 +320,13 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                                 ? `הסרת ${template.name} מהמועדפים`
                                 : `הוספת ${template.name} למועדפים`
                             }
-                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full"
+                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
                             style={{
                               width: 44,
                               height: 44,
-                              color: template.isFavorite ? 'var(--fs-accent)' : 'var(--fs-ink)',
+                              color: template.isFavorite
+                                ? 'var(--fs-accent-text)'
+                                : 'var(--fs-ink)',
                             }}
                           >
                             <Star
@@ -301,7 +339,7 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                             type="button"
                             onClick={() => onDuplicate(template)}
                             aria-label={`שכפול ${template.name}`}
-                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full"
+                            className="liquid-glass-pill focus-ring inline-flex items-center justify-center rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
                             style={{ width: 44, height: 44, color: 'var(--fs-ink)' }}
                           >
                             <Copy size={15} aria-hidden="true" />
@@ -325,12 +363,12 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                               ? `אישור מחיקת ${template.name}`
                               : `מחיקת ${template.name}`
                           }
-                          className="liquid-glass-pill focus-ring inline-flex items-center justify-center gap-1.5 rounded-full"
+                          className="liquid-glass-pill focus-ring inline-flex items-center justify-center gap-1.5 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
                           style={{
                             minWidth: 44,
                             height: 44,
                             paddingInline: confirmDelete ? 12 : 0,
-                            color: 'var(--color-error)',
+                            color: 'var(--color-error-fg)',
                             fontSize: 12,
                             fontWeight: 700,
                           }}

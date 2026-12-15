@@ -10,7 +10,9 @@
 
 import { Calculator } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useHighContrast } from '../../../components/charts/useHighContrast';
 import { OneRepMaxCalculatorSheet } from '../../../components/strength/OneRepMaxCalculatorSheet';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { getBodyWeightKg } from '../../../services/bodyWeightReader';
 import { readAthleteProfile } from '../../../services/intelligence/profile';
 import type { WorkoutSession } from '../../../types';
@@ -37,6 +39,8 @@ export interface BigThreeCardProps {
   bodyWeightKg?: number | null;
   /** Optional gender override. Omit to read athlete profile. */
   gender?: StandardGender | null;
+  /** Hide the top-right header calculator trigger when a sibling section already renders one. */
+  hideHeaderCalculator?: boolean;
 }
 
 interface BigThreeEntry {
@@ -95,12 +99,22 @@ function tierTextColor(tier: StrengthTier): string {
   return tier === 'beginner' || tier === 'novice' ? 'var(--fs-link)' : 'var(--fs-accent-text)';
 }
 
+/** Text-safe zone color clearing WCAG AA in Fresh Steel light, Obsidian dark, and High Contrast. */
+function zoneTextColor(zone: Zone): string {
+  if (zone === 'good') return 'var(--fs-accent-text)';
+  if (zone === 'attention') return 'var(--atmo-strength-text)';
+  return 'var(--fs-muted)';
+}
+
 export const BigThreeCard = memo(function BigThreeCard({
   sessions,
   onSelect,
   bodyWeightKg,
   gender,
+  hideHeaderCalculator = false,
 }: BigThreeCardProps) {
+  const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
   // Seed synchronously from athlete profile so first paint never flashes, then
   // reconcile with the latest weigh-in when no explicit prop override is given.
   const [profileWeight, setProfileWeight] = useState<number | null>(() =>
@@ -243,27 +257,31 @@ export const BigThreeCard = memo(function BigThreeCard({
             הגדולות · 1RM משוער
           </span>
 
-          <button
-            type="button"
-            onClick={() => openCalculatorFor(entries[0])}
-            className="focus-ring inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.97] motion-reduce:active:scale-100"
-            style={{
-              minHeight: 40,
-              paddingInline: 12,
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--color-border)',
-              background: 'var(--fs-surface-2)',
-              color: 'var(--fs-accent-text)',
-              fontFamily: 'var(--font-hebrew)',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'transform 0.1s var(--ease-out, ease-out)',
-            }}
-          >
-            <Calculator size={14} aria-hidden="true" />
-            מחשבון 1RM
-          </button>
+          {!hideHeaderCalculator && (
+            <button
+              type="button"
+              onClick={() => openCalculatorFor(entries[0])}
+              className="focus-ring inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.97] motion-reduce:active:scale-100"
+              style={{
+                minHeight: 44,
+                paddingInline: 14,
+                borderRadius: 'var(--radius-full)',
+                border: highContrast
+                  ? '2px solid var(--color-border)'
+                  : '1px solid var(--color-border)',
+                background: 'var(--fs-surface-2)',
+                color: 'var(--fs-accent-text)',
+                fontFamily: 'var(--font-hebrew)',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                transition: reduced ? 'none' : 'transform 120ms var(--ease-out)',
+              }}
+            >
+              <Calculator size={14} aria-hidden="true" />
+              מחשבון 1RM
+            </button>
+          )}
         </div>
 
         {/* Big Three Total Hero Stat — shown when at least 2 lifts have logged data */}
@@ -277,8 +295,11 @@ export const BigThreeCard = memo(function BigThreeCard({
               gap: 12,
               flexWrap: 'wrap',
               padding: '12px 14px',
-              marginBottom: 10,
+              marginBottom: 12,
               background: 'var(--fs-surface-2)',
+              border: highContrast
+                ? '1.5px solid var(--color-border)'
+                : '1px solid var(--color-border)',
               borderRadius: 'var(--radius-lg)',
             }}
           >
@@ -369,8 +390,9 @@ export const BigThreeCard = memo(function BigThreeCard({
                 key={e.lift}
                 style={{
                   background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-lg)',
-                  padding: '10px 12px',
+                  padding: '12px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -414,11 +436,14 @@ export const BigThreeCard = memo(function BigThreeCard({
                           <span
                             style={{
                               fontFamily: 'var(--font-hebrew)',
-                              fontSize: 10,
-                              fontWeight: 600,
-                              color: zoneColor(e.statusZone),
-                              background: `color-mix(in srgb, ${zoneColor(e.statusZone)} 14%, var(--fs-surface))`,
-                              padding: '1px 7px',
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              color: zoneTextColor(e.statusZone),
+                              background: highContrast
+                                ? 'var(--fs-surface)'
+                                : `color-mix(in srgb, ${zoneColor(e.statusZone)} 14%, var(--fs-surface))`,
+                              border: highContrast ? '1px solid var(--color-border)' : undefined,
+                              padding: '2px 8px',
                               borderRadius: 'var(--radius-full)',
                               whiteSpace: 'nowrap',
                             }}
@@ -427,17 +452,19 @@ export const BigThreeCard = memo(function BigThreeCard({
                           </span>
                         ) : e.delta !== 0 ? (
                           <span
-                            dir="ltr"
-                            className="kinetic-number"
                             style={{
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: 10,
+                              fontFamily: 'var(--font-hebrew)',
+                              fontSize: 11,
                               fontWeight: 700,
-                              color: zoneColor(e.delta > 0 ? 'good' : 'attention'),
+                              color: zoneTextColor(e.delta > 0 ? 'good' : 'attention'),
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            {e.delta > 0 ? '+' : '−'}
-                            {Math.abs(e.delta)} kg
+                            <span dir="ltr" className="kinetic-number">
+                              {e.delta > 0 ? '+' : '−'}
+                              {Math.abs(e.delta)}
+                            </span>{' '}
+                            ק״ג
                           </span>
                         ) : null}
                       </div>
@@ -589,10 +616,10 @@ export const BigThreeCard = memo(function BigThreeCard({
                           width: '100%',
                           height: '100%',
                           transform: `scaleX(${Math.max(standard.progressPct, 4) / 100})`,
-                          transformOrigin: '100% 50%',
+                          transformOrigin: 'var(--progress-fill-origin-inline-start)',
                           borderRadius: 'var(--radius-full)',
                           background: tierBarFill(standard.tier),
-                          transition: 'transform 0.3s var(--ease-out, ease-out)',
+                          transition: reduced ? 'none' : 'transform 260ms var(--ease-out)',
                         }}
                       />
                     </div>

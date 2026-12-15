@@ -376,7 +376,7 @@ export default function ProgressPage() {
       {/* Header — shared PageHeader SSOT (flattens the old bespoke masthead to the
           standard 26px title + 2px accent divider for cross-tab consistency). The
           date kicker becomes the eyebrow; its numbers render dir="ltr". */}
-      <PageHeader title="התקדמות" eyebrow={<span dir="ltr">{todayLabel}</span>} size="large" />
+      <PageHeader title="התקדמות" eyebrow={<span dir="rtl">{todayLabel}</span>} size="large" />
 
       {/* `.page-shell` (components.css) is the house content container: 480px
           max-width + margin-inline auto + 20px padding-inline + the fixed-nav
@@ -472,7 +472,7 @@ export default function ProgressPage() {
               style={{
                 background: 'var(--fs-surface)',
                 borderRadius: 'var(--radius-card)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
                 padding: 16,
                 marginTop: 16,
               }}

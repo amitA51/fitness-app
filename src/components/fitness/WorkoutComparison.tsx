@@ -31,10 +31,10 @@ interface BestSet {
 const fmtVol = (v: number): string => `${Math.round(v).toLocaleString('he-IL')} ק״ג`;
 
 const fmtDuration = (sec: number): string => {
-  if (sec < 3600) return `${Math.floor(sec / 60)} דק'`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} דק׳`;
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
-  return `${h}ש ${m}ד`;
+  return `${h}ש׳ ${m}ד׳`;
 };
 
 const pct = (curr: number, prev: number): number | null =>
@@ -110,10 +110,12 @@ const DeltaChip: React.FC<DeltaChipProps> = ({ label, tone, direction }) => {
   const Icon = direction === 'up' ? TrendingUp : direction === 'down' ? TrendingDown : Minus;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${toneClass(tone)}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${toneClass(tone)}`}
     >
       <Icon size={12} aria-hidden="true" />
-      {label}
+      <span dir="auto" className="kinetic-number">
+        {label}
+      </span>
     </span>
   );
 };
@@ -174,7 +176,7 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
         label: 'משך אימון',
         currentDisplay: fmtDuration(curDur),
         prevDisplay: `קודם: ${fmtDuration(prevDur)}`,
-        deltaLabel: durDelta === 0 ? null : `${durDeltaMin >= 0 ? '+' : ''}${durDeltaMin} דק'`,
+        deltaLabel: durDelta === 0 ? null : `${durDeltaMin >= 0 ? '+' : ''}${durDeltaMin} דק׳`,
         tone: durTone,
         direction: dirFromDelta(durDelta),
       },
@@ -245,14 +247,19 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2" role="list">
+      <div className="grid grid-cols-2 gap-2.5" role="list">
         {tiles.map((t) => (
-          <div key={t.label} role="listitem" className="card p-3 flex items-start gap-2 flex-col">
+          <div key={t.label} role="listitem" className="card p-3.5 flex items-start gap-2 flex-col">
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-[11px] text-[var(--color-text-secondary)]">{t.label}</span>
+              <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+                {t.label}
+              </span>
               <DeltaChip label={t.deltaLabel} tone={t.tone} direction={t.direction} />
             </div>
-            <div className="text-lg font-bold text-[var(--color-text)] leading-none">
+            <div
+              dir="auto"
+              className="kinetic-number text-lg font-bold text-[var(--color-text)] leading-tight"
+            >
               {t.currentDisplay}
             </div>
             <div className="text-[11px] text-[var(--color-text-secondary)]">{t.prevDisplay}</div>
@@ -261,9 +268,9 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
       </div>
 
       {exerciseComparisons.length > 0 && (
-        <div className="card p-3">
-          <h4 className="text-xs font-semibold text-[var(--color-text)] mb-1">השוואה לפי תרגיל</h4>
-          <ul className="divide-y divide-[var(--color-separator)]">
+        <div className="card p-4">
+          <h4 className="text-xs font-semibold text-[var(--color-text)] mb-2">השוואה לפי תרגיל</h4>
+          <ul className="space-y-2">
             {exerciseComparisons.map((row) => {
               const curVol = row.curBest?.volume ?? 0;
               const prevVol = row.prevBest?.volume ?? 0;
@@ -273,8 +280,15 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
                 ? `⁦${row.prevBest.weight} ק״ג × ${row.prevBest.reps}⁩`
                 : '—';
               return (
-                <li key={row.id} className="flex items-center justify-between py-2">
-                  <span className="text-xs text-[var(--color-text)] truncate max-w-[45%]">
+                <li
+                  key={row.id}
+                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+                  style={{
+                    background: 'var(--fs-bg)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  <span className="text-xs font-semibold text-[var(--color-text)] truncate max-w-[45%]">
                     {row.name}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">

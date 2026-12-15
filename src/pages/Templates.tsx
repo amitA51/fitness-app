@@ -276,20 +276,26 @@ export default function Templates() {
           }
         />
 
-        <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 14 }}>
-          {/* Action & View Toolbar */}
-          <m.div variants={reduced ? undefined : itemVariants} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="page-shell page-shell--wide page-stack" style={{ paddingTop: 10, gap: 14 }}>
+          {/* Action & View Toolbar — compact 2-col button bar on mobile so first template stays high above the fold */}
+          <m.div variants={reduced ? undefined : itemVariants} className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                className={
+                  templates.length > 0
+                    ? 'grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5'
+                    : 'flex items-center gap-2.5'
+                }
+              >
                 <m.button
                   type="button"
                   whileTap={reduced ? undefined : { scale: 0.98 }}
                   onClick={() => setShowSmartBuilder(true)}
-                  className="btn-primary focus-ring sm:!w-auto px-4 sm:px-5 min-w-fit shrink-0 inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                  style={{ minHeight: 44 }}
+                  className="btn-primary focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  style={{ minHeight: 46, fontSize: 14.5 }}
                   aria-label="בנייה חכמה של אימון בעזרת AI"
                 >
-                  <Sparkles size={17} strokeWidth={2.25} aria-hidden="true" />
+                  <Sparkles size={16} strokeWidth={2.25} aria-hidden="true" />
                   <span>
                     בנייה חכמה · <bdi dir="ltr">AI</bdi>
                   </span>
@@ -300,11 +306,11 @@ export default function Templates() {
                     type="button"
                     whileTap={reduced ? undefined : { scale: 0.98 }}
                     onClick={() => setShowCreateModal(true)}
-                    className="cta-secondary focus-ring sm:!w-auto sm:px-5 shrink-0 whitespace-nowrap"
-                    style={{ minHeight: 44 }}
+                    className="cta-secondary focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 whitespace-nowrap"
+                    style={{ minHeight: 46, fontSize: 14.5 }}
                     aria-label="יצירת תבנית חדשה"
                   >
-                    <Plus size={18} strokeWidth={2.25} aria-hidden="true" />
+                    <Plus size={17} strokeWidth={2.25} aria-hidden="true" />
                     <span>תבנית חדשה</span>
                   </m.button>
                 )}
@@ -363,7 +369,7 @@ export default function Templates() {
                     type="button"
                     onClick={() => setQuery('')}
                     aria-label="ניקוי החיפוש"
-                    className="focus-ring active:scale-[0.98] transition-transform inline-flex items-center justify-center"
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform inline-flex items-center justify-center"
                     style={{
                       position: 'absolute',
                       insetInlineEnd: 2,
@@ -389,14 +395,14 @@ export default function Templates() {
               <div
                 role="group"
                 aria-label="סינון תבניות לפי קבוצת שריר"
-                className="flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-1"
+                className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-1"
                 style={{ scrollbarWidth: 'none' }}
               >
                 <button
                   type="button"
                   onClick={() => setMuscleFilter(null)}
                   aria-pressed={!rawMuscleParam}
-                  className="focus-ring active:scale-[0.98] transition-colors shrink-0 inline-flex items-center justify-center whitespace-nowrap"
+                  className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-colors shrink-0 inline-flex items-center justify-center whitespace-nowrap"
                   style={{
                     minHeight: 44,
                     paddingInline: 16,
@@ -423,7 +429,7 @@ export default function Templates() {
                       type="button"
                       onClick={() => setMuscleFilter(isSelected ? null : chip.label)}
                       aria-pressed={isSelected}
-                      className="focus-ring active:scale-[0.98] transition-colors shrink-0 inline-flex items-center justify-center whitespace-nowrap"
+                      className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-colors shrink-0 inline-flex items-center justify-center whitespace-nowrap"
                       style={{
                         minHeight: 44,
                         paddingInline: 16,
@@ -501,7 +507,7 @@ export default function Templates() {
                     type="button"
                     onClick={() => setMuscleFilter(null)}
                     aria-label="הסרת סינון שריר"
-                    className="focus-ring active:scale-[0.98] transition-colors inline-flex items-center justify-center gap-1.5 px-3 shrink-0 whitespace-nowrap"
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-colors inline-flex items-center justify-center gap-1.5 px-3 shrink-0 whitespace-nowrap"
                     style={{
                       minHeight: 44,
                       minWidth: 44,
@@ -526,35 +532,23 @@ export default function Templates() {
           {templates.length > 0 && !tipDismissed && !rawMuscleParam && (
             <m.div
               variants={reduced ? undefined : itemVariants}
-              className="fs-tip-banner flex items-start justify-between gap-3"
+              className="fs-tip-banner flex items-center justify-between gap-2.5"
+              style={{ padding: '10px 14px' }}
             >
-              <div className="min-w-0 flex-1">
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontWeight: 600,
-                    fontSize: 15,
-                    letterSpacing: '-0.015em',
-                    color: 'var(--fs-ink)',
-                    margin: '0 0 4px',
-                  }}
-                >
-                  תבנית = רשימת התרגילים של אימון קבוע
-                </p>
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13.5,
-                    lineHeight: 1.45,
-                    letterSpacing: '-0.01em',
-                    color: 'var(--fs-muted)',
-                    margin: 0,
-                  }}
-                >
-                  &quot;התחלת אימון&quot; פותחת את האימון לפי התבנית. &quot;עריכה&quot; מאפשרת לשנות
-                  סטים, חזרות, מנוחה וסדר תרגילים.
-                </p>
-              </div>
+              <p
+                className="min-w-0 flex-1"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                  color: 'var(--fs-muted)',
+                  margin: 0,
+                }}
+              >
+                <strong style={{ color: 'var(--fs-ink)', fontWeight: 700 }}>טיפ: </strong>
+                &quot;התחלת אימון&quot; מפעילה את התבנית מיד, ו&quot;עריכה&quot; מאפשרת לשנות סטים,
+                חזרות ומנוחה.
+              </p>
               <button
                 type="button"
                 onClick={dismissTip}
@@ -565,6 +559,7 @@ export default function Templates() {
                   border: 'none',
                   color: 'var(--fs-muted)',
                   cursor: 'pointer',
+                  marginInlineEnd: -6,
                 }}
               >
                 <X size={16} aria-hidden="true" />
@@ -622,16 +617,16 @@ export default function Templates() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="btn-primary focus-ring active:scale-[0.98] transition-transform inline-flex items-center justify-center gap-2 px-5 whitespace-nowrap"
-                  style={{ minHeight: 44 }}
+                  className="btn-primary focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform inline-flex items-center justify-center gap-2 px-5 whitespace-nowrap"
+                  style={{ minHeight: 48 }}
                 >
                   <span>הצגת כל התבניות</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(true)}
-                  className="cta-secondary focus-ring active:scale-[0.98] transition-transform inline-flex items-center justify-center gap-2 px-5 whitespace-nowrap"
-                  style={{ minHeight: 44 }}
+                  className="cta-secondary focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform inline-flex items-center justify-center gap-2 px-5 whitespace-nowrap"
+                  style={{ minHeight: 48 }}
                 >
                   <Plus size={17} strokeWidth={2.25} aria-hidden="true" />
                   <span>יצירת תבנית חדשה</span>

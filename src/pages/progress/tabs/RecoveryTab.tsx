@@ -89,11 +89,21 @@ export const RecoveryTab = memo(function RecoveryTab({
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      {/* Verdict line — recovery readiness leads, score tinted by its zone. */}
+      {/* Verdict line — recovery readiness leads, score tinted by high-contrast zone. */}
       {recoveryScore && (
         <VerdictLine kicker="מצב היום">
           ציון ההתאוששות שלכם עומד על{' '}
-          <VerdictNumber value={recoveryScore.score} zone={recoveryZone(recoveryScore.score)} />
+          {recoveryZone(recoveryScore.score) === 'neutral' ? (
+            <span
+              dir="ltr"
+              className="kinetic-number"
+              style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+            >
+              {recoveryScore.score}
+            </span>
+          ) : (
+            <VerdictNumber value={recoveryScore.score} zone={recoveryZone(recoveryScore.score)} />
+          )}
           {recoveryTakeaway(recoveryScore.score)}
         </VerdictLine>
       )}
@@ -134,13 +144,13 @@ export const RecoveryTab = memo(function RecoveryTab({
                 role="group"
                 aria-label="פירוט התאוששות"
               >
-                <div className="atmo-kpi-cell">
+                <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     שינה
                   </span>
                   <span
                     dir="ltr"
-                    className="kinetic-number"
+                    className="kinetic-number self-start"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
@@ -152,19 +162,21 @@ export const RecoveryTab = memo(function RecoveryTab({
                       ? `${todayRecovery.sleepHours}h`
                       : `${recoveryScore.sleepScore}%`}
                   </span>
-                  <SegmentedMiniTicks
-                    percent={recoveryScore.sleepScore}
-                    color="var(--atmo-water-accent)"
-                    delayMs={0}
-                  />
+                  <div className="pt-0.5">
+                    <SegmentedMiniTicks
+                      percent={recoveryScore.sleepScore}
+                      color="var(--atmo-water-accent)"
+                      delayMs={0}
+                    />
+                  </div>
                 </div>
-                <div className="atmo-kpi-cell">
+                <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     אנרגיה
                   </span>
                   <span
                     dir="ltr"
-                    className="kinetic-number"
+                    className="kinetic-number self-start"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
@@ -174,19 +186,21 @@ export const RecoveryTab = memo(function RecoveryTab({
                   >
                     {recoveryScore.energyScore}%
                   </span>
-                  <SegmentedMiniTicks
-                    percent={recoveryScore.energyScore}
-                    color="var(--atmo-nutrition-accent)"
-                    delayMs={70}
-                  />
+                  <div className="pt-0.5">
+                    <SegmentedMiniTicks
+                      percent={recoveryScore.energyScore}
+                      color="var(--atmo-nutrition-accent)"
+                      delayMs={70}
+                    />
+                  </div>
                 </div>
-                <div className="atmo-kpi-cell">
+                <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     כאב שרירים
                   </span>
                   <span
                     dir="ltr"
-                    className="kinetic-number"
+                    className="kinetic-number self-start"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
@@ -196,19 +210,21 @@ export const RecoveryTab = memo(function RecoveryTab({
                   >
                     {recoveryScore.sorenessScore}%
                   </span>
-                  <SegmentedMiniTicks
-                    percent={recoveryScore.sorenessScore}
-                    color="var(--atmo-strength-accent)"
-                    delayMs={140}
-                  />
+                  <div className="pt-0.5">
+                    <SegmentedMiniTicks
+                      percent={recoveryScore.sorenessScore}
+                      color="var(--atmo-strength-accent)"
+                      delayMs={140}
+                    />
+                  </div>
                 </div>
-                <div className="atmo-kpi-cell">
+                <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     לחץ
                   </span>
                   <span
                     dir="ltr"
-                    className="kinetic-number"
+                    className="kinetic-number self-start"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
@@ -218,11 +234,13 @@ export const RecoveryTab = memo(function RecoveryTab({
                   >
                     {recoveryScore.stressScore}%
                   </span>
-                  <SegmentedMiniTicks
-                    percent={recoveryScore.stressScore}
-                    color="var(--atmo-readiness-accent)"
-                    delayMs={210}
-                  />
+                  <div className="pt-0.5">
+                    <SegmentedMiniTicks
+                      percent={recoveryScore.stressScore}
+                      color="var(--atmo-readiness-accent)"
+                      delayMs={210}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -294,66 +312,161 @@ export const RecoveryTab = memo(function RecoveryTab({
             <h3
               className="section-title mb-4 flex items-center gap-2"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 700,
                 color: 'var(--fs-muted)',
               }}
             >
-              <Activity size={14} aria-hidden="true" />
+              <Activity size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
               ממוצע שבועי
             </h3>
             {/* 2×2 strip (CSS .data-strip), value-as-anchor. Icon colors are
               semantic: sleep=accent, soreness=warn, energy/stress=neutral —
               never lime (--fs-signal is PR-celebration only). On very narrow
               screens it collapses to a single readable column. */}
-            <div
-              className="data-strip"
-              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))' }}
-            >
-              <div>
-                <div className="flex items-center gap-2 mb-1">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div
+                className="min-w-0 rounded-xl p-3"
+                style={{
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-1.5">
                   <Moon size={12} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-                  <span className="eyebrow">שינה</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    שינה
+                  </span>
                 </div>
-                <div className="val">
-                  {weeklyRecovery.avgSleep}
-                  <em>שע׳</em>
+                <div className="flex items-baseline gap-1">
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 24,
+                      lineHeight: 1.05,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {weeklyRecovery.avgSleep}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    שע׳
+                  </span>
                 </div>
-                <div className="lbl">שינה ממוצעת</div>
+                <div style={{ fontSize: 11, color: 'var(--fs-muted)', marginTop: 2 }}>
+                  שינה ממוצעת
+                </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2 mb-1">
+
+              <div
+                className="min-w-0 rounded-xl p-3"
+                style={{
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-1.5">
                   <Battery size={12} style={{ color: zoneColor('neutral') }} aria-hidden="true" />
-                  <span className="eyebrow">אנרגיה</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    אנרגיה
+                  </span>
                 </div>
-                <div className="val">
-                  {weeklyRecovery.avgEnergy}
-                  <em>/5</em>
+                <div dir="ltr" className="inline-flex items-baseline gap-0.5">
+                  <span
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 24,
+                      lineHeight: 1.05,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {weeklyRecovery.avgEnergy}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    /5
+                  </span>
                 </div>
-                <div className="lbl">אנרגיה ממוצעת</div>
+                <div style={{ fontSize: 11, color: 'var(--fs-muted)', marginTop: 2 }}>
+                  אנרגיה ממוצעת
+                </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Dumbbell size={12} style={{ color: 'var(--fs-warn)' }} aria-hidden="true" />
-                  <span className="eyebrow">כאבי שרירים</span>
+
+              <div
+                className="min-w-0 rounded-xl p-3"
+                style={{
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <Dumbbell
+                    size={12}
+                    style={{ color: 'var(--atmo-strength-text)' }}
+                    aria-hidden="true"
+                  />
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    כאבי שרירים
+                  </span>
                 </div>
-                <div className="val">
-                  {weeklyRecovery.avgSoreness}
-                  <em>/5</em>
+                <div dir="ltr" className="inline-flex items-baseline gap-0.5">
+                  <span
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 24,
+                      lineHeight: 1.05,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {weeklyRecovery.avgSoreness}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    /5
+                  </span>
                 </div>
-                <div className="lbl">תחושת כאב</div>
+                <div style={{ fontSize: 11, color: 'var(--fs-muted)', marginTop: 2 }}>
+                  תחושת כאב
+                </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2 mb-1">
+
+              <div
+                className="min-w-0 rounded-xl p-3"
+                style={{
+                  background: 'var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 mb-1.5">
                   <Wind size={12} style={{ color: zoneColor('neutral') }} aria-hidden="true" />
-                  <span className="eyebrow">לחץ</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    לחץ
+                  </span>
                 </div>
-                <div className="val">
-                  {weeklyRecovery.avgStress}
-                  <em>/5</em>
+                <div dir="ltr" className="inline-flex items-baseline gap-0.5">
+                  <span
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 24,
+                      lineHeight: 1.05,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {weeklyRecovery.avgStress}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    /5
+                  </span>
                 </div>
-                <div className="lbl">רמת לחץ</div>
+                <div style={{ fontSize: 11, color: 'var(--fs-muted)', marginTop: 2 }}>רמת לחץ</div>
               </div>
             </div>
           </SectionCard>
@@ -365,39 +478,49 @@ export const RecoveryTab = memo(function RecoveryTab({
             <h3
               className="section-title mb-3"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 700,
                 color: 'var(--fs-muted)',
               }}
             >
               היסטוריית התאוששות
             </h3>
-            <div className="space-y-1">
+            <div className="space-y-2">
               {sortedHistory.slice(0, 7).map((log) => {
                 const score = getLegacyRecoveryScore(log);
                 return (
                   <div
                     key={log.id}
-                    className="flex items-center justify-between py-2.5"
-                    style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
+                    className="flex items-center justify-between px-3 py-2.5 rounded-xl"
+                    style={{
+                      background: 'var(--fs-surface-2)',
+                      border: '1px solid var(--color-border)',
+                    }}
                   >
-                    <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>
+                    <span style={{ color: 'var(--fs-ink)', fontSize: 13, fontWeight: 600 }}>
                       {parseLocalDate(log.date.slice(0, 10)).toLocaleDateString('he-IL', {
                         day: 'numeric',
                         month: 'short',
                       })}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <span style={{ fontSize: 11, fontWeight: 500, color: score.color }}>
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
                         {score.label}
                       </span>
                       <div
                         className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] kinetic-number"
                         dir="ltr"
                         style={{
-                          backgroundColor: `color-mix(in srgb, ${score.color} 12%, transparent)`,
-                          color: score.color,
+                          backgroundColor: `color-mix(in srgb, ${score.color} 18%, var(--fs-surface))`,
+                          border: `1.5px solid color-mix(in srgb, ${score.color} 55%, var(--color-border))`,
+                          color: 'var(--fs-ink)',
                         }}
                       >
                         {score.score}

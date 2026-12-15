@@ -7,6 +7,8 @@
 
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useHighContrast } from '../../../components/charts/useHighContrast';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { AerobicEfficiencySummary } from '../../../services/running/hrAnalytics';
 import type { RunType } from '../../../types';
 import {
@@ -47,6 +49,8 @@ export const WeeklyBars = memo(function WeeklyBars({
   title,
 }: WeeklyBarsProps) {
   const uid = useId();
+  const reduced = useReducedMotion();
+  const highContrast = useHighContrast();
   // Selection is by week, not index: a refresh that adds or trims weeks must not
   // leave the label pointing at a different bar.
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
@@ -85,20 +89,38 @@ export const WeeklyBars = memo(function WeeklyBars({
         >
           {sel.isCurrent ? 'השבוע' : `שבוע של ${formatHebrewDate(sel.weekStart)}`}:{' '}
           {/* Only the number is LTR-isolated; the unit follows it in Hebrew order. */}
-          <strong className="kinetic-number">
+          <strong dir="ltr" className="kinetic-number">
             {measure === 'km' ? formatKm(weekValue(sel, measure)) : weekValue(sel, measure)}
           </strong>{' '}
           {measure === 'km' ? UNIT_KM : 'דקות'}
           {sel.count > 0 && (
             <span style={{ color: 'var(--fs-muted)' }}>
               {' '}
-              · <span className="kinetic-number">{sel.count}</span>{' '}
+              ·{' '}
+              <span dir="ltr" className="kinetic-number">
+                {sel.count}
+              </span>{' '}
               {sel.count === 1 ? 'פעילות' : 'פעילויות'}
             </span>
           )}
         </p>
       )}
       <div style={{ position: 'relative', height: BAR_AREA, direction: 'ltr' }}>
+        {/* Subtle dashed horizontal guides */}
+        {[0.33, 0.67].map((lvl) => (
+          <div
+            key={lvl}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              insetInline: 0,
+              bottom: lvl * BAR_AREA,
+              borderTop: '1px dashed var(--color-border-strong)',
+              opacity: highContrast ? 0.45 : 0.28,
+              pointerEvents: 'none',
+            }}
+          />
+        ))}
         {measure === 'km' && goalKm ? (
           <div
             aria-hidden="true"
@@ -107,21 +129,23 @@ export const WeeklyBars = memo(function WeeklyBars({
               insetInline: 0,
               bottom: (goalKm / max) * BAR_AREA,
               borderTop: '2px dashed var(--fs-muted)',
-              opacity: 0.6,
+              opacity: highContrast ? 0.9 : 0.65,
+              pointerEvents: 'none',
             }}
           />
         ) : null}
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: '100%' }}>
           {weeks.map((w, i) => {
             const v = weekValue(w, measure);
-            const h = v > 0 ? Math.max(4, (v / max) * BAR_AREA) : 2;
+            const h = v > 0 ? Math.max(5, (v / max) * BAR_AREA) : 2;
+            const isSel = i === selected;
             return (
               <button
                 key={w.weekStart}
                 type="button"
                 className="focus-ring"
                 aria-label={`${w.isCurrent ? 'השבוע' : `שבוע של ${formatHebrewDate(w.weekStart)}`}: ${formatValue(v, measure)}`}
-                aria-pressed={i === selected}
+                aria-pressed={isSel}
                 onClick={() => setSelected(i)}
                 style={{
                   flex: 1,
@@ -140,11 +164,12 @@ export const WeeklyBars = memo(function WeeklyBars({
                     display: 'block',
                     width: '100%',
                     height: h,
-                    borderRadius: '4px 4px 0 0',
+                    borderRadius: '6px 6px 2px 2px',
                     background: w.isCurrent ? 'var(--fs-accent)' : 'var(--fs-accent-2)',
-                    opacity: i === selected ? 1 : v > 0 ? 0.75 : 0.35,
-                    outline: i === selected ? '2px solid var(--fs-ink)' : 'none',
+                    opacity: isSel ? 1 : v > 0 ? 0.72 : 0.28,
+                    outline: isSel ? '2px solid var(--fs-ink)' : 'none',
                     outlineOffset: 1,
+                    transition: reduced ? 'none' : 'opacity 140ms var(--ease-out)',
                   }}
                 />
               </button>
@@ -216,9 +241,30 @@ function pointKey(point: PaceTrendPoint, idx: number): string {
   return `${point.sessionId ?? point.at}-${idx}`;
 }
 
+function buildSmoothPacePath(pts: { x: number; y: number }[]): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
+  const clampY = (y: number) => Math.min(H - PAD, Math.max(PAD, y));
+  let d = `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i === 0 ? 0 : i - 1]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1]!;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 /** Pace per run, faster = higher, so "up" reads as improvement. */
 export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTrendProps) {
   const uid = useId();
+  const gradId = `pace-area-${uid}`;
+  const highContrast = useHighContrast();
   const plotRef = useRef<HTMLDivElement>(null);
   const [viewWidth, setViewWidth] = useState<number>(DEFAULT_W);
   const [filter, setFilter] = useState<PaceFilter>('all');
@@ -272,6 +318,14 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
   }, [filtered, viewWidth]);
 
   const sel = filtered[selected];
+  const smoothLinePath = useMemo(() => buildSmoothPacePath(geo.xy), [geo.xy]);
+  const smoothAreaPath = useMemo(() => {
+    if (geo.xy.length < 2 || !smoothLinePath) return '';
+    const first = geo.xy[0]!;
+    const last = geo.xy[geo.xy.length - 1]!;
+    return `${smoothLinePath} L ${last.x.toFixed(1)} ${H - PAD} L ${first.x.toFixed(1)} ${H - PAD} Z`;
+  }, [geo.xy, smoothLinePath]);
+  const selectedXY = geo.xy[selected];
 
   return (
     <figure style={{ margin: 0, display: 'grid', gap: 10 }} aria-labelledby={`${uid}-t`}>
@@ -405,8 +459,14 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
             }}
           >
             {formatHebrewDate(sel.date)}:{' '}
-            <strong className="kinetic-number">{formatPace(sel.secPerKm)}</strong> דק׳/ק״מ ·{' '}
-            <span className="kinetic-number">{formatKm(sel.distanceKm)}</span> {UNIT_KM}
+            <strong dir="ltr" className="kinetic-number">
+              {formatPace(sel.secPerKm)}
+            </strong>{' '}
+            דק׳/ק״מ ·{' '}
+            <span dir="ltr" className="kinetic-number">
+              {formatKm(sel.distanceKm)}
+            </span>{' '}
+            {UNIT_KM}
             {sel.runType && (
               <span style={{ color: 'var(--fs-muted)' }}> · {RUN_TYPE_LABELS[sel.runType]}</span>
             )}
@@ -419,35 +479,76 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
               style={{ position: 'absolute', inset: 0, direction: 'ltr', overflow: 'visible' }}
               aria-hidden="true"
             >
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--fs-accent)" stopOpacity={0.24} />
+                  <stop offset="100%" stopColor="var(--fs-accent-2)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              {[0.25, 0.5, 0.75].map((lvl) => {
+                const gy = PAD + lvl * (H - 2 * PAD);
+                return (
+                  <line
+                    key={lvl}
+                    x1={PAD}
+                    x2={viewWidth - PAD}
+                    y1={gy}
+                    y2={gy}
+                    stroke={highContrast ? 'var(--color-border)' : 'var(--color-border-strong)'}
+                    strokeOpacity={highContrast ? 0.45 : 0.28}
+                    strokeDasharray="3 5"
+                    strokeWidth={1}
+                  />
+                );
+              })}
               <line
                 x1={PAD}
                 x2={viewWidth - PAD}
                 y1={H - PAD}
                 y2={H - PAD}
-                stroke="var(--fs-surface-2)"
+                stroke="var(--color-border)"
                 strokeWidth={1}
               />
+              {!highContrast && smoothAreaPath && (
+                <path d={smoothAreaPath} fill={`url(#${gradId})`} />
+              )}
+              {selectedXY && (
+                <line
+                  x1={selectedXY.x}
+                  x2={selectedXY.x}
+                  y1={PAD}
+                  y2={H - PAD}
+                  stroke="var(--fs-accent)"
+                  strokeOpacity={highContrast ? 0.85 : 0.45}
+                  strokeDasharray="2 3"
+                  strokeWidth={1.25}
+                />
+              )}
               <path
-                d={geo.xy
-                  .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-                  .join(' ')}
+                d={smoothLinePath}
                 fill="none"
-                stroke="var(--fs-accent-2)"
-                strokeWidth={2}
+                stroke={highContrast ? 'var(--fs-accent)' : 'var(--fs-accent-2)'}
+                strokeWidth={highContrast ? 2.5 : 2.25}
+                strokeLinecap="round"
                 strokeLinejoin="round"
               />
               {geo.xy.map((p, i) => {
                 const datum = filtered[i]!;
+                const isSel = i === selected;
                 return (
-                  <circle
-                    key={pointKey(datum, i)}
-                    cx={p.x}
-                    cy={p.y}
-                    r={i === selected ? 6 : 4.5}
-                    fill={dotColorOf(datum, i === selected)}
-                    stroke="var(--fs-surface)"
-                    strokeWidth={2}
-                  />
+                  <g key={pointKey(datum, i)}>
+                    {isSel && !highContrast && (
+                      <circle cx={p.x} cy={p.y} r={10} fill="var(--fs-accent)" fillOpacity={0.2} />
+                    )}
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={isSel ? 5.5 : 4}
+                      fill={dotColorOf(datum, isSel)}
+                      stroke="var(--fs-surface)"
+                      strokeWidth={2}
+                    />
+                  </g>
                 );
               })}
             </svg>
@@ -483,10 +584,16 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
             }}
           >
             <span>
-              הכי מהיר <span className="kinetic-number">{formatPace(geo.fastest)}</span>
+              הכי מהיר{' '}
+              <span dir="ltr" className="kinetic-number">
+                {formatPace(geo.fastest)}
+              </span>
             </span>
             <span>
-              הכי איטי <span className="kinetic-number">{formatPace(geo.slowest)}</span>
+              הכי איטי{' '}
+              <span dir="ltr" className="kinetic-number">
+                {formatPace(geo.slowest)}
+              </span>
             </span>
           </div>
         </>

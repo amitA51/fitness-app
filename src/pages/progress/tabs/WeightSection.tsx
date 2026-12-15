@@ -31,7 +31,6 @@ import {
   deleteBodyWeight,
 } from '../../../services/bodyStatsService';
 import { readAthleteProfile } from '../../../services/intelligence/profile';
-import { zoneColor } from '../../../utils/zoneColor';
 import { ChartSummary, ChartSummaryNumber } from '../components/ChartSummary';
 import { SectionCard } from '../components/SectionCard';
 import { type SegmentOption, SegmentedControl } from '../components/SegmentedControl';
@@ -63,7 +62,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Text-safe semantic color for goal-graded rate-of-change on light & dark surfaces. */
 function rateGradeTextColor(grade: WeightRateGrade): string {
   if (grade === 'good') return 'var(--fs-accent-text)';
-  if (grade === 'attention') return 'var(--fs-warn)';
+  if (grade === 'attention') return 'var(--atmo-strength-text)';
   return 'var(--fs-ink)';
 }
 
@@ -194,12 +193,13 @@ export const WeightSection = memo(function WeightSection({
                 <span
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
-                    fontWeight: 600,
-                    background: zoneColor('neutral'),
-                    color: 'var(--color-ink-on-dark)',
-                    padding: '3px 8px',
-                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
+                    color: 'var(--fs-ink)',
+                    padding: '3px 9px',
+                    borderRadius: 'var(--radius-full)',
                   }}
                 >
                   <span dir="ltr" className="kinetic-number">
@@ -210,12 +210,13 @@ export const WeightSection = memo(function WeightSection({
                   <span
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: 600,
                       background: 'var(--fs-surface-2)',
+                      border: '1px solid var(--color-border)',
                       color: bmiCategory.color,
-                      padding: '3px 9px',
-                      borderRadius: 999,
+                      padding: '3px 10px',
+                      borderRadius: 'var(--radius-full)',
                     }}
                   >
                     {bmiCategory.label}
@@ -244,7 +245,7 @@ export const WeightSection = memo(function WeightSection({
                     marginBottom: 4,
                   }}
                 >
-                  משקל מגמה (EMA 7 ימים)
+                  משקל מגמה · <bdi dir="ltr">EMA</bdi> · 7 ימים
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                   <span
@@ -386,39 +387,134 @@ export const WeightSection = memo(function WeightSection({
 
         {/* 2-column strip: true 7-day rolling average + goal-graded weekly rate of change */}
         {latestWeight && (
-          <div className="data-strip" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            <div>
-              <div className="val" style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                <span className="kinetic-number" dir="ltr">
-                  {(rate.rolling7DayAvg ?? latestWeight.weight).toFixed(1)}
-                </span>
-                <em>ק״ג</em>
-              </div>
-              <div className="lbl">ממוצע 7 ימים</div>
-            </div>
-            <div>
+          <div className="grid grid-cols-2 gap-3">
+            <div
+              className="min-w-0 overflow-hidden"
+              style={{
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-xl)',
+                boxShadow: 'var(--shadow-card)',
+                padding: '14px 16px',
+              }}
+            >
               <div
-                className="val"
                 style={{
                   display: 'flex',
                   alignItems: 'baseline',
-                  gap: 4,
+                  gap: 5,
+                  flexWrap: 'wrap',
+                  marginBottom: 4,
+                }}
+              >
+                <span
+                  className="kinetic-number"
+                  dir="ltr"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 28,
+                    lineHeight: 1.05,
+                    letterSpacing: '-0.025em',
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {(rate.rolling7DayAvg ?? latestWeight.weight).toFixed(1)}
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: 'var(--fs-muted)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ק״ג
+                </span>
+              </div>
+              <div
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                ממוצע 7 ימים
+              </div>
+            </div>
+
+            <div
+              className="min-w-0 overflow-hidden"
+              style={{
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-xl)',
+                boxShadow: 'var(--shadow-card)',
+                padding: '14px 16px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 5,
+                  flexWrap: 'wrap',
+                  marginBottom: 4,
                   color: rate.kgPerWeek !== null ? rateTextColor : 'var(--fs-muted)',
                 }}
               >
                 {rate.kgPerWeek !== null ? (
                   <>
-                    <span className="kinetic-number" dir="ltr">
+                    <span
+                      className="kinetic-number"
+                      dir="ltr"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 28,
+                        lineHeight: 1.05,
+                        letterSpacing: '-0.025em',
+                      }}
+                    >
                       {rate.kgPerWeek > 0 ? '+' : rate.kgPerWeek < 0 ? '−' : ''}
                       {Math.abs(rate.kgPerWeek).toFixed(2)}
                     </span>
-                    <em>ק״ג/שב׳</em>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--fs-muted)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      ק״ג/שב׳
+                    </span>
                   </>
                 ) : (
-                  <span>—</span>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 28,
+                      lineHeight: 1.05,
+                    }}
+                  >
+                    —
+                  </span>
                 )}
               </div>
-              <div className="lbl flex items-center gap-1">
+              <div
+                className="flex items-center gap-1 flex-wrap"
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--fs-muted)',
+                }}
+              >
                 {rate.kgPerWeek !== null ? (
                   <>
                     {rate.kgPerWeek > 0.05 && (
@@ -430,14 +526,14 @@ export const WeightSection = memo(function WeightSection({
                     {Math.abs(rate.kgPerWeek) <= 0.05 && <Minus size={11} aria-hidden="true" />}
                     <span>קצב שבועי</span>
                     {rate.pctBwPerWeek !== null && (
-                      <span
+                      <bdi
                         className="kinetic-number"
                         dir="ltr"
-                        style={{ color: rateTextColor, fontWeight: 600 }}
+                        style={{ color: rateTextColor, fontWeight: 700, fontSize: 11.5 }}
                       >
-                        ({rate.pctBwPerWeek > 0 ? '+' : ''}
-                        {rate.pctBwPerWeek.toFixed(1)}%)
-                      </span>
+                        ({rate.pctBwPerWeek > 0 ? '+' : rate.pctBwPerWeek < 0 ? '−' : ''}
+                        {Math.abs(rate.pctBwPerWeek).toFixed(1)}%)
+                      </bdi>
                     )}
                   </>
                 ) : (
@@ -453,8 +549,8 @@ export const WeightSection = memo(function WeightSection({
           <button
             type="button"
             onClick={onAdd}
-            className="btn-primary w-full flex items-center justify-center gap-2"
-            style={{ minHeight: 44 }}
+            className="btn-primary focus-ring w-full flex items-center justify-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{ minHeight: 48 }}
           >
             <Plus size={18} aria-hidden="true" />
             הוסיפו משקל
@@ -508,7 +604,7 @@ export const WeightSection = memo(function WeightSection({
                   listStyle: 'none',
                   margin: '8px 0 0',
                   padding: 0,
-                  borderTop: '1px solid var(--fs-surface-2)',
+                  borderTop: '1px solid var(--color-border)',
                 }}
               >
                 {recentEntries.map((entry) => (
@@ -520,7 +616,7 @@ export const WeightSection = memo(function WeightSection({
                       justifyContent: 'space-between',
                       gap: 8,
                       padding: '8px 0',
-                      borderBottom: '1px solid var(--fs-surface-2)',
+                      borderBottom: '1px solid var(--color-border)',
                     }}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>

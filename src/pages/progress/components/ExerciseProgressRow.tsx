@@ -9,11 +9,17 @@
 
 import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react';
 import { memo } from 'react';
-import { zoneColor } from '../../../utils/zoneColor';
+import { type Zone, zoneColor } from '../../../utils/zoneColor';
 import { STRENGTH_STATUS_LABEL, STRENGTH_STATUS_ZONE } from '../progressMetrics';
 import { exerciseLabel, formatDaysAgo } from '../strengthFormat';
 import type { ExerciseProgress } from '../types';
 import { Sparkline } from './Sparkline';
+
+function zoneTextColor(zone: Zone): string {
+  if (zone === 'good') return 'var(--fs-accent-text)';
+  if (zone === 'attention') return 'var(--atmo-strength-text)';
+  return 'var(--fs-muted)';
+}
 
 export const ExerciseProgressRow = memo(function ExerciseProgressRow({
   progress,
@@ -23,7 +29,9 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
   onOpen: () => void;
 }) {
   const { exerciseName, currentE1RM, deltaE1RM, status, daysSinceLast, points } = progress;
-  const statusColor = zoneColor(STRENGTH_STATUS_ZONE[status]);
+  const statusZone = STRENGTH_STATUS_ZONE[status];
+  const statusColor = zoneColor(statusZone);
+  const statusInk = zoneTextColor(statusZone);
   const label = exerciseLabel(exerciseName);
   const showDelta = (status === 'improving' || status === 'declining') && deltaE1RM !== 0;
   const up = deltaE1RM > 0;
@@ -33,7 +41,7 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
       type="button"
       onClick={onOpen}
       aria-label={`${label}. אחד חזרה מרבי משוער ${currentE1RM} קילוגרם. ${STRENGTH_STATUS_LABEL[status]}. פתיחת פירוט`}
-      className="active:scale-[0.99] motion-reduce:active:scale-100"
+      className="focus-ring active:scale-[0.99] motion-reduce:active:scale-100"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -41,12 +49,12 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
         width: '100%',
         textAlign: 'start',
         background: 'var(--fs-surface-2)',
-        border: 'none',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-lg)',
         padding: '12px 14px',
         cursor: 'pointer',
-        minHeight: 44,
-        transition: 'transform 0.1s var(--ease-out, ease-out)',
+        minHeight: 48,
+        transition: 'transform 120ms var(--ease-out), border-color 150ms var(--ease-out)',
       }}
     >
       <span style={{ flex: 1, minWidth: 0, display: 'block' }}>
@@ -113,8 +121,8 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
               style={{
                 fontFamily: 'var(--font-hebrew)',
                 fontSize: 11,
-                fontWeight: 600,
-                color: statusColor,
+                fontWeight: 700,
+                color: statusInk,
                 background: `color-mix(in srgb, ${statusColor} 14%, var(--fs-surface))`,
                 padding: '2px 8px',
                 borderRadius: 999,
@@ -125,8 +133,8 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
             </span>
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
+                fontFamily: 'var(--font-body)',
+                fontSize: 11,
                 color: 'var(--fs-muted)',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -140,6 +148,7 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
             {showDelta && (
               <span
                 dir="ltr"
+                className="kinetic-number"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -147,7 +156,7 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
                   fontFamily: 'var(--font-mono)',
                   fontSize: 11,
                   fontWeight: 700,
-                  color: statusColor,
+                  color: statusInk,
                 }}
               >
                 {up ? (
