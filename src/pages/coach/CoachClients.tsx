@@ -336,6 +336,7 @@ export default function CoachClients() {
                   borderRadius: 999,
                   background: 'var(--nav-pill-bg)',
                   color: 'var(--nav-pill-text)',
+                  border: '1px solid var(--fs-accent)',
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
                   fontWeight: 600,
@@ -367,7 +368,7 @@ export default function CoachClients() {
                     type="button"
                     onClick={() => setActiveTag(selected ? null : tag)}
                     aria-pressed={selected}
-                    className="active:scale-[0.98] inline-flex items-center gap-1 min-h-[44px]"
+                    className={`focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 inline-flex items-center gap-1 min-h-[44px] ${selected ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
                     style={{
                       padding: '8px 12px',
                       fontFamily: 'var(--font-body)',
@@ -377,7 +378,7 @@ export default function CoachClients() {
                       // Non-color cue: selected chip gets a 2px ring + check glyph.
                       border: selected
                         ? '2px solid var(--fs-accent)'
-                        : '1px solid var(--fs-surface-2)',
+                        : '1px solid var(--color-border-strong)',
                       background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                       color: selected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                       cursor: 'pointer',
@@ -580,8 +581,8 @@ function BulkNudgeBar({
       className="fixed inset-x-0 bottom-0 px-5 pt-3"
       style={{
         background: 'var(--fs-bg)',
-        borderTop: '1px solid var(--fs-surface-2)',
-        paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
+        borderTop: '1px solid var(--color-border)',
+        paddingBlockEnd: 'calc(12px + env(safe-area-inset-bottom))',
         zIndex: 20,
       }}
     >
@@ -611,10 +612,10 @@ function BulkNudgeBar({
           rows={1}
           placeholder="הקלידו תזכורת משותפת…"
           aria-label="תזכורת לנבחרים"
-          className="flex-1 px-3 py-2"
+          className="focus-ring flex-1 px-3 py-2"
           style={{
             background: 'var(--fs-surface)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 'var(--radius-xl)',
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
@@ -651,7 +652,7 @@ function SortButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="active:scale-[0.98] inline-flex items-center min-h-[44px]"
+      className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[color,transform] duration-150 inline-flex items-center min-h-[44px] rounded-[var(--radius-sm)]"
       style={{
         fontFamily: 'var(--font-body)',
         fontSize: 13,

@@ -7,7 +7,7 @@ interface RouteMapProps {
   height?: number;
 }
 
-const PAD = 12;
+const PAD = 16;
 const WIDTH = 320;
 
 /**
@@ -59,25 +59,73 @@ export const RouteMap = memo(function RouteMap({ points, label, height = 200 }: 
         direction: 'ltr',
         borderRadius: 16,
         background: 'var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
       }}
     >
+      {/* Subtle privacy-first coordinate reticle — zero external map tiles */}
+      <g stroke="var(--color-border)" strokeWidth={1} strokeDasharray="3 5" opacity={0.55}>
+        <line x1={0} y1={height * 0.25} x2={WIDTH} y2={height * 0.25} />
+        <line x1={0} y1={height * 0.5} x2={WIDTH} y2={height * 0.5} />
+        <line x1={0} y1={height * 0.75} x2={WIDTH} y2={height * 0.75} />
+        <line x1={WIDTH * 0.25} y1={0} x2={WIDTH * 0.25} y2={height} />
+        <line x1={WIDTH * 0.5} y1={0} x2={WIDTH * 0.5} y2={height} />
+        <line x1={WIDTH * 0.75} y1={0} x2={WIDTH * 0.75} y2={height} />
+      </g>
+
+      {/* Soft accent track halo */}
       <path
         d={path.d}
         fill="none"
         stroke="var(--fs-accent)"
-        strokeWidth={4}
+        strokeOpacity={0.22}
+        strokeWidth={10}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* Crisp primary GPS polyline */}
+      <path
+        d={path.d}
+        fill="none"
+        stroke="var(--fs-accent)"
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Start marker: mint beacon with surface ring */}
       <circle
         cx={path.start[0]}
         cy={path.start[1]}
-        r={6}
-        fill="var(--fs-surface)"
-        stroke="var(--fs-accent-2)"
-        strokeWidth={3}
+        r={6.5}
+        fill="var(--fs-accent)"
+        stroke="var(--fs-surface)"
+        strokeWidth={2.5}
       />
-      <circle cx={path.end[0]} cy={path.end[1]} r={6} fill="var(--fs-accent-2)" />
+      {/* Finish marker: deep-ink bullseye with mint core */}
+      <circle
+        cx={path.end[0]}
+        cy={path.end[1]}
+        r={6.5}
+        fill="var(--fs-heading)"
+        stroke="var(--fs-surface)"
+        strokeWidth={2}
+      />
+      <circle cx={path.end[0]} cy={path.end[1]} r={2.2} fill="var(--fs-accent)" />
+
+      {/* Minimal North compass glyph (decorative) */}
+      <g opacity={0.62}>
+        <text
+          x={WIDTH - 14}
+          y={18}
+          textAnchor="middle"
+          fill="var(--fs-muted)"
+          fontSize={9}
+          fontWeight={700}
+          fontFamily="var(--font-mono)"
+        >
+          N
+        </text>
+      </g>
     </svg>
   );
 });

@@ -321,7 +321,10 @@ export const CardioEntryForm = memo(function CardioEntryForm({
         <div className="cardio-preview" aria-live="polite">
           <span>
             {config.paceStyle === 'speed' ? 'מהירות' : 'קצב'}{' '}
-            <strong className="kinetic-number">{pace.value}</strong> {pace.unit}
+            <strong dir="ltr" className="kinetic-number tabular-nums">
+              {pace.value}
+            </strong>{' '}
+            {pace.unit}
           </span>
         </div>
       )}

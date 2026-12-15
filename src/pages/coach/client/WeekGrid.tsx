@@ -167,7 +167,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
                   background: hasWorkout ? 'var(--fs-accent)' : 'transparent',
                   border: hasWorkout
                     ? '1px solid var(--fs-accent)'
-                    : '1px solid var(--fs-surface-2)',
+                    : '1px solid var(--color-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -222,6 +222,7 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
                       height: 48,
                       borderRadius: 'var(--radius-sm)',
                       background: 'var(--fs-surface-2)',
+                      border: '1px solid var(--color-border)',
                       position: 'relative',
                       overflow: 'hidden',
                     }}

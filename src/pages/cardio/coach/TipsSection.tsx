@@ -81,7 +81,11 @@ export function TipsSection({ isSummer, isBeginner }: TipsSectionProps) {
               <span>
                 {TIP_TOPIC_LABELS[topic]}{' '}
                 <span className="rc-muted" style={{ display: 'inline' }}>
-                  (<span className="kinetic-number">{tips.length}</span>)
+                  (
+                  <span dir="ltr" className="kinetic-number tabular-nums">
+                    {tips.length}
+                  </span>
+                  )
                 </span>
               </span>
               <ChevronDown size={18} aria-hidden="true" className="rc-topic-chevron" />

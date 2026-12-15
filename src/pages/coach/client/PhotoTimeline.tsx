@@ -40,12 +40,13 @@ export function PhotoCard({ photo, url, selectable, selected, onActivate }: Phot
       type="button"
       onClick={onActivate}
       aria-pressed={selectable ? selected : undefined}
-      className="relative active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+      className="relative active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         aspectRatio: '1 / 1',
         padding: 0,
         background: 'var(--fs-surface-2)',
-        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-md)',
         cursor: 'pointer',
         overflow: 'hidden',
       }}
@@ -76,8 +77,9 @@ export function PhotoCard({ photo, url, selectable, selected, onActivate }: Phot
           padding: '2px 6px',
           fontFamily: 'var(--font-mono)',
           fontSize: 10,
-          color: 'var(--color-ink-on-dark)',
-          background: 'color-mix(in srgb, var(--fs-primary) 70%, transparent)',
+          color: '#ffffff',
+          background: 'var(--color-scrim)',
+          borderStartEndRadius: 'var(--radius-sm)',
         }}
       >
         {formatDate(photo.date)}
@@ -110,7 +112,7 @@ export function Lightbox({ photo, url, onClose }: LightboxProps) {
           type="button"
           onClick={onClose}
           aria-label="סגירה"
-          className="absolute active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="absolute active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
             insetInlineEnd: 16,
@@ -119,9 +121,10 @@ export function Lightbox({ photo, url, onClose }: LightboxProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            borderRadius: 'var(--radius-full)',
             background: 'var(--fs-surface)',
             color: 'var(--fs-ink)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
             cursor: 'pointer',
           }}
         >
@@ -173,7 +176,7 @@ function CompareView({ pair, urls, onClose }: CompareViewProps) {
           type="button"
           onClick={onClose}
           aria-label="סגירה"
-          className="absolute active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="absolute active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
             insetInlineEnd: 16,
@@ -182,9 +185,10 @@ function CompareView({ pair, urls, onClose }: CompareViewProps) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            borderRadius: 'var(--radius-full)',
             background: 'var(--fs-surface)',
             color: 'var(--fs-ink)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
             cursor: 'pointer',
             zIndex: 1,
           }}
@@ -292,19 +296,22 @@ export function PhotoTimeline({ clientId }: { clientId: string }) {
             type="button"
             onClick={toggleCompare}
             aria-pressed={compareMode}
-            className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className={`active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ${compareMode ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               minHeight: 44,
               padding: '0 14px',
-              background: compareMode ? 'var(--fs-primary)' : 'var(--fs-surface)',
-              color: compareMode ? 'var(--fs-accent)' : 'var(--fs-ink)',
-              border: '1px solid var(--fs-surface-2)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-              letterSpacing: '-0.01em',
+              borderRadius: 'var(--radius-full)',
+              background: compareMode ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+              color: compareMode ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+              border: compareMode
+                ? '2px solid var(--fs-accent)'
+                : '1px solid var(--color-border-strong)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 600,
               cursor: 'pointer',
             }}
           >
@@ -313,7 +320,7 @@ export function PhotoTimeline({ clientId }: { clientId: string }) {
           </button>
           {compareMode && (
             <span
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
+              style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}
             >
               בחרו <span dir="ltr">{COMPARE_PICK_COUNT}</span> תמונות
             </span>
@@ -327,10 +334,12 @@ export function PhotoTimeline({ clientId }: { clientId: string }) {
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed-count placeholders, never reordered
               key={i}
+              className="animate-pulse motion-reduce:animate-none"
               style={{
                 aspectRatio: '1 / 1',
                 background: 'var(--fs-surface-2)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
               }}
             />
           ))}

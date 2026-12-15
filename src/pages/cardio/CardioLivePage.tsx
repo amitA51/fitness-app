@@ -62,7 +62,7 @@ const GPS_TEXT: Record<GpsStatus, { text: string; tone: 'good' | 'warn' | 'neutr
 };
 
 const TACTILE_CLS =
-  'transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100';
+  'transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100';
 
 export default function CardioLivePage() {
   const navigate = useNavigate();
@@ -315,7 +315,7 @@ export default function CardioLivePage() {
           <button
             type="button"
             className={`cta-ghost focus-ring min-h-[48px] ${TACTILE_CLS}`}
-            style={{ color: 'var(--color-error-fg)', marginBottom: 24 }}
+            style={{ color: 'var(--color-error-fg)', marginBlockEnd: 24 }}
             onClick={() => setConfirmExit(true)}
           >
             מחיקת האימון
@@ -752,7 +752,20 @@ export default function CardioLivePage() {
                     }}
                   >
                     <Flag size={16} aria-hidden="true" />
-                    הקפה
+                    <span>הקפה</span>
+                    {laps.length > 0 && (
+                      <span
+                        dir="ltr"
+                        className="kinetic-number tabular-nums text-xs px-1.5 py-0.5 rounded-full"
+                        style={{
+                          background: 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))',
+                          color: 'var(--fs-accent-text)',
+                          lineHeight: 1,
+                        }}
+                      >
+                        {laps.length}
+                      </span>
+                    )}
                   </button>
                 )}
                 <button

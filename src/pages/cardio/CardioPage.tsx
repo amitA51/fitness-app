@@ -77,14 +77,24 @@ export default function CardioPage() {
   const eyebrow =
     week.count > 0 ? (
       <span>
-        השבוע: <span className="kinetic-number">{week.minutes}</span> דק׳
+        השבוע:{' '}
+        <span dir="ltr" className="kinetic-number tabular-nums">
+          {week.minutes}
+        </span>{' '}
+        דק׳
         {week.distanceKm > 0 && (
           <>
             {' · '}
-            <span className="kinetic-number">{formatKm(week.distanceKm)}</span> {UNIT_KM}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {formatKm(week.distanceKm)}
+            </span>{' '}
+            {UNIT_KM}
           </>
         )}{' '}
-        · <span className="kinetic-number">{week.count}</span>{' '}
+        ·{' '}
+        <span dir="ltr" className="kinetic-number tabular-nums">
+          {week.count}
+        </span>{' '}
         {week.count === 1 ? 'פעילות' : 'פעילויות'}
       </span>
     ) : (
@@ -92,7 +102,12 @@ export default function CardioPage() {
     );
 
   return (
-    <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
+    <div
+      className="min-h-screen min-h-[100dvh]"
+      style={{ background: 'var(--fs-bg)' }}
+      dir="rtl"
+      lang="he"
+    >
       <PageHeader title="אירובי וספורט" eyebrow={eyebrow} onBack={goBack} />
 
       <div className="page-shell page-shell--wide" style={{ paddingTop: 16 }}>
@@ -102,7 +117,7 @@ export default function CardioPage() {
             {pending && (
               <button
                 type="button"
-                className="choice-row focus-ring"
+                className="choice-row focus-ring transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 data-accent="true"
                 onClick={() => navigate(`/cardio/live?activity=${pending}`)}
               >
@@ -130,7 +145,7 @@ export default function CardioPage() {
             <div className="cardio-actions">
               <button
                 type="button"
-                className="start-workout-btn focus-ring"
+                className="start-workout-btn focus-ring min-h-[48px] whitespace-nowrap"
                 onClick={() => navigate(`/cardio/live?activity=${activity}`)}
               >
                 <Play size={20} aria-hidden="true" />
@@ -138,7 +153,7 @@ export default function CardioPage() {
               </button>
               <button
                 type="button"
-                className="cta-secondary focus-ring"
+                className="cta-secondary focus-ring min-h-[48px] whitespace-nowrap"
                 onClick={() => navigate(`/cardio/log?activity=${activity}`)}
               >
                 רשמו פעילות שכבר עשיתם
@@ -195,7 +210,7 @@ export default function CardioPage() {
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-xl font-bold"
+                    className="kinetic-number tabular-nums text-xl font-bold"
                     style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
                   >
                     {week.count}
@@ -211,7 +226,7 @@ export default function CardioPage() {
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-xl font-bold"
+                    className="kinetic-number tabular-nums text-xl font-bold"
                     style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
                   >
                     {week.minutes}
@@ -223,7 +238,7 @@ export default function CardioPage() {
                   </div>
                   <div
                     dir="ltr"
-                    className="kinetic-number text-xl font-bold"
+                    className="kinetic-number tabular-nums text-xl font-bold"
                     style={{ fontFamily: 'var(--font-display)', color: 'var(--atmo-text)' }}
                   >
                     {formatKm(week.distanceKm)}

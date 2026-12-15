@@ -34,6 +34,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
   color: var(--fs-ink);
   font-family: var(--font-body);
   font-size: 14px;
@@ -41,8 +42,19 @@
   letter-spacing: -0.01em;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background var(--duration-fast), border-color var(--duration-fast), transform
-    var(--duration-fast);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform
+    140ms var(--ease-out);
+}
+
+html.dark .cardio-tile {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-tile:hover {
+    border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+    background: var(--color-surface-hover);
+  }
 }
 
 .cardio-tile:active {
@@ -58,16 +70,31 @@
   border-radius: var(--radius-full);
   background: var(--fs-surface-2);
   color: var(--fs-accent-2);
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .cardio-tile[aria-pressed="true"] {
   background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
-  border: 1.5px solid color-mix(in srgb, var(--fs-accent) 60%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--fs-accent) 62%, var(--color-border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fs-accent) 22%, transparent), var(--shadow-card);
 }
 
 .cardio-tile[aria-pressed="true"] .cardio-tile-icon {
   background: var(--fs-accent);
   color: var(--color-ink-on-accent);
+}
+
+html.high-contrast .cardio-tile,
+html.a11y-contrast-high .cardio-tile {
+  box-shadow: none;
+  border-width: 1.5px;
+}
+
+html.high-contrast .cardio-tile[aria-pressed="true"],
+html.a11y-contrast-high .cardio-tile[aria-pressed="true"] {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
+  box-shadow: none;
 }
 
 /* Sticky action bar at the bottom of the picker / form. Sits above the bottom
@@ -191,9 +218,18 @@
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background var(--duration-fast), transform var(--duration-fast);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform
+    140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-chip:hover {
+    border-color: color-mix(in srgb, var(--fs-accent) 44%, var(--color-border));
+    background: var(--color-surface-hover);
+  }
 }
 
 .cardio-chip:active {
@@ -205,6 +241,13 @@
   background: var(--nav-pill-bg);
   border-color: var(--nav-pill-bg);
   color: var(--nav-pill-text);
+}
+
+html.high-contrast .cardio-chip[aria-pressed="true"],
+html.high-contrast .cardio-chip[aria-checked="true"],
+html.a11y-contrast-high .cardio-chip[aria-pressed="true"],
+html.a11y-contrast-high .cardio-chip[aria-checked="true"] {
+  border: 2px solid var(--fs-accent);
 }
 
 /* Activity picker: the quick row, then every activity behind a toggle. */
@@ -243,21 +286,73 @@
   justify-content: space-between;
   width: 100%;
   min-height: 48px;
-  padding: 0;
+  padding: 0 4px;
   border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--fs-ink);
   font-family: var(--font-body);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-more:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.cardio-more:active {
+  transform: scale(0.99);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cardio-tile,
+  .cardio-chip,
+  .cardio-more,
+  .cardio-icon-btn,
+  .cardio-round-btn,
+  .cardio-split-bar > span {
+    transition: none;
+  }
   .cardio-tile:active,
-  .cardio-chip:active {
+  .cardio-chip:active,
+  .cardio-more:active,
+  .cardio-icon-btn:active,
+  .cardio-round-btn:active {
     transform: none;
   }
+}
+
+html.reduce-motion .cardio-tile,
+html.reduce-motion .cardio-chip,
+html.reduce-motion .cardio-more,
+html.reduce-motion .cardio-icon-btn,
+html.reduce-motion .cardio-round-btn,
+html.reduce-motion .cardio-split-bar > span,
+html.a11y-reduce-motion .cardio-tile,
+html.a11y-reduce-motion .cardio-chip,
+html.a11y-reduce-motion .cardio-more,
+html.a11y-reduce-motion .cardio-icon-btn,
+html.a11y-reduce-motion .cardio-round-btn,
+html.a11y-reduce-motion .cardio-split-bar > span {
+  transition: none;
+}
+
+html.reduce-motion .cardio-tile:active,
+html.reduce-motion .cardio-chip:active,
+html.reduce-motion .cardio-more:active,
+html.reduce-motion .cardio-icon-btn:active,
+html.reduce-motion .cardio-round-btn:active,
+html.a11y-reduce-motion .cardio-tile:active,
+html.a11y-reduce-motion .cardio-chip:active,
+html.a11y-reduce-motion .cardio-more:active,
+html.a11y-reduce-motion .cardio-icon-btn:active,
+html.a11y-reduce-motion .cardio-round-btn:active {
+  transform: none;
 }
 
 /* ---- live tracker ---------------------------------------------------------- */
@@ -302,6 +397,19 @@
   background: var(--fs-surface);
   color: var(--fs-ink);
   cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-icon-btn:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.cardio-icon-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .cardio-status {
@@ -350,6 +458,7 @@
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
   color: var(--fs-heading);
 }
 
@@ -377,11 +486,23 @@
   text-align: center;
 }
 
+html.dark .cardio-live-stat {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .cardio-live-stat,
+html.a11y-contrast-high .cardio-live-stat {
+  border-width: 2px;
+  box-shadow: none;
+}
+
 .cardio-live-stat-value {
   font-family: var(--font-display);
   font-size: 34px;
   font-weight: 700;
   line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
   color: var(--fs-ink);
 }
 
@@ -463,33 +584,40 @@
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform var(--duration-fast);
+  transition: transform 140ms var(--ease-out), filter 150ms ease, box-shadow 180ms ease;
 }
 
-.cardio-round-btn:active {
+@media (hover: hover) and (pointer: fine) {
+  .cardio-round-btn:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+}
+
+.cardio-round-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
 .cardio-round-btn[data-kind="go"] {
   background: var(--fs-accent);
   color: var(--color-ink-on-accent);
+  box-shadow: var(--shadow-glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .cardio-round-btn[data-kind="pause"] {
   background: var(--fs-surface-2);
   color: var(--fs-ink);
-  border: 1px solid var(--color-border-strong);
+  border: 1.5px solid var(--fs-edge);
 }
 
 .cardio-round-btn[data-kind="stop"] {
-  background: var(--btn-primary-bg, var(--fs-primary));
-  color: var(--btn-primary-text, var(--color-ink-on-dark));
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cardio-round-btn:active {
-    transform: none;
-  }
+html.high-contrast .cardio-round-btn,
+html.a11y-contrast-high .cardio-round-btn {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
 }
 
 /* ---- detail ---------------------------------------------------------------- */
@@ -559,6 +687,16 @@
   background: var(--fs-surface);
 }
 
+html.dark .cardio-stat {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .cardio-stat,
+html.a11y-contrast-high .cardio-stat {
+  border-width: 2px;
+  box-shadow: none;
+}
+
 .cardio-stat-label {
   font-family: var(--font-body);
   font-size: 13px;
@@ -599,6 +737,12 @@
   border-color: color-mix(in srgb, var(--fs-signal) 70%, var(--color-border));
 }
 
+html.high-contrast .cardio-banner[data-tone="record"],
+html.a11y-contrast-high .cardio-banner[data-tone="record"] {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-signal);
+}
+
 .cardio-banner[data-tone="warn"] {
   background: color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface));
   border-color: color-mix(in srgb, var(--fs-warn) 45%, var(--color-border));
@@ -628,17 +772,27 @@
 }
 
 .cardio-split-bar {
+  position: relative;
   height: 10px;
   border-radius: var(--radius-full);
   background: var(--fs-surface-2);
   overflow: hidden;
 }
 
+html.high-contrast .cardio-split-bar,
+html.a11y-contrast-high .cardio-split-bar {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
+}
+
 .cardio-split-bar > span {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--fs-accent-2);
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 280ms var(--ease-out);
 }
 
 .cardio-split-row[data-best="true"] .cardio-split-bar > span {

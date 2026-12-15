@@ -24,7 +24,8 @@
 
 .rc-msg[data-role="user"] {
   justify-self: end;
-  background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border));
   border-end-end-radius: var(--radius-sm);
 }
 
@@ -32,9 +33,27 @@
   justify-self: start;
   width: 100%;
   max-width: 100%;
-  background: var(--fs-surface-2);
+  background: var(--fs-bg);
+  border: 1px solid var(--color-border);
   border-end-start-radius: var(--radius-sm);
   white-space: normal;
+}
+
+html.high-contrast .rc-msg,
+html.a11y-contrast-high .rc-msg {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
+.rc-stream-cursor {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+  width: 2px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--fs-accent);
+  animation: rc-dot 1s var(--ease-out) infinite;
 }
 
 .rc-msg-text {
@@ -109,9 +128,18 @@
     animation: none;
     opacity: 0.6;
   }
+  .rc-stream-cursor {
+    display: none;
+  }
 }
 
-html.reduce-motion .rc-dots > span {
+html.reduce-motion .rc-dots > span,
+html.a11y-reduce-motion .rc-dots > span {
   animation: none;
   opacity: 0.6;
+}
+
+html.reduce-motion .rc-stream-cursor,
+html.a11y-reduce-motion .rc-stream-cursor {
+  display: none;
 }

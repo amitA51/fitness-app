@@ -4,13 +4,18 @@ export function Stat({ label, value, color }: { label: string; value: string; co
   return (
     <div
       className="px-4 py-3"
-      style={{ background: 'var(--fs-surface)', border: '1px solid var(--fs-surface-2)' }}
+      style={{
+        background: 'var(--fs-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
+      }}
     >
       <div
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
+          fontWeight: 600,
           color: 'var(--fs-muted)',
         }}
       >
@@ -23,6 +28,7 @@ export function Stat({ label, value, color }: { label: string; value: string; co
           fontWeight: 700,
           fontVariantNumeric: 'tabular-nums',
           color: color ?? 'var(--fs-heading)',
+          marginBlockStart: 2,
         }}
       >
         {/* bdi auto-direction: Hebrew phrase values (e.g. 'פעיל', 'לפני 3 ימים')

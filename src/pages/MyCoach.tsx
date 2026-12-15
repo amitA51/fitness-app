@@ -71,6 +71,14 @@ const KIND_RAIL: Record<Assignment['kind'], string> = {
   announcement: 'var(--fs-muted)',
 };
 
+// High-contrast icon tint inside kind pills (meets AA in light, dark, and HC).
+const KIND_ICON_COLOR: Record<Assignment['kind'], string> = {
+  program: 'var(--fs-accent-text)',
+  nutrition_target: 'var(--atmo-strength-text)',
+  note: 'var(--fs-accent-text)',
+  announcement: 'var(--fs-muted)',
+};
+
 const TACTILE_CLS =
   'transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100';
 
@@ -732,12 +740,12 @@ export default function MyCoach() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setAssignmentFilter(tab.id)}
-                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ${TACTILE_CLS}`}
+                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] transition-[background-color,border-color,transform] duration-150 ${active ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'} ${TACTILE_CLS}`}
                           style={{
                             fontFamily: 'var(--font-body)',
                             background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                             color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
-                            border: `1px solid ${active ? 'var(--nav-pill-bg)' : 'var(--color-border-strong)'}`,
+                            border: `1.5px solid ${active ? 'var(--fs-accent)' : 'var(--color-border-strong)'}`,
                           }}
                         >
                           <span>{tab.label}</span>
@@ -897,7 +905,7 @@ function AssignmentCard({
                 fontFamily: 'var(--font-body)',
               }}
             >
-              <span style={{ color: KIND_RAIL[a.kind] }}>{KIND_ICON[a.kind]}</span>
+              <span style={{ color: KIND_ICON_COLOR[a.kind] }}>{KIND_ICON[a.kind]}</span>
               {KIND_LABEL[a.kind]}
             </span>
 
@@ -914,6 +922,7 @@ function AssignmentCard({
                 className="text-xs font-semibold px-2 py-0.5 rounded-full"
                 style={{
                   background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border))',
                   color: 'var(--fs-accent-text)',
                   fontFamily: 'var(--font-body)',
                 }}
@@ -976,7 +985,7 @@ function AssignmentCard({
           onClick={onToggleAck}
           aria-label={acked ? `ביטול הסימון "טופל" של ${title}` : `סימון "${title}" כטופל`}
           aria-pressed={acked}
-          className={`shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ${TACTILE_CLS}`}
+          className={`shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] transition-[background-color,border-color,transform] duration-150 ${acked ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'} ${TACTILE_CLS}`}
           style={{
             // 44px minimum touch target with crisp border in light, dark, and HC.
             width: 44,

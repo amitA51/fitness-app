@@ -32,18 +32,29 @@ export function SplitList({ splits }: SplitListProps) {
             <span>
               {s.distanceKm < 1 ? (
                 <>
-                  <span className="kinetic-number">{Math.round(s.distanceKm * 1000)}</span> מ׳
+                  <span dir="ltr" className="kinetic-number tabular-nums">
+                    {Math.round(s.distanceKm * 1000)}
+                  </span>{' '}
+                  מ׳
                 </>
               ) : (
                 <>
-                  ק״מ <span className="kinetic-number">{s.index}</span>
+                  ק״מ{' '}
+                  <span dir="ltr" className="kinetic-number tabular-nums">
+                    {s.index}
+                  </span>
                 </>
               )}
             </span>
             <span className="cardio-split-bar" aria-hidden="true">
-              <span style={{ width: `${width}%` }} />
+              <span
+                style={{
+                  transform: `scaleX(${(width / 100).toFixed(3)})`,
+                  transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                }}
+              />
             </span>
-            <span className="kinetic-number" dir="ltr" style={{ justifySelf: 'end' }}>
+            <span className="kinetic-number tabular-nums" dir="ltr" style={{ justifySelf: 'end' }}>
               {formatPace(pace)}
             </span>
           </div>

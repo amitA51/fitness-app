@@ -210,9 +210,10 @@ export default function CoachInvites() {
         <Section title="שליחה למתאמן">
           <div
             style={{
-              padding: 16,
+              padding: 18,
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-2xl)',
               boxShadow: 'var(--shadow-card)',
             }}
           >
@@ -231,7 +232,7 @@ export default function CoachInvites() {
               dir="ltr"
               onClick={() => copyCode(featured.code)}
               aria-label={`העתקת הקוד ${featured.code}`}
-              className="block min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className="block min-h-[44px] rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontSize: 28,
@@ -307,7 +308,12 @@ export default function CoachInvites() {
               <div
                 key={inv.id}
                 className="px-4 py-3 mb-2 sm:flex sm:items-center sm:gap-3"
-                style={{ background: 'var(--fs-surface)', border: '1px solid var(--fs-surface-2)' }}
+                style={{
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-xl)',
+                  boxShadow: 'var(--elevation-1)',
+                }}
               >
                 <div className="min-w-0 sm:flex-1">
                   <button
@@ -315,7 +321,7 @@ export default function CoachInvites() {
                     dir="ltr"
                     onClick={() => copyCode(inv.code)}
                     aria-label={`העתקת הקוד ${inv.code}`}
-                    className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    className="block min-h-[44px] rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={{
                       fontFamily: 'var(--font-mono)',
                       fontSize: 18,
@@ -406,7 +412,13 @@ export default function CoachInvites() {
             <div
               role="img"
               aria-label={`קוד QR להזמנה ${qrInvite.code}`}
-              style={{ background: '#ffffff', padding: 16, lineHeight: 0 }}
+              style={{
+                background: '#ffffff',
+                padding: 16,
+                lineHeight: 0,
+                borderRadius: 'var(--radius-xl)',
+                border: '1px solid var(--color-border)',
+              }}
             >
               <QRCodeSVG
                 value={inviteLink(qrInvite.code)}

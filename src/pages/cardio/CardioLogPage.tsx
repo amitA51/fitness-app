@@ -88,7 +88,12 @@ export default function CardioLogPage() {
   );
 
   return (
-    <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
+    <div
+      className="min-h-screen min-h-[100dvh]"
+      style={{ background: 'var(--fs-bg)' }}
+      dir="rtl"
+      lang="he"
+    >
       <PageHeader title={`רישום ${cardioActivityConfig(activity).label}`} onBack={goBack} />
       <div className="page-shell" style={{ paddingTop: 16, paddingBottom: 0 }}>
         <CardioEntryForm

@@ -338,8 +338,8 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
         className="fixed inset-x-0 bottom-0 px-5 pt-3"
         style={{
           background: 'var(--fs-bg)',
-          borderTop: '1px solid var(--fs-surface-2)',
-          paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
+          borderTop: '1px solid var(--color-border)',
+          paddingBlockEnd: 'calc(12px + env(safe-area-inset-bottom))',
         }}
       >
         {/* Inline send error — field-level failures belong beside the composer,
@@ -348,10 +348,11 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
           <div
             role="alert"
             style={{
-              marginBottom: 6,
+              marginBlockEnd: 6,
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              color: 'var(--fs-error)',
+              fontWeight: 600,
+              color: 'var(--color-error-fg)',
             }}
           >
             שליחת ההודעה נכשלה. בדקו את החיבור ונסו שוב.
@@ -381,10 +382,10 @@ export default function MessageThread({ viewer }: { viewer: 'coach' | 'trainee' 
             rows={1}
             placeholder="הקלידו הודעה…"
             aria-label="כתיבת הודעה"
-            className="flex-1 px-3 py-2"
+            className="focus-ring flex-1 px-3 py-2"
             style={{
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border-strong)',
               borderRadius: 'var(--radius-xl)',
               color: 'var(--fs-ink)',
               fontFamily: 'var(--font-body)',
@@ -432,10 +433,13 @@ function Bubble({ message, mine, reduced }: { message: Message; mine: boolean; r
     background: mine ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
     color: mine ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
     border: mine
-      ? '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)'
-      : '1px solid var(--fs-surface-2)',
+      ? '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border))'
+      : '1px solid var(--color-border)',
     borderRadius: 'var(--radius-xl)',
-    padding: '8px 12px',
+    borderEndEndRadius: mine ? 'var(--radius-sm)' : 'var(--radius-xl)',
+    borderEndStartRadius: mine ? 'var(--radius-xl)' : 'var(--radius-sm)',
+    boxShadow: mine ? 'none' : 'var(--elevation-1)',
+    padding: '9px 13px',
     fontFamily: 'var(--font-body)',
     fontSize: 14,
     textAlign: 'start' as const,
@@ -530,7 +534,7 @@ function DayDivider({ iso }: { iso?: string }) {
         margin: '6px 0',
         padding: '2px 10px',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 999,
         fontFamily: 'var(--font-body)',
         fontSize: 11,

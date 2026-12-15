@@ -132,8 +132,10 @@ export function WeeklyGoalSheet({
           {recentAvgKm !== null && (
             <p className="rc-muted">
               בחודש האחרון רצתם בממוצע{' '}
-              <span className="kinetic-number">{formatKm(recentAvgKm)}</span> {UNIT_KM} בשבוע. יעד
-              קרוב לזה, ומשם מוסיפים בהדרגה.
+              <span dir="ltr" className="kinetic-number tabular-nums">
+                {formatKm(recentAvgKm)}
+              </span>{' '}
+              {UNIT_KM} בשבוע. יעד קרוב לזה, ומשם מוסיפים בהדרגה.
             </p>
           )}
           {goalRange && (

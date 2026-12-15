@@ -13,6 +13,16 @@
   box-shadow: var(--shadow-card);
 }
 
+html.dark .rc-card {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .rc-card,
+html.a11y-contrast-high .rc-card {
+  border-width: 2px;
+  box-shadow: none;
+}
+
 .rc-card-head {
   display: flex;
   align-items: center;
@@ -207,7 +217,7 @@
   font-weight: 600;
 }
 
-/* Fills from inline-start, so in RTL it grows right → left. */
+/* Fills from inline-start, so in RTL it grows right → left via GPU scaleX. */
 .rc-bar {
   position: relative;
   height: 8px;
@@ -216,12 +226,21 @@
   overflow: hidden;
 }
 
+html.high-contrast .rc-bar,
+html.a11y-contrast-high .rc-bar {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
+}
+
 .rc-bar-fill {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
+  width: 100%;
   border-radius: inherit;
   background: var(--fs-accent);
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 280ms var(--ease-out);
 }
 
 /* The recommended range, drawn over the fill so it shows either way. */
@@ -245,7 +264,7 @@
   gap: 12px;
   min-height: 48px;
   padding-block: 8px;
-  border-bottom: 1px solid var(--fs-surface-2);
+  border-bottom: 1px solid var(--color-separator);
   font-family: var(--font-body);
   font-size: 15px;
   color: var(--fs-ink);
@@ -348,9 +367,17 @@
   color: var(--fs-ink);
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
 }
 
-.rc-step-btn:active {
+@media (hover: hover) and (pointer: fine) {
+  .rc-step-btn:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    border-color: var(--fs-edge);
+  }
+}
+
+.rc-step-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
@@ -369,11 +396,27 @@
 }
 
 .rc-danger {
-  color: var(--color-error);
+  color: var(--color-error-fg);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rc-step-btn,
+  .rc-bar-fill {
+    transition: none;
+  }
   .rc-step-btn:active {
     transform: none;
   }
+}
+
+html.reduce-motion .rc-step-btn,
+html.reduce-motion .rc-bar-fill,
+html.a11y-reduce-motion .rc-step-btn,
+html.a11y-reduce-motion .rc-bar-fill {
+  transition: none;
+}
+
+html.reduce-motion .rc-step-btn:active,
+html.a11y-reduce-motion .rc-step-btn:active {
+  transform: none;
 }

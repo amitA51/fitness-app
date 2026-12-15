@@ -56,50 +56,128 @@ function isAbortLike(err: unknown, signal: AbortSignal): boolean {
   return false;
 }
 
-function DebriefFormattedBody({ text }: { text: string }) {
-  const lines = useMemo(
-    () =>
-      text
-        .split(/\r?\n/)
-        .map((raw) => stripMarkdownLine(raw))
-        .filter((line) => line.length > 0),
-    [text]
+function DebriefFormattedBody({
+  text,
+  streaming = false,
+}: {
+  text: string;
+  streaming?: boolean;
+}) {
+  const sections = useMemo(() => {
+    const groups: Array<{ heading?: string; isCaution?: boolean; lines: string[] }> = [];
+    let current: { heading?: string; isCaution?: boolean; lines: string[] } = { lines: [] };
+
+    for (const raw of text.split(/\r?\n/)) {
+      const cleaned = stripMarkdownLine(raw);
+      if (!cleaned) continue;
+      if (isSectionHeading(cleaned)) {
+        if (current.heading || current.lines.length > 0) groups.push(current);
+        const title = cleaned.replace(/[:：]+$/, '');
+        current = {
+          heading: title,
+          isCaution: title.includes('תשומת לב'),
+          lines: [],
+        };
+      } else {
+        current.lines.push(cleaned.replace(/^[-•*]\s+/, ''));
+      }
+    }
+    if (current.heading || current.lines.length > 0) groups.push(current);
+    return groups;
+  }, [text]);
+
+  const cursor = (
+    <span
+      aria-hidden="true"
+      className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+      style={{
+        width: 2,
+        height: 14,
+        borderRadius: 1,
+        background: 'var(--fs-accent)',
+      }}
+    />
   );
 
   return (
-    <div dir="auto" className="space-y-2" style={{ textAlign: 'start' }}>
-      {lines.map((line, index) => {
-        if (isSectionHeading(line)) {
+    <div dir="auto" className="space-y-2.5" style={{ textAlign: 'start' }}>
+      {sections.map((section, sIdx) => {
+        const isLastSection = sIdx === sections.length - 1;
+        if (section.heading) {
+          const rail = section.isCaution ? 'var(--atmo-strength-accent)' : 'var(--fs-accent)';
+          const headingColor = section.isCaution
+            ? 'var(--atmo-strength-text)'
+            : 'var(--fs-accent-text)';
+          const wash = section.isCaution
+            ? 'color-mix(in srgb, var(--atmo-strength-accent) 8%, var(--fs-surface))'
+            : 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))';
           return (
-            <h4
-              // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-              key={index}
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
+              key={sIdx}
+              className="space-y-1"
               style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 14,
-                fontWeight: 700,
-                color: 'var(--fs-accent-text)',
-                margin: index === 0 ? 0 : '10px 0 2px',
+                padding: '9px 12px',
+                borderRadius: 'var(--radius-lg)',
+                background: wash,
+                border: '1px solid var(--color-border)',
+                borderInlineStart: `3px solid ${rail}`,
               }}
             >
-              {line.replace(/[:：]+$/, '')}
-            </h4>
+              <h4
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: headingColor,
+                  margin: 0,
+                }}
+              >
+                {section.heading}
+                {streaming && isLastSection && section.lines.length === 0 && cursor}
+              </h4>
+              {section.lines.map((line, lIdx) => (
+                <p
+                  // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+                  key={lIdx}
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 14,
+                    lineHeight: 1.6,
+                    color: 'var(--fs-ink)',
+                    margin: 0,
+                  }}
+                >
+                  {line}
+                  {streaming && isLastSection && lIdx === section.lines.length - 1 && cursor}
+                </p>
+              ))}
+            </div>
           );
         }
         return (
-          <p
-            // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-            key={index}
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              lineHeight: 1.6,
-              color: 'var(--fs-ink)',
-              margin: 0,
-            }}
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
+            key={sIdx}
+            className="space-y-1.5"
           >
-            {line}
-          </p>
+            {section.lines.map((line, lIdx) => (
+              <p
+                // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+                key={lIdx}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                  color: 'var(--fs-ink)',
+                  margin: 0,
+                }}
+              >
+                {line}
+                {streaming && isLastSection && lIdx === section.lines.length - 1 && cursor}
+              </p>
+            ))}
+          </div>
         );
       })}
     </div>
@@ -450,33 +528,36 @@ export const WorkoutDebriefCard = memo(function WorkoutDebriefCard({
             {phase === 'streaming' && !displayText ? (
               <div className="space-y-2 py-1" role="status">
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '62%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '90%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '78%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <p className="sr-only">מאמן ה-AI מנתח את האימון…</p>
               </div>
             ) : displayText ? (
-              <DebriefFormattedBody text={displayText} />
+              <DebriefFormattedBody text={displayText} streaming={phase === 'streaming'} />
             ) : null}
           </div>
 

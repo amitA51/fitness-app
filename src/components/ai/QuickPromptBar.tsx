@@ -261,7 +261,7 @@ export const QuickPromptBar = memo(function QuickPromptBar({
           type="button"
           disabled={disabled}
           onClick={() => onSelect(item.prompt)}
-          className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150"
+          className="focus-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--fs-surface-2)] active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -270,10 +270,10 @@ export const QuickPromptBar = memo(function QuickPromptBar({
             padding: '8px 14px',
             borderRadius: 'var(--radius-full)',
             background: item.priority
-              ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
+              ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
               : 'var(--fs-surface)',
             border: item.priority
-              ? '1px solid var(--fs-edge)'
+              ? '1px solid color-mix(in srgb, var(--fs-accent) 44%, var(--color-border))'
               : '1px solid var(--color-border-strong)',
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',

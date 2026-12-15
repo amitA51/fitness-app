@@ -19,6 +19,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, Number.isFinite(x) ? x : 
 const pct = (x: number) => `${Math.round(clamp01(x) * 1000) / 10}%`;
 
 export function Meter({ label, value, share, band, caption }: MeterProps) {
+  const fillScale = clamp01(share);
   return (
     <div className="rc-meter">
       <div className="rc-meter-head">
@@ -26,7 +27,13 @@ export function Meter({ label, value, share, band, caption }: MeterProps) {
         <span>{value}</span>
       </div>
       <div className="rc-bar" aria-hidden="true">
-        <span className="rc-bar-fill" style={{ width: pct(share) }} />
+        <span
+          className="rc-bar-fill"
+          style={{
+            transform: `scaleX(${fillScale})`,
+            transformOrigin: 'var(--progress-fill-origin-inline-start)',
+          }}
+        />
         {band && (
           <span
             className="rc-bar-band"

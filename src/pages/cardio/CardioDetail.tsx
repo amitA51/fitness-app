@@ -47,6 +47,7 @@ import { deleteWorkoutSession, saveWorkoutSession } from '../../services/session
 import type { CardioSplit, RunType, WorkoutSession } from '../../types';
 import {
   type CardioEffort,
+  type HrZone,
   RUN_TYPES,
   RUN_TYPE_LABELS,
   UNIT_KM,
@@ -89,9 +90,133 @@ import './cardio.css';
 import './detail/detail.css';
 
 const TACTILE_CLS =
-  'transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100';
+  'transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100';
 
 const ZONE_NAMES = ['', 'התאוששות', 'קל', 'בינוני', 'מאומץ', 'מקסימלי'] as const;
+
+const ZONE_BAR_COLOR: Record<number, string> = {
+  1: 'var(--fs-muted)',
+  2: 'var(--fs-accent-2)',
+  3: 'var(--fs-accent)',
+  4: 'var(--fs-warn)',
+  5: 'var(--color-error)',
+};
+
+function CardioHrZonesCard({
+  avgHr,
+  maxHr,
+  zones,
+}: {
+  avgHr: number;
+  maxHr: number | null;
+  zones: readonly HrZone[];
+}) {
+  if (zones.length === 0) return null;
+  const avgZone = hrZoneOf(avgHr, zones);
+  const peakZone = hrZoneOf(maxHr, zones);
+
+  return (
+    <section aria-labelledby="cardio-hr-zones-title" className="cardio-hr-zones">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Heart size={16} aria-hidden="true" style={{ color: 'var(--fs-accent-2)' }} />
+          <h2 id="cardio-hr-zones-title" className="cardio-section-title m-0">
+            אזורי דופק
+          </h2>
+        </div>
+        {avgZone && (
+          <span
+            className="text-xs font-semibold px-2.5 py-1 rounded-full"
+            style={{
+              background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
+              color: 'var(--fs-accent-text)',
+              fontFamily: 'var(--font-body)',
+            }}
+          >
+            ממוצע: אזור{' '}
+            <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+              {avgZone}
+            </span>{' '}
+            · {ZONE_NAMES[avgZone]}
+          </span>
+        )}
+      </div>
+
+      <ul className="cardio-hr-zone-list">
+        {zones.map((z) => {
+          const isAvg = avgZone === z.zone;
+          const isPeak = peakZone === z.zone && peakZone !== avgZone;
+          const isReached = avgZone !== null && z.zone <= (peakZone ?? avgZone);
+          // Fill proportion inside the zone track: active avg zone fills proportionally
+          // to where avgHr sits in the zone (min 45%), reached lower zones fill 100%,
+          // unreached zones show a quiet baseline sliver (12%).
+          let fillRatio = 0.12;
+          if (isAvg) {
+            const span = Math.max(1, z.max - z.min);
+            const pos = Math.min(1, Math.max(0, (avgHr - z.min) / span));
+            fillRatio = 0.48 + pos * 0.52;
+          } else if (isPeak) {
+            fillRatio = 0.62;
+          } else if (isReached && avgZone !== null && z.zone < avgZone) {
+            fillRatio = 0.34;
+          }
+
+          return (
+            <li
+              key={z.zone}
+              className="cardio-hr-zone-row"
+              data-active={isAvg ? 'true' : undefined}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span
+                  dir="ltr"
+                  className="kinetic-number tabular-nums text-xs font-bold"
+                  style={{
+                    color: isAvg ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                    minWidth: 20,
+                  }}
+                >
+                  Z{z.zone}
+                </span>
+                <span
+                  className="truncate"
+                  style={{
+                    fontWeight: isAvg ? 700 : 500,
+                    color: isAvg ? 'var(--fs-ink)' : 'var(--fs-muted)',
+                  }}
+                >
+                  {ZONE_NAMES[z.zone]}
+                </span>
+              </span>
+              <span className="cardio-hr-zone-bar" aria-hidden="true">
+                <span
+                  className="cardio-hr-zone-fill"
+                  style={{
+                    background: ZONE_BAR_COLOR[z.zone] ?? 'var(--fs-accent)',
+                    opacity: isAvg ? 1 : isPeak ? 0.72 : isReached ? 0.42 : 0.2,
+                    transform: `scaleX(${fillRatio.toFixed(3)})`,
+                    transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                  }}
+                />
+              </span>
+              <span
+                dir="ltr"
+                className="kinetic-number tabular-nums text-xs whitespace-nowrap"
+                style={{
+                  fontWeight: isAvg ? 700 : 500,
+                  color: isAvg ? 'var(--fs-ink)' : 'var(--fs-muted)',
+                }}
+              >
+                {z.min}–{z.max}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 const EFFORT_NAMES: Record<number, string> = {
   2: 'קל מאוד',
@@ -300,7 +425,7 @@ function CardioSplitsTable({ splits }: { splits: readonly CardioSplit[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ key, split, pace, width, cumulativeSec: cumSec, isFastest }) => (
+            {rows.map(({ key, split, pace, width, cumulativeSec: cumSec, isFastest }, rowIdx) => (
               <tr
                 key={key}
                 data-best={isFastest ? 'true' : undefined}
@@ -308,9 +433,13 @@ function CardioSplitsTable({ splits }: { splits: readonly CardioSplit[] }) {
                   fontFamily: 'var(--font-body)',
                   fontSize: 14,
                   color: 'var(--fs-ink)',
+                  borderTop: rowIdx > 0 ? '1px solid var(--color-separator)' : undefined,
+                  background: isFastest
+                    ? 'color-mix(in srgb, var(--fs-accent) 8%, transparent)'
+                    : undefined,
                 }}
               >
-                <td className="py-2 pe-2 text-start whitespace-nowrap font-semibold">
+                <td className="py-2.5 pe-2 ps-1 text-start whitespace-nowrap font-semibold">
                   {split.distanceKm < 1 ? (
                     <>
                       <span dir="ltr" className="kinetic-number tabular-nums">
@@ -328,14 +457,15 @@ function CardioSplitsTable({ splits }: { splits: readonly CardioSplit[] }) {
                   <span className="cardio-split-bar block w-full" aria-hidden="true">
                     <span
                       style={{
-                        width: `${width}%`,
+                        transform: `scaleX(${(width / 100).toFixed(3)})`,
+                        transformOrigin: 'var(--progress-fill-origin-inline-start)',
                         background: isFastest ? 'var(--fs-accent)' : 'var(--fs-accent-2)',
                       }}
                     />
                   </span>
                   <span className="sr-only">יחס קצב {Math.round(width)}%</span>
                 </td>
-                <td className="py-2 ps-2 text-end whitespace-nowrap">
+                <td className="py-2.5 ps-2 text-end whitespace-nowrap">
                   <span
                     dir="ltr"
                     className="kinetic-number tabular-nums"
@@ -348,7 +478,7 @@ function CardioSplitsTable({ splits }: { splits: readonly CardioSplit[] }) {
                   </span>
                   {isFastest && <span className="sr-only"> (הקילומטר המהיר ביותר)</span>}
                 </td>
-                <td className="py-2 ps-2 text-end whitespace-nowrap">
+                <td className="py-2.5 ps-2 pe-1 text-end whitespace-nowrap">
                   <span
                     dir="ltr"
                     className="kinetic-number tabular-nums text-[13px]"
@@ -1013,6 +1143,10 @@ function CardioDetailView({
         zone={hrZoneOf(summary.avgHr, zones)}
         sets={multi ? 1 : primary.sets}
       />
+
+      {summary.avgHr !== null && zones.length > 0 && (
+        <CardioHrZonesCard avgHr={summary.avgHr} maxHr={summary.maxHr} zones={zones} />
+      )}
 
       {multi ? (
         <CardioParts efforts={efforts} />

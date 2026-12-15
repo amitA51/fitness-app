@@ -45,7 +45,10 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
           </ul>
           <p className="rc-muted">
             הקצבים בדקות לק״מ, לפי הריצה של{' '}
-            <span className="kinetic-number">{formatKm(reference.distanceKm)}</span> {UNIT_KM} ב-
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {formatKm(reference.distanceKm)}
+            </span>{' '}
+            {UNIT_KM} ב-
             <span className="kinetic-number" dir="ltr">
               {formatClock(reference.durationSec)}
             </span>{' '}
@@ -75,7 +78,11 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
       {hrMax && (
         <p className="rc-muted" style={{ fontSize: 14 }}>
           ריצה קלה: דופק עד{' '}
-          <span className="kinetic-number" style={{ fontWeight: 700, color: 'var(--fs-ink)' }}>
+          <span
+            dir="ltr"
+            className="kinetic-number tabular-nums"
+            style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+          >
             {Math.round(hrMax.hrMax * EASY_HR_TOP)}
           </span>
           {hrMax.measured ? '.' : ' (לפי הגיל — הערכה שעלולה לטעות ב-10 פעימות לכל כיוון).'}

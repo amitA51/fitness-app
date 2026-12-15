@@ -159,7 +159,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
     fontSize: 12,
     fontWeight: 600,
     borderRadius: 999,
-    border: '1px solid var(--fs-surface-2)',
+    border: '1px solid var(--color-border-strong)',
     background: 'var(--fs-surface)',
     color: 'var(--fs-ink)',
     cursor: 'pointer',
@@ -169,7 +169,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
   return (
     <div
       className="flex items-center gap-2 mb-2"
-      style={{ overflowX: 'auto', overflowY: 'hidden', paddingBottom: 2 }}
+      style={{ overflowX: 'auto', overflowY: 'hidden', paddingBlock: 2 }}
       aria-label="תגובות מהירות"
     >
       {/* Category picker — pinned compact pill so the bar stays single-row on mobile */}
@@ -225,7 +225,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
               className="inline-flex items-center shrink-0"
               style={{
                 borderRadius: 999,
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border-strong)',
                 background: 'var(--fs-surface)',
                 overflow: 'hidden',
               }}
@@ -235,7 +235,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
                 dir="auto"
                 onClick={() => onInsert(phrase)}
                 aria-label={`הוספת "${phrase}" להודעה`}
-                className="active:scale-[0.98] inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                 style={{
                   minHeight: 44,
                   paddingInlineStart: 12,
@@ -256,12 +256,12 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
                 type="button"
                 onClick={() => removeCustomReply(phrase)}
                 aria-label={`מחיקת הביטוי "${phrase}"`}
-                className="active:scale-[0.95] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                className="active:scale-[0.95] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                 style={{
                   width: 44,
                   height: 44,
                   border: 'none',
-                  borderInlineStart: '1px solid var(--fs-surface-2)',
+                  borderInlineStart: '1px solid var(--color-separator)',
                   background: 'transparent',
                   color: 'var(--fs-muted)',
                   cursor: 'pointer',
@@ -278,7 +278,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
               dir="auto"
               onClick={() => onInsert(phrase)}
               aria-label={`הוספת "${phrase}" להודעה`}
-              className="active:scale-[0.98] inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
               style={chipStyle}
             >
               {phrase}
@@ -319,7 +319,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
             onClick={commitAdd}
             disabled={!draft.trim()}
             aria-label="שמירת ביטוי מהיר"
-            className="active:scale-[0.95] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:opacity-40"
+            className="active:scale-[0.95] motion-reduce:active:scale-100 transition-transform duration-150 inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:opacity-40"
             style={{
               ...chipStyle,
               padding: 0,
@@ -335,7 +335,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
             type="button"
             onClick={cancelAdd}
             aria-label="ביטול הוספת ביטוי"
-            className="active:scale-[0.95] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="active:scale-[0.95] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{
               ...chipStyle,
               padding: 0,
@@ -352,7 +352,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
             type="button"
             onClick={() => setAdding(true)}
             aria-label="הוספת ביטוי מהיר"
-            className="active:scale-[0.98] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{ ...chipStyle, padding: 0, width: 44, color: 'var(--fs-accent-text)' }}
           >
             <Plus size={16} aria-hidden="true" />

@@ -31,7 +31,9 @@ function Stat({ label, value, unit, note }: StatProps) {
     <div className="cardio-stat">
       <span className="cardio-stat-label">{label}</span>
       <span>
-        <span className="cardio-stat-value kinetic-number">{value}</span>
+        <span dir="ltr" className="cardio-stat-value kinetic-number tabular-nums">
+          {value}
+        </span>
         {unit && <span className="cardio-stat-unit"> {unit}</span>}
       </span>
       {note && <span className="cardio-stat-unit">{note}</span>}

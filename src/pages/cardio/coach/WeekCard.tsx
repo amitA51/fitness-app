@@ -70,9 +70,13 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
       </div>
 
       <p className="rc-big">
-        <span className="rc-big-value kinetic-number">{formatKm(weekKm)}</span>
+        <span dir="ltr" className="rc-big-value kinetic-number tabular-nums">
+          {formatKm(weekKm)}
+        </span>
         {weeklyGoalKm && (
-          <span className="rc-big-sub kinetic-number">/ {formatKm(weeklyGoalKm)}</span>
+          <span dir="ltr" className="rc-big-sub kinetic-number tabular-nums">
+            / {formatKm(weeklyGoalKm)}
+          </span>
         )}
         <span className="rc-big-unit">{UNIT_KM}</span>
       </p>
@@ -83,7 +87,11 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
           value={
             left !== null && left > 0 ? (
               <>
-                נשארו <span className="kinetic-number">{formatKm(left)}</span> {UNIT_KM}
+                נשארו{' '}
+                <span dir="ltr" className="kinetic-number tabular-nums">
+                  {formatKm(left)}
+                </span>{' '}
+                {UNIT_KM}
               </>
             ) : (
               'עמדתם ביעד'
@@ -98,7 +106,9 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
       <ul className="rc-rows">
         <li className="rc-row">
           <span>ריצות השבוע</span>
-          <span className="rc-row-value kinetic-number">{runsThisWeek}</span>
+          <span dir="ltr" className="rc-row-value kinetic-number tabular-nums">
+            {runsThisWeek}
+          </span>
         </li>
         {load.easyShare !== null && (
           <li className="rc-row" style={{ display: 'block' }}>
@@ -132,7 +142,7 @@ export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCa
             {/* The same rule the coach counts by (trainingLoad.longRunThresholdKm). */}
             <span className="rc-row-hint">
               שעה ורבע ומעלה, או{' '}
-              <span className="kinetic-number">
+              <span dir="ltr" className="kinetic-number tabular-nums">
                 {formatKm(longRunThresholdKm(load.medianRunKm))}
               </span>{' '}
               {UNIT_KM} ומעלה

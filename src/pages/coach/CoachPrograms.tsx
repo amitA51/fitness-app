@@ -100,17 +100,17 @@ export default function CoachPrograms() {
                 className="w-full flex items-center gap-2 px-4 py-2.5"
                 style={{
                   background: 'var(--fs-surface)',
-                  border: '1px solid var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-xl)',
                   boxShadow: 'var(--elevation-1)',
-                  marginBottom: 8,
+                  marginBlockEnd: 8,
                   minHeight: 56,
                 }}
               >
                 <button
                   type="button"
                   onClick={() => openEdit(tpl)}
-                  className="flex-1 min-w-0 text-start py-1 active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                  className="flex-1 min-w-0 text-start py-1 px-1.5 active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                   style={{
                     background: 'transparent',
                     border: 'none',

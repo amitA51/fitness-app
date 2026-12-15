@@ -327,7 +327,11 @@ export function EditSessionSheet({
               <div
                 key={ex.id}
                 className="flex flex-col gap-2 p-3"
-                style={{ border: '1px solid var(--fs-surface-2)', background: 'var(--fs-surface)' }}
+                style={{
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-xl)',
+                  background: 'var(--fs-surface)',
+                }}
               >
                 <div className="flex items-end gap-2">
                   <div className="flex-1 min-w-0">
@@ -414,7 +418,8 @@ export function EditSessionSheet({
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              color: 'var(--color-error)',
+              fontWeight: 600,
+              color: 'var(--color-error-fg)',
               margin: 0,
             }}
           >
@@ -439,7 +444,11 @@ function CardioExerciseRow({
   return (
     <div
       className="flex items-center gap-2 p-3"
-      style={{ border: '1px solid var(--fs-surface-2)', background: 'var(--fs-surface)' }}
+      style={{
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
+        background: 'var(--fs-surface)',
+      }}
     >
       <div className="flex-1 min-w-0">
         <p

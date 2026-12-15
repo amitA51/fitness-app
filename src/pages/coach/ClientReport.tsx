@@ -159,7 +159,7 @@ export default function ClientReport() {
       {/* Action bar — screen only, never printed. */}
       <header
         className="report-no-print flex items-center gap-3 px-5 py-4"
-        style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
+        style={{ borderBottom: '1px solid var(--color-separator)' }}
       >
         <Button
           variant="ghost"
@@ -295,12 +295,14 @@ function ReportBody({
               type="button"
               aria-pressed={active}
               onClick={() => onChangeDays(days)}
-              className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className={`active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ${active ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
               style={{
                 minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 999,
-                border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+                border: active
+                  ? '2px solid var(--fs-accent)'
+                  : '1px solid var(--color-border-strong)',
                 background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                 color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                 fontFamily: 'var(--font-body)',
@@ -439,7 +441,7 @@ function ReportBody({
                 className="flex items-baseline gap-2"
                 style={{
                   padding: '6px 0',
-                  borderBottom: '1px solid var(--fs-surface-2)',
+                  borderBottom: '1px solid var(--color-separator)',
                   fontFamily: 'var(--font-body)',
                   fontSize: 14,
                   color: 'var(--fs-ink)',
@@ -514,13 +516,14 @@ function ReportBody({
             value={notes}
             onChange={(e) => onNotesChange(e.target.value)}
             rows={4}
-            className="w-full"
+            className="focus-ring w-full"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 14,
               color: 'var(--fs-ink)',
               background: 'var(--fs-bg)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border-strong)',
+              borderRadius: 'var(--radius-md)',
               padding: '8px 10px',
               resize: 'vertical',
             }}
@@ -550,11 +553,11 @@ function ReportBody({
 
 const sectionStyle: React.CSSProperties = {
   background: 'var(--fs-surface)',
-  border: '1px solid var(--fs-surface-2)',
+  border: '1px solid var(--color-border)',
   borderRadius: 'var(--radius-xl)',
   boxShadow: 'var(--elevation-1)',
   padding: '16px 18px',
-  marginBottom: 12,
+  marginBlockEnd: 12,
 };
 
 const kickerStyle: React.CSSProperties = {
@@ -627,8 +630,7 @@ function PrintStyles() {
         .client-report {
           position: absolute;
           top: 0;
-          right: 0;
-          left: 0;
+          inset-inline: 0;
           max-width: none;
           padding: 0;
           background: #fff !important;

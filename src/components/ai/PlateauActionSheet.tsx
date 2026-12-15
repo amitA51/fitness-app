@@ -79,50 +79,115 @@ function isAbortLike(err: unknown, signal: AbortSignal): boolean {
   return false;
 }
 
-function AdviceFormattedBody({ text }: { text: string }) {
-  const lines = useMemo(
-    () =>
-      text
-        .split(/\r?\n/)
-        .map((raw) => stripMarkdownLine(raw))
-        .filter((line) => line.length > 0),
-    [text]
+function AdviceFormattedBody({
+  text,
+  streaming = false,
+}: {
+  text: string;
+  streaming?: boolean;
+}) {
+  const sections = useMemo(() => {
+    const groups: Array<{ heading?: string; lines: string[] }> = [];
+    let current: { heading?: string; lines: string[] } = { lines: [] };
+    for (const raw of text.split(/\r?\n/)) {
+      const cleaned = stripMarkdownLine(raw);
+      if (!cleaned) continue;
+      if (isPlanHeading(cleaned)) {
+        if (current.heading || current.lines.length > 0) groups.push(current);
+        current = { heading: cleaned.replace(/[:：]+$/, ''), lines: [] };
+      } else {
+        current.lines.push(cleaned.replace(/^[-•*]\s+/, ''));
+      }
+    }
+    if (current.heading || current.lines.length > 0) groups.push(current);
+    return groups;
+  }, [text]);
+
+  const cursor = (
+    <span
+      aria-hidden="true"
+      className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+      style={{
+        width: 2,
+        height: 14,
+        borderRadius: 1,
+        background: 'var(--fs-accent)',
+      }}
+    />
   );
 
   return (
-    <div dir="auto" className="space-y-2" style={{ textAlign: 'start' }}>
-      {lines.map((line, index) => {
-        if (isPlanHeading(line)) {
+    <div dir="auto" className="space-y-2.5" style={{ textAlign: 'start' }}>
+      {sections.map((section, sIdx) => {
+        const isLastSection = sIdx === sections.length - 1;
+        if (section.heading) {
           return (
-            <h4
-              // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-              key={index}
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
+              key={sIdx}
+              className="space-y-1"
               style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 14,
-                fontWeight: 700,
-                color: 'var(--fs-accent-text)',
-                margin: index === 0 ? 0 : '10px 0 2px',
+                padding: '9px 12px',
+                borderRadius: 'var(--radius-lg)',
+                background: 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))',
+                border: '1px solid var(--color-border)',
+                borderInlineStart: '3px solid var(--fs-accent)',
               }}
             >
-              {line.replace(/[:：]+$/, '')}
-            </h4>
+              <h4
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: 'var(--fs-accent-text)',
+                  margin: 0,
+                }}
+              >
+                {section.heading}
+                {streaming && isLastSection && section.lines.length === 0 && cursor}
+              </h4>
+              {section.lines.map((line, lIdx) => (
+                <p
+                  // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+                  key={lIdx}
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 14,
+                    lineHeight: 1.6,
+                    color: 'var(--fs-ink)',
+                    margin: 0,
+                  }}
+                >
+                  {line}
+                  {streaming && isLastSection && lIdx === section.lines.length - 1 && cursor}
+                </p>
+              ))}
+            </div>
           );
         }
         return (
-          <p
-            // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-            key={index}
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              lineHeight: 1.6,
-              color: 'var(--fs-ink)',
-              margin: 0,
-            }}
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
+            key={sIdx}
+            className="space-y-1.5"
           >
-            {line}
-          </p>
+            {section.lines.map((line, lIdx) => (
+              <p
+                // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+                key={lIdx}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                  color: 'var(--fs-ink)',
+                  margin: 0,
+                }}
+              >
+                {line}
+                {streaming && isLastSection && lIdx === section.lines.length - 1 && cursor}
+              </p>
+            ))}
+          </div>
         );
       })}
     </div>
@@ -875,33 +940,36 @@ export const PlateauActionSheet = memo(function PlateauActionSheet({
                   {phase === 'streaming' && !displayText ? (
                     <div className="space-y-2 py-1" role="status">
                       <div
+                        className="animate-pulse motion-reduce:animate-none"
                         style={{
                           height: 12,
                           width: '65%',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           background: 'var(--fs-surface-2)',
                         }}
                       />
                       <div
+                        className="animate-pulse motion-reduce:animate-none"
                         style={{
                           height: 12,
                           width: '92%',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           background: 'var(--fs-surface-2)',
                         }}
                       />
                       <div
+                        className="animate-pulse motion-reduce:animate-none"
                         style={{
                           height: 12,
                           width: '80%',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           background: 'var(--fs-surface-2)',
                         }}
                       />
                       <p className="sr-only">מאמן ה-AI מנתח את הנתונים ובונה תוכנית…</p>
                     </div>
                   ) : displayText ? (
-                    <AdviceFormattedBody text={displayText} />
+                    <AdviceFormattedBody text={displayText} streaming={phase === 'streaming'} />
                   ) : null}
                 </div>
 
@@ -945,7 +1013,7 @@ export const PlateauActionSheet = memo(function PlateauActionSheet({
                     <button
                       type="button"
                       onClick={() => void runAdvice()}
-                      className="focus-ring inline-flex items-center justify-center gap-1.5 w-full"
+                      className="focus-ring inline-flex items-center justify-center gap-1.5 w-full transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                       style={{
                         minHeight: 44,
                         padding: '10px 14px',

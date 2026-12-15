@@ -107,7 +107,7 @@ export function RowIconBtn({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+      className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         flexShrink: 0,
         display: 'inline-flex',
@@ -212,12 +212,12 @@ export function OverviewStat({
       aria-label={onClick ? (ariaLabel ?? `${label}: ${loading ? 'טוען' : value}`) : undefined}
       className={`w-full text-start px-4 py-4${
         onClick
-          ? ' active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]'
+          ? ' active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]'
           : ''
       }`}
       style={{
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
         minHeight: 44,
@@ -285,11 +285,11 @@ export function QuickLink({
       type="button"
       onClick={onClick}
       aria-label={hasUnread ? `${label}, ${badge} שלא נקראו` : label}
-      className="flex flex-col items-center justify-center gap-1.5 px-1.5 py-3 min-h-[60px] active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+      className="flex flex-col items-center justify-center gap-1.5 px-1.5 py-3 min-h-[60px] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         position: 'relative',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
         color: 'var(--fs-heading)',
@@ -315,6 +315,7 @@ export function QuickLink({
               // the badge vanished on a dark tile (same fix as the inbox).
               background: 'var(--btn-primary-bg)',
               color: 'var(--btn-primary-text)',
+              border: '1.5px solid var(--fs-surface)',
               fontFamily: 'var(--font-mono)',
               fontSize: 9,
               fontWeight: 700,
@@ -381,10 +382,10 @@ export function AttentionRow({
         gap: 12,
         padding: '10px 16px',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
-        marginBottom: 8,
+        marginBlockEnd: 8,
         minHeight: 56,
       }}
     >
@@ -480,7 +481,7 @@ function WinChip({ label }: { label: string }) {
         fontWeight: 700,
         color: 'var(--fs-accent-text)',
         background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
-        border: '1px solid color-mix(in srgb, var(--fs-accent) 35%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--fs-accent) 35%, var(--color-border))',
         borderRadius: 999,
         padding: '2px 9px',
         lineHeight: 1.4,
@@ -490,9 +491,9 @@ function WinChip({ label }: { label: string }) {
         <Check size={11} strokeWidth={3} aria-hidden="true" />
       ) : (
         <m.span
-          initial={{ scale: 0.4, opacity: 0 }}
+          initial={{ scale: 0.92, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 16 }}
+          transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
           style={{ display: 'inline-flex' }}
         >
           <Check size={11} strokeWidth={3} aria-hidden="true" />
@@ -523,7 +524,7 @@ function MissedChip({ count }: { count: number }) {
         fontWeight: 700,
         color: 'var(--fs-warn)',
         background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
-        border: '1px solid color-mix(in srgb, var(--fs-warn) 38%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--fs-warn) 38%, var(--color-border))',
         borderRadius: 999,
         padding: '2px 9px',
         lineHeight: 1.4,
@@ -584,7 +585,7 @@ export function RowSignalChips({
           label="אנרגיה נמוכה"
           color="var(--fs-warn)"
           background="color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))"
-          borderColor="color-mix(in srgb, var(--fs-warn) 38%, transparent)"
+          borderColor="color-mix(in srgb, var(--fs-warn) 38%, var(--color-border))"
         />
       )}
       {highFatigue && (
@@ -592,7 +593,7 @@ export function RowSignalChips({
           label="עומס גבוה"
           color="var(--fs-warn)"
           background="color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))"
-          borderColor="color-mix(in srgb, var(--fs-warn) 38%, transparent)"
+          borderColor="color-mix(in srgb, var(--fs-warn) 38%, var(--color-border))"
         />
       )}
       {hasRecentCheckIn && (
@@ -600,7 +601,7 @@ export function RowSignalChips({
           label="צ׳ק-אין חדש"
           color="var(--fs-accent-text)"
           background="color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))"
-          borderColor="color-mix(in srgb, var(--fs-accent) 35%, transparent)"
+          borderColor="color-mix(in srgb, var(--fs-accent) 35%, var(--color-border))"
         />
       )}
       {unread > 0 && (
@@ -631,7 +632,7 @@ export function RowSignalChips({
           label="מתאמן היום"
           color="var(--fs-muted)"
           background="var(--fs-surface)"
-          borderColor="var(--fs-surface-2)"
+          borderColor="var(--color-border)"
         />
       ) : null}
     </div>
@@ -719,7 +720,7 @@ export function RosterRow({
             type="button"
             onClick={onOpen}
             aria-label={`פתיחת הפרופיל של ${name}`}
-            className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -727,11 +728,11 @@ export function RosterRow({
               minHeight: 44,
               minWidth: standing ? 64 : undefined,
               justifyContent: 'flex-start',
-              padding: '0 4px',
+              padding: '0 6px',
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              borderRadius: 4,
+              borderRadius: 'var(--radius-md)',
               flexShrink: 0,
             }}
           >
@@ -849,7 +850,7 @@ export function RosterBucketChips({
             aria-pressed={selected}
             disabled={count === 0 && !selected}
             onClick={() => onChange(selected ? null : bucket)}
-            className="active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:cursor-default"
+            className={`active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:cursor-default ${selected || count === 0 ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]'}`}
             style={{
               display: 'flex',
               flexDirection: 'column',
@@ -860,7 +861,7 @@ export function RosterBucketChips({
               padding: '8px 12px',
               borderRadius: 'var(--radius-xl)',
               boxShadow: 'var(--elevation-1)',
-              border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+              border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
               background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
               color: selected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
               opacity: count === 0 && !selected ? 0.55 : 1,

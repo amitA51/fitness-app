@@ -143,8 +143,14 @@ export function GoalCard({
         label="הריצה הארוכה"
         value={
           <>
-            <span className="kinetic-number">{formatKm(longRun.longestKm ?? 0)}</span> מתוך{' '}
-            <span className="kinetic-number">{longRun.targetKm}</span> {UNIT_KM}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {formatKm(longRun.longestKm ?? 0)}
+            </span>{' '}
+            מתוך{' '}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {longRun.targetKm}
+            </span>{' '}
+            {UNIT_KM}
           </>
         }
         share={longRun.share}
@@ -160,8 +166,10 @@ export function GoalCard({
           label="נפח שבועי"
           value={
             <>
-              <span className="kinetic-number">{formatKm(weekly.recentAvgKm)}</span> {UNIT_KM}{' '}
-              בממוצע
+              <span dir="ltr" className="kinetic-number tabular-nums">
+                {formatKm(weekly.recentAvgKm)}
+              </span>{' '}
+              {UNIT_KM} בממוצע
             </>
           }
           share={weekly.recentAvgKm / (weekly.highKm * 1.15)}

@@ -123,12 +123,12 @@ export default function CoachGroups() {
                 type="button"
                 aria-expanded={isSelected}
                 onClick={() => setSelected(isSelected ? null : g)}
-                className="w-full flex items-center gap-3 text-start px-4 py-3 mb-2 active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
+                className={`w-full flex items-center gap-3 text-start px-4 py-3 mb-2 active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0 ${isSelected ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]'}`}
                 style={{
                   background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                   border: isSelected
                     ? '2px solid var(--fs-accent)'
-                    : '1px solid var(--fs-surface-2)',
+                    : '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-xl)',
                   boxShadow: 'var(--elevation-1)',
                   color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
@@ -333,6 +333,7 @@ function GroupEditor({
               <button
                 type="button"
                 onClick={() => setMembers(new Set(allClientIds))}
+                className="focus-ring rounded-[var(--radius-sm)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
@@ -340,7 +341,7 @@ function GroupEditor({
                   color: 'var(--fs-accent-text)',
                   background: 'none',
                   border: 'none',
-                  padding: '10px 0',
+                  padding: '10px 4px',
                   minHeight: 44,
                   cursor: 'pointer',
                 }}
@@ -350,6 +351,7 @@ function GroupEditor({
               <button
                 type="button"
                 onClick={() => setMembers(new Set())}
+                className="focus-ring rounded-[var(--radius-sm)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
@@ -357,7 +359,7 @@ function GroupEditor({
                   color: 'var(--fs-accent-text)',
                   background: 'none',
                   border: 'none',
-                  padding: '10px 0',
+                  padding: '10px 4px',
                   minHeight: 44,
                   cursor: 'pointer',
                 }}

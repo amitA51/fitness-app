@@ -20,17 +20,25 @@ export const CardioEffortLine = memo(function CardioEffortLine({
   const pace = withPace ? cardioPace(effort.activity, effort.distanceKm, effort.durationSec) : null;
   return (
     <span>
-      <span className="kinetic-number">{formatClock(effort.durationSec)}</span>
+      <span dir="ltr" className="kinetic-number tabular-nums">
+        {formatClock(effort.durationSec)}
+      </span>
       {dist && (
         <>
           {' · '}
-          <span className="kinetic-number">{dist.value}</span> {dist.unit}
+          <span dir="ltr" className="kinetic-number tabular-nums">
+            {dist.value}
+          </span>{' '}
+          {dist.unit}
         </>
       )}
       {pace && (
         <>
           {' · '}
-          <span className="kinetic-number">{pace.value}</span> {pace.unit}
+          <span dir="ltr" className="kinetic-number tabular-nums">
+            {pace.value}
+          </span>{' '}
+          {pace.unit}
         </>
       )}
     </span>

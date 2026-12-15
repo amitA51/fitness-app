@@ -77,7 +77,7 @@ export function CoachPage({
       <header
         className="py-4"
         style={{
-          borderBottom: '1px solid var(--fs-surface-2)',
+          borderBottom: '1px solid var(--color-separator)',
           paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
           paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
         }}
@@ -141,7 +141,7 @@ export function Section({ title, children }: { title?: string; children: React.R
             fontSize: 12,
             fontWeight: 700,
             color: 'var(--fs-muted)',
-            marginBottom: 10,
+            marginBlockEnd: 10,
           }}
         >
           {title}
@@ -173,15 +173,15 @@ export function ListRow({
       onClick={onClick}
       className={`w-full flex items-center gap-3 px-4 py-3.5 text-start${
         onClick
-          ? ' active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0'
+          ? ' active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0'
           : ''
       }`}
       style={{
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
-        marginBottom: 8,
+        marginBlockEnd: 8,
         minHeight: 44,
         cursor: onClick ? 'pointer' : 'default',
       }}
@@ -237,10 +237,10 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className="flex items-center gap-3 px-4 mb-2"
+      className="flex items-center gap-3 px-4 mb-2 transition-[background-color,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
       style={{
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
         cursor: 'pointer',
@@ -263,10 +263,12 @@ export function Checkbox({
             width: 22,
             height: 22,
             borderRadius: 'var(--radius-sm)',
-            border: checked ? '2px solid var(--btn-primary-bg)' : '2px solid var(--fs-surface-2)',
+            border: checked
+              ? '2px solid var(--btn-primary-bg)'
+              : '2px solid var(--color-border-strong)',
             background: checked ? 'var(--btn-primary-bg)' : 'var(--fs-surface)',
             color: 'var(--btn-primary-text)',
-            transition: 'background 120ms ease, border-color 120ms ease',
+            transition: 'background-color 120ms ease, border-color 120ms ease',
           }}
         >
           {checked && <Check size={13} strokeWidth={2.5} aria-hidden="true" />}
@@ -306,7 +308,7 @@ export function SectionError({ onRetry }: { onRetry: () => void }) {
       style={{
         padding: '20px 16px',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
       }}

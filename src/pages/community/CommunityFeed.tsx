@@ -19,6 +19,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import { SkeletonBox } from '../../components/ui/SkeletonLoader';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   blockUser,
   createPost,
@@ -142,15 +143,15 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="focus-ring inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
+        className="focus-ring inline-flex items-center justify-center gap-2 transition-[transform,opacity] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
         style={{
           minHeight: 44,
           minWidth: 128,
           paddingBlock: 10,
           paddingInline: 22,
-          background: 'var(--fs-accent)',
-          color: 'var(--color-ink-on-accent)',
-          border: 'none',
+          background: 'var(--btn-primary-bg)',
+          color: 'var(--btn-primary-text)',
+          border: '1px solid transparent',
           borderRadius: 'var(--radius-full)',
           fontFamily: 'var(--font-body)',
           fontSize: 14,
@@ -169,6 +170,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CommunityFeed() {
   const { user } = useAuth();
+  const reducedMotion = useReducedMotion();
   const currentUserId = user?.id ?? null;
 
   const [posts, setPosts] = useState<FeedItem[]>([]);
@@ -410,8 +412,8 @@ export default function CommunityFeed() {
   const focusComposer = useCallback(() => {
     const el = document.getElementById('community-post-body');
     el?.focus();
-    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  }, []);
+    el?.scrollIntoView?.({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [reducedMotion]);
 
   const pullArmed = pullDistance > threshold;
 
@@ -465,6 +467,7 @@ export default function CommunityFeed() {
   return (
     <div
       dir="rtl"
+      lang="he"
       className="min-h-screen min-h-[100dvh]"
       {...handlers}
       style={{
@@ -484,14 +487,14 @@ export default function CommunityFeed() {
             disabled={manualRefreshing || loading}
             aria-label="רענון פיד"
             title="רענון פיד"
-            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
             style={{
               width: 44,
               height: 44,
               minWidth: 44,
               minHeight: 44,
               background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
+              border: '1px solid var(--color-border-strong)',
               color: 'var(--fs-ink)',
               cursor: manualRefreshing || loading ? 'wait' : 'pointer',
               opacity: loading ? 0.55 : 1,
@@ -542,7 +545,17 @@ export default function CommunityFeed() {
                 className="animate-spin motion-reduce:animate-none"
               />
             ) : (
-              <RefreshCw size={15} aria-hidden="true" />
+              <RefreshCw
+                size={15}
+                aria-hidden="true"
+                style={
+                  reducedMotion
+                    ? undefined
+                    : {
+                        transform: `rotate(${Math.min(180, Math.round((pullDistance / Math.max(threshold, 1)) * 180))}deg)`,
+                      }
+                }
+              />
             )}
             <span>
               {isRefreshing ? 'מרענן פיד…' : pullArmed ? 'שחררו לרענון' : 'משכו למטה לרענון'}
@@ -563,7 +576,7 @@ export default function CommunityFeed() {
             gap: 8,
             overflowX: 'auto',
             scrollbarWidth: 'none',
-            paddingBlockEnd: 2,
+            paddingBlock: 4,
           }}
         >
           {TOPIC_FILTERS.map((topic) => {
@@ -574,7 +587,7 @@ export default function CommunityFeed() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveTopic(topic.id)}
-                className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+                className={`focus-ring active:scale-[0.98] motion-reduce:active:scale-100 ${active ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
                 style={{
                   flexShrink: 0,
                   minWidth: 44,
@@ -582,7 +595,9 @@ export default function CommunityFeed() {
                   paddingBlock: 0,
                   paddingInline: 16,
                   borderRadius: 'var(--radius-full)',
-                  border: active ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
+                  border: active
+                    ? '2px solid var(--fs-accent)'
+                    : '1px solid var(--color-border-strong)',
                   background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                   color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                   fontFamily: 'var(--font-body)',
@@ -676,7 +691,7 @@ export default function CommunityFeed() {
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore}
-                  className="focus-ring inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
+                  className="focus-ring inline-flex items-center justify-center gap-2 transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
                   style={{
                     alignSelf: 'center',
                     minWidth: 128,
@@ -685,7 +700,7 @@ export default function CommunityFeed() {
                     paddingInline: 24,
                     background: 'var(--fs-surface)',
                     color: 'var(--fs-ink)',
-                    border: '1px solid var(--color-border)',
+                    border: '1px solid var(--color-border-strong)',
                     borderRadius: 'var(--radius-full)',
                     boxShadow: 'var(--shadow-card)',
                     fontFamily: 'var(--font-body)',

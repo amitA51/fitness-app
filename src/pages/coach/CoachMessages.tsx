@@ -178,6 +178,7 @@ function ThreadSearch({
           type="button"
           aria-label="ניקוי החיפוש"
           onClick={() => onChange('')}
+          className="focus-ring rounded-full active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
           style={{
             position: 'absolute',
             insetInlineEnd: 2,
@@ -234,8 +235,8 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
       style={{
         display: 'flex',
         gap: 0,
-        marginBottom: 16,
-        borderBottom: '2px solid var(--fs-surface-2)',
+        marginBlockEnd: 16,
+        borderBottom: '2px solid var(--color-separator)',
       }}
     >
       {TABS.map((tab, index) => {
@@ -251,20 +252,21 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab)}
             onKeyDown={(e) => onKeyDown(e, index)}
+            className="focus-ring rounded-t-[var(--radius-sm)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-[var(--fs-heading)]"
             style={{
               flex: 1,
               minHeight: 44,
               background: 'none',
               border: 'none',
               borderBottom: isActive ? '2px solid var(--fs-accent)' : '2px solid transparent',
-              marginBottom: -2,
+              marginBlockEnd: -2,
               fontFamily: 'var(--font-body)',
               fontSize: 14,
               fontWeight: isActive ? 700 : 500,
               color: isActive ? 'var(--fs-heading)' : 'var(--fs-muted)',
               cursor: 'pointer',
               padding: '0 8px',
-              transition: 'color 120ms ease, border-color 120ms ease, font-weight 120ms ease',
+              transition: 'color 120ms ease, border-color 120ms ease',
             }}
           >
             {TAB_LABELS[tab]}

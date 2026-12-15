@@ -49,19 +49,20 @@ interface MetricsTabProps {
 function DeltaChip({ field }: { field: MeasurementDelta }) {
   if (field.delta == null || field.delta === 0) {
     return (
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}>
+      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
         ללא שינוי
       </span>
     );
   }
   const good = isImprovement(field.key, field.delta);
-  const color = good ? 'var(--fs-accent)' : 'var(--fs-warn)';
+  const color = good ? 'var(--fs-accent-text)' : 'var(--fs-warn)';
   return (
     <span
       dir="ltr"
+      className="kinetic-number tabular-nums"
       style={{
         fontFamily: 'var(--font-mono)',
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         color,
         whiteSpace: 'nowrap',
@@ -78,8 +79,10 @@ function MeasurementRow({ field }: { field: MeasurementDelta }) {
       className="flex items-center gap-3 px-4 py-3"
       style={{
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
-        marginBottom: 8,
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
+        boxShadow: 'var(--elevation-1)',
+        marginBlockEnd: 8,
       }}
     >
       <div className="min-w-0" style={{ width: 64 }}>
@@ -164,7 +167,7 @@ export function MetricsTab({
             meta={`${pluralizeHe(weightPoints.length, HE_NOUNS.measurement)} · ${trendRangeLabel(weightPoints, 'ק״ג') ?? ''}`}
             valueUnit="ק״ג"
             htmlAxisLabels
-            icon={<Scale size={14} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />}
+            icon={<Scale size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />}
             ariaLabel="מגמת משקל גוף"
           />
         ) : (

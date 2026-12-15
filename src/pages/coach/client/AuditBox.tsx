@@ -108,12 +108,14 @@ export function AuditBox({ clientId }: { clientId: string }) {
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
+        className="focus-ring rounded-[var(--radius-md)] transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
         style={{
           width: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          paddingBottom: 10,
+          paddingInline: 4,
+          paddingBlockEnd: 10,
           background: 'none',
           border: 'none',
           cursor: 'pointer',

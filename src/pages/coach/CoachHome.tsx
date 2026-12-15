@@ -388,10 +388,10 @@ function CoachEmptyState({
           style={{
             padding: '20px 18px',
             background: 'var(--fs-surface)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius-2xl)',
             boxShadow: 'var(--elevation-1)',
-            marginBottom: 12,
+            marginBlockEnd: 12,
           }}
         >
           <h2
@@ -514,7 +514,7 @@ function AllActiveState() {
       style={{
         padding: '14px 16px',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
       }}
@@ -530,6 +530,7 @@ function AllActiveState() {
           alignItems: 'center',
           justifyContent: 'center',
           background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
+          border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
           color: 'var(--fs-accent-text)',
         }}
       >

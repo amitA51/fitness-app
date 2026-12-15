@@ -155,7 +155,7 @@ export function TrainingTab({
             className="px-4 py-2.5"
             style={{
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
               borderRadius: 'var(--radius-xl)',
               boxShadow: 'var(--elevation-1)',
             }}

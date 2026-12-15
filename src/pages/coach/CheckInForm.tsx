@@ -110,20 +110,21 @@ function RatingSelector({
             onClick={() => onChange(n)}
             aria-label={`${label} ${n} מתוך 5`}
             aria-pressed={value === n}
-            className="flex-1 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0"
+            className={`flex-1 kinetic-number tabular-nums active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0 ${value === n ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
             style={{
               minWidth: 44,
               minHeight: 44,
               borderRadius: 'var(--radius-md)',
-              background: value === n ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
-              color: value === n ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-              border: value === n ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+              background: value === n ? 'var(--nav-pill-bg)' : 'var(--fs-bg)',
+              color: value === n ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
+              border:
+                value === n ? '2px solid var(--fs-accent)' : '1px solid var(--color-border-strong)',
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
               cursor: 'pointer',
             }}
           >
-            {n}
+            <span dir="ltr">{n}</span>
           </button>
         ))}
       </div>
@@ -247,186 +248,197 @@ export function CheckInForm({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Section title="צ׳ק-אין שבועי">
-      <div className="mb-3">
-        <Input
-          label="משקל"
-          type="number"
-          inputMode="decimal"
-          value={weight}
-          onChange={(e) => {
-            setWeight(e.target.value);
+      <div
+        className="rounded-[var(--radius-2xl)] p-4 sm:p-5"
+        style={{
+          background: 'var(--fs-surface)',
+          border: '1px solid var(--color-border)',
+          boxShadow: 'var(--shadow-card)',
+        }}
+      >
+        <div className="mb-3">
+          <Input
+            label="משקל"
+            type="number"
+            inputMode="decimal"
+            value={weight}
+            onChange={(e) => {
+              setWeight(e.target.value);
+              if (retryCheckInId) setRetryCheckInId(null);
+            }}
+            placeholder="0.0"
+            aria-label="משקל"
+            unit="ק״ג"
+          />
+        </div>
+        <RatingSelector
+          label="מצב רוח"
+          value={mood}
+          onChange={(v) => {
+            setMood(v);
             if (retryCheckInId) setRetryCheckInId(null);
           }}
-          placeholder="0.0"
-          aria-label="משקל"
-          unit="ק״ג"
         />
-      </div>
-      <RatingSelector
-        label="מצב רוח"
-        value={mood}
-        onChange={(v) => {
-          setMood(v);
-          if (retryCheckInId) setRetryCheckInId(null);
-        }}
-      />
-      <RatingSelector
-        label="אנרגיה"
-        value={energy}
-        onChange={(v) => {
-          setEnergy(v);
-          if (retryCheckInId) setRetryCheckInId(null);
-        }}
-      />
-      <div className="mb-3">
-        <Textarea
-          label="הערות"
-          value={notes}
-          onChange={(e) => {
-            setNotes(e.target.value);
+        <RatingSelector
+          label="אנרגיה"
+          value={energy}
+          onChange={(v) => {
+            setEnergy(v);
             if (retryCheckInId) setRetryCheckInId(null);
           }}
-          rows={2}
-          placeholder="איך עבר השבוע?"
-          aria-label="הערות צ׳ק-אין"
         />
-      </div>
+        <div className="mb-3">
+          <Textarea
+            label="הערות"
+            value={notes}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              if (retryCheckInId) setRetryCheckInId(null);
+            }}
+            rows={2}
+            placeholder="איך עבר השבוע?"
+            aria-label="הערות צ׳ק-אין"
+          />
+        </div>
 
-      <div className="mb-4">
-        <span
-          className="block mb-2"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          תמונות התקדמות
-        </span>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="sr-only"
-          aria-label="הוספת תמונות התקדמות"
-          onChange={(e) => {
-            addFiles(e.target.files);
-            e.target.value = '';
-          }}
-        />
-
-        {photos.length > 0 && (
-          <div className="grid grid-cols-4 gap-2 mb-2">
-            {photos.map((p, i) => (
-              <div
-                key={p.url}
-                className="relative overflow-hidden"
-                style={{
-                  aspectRatio: '1 / 1',
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--fs-surface-2)',
-                  borderRadius: 'var(--radius-md)',
-                }}
-              >
-                <img
-                  src={p.url}
-                  alt={`תמונת התקדמות ${i + 1}`}
-                  className="w-full h-full"
-                  style={{ objectFit: 'cover' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(i)}
-                  aria-label={`הסרת תמונה ${i + 1}`}
-                  className="absolute active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                  style={{
-                    top: 0,
-                    insetInlineEnd: 0,
-                    width: 44,
-                    height: 44,
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'flex-end',
-                    padding: 4,
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 9999,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      background: 'var(--fs-panel)',
-                      color: 'var(--color-ink-on-dark)',
-                    }}
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </span>
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {photos.length < MAX_CHECKIN_PHOTOS && (
-          <Button
-            variant="secondary"
-            fullWidth
-            icon={<ImagePlus size={16} aria-hidden="true" />}
-            onClick={() => fileInputRef.current?.click()}
-            style={{ minHeight: 44 }}
-          >
-            הוספת תמונות התקדמות
-          </Button>
-        )}
-
-        {photoError && (
-          <p
-            role="alert"
-            className="mt-2"
+        <div className="mb-4">
+          <span
+            className="block mb-2"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 600,
-              color: 'var(--color-error-fg)',
+              color: 'var(--fs-muted)',
             }}
           >
-            {photoError}
+            תמונות התקדמות
+          </span>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            aria-label="הוספת תמונות התקדמות"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+
+          {photos.length > 0 && (
+            <div className="grid grid-cols-4 gap-2 mb-2">
+              {photos.map((p, i) => (
+                <div
+                  key={p.url}
+                  className="relative overflow-hidden"
+                  style={{
+                    aspectRatio: '1 / 1',
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  <img
+                    src={p.url}
+                    alt={`תמונת התקדמות ${i + 1}`}
+                    className="w-full h-full"
+                    style={{ objectFit: 'cover' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    aria-label={`הסרת תמונה ${i + 1}`}
+                    className="absolute active:scale-[0.95] motion-reduce:active:scale-100 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    style={{
+                      top: 0,
+                      insetInlineEnd: 0,
+                      width: 44,
+                      height: 44,
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'flex-end',
+                      padding: 4,
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 9999,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'var(--color-scrim)',
+                        border: '1px solid var(--color-border)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {photos.length < MAX_CHECKIN_PHOTOS && (
+            <Button
+              variant="secondary"
+              fullWidth
+              icon={<ImagePlus size={16} aria-hidden="true" />}
+              onClick={() => fileInputRef.current?.click()}
+              style={{ minHeight: 44 }}
+            >
+              הוספת תמונות התקדמות
+            </Button>
+          )}
+
+          {photoError && (
+            <p
+              role="alert"
+              className="mt-2"
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--color-error-fg)',
+              }}
+            >
+              {photoError}
+            </p>
+          )}
+
+          <p
+            className="mt-2"
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              color: 'var(--fs-muted)',
+              lineHeight: 1.5,
+            }}
+          >
+            התמונות פרטיות — רק המאמן שלכם יכול לצפות בהן. אפשר לצרף עד{' '}
+            <span dir="ltr">{MAX_CHECKIN_PHOTOS}</span> תמונות.
           </p>
-        )}
+        </div>
 
-        <p
-          className="mt-2"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-            lineHeight: 1.5,
-          }}
+        <Button
+          variant="primary"
+          fullWidth
+          isLoading={busy}
+          disabled={!hasAnyValue || busy}
+          onClick={submit}
+          style={{ minHeight: 48 }}
         >
-          התמונות פרטיות — רק המאמן שלכם יכול לצפות בהן. אפשר לצרף עד{' '}
-          <span dir="ltr">{MAX_CHECKIN_PHOTOS}</span> תמונות.
-        </p>
+          {retryCheckInId && !hasTextFields ? 'נסו שוב להעלות תמונות' : 'שמירת צ׳ק-אין'}
+        </Button>
       </div>
-
-      <Button
-        variant="primary"
-        fullWidth
-        isLoading={busy}
-        disabled={!hasAnyValue || busy}
-        onClick={submit}
-      >
-        {retryCheckInId && !hasTextFields ? 'נסו שוב להעלות תמונות' : 'שמירת צ׳ק-אין'}
-      </Button>
     </Section>
   );
 }

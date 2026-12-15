@@ -22,7 +22,7 @@ export function TypingDots({ label = 'שולח…' }: { label?: string }) {
         gap: 4,
         padding: '8px 12px',
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 999,
       }}
     >

@@ -148,9 +148,10 @@ function VerdictStrip({ verdict, onMessage }: { verdict: ClientVerdict; onMessag
       className="flex items-center gap-3"
       style={{
         padding: '12px 14px',
-        marginBottom: 12,
+        marginBlockEnd: 12,
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--shadow-card)',
       }}
     >

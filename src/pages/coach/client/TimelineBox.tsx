@@ -133,7 +133,7 @@ function IconCell({ children }: { children: React.ReactNode }) {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'var(--fs-bg)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-md)',
         color: 'var(--fs-accent-text)',
       }}
@@ -154,10 +154,10 @@ function EventRow({ event }: { event: TimelineEvent }) {
         className="flex items-start gap-3 px-4 py-3"
         style={{
           background: 'var(--fs-surface)',
-          border: '1px solid var(--fs-surface-2)',
+          border: '1px solid var(--color-border)',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--elevation-1)',
-          marginBottom: 8,
+          marginBlockEnd: 8,
         }}
       >
         <IconCell>
@@ -211,10 +211,10 @@ function EventRow({ event }: { event: TimelineEvent }) {
         className="flex items-start gap-3 px-4 py-3"
         style={{
           background: 'var(--fs-surface)',
-          border: '1px solid var(--fs-surface-2)',
+          border: '1px solid var(--color-border)',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--elevation-1)',
-          marginBottom: 8,
+          marginBlockEnd: 8,
         }}
       >
         <IconCell>

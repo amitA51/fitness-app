@@ -95,7 +95,7 @@ function StatusChip({ status }: { status: ScheduledWorkout['status'] }) {
         fontSize: 11,
         fontWeight: 600,
         color: meta.color,
-        border: `1px solid color-mix(in srgb, ${meta.color} 38%, transparent)`,
+        border: `1px solid color-mix(in srgb, ${meta.color} 38%, var(--color-border))`,
         borderRadius: 999,
         padding: '2px 8px',
         whiteSpace: 'nowrap',
@@ -129,16 +129,16 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
     <div
       style={{
         background: 'var(--fs-surface)',
-        border: `1px solid ${day.isToday ? 'var(--fs-accent)' : 'var(--fs-surface-2)'}`,
+        border: `1px solid ${day.isToday ? 'var(--fs-accent)' : 'var(--color-border)'}`,
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--elevation-1)',
         padding: '10px 12px',
-        marginBottom: 8,
+        marginBlockEnd: 8,
       }}
     >
       <div
         className="flex items-center justify-between"
-        style={{ marginBottom: items.length ? 8 : 0 }}
+        style={{ marginBlockEnd: items.length ? 8 : 0 }}
       >
         <span
           style={{
@@ -157,12 +157,12 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           type="button"
           onClick={() => onAdd(day.date)}
           aria-label={`הוספת אימון ל${WEEKDAY_LABEL[day.weekday]}`}
-          className="inline-flex items-center justify-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             width: 44,
             height: 44,
             borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border-strong)',
             background: 'var(--fs-bg)',
             color: 'var(--fs-accent-text)',
             cursor: 'pointer',
@@ -177,13 +177,13 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           key={item.id}
           type="button"
           onClick={() => onOpenItem(item)}
-          className="w-full flex items-center gap-2 text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="w-full flex items-center gap-2 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             background: 'var(--fs-bg)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius-md)',
             padding: '8px 10px',
-            marginTop: 6,
+            marginBlockStart: 6,
             minHeight: 44,
             cursor: 'pointer',
           }}
@@ -255,10 +255,10 @@ function TemplatePickerSheet({
               key={t.id}
               type="button"
               onClick={() => onPick(t)}
-              className="w-full text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className="w-full text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
               style={{
                 background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-md)',
                 padding: '12px 14px',
                 minHeight: 44,
@@ -292,18 +292,19 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+      className="w-full text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
       style={{
         background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-md)',
         padding: '12px 14px',
-        marginBottom: 8,
+        marginBlockEnd: 8,
         minHeight: 44,
         fontFamily: 'var(--font-body)',
         fontSize: 15,
         fontWeight: 600,
-        color: tone === 'danger' ? 'var(--color-error)' : 'var(--fs-ink)',
+        color: tone === 'danger' ? 'var(--color-error-fg)' : 'var(--fs-ink)',
+        cursor: 'pointer',
       }}
     >
       {label}
@@ -469,8 +470,8 @@ export function ScheduleCalendar({
             type="button"
             onClick={() => setWeekOffset((o) => o - 1)}
             aria-label="שבוע קודם"
-            className="inline-flex items-center justify-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-            style={{ width: 44, height: 44, color: 'var(--fs-ink)' }}
+            className="inline-flex items-center justify-center rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            style={{ width: 44, height: 44, color: 'var(--fs-ink)', cursor: 'pointer' }}
           >
             {/* RTL: "previous" points toward the inline-start (right edge) */}
             <ChevronRight size={20} aria-hidden="true" />
@@ -491,8 +492,8 @@ export function ScheduleCalendar({
             type="button"
             onClick={() => setWeekOffset((o) => o + 1)}
             aria-label="שבוע הבא"
-            className="inline-flex items-center justify-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-            style={{ width: 44, height: 44, color: 'var(--fs-ink)' }}
+            className="inline-flex items-center justify-center rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            style={{ width: 44, height: 44, color: 'var(--fs-ink)', cursor: 'pointer' }}
           >
             <ChevronLeft size={20} aria-hidden="true" />
           </button>

@@ -29,29 +29,43 @@ function PartCard({ effort, index }: { effort: CardioEffort; index: number }) {
         {effort.runType && ` · ${RUN_TYPE_LABELS[effort.runType]}`}
       </h3>
       <p className="cardio-part-line">
-        <span className="kinetic-number">{formatClock(effort.durationSec)}</span>
+        <span dir="ltr" className="kinetic-number tabular-nums">
+          {formatClock(effort.durationSec)}
+        </span>
         {dist && (
           <>
             {' · '}
-            <span className="kinetic-number">{dist.value}</span> {dist.unit}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {dist.value}
+            </span>{' '}
+            {dist.unit}
           </>
         )}
         {pace && (
           <>
             {' · '}
-            <span className="kinetic-number">{pace.value}</span> {pace.unit}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {pace.value}
+            </span>{' '}
+            {pace.unit}
           </>
         )}
         {effort.avgHr !== null && (
           <>
             {' · '}
-            דופק <span className="kinetic-number">{effort.avgHr}</span>
+            דופק{' '}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {effort.avgHr}
+            </span>
           </>
         )}
         {effort.sets > 1 && (
           <>
             {' · '}
-            <span className="kinetic-number">{effort.sets}</span> מקטעים
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {effort.sets}
+            </span>{' '}
+            מקטעים
           </>
         )}
       </p>

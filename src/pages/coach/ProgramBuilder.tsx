@@ -775,6 +775,7 @@ export default function ProgramBuilder({
               style={{
                 padding: '10px 12px',
                 background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-xl)',
               }}
             >
@@ -809,13 +810,13 @@ export default function ProgramBuilder({
                           return next;
                         })
                       }
-                      className="active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                      className={`active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ${isSelected ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
                       style={{
                         minHeight: 44,
                         borderRadius: 'var(--radius-md)',
                         border: isSelected
                           ? '2px solid var(--fs-accent)'
-                          : '1px solid var(--fs-surface-2)',
+                          : '1px solid var(--color-border-strong)',
                         background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                         color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                         fontFamily: 'var(--font-body)',
@@ -888,11 +889,12 @@ export default function ProgramBuilder({
             dir="rtl"
             onChange={handleTemplateSelect}
             defaultValue=""
+            className="focus-ring"
             style={{
               width: '100%',
               minHeight: 44,
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border-strong)',
               color: 'var(--fs-ink)',
               fontFamily: 'var(--font-body)',
               fontSize: 14,
@@ -974,7 +976,7 @@ export default function ProgramBuilder({
               className="mb-5 p-4"
               style={{
                 background: 'var(--fs-surface-2)',
-                border: `1px solid ${isInvalid ? 'var(--fs-warn)' : 'var(--fs-surface-2)'}`,
+                border: `1px solid ${isInvalid ? 'var(--fs-warn)' : 'var(--color-border)'}`,
                 borderRadius: 'var(--radius-xl)',
               }}
             >

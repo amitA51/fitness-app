@@ -78,29 +78,36 @@ export function NutritionTab({
       {target != null && (
         <div
           className="flex items-center justify-between px-4 py-3 mb-2"
-          style={{ background: 'var(--fs-surface)', border: '1px solid var(--fs-surface-2)' }}
+          style={{
+            background: 'var(--fs-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-xl)',
+            boxShadow: 'var(--elevation-1)',
+          }}
         >
           <span
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              letterSpacing: '-0.01em',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontWeight: 600,
               color: 'var(--fs-muted)',
             }}
           >
             יעד קלוריות פעיל
           </span>
           <span
-            dir="ltr"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 16,
               fontWeight: 700,
               fontVariantNumeric: 'tabular-nums',
-              color: 'var(--fs-accent)',
+              color: 'var(--fs-accent-text)',
             }}
           >
-            {target} קק"ל
+            <bdi dir="ltr" className="kinetic-number">
+              {target}
+            </bdi>{' '}
+            קק"ל
           </span>
         </div>
       )}

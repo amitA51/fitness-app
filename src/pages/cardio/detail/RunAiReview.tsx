@@ -251,6 +251,16 @@ export function RunAiReview({
         {streamingText && (
           <p className="run-review-text" dir="auto">
             {streamingText}
+            <span
+              aria-hidden="true"
+              className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+              style={{
+                width: 2,
+                height: 15,
+                borderRadius: 1,
+                background: 'var(--fs-accent)',
+              }}
+            />
           </p>
         )}
         {review && (

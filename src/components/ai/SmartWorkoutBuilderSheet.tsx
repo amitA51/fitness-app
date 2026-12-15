@@ -679,7 +679,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                   setPlan(null);
                   setError(null);
                 }}
-                className="inline-flex items-center gap-1 min-h-[44px] focus-ring"
+                className="inline-flex items-center gap-1 min-h-[44px] focus-ring transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -920,7 +920,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                           type="button"
                           onClick={() => handleRemoveExercise(item.exerciseId)}
                           aria-label={`הסרת ${item.exerciseName}`}
-                          className="inline-flex items-center justify-center shrink-0 focus-ring"
+                          className="inline-flex items-center justify-center shrink-0 focus-ring transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100"
                           style={{
                             width: 44,
                             height: 44,
@@ -956,7 +956,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                             disabled={item.targetSets <= 1}
                             onClick={() => handleAdjustSets(item.exerciseId, -1)}
                             aria-label={`הפחתת סט ל${item.exerciseName}`}
-                            className="inline-flex items-center justify-center focus-ring disabled:opacity-40"
+                            className="inline-flex items-center justify-center focus-ring transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100 disabled:opacity-40 disabled:active:scale-100"
                             style={{
                               width: 44,
                               height: 44,
@@ -987,7 +987,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                             disabled={item.targetSets >= 6}
                             onClick={() => handleAdjustSets(item.exerciseId, 1)}
                             aria-label={`הוספת סט ל${item.exerciseName}`}
-                            className="inline-flex items-center justify-center focus-ring disabled:opacity-40"
+                            className="inline-flex items-center justify-center focus-ring transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100 disabled:opacity-40 disabled:active:scale-100"
                             style={{
                               width: 44,
                               height: 44,
@@ -1431,7 +1431,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                   <button
                     type="button"
                     onClick={() => void handleGenerateAi()}
-                    className="inline-flex items-center gap-1.5 self-start min-h-[44px] focus-ring"
+                    className="inline-flex items-center gap-1.5 self-start min-h-[44px] focus-ring transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                     style={{
                       background: 'transparent',
                       border: 'none',

@@ -325,6 +325,7 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
                 <p className="rc-msg-text" dir="auto">
                   <span className="sr-only">המאמן: </span>
                   {streamingText}
+                  <span aria-hidden="true" className="rc-stream-cursor" />
                 </p>
               </div>
             ) : (

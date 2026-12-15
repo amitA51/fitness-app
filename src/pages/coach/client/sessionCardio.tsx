@@ -131,18 +131,25 @@ export function CardioTotals({ totals }: { totals: readonly CardioPeriodTotal[] 
             <span style={{ fontWeight: 600 }}>{p.label}:</span>{' '}
             {p.distance ? (
               <>
-                <span className="kinetic-number">{p.distance.value}</span> {p.distance.unit}{' '}
-                {p.countText}
+                <span dir="ltr" className="kinetic-number tabular-nums">
+                  {p.distance.value}
+                </span>{' '}
+                {p.distance.unit} {p.countText}
                 {p.clock && (
                   <>
                     {' · '}
-                    <span className="kinetic-number">{p.clock}</span>
+                    <span dir="ltr" className="kinetic-number tabular-nums">
+                      {p.clock}
+                    </span>
                   </>
                 )}
               </>
             ) : (
               <>
-                <span className="kinetic-number">{p.clock}</span> {p.countText}
+                <span dir="ltr" className="kinetic-number tabular-nums">
+                  {p.clock}
+                </span>{' '}
+                {p.countText}
               </>
             )}
           </li>

@@ -49,6 +49,7 @@ function DayChip({ day, selected, onToggle }: DayChipProps) {
       aria-pressed={selected}
       aria-label={`יום ${WEEKDAY_FULL_HE[day]}`}
       onClick={() => onToggle(day)}
+      className={`focus-ring active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 ${selected ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]'}`}
       style={{
         // 44px: the app's touch-target floor (used one-handed in a gym).
         minWidth: 44,
@@ -56,12 +57,12 @@ function DayChip({ day, selected, onToggle }: DayChipProps) {
         padding: '0 6px',
         fontSize: 13,
         fontFamily: 'var(--font-body)',
-        fontWeight: selected ? 700 : 400,
-        border: `2px solid ${selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)'}`,
-        background: selected ? 'var(--fs-primary)' : 'var(--fs-surface)',
-        color: selected ? 'var(--fs-accent)' : 'var(--fs-muted)',
+        fontWeight: selected ? 700 : 500,
+        borderRadius: 'var(--radius-md)',
+        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--color-border-strong)',
+        background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
+        color: selected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
         cursor: 'pointer',
-        transition: 'background 120ms, border-color 120ms, color 120ms',
       }}
     >
       {WEEKDAY_HE[day]}
@@ -159,6 +160,7 @@ export function RemindersBox({ clientId }: { clientId: string }) {
                 type="button"
                 aria-label="מחיקת תזכורת"
                 onClick={() => setDeleteConfirm({ open: true, id: r.id })}
+                className="focus-ring rounded-[var(--radius-md)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
                 style={{
                   minWidth: 44,
                   minHeight: 44,
@@ -168,7 +170,7 @@ export function RemindersBox({ clientId }: { clientId: string }) {
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  color: 'var(--color-error)',
+                  color: 'var(--color-error-fg)',
                   flexShrink: 0,
                 }}
               >
@@ -223,16 +225,17 @@ export function RemindersBox({ clientId }: { clientId: string }) {
             value={time}
             onChange={(e) => setTime(e.target.value)}
             aria-required="true"
+            className="focus-ring"
             style={{
               width: '100%',
               minHeight: 44,
               padding: '0 12px',
+              borderRadius: 'var(--radius-md)',
               fontFamily: 'var(--font-mono)',
               fontSize: 15,
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border-strong)',
               color: 'var(--fs-ink)',
-              outline: 'none',
             }}
           />
         </div>
@@ -266,8 +269,9 @@ export function RemindersBox({ clientId }: { clientId: string }) {
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              color: 'var(--color-error)',
-              marginBottom: 8,
+              fontWeight: 600,
+              color: 'var(--color-error-fg)',
+              marginBlockEnd: 8,
             }}
           >
             {formError}

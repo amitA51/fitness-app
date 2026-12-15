@@ -52,7 +52,7 @@ function isAbortLike(err: unknown, signal: AbortSignal): boolean {
   return false;
 }
 
-function WeeklyDebriefBody({ text }: { text: string }) {
+function WeeklyDebriefBody({ text, streaming = false }: { text: string; streaming?: boolean }) {
   const lines = useMemo(
     () =>
       text
@@ -65,13 +65,14 @@ function WeeklyDebriefBody({ text }: { text: string }) {
   return (
     <div dir="auto" className="space-y-2" style={{ textAlign: 'start' }}>
       {lines.map((line, index) => {
+        const isLast = index === lines.length - 1;
         const isBullet = /^[-•*]\s+/.test(line);
         const content = isBullet ? line.replace(/^[-•*]\s+/, '') : line;
         return (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
             key={index}
-            className={isBullet ? 'flex items-start gap-2' : undefined}
+            className={isBullet ? 'flex items-start gap-2.5' : undefined}
           >
             {isBullet && (
               <span
@@ -97,6 +98,18 @@ function WeeklyDebriefBody({ text }: { text: string }) {
               }}
             >
               {content}
+              {streaming && isLast && (
+                <span
+                  aria-hidden="true"
+                  className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+                  style={{
+                    width: 2,
+                    height: 14,
+                    borderRadius: 1,
+                    background: 'var(--fs-accent)',
+                  }}
+                />
+              )}
             </p>
           </div>
         );
@@ -446,33 +459,36 @@ export const WeeklyDebriefCard = memo(function WeeklyDebriefCard({
             {phase === 'streaming' && !displayText ? (
               <div className="space-y-2 py-1" role="status">
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '72%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '92%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <div
+                  className="animate-pulse motion-reduce:animate-none"
                   style={{
                     height: 12,
                     width: '84%',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                     background: 'var(--fs-surface-2)',
                   }}
                 />
                 <p className="sr-only">מאמן ה-AI מכין את הסיכום השבועי…</p>
               </div>
             ) : displayText ? (
-              <WeeklyDebriefBody text={displayText} />
+              <WeeklyDebriefBody text={displayText} streaming={phase === 'streaming'} />
             ) : null}
           </div>
 

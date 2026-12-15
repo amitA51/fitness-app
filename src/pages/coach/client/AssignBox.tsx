@@ -100,8 +100,9 @@ export function AssignBox({ clientId }: { clientId: string }) {
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 12,
-              color: 'var(--color-error)',
-              marginTop: 4,
+              fontWeight: 600,
+              color: 'var(--color-error-fg)',
+              marginBlockStart: 4,
             }}
           >
             {noteError}
