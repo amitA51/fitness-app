@@ -34,14 +34,6 @@ export interface WorkoutStreakResult {
   activeToday: boolean;
 }
 
-/** Local-time `YYYY-MM-DD` key — matches the format used across the codebase. */
-function toLocalDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 /**
  * Derive streak metrics from a list of workout sessions.
  *
@@ -58,7 +50,9 @@ export function useWorkoutStreak(sessions: readonly WorkoutSession[]): WorkoutSt
     const completedDays = new Set<string>();
     for (const session of sessions) {
       if (session.status !== 'completed') continue;
-      completedDays.add(toLocalDayKey(new Date(session.startTime)));
+      const startDate = new Date(session.startTime);
+      if (Number.isNaN(startDate.getTime())) continue;
+      completedDays.add(toRestDayKey(startDate));
     }
 
     if (completedDays.size === 0) {

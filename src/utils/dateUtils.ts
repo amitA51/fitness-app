@@ -1,5 +1,14 @@
 import { pluralizeHe } from './pluralizeHe';
 
+// Hoisted Intl formatters — avoids re-allocating locale lookup tables per call.
+const HE_SHORT_DATE_FMT = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'short' });
+const HE_LONG_DATE_FMT = new Intl.DateTimeFormat('he-IL', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const HE_TIME_FMT = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' });
+
 /**
  * Returns the start of the calendar week containing `d`, at local midnight.
  * Weeks start on SUNDAY (יום ראשון) — the Israeli week — so a Sunday workout
@@ -33,17 +42,22 @@ export const getWeekNumber = (d: Date) => {
 export const fmtDate = (d: string) => {
   const parsed = new Date(d);
   if (Number.isNaN(parsed.getTime())) return '';
-  if (isToday(d)) return 'היום';
+  const now = new Date();
+  if (
+    parsed.getFullYear() === now.getFullYear() &&
+    parsed.getMonth() === now.getMonth() &&
+    parsed.getDate() === now.getDate()
+  ) {
+    return 'היום';
+  }
   // Compare on calendar days normalized to local midnight, not raw 24h windows,
   // so a late-evening "yesterday" entry isn't mislabelled and future dates
   // (negative diffs) fall through to an absolute date instead of "לפני -N ימים".
   const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
-  const diff = Math.round(
-    (startOfDay(new Date()).getTime() - startOfDay(parsed).getTime()) / 86400000
-  );
+  const diff = Math.round((startOfDay(now).getTime() - startOfDay(parsed).getTime()) / 86400000);
   if (diff === 1) return 'אתמול';
   if (diff > 1 && diff < 7) return `לפני ${diff} ימים`;
-  return parsed.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' });
+  return HE_SHORT_DATE_FMT.format(parsed);
 };
 
 export const isToday = (d: string) => {
@@ -65,8 +79,7 @@ export const greeting = () => {
   return 'לילה טוב';
 };
 
-export const todayHe = () =>
-  new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+export const todayHe = () => HE_LONG_DATE_FMT.format(new Date());
 
 export const pad2 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
 
@@ -142,10 +155,7 @@ export function formatHebrewDate(dateStr: string): string {
 export function formatHebrewTime(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('he-IL', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return HE_TIME_FMT.format(date);
 }
 
 /**

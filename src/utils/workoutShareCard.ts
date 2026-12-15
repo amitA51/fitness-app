@@ -47,6 +47,11 @@ const SHARE_DATE_FORMATTER =
     ? new Intl.DateTimeFormat('he-IL', { dateStyle: 'long' })
     : null;
 
+const SHARE_VOLUME_FORMATTER =
+  typeof Intl !== 'undefined' && typeof Intl.NumberFormat === 'function'
+    ? new Intl.NumberFormat('he-IL')
+    : null;
+
 function readToken(name: string, fallback: string): string {
   try {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -325,7 +330,9 @@ export async function renderWorkoutShareCard(
       heroValue = stats.hero.value;
       heroLabel = stats.hero.label;
     } else if (stats.totalVolume > 0) {
-      heroValue = stats.totalVolume.toLocaleString('he-IL');
+      heroValue = SHARE_VOLUME_FORMATTER
+        ? SHARE_VOLUME_FORMATTER.format(stats.totalVolume)
+        : String(stats.totalVolume);
       heroLabel = 'ק״ג נפח כולל';
     } else {
       heroValue = String(stats.totalSets);

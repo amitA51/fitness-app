@@ -19,9 +19,12 @@ describe('exerciseImages', () => {
     );
   });
 
-  it('returns [] / undefined for unmapped exercises', () => {
+  it('returns [] / undefined for unmapped exercises and Object.prototype names', () => {
     expect(getExerciseImages('בולגריאן ספליט סקוואט | Bulgarian Split Squat')).toEqual([]);
     expect(getExerciseImage('Totally Made Up Movement')).toBeUndefined();
+    expect(getExerciseImages('toString')).toEqual([]);
+    expect(getExerciseImage('constructor')).toBeUndefined();
+    expect(getExerciseImages('__proto__')).toEqual([]);
   });
 
   it('handles empty / nullish input', () => {

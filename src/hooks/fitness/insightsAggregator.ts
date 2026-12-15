@@ -97,12 +97,12 @@ export function aggregateInsights(
   if (sessions.length === 0) return EMPTY;
 
   const nowMs = now.getTime();
-  const weekAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000;
-  const monthAgoMs = nowMs - 30 * 24 * 60 * 60 * 1000;
+  const weekAgoMs = nowMs - 7 * MS_PER_DAY;
+  const monthAgoMs = nowMs - 30 * MS_PER_DAY;
 
   // Week-over-week boundaries
-  const thisWeekStart = new Date(nowMs - 7 * 24 * 60 * 60 * 1000);
-  const lastWeekStart = new Date(nowMs - 14 * 24 * 60 * 60 * 1000);
+  const thisWeekStart = new Date(weekAgoMs);
+  const lastWeekStart = new Date(nowMs - 14 * MS_PER_DAY);
   const thisWeekStartStr = `${thisWeekStart.getFullYear()}-${String(thisWeekStart.getMonth() + 1).padStart(2, '0')}-${String(thisWeekStart.getDate()).padStart(2, '0')}`;
   const lastWeekStartStr = `${lastWeekStart.getFullYear()}-${String(lastWeekStart.getMonth() + 1).padStart(2, '0')}-${String(lastWeekStart.getDate()).padStart(2, '0')}`;
 
@@ -130,19 +130,19 @@ export function aggregateInsights(
 
     if (isCompleted) {
       totalWorkouts++;
-      const startMs = new Date(session.startTime).getTime();
-      if (startMs >= weekAgoMs) workoutsThisWeek++;
-      if (startMs >= monthAgoMs) workoutsThisMonth++;
+      const startDate = new Date(session.startTime);
+      const startMs = startDate.getTime();
+      if (Number.isFinite(startMs)) {
+        if (startMs >= weekAgoMs) workoutsThisWeek++;
+        if (startMs >= monthAgoMs) workoutsThisMonth++;
 
-      if (startMs > latestStartMs) {
-        latestStartMs = startMs;
-        latestSession = session;
-      }
+        if (startMs > latestStartMs) {
+          latestStartMs = startMs;
+          latestSession = session;
+        }
 
-      // Streak: collect unique local calendar dates from completed sessions only
-      const d = new Date(session.startTime);
-      if (!Number.isNaN(d.getTime())) {
-        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        // Streak: collect unique local calendar dates from completed sessions only
+        const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
         streakDateSet.add(dateStr);
       }
 
@@ -231,12 +231,10 @@ export function aggregateInsights(
   let lastWorkout: LastWorkoutSummary | null = null;
   if (latestSession) {
     const muscles = new Set<string>();
-    latestSession.exercises.forEach((e) => {
-      const m = e.muscleGroup || e.targetMuscle;
-      if (m && countsTowardMuscleWork(e)) muscles.add(m);
-    });
     let totalVolume = 0;
     for (const exercise of latestSession.exercises) {
+      const m = exercise.muscleGroup || exercise.targetMuscle;
+      if (m && countsTowardMuscleWork(exercise)) muscles.add(m);
       totalVolume += completedSetsVolume(exercise.sets);
     }
     lastWorkout = {
@@ -250,19 +248,23 @@ export function aggregateInsights(
 
   // --- POST-PASS: muscle groups days-since ---
   const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const muscleGroups: MuscleGroupLastTrained[] = Array.from(muscleLastDate.entries()).map(
-    ([muscle, date]) => ({
-      muscle,
-      lastDate: date,
-      daysSince: Math.floor((todayUtcMs - parseCalendarDayUtcMs(date)) / MS_PER_DAY),
-    })
-  );
-  const neglectedMuscles = muscleGroups.filter((mg) => mg.daysSince >= 7).map((mg) => mg.muscle);
+  const muscleGroups: MuscleGroupLastTrained[] = [];
+  const neglectedMuscles: string[] = [];
+  for (const [muscle, date] of muscleLastDate) {
+    const daysSince = Math.floor((todayUtcMs - parseCalendarDayUtcMs(date)) / MS_PER_DAY);
+    muscleGroups.push({ muscle, lastDate: date, daysSince });
+    if (daysSince >= 7) neglectedMuscles.push(muscle);
+  }
 
   // --- POST-PASS: PRs ---
-  const allPRs = Array.from(prMap.values());
-  const weekAgoDate = new Date(weekAgoMs);
-  const recentPRs = allPRs.filter((pr) => new Date(pr.date) >= weekAgoDate);
+  const allPRs: PersonalRecordEntry[] = [];
+  const recentPRs: PersonalRecordEntry[] = [];
+  for (const pr of prMap.values()) {
+    allPRs.push(pr);
+    if (new Date(pr.date).getTime() >= weekAgoMs) {
+      recentPRs.push(pr);
+    }
+  }
 
   // --- POST-PASS: week-over-week deltas ---
   const allExerciseIds = new Set([...thisWeekVolumes.keys(), ...lastWeekVolumes.keys()]);
@@ -321,10 +323,12 @@ export function computeStreak(
 ): { currentStreak: number; longestStreak: number } {
   if (dateSet.size === 0) return { currentStreak: 0, longestStreak: 0 };
 
-  const sortedAscMs = Array.from(dateSet)
-    .map(parseCalendarDayUtcMs)
-    .filter((ms) => Number.isFinite(ms))
-    .sort((a, b) => a - b);
+  const sortedAscMs: number[] = [];
+  for (const dateStr of dateSet) {
+    const ms = parseCalendarDayUtcMs(dateStr);
+    if (Number.isFinite(ms)) sortedAscMs.push(ms);
+  }
+  sortedAscMs.sort((a, b) => a - b);
 
   if (sortedAscMs.length === 0) return { currentStreak: 0, longestStreak: 0 };
 

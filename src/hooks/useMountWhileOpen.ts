@@ -22,7 +22,7 @@
 // Note `isOpen` is still passed through — the sheet needs it to run its own
 // enter/exit; this hook only decides whether the sheet exists at all.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * ModalOverlay's slowest exit is the content layer at 0.42s. 480ms clears it
@@ -39,38 +39,27 @@ export const OVERLAY_EXIT_MS = 480;
  * @param exitMs  Exit animation duration to wait out. Defaults to {@link OVERLAY_EXIT_MS}.
  */
 export function useMountWhileOpen(isOpen: boolean, exitMs: number = OVERLAY_EXIT_MS): boolean {
-  const [mounted, setMounted] = useState(isOpen);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  const [exiting, setExiting] = useState(false);
+
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    setExiting(!isOpen);
+  }
 
   useEffect(() => {
-    if (isOpen) {
-      // Reopening during the exit window cancels the pending unmount, so a
-      // fast close-then-open reuses the live subtree instead of tearing it down.
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      setMounted(true);
-      return;
-    }
+    if (!exiting) return;
 
-    // Already unmounted (or never opened) — nothing to wait for.
-    if (!mounted) return;
-
-    timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null;
-      setMounted(false);
+    const timer = setTimeout(() => {
+      setExiting(false);
     }, exitMs);
 
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
+      clearTimeout(timer);
     };
-  }, [isOpen, exitMs, mounted]);
+  }, [exiting, exitMs]);
 
-  return mounted;
+  return isOpen || exiting;
 }
 
 export default useMountWhileOpen;

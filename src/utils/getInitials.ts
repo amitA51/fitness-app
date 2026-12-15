@@ -20,12 +20,10 @@
  * getInitials(''); // → ''
  */
 export function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => word.length > 0)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase();
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const words = trimmed.split(/\s+/);
+  const first = words[0]?.[0] ?? '';
+  const second = words[1]?.[0] ?? '';
+  return (first + second).toUpperCase();
 }

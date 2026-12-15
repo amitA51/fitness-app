@@ -183,23 +183,19 @@ export const computeSessionStats = (
   } = options;
 
   const exercises = session.exercises || [];
-  const consideredSets = (ex: StatsExercise): StatsSet[] =>
-    (ex.sets || []).filter((s) => !excludeWarmup || !s.isWarmup);
 
-  const countsForVolume = (set: StatsSet): boolean =>
-    isSetCompleted(set) && (!requireWeightAndReps || Boolean(set.weight && set.reps));
-
-  const rpes: number[] = [];
+  let rpeSum = 0;
+  let rpeCount = 0;
   let totalVolume = 0;
   let completedSets = 0;
   let totalReps = 0;
   let targetSetsTotal = 0;
 
-  const exerciseStats: ExerciseStats[] = [];
+  const completedExerciseStats: ExerciseStats[] = [];
 
   for (const ex of exercises) {
     targetSetsTotal += ex.targetSets || 0;
-    const sets = consideredSets(ex);
+    const sets = ex.sets || [];
 
     let exerciseVolumeSum = 0;
     let exerciseCompleted = 0;
@@ -207,17 +203,21 @@ export const computeSessionStats = (
     let bestVolume = 0;
 
     for (const set of sets) {
+      if (excludeWarmup && set.isWarmup) continue;
       if (!isSetCompleted(set)) continue;
       exerciseCompleted += 1;
       completedSets += 1;
 
-      if (typeof set.rpe === 'number') rpes.push(set.rpe);
+      if (typeof set.rpe === 'number') {
+        rpeSum += set.rpe;
+        rpeCount += 1;
+      }
 
       // Reps are counted whenever the completed set has reps, independent of
       // the weight requirement that gates volume (matches WorkoutSummary).
       if (set.reps) totalReps += set.reps;
 
-      if (countsForVolume(set)) {
+      if (!requireWeightAndReps || Boolean(set.weight && set.reps)) {
         const vol = setVolume(set);
         totalVolume += vol;
         exerciseVolumeSum += vol;
@@ -228,16 +228,17 @@ export const computeSessionStats = (
       }
     }
 
-    exerciseStats.push({
-      name: ex.name,
-      setsCompleted: exerciseCompleted,
-      totalVolume: exerciseVolumeSum,
-      bestSet,
-    });
+    if (exerciseCompleted > 0) {
+      completedExerciseStats.push({
+        name: ex.name,
+        setsCompleted: exerciseCompleted,
+        totalVolume: exerciseVolumeSum,
+        bestSet,
+      });
+    }
   }
 
-  const completedExerciseStats = exerciseStats.filter((e) => e.setsCompleted > 0);
-  const avgRPE = rpes.length > 0 ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+  const avgRPE = rpeCount > 0 ? rpeSum / rpeCount : null;
 
   return {
     totalVolume,

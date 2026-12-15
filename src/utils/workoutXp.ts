@@ -14,13 +14,15 @@ export interface WorkoutXpInput {
   personalRecords?: number;
 }
 
+const nonNegative = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0);
+
 export function computeWorkoutXp({
   totalVolumeKg,
   completedSets,
   personalRecords = 0,
 }: WorkoutXpInput): number {
-  const volumeXp = Math.floor(totalVolumeKg / 100);
-  const setBonus = completedSets * 5;
-  const prBonus = personalRecords * 25;
+  const volumeXp = Math.floor(nonNegative(totalVolumeKg) / 100);
+  const setBonus = nonNegative(completedSets) * 5;
+  const prBonus = nonNegative(personalRecords) * 25;
   return volumeXp + setBonus + prBonus;
 }

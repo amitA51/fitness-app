@@ -70,18 +70,19 @@ export function totalsByDiscipline(
 ): DisciplineTotal[] {
   const totals = new Map<CardioDiscipline, DisciplineTotal>();
   for (const e of efforts) {
-    const t = totals.get(e.discipline) ?? {
-      discipline: e.discipline,
-      count: 0,
-      distanceKm: 0,
-      durationSec: 0,
-    };
-    totals.set(e.discipline, {
-      ...t,
-      count: t.count + 1,
-      distanceKm: t.distanceKm + e.distanceKm,
-      durationSec: t.durationSec + e.durationSec,
-    });
+    let t = totals.get(e.discipline);
+    if (!t) {
+      t = {
+        discipline: e.discipline,
+        count: 0,
+        distanceKm: 0,
+        durationSec: 0,
+      };
+      totals.set(e.discipline, t);
+    }
+    t.count += 1;
+    t.distanceKm += e.distanceKm;
+    t.durationSec += e.durationSec;
   }
   return order.flatMap((d) => totals.get(d) ?? []);
 }
@@ -101,18 +102,19 @@ export function totalsByActivity(
 ): ActivityTotal[] {
   const totals = new Map<CardioActivity, ActivityTotal>();
   for (const e of efforts) {
-    const t = totals.get(e.activity) ?? {
-      activity: e.activity,
-      count: 0,
-      distanceKm: 0,
-      durationSec: 0,
-    };
-    totals.set(e.activity, {
-      ...t,
-      count: t.count + 1,
-      distanceKm: t.distanceKm + e.distanceKm,
-      durationSec: t.durationSec + e.durationSec,
-    });
+    let t = totals.get(e.activity);
+    if (!t) {
+      t = {
+        activity: e.activity,
+        count: 0,
+        distanceKm: 0,
+        durationSec: 0,
+      };
+      totals.set(e.activity, t);
+    }
+    t.count += 1;
+    t.distanceKm += e.distanceKm;
+    t.durationSec += e.durationSec;
   }
   return [...totals.values()].sort((a, b) => b.durationSec - a.durationSec);
 }
@@ -168,14 +170,13 @@ export interface CardioRecords {
   longest: RecordEntry | null;
 }
 
-/** Running records (runs and treadmill runs) or another discipline's longest. */
-export function cardioRecords(
-  sessions: readonly WorkoutSession[],
-  discipline: CardioDiscipline = 'running'
+function cardioRecordsFromEfforts(
+  efforts: readonly DatedEffort[],
+  discipline: CardioDiscipline
 ): CardioRecords {
   const fastest = new Map<number, RecordEntry>();
   let longest: RecordEntry | null = null;
-  for (const e of datedEfforts(sessions)) {
+  for (const e of efforts) {
     if (e.discipline !== discipline) continue;
     const entryBase = { sessionId: e.sessionId, date: e.date, at: e.at };
     if (e.distanceKm > 0 && (longest === null || e.distanceKm > longest.distanceKm)) {
@@ -192,6 +193,14 @@ export function cardioRecords(
     }
   }
   return { fastest, longest };
+}
+
+/** Running records (runs and treadmill runs) or another discipline's longest. */
+export function cardioRecords(
+  sessions: readonly WorkoutSession[],
+  discipline: CardioDiscipline = 'running'
+): CardioRecords {
+  return cardioRecordsFromEfforts(datedEfforts(sessions), discipline);
 }
 
 export interface RecordHit {
@@ -221,7 +230,7 @@ export function recordsHeldBy(
   if (!mine) return [];
   const hadEarlier = efforts.some((e) => e.discipline === mine.discipline && e.at < mine.at);
   if (!hadEarlier) return [];
-  const records = cardioRecords(sessions, mine.discipline);
+  const records = cardioRecordsFromEfforts(efforts, mine.discipline);
   const hits: RecordHit[] = [];
   for (const d of RECORD_DISTANCES) {
     const r = records.fastest.get(d.km);
@@ -304,15 +313,17 @@ export interface PacePoint {
 
 /** Average pace of each run of at least 1 km, oldest → newest. */
 export function runPaceTrend(sessions: readonly WorkoutSession[], limit = 20): PacePoint[] {
-  return datedEfforts(sessions)
-    .filter((e) => e.discipline === 'running' && e.distanceKm >= 1 && e.durationSec > 0)
-    .map((e) => ({
+  const points: PacePoint[] = [];
+  for (const e of datedEfforts(sessions)) {
+    if (e.discipline !== 'running' || e.distanceKm < 1 || e.durationSec <= 0) continue;
+    points.push({
       at: e.at,
       date: e.date,
       secPerKm: e.durationSec / e.distanceKm,
       distanceKm: e.distanceKm,
-    }))
-    .slice(-limit);
+    });
+  }
+  return points.slice(-limit);
 }
 
 /**
@@ -324,14 +335,15 @@ export function bestRecentRun(
   now: Date = new Date(),
   days = 90
 ): DatedEffort | null {
-  const from = now.getTime() - days * 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  const from = nowMs - days * 24 * 60 * 60 * 1000;
   let best: DatedEffort | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const e of datedEfforts(sessions)) {
     if (
       e.discipline !== 'running' ||
       e.at < from ||
-      e.at > now.getTime() ||
+      e.at > nowMs ||
       e.distanceKm < 3 ||
       e.distanceKm > 21.1 ||
       e.durationSec <= 0

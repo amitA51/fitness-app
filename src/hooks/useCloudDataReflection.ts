@@ -108,11 +108,17 @@ interface PendingReflection {
  * the rows changed since the last pull), merge them locally, then notify.
  * Each realtime event used to refetch the table's ENTIRE history.
  */
-const reflectRows = async (table: ReflectedTable, pending: PendingReflection): Promise<void> => {
+const reflectRows = async (
+  table: ReflectedTable,
+  pending: PendingReflection,
+  isCancelled: () => boolean
+): Promise<void> => {
   const { pullTableRows } = await import('../services/supabaseSyncOrchestrator');
+  if (isCancelled()) return;
   const ids =
     pending.wholeTable || pending.ids.size > MAX_IDS_PER_REFLECTION ? undefined : [...pending.ids];
   await pullTableRows(table, ids);
+  if (isCancelled()) return;
   emitChangesForTables([table]);
 };
 
@@ -133,6 +139,7 @@ export function useCloudDataReflection(): void {
     if (!userId || isGuest) return;
 
     let cancelled = false;
+    let syncSeq = 0;
     const pending = new Map<ReflectedTable, PendingReflection>();
     let unsubscribers: Array<() => void> | null = null;
 
@@ -164,7 +171,7 @@ export function useCloudDataReflection(): void {
       entry.timer = setTimeout(() => {
         pending.delete(table);
         if (cancelled) return;
-        void reflectRows(table, entry).catch(() => {
+        void reflectRows(table, entry, () => cancelled).catch(() => {
           // Swallow: a failed reflection must not crash the app; the next
           // event (or routine pull) catches up.
         });
@@ -186,8 +193,9 @@ export function useCloudDataReflection(): void {
     // state is cached (getCoachLinkState), so re-checking on each foreground is
     // cheap; an unknown answer (offline) leaves the channels as they are.
     const syncSubscriptions = async () => {
+      const seq = ++syncSeq;
       const link = await getCoachLinkState().catch(() => null);
-      if (cancelled || link === null) return;
+      if (cancelled || seq !== syncSeq || link === null) return;
       const wanted = link.coachIds.length > 0;
       if (wanted && !unsubscribers) subscribe();
       else if (!wanted && unsubscribers) unsubscribe();

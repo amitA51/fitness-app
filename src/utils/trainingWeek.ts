@@ -20,7 +20,7 @@
 //   • an uncertain number is `null`, so the UI can omit the line entirely
 
 import type { WorkoutSession } from '../types';
-import { getWeekStart } from './dateUtils';
+import { getWeekStart, toLocalDateStr } from './dateUtils';
 import { completedSetsVolume } from './workoutMath';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,10 +54,13 @@ export function sessionVolume(session: WorkoutSession): number {
 export function sessionsInWeek(sessions: readonly WorkoutSession[], start: Date): WorkoutSession[] {
   const from = start.getTime();
   const to = from + WEEK_MS;
-  return completedOnly(sessions).filter((s) => {
+  const out: WorkoutSession[] = [];
+  for (const s of sessions) {
+    if (s.status !== 'completed') continue;
     const t = new Date(s.startTime).getTime();
-    return !Number.isNaN(t) && t >= from && t < to;
-  });
+    if (!Number.isNaN(t) && t >= from && t < to) out.push(s);
+  }
+  return out;
 }
 
 /** Sessions completed in the week that contains `now` (offset 0 = this week). */
@@ -71,9 +74,14 @@ export function sessionsThisWeek(
 
 /** Sunday 00:00 of the week holding the trainee's FIRST completed session. */
 function firstTrainingWeekStart(sessions: readonly WorkoutSession[]): number | null {
-  const completed = completedOnly(sessions);
-  if (completed.length === 0) return null;
-  const firstStart = Math.min(...completed.map((s) => new Date(s.startTime).getTime()));
+  let firstStart = Number.POSITIVE_INFINITY;
+  for (const s of sessions) {
+    if (s.status !== 'completed') continue;
+    const t = new Date(s.startTime).getTime();
+    if (Number.isFinite(t) && t < firstStart) {
+      firstStart = t;
+    }
+  }
   if (!Number.isFinite(firstStart)) return null;
   return getWeekStart(new Date(firstStart)).getTime();
 }
@@ -157,18 +165,21 @@ export function weeklyVolumeDeltaPct(
   sessions: readonly WorkoutSession[],
   now: Date = new Date()
 ): number | null {
-  const thisStart = weekStartAt(now);
-  const elapsed = now.getTime() - thisStart.getTime();
+  const thisStartMs = weekStartAt(now).getTime();
+  const nowMs = now.getTime();
+  const elapsed = nowMs - thisStartMs;
   if (elapsed <= 0) return null;
   const lastStart = weekStartAt(now, -1).getTime();
+  const lastCutoff = lastStart + elapsed;
 
   let current = 0;
   let previous = 0;
-  for (const session of completedOnly(sessions)) {
+  for (const session of sessions) {
+    if (session.status !== 'completed') continue;
     const t = new Date(session.startTime).getTime();
     if (Number.isNaN(t)) continue;
-    if (t >= thisStart.getTime() && t <= now.getTime()) current += sessionVolume(session);
-    else if (t >= lastStart && t <= lastStart + elapsed) previous += sessionVolume(session);
+    if (t >= thisStartMs && t <= nowMs) current += sessionVolume(session);
+    else if (t >= lastStart && t <= lastCutoff) previous += sessionVolume(session);
   }
 
   if (current <= 0 || previous <= 0) return null;
@@ -195,16 +206,20 @@ export function trainingWeekTotals(
   start: Date,
   untilMs: number = Number.POSITIVE_INFINITY
 ): TrainingWeekTotals {
-  const inWeek = sessionsInWeek(sessions, start).filter(
-    (s) => new Date(s.startTime).getTime() <= untilMs
-  );
+  const from = start.getTime();
+  const to = from + WEEK_MS;
+  let count = 0;
   let volume = 0;
   let durationSec = 0;
-  for (const s of inWeek) {
+  for (const s of sessions) {
+    if (s.status !== 'completed') continue;
+    const t = new Date(s.startTime).getTime();
+    if (Number.isNaN(t) || t < from || t >= to || t > untilMs) continue;
+    count += 1;
     volume += sessionVolume(s);
     durationSec += s.duration || 0;
   }
-  return { count: inWeek.length, volume, timeMin: Math.round(durationSec / 60) };
+  return { count, volume, timeMin: Math.round(durationSec / 60) };
 }
 
 /** This week vs last week, in the ONE definition both screens read. */
@@ -280,7 +295,7 @@ export function sessionsPerWeekSeries(
     const start = weekStartAt(now, offset);
     if (start.getTime() < firstWeek) continue;
     points.push({
-      weekStart: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`,
+      weekStart: toLocalDateStr(start),
       count: sessionsInWeek(completed, start).length,
       isCurrent: offset === 0,
     });

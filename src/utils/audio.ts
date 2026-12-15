@@ -24,6 +24,7 @@ export const setSoundEnabled = (enabled: boolean): void => {
 export const isSoundEnabled = (): boolean => _soundEnabled;
 
 function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
   if (_audioCtx) {
     if (_audioCtx.state === 'suspended') {
       _audioCtx.resume().catch(() => {});
@@ -75,14 +76,22 @@ export const playBeep = (frequency = 800, duration = 200): void => {
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
 
+    const safeDurationSec = Math.max(0.01, (Number.isFinite(duration) ? duration : 200) / 1000);
+    const now = audioContext.currentTime;
+
     oscillator.frequency.value = frequency;
     oscillator.type = 'sine';
 
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration / 1000);
+    gainNode.gain.setValueAtTime(0.3, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, now + safeDurationSec);
 
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + duration / 1000);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gainNode.disconnect();
+    };
+
+    oscillator.start(now);
+    oscillator.stop(now + safeDurationSec);
   } catch (e) {
     logger.app.warn('Audio playback failed', e);
   }
@@ -108,7 +117,7 @@ export const playWorkoutCompleteSound = (): void => {
 
 // Voice countdown
 export const speakCountdown = (number: number): void => {
-  if (!_soundEnabled) return;
+  if (!_soundEnabled || typeof window === 'undefined') return;
   if ('speechSynthesis' in window) {
     const utterance = new SpeechSynthesisUtterance(number.toString());
     utterance.lang = 'he-IL';
@@ -130,7 +139,7 @@ export const playDing = (): void => {
 
 // Speak text (for voice feedback)
 export const speak = (text: string, lang = 'he-IL'): void => {
-  if (!_soundEnabled) return;
+  if (!_soundEnabled || typeof window === 'undefined') return;
   if ('speechSynthesis' in window) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;

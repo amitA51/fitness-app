@@ -41,7 +41,7 @@ export const MOBILITY_EXERCISES: CatalogExercise[] = [
     defaultSets: 2,
     notes: 'מתיחה לחלק הקדמי של הירך אחרי סקוואטים.',
     tutorialText:
-      'אחזו בקרסול והביאו את העקב אל הישבן, ברכיים צמודות ואגן מוסובב קלות אחורה. החזיקו 30 שניות לכל רגל.',
+      'אחזו בקרסול והביאו את העקב אל הישבן, ברכיים צמודות ואגן מסובב קלות אחורה. החזיקו 30 שניות לכל רגל.',
     secondaryMuscles: [],
     equipment: 'bodyweight',
   },

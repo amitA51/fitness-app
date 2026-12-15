@@ -22,6 +22,7 @@ const isEntry = (raw: unknown): raw is Entry<unknown> =>
   typeof raw === 'object' &&
   raw !== null &&
   typeof (raw as { savedAt?: unknown }).savedAt === 'number' &&
+  Number.isFinite((raw as { savedAt: number }).savedAt) &&
   'value' in raw;
 
 /** The stored value, or null when there is none, it is malformed or older than `ttlMs`. */

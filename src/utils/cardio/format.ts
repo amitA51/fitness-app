@@ -18,6 +18,7 @@ export const UNIT_PACE_100M = 'ל־100 מ׳';
 export const UNIT_BPM = 'דופק';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
+const EN_INT_FORMAT = new Intl.NumberFormat('en-US');
 
 /** Seconds → "28:40" or "1:02:15". Negative/invalid → "0:00". */
 export function formatClock(totalSec: number | null | undefined): string {
@@ -45,7 +46,7 @@ export function formatKm(km: number | null | undefined): string {
 /** Metres → "1,500". */
 export function formatMeters(m: number | null | undefined): string {
   if (m == null || !Number.isFinite(m) || m <= 0) return '0';
-  return Math.round(m).toLocaleString('en-US');
+  return EN_INT_FORMAT.format(Math.round(m));
 }
 
 /** km/h → "24.3". */
@@ -137,6 +138,8 @@ export function parseClock(text: string): number | null {
 
 /** Parse a typed decimal ("5.2" or "5,2"). Null for empty / non-positive. */
 export function parseDecimal(text: string): number | null {
-  const n = Number(text.trim().replace(',', '.'));
-  return text.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const n = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : null;
 }

@@ -27,25 +27,31 @@ function emitChange(): void {
   }
 }
 
+const subscribeRestDays = (onStoreChange: () => void): (() => void) => {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(REST_DAYS_EVENT, onStoreChange);
+  const onStorage = (e: StorageEvent): void => {
+    if (e.key === REST_DAYS_KEY || e.key === null) {
+      ledgerVersion++;
+      onStoreChange();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(REST_DAYS_EVENT, onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
+};
+
+const getRestDaysSnapshot = (): number => ledgerVersion;
+const getRestDaysServerSnapshot = (): number => 0;
+
 /**
  * Re-renders the caller whenever the rest-day ledger changes anywhere
  * (WeeklyGrid toggle, future settings surface, another tab via storage event).
  */
 export function useRestDaysVersion(): number {
-  return useSyncExternalStore(
-    (onStoreChange) => {
-      window.addEventListener(REST_DAYS_EVENT, onStoreChange);
-      const onStorage = (e: StorageEvent): void => {
-        if (e.key === REST_DAYS_KEY) onStoreChange();
-      };
-      window.addEventListener('storage', onStorage);
-      return () => {
-        window.removeEventListener(REST_DAYS_EVENT, onStoreChange);
-        window.removeEventListener('storage', onStorage);
-      };
-    },
-    () => ledgerVersion
-  );
+  return useSyncExternalStore(subscribeRestDays, getRestDaysSnapshot, getRestDaysServerSnapshot);
 }
 
 /** Local-time `YYYY-MM-DD` key — matches the streak math's day format. */
@@ -89,8 +95,11 @@ export function addRestDay(dayKey: string): void {
 }
 
 export function removeRestDay(dayKey: string): void {
+  const days = readArray();
+  const next = days.filter((d) => d !== dayKey);
+  if (next.length === days.length) return;
   try {
-    localStorage.setItem(REST_DAYS_KEY, JSON.stringify(readArray().filter((d) => d !== dayKey)));
+    localStorage.setItem(REST_DAYS_KEY, JSON.stringify(next));
     emitChange();
   } catch (err) {
     logger.app.warn('Failed to remove rest day', err);

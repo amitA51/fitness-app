@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestReminderPermission, syncReminders } from '../services/localRemindersSync';
 import type { NotificationConfig } from '../services/notificationService';
 import { saveNotificationConfig } from '../services/notificationService';
@@ -36,17 +36,27 @@ export function useWorkoutReminderSchedule(config: NotificationConfig): WorkoutR
   const [time, setTimeState] = useState<string>(config.workoutReminderTime);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
-  const toggleDay = useCallback(
-    (day: number) => {
-      const next = days.includes(day)
-        ? days.filter((existing) => existing !== day)
-        : [...days, day].sort((a, b) => a - b);
-      setDays(next);
-      saveNotificationConfig({ workoutReminderDays: next });
-      void syncReminders();
-    },
-    [days]
-  );
+  const daysRef = useRef(days);
+  daysRef.current = days;
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const toggleDay = useCallback((day: number) => {
+    const current = daysRef.current;
+    const next = current.includes(day)
+      ? current.filter((existing) => existing !== day)
+      : [...current, day].sort((a, b) => a - b);
+    daysRef.current = next;
+    setDays(next);
+    saveNotificationConfig({ workoutReminderDays: next });
+    void syncReminders();
+  }, []);
 
   const setTime = useCallback((value: string) => {
     setTimeState(value);
@@ -59,17 +69,19 @@ export function useWorkoutReminderSchedule(config: NotificationConfig): WorkoutR
 
   const requestEnable = useCallback(async () => {
     const result = await requestReminderPermission();
-    if (result === 'denied') {
-      setPermissionDenied(true);
-      return false;
+    const denied = result === 'denied';
+    if (isMountedRef.current) {
+      setPermissionDenied(denied);
     }
-    setPermissionDenied(false);
-    return true;
+    return !denied;
   }, []);
 
   const resync = useCallback(() => {
     void syncReminders();
   }, []);
 
-  return { days, time, permissionDenied, toggleDay, setTime, requestEnable, resync };
+  return useMemo(
+    () => ({ days, time, permissionDenied, toggleDay, setTime, requestEnable, resync }),
+    [days, time, permissionDenied, toggleDay, setTime, requestEnable, resync]
+  );
 }

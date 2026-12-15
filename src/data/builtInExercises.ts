@@ -1507,8 +1507,10 @@ export const getBUILT_IN_EXERCISES = (now: string): Omit<PersonalExercise, 'id' 
 // to users who deleted it.
 
 /** English half of a bilingual `'עברית | English'` catalog name. */
-const englishOf = (name: string | undefined): string =>
-  (name ?? '').slice((name ?? '').lastIndexOf('|') + 1).trim();
+const englishOf = (name: string | undefined): string => {
+  const raw = name ?? '';
+  return raw.slice(raw.lastIndexOf('|') + 1).trim();
+};
 
 /** The cardio activities added on 2026-10-12, a release of their own. */
 const CARDIO_RELEASE_2026_10 = new Set([
@@ -1523,20 +1525,20 @@ const CARDIO_RELEASE_2026_10 = new Set([
 
 type CatalogEntry = Omit<PersonalExercise, 'id' | 'createdAt' | 'lastUsed' | 'useCount'>;
 
+const MODULAR_2026_07: CatalogEntry[] = [];
+const CARDIO_2026_10: CatalogEntry[] = [];
+for (const ex of MODULAR_EXERCISE_GROUPS) {
+  if (CARDIO_RELEASE_2026_10.has(englishOf(ex.name))) {
+    CARDIO_2026_10.push(ex);
+  } else {
+    MODULAR_2026_07.push(ex);
+  }
+}
+
 const RELEASES: readonly { id: string; exercises: readonly CatalogEntry[] }[] = [
   { id: '2026-04-original', exercises: STATIC_BUILT_IN_EXERCISES },
-  {
-    id: '2026-07-modular',
-    exercises: MODULAR_EXERCISE_GROUPS.filter(
-      (ex) => !CARDIO_RELEASE_2026_10.has(englishOf(ex.name))
-    ),
-  },
-  {
-    id: '2026-10-cardio',
-    exercises: MODULAR_EXERCISE_GROUPS.filter((ex) =>
-      CARDIO_RELEASE_2026_10.has(englishOf(ex.name))
-    ),
-  },
+  { id: '2026-07-modular', exercises: MODULAR_2026_07 },
+  { id: '2026-10-cardio', exercises: CARDIO_2026_10 },
   { id: '2026-10-library', exercises: LIBRARY_EXPANSION_2026_10 },
 ];
 

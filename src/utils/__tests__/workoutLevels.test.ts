@@ -35,4 +35,10 @@ describe('levelFromXp', () => {
     expect(intoLevel).toBe(30);
     expect(levelSpan).toBe(xpForLevel(5) - xpForLevel(4));
   });
+
+  it('clamps negative and non-finite XP cleanly to level 1 without returning NaN', () => {
+    expect(levelFromXp(-500)).toEqual({ level: 1, intoLevel: 0, levelSpan: 100 });
+    expect(levelFromXp(Number.NaN)).toEqual({ level: 1, intoLevel: 0, levelSpan: 100 });
+    expect(xpForLevel(Number.NaN)).toBe(0);
+  });
 });

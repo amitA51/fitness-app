@@ -22,19 +22,23 @@ export function useHealthAutoImport(): void {
     // Web browsers have neither Apple Health nor Health Connect — exit before
     // attaching listeners or dynamically fetching the native health chunk.
     if (!isNativePlatform()) return;
+    let cancelled = false;
     let running = false;
 
     const run = async () => {
-      if (running || document.visibilityState !== 'visible') return;
+      if (cancelled || running || document.visibilityState !== 'visible') return;
       running = true;
       try {
         const health = await import('../services/health/healthImport');
+        if (cancelled) return;
         if (!health.healthPlatform() || !health.isHealthConnectedHere()) return;
         const last = health.lastHealthImportAt() ?? 0;
         if (Date.now() - last < HEALTH_IMPORT_EVERY_MS) return;
         await health.importHealth();
       } catch (err) {
-        logger.sync.warn('health: auto-import failed', err);
+        if (!cancelled) {
+          logger.sync.warn('health: auto-import failed', err);
+        }
       } finally {
         running = false;
       }
@@ -43,6 +47,9 @@ export function useHealthAutoImport(): void {
     void run();
     const onVisible = () => void run();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [status]);
 }

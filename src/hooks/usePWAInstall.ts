@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
   type PWAInstallSnapshot,
   getPWAInstallSnapshot,
@@ -21,9 +21,14 @@ export function usePWAInstall(): UsePWAInstallResult {
     getPWAInstallSnapshot
   );
   const install = useCallback(() => promptPWAInstall(), []);
-  return {
-    ...snapshot,
-    isNativeShell: isNativePlatform(),
-    install,
-  };
+  const isNativeShell = isNativePlatform();
+
+  return useMemo(
+    () => ({
+      ...snapshot,
+      isNativeShell,
+      install,
+    }),
+    [snapshot, isNativeShell, install]
+  );
 }

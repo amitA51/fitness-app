@@ -239,7 +239,7 @@ export const STRETCHING_EXERCISES: CatalogExercise[] = [
     defaultSets: 2,
     notes: 'מותחת את הצד האחורי ומחממת כתפיים ובטן בתנועה אחת.',
     tutorialText:
-      'מעמידה, התקפלו וגעו ברצפה. הליכו עם הידיים קדימה עד פלאנק, ואז הליכו עם הרגליים אל הידיים ברגליים כמעט ישרות.',
+      'מעמידה, התקפלו וגעו ברצפה. צעדו עם הידיים קדימה עד פלאנק, ואז צעדו עם הרגליים אל הידיים ברגליים כמעט ישרות.',
     secondaryMuscles: ['Shoulders', 'Core', 'Calves'],
     equipment: 'bodyweight',
   },

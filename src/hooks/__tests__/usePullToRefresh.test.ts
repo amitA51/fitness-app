@@ -85,4 +85,53 @@ describe('usePullToRefresh — armed haptic', () => {
 
     expect(triggerHapticEffect).toHaveBeenCalledTimes(2);
   });
+
+  it('resets pull state on touchcancel so interrupted gestures never stick', () => {
+    const { result } = setup();
+    act(() => result.current.handlers.onTouchStart(touchAt(0)));
+    act(() => result.current.handlers.onTouchMove(touchAt(THRESHOLD + 10)));
+    expect(result.current.isPulling).toBe(true);
+    expect(result.current.pullDistance).toBe(THRESHOLD + 10);
+
+    act(() => result.current.handlers.onTouchCancel());
+    expect(result.current.isPulling).toBe(false);
+    expect(result.current.pullDistance).toBe(0);
+  });
+
+  it('prevents concurrent duplicate refreshes and handles unmount mid-refresh cleanly', async () => {
+    let release = () => {};
+    const onRefresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        })
+    );
+    const { result, unmount } = renderHook(() =>
+      usePullToRefresh({ onRefresh, threshold: THRESHOLD })
+    );
+
+    act(() => result.current.handlers.onTouchStart(touchAt(0)));
+    act(() => result.current.handlers.onTouchMove(touchAt(THRESHOLD + 10)));
+
+    let firstEnd!: Promise<void>;
+    act(() => {
+      firstEnd = result.current.handlers.onTouchEnd();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Attempt a second pull while refresh is still active — must be ignored.
+    act(() => result.current.handlers.onTouchStart(touchAt(0)));
+    act(() => result.current.handlers.onTouchMove(touchAt(THRESHOLD + 10)));
+    await act(async () => {
+      await result.current.handlers.onTouchEnd();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Unmount before the promise settles — must not throw or warn.
+    unmount();
+    await act(async () => {
+      release();
+      await firstEnd;
+    });
+  });
 });

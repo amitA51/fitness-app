@@ -61,9 +61,13 @@ const DAY_DETAILS: Record<
   Legs: { dayHe: 'רגליים · דגש היפרטרופיה', exerciseCount: 7 },
 };
 
+const BLOCK_BY_WEEK: ReadonlyMap<number, BbtProgramBlockMetadata> = new Map(
+  BBT_PROGRAM_METADATA.blocks.flatMap((block) => block.weeks.map((week) => [week, block] as const))
+);
+
 /** Metadata-only block lookup. It never resolves the generated exercise catalog. */
 export const getBlockForWeek = (week: number): { name: string; nameHe: string } => {
-  const block = BBT_PROGRAM_METADATA.blocks.find((candidate) => candidate.weeks.includes(week));
+  const block = BLOCK_BY_WEEK.get(week);
   return block ? { name: block.name, nameHe: block.nameHe } : { name: '', nameHe: '' };
 };
 
@@ -75,7 +79,7 @@ export const getProgramDayMetadata = (
   week: number,
   dayType: TrainingDay
 ): BbtProgramDayMetadata | null => {
-  const block = BBT_PROGRAM_METADATA.blocks.find((candidate) => candidate.weeks.includes(week));
+  const block = BLOCK_BY_WEEK.get(week);
   const day = DAY_DETAILS[dayType];
   if (!block || !day) return null;
 

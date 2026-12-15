@@ -13,6 +13,12 @@ import {
   formatVolume as formatVolumeRaw,
 } from './dateUtils';
 
+const HE_WEEKDAY_SHORT_DATE_FMT = new Intl.DateTimeFormat('he-IL', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
 /**
  * Human, RTL-friendly date label for a workout row.
  *
@@ -37,11 +43,7 @@ export const formatDate = (dateLike: string | Date): string => {
   if (diffDays === 0) return 'היום';
   if (diffDays === 1) return 'אתמול';
 
-  return date.toLocaleDateString('he-IL', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  return HE_WEEKDAY_SHORT_DATE_FMT.format(date);
 };
 
 /**

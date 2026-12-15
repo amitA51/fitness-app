@@ -21,6 +21,26 @@ const FOCUSABLE_SELECTOR =
 // Tracks active focus-trap containers so stacked modals never fight over Tab/Escape.
 const activeTrapStack: HTMLElement[] = [];
 
+// Reference-counted body scroll lock so stacked modals never unlock scroll prematurely.
+let scrollLockCount = 0;
+let savedBodyOverflow = '';
+
+function acquireScrollLock(): void {
+  if (scrollLockCount === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  scrollLockCount++;
+}
+
+function releaseScrollLock(): void {
+  if (scrollLockCount === 0) return;
+  scrollLockCount--;
+  if (scrollLockCount === 0) {
+    document.body.style.overflow = savedBodyOverflow;
+  }
+}
+
 function isElementHiddenOrDisabled(
   el: HTMLElement,
   container: HTMLElement,
@@ -104,12 +124,14 @@ export function useFocusTrap(
     initialFocus,
   } = isLegacyMode ? {} : options || {};
 
-  const originalOverflowRef = useRef<string>('');
   const autoFocusTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isActive || !containerRef.current) return;
 
+    let cancelled = false;
     const container = containerRef.current;
     const previouslyFocusedElement = document.activeElement as HTMLElement | null;
 
@@ -117,8 +139,7 @@ export function useFocusTrap(
 
     // Lock scroll when modal opens (new mode only)
     if (lockScroll) {
-      originalOverflowRef.current = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+      acquireScrollLock();
     }
 
     const getFocusable = () => getFocusableElements(container);
@@ -127,9 +148,9 @@ export function useFocusTrap(
       // Only the topmost active focus trap handles Tab/Escape so stacked modals don't fight.
       if (activeTrapStack[activeTrapStack.length - 1] !== container) return;
 
-      if (e.key === 'Escape' && closeOnEscape && onClose) {
+      if (e.key === 'Escape' && closeOnEscape && onCloseRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -189,6 +210,8 @@ export function useFocusTrap(
     // in a destructive confirm), otherwise the first focusable element.
     if (autoFocus) {
       autoFocusTimerRef.current = setTimeout(() => {
+        autoFocusTimerRef.current = undefined;
+        if (cancelled) return;
         const preferred = initialFocus ? container.querySelector<HTMLElement>(initialFocus) : null;
         const validPreferred =
           preferred && !isElementHiddenOrDisabled(preferred, container, true) ? preferred : null;
@@ -203,14 +226,18 @@ export function useFocusTrap(
     }
 
     return () => {
+      cancelled = true;
       document.removeEventListener('keydown', handleKeyDown);
       const stackIdx = activeTrapStack.lastIndexOf(container);
       if (stackIdx !== -1) {
         activeTrapStack.splice(stackIdx, 1);
       }
-      if (autoFocusTimerRef.current) clearTimeout(autoFocusTimerRef.current);
+      if (autoFocusTimerRef.current !== undefined) {
+        clearTimeout(autoFocusTimerRef.current);
+        autoFocusTimerRef.current = undefined;
+      }
       if (lockScroll) {
-        document.body.style.overflow = originalOverflowRef.current;
+        releaseScrollLock();
       }
       if (restoreFocus && previouslyFocusedElement?.isConnected) {
         previouslyFocusedElement.focus?.();
@@ -220,7 +247,6 @@ export function useFocusTrap(
     isActive,
     containerRef,
     closeOnEscape,
-    onClose,
     lockScroll,
     autoFocus,
     restoreFocus,

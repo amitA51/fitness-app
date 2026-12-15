@@ -24,9 +24,14 @@ const roundKg = (value: number): number =>
   Math.round(value * DECIMAL_PRECISION) / DECIMAL_PRECISION;
 
 const normalizePlates = (plates: readonly number[]): number[] => {
-  return [...new Set(plates.filter((plate) => Number.isFinite(plate) && plate > 0))]
-    .sort((a, b) => b - a)
-    .map(roundKg);
+  const unique = new Set<number>();
+  for (const plate of plates) {
+    if (Number.isFinite(plate) && plate > 0) {
+      const rounded = roundKg(plate);
+      if (rounded > 0) unique.add(rounded);
+    }
+  }
+  return Array.from(unique).sort((a, b) => b - a);
 };
 
 export function calculateBarbellPlateLoad(
@@ -46,16 +51,18 @@ export function calculateBarbellPlateLoad(
   }
 
   let remainingPerSide = roundKg((targetWeight - barWeight) / 2);
+  let loadedPerSideRaw = 0;
   const platesPerSide: number[] = [];
 
   for (const plate of availablePlates) {
     while (remainingPerSide + EPSILON >= plate) {
       platesPerSide.push(plate);
+      loadedPerSideRaw += plate;
       remainingPerSide = roundKg(remainingPerSide - plate);
     }
   }
 
-  const loadedPerSide = roundKg(platesPerSide.reduce((sum, plate) => sum + plate, 0));
+  const loadedPerSide = roundKg(loadedPerSideRaw);
   const loadedWeight = roundKg(barWeight + loadedPerSide * 2);
   const remainderKg = roundKg(targetWeight - loadedWeight);
 

@@ -42,10 +42,13 @@ describe('exercise search aliases', () => {
     expect(searchAliasesFor("היפ ת'ראסט | Hip Thrust")).toContain('היפ ת׳ראסט | Hip Thrust');
   });
 
-  it('returns nothing extra for user-created and empty names', () => {
+  it('returns nothing extra for user-created, empty, and Object.prototype names', () => {
     expect(searchAliasesFor('התרגיל שלי')).toEqual([]);
     expect(searchAliasesFor('')).toEqual([]);
     expect(searchAliasesFor(undefined)).toEqual([]);
+    expect(searchAliasesFor('toString')).toEqual([]);
+    expect(searchAliasesFor('constructor')).toEqual([]);
+    expect(searchAliasesFor('__proto__')).toEqual([]);
   });
 
   it('keys every alias on an exercise that exists', () => {

@@ -72,6 +72,7 @@ export function useStravaAutoSync(): void {
           if (!pending && now - readNumber(STATUS_CHECKED_KEY) < STATUS_RECHECK_MS) return;
           writeStorage(STATUS_CHECKED_KEY, String(now));
           const { fetchStravaStatus } = await import('../services/strava/stravaApi');
+          if (!active) return;
           const res = await fetchStravaStatus();
           if (!active || !res.ok || !res.connected) return;
           writeStorage(STRAVA_PENDING_KEY, null);

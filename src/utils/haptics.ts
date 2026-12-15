@@ -39,6 +39,8 @@ const getNativeHaptics = (): Promise<HapticsPlugin | undefined> => {
 const impactStyleFor = (ms: number): ImpactStyle =>
   ms <= 15 ? 'LIGHT' : ms <= 45 ? 'MEDIUM' : 'HEAVY';
 
+const pendingNativeTimers = new Set<ReturnType<typeof setTimeout>>();
+
 const playNative = (pattern: number[]): void => {
   void getNativeHaptics().then((plugin) => {
     if (!plugin) return;
@@ -48,8 +50,15 @@ const playNative = (pattern: number[]): void => {
       if (index % 2 === 0 && ms > 0) {
         const style = impactStyleFor(ms);
         const fire = () => void plugin.impact({ style }).catch(() => undefined);
-        if (offset === 0) fire();
-        else setTimeout(fire, offset);
+        if (offset === 0) {
+          fire();
+        } else {
+          const timer = setTimeout(() => {
+            pendingNativeTimers.delete(timer);
+            fire();
+          }, offset);
+          pendingNativeTimers.add(timer);
+        }
       }
       offset += ms;
     });
@@ -179,6 +188,10 @@ export const triggerHapticIntensity = (intensity: HapticIntensity = 'light'): vo
  * is always safe).
  */
 export const stopHaptic = (): void => {
+  for (const timer of pendingNativeTimers) {
+    clearTimeout(timer);
+  }
+  pendingNativeTimers.clear();
   if (!supportsVibration()) return;
   try {
     navigator.vibrate(0);

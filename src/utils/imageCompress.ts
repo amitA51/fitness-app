@@ -62,9 +62,10 @@ export async function compressImageToWebP(
     throw new ImageCompressError('decode_failed');
   }
 
+  let canvas: HTMLCanvasElement | null = null;
   try {
     const { width, height } = scaledSize(bitmap.width, bitmap.height, maxDim);
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
@@ -75,7 +76,7 @@ export async function compressImageToWebP(
     ctx.drawImage(bitmap, 0, 0, width, height);
 
     const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((b) => resolve(b), 'image/webp', quality);
+      canvas?.toBlob((b) => resolve(b), 'image/webp', quality);
     });
 
     // toBlob yields null when WebP isn't supported by the encoder.
@@ -90,5 +91,10 @@ export async function compressImageToWebP(
     return blob;
   } finally {
     bitmap.close();
+    if (canvas) {
+      // Release backing bitmap memory immediately on iOS WebKit.
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }

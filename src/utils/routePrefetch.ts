@@ -21,11 +21,15 @@ const routePrefetchMap: Record<string, () => Promise<unknown>> = {
 const prefetchedRoutes = new Set<string>();
 
 export function prefetchRoute(path: string) {
-  const base = path.split('/')[1] ? `/${path.split('/')[1]}` : '/';
+  const firstSegment = path.split('/')[1];
+  const base = firstSegment ? `/${firstSegment}` : '/';
   const key = base === '/detail' || base === '/workout' ? path.replace(/\/[^/]+$/, '') : base;
   const loader = routePrefetchMap[key];
   if (loader && !prefetchedRoutes.has(key)) {
     prefetchedRoutes.add(key);
-    loader().catch(() => {});
+    loader().catch(() => {
+      // Allow retry if a transient network error occurred while prefetching.
+      prefetchedRoutes.delete(key);
+    });
   }
 }

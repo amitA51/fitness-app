@@ -127,24 +127,39 @@ export const useHaptics = () => {
     [triggerEffect]
   );
 
-  return {
-    // Basic haptic
-    triggerHaptic,
+  return useMemo(
+    () => ({
+      // Basic haptic
+      triggerHaptic,
 
-    // Advanced effects
-    triggerEffect,
-    stopHaptic,
+      // Advanced effects
+      triggerEffect,
+      stopHaptic,
 
-    // Convenience methods
-    hapticSuccess,
-    hapticError,
-    hapticWarning,
-    hapticTap,
-    hapticSelection,
-    hapticNotification,
+      // Convenience methods
+      hapticSuccess,
+      hapticError,
+      hapticWarning,
+      hapticTap,
+      hapticSelection,
+      hapticNotification,
 
-    // Device capabilities info
-    isSupported: capabilities.supportsVibration,
-    isIOS: capabilities.isIOS,
-  };
+      // Device capabilities info
+      isSupported: capabilities.supportsVibration,
+      isIOS: capabilities.isIOS,
+    }),
+    [
+      triggerHaptic,
+      triggerEffect,
+      stopHaptic,
+      hapticSuccess,
+      hapticError,
+      hapticWarning,
+      hapticTap,
+      hapticSelection,
+      hapticNotification,
+      capabilities.supportsVibration,
+      capabilities.isIOS,
+    ]
+  );
 };

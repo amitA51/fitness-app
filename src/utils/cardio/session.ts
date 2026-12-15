@@ -161,8 +161,12 @@ function hasStrengthWork(ex: WorkoutExercise): boolean {
  * strength session that happens to contain cardio.
  */
 export function isCardioSession(session: Pick<WorkoutSession, 'exercises'>): boolean {
-  const exercises = session.exercises ?? [];
-  return cardioEffortsOf(session).length > 0 && !exercises.some(hasStrengthWork);
+  let hasCardio = false;
+  for (const ex of session.exercises ?? []) {
+    if (hasStrengthWork(ex)) return false;
+    if (!hasCardio && cardioEffortOf(ex) !== null) hasCardio = true;
+  }
+  return hasCardio;
 }
 
 /** Total distance (km) and time (s) of every cardio effort in a session. */
@@ -170,13 +174,15 @@ export function sessionCardioTotals(session: Pick<WorkoutSession, 'exercises'>):
   distanceKm: number;
   durationSec: number;
 } {
-  return cardioEffortsOf(session).reduce(
-    (acc, e) => ({
-      distanceKm: acc.distanceKm + e.distanceKm,
-      durationSec: acc.durationSec + e.durationSec,
-    }),
-    { distanceKm: 0, durationSec: 0 }
-  );
+  let distanceKm = 0;
+  let durationSec = 0;
+  for (const ex of session.exercises ?? []) {
+    const effort = cardioEffortOf(ex);
+    if (!effort) continue;
+    distanceKm += effort.distanceKm;
+    durationSec += effort.durationSec;
+  }
+  return { distanceKm, durationSec };
 }
 
 /** Calories of one effort: what the user typed, else the MET estimate. */
@@ -348,10 +354,21 @@ export interface WorkoutCaloriesInput {
  * (or the user's typed value). A cardio-only workout is just its cardio.
  */
 export function workoutCalories(input: WorkoutCaloriesInput): number | null {
-  const efforts = input.exercises.map(cardioEffortOf).filter((e): e is CardioEffort => e !== null);
-  const cardioSec = efforts.reduce((sum, e) => sum + e.durationSec, 0);
-  const cardioKcal = cardioCaloriesOf(input.exercises, input.weightKg);
-  const hasStrength = input.exercises.some((ex) => !isCardioExercise(ex));
+  let cardioSec = 0;
+  let cardioKcal: number | null = null;
+  let hasStrength = false;
+
+  for (const ex of input.exercises) {
+    const effort = cardioEffortOf(ex);
+    if (effort) {
+      cardioSec += effort.durationSec;
+      const kcal = effortCalories(effort, input.weightKg);
+      if (kcal !== null) cardioKcal = (cardioKcal ?? 0) + kcal;
+    } else if (!isCardioExercise(ex)) {
+      hasStrength = true;
+    }
+  }
+
   if (!hasStrength) return cardioKcal;
   const liftMinutes = Math.max(0, (input.durationSec - cardioSec) / 60);
   const strengthKcal = input.strength(input.volumeKg, liftMinutes);

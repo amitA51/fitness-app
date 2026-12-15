@@ -453,36 +453,37 @@ export const getBuiltInWorkoutTemplates = (): BuiltInWorkoutTemplate[] =>
 // Convert built-in template to WorkoutTemplate format
 export const convertBuiltInToWorkoutTemplate = (
   builtin: BuiltInWorkoutTemplate
-): WorkoutTemplate => ({
-  id: builtin.id,
-  name: builtin.name,
-  description: builtin.description,
-  exercises: builtin.exercises.map((ex, index) => ({
-    id: `builtin-${builtin.id}-${index}`,
-    exerciseId: ex.name,
-    exerciseName: ex.name,
-    targetMuscle: ex.muscleGroup,
-    targetSets: ex.targetSets,
-    targetReps: ex.targetReps,
-    targetWeight: null,
-    restSeconds: ex.targetRestTime,
-    order: index,
-    notes: '',
-    name: ex.name,
-    muscleGroup: ex.muscleGroup,
-    targetRestTime: ex.targetRestTime,
-    sets: Array(ex.targetSets)
-      .fill(null)
-      .map(() => ({
+): WorkoutTemplate => {
+  const nowIso = new Date().toISOString();
+  return {
+    id: builtin.id,
+    name: builtin.name,
+    description: builtin.description,
+    exercises: builtin.exercises.map((ex, index) => ({
+      id: `builtin-${builtin.id}-${index}`,
+      exerciseId: ex.name,
+      exerciseName: ex.name,
+      targetMuscle: ex.muscleGroup,
+      targetSets: ex.targetSets,
+      targetReps: ex.targetReps,
+      targetWeight: null,
+      restSeconds: ex.targetRestTime,
+      order: index,
+      notes: '',
+      name: ex.name,
+      muscleGroup: ex.muscleGroup,
+      targetRestTime: ex.targetRestTime,
+      sets: Array.from({ length: ex.targetSets }, () => ({
         reps: ex.targetReps,
         weight: 0,
       })),
-  })),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  lastUsed: null,
-  timesUsed: 0,
-  isFavorite: false,
-  muscleGroups: builtin.muscleGroups,
-  isBuiltin: true,
-});
+    })),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    lastUsed: null,
+    timesUsed: 0,
+    isFavorite: false,
+    muscleGroups: builtin.muscleGroups,
+    isBuiltin: true,
+  };
+};

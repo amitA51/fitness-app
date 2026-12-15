@@ -23,7 +23,7 @@ export const CONDITIONING_EXERCISES: CatalogExercise[] = [
     defaultSets: 1,
     notes: 'קרדיו בעומס נמוך על המפרקים - בחירה טובה ליום התאוששות.',
     tutorialText:
-      'כוונו את גובה המושב כך שהרגל כמעט יישרה בתחתית הסיבוב. שמרו קצב פדילה אחיד ונשימה רגועה.',
+      'כוונו את גובה המושב כך שהרגל כמעט ישרה בתחתית הסיבוב. שמרו על קצב דיווש אחיד ונשימה רגועה.',
     secondaryMuscles: ['Quads', 'Hamstrings', 'Calves'],
     equipment: 'machine',
   },
@@ -176,7 +176,7 @@ export const CONDITIONING_EXERCISES: CatalogExercise[] = [
     cardioActivity: 'cycle',
     notes: 'רכיבה בחוץ - סיבולת ארוכה בעומס נמוך על המפרקים.',
     tutorialText:
-      'כוונו מושב כך שהברך כמעט ישרה בתחתית הסיבוב, ושמרו על קצב פדילה אחיד במקום לדחוף בכוח.',
+      'כוונו מושב כך שהברך כמעט ישרה בתחתית הסיבוב, ושמרו על קצב דיווש אחיד במקום לדחוף בכוח.',
     secondaryMuscles: ['Quads', 'Hamstrings', 'Calves'],
     equipment: 'machine',
   },

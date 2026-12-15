@@ -14,7 +14,7 @@
 
 /** Cumulative XP required to REACH `level` (i.e. to advance past level-1). */
 export function xpForLevel(level: number): number {
-  if (level <= 1) return 0;
+  if (!Number.isFinite(level) || level <= 1) return 0;
   return 50 * level * (level - 1);
 }
 
@@ -24,9 +24,10 @@ export function levelFromXp(xpTotal: number): {
   intoLevel: number;
   levelSpan: number;
 } {
+  const safeXp = Number.isFinite(xpTotal) && xpTotal > 0 ? xpTotal : 0;
   // Largest n with 50·n·(n-1) <= xp → n = floor((1 + sqrt(1 + xp/12.5)) / 2)
-  const level = Math.max(1, Math.floor((1 + Math.sqrt(1 + xpTotal / 12.5)) / 2));
-  const intoLevel = xpTotal - xpForLevel(level);
+  const level = Math.max(1, Math.floor((1 + Math.sqrt(1 + safeXp / 12.5)) / 2));
+  const intoLevel = safeXp - xpForLevel(level);
   const levelSpan = xpForLevel(level + 1) - xpForLevel(level);
   return { level, intoLevel, levelSpan };
 }

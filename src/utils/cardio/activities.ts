@@ -404,10 +404,18 @@ export function mostUsedActivities(
     .sort(([, x], [, y]) => y.count - x.count || y.last - x.last)
     .map(([a]) => a);
   const out: CardioActivity[] = [];
-  for (const a of [...mine, ...DEFAULT_TOP_ACTIVITIES]) {
-    if (out.length >= n) break;
-    if (!out.includes(a) && BY_ID.has(a)) out.push(a);
-  }
+  const seen = new Set<CardioActivity>();
+  const appendUnique = (list: readonly CardioActivity[]) => {
+    for (const a of list) {
+      if (out.length >= n) return;
+      if (!seen.has(a) && BY_ID.has(a)) {
+        seen.add(a);
+        out.push(a);
+      }
+    }
+  };
+  appendUnique(mine);
+  appendUnique(DEFAULT_TOP_ACTIVITIES);
   return out;
 }
 

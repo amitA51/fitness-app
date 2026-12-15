@@ -2,7 +2,14 @@
 // SPARKOS FITNESS - usePullToRefresh Hook
 // ============================================================================
 
-import { type TouchEvent as ReactTouchEvent, useCallback, useRef, useState } from 'react';
+import {
+  type TouchEvent as ReactTouchEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { triggerHapticEffect } from '../utils/haptics';
 
 interface UsePullToRefreshOptions {
@@ -12,16 +19,35 @@ interface UsePullToRefreshOptions {
 
 export const usePullToRefresh = ({ onRefresh, threshold = 80 }: UsePullToRefreshOptions) => {
   const isPullingRef = useRef(false);
+  const isRefreshingRef = useRef(false);
+  const isMountedRef = useRef(true);
   const startYRef = useRef(0);
   const pullDistanceRef = useRef(0);
   // One-shot guard so the "armed" haptic fires only on the FIRST crossing of the
   // threshold during a given pull, not on every touchmove frame past it.
   const crossedThresholdRef = useRef(false);
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
+
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const resetPull = useCallback(() => {
+    isPullingRef.current = false;
+    crossedThresholdRef.current = false;
+    pullDistanceRef.current = 0;
+    setPullDistance(0);
+  }, []);
+
   const handleTouchStart = useCallback((e: ReactTouchEvent<HTMLElement>) => {
-    if (window.scrollY === 0) {
+    if (window.scrollY === 0 && !isRefreshingRef.current) {
       startYRef.current = e.touches[0]?.clientY ?? 0;
       isPullingRef.current = true;
       crossedThresholdRef.current = false;
@@ -52,34 +78,48 @@ export const usePullToRefresh = ({ onRefresh, threshold = 80 }: UsePullToRefresh
 
   const handleTouchEnd = useCallback(async () => {
     if (!isPullingRef.current) return;
-    isPullingRef.current = false;
-    crossedThresholdRef.current = false;
-
     const distance = pullDistanceRef.current;
-    pullDistanceRef.current = 0;
-    setPullDistance(0);
+    resetPull();
 
-    if (distance > threshold && !isRefreshing) {
+    if (distance > threshold && !isRefreshingRef.current) {
+      isRefreshingRef.current = true;
       setIsRefreshing(true);
       try {
-        await onRefresh();
+        await onRefreshRef.current();
       } finally {
-        setIsRefreshing(false);
+        isRefreshingRef.current = false;
+        if (isMountedRef.current) {
+          setIsRefreshing(false);
+        }
       }
     }
-  }, [onRefresh, threshold, isRefreshing]);
+  }, [resetPull, threshold]);
 
-  return {
-    isPulling: pullDistance > 0,
-    isRefreshing,
-    pullDistance,
-    threshold,
-    handlers: {
+  const handleTouchCancel = useCallback(() => {
+    if (!isPullingRef.current) return;
+    resetPull();
+  }, [resetPull]);
+
+  const handlers = useMemo(
+    () => ({
       onTouchStart: handleTouchStart,
       onTouchMove: handleTouchMove,
       onTouchEnd: handleTouchEnd,
-    },
-  };
+      onTouchCancel: handleTouchCancel,
+    }),
+    [handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel]
+  );
+
+  return useMemo(
+    () => ({
+      isPulling: pullDistance > 0,
+      isRefreshing,
+      pullDistance,
+      threshold,
+      handlers,
+    }),
+    [pullDistance, isRefreshing, threshold, handlers]
+  );
 };
 
 export default usePullToRefresh;

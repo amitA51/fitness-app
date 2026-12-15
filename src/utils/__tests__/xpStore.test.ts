@@ -28,8 +28,18 @@ describe('xpStore', () => {
     expect(getTotalXp()).toBe(200);
   });
 
-  it('ignores zero/negative awards', () => {
+  it('ignores zero/negative/non-finite awards without corrupting storage', () => {
+    awardSessionXp(100, 'valid');
     awardSessionXp(0, 's1');
-    expect(getTotalXp()).toBe(0);
+    awardSessionXp(-50, 's2');
+    awardSessionXp(Number.NaN, 's3');
+    awardSessionXp(Number.POSITIVE_INFINITY, 's4');
+    expect(getTotalXp()).toBe(100);
+  });
+
+  it('recovers gracefully when seen-sessions storage is corrupted to non-array JSON', () => {
+    localStorage.setItem('gamification_xp_sessions', '{"corrupted":true}');
+    expect(awardSessionXp(75, 's1')).toBe(75);
+    expect(getTotalXp()).toBe(75);
   });
 });

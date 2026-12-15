@@ -93,17 +93,21 @@ export function useCountUp(
   } = options;
 
   const previousValueRef = useRef(from);
+  const formatRef = useRef(format);
+  formatRef.current = format;
 
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
 
-    const startValue = fromPrevious ? previousValueRef.current : from;
-    previousValueRef.current = value;
+    const safeTarget = Number.isFinite(value) ? value : 0;
+    const rawStart = fromPrevious ? previousValueRef.current : from;
+    const startValue = Number.isFinite(rawStart) ? rawStart : 0;
+    previousValueRef.current = safeTarget;
 
-    const finalValue = Math.round(value);
+    const finalValue = Math.round(safeTarget);
     if (reduced || !enabled || duration <= 0) {
-      element.textContent = format(finalValue);
+      element.textContent = formatRef.current(finalValue);
       return;
     }
 
@@ -112,11 +116,12 @@ export function useCountUp(
     const startAt = performance.now() + delay * 1000;
     let frameId: number | null = null;
     let popAnimation: Animation | null = null;
+    let cancelled = false;
 
-    element.textContent = format(Math.round(startValue));
+    element.textContent = formatRef.current(Math.round(startValue));
 
     const popOnSettle = () => {
-      if (!pop || typeof element.animate !== 'function') return;
+      if (cancelled || !pop || typeof element.animate !== 'function') return;
 
       // The previous tween used back.out(3), yoyo, and two DUR.micro halves.
       // WAAPI keeps that same quick settle without putting a GSAP import behind
@@ -136,28 +141,30 @@ export function useCountUp(
     };
 
     const tick = (now: number) => {
+      if (cancelled) return;
       if (now < startAt) {
         frameId = requestAnimationFrame(tick);
         return;
       }
 
       const progress = Math.min(1, (now - startAt) / durationMs);
-      const current = startValue + (value - startValue) * easing(progress);
-      element.textContent = format(Math.round(current));
+      const current = startValue + (safeTarget - startValue) * easing(progress);
+      element.textContent = formatRef.current(Math.round(current));
 
       if (progress < 1) {
         frameId = requestAnimationFrame(tick);
         return;
       }
 
-      element.textContent = format(finalValue);
+      element.textContent = formatRef.current(finalValue);
       popOnSettle();
     };
 
     frameId = requestAnimationFrame(tick);
     return () => {
+      cancelled = true;
       if (frameId !== null) cancelAnimationFrame(frameId);
       popAnimation?.cancel();
     };
-  }, [delay, duration, ease, enabled, format, from, fromPrevious, pop, reduced, ref, value]);
+  }, [delay, duration, ease, enabled, from, fromPrevious, pop, reduced, ref, value]);
 }

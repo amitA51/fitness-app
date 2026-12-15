@@ -25,15 +25,21 @@ export function getTotalXp(): number {
   return readNumber(XP_KEY);
 }
 
+function readSeenSessions(): string[] {
+  try {
+    const raw = localStorage.getItem(SEEN_SESSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Has this session already contributed its XP? */
 export function isSessionCounted(sessionId: string | undefined): boolean {
   if (!sessionId) return false;
-  try {
-    const seen = JSON.parse(localStorage.getItem(SEEN_SESSIONS_KEY) ?? '[]') as string[];
-    return seen.includes(sessionId);
-  } catch {
-    return false;
-  }
+  return readSeenSessions().includes(sessionId);
 }
 
 /**
@@ -42,22 +48,20 @@ export function isSessionCounted(sessionId: string | undefined): boolean {
  * re-opened summaries never inflate the pool.
  */
 export function awardSessionXp(xp: number, sessionId: string | undefined): number {
-  if (xp <= 0) return getTotalXp();
-  if (isSessionCounted(sessionId)) return getTotalXp();
+  const currentTotal = getTotalXp();
+  if (!Number.isFinite(xp) || xp <= 0) return currentTotal;
 
-  const total = getTotalXp() + xp;
+  const seen = sessionId ? readSeenSessions() : null;
+  if (sessionId && seen?.includes(sessionId)) return currentTotal;
+
+  const total = currentTotal + xp;
   try {
     localStorage.setItem(XP_KEY, String(total));
-    const seen = (() => {
-      try {
-        return JSON.parse(localStorage.getItem(SEEN_SESSIONS_KEY) ?? '[]') as string[];
-      } catch {
-        return [];
-      }
-    })();
-    if (sessionId) seen.push(sessionId);
-    // Cap the ledger so it cannot grow forever; XP total is what matters.
-    localStorage.setItem(SEEN_SESSIONS_KEY, JSON.stringify(seen.slice(-500)));
+    if (sessionId && seen) {
+      seen.push(sessionId);
+      // Cap the ledger so it cannot grow forever; XP total is what matters.
+      localStorage.setItem(SEEN_SESSIONS_KEY, JSON.stringify(seen.slice(-500)));
+    }
   } catch (err) {
     logger.app.warn('Failed to persist XP', err);
   }

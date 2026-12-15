@@ -1,4 +1,59 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+type Listener = () => void;
+
+const listeners = new Set<Listener>();
+let observer: MutationObserver | null = null;
+let lastNotified = true;
+
+function readIsRTL(): boolean {
+  return typeof document === 'undefined' ? true : document.dir === 'rtl';
+}
+
+function notifyIfChanged(): void {
+  const next = readIsRTL();
+  if (next === lastNotified) return;
+  lastNotified = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function startListening(): void {
+  lastNotified = readIsRTL();
+  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(notifyIfChanged);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['dir'],
+    });
+  }
+}
+
+function stopListening(): void {
+  if (observer) {
+    observer.disconnect();
+    observer = null;
+  }
+}
+
+function subscribe(listener: Listener): () => void {
+  const wasEmpty = listeners.size === 0;
+  listeners.add(listener);
+  if (wasEmpty) {
+    startListening();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      stopListening();
+    }
+  };
+}
+
+function getServerSnapshot(): boolean {
+  return true;
+}
 
 /**
  * Reactive boolean for the document's writing direction.
@@ -6,8 +61,9 @@ import { useEffect, useState } from 'react';
  * Returns `true` when `document.dir === 'rtl'` (the SparkOS default, Hebrew),
  * `false` otherwise. SSR-safe: defaults to `true` when `document` is absent so
  * server-rendered markup matches the Hebrew-first client. Subscribes to the
- * `<html dir>` attribute via a MutationObserver, so a runtime language/direction
- * switch updates every consumer without a manual refresh.
+ * `<html dir>` attribute via a shared reference-counted MutationObserver, so a
+ * runtime language/direction switch updates every consumer without a manual
+ * refresh or duplicate observers.
  *
  * Prefer CSS logical properties (`inset-inline-*`, `margin-inline-*`,
  * `text-align: start`) for layout. Reach for this hook only when JS must branch
@@ -18,26 +74,7 @@ import { useEffect, useState } from 'react';
  * const exitX = isRTL ? -24 : 24;
  */
 export function useIsRTL(): boolean {
-  const [isRTL, setIsRTL] = useState<boolean>(() =>
-    typeof document === 'undefined' ? true : document.dir === 'rtl'
-  );
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-
-    const read = () => setIsRTL(document.dir === 'rtl');
-    read();
-
-    const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['dir'],
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  return isRTL;
+  return useSyncExternalStore(subscribe, readIsRTL, getServerSnapshot);
 }
 
 export default useIsRTL;

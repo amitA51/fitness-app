@@ -1,3 +1,4 @@
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addRestDay,
@@ -5,6 +6,7 @@ import {
   getRestDays,
   isRestDay,
   removeRestDay,
+  useRestDaysVersion,
 } from '../restDays';
 
 // Day-key helper — local dates like the app uses (YYYY-MM-DD).
@@ -28,6 +30,16 @@ describe('restDays storage', () => {
     expect(isRestDay(k)).toBe(true);
     removeRestDay(k);
     expect(isRestDay(k)).toBe(false);
+  });
+
+  it('bumps useRestDaysVersion on cross-tab storage events for the rest-days key', () => {
+    const { result } = renderHook(() => useRestDaysVersion());
+    const initial = result.current;
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'workout_rest_days' }));
+    });
+    expect(result.current).toBeGreaterThan(initial);
   });
 });
 

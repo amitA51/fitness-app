@@ -1,6 +1,8 @@
 // TDEE (Total Daily Energy Expenditure) Calculator
 // Uses the Mifflin-St Jeor equation, the most accurate for active populations
 
+import { KCAL_PER_GRAM } from './nutritionMath';
+
 export type ActivityMultiplier = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 
 export interface TDEEResult {
@@ -123,9 +125,11 @@ export function calculateTDEE(
   // Macro split: 30% protein, 40% carbs, 30% fat (general fitness).
   // Fat is derived from the remaining calories so protein*4 + carbs*4 + fat*9
   // sums back to the calorie target instead of drifting from independent rounding.
-  const protein = Math.round((tdee * 0.3) / 4);
-  const carbs = Math.round((tdee * 0.4) / 4);
-  const fat = Math.round((tdee - protein * 4 - carbs * 4) / 9);
+  const protein = Math.round((tdee * 0.3) / KCAL_PER_GRAM.protein);
+  const carbs = Math.round((tdee * 0.4) / KCAL_PER_GRAM.carbs);
+  const fat = Math.round(
+    (tdee - protein * KCAL_PER_GRAM.protein - carbs * KCAL_PER_GRAM.carbs) / KCAL_PER_GRAM.fat
+  );
 
   return { bmr, tdee, cut, maintain, bulk, protein, carbs, fat, floor };
 }
@@ -150,9 +154,11 @@ export function getMacroGoalsForGoal(
 
   // Recompute macros from goal-adjusted calories (30% protein, 40% carbs, 30% fat).
   // Fat absorbs rounding so the macros sum back to the calorie target.
-  const protein = Math.round((calories * 0.3) / 4);
-  const carbs = Math.round((calories * 0.4) / 4);
-  const fat = Math.round((calories - protein * 4 - carbs * 4) / 9);
+  const protein = Math.round((calories * 0.3) / KCAL_PER_GRAM.protein);
+  const carbs = Math.round((calories * 0.4) / KCAL_PER_GRAM.carbs);
+  const fat = Math.round(
+    (calories - protein * KCAL_PER_GRAM.protein - carbs * KCAL_PER_GRAM.carbs) / KCAL_PER_GRAM.fat
+  );
 
   return { calories, protein, carbs, fat };
 }

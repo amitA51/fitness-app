@@ -4,7 +4,7 @@
  * Uses DataContext sessions when available to avoid duplicate IndexedDB reads
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   LastWorkoutSummary,
   MuscleGroupLastTrained,
@@ -58,44 +58,64 @@ export interface FitnessInsightsData {
 // ============================================================
 
 export function useFitnessInsights(externalSessions?: WorkoutSession[]): FitnessInsightsData {
+  const hasExternalSessions = externalSessions !== undefined;
   const [localSessions, setLocalSessions] = useState<WorkoutSession[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !hasExternalSessions);
   const [error, setError] = useState<string | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<string | null>(null);
+
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestIdRef.current++;
+    };
+  }, []);
 
   const sessions = externalSessions ?? localSessions;
 
   const loadSessions = useCallback(async () => {
-    if (externalSessions) return;
+    if (hasExternalSessions) return;
+    const reqId = ++requestIdRef.current;
     try {
       setLoading(true);
       setError(null);
       const data = await getWorkoutSessions(100);
+      if (!isMountedRef.current || reqId !== requestIdRef.current) return;
       setLocalSessions(data);
     } catch (e) {
+      if (!isMountedRef.current || reqId !== requestIdRef.current) return;
       logger.analytics.error('Failed to load workout sessions', e);
       setError('שגיאה בטעינת נתוני האימונים');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [externalSessions]);
+  }, [hasExternalSessions]);
 
   useEffect(() => {
-    if (externalSessions) {
-      setLoading(false);
-      return;
-    }
+    if (hasExternalSessions) return;
 
-    loadSessions();
+    void loadSessions();
 
-    const unsubscribeWorkoutSaved = onWorkoutSaved(loadSessions);
-    window.addEventListener('WORKOUT_COMPLETED', loadSessions);
+    const unsubscribeWorkoutSaved = onWorkoutSaved(() => {
+      void loadSessions();
+    });
+    const onWorkoutCompleted = () => {
+      void loadSessions();
+    };
+    window.addEventListener('WORKOUT_COMPLETED', onWorkoutCompleted);
 
     return () => {
+      requestIdRef.current++;
       unsubscribeWorkoutSaved();
-      window.removeEventListener('WORKOUT_COMPLETED', loadSessions);
+      window.removeEventListener('WORKOUT_COMPLETED', onWorkoutCompleted);
     };
-  }, [externalSessions, loadSessions]);
+  }, [hasExternalSessions, loadSessions]);
 
   // Single aggregation pass over sessions - memoized on sessions only
   const aggregated = useMemo(() => aggregateInsights(sessions), [sessions]);
@@ -118,27 +138,23 @@ export function useFitnessInsights(externalSessions?: WorkoutSession[]): Fitness
     [aggregated]
   );
 
+  // Derive default selection during render instead of cascading setState in an effect
+  const effectiveSelectedExercise = selectedExercise ?? computedData.exerciseNames[0] ?? null;
+
   const selectedExerciseProgress = useMemo(() => {
-    if (!selectedExercise || sessions.length === 0) return [];
-    return calculateStrengthProgression(sessions, selectedExercise);
-  }, [sessions, selectedExercise]);
+    if (!effectiveSelectedExercise || sessions.length === 0) return [];
+    return calculateStrengthProgression(sessions, effectiveSelectedExercise);
+  }, [sessions, effectiveSelectedExercise]);
 
   // Cheap lookup into pre-computed map - no re-scan when selection changes
   const selectedExerciseDelta = useMemo(() => {
-    if (!selectedExercise || sessions.length === 0) return null;
-    return (aggregated.weekOverWeekMap.get(selectedExercise) as ProgressDelta[]) ?? null;
-  }, [aggregated.weekOverWeekMap, selectedExercise, sessions.length]);
-
-  useEffect(() => {
-    if (!selectedExercise && computedData.exerciseNames.length > 0) {
-      const firstExercise = computedData.exerciseNames[0];
-      if (firstExercise) setSelectedExercise(firstExercise);
-    }
-  }, [computedData.exerciseNames, selectedExercise]);
+    if (!effectiveSelectedExercise || sessions.length === 0) return null;
+    return (aggregated.weekOverWeekMap.get(effectiveSelectedExercise) as ProgressDelta[]) ?? null;
+  }, [aggregated.weekOverWeekMap, effectiveSelectedExercise, sessions.length]);
 
   return useMemo(
     () => ({
-      loading: externalSessions ? false : loading,
+      loading: hasExternalSessions ? false : loading,
       error,
       ...computedData,
       workoutSessions: sessions,
@@ -148,7 +164,7 @@ export function useFitnessInsights(externalSessions?: WorkoutSession[]): Fitness
       selectExercise: setSelectedExercise,
     }),
     [
-      externalSessions,
+      hasExternalSessions,
       loading,
       error,
       computedData,

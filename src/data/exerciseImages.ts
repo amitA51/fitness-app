@@ -126,6 +126,10 @@ const EXERCISE_IMAGE_PATHS: Record<string, readonly string[]> = {
   ],
 };
 
+const EXERCISE_IMAGE_MAP: ReadonlyMap<string, readonly string[]> = new Map(
+  Object.entries(EXERCISE_IMAGE_PATHS)
+);
+
 /**
  * Resolve the English half of a bilingual "Hebrew | English" catalog name,
  * trimmed. Falls back to the whole (trimmed) string when there is no separator.
@@ -142,12 +146,14 @@ const englishOf = (name: string): string => {
  */
 export function getExerciseImages(name?: string | null): string[] {
   if (!name) return [];
-  const paths = EXERCISE_IMAGE_PATHS[englishOf(name)];
+  const paths = EXERCISE_IMAGE_MAP.get(englishOf(name));
   if (!paths) return [];
   return paths.map((p) => `${CDN_BASE}/${p}`);
 }
 
 /** The primary (start-position) demonstration image URL, or undefined if none. */
 export function getExerciseImage(name?: string | null): string | undefined {
-  return getExerciseImages(name)[0];
+  if (!name) return undefined;
+  const firstPath = EXERCISE_IMAGE_MAP.get(englishOf(name))?.[0];
+  return firstPath ? `${CDN_BASE}/${firstPath}` : undefined;
 }

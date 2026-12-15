@@ -74,8 +74,12 @@ const swapPunctuation = (text: string): string[] => {
 
 const englishOf = (name: string): string => name.slice(name.lastIndexOf('|') + 1).trim();
 
+const SEARCH_ALIAS_MAP: ReadonlyMap<string, readonly string[]> = new Map(
+  Object.entries(SEARCH_ALIASES)
+);
+
 /** Every English name that carries aliases (exported so a test can prove none is orphaned). */
-export const SEARCH_ALIAS_KEYS: readonly string[] = Object.keys(SEARCH_ALIASES);
+export const SEARCH_ALIAS_KEYS: readonly string[] = Array.from(SEARCH_ALIAS_MAP.keys());
 
 /**
  * Extra text a search should match for an exercise: its slang aliases plus the
@@ -84,5 +88,5 @@ export const SEARCH_ALIAS_KEYS: readonly string[] = Object.keys(SEARCH_ALIASES);
  */
 export const searchAliasesFor = (name?: string | null): string[] => {
   if (!name) return [];
-  return [...(SEARCH_ALIASES[englishOf(name)] ?? []), ...swapPunctuation(name)];
+  return [...(SEARCH_ALIAS_MAP.get(englishOf(name)) ?? []), ...swapPunctuation(name)];
 };

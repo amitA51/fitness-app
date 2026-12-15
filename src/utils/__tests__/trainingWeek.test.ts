@@ -281,4 +281,11 @@ describe('completeTrainingWeeks', () => {
   it('is 0 in the trainee\u2019s very first week', () => {
     expect(completeTrainingWeeks([session('a', 0, [set(50, 5)])], WED)).toBe(0);
   });
+
+  it('ignores corrupt session timestamps instead of poisoning the earliest week', () => {
+    const valid = session('valid', -14, [set(50, 5)]);
+    const corrupt: WorkoutSession = { ...session('bad', 0, [set(50, 5)]), startTime: 'not-a-date' };
+    expect(completeTrainingWeeks([corrupt, valid], WED)).toBe(2);
+    expect(sessionsPerWeekSeries([corrupt, valid], 8, WED)).toHaveLength(3);
+  });
 });
