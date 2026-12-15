@@ -26,6 +26,10 @@ import { type AIMessage, streamAiChat } from './core';
 const BRIEF_MAX_CHARS = 2400;
 const DELOAD_SET_FACTOR = 0.7; // -30% working sets
 const DELOAD_WEIGHT_FACTOR = 0.85; // -15% working load
+const HE_DAY_MONTH_FORMAT = new Intl.DateTimeFormat('he-IL', {
+  day: 'numeric',
+  month: 'numeric',
+});
 
 export interface PlateauAdviceResult {
   text: string;
@@ -48,12 +52,20 @@ const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /** Snap a deloaded working weight down/nearest to a loadable gym increment. */
 function snapDeloadWeight(weight: number): number {
+  if (!Number.isFinite(weight) || weight <= 0) return 0;
   const scaled = weight * DELOAD_WEIGHT_FACTOR;
   if (weight >= 5) {
     const snapped = Math.round(scaled / 2.5) * 2.5;
     return Math.max(2.5, Math.min(weight, snapped));
   }
   return Math.max(0.5, Math.round(scaled * 2) / 2);
+}
+
+function sessionTimestamp(session: WorkoutSession): number {
+  const t = new Date(session.startTime).getTime();
+  if (!Number.isNaN(t)) return t;
+  const d = new Date(session.date).getTime();
+  return Number.isNaN(d) ? 0 : d;
 }
 
 /**
@@ -129,41 +141,45 @@ export function buildPlateauBrief(
       );
     }
 
-    const recentMatchingSessions = sessions
+    const completedSorted = sessions
       .filter((s) => s.status === 'completed')
-      .slice()
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .map((s) => {
-        const ex = s.exercises.find((e) => normalizeKey(e.exerciseName || e.name) === targetKey);
-        if (!ex) return null;
-        const working = ex.sets.filter((set) => set.isCompleted && !set.isWarmup && !set.skipped);
-        if (working.length === 0) return null;
-        let bestWeight = 0;
-        let bestReps = 0;
-        let best1RM = 0;
-        let rpeSum = 0;
-        let rpeCount = 0;
-        let hasPain = false;
-        for (const set of working) {
-          if (set.weight > 0 && set.reps > 0) {
-            const est = oneRepMax(set.weight, set.reps);
-            if (est > best1RM) {
-              best1RM = est;
-              bestWeight = set.weight;
-              bestReps = set.reps;
-            }
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const recentMatchingSessions: string[] = [];
+
+    for (const s of completedSorted) {
+      if (recentMatchingSessions.length >= 6) break;
+      const ex = s.exercises.find((e) => normalizeKey(e.exerciseName || e.name) === targetKey);
+      if (!ex) continue;
+      let workingCount = 0;
+      let bestWeight = 0;
+      let bestReps = 0;
+      let best1RM = 0;
+      let rpeSum = 0;
+      let rpeCount = 0;
+      let hasPain = false;
+      for (const set of ex.sets) {
+        if (!set.isCompleted || set.isWarmup || set.skipped) continue;
+        workingCount += 1;
+        if (set.weight > 0 && set.reps > 0) {
+          const est = oneRepMax(set.weight, set.reps);
+          if (est > best1RM) {
+            best1RM = est;
+            bestWeight = set.weight;
+            bestReps = set.reps;
           }
-          if (typeof set.rpe === 'number' && Number.isFinite(set.rpe)) {
-            rpeSum += set.rpe;
-            rpeCount += 1;
-          }
-          if (set.rpeTag === 'pain') hasPain = true;
         }
-        const avgRpe = rpeCount > 0 ? round1(rpeSum / rpeCount) : null;
-        return `• ${s.date}: ${working.length} סטים | שיא ${bestWeight}×${bestReps} (1RM=${best1RM})${avgRpe !== null ? ` | RPE ${avgRpe}` : ''}${hasPain ? ' | דווח כאב' : ''}`;
-      })
-      .filter((line): line is string => line !== null)
-      .slice(0, 6);
+        if (typeof set.rpe === 'number' && Number.isFinite(set.rpe)) {
+          rpeSum += set.rpe;
+          rpeCount += 1;
+        }
+        if (set.rpeTag === 'pain') hasPain = true;
+      }
+      if (workingCount === 0) continue;
+      const avgRpe = rpeCount > 0 ? round1(rpeSum / rpeCount) : null;
+      recentMatchingSessions.push(
+        `• ${s.date}: ${workingCount} סטים | שיא ${bestWeight}×${bestReps} (1RM=${best1RM})${avgRpe !== null ? ` | RPE ${avgRpe}` : ''}${hasPain ? ' | דווח כאב' : ''}`
+      );
+    }
 
     if (recentMatchingSessions.length > 0) {
       lines.push('היסטוריה אחרונה של התרגיל (מהחדש לישן):', ...recentMatchingSessions);
@@ -214,7 +230,10 @@ export async function streamPlateauAdvice(
     },
   ];
 
-  const fullText = await streamAiChat(messages, onDelta, {
+  const safeOnDelta = (chunk: string) => {
+    if (!signal?.aborted) onDelta(chunk);
+  };
+  const fullText = await streamAiChat(messages, safeOnDelta, {
     mode: 'debrief',
     signal,
   });
@@ -238,22 +257,22 @@ export function buildDeloadTemplateInput(
   sessions: readonly WorkoutSession[],
   now: Date = new Date()
 ): Omit<WorkoutTemplate, 'id' | 'createdAt'> | null {
-  const completedStrength = sessions
-    .filter(
-      (session) =>
-        session.status === 'completed' &&
-        (session.exercises ?? []).some(
-          (ex) => countsTowardMuscleWork(ex) && (ex.sets?.length ?? 0) > 0
-        )
-    )
-    .slice()
-    .sort(
-      (a, b) =>
-        new Date(b.startTime).getTime() - new Date(a.startTime).getTime() ||
-        b.date.localeCompare(a.date)
-    );
+  let source: WorkoutSession | null = null;
+  let sourceTs = Number.NEGATIVE_INFINITY;
 
-  const source = completedStrength[0];
+  for (const session of sessions) {
+    if (session.status !== 'completed') continue;
+    const hasStrength = (session.exercises ?? []).some(
+      (ex) => countsTowardMuscleWork(ex) && (ex.sets?.length ?? 0) > 0
+    );
+    if (!hasStrength) continue;
+    const ts = sessionTimestamp(session);
+    if (source === null || ts > sourceTs || (ts === sourceTs && session.date > source.date)) {
+      source = session;
+      sourceTs = ts;
+    }
+  }
+
   if (!source) return null;
 
   const strengthExercises = source.exercises.filter(
@@ -261,37 +280,46 @@ export function buildDeloadTemplateInput(
   );
   if (strengthExercises.length === 0) return null;
 
+  const muscleGroupSet = new Set<string>();
   const templateExercises: WorkoutTemplateExercise[] = strengthExercises.map((ex, idx) => {
-    const workingSets = ex.sets.filter((s) => s.isCompleted && !s.isWarmup && !s.skipped);
-    const fallbackSets = ex.sets.filter((s) => !s.isWarmup && !s.skipped);
+    const workingSets: typeof ex.sets = [];
+    const fallbackSets: typeof ex.sets = [];
+    for (const s of ex.sets) {
+      if (s.isWarmup || s.skipped) continue;
+      fallbackSets.push(s);
+      if (s.isCompleted) workingSets.push(s);
+    }
     const basis = workingSets.length > 0 ? workingSets : fallbackSets;
 
     const baseSetCount = Math.max(1, basis.length);
     const targetSets = Math.max(1, Math.round(baseSetCount * DELOAD_SET_FACTOR));
 
-    const weights = basis.map((s) => s.weight).filter((w) => Number.isFinite(w) && w > 0);
-    const maxWeight = weights.length > 0 ? Math.max(...weights) : 0;
+    let maxWeight = 0;
+    let repsSum = 0;
+    let repsCount = 0;
+    for (const s of basis) {
+      if (Number.isFinite(s.weight) && s.weight > maxWeight) maxWeight = s.weight;
+      if (Number.isFinite(s.reps) && s.reps > 0) {
+        repsSum += s.reps;
+        repsCount += 1;
+      }
+    }
     const deloadWeight = maxWeight > 0 ? snapDeloadWeight(maxWeight) : null;
-
-    const repsList = basis.map((s) => s.reps).filter((r) => Number.isFinite(r) && r > 0);
-    const avgReps =
-      repsList.length > 0
-        ? Math.min(
-            30,
-            Math.max(1, Math.round(repsList.reduce((sum, r) => sum + r, 0) / repsList.length))
-          )
-        : 8;
+    const avgReps = repsCount > 0 ? Math.min(30, Math.max(1, Math.round(repsSum / repsCount))) : 8;
 
     const name = (ex.exerciseName || ex.name || 'תרגיל').trim();
     const muscle = ex.muscleGroup || ex.targetMuscle || 'Other';
+    const resolvedGroup = ex.muscleGroup || muscle;
+    const resolvedTarget = ex.targetMuscle || muscle;
+    if (resolvedGroup || resolvedTarget) muscleGroupSet.add(resolvedGroup || resolvedTarget);
 
     return {
       id: generateId('deload-ex'),
       exerciseId: ex.exerciseId || ex.id,
       exerciseName: name,
       name,
-      targetMuscle: ex.targetMuscle || muscle,
-      muscleGroup: ex.muscleGroup || muscle,
+      targetMuscle: resolvedTarget,
+      muscleGroup: resolvedGroup,
       targetSets,
       targetReps: avgReps,
       targetWeight: deloadWeight,
@@ -305,25 +333,18 @@ export function buildDeloadTemplateInput(
     };
   });
 
-  const muscleGroups = Array.from(
-    new Set(
-      templateExercises
-        .map((ex) => ex.muscleGroup || ex.targetMuscle)
-        .filter((m): m is string => Boolean(m))
-    )
-  );
-
-  const dateTag = now.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
+  const dateTag = HE_DAY_MONTH_FORMAT.format(safeNow);
   return {
     name: `אימון דלואד (${dateTag})`,
     description:
       'תבנית דלואד אוטומטית מהאימון האחרון: הפחתה של 30% בסטים ו-15% במשקל להפחתת עייפות.',
     exercises: templateExercises,
-    updatedAt: now.toISOString(),
+    updatedAt: safeNow.toISOString(),
     lastUsed: null,
     timesUsed: 0,
     isFavorite: false,
-    muscleGroups,
+    muscleGroups: Array.from(muscleGroupSet),
   };
 }
 

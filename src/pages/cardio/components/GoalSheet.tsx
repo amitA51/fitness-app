@@ -1,7 +1,7 @@
 // GoalSheet — set, change or remove the running goal: a distance, an optional
 // date and an optional finish time, with the target pace shown as you type.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useReducer, useRef } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import {
   GOAL_DISTANCES,
@@ -9,8 +9,8 @@ import {
   type RunningGoal,
   goalLabelFor,
   writeRunningGoal,
-} from '../../../services/running';
-import { UNIT_KM, UNIT_PACE_KM, formatClock, formatPace } from '../../../utils/cardio';
+} from '../../../services/running/goals';
+import { UNIT_KM, UNIT_PACE_KM, formatClock, formatPace } from '../../../utils/cardio/format';
 import { todayIso } from '../coach/coachFormat';
 import { GOAL_KM_MAX, GOAL_KM_MIN, customKmFrom, goalTimeError, goalTimeFrom } from './goalForm';
 import '../cardio.css';
@@ -24,59 +24,105 @@ interface GoalSheetProps {
   now?: Date;
 }
 
+interface GoalSheetState {
+  distanceId: GoalDistanceId;
+  customText: string;
+  date: string;
+  timeText: string;
+  touched: { km: boolean; date: boolean; time: boolean };
+  confirmRemove: boolean;
+}
+
+type GoalSheetAction =
+  | { type: 'SET_DISTANCE'; distanceId: GoalDistanceId }
+  | { type: 'SET_CUSTOM_TEXT'; value: string }
+  | { type: 'SET_DATE'; value: string }
+  | { type: 'SET_TIME_TEXT'; value: string }
+  | { type: 'TOUCH'; field: 'km' | 'date' | 'time' }
+  | { type: 'TOUCH_ALL' }
+  | { type: 'SET_CONFIRM_REMOVE'; value: boolean };
+
 function initialDistance(goal: RunningGoal | null): GoalDistanceId {
   if (!goal) return '5k';
   return GOAL_DISTANCES.find((d) => Math.abs(d.km - goal.distanceKm) < 0.05)?.id ?? 'custom';
 }
 
-export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheetProps) {
+function createInitialState(goal: RunningGoal | null): GoalSheetState {
+  const dist = initialDistance(goal);
+  return {
+    distanceId: dist,
+    customText: goal && dist === 'custom' ? String(goal.distanceKm) : '',
+    date: goal?.raceDate ?? '',
+    timeText: goal?.targetSec ? formatClock(goal.targetSec) : '',
+    touched: { km: false, date: false, time: false },
+    confirmRemove: false,
+  };
+}
+
+function goalSheetReducer(state: GoalSheetState, action: GoalSheetAction): GoalSheetState {
+  switch (action.type) {
+    case 'SET_DISTANCE':
+      return { ...state, distanceId: action.distanceId };
+    case 'SET_CUSTOM_TEXT':
+      return { ...state, customText: action.value };
+    case 'SET_DATE':
+      return { ...state, date: action.value };
+    case 'SET_TIME_TEXT':
+      return { ...state, timeText: action.value };
+    case 'TOUCH':
+      return { ...state, touched: { ...state.touched, [action.field]: true } };
+    case 'TOUCH_ALL':
+      return { ...state, touched: { km: true, date: true, time: true } };
+    case 'SET_CONFIRM_REMOVE':
+      return { ...state, confirmRemove: action.value };
+  }
+}
+
+const DISTANCE_OPTIONS = [...GOAL_DISTANCES, { id: 'custom' as const, label: 'אחר' }];
+
+export function GoalSheet({ isOpen, onClose, goal, now }: GoalSheetProps) {
   const uid = useId();
+  const [state, dispatch] = useReducer(goalSheetReducer, goal, createInitialState);
+  const focusTargetRef = useRef<'custom' | 'keep' | 'remove' | null>(null);
   const today = todayIso(now);
-  const [distanceId, setDistanceId] = useState<GoalDistanceId>(() => initialDistance(goal));
-  const [customText, setCustomText] = useState(() =>
-    goal && initialDistance(goal) === 'custom' ? String(goal.distanceKm) : ''
-  );
-  const [date, setDate] = useState(goal?.raceDate ?? '');
-  const [timeText, setTimeText] = useState(goal?.targetSec ? formatClock(goal.targetSec) : '');
-  const [touched, setTouched] = useState({ km: false, date: false, time: false });
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const customRef = useRef<HTMLInputElement>(null);
-  const pickedCustom = useRef(false);
-  const keepRef = useRef<HTMLButtonElement>(null);
-  const removeRef = useRef<HTMLButtonElement>(null);
-  const askedRemove = useRef(false);
 
-  useEffect(() => {
-    if (distanceId === 'custom' && pickedCustom.current) customRef.current?.focus();
-  }, [distanceId]);
-
-  // The pressed button disappears when the confirm row swaps in (and back), so
-  // focus moves to the safe choice, then back to where it was.
-  useEffect(() => {
-    if (confirmRemove) {
-      askedRemove.current = true;
-      keepRef.current?.focus();
-    } else if (askedRemove.current) {
-      removeRef.current?.focus();
+  const customInputRef = useCallback((node: HTMLInputElement | null) => {
+    if (node && focusTargetRef.current === 'custom') {
+      focusTargetRef.current = null;
+      node.focus();
     }
-  }, [confirmRemove]);
+  }, []);
 
-  const named = GOAL_DISTANCES.find((d) => d.id === distanceId);
-  const km = named ? named.km : customKmFrom(customText);
+  const keepButtonRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node && focusTargetRef.current === 'keep') {
+      focusTargetRef.current = null;
+      node.focus();
+    }
+  }, []);
+
+  const removeButtonRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node && focusTargetRef.current === 'remove') {
+      focusTargetRef.current = null;
+      node.focus();
+    }
+  }, []);
+
+  const named = GOAL_DISTANCES.find((d) => d.id === state.distanceId);
+  const km = named ? named.km : customKmFrom(state.customText);
   const kmError =
     !named && km === null ? `כתבו מרחק בין ${GOAL_KM_MIN} ל-${GOAL_KM_MAX} ק״מ.` : null;
-  const dateError = date && date < today ? 'בחרו תאריך מהיום והלאה.' : null;
-  const timeError = goalTimeError(timeText, km);
-  const targetSec = timeText.trim() && !timeError ? goalTimeFrom(timeText, km) : null;
+  const dateError = state.date && state.date < today ? 'בחרו תאריך מהיום והלאה.' : null;
+  const timeError = goalTimeError(state.timeText, km);
+  const targetSec = state.timeText.trim() && !timeError ? goalTimeFrom(state.timeText, km) : null;
   const pace = km && targetSec ? formatPace(targetSec / km) : null;
 
   const save = () => {
-    setTouched({ km: true, date: true, time: true });
+    dispatch({ type: 'TOUCH_ALL' });
     if (km === null || kmError || dateError || timeError) return;
     writeRunningGoal({
       distanceKm: km,
       label: named ? named.label : goalLabelFor(km),
-      raceDate: date || null,
+      raceDate: state.date || null,
       targetSec,
       createdAt: goal?.createdAt ?? new Date().toISOString(),
     });
@@ -102,7 +148,7 @@ export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheet
       title={goal ? 'עריכת המטרה' : 'מטרה חדשה'}
       initialFocusSelector='[data-goal-initial="true"]'
       footer={
-        <div style={{ display: 'grid', gap: 4 }}>
+        <div className="grid gap-1">
           <button type="button" className="start-workout-btn focus-ring" onClick={save}>
             שמירת המטרה
           </button>
@@ -112,52 +158,56 @@ export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheet
         </div>
       }
     >
-      <div style={{ display: 'grid', gap: 20 }}>
-        <div className="cardio-field">
-          <span id={`${uid}-dist`} className="cardio-label">
-            לאיזה מרחק?
-          </span>
-          <div className="cardio-chips" role="group" aria-labelledby={`${uid}-dist`}>
-            {[...GOAL_DISTANCES, { id: 'custom' as const, label: 'אחר' }].map((d) => (
+      <div className="grid gap-5">
+        <fieldset className="cardio-field cardio-fieldset">
+          <legend className="cardio-label p-0 mb-1.5">לאיזה מרחק?</legend>
+          <div className="cardio-chips">
+            {DISTANCE_OPTIONS.map((d) => (
               <button
                 key={d.id}
                 type="button"
                 className="cardio-chip focus-ring"
-                aria-pressed={distanceId === d.id}
-                data-goal-initial={distanceId === d.id ? 'true' : undefined}
+                aria-pressed={state.distanceId === d.id}
+                data-goal-initial={state.distanceId === d.id ? 'true' : undefined}
                 onClick={() => {
-                  pickedCustom.current = d.id === 'custom';
-                  setDistanceId(d.id);
+                  if (d.id === 'custom') focusTargetRef.current = 'custom';
+                  dispatch({ type: 'SET_DISTANCE', distanceId: d.id });
                 }}
               >
                 {d.label}
               </button>
             ))}
           </div>
-          {distanceId === 'custom' && (
-            <div className="cardio-field" style={{ marginTop: 6 }}>
+          {state.distanceId === 'custom' && (
+            <div className="cardio-field mt-1.5">
               <label htmlFor={`${uid}-km`} className="cardio-label">
                 כמה קילומטרים?
               </label>
               <div className="cardio-unit-input" dir="ltr">
                 <input
-                  ref={customRef}
+                  ref={customInputRef}
                   id={`${uid}-km`}
-                  className={`input${kmError && touched.km ? ' input-error' : ''}`}
+                  className={`input${kmError && state.touched.km ? ' input-error' : ''}`}
                   inputMode="decimal"
                   autoComplete="off"
-                  value={customText}
-                  onChange={(e) => setCustomText(e.target.value.replace(/[^\d.,]/g, ''))}
-                  onBlur={() => setTouched((t) => ({ ...t, km: true }))}
-                  aria-invalid={kmError && touched.km ? true : undefined}
-                  aria-describedby={kmError && touched.km ? `${uid}-km-err` : undefined}
+                  value={state.customText}
+                  onChange={(e) =>
+                    dispatch({
+                      type: 'SET_CUSTOM_TEXT',
+                      value: e.target.value.replace(/[^\d.,]/g, ''),
+                    })
+                  }
+                  onBlur={() => dispatch({ type: 'TOUCH', field: 'km' })}
+                  aria-label="כמה קילומטרים?"
+                  aria-invalid={kmError && state.touched.km ? true : undefined}
+                  aria-describedby={kmError && state.touched.km ? `${uid}-km-err` : undefined}
                 />
                 <span className="cardio-unit">{UNIT_KM}</span>
               </div>
-              {err(`${uid}-km-err`, kmError, touched.km)}
+              {err(`${uid}-km-err`, kmError, state.touched.km)}
             </div>
           )}
-        </div>
+        </fieldset>
 
         <div className="cardio-field">
           <label htmlFor={`${uid}-date`} className="cardio-label">
@@ -166,16 +216,19 @@ export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheet
           <input
             id={`${uid}-date`}
             type="date"
-            className={`input${dateError && touched.date ? ' input-error' : ''}`}
+            className={`input${dateError && state.touched.date ? ' input-error' : ''}`}
             dir="ltr"
             min={today}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            onBlur={() => setTouched((t) => ({ ...t, date: true }))}
-            aria-invalid={dateError && touched.date ? true : undefined}
-            aria-describedby={dateError && touched.date ? `${uid}-date-err` : `${uid}-date-hint`}
+            value={state.date}
+            onChange={(e) => dispatch({ type: 'SET_DATE', value: e.target.value })}
+            onBlur={() => dispatch({ type: 'TOUCH', field: 'date' })}
+            aria-label="תאריך המרוץ (לא חובה)"
+            aria-invalid={dateError && state.touched.date ? true : undefined}
+            aria-describedby={
+              dateError && state.touched.date ? `${uid}-date-err` : `${uid}-date-hint`
+            }
           />
-          {err(`${uid}-date-err`, dateError, touched.date) ?? (
+          {err(`${uid}-date-err`, dateError, state.touched.date) ?? (
             <span id={`${uid}-date-hint`} className="cardio-hint">
               בלי תאריך מתאמנים בקצב שלכם, בלי לחץ של מועד.
             </span>
@@ -188,25 +241,33 @@ export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheet
           </label>
           <input
             id={`${uid}-time`}
-            className={`input${timeError && touched.time ? ' input-error' : ''}`}
+            className={`input${timeError && state.touched.time ? ' input-error' : ''}`}
             dir="ltr"
             autoComplete="off"
             placeholder="50:00"
-            value={timeText}
-            onChange={(e) => setTimeText(e.target.value.replace(/[^\d:.,]/g, ''))}
-            onBlur={() => setTouched((t) => ({ ...t, time: true }))}
-            aria-invalid={timeError && touched.time ? true : undefined}
-            aria-describedby={timeError && touched.time ? `${uid}-time-err` : `${uid}-time-hint`}
+            value={state.timeText}
+            onChange={(e) =>
+              dispatch({
+                type: 'SET_TIME_TEXT',
+                value: e.target.value.replace(/[^\d:.,]/g, ''),
+              })
+            }
+            onBlur={() => dispatch({ type: 'TOUCH', field: 'time' })}
+            aria-label="זמן יעד (לא חובה)"
+            aria-invalid={timeError && state.touched.time ? true : undefined}
+            aria-describedby={
+              timeError && state.touched.time ? `${uid}-time-err` : `${uid}-time-hint`
+            }
           />
-          {err(`${uid}-time-err`, timeError, touched.time) ?? (
+          {err(`${uid}-time-err`, timeError, state.touched.time) ?? (
             <span id={`${uid}-time-hint`} className="cardio-hint">
-              למשל 25:00 ל-5 ק״מ, או 1:55:00 לחצי מרתון. בלי זמן — המטרה היא לסיים.
+              למשל 25:00 ל-5 ק״מ, או 1:55:00 לחצי מרתון. בלי זמן, המטרה היא לסיים.
             </span>
           )}
         </div>
 
         {pace && targetSec && (
-          <p className="cardio-preview" aria-live="polite" style={{ margin: 0 }}>
+          <p className="cardio-preview m-0" aria-live="polite">
             <span>
               זמן{' '}
               <strong className="kinetic-number" dir="ltr">
@@ -224,38 +285,41 @@ export function GoalSheet({ isOpen, onClose, goal, now = new Date() }: GoalSheet
         )}
 
         {goal &&
-          (confirmRemove ? (
-            <div className="rc-confirm" role="group" aria-labelledby={`${uid}-rm`}>
-              <p id={`${uid}-rm`} className="rc-body" style={{ fontWeight: 600 }}>
+          (state.confirmRemove ? (
+            <section className="rc-confirm" aria-labelledby={`${uid}-rm`}>
+              <p id={`${uid}-rm`} className="rc-body font-semibold">
                 להסיר את המטרה? ההמלצות יחזרו להיות כלליות.
               </p>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  className="cta-secondary focus-ring rc-danger"
-                  style={{ flex: 1 }}
+                  className="cta-secondary focus-ring rc-danger flex-1"
                   onClick={remove}
                 >
                   כן, להסיר
                 </button>
                 <button
-                  ref={keepRef}
+                  ref={keepButtonRef}
                   type="button"
-                  className="cta-secondary focus-ring"
-                  style={{ flex: 1 }}
-                  onClick={() => setConfirmRemove(false)}
+                  className="cta-secondary focus-ring flex-1"
+                  onClick={() => {
+                    focusTargetRef.current = 'remove';
+                    dispatch({ type: 'SET_CONFIRM_REMOVE', value: false });
+                  }}
                 >
                   להשאיר
                 </button>
               </div>
-            </div>
+            </section>
           ) : (
             <button
-              ref={removeRef}
+              ref={removeButtonRef}
               type="button"
-              className="cta-ghost focus-ring rc-danger"
-              style={{ justifySelf: 'start', paddingInline: 0 }}
-              onClick={() => setConfirmRemove(true)}
+              className="cta-ghost focus-ring rc-danger justify-self-start px-0"
+              onClick={() => {
+                focusTargetRef.current = 'keep';
+                dispatch({ type: 'SET_CONFIRM_REMOVE', value: true });
+              }}
             >
               הסרת המטרה
             </button>

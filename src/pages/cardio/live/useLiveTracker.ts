@@ -8,11 +8,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CardioActivity, CardioSplit } from '../../../types';
-import { cardioActivityConfig } from '../../../utils/cardio';
+import { cardioActivityConfig, isCardioActivity } from '../../../utils/cardio/activities';
 import { logger } from '../../../utils/logger';
 import {
   EMPTY_TRACK,
   type GeoFix,
+  MAX_ACCURACY_M,
   type PaceSample,
   type TrackState,
   applyFix,
@@ -68,13 +69,34 @@ function freshSnapshot(activity: CardioActivity, useGps: boolean): LiveSnapshot 
   };
 }
 
+function isValidTrack(value: unknown): value is TrackState {
+  if (typeof value !== 'object' || value === null) return false;
+  const t = value as Partial<TrackState>;
+  return (
+    typeof t.distanceM === 'number' &&
+    Number.isFinite(t.distanceM) &&
+    typeof t.elevationGainM === 'number' &&
+    Number.isFinite(t.elevationGainM) &&
+    typeof t.splitStartSec === 'number' &&
+    Number.isFinite(t.splitStartSec) &&
+    Array.isArray(t.points) &&
+    Array.isArray(t.splits)
+  );
+}
+
 function readSnapshot(): LiveSnapshot | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as LiveSnapshot;
-    if (parsed?.version !== 1 || !parsed.track || parsed.phase === 'ready') return null;
-    return parsed;
+    const parsed = JSON.parse(raw) as Partial<LiveSnapshot> | null;
+    if (!parsed || parsed.version !== 1) return null;
+    if (!isCardioActivity(parsed.activity)) return null;
+    if (parsed.phase !== 'running' && parsed.phase !== 'paused' && parsed.phase !== 'finished') {
+      return null;
+    }
+    if (typeof parsed.movingMs !== 'number' || !Number.isFinite(parsed.movingMs)) return null;
+    if (!isValidTrack(parsed.track)) return null;
+    return parsed as LiveSnapshot;
   } catch {
     return null;
   }
@@ -219,7 +241,7 @@ export function useLiveTracker(
     }
     setGps('searching');
     const onFix = (fix: GeoFix) => {
-      setGps(fix.accuracy <= 30 ? 'good' : 'weak');
+      setGps(fix.accuracy >= 0 && fix.accuracy <= MAX_ACCURACY_M ? 'good' : 'weak');
       const s = snapRef.current;
       if (s.phase !== 'running') return;
       const movingSec = movingMsAt(s, fix.t) / 1000;
@@ -269,6 +291,7 @@ export function useLiveTracker(
 
   const start = useCallback(() => {
     const t = Date.now();
+    endedRef.current = false;
     samplesRef.current = [];
     update((prev) => ({
       ...prev,

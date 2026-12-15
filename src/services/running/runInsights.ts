@@ -5,7 +5,7 @@
 // the kilometres, heart-rate drift on a steady run, whether an "easy" run was
 // really easy, the long-run jump, and a heat note in the Israeli summer.
 
-import type { CardioEffort } from '../../utils/cardio';
+import type { CardioEffort } from '../../utils/cardio/session';
 import { type PaceBand, paceEffort } from './paceBands';
 
 export type InsightTone = 'good' | 'note' | 'warn';
@@ -25,16 +25,15 @@ const NEGATIVE_SPLIT = 0.02;
 const UNEVEN_CV = 0.08;
 /** Heart-rate rise first → second half, as a fraction, on a steady run. */
 const DRIFT_NOTE = 0.05;
-
-const wholeKm = (effort: CardioEffort) =>
-  effort.splits.filter((s) => Math.abs(s.distanceKm - 1) < 0.02 && s.seconds > 0);
+const TONE_ORDER: Readonly<Record<InsightTone, number>> = { warn: 0, note: 1, good: 2 };
 
 function halves<T>(items: readonly T[]): [T[], T[]] {
   const mid = Math.floor(items.length / 2);
   return [items.slice(0, mid), items.slice(items.length - mid)];
 }
 
-const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const mean = (xs: readonly number[]): number =>
+  xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
 
 export interface RunInsightInput {
   effort: CardioEffort;
@@ -55,63 +54,84 @@ export function runInsights({
 }: RunInsightInput): RunInsight[] {
   if (effort.discipline !== 'running') return [];
   const out: RunInsight[] = [];
-  const kms = wholeKm(effort);
+
+  const kmSeconds: number[] = [];
+  const kmHrs: number[] = [];
+  for (const s of effort.splits) {
+    if (Math.abs(s.distanceKm - 1) >= 0.02 || !(s.seconds > 0)) continue;
+    kmSeconds.push(s.seconds);
+    if (typeof s.avgHr === 'number' && Number.isFinite(s.avgHr) && s.avgHr > 0) {
+      kmHrs.push(s.avgHr);
+    }
+  }
 
   // Pacing: first half vs second half of the whole kilometres.
-  if (kms.length >= 4) {
-    const [first, second] = halves(kms.map((k) => k.seconds));
-    const change = mean(second) / mean(first) - 1;
-    if (change > POSITIVE_SPLIT) {
-      out.push({
-        id: 'faded',
-        tone: 'note',
-        title: 'החצי השני היה איטי יותר',
-        body: `הקילומטרים האחרונים היו איטיים בכ-${Math.round(change * 100)}% מהראשונים. בפעם הבאה התחילו לאט יותר — רוב הרצים מסיימים חזק יותר כשהם מתאפקים בהתחלה.`,
-      });
-    } else if (change < -NEGATIVE_SPLIT) {
-      out.push({
-        id: 'negative_split',
-        tone: 'good',
-        title: 'סיום חזק',
-        body: 'החצי השני היה מהיר מהראשון. זו בדיוק החלוקה הנכונה של מאמץ.',
-      });
+  if (kmSeconds.length >= 4) {
+    const [first, second] = halves(kmSeconds);
+    const firstMean = mean(first);
+    if (firstMean > 0) {
+      const change = mean(second) / firstMean - 1;
+      if (change > POSITIVE_SPLIT) {
+        out.push({
+          id: 'faded',
+          tone: 'note',
+          title: 'החצי השני היה איטי יותר',
+          body: `הקילומטרים האחרונים היו איטיים בכ-${Math.round(change * 100)}% מהראשונים. בפעם הבאה התחילו לאט יותר — רוב הרצים מסיימים חזק יותר כשהם מתאפקים בהתחלה.`,
+        });
+      } else if (change < -NEGATIVE_SPLIT) {
+        out.push({
+          id: 'negative_split',
+          tone: 'good',
+          title: 'סיום חזק',
+          body: 'החצי השני היה מהיר מהראשון. זו בדיוק החלוקה הנכונה של מאמץ.',
+        });
+      }
     }
 
-    const secs = kms.map((k) => k.seconds);
-    const avg = mean(secs);
-    const cv = Math.sqrt(mean(secs.map((s) => (s - avg) ** 2))) / avg;
-    if (cv > UNEVEN_CV && effort.runType !== 'intervals') {
-      out.push({
-        id: 'uneven',
-        tone: 'note',
-        title: 'קצב לא אחיד',
-        body: 'הפער בין הקילומטר המהיר לאיטי גדול. בריצה רציפה נסו להחזיק קצב יציב — זה חוסך אנרגיה. עליות וירידות יכולות להסביר חלק מזה.',
-      });
+    const avg = mean(kmSeconds);
+    if (avg > 0 && effort.runType !== 'intervals') {
+      let sqDiffSum = 0;
+      for (const s of kmSeconds) {
+        sqDiffSum += (s - avg) ** 2;
+      }
+      const cv = Math.sqrt(sqDiffSum / kmSeconds.length) / avg;
+      if (cv > UNEVEN_CV) {
+        out.push({
+          id: 'uneven',
+          tone: 'note',
+          title: 'קצב לא אחיד',
+          body: 'הפער בין הקילומטר המהיר לאיטי גדול. בריצה רציפה נסו להחזיק קצב יציב — זה חוסך אנרגיה. עליות וירידות יכולות להסביר חלק מזה.',
+        });
+      }
     }
   }
 
   // Heart-rate drift (aerobic decoupling) — meaningful only on a steady run of
   // 40+ minutes; under 5% is normal (Friel's practitioner rule, unvalidated).
-  const hrKms = kms.filter((k) => (k.avgHr ?? 0) > 0);
+  let hasDriftInsight = false;
+  const month = at.getMonth() + 1;
   if (
-    hrKms.length >= 4 &&
+    kmHrs.length >= 4 &&
     effort.durationSec >= 40 * 60 &&
     effort.runType !== 'intervals' &&
     effort.runType !== 'tempo'
   ) {
-    const [first, second] = halves(hrKms);
-    const drift =
-      mean(second.map((k) => k.avgHr as number)) / mean(first.map((k) => k.avgHr as number)) - 1;
-    if (drift > DRIFT_NOTE) {
-      const summer = [5, 6, 7, 8, 9].includes(at.getMonth() + 1);
-      out.push({
-        id: 'drift',
-        tone: 'note',
-        title: 'הדופק טיפס לאורך הריצה',
-        body: summer
-          ? `הדופק עלה בכ-${Math.round(drift * 100)}% במחצית השנייה. בחום זה צפוי — הגוף מאבד נוזלים והלב עובד קשה יותר. שתו לפי צמא, ובימים חמים רוצו לפי תחושה ודופק, לא לפי הקצב הרגיל.`
-          : `הדופק עלה בכ-${Math.round(drift * 100)}% במחצית השנייה בלי שהקצב עלה. זה סימן שהבסיס האירובי עוד נבנה, או שהקצב היה קצת גבוה לריצה ארוכה — עוד ריצות קלות וארוכות יעזרו.`,
-      });
+    const [firstHr, secondHr] = halves(kmHrs);
+    const firstHrMean = mean(firstHr);
+    if (firstHrMean > 0) {
+      const drift = mean(secondHr) / firstHrMean - 1;
+      if (drift > DRIFT_NOTE) {
+        hasDriftInsight = true;
+        const summer = month >= 5 && month <= 9;
+        out.push({
+          id: 'drift',
+          tone: 'note',
+          title: 'הדופק טיפס לאורך הריצה',
+          body: summer
+            ? `הדופק עלה בכ-${Math.round(drift * 100)}% במחצית השנייה. בחום זה צפוי — הגוף מאבד נוזלים והלב עובד קשה יותר. שתו לפי צמא, ובימים חמים רוצו לפי תחושה ודופק, לא לפי הקצב הרגיל.`
+            : `הדופק עלה בכ-${Math.round(drift * 100)}% במחצית השנייה בלי שהקצב עלה. זה סימן שהבסיס האירובי עוד נבנה, או שהקצב היה קצת גבוה לריצה ארוכה — עוד ריצות קלות וארוכות יעזרו.`,
+        });
+      }
     }
   }
 
@@ -153,12 +173,7 @@ export function runInsights({
   }
 
   // Heat, when nothing above already spoke about it.
-  const month = at.getMonth() + 1;
-  if (
-    [6, 7, 8, 9].includes(month) &&
-    effort.durationSec >= 45 * 60 &&
-    !out.some((i) => i.id === 'drift')
-  ) {
+  if (month >= 6 && month <= 9 && effort.durationSec >= 45 * 60 && !hasDriftInsight) {
     out.push({
       id: 'heat',
       tone: 'note',
@@ -168,18 +183,17 @@ export function runInsights({
   }
 
   // Only claim "steady" when the splits were there to show it.
-  if (out.length === 0 && kms.length >= 4) {
+  if (out.length === 0 && kmSeconds.length >= 4) {
     out.push({
       id: 'steady',
       tone: 'good',
       title: 'ריצה מסודרת',
       body:
-        hrKms.length >= 4
+        kmHrs.length >= 4
           ? 'קצב יציב ודופק יציב לאורך כל הדרך. כך נראית ריצה שבונה כושר.'
           : 'קצב יציב לאורך כל הדרך. כך נראית ריצה שבונה כושר.',
     });
   }
 
-  const order: Record<InsightTone, number> = { warn: 0, note: 1, good: 2 };
-  return out.sort((a, b) => order[a.tone] - order[b.tone]);
+  return [...out].sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
 }

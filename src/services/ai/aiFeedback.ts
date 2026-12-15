@@ -20,15 +20,20 @@ export interface AiAnswerReport {
 /** True when the report reached the server. */
 export async function reportAiAnswer(report: AiAnswerReport): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.from('ai_feedback').insert({
-    surface: report.surface.slice(0, 40),
-    subject: report.subject ? report.subject.slice(0, 200) : null,
-    question: report.question.slice(0, 1000),
-    answer: report.answer.slice(0, 8000),
-  });
-  if (error) {
-    logger.ai.warn('AI answer report failed', error);
+  try {
+    const { error } = await supabase.from('ai_feedback').insert({
+      surface: (report.surface ?? '').slice(0, 40),
+      subject: report.subject ? report.subject.slice(0, 200) : null,
+      question: (report.question ?? '').slice(0, 1000),
+      answer: (report.answer ?? '').slice(0, 8000),
+    });
+    if (error) {
+      logger.ai.warn('AI answer report failed', error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    logger.ai.warn('AI answer report failed', err);
     return false;
   }
-  return true;
 }

@@ -12,7 +12,7 @@ export function CoachHubCard() {
   const { next, goal, progress } = useRunningCoach();
 
   let goalLine = 'עוד אין מטרה · הגדירו אחת';
-  if (goal && progress?.phase === 'past') goalLine = 'המרוץ עבר — הגדירו מטרה חדשה';
+  if (goal && progress?.phase === 'past') goalLine = 'המרוץ עבר · הגדירו מטרה חדשה';
   else if (goal) {
     goalLine =
       progress?.daysLeft !== null && progress?.daysLeft !== undefined

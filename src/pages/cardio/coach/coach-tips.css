@@ -19,6 +19,16 @@
   background: var(--fs-surface);
 }
 
+html.dark .rc-tip {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .rc-tip,
+html.a11y-contrast-high .rc-tip {
+  border-width: 2px;
+  box-shadow: none;
+}
+
 .rc-tip-head {
   display: flex;
   align-items: flex-start;

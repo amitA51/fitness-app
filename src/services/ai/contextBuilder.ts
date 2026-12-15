@@ -219,11 +219,16 @@ function fitPromptToBudget(
 
   for (const section of dropOrder) {
     // Drop preferred detail lines (e.g. oldest cardio effort rows) before headers.
-    if (section.preferDropPrefix) {
+    const dropPrefix = section.preferDropPrefix;
+    if (dropPrefix) {
       while (rendered.length > maxChars) {
-        const idx = section.lines
-          .map((line) => line.startsWith(section.preferDropPrefix!))
-          .lastIndexOf(true);
+        let idx = -1;
+        for (let i = section.lines.length - 1; i >= 0; i--) {
+          if (section.lines[i]?.startsWith(dropPrefix)) {
+            idx = i;
+            break;
+          }
+        }
         if (idx === -1) break;
         section.lines.splice(idx, 1);
         rendered = renderSections(header, working, footer);
@@ -323,8 +328,12 @@ export function buildSystemPrompt(context: AIContext): string {
   const sections: PromptSection[] = [];
 
   // Priority 1: Pain flags (safety-critical) & recent set notes
-  const painSignals = (context.painAndNoteSignals ?? []).filter((s) => s.kind === 'pain');
-  const noteSignals = (context.painAndNoteSignals ?? []).filter((s) => s.kind === 'note');
+  const painSignals: PainOrNoteSignal[] = [];
+  const noteSignals: PainOrNoteSignal[] = [];
+  for (const signal of context.painAndNoteSignals ?? []) {
+    if (signal.kind === 'pain') painSignals.push(signal);
+    else noteSignals.push(signal);
+  }
   if (painSignals.length > 0) {
     sections.push({
       id: 'pain',
@@ -421,9 +430,13 @@ export function buildSystemPrompt(context: AIContext): string {
   }
 
   // Priority 7: Per-muscle recovery (fatigued/neglected)
-  const notableMuscles = context.muscleRecovery
-    .filter((m) => m.status === 'fatigued' || m.status === 'neglected')
-    .slice(0, 5);
+  const notableMuscles: MuscleRecoveryState[] = [];
+  for (const m of context.muscleRecovery) {
+    if (m.status === 'fatigued' || m.status === 'neglected') {
+      notableMuscles.push(m);
+      if (notableMuscles.length >= 5) break;
+    }
+  }
   if (notableMuscles.length > 0) {
     sections.push({
       id: 'notableMuscles',
@@ -633,9 +646,11 @@ function extractRecentPRs(
   if (personalRecords?.length) {
     const seen = new Set<string>();
     const recent: RecentPREntry[] = [];
-    const sorted = [...personalRecords].sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
+    const sorted = [...personalRecords].sort((a, b) => {
+      const tb = new Date(b.date).getTime();
+      const ta = new Date(a.date).getTime();
+      return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+    });
     for (const pr of sorted) {
       const t = new Date(pr.date).getTime();
       if (Number.isNaN(t) || t < cutoffMs) continue;
@@ -710,7 +725,8 @@ function extractRecentPRs(
   const seen = new Set<string>();
   const deduped: RecentPREntry[] = [];
   for (let i = broken.length - 1; i >= 0; i--) {
-    const entry = broken[i]!;
+    const entry = broken[i];
+    if (!entry) continue;
     const key = normalizeExerciseName(entry.exerciseName);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -788,11 +804,19 @@ function resolveLatestRecoveryBreakdown(
   hasRecoveryData: boolean
 ): LatestRecoveryBreakdown | null {
   if (!hasRecoveryData || recoveryLogs.length === 0) return null;
-  const latest = [...recoveryLogs].sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) ||
-      (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
-  )[0];
+  let latest: RecoveryLog | null = null;
+  let latestStamp = '';
+  for (const log of recoveryLogs) {
+    const stamp = log.updatedAt ?? log.createdAt ?? '';
+    if (
+      latest === null ||
+      log.date > latest.date ||
+      (log.date === latest.date && stamp > latestStamp)
+    ) {
+      latest = log;
+      latestStamp = stamp;
+    }
+  }
   if (!latest) return null;
   const score = calculateRecoveryScore(latest);
   return {
@@ -849,34 +873,32 @@ export function buildContext(
   if (trainingLoad.volumeChangePercent > 5) volumeTrend = 'increasing';
   else if (trainingLoad.volumeChangePercent < -5) volumeTrend = 'decreasing';
 
-  // Muscle coverage. Cardio (a run, a treadmill warm-up, the Cardio group) is
-  // not a muscle: it is summarised in `cardio` below instead, and must never
-  // show up as a 0 kg "weak" or "neglected" muscle.
-  const muscleSet = new Set<string>();
-  recentSessions.forEach((s) =>
-    s.exercises.forEach((e) => {
-      const muscle = e.muscleGroup || e.targetMuscle;
-      if (muscle && countsTowardMuscleWork(e)) muscleSet.add(muscle);
-    })
-  );
+  // Muscle coverage + weak muscles (below average volume, completed working sets only).
+  // Cardio (a run, a treadmill warm-up, the Cardio group) is not a muscle: it is
+  // summarised in `cardio` below instead, and must never show up as a 0 kg "weak"
+  // or "neglected" muscle.
+  const muscleVolumes = new Map<string, number>();
+  for (const session of recentSessions) {
+    for (const exercise of session.exercises) {
+      const muscle = exercise.muscleGroup || exercise.targetMuscle;
+      if (!muscle || !countsTowardMuscleWork(exercise)) continue;
+      const vol = completedSetsVolume(exercise.sets);
+      muscleVolumes.set(muscle, (muscleVolumes.get(muscle) ?? 0) + vol);
+    }
+  }
 
-  // Calculate weak muscles (below average volume) — uses COMPLETED working sets only
-  const muscleVolumes: Record<string, number> = {};
-  recentSessions.forEach((s) =>
-    s.exercises.forEach((e) => {
-      const muscle = e.muscleGroup || e.targetMuscle;
-      if (muscle && countsTowardMuscleWork(e)) {
-        const vol = completedSetsVolume(e.sets);
-        muscleVolumes[muscle] = (muscleVolumes[muscle] || 0) + vol;
-      }
-    })
-  );
-
-  const volumes = Object.values(muscleVolumes);
-  const avgVolume = volumes.length > 0 ? volumes.reduce((a, b) => a + b, 0) / volumes.length : 0;
-  const weakMuscles = Object.entries(muscleVolumes)
-    .filter(([, v]) => v < avgVolume * WEAK_MUSCLE_THRESHOLD)
-    .map(([m]) => m);
+  let totalMuscleVolume = 0;
+  for (const v of muscleVolumes.values()) {
+    totalMuscleVolume += v;
+  }
+  const avgVolume = muscleVolumes.size > 0 ? totalMuscleVolume / muscleVolumes.size : 0;
+  const weakThreshold = avgVolume * WEAK_MUSCLE_THRESHOLD;
+  const muscleCoverage: string[] = [];
+  const weakMuscles: string[] = [];
+  for (const [muscle, vol] of muscleVolumes.entries()) {
+    muscleCoverage.push(muscle);
+    if (vol < weakThreshold) weakMuscles.push(muscle);
+  }
 
   // Profile (age/weight/experience/goal/equipment) — feeds personalization and
   // the goal-aware nutrition signal. Read from settings/onboarding stores.
@@ -891,10 +913,13 @@ export function buildContext(
       )
     : null;
 
-  const muscleRecovery = trainingLoad.muscles.filter((m) => !isCardioMuscle(m.muscle));
-  const neglectedMuscles = muscleRecovery
-    .filter((m) => m.status === 'neglected')
-    .map((m) => m.muscle);
+  const muscleRecovery: MuscleRecoveryState[] = [];
+  const neglectedMuscles: string[] = [];
+  for (const m of trainingLoad.muscles) {
+    if (isCardioMuscle(m.muscle)) continue;
+    muscleRecovery.push(m);
+    if (m.status === 'neglected') neglectedMuscles.push(m.muscle);
+  }
 
   const completedSessions = sortedNewest.filter((s) => s.status === 'completed');
 
@@ -910,11 +935,13 @@ export function buildContext(
   const latestRecovery = resolveLatestRecoveryBreakdown(recoveryLogs, trainingLoad.hasRecoveryData);
   const painAndNoteSignals = extractPainAndNoteSignals(completedSessions);
   const plateauAnalysis = detectPlateausAndDeload(completedSessions, trainingLoad, { now });
+  const bodyWeights = extras?.bodyWeights;
   const weightTrend =
-    (extras?.bodyWeights?.length ?? 0) > 0
-      ? computeWeightRateOfChange(extras!.bodyWeights!, {
-          weightGoal: profile.weightDirection ?? undefined,
-        })
+    bodyWeights && bodyWeights.length > 0
+      ? computeWeightRateOfChange(
+          bodyWeights,
+          profile.weightDirection ? { weightGoal: profile.weightDirection } : {}
+        )
       : null;
   const activeSchedule = readActiveScheduleContext(profile);
 
@@ -926,7 +953,7 @@ export function buildContext(
     volumeChangePercent: trainingLoad.volumeChangePercent,
     acuteChronicRatio: trainingLoad.acuteChronicRatio,
     fatigueScore: trainingLoad.fatigueScore,
-    muscleCoverage: Array.from(muscleSet),
+    muscleCoverage,
     muscleRecovery,
     weakMuscles,
     neglectedMuscles,

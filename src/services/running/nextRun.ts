@@ -66,6 +66,7 @@ const ESTABLISHED_RUN_MIN = 25;
 /** Back after this many days off: ease in. */
 const RETURN_AFTER_DAYS = 14;
 const RESTART_AFTER_DAYS = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const hrRange = (hrMax: number | null, [lo, hi]: readonly [number, number]) =>
   hrMax ? { low: Math.round(hrMax * lo), high: Math.round(hrMax * hi) } : null;
@@ -210,9 +211,8 @@ export function nextRun({ load, bands, hrMax, goal, now = new Date() }: NextRunI
     if (goalCap) km = Math.min(km, Math.max(goalCap, longest));
     if (taper) km = longest * 0.6;
     // 150 minutes at an easy pace: the trusted easy band, else the usual pace.
-    const easyBand = bands ? paceBand(bands, 'easy') : null;
-    const pace = easyBand ? (easyBand.fastSec + easyBand.slowSec) / 2 : load.medianPaceSecPerKm;
-    if (pace) km = Math.min(km, (LONG_RUN_MAX_MIN * 60) / pace);
+    const pace = easyPace ? (easyPace.fastSec + easyPace.slowSec) / 2 : load.medianPaceSecPerKm;
+    if (pace && pace > 0) km = Math.min(km, (LONG_RUN_MAX_MIN * 60) / pace);
     km = floorHalfKm(km);
     // Only a run the load count will also call long (trainingLoad shares the rule).
     if (km >= longRunThresholdKm(load.medianRunKm)) {
@@ -246,9 +246,14 @@ export function nextRun({ load, bands, hrMax, goal, now = new Date() }: NextRunI
     (load.daysSinceLongRun === null || load.daysSinceLongRun >= 2) &&
     phase !== 'base';
   if (wantsQuality) {
-    const lastHard = [...load.recentRuns]
-      .reverse()
-      .find((r) => r.intensity === 'threshold' || r.intensity === 'hard');
+    let lastHard: RunningLoad['recentRuns'][number] | undefined;
+    for (let i = load.recentRuns.length - 1; i >= 0; i--) {
+      const r = load.recentRuns[i];
+      if (r && (r.intensity === 'threshold' || r.intensity === 'hard')) {
+        lastHard = r;
+        break;
+      }
+    }
     if (lastHard?.intensity === 'threshold') {
       return {
         kind: 'intervals',
@@ -272,7 +277,7 @@ export function nextRun({ load, bands, hrMax, goal, now = new Date() }: NextRunI
   }
 
   // 6. Easy, with strides when nothing fast happened this week.
-  const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const weekAgo = now.getTime() - 7 * DAY_MS;
   const ranFastThisWeek = load.recentRuns.some(
     (r) => r.at >= weekAgo && r.intensity !== null && r.intensity !== 'easy'
   );

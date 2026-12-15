@@ -68,6 +68,7 @@ function startNative(
         distanceFilter: 0,
       },
       (location, error) => {
+        if (stopped) return;
         if (error) {
           onError(error.code === 'NOT_AUTHORIZED' ? 'denied' : 'unavailable');
           return;
@@ -83,17 +84,23 @@ function startNative(
       }
     )
     .then((watcherId) => {
-      if (stopped) void plugin.removeWatcher({ id: watcherId });
-      else id = watcherId;
+      if (stopped) {
+        void plugin.removeWatcher({ id: watcherId }).catch(() => undefined);
+      } else {
+        id = watcherId;
+      }
     })
     .catch((err: unknown) => {
       logger.workout.warn('cardio live: native GPS watcher failed', err);
-      onError('unavailable');
+      if (!stopped) onError('unavailable');
     });
   return {
     stop: () => {
+      if (stopped) return;
       stopped = true;
-      if (id) void plugin.removeWatcher({ id }).catch(() => undefined);
+      const activeId = id;
+      id = null;
+      if (activeId) void plugin.removeWatcher({ id: activeId }).catch(() => undefined);
     },
   };
 }
@@ -103,19 +110,46 @@ function startWeb(onFix: (fix: GeoFix) => void, onError: (kind: GeoErrorKind) =>
     onError('unavailable');
     return { stop: () => undefined };
   }
-  const id = navigator.geolocation.watchPosition(
-    (pos) =>
-      onFix({
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        accuracy: pos.coords.accuracy,
-        altitude: pos.coords.altitude,
-        t: pos.timestamp || Date.now(),
-      }),
-    (err) => onError(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable'),
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 }
-  );
-  return { stop: () => navigator.geolocation.clearWatch(id) };
+  let stopped = false;
+  let watchId: number | null = null;
+  try {
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (stopped) return;
+        onFix({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          altitude: pos.coords.altitude,
+          t: pos.timestamp || Date.now(),
+        });
+      },
+      (err) => {
+        if (stopped) return;
+        onError(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable');
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 }
+    );
+  } catch (err: unknown) {
+    logger.workout.warn('cardio live: web GPS watchPosition failed', err);
+    onError('unavailable');
+    return { stop: () => undefined };
+  }
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      const activeId = watchId;
+      watchId = null;
+      if (activeId !== null) {
+        try {
+          navigator.geolocation.clearWatch(activeId);
+        } catch (err: unknown) {
+          logger.workout.warn('cardio live: web GPS clearWatch failed', err);
+        }
+      }
+    },
+  };
 }
 
 /** Start the best available GPS stream. */
@@ -138,8 +172,10 @@ export function startGeoWatch(
     });
   return {
     stop: () => {
+      if (stopped) return;
       stopped = true;
       inner?.stop();
+      inner = null;
     },
   };
 }

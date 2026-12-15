@@ -16,7 +16,8 @@
 // Paces are seconds per km; a bigger number is slower.
 
 import type { WorkoutSession } from '../../types';
-import { type DatedEffort, bestRecentRun, datedEfforts, predictRaceSec } from '../../utils/cardio';
+import { predictRaceSec } from '../../utils/cardio/math';
+import { type DatedEffort, bestRecentRun, datedEfforts } from '../../utils/cardio/stats';
 
 export type PaceBandId = 'easy' | 'marathon' | 'threshold' | 'interval' | 'repetition';
 
@@ -77,27 +78,33 @@ export interface PaceReference {
   confidence: ReferenceConfidence;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NINETY_DAYS_MS = 90 * DAY_MS;
+const BAND_IDS: readonly PaceBandId[] = ['easy', 'marathon', 'threshold', 'interval', 'repetition'];
+
 /** Median pace (sec/km) of the other 3 km+ runs in 90 days; null with too few. */
 function peerMedianPace(
   best: DatedEffort,
-  sessions: readonly WorkoutSession[],
-  now: Date
+  efforts: readonly DatedEffort[],
+  nowMs: number
 ): number | null {
-  const from = now.getTime() - 90 * 24 * 60 * 60 * 1000;
-  const peerPaces = datedEfforts(sessions)
-    .filter(
-      (e) =>
-        e.discipline === 'running' &&
-        e.at >= from &&
-        e.at <= now.getTime() &&
-        e.sessionId !== best.sessionId &&
-        e.distanceKm >= 3 &&
-        e.durationSec > 0
-    )
-    .map((e) => e.durationSec / e.distanceKm)
-    .sort((a, b) => a - b);
+  const from = nowMs - NINETY_DAYS_MS;
+  const peerPaces: number[] = [];
+  for (const e of efforts) {
+    if (
+      e.discipline === 'running' &&
+      e.at >= from &&
+      e.at <= nowMs &&
+      e.sessionId !== best.sessionId &&
+      e.distanceKm >= 3 &&
+      e.durationSec > 0
+    ) {
+      peerPaces.push(e.durationSec / e.distanceKm);
+    }
+  }
   if (peerPaces.length < PEER_RUNS_NEEDED) return null;
-  return peerPaces[Math.floor(peerPaces.length / 2)] as number;
+  peerPaces.sort((a, b) => a - b);
+  return peerPaces[Math.floor(peerPaces.length / 2)] ?? null;
 }
 
 /** A race / tempo / intervals, or a high heart rate: a real effort, not a glitch. */
@@ -117,12 +124,17 @@ export function paceReference(
   now: Date = new Date(),
   hrMax: number | null = null
 ): PaceReference | null {
+  const nowMs = now.getTime();
+  let allEfforts: DatedEffort[] | null = null;
   let pool = sessions;
   for (let skipped = 0; skipped <= MAX_SKIPPED; skipped++) {
     const best = bestRecentRun(pool, now);
     if (!best) return null;
     const hard = markedHard(best, hrMax);
-    const median = hard ? null : peerMedianPace(best, sessions, now);
+    if (!hard && allEfforts === null) {
+      allEfforts = datedEfforts(sessions);
+    }
+    const median = hard || !allEfforts ? null : peerMedianPace(best, allEfforts, nowMs);
     const pace = best.durationSec / best.distanceKm;
     // Far faster than usual with nothing saying it was hard: a GPS jump or a
     // mistyped distance. Skip it, or every pace would be built on it.
@@ -148,8 +160,9 @@ export function paceReference(
 
 /** The five bands from an equivalent 5K time. */
 export function paceBandsFrom(fiveKSec: number): PaceBand[] {
+  if (!Number.isFinite(fiveKSec) || fiveKSec <= 0) return [];
   const fiveKPace = fiveKSec / 5;
-  return (Object.keys(BAND_FRACTIONS) as PaceBandId[]).map((id) => {
+  return BAND_IDS.map((id) => {
     const [slowFrac, fastFrac] = BAND_FRACTIONS[id];
     return {
       id,

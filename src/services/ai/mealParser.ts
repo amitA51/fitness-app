@@ -47,7 +47,13 @@ export interface ParseMealOptions {
 }
 
 const clamp = (value: unknown, max: number): number => {
-  const n = typeof value === 'number' ? value : Number(value);
+  if (typeof value === 'boolean' || value === null || value === undefined) return 0;
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value.trim())
+        : Number.NaN;
   if (!Number.isFinite(n) || n < 0) return 0;
   return Math.min(n, max);
 };
@@ -278,11 +284,14 @@ export function parseAiMealJson(
   timestamp: number = Date.now(),
   library: readonly FoodItem[] = FOOD_LIBRARY
 ): ParsedFoodItem[] {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const cleaned = fenced?.[1]
+    ? fenced[1].trim()
+    : trimmed
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
 
   // Locate the outermost JSON object or array in case the model added brief prose.
   const objStart = cleaned.indexOf('{');
@@ -303,16 +312,20 @@ export function parseAiMealJson(
     throw new AIError('bad_response', 'AI meal response was not valid JSON');
   }
 
+  if (!parsed || typeof parsed !== 'object') {
+    throw new AIError('bad_response', 'AI meal response must be a JSON object or array');
+  }
+
   const rawList: unknown[] = Array.isArray(parsed)
     ? parsed
-    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { items?: unknown }).items)
+    : Array.isArray((parsed as { items?: unknown }).items)
       ? ((parsed as { items: unknown[] }).items ?? [])
       : [];
 
   const items: ParsedFoodItem[] = [];
   for (const entry of rawList) {
     if (items.length >= MAX_PARSED_ITEMS) break;
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const rec = entry as Record<string, unknown>;
     const name = typeof rec.name === 'string' ? rec.name.trim().slice(0, 80) : '';
     if (!name) continue;
@@ -389,6 +402,9 @@ export async function parseMealDescription(
     temperature: 0.1,
     ...(options?.signal ? { signal: options.signal } : {}),
   });
+  if (options?.signal?.aborted) {
+    throw new AIError('cancelled', 'Request cancelled');
+  }
   const items = parseAiMealJson(rawAnswer, Date.now(), buildGroundingLibrary());
   if (items.length === 0) {
     throw new AIError('bad_response', 'No food items detected in description');

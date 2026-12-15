@@ -1,31 +1,5 @@
 import { memo, useId } from 'react';
-
-export interface DurationParts {
-  h: string;
-  m: string;
-  s: string;
-}
-
-export const EMPTY_DURATION: DurationParts = { h: '', m: '', s: '' };
-
-/** Seconds from the three parts; null when nothing usable was typed. */
-export function durationPartsToSec(parts: DurationParts): number | null {
-  const h = Number(parts.h || 0);
-  const m = Number(parts.m || 0);
-  const s = Number(parts.s || 0);
-  if (![h, m, s].every((n) => Number.isFinite(n) && n >= 0)) return null;
-  const total = Math.round(h * 3600 + m * 60 + s);
-  return total > 0 ? total : null;
-}
-
-export function secToDurationParts(totalSec: number): DurationParts {
-  const sec = Math.max(0, Math.round(totalSec));
-  return {
-    h: sec >= 3600 ? String(Math.floor(sec / 3600)) : '',
-    m: String(Math.floor((sec % 3600) / 60)),
-    s: String(sec % 60).padStart(2, '0'),
-  };
-}
+import type { DurationParts } from './durationParts';
 
 interface DurationFieldProps {
   label: string;
@@ -33,6 +7,12 @@ interface DurationFieldProps {
   onChange: (next: DurationParts) => void;
   error?: string | null;
 }
+
+const DURATION_PART_SPECS: readonly { key: keyof DurationParts; name: string; max: number }[] = [
+  { key: 'h', name: 'שעות', max: 2 },
+  { key: 'm', name: 'דקות', max: 3 },
+  { key: 's', name: 'שניות', max: 2 },
+];
 
 const digitsOnly = (raw: string, max: number) => raw.replace(/\D/g, '').slice(0, max);
 
@@ -48,20 +28,13 @@ export const DurationField = memo(function DurationField({
 }: DurationFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
-  const parts: { key: keyof DurationParts; name: string; max: number }[] = [
-    { key: 'h', name: 'שעות', max: 2 },
-    { key: 'm', name: 'דקות', max: 3 },
-    { key: 's', name: 'שניות', max: 2 },
-  ];
 
   return (
-    <fieldset className="cardio-field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="cardio-label" style={{ padding: 0, marginBottom: 6 }}>
-        {label}
-      </legend>
+    <fieldset className="cardio-field cardio-fieldset">
+      <legend className="cardio-label p-0 mb-1.5">{label}</legend>
       <div className="cardio-duration">
-        {parts.map((p, i) => (
-          <div key={p.key} style={{ display: 'contents' }}>
+        {DURATION_PART_SPECS.map((p, i) => (
+          <div key={p.key} className="contents">
             {i > 0 && (
               <span className="cardio-duration-sep" aria-hidden="true">
                 :

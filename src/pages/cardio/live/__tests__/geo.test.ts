@@ -64,9 +64,11 @@ describe('applyFix', () => {
     expect(applyFix(state, fix(8, 3000, { accuracy: 5 }), 'run', 3).verdict).toBe('accepted');
   });
 
-  it('rejects a fix that carries no accuracy at all', () => {
+  it('rejects a fix that carries no accuracy at all or negative accuracy', () => {
     const nan = { ...fix(0, 0), accuracy: Number.NaN };
     expect(applyFix(EMPTY_TRACK, nan, 'run', 0).verdict).toBe('inaccurate');
+    const neg = { ...fix(0, 0), accuracy: -5 };
+    expect(applyFix(EMPTY_TRACK, neg, 'run', 0).verdict).toBe('inaccurate');
   });
 
   it('keeps the anchor so slow movement still accumulates', () => {

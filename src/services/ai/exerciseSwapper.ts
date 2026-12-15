@@ -25,7 +25,7 @@ import {
   translateMuscle,
 } from '../../constants/muscleNames';
 import type { ExerciseForce, ExerciseMechanic, PersonalExercise, RpeTag } from '../../types';
-import { isCardioExercise } from '../../utils/cardio';
+import { isCardioExercise } from '../../utils/cardio/session';
 import { getPersonalExercises } from '../exerciseDb';
 import { AIError, type ChatMessage, LocalFallbackProvider, getAIProvider } from './core';
 
@@ -183,14 +183,17 @@ function resolveActiveExercise(
     muscleGroupOfPrimary(primaryMuscle) ||
     inferMuscleGroupFromName(input.exerciseName);
 
+  const resolvedId = input.exerciseId ?? match?.id;
+  const resolvedMechanic = input.mechanic ?? match?.mechanic;
+  const resolvedForce = input.force ?? match?.force;
   return {
-    id: input.exerciseId ?? match?.id,
+    ...(resolvedId !== undefined ? { id: resolvedId } : {}),
     name: input.exerciseName.trim(),
     muscleGroup: rawGroup,
     primaryMuscle,
     equipment: normalizeText(input.equipment || match?.equipment),
-    mechanic: input.mechanic ?? match?.mechanic,
-    force: input.force ?? match?.force,
+    ...(resolvedMechanic !== undefined ? { mechanic: resolvedMechanic } : {}),
+    ...(resolvedForce !== undefined ? { force: resolvedForce } : {}),
   };
 }
 
@@ -360,41 +363,39 @@ export function filterSwapCandidates(
 ): FilteredSwapCandidates {
   const active = resolveActiveExercise(input, catalog);
   const activeIsCardio = active.muscleGroup.toLowerCase() === 'cardio';
+  const activeGroupNorm = normalizeText(active.muscleGroup);
 
-  const eligible = catalog.filter((ex) => {
-    if (!ex.name?.trim()) return false;
-    if (isSameExercise(ex, active.name, active.id)) return false;
-    if (!activeIsCardio && isCardioExercise(ex)) return false;
+  const eligible: PersonalExercise[] = [];
+  const sameMuscle: PersonalExercise[] = [];
+
+  for (const ex of catalog) {
+    if (!ex.name?.trim()) continue;
+    if (isSameExercise(ex, active.name, active.id)) continue;
+    if (!activeIsCardio && isCardioExercise(ex)) continue;
     const cat = normalizeText(ex.category);
     if (!activeIsCardio && (cat === 'cardio' || cat === 'stretching' || cat === 'mobility')) {
-      return false;
+      continue;
     }
-    return true;
-  });
+    eligible.push(ex);
 
-  // Match same primaryMuscle OR same muscleGroup/targetMuscle first.
-  const sameMuscle = eligible.filter((ex) => {
-    if (active.primaryMuscle && normalizeText(ex.primaryMuscle) === active.primaryMuscle) {
-      return true;
+    if (
+      (active.primaryMuscle && normalizeText(ex.primaryMuscle) === active.primaryMuscle) ||
+      (active.muscleGroup &&
+        (matchesMuscleFilter(active.muscleGroup, ex) ||
+          normalizeText(resolveMuscleKey(ex)) === activeGroupNorm))
+    ) {
+      sameMuscle.push(ex);
     }
-    if (active.muscleGroup) {
-      if (matchesMuscleFilter(active.muscleGroup, ex)) return true;
-      const exKey = normalizeText(resolveMuscleKey(ex));
-      if (exKey === normalizeText(active.muscleGroup)) return true;
-    }
-    return false;
-  });
+  }
 
   // Only widen to full eligible pool if we could not determine or match the muscle group.
   const pool = sameMuscle.length > 0 ? sameMuscle : eligible;
 
-  const ranked = [...pool]
-    .sort(
-      (a, b) =>
-        scoreCandidate(b, active, input) - scoreCandidate(a, active, input) ||
-        (a.name ?? '').localeCompare(b.name ?? '')
-    )
-    .slice(0, MAX_SWAP_CANDIDATES);
+  const ranked = pool
+    .map((ex) => ({ ex, score: scoreCandidate(ex, active, input) }))
+    .sort((a, b) => b.score - a.score || (a.ex.name ?? '').localeCompare(b.ex.name ?? ''))
+    .slice(0, MAX_SWAP_CANDIDATES)
+    .map((entry) => entry.ex);
 
   const candidates: PersonalExercise[] = [];
   const lines: string[] = [];
@@ -495,6 +496,7 @@ export function suggestOfflineSwaps(
 ): SmartSwapResult {
   const { candidates, resolvedActive } = filterSwapCandidates(input, catalog);
   const selected: Array<{ exercise: PersonalExercise; catalogIndex: number }> = [];
+  const selectedIds = new Set<string>();
   const usedEquipment = new Set<string>();
 
   // Pass 1: pick top candidates with equipment variety when possible.
@@ -504,6 +506,7 @@ export function suggestOfflineSwaps(
     const eq = normalizeText(ex.equipment);
     if (selected.length === 0 || !eq || !usedEquipment.has(eq)) {
       selected.push({ exercise: ex, catalogIndex: i });
+      selectedIds.add(ex.id);
       if (eq) usedEquipment.add(eq);
     }
   }
@@ -511,17 +514,20 @@ export function suggestOfflineSwaps(
   // Pass 2: fill remaining slots up to 3 if equipment variety skipped high scorers.
   for (let i = 0; i < candidates.length && selected.length < MAX_SWAP_SUGGESTIONS; i++) {
     const ex = candidates[i];
-    if (!ex) continue;
-    if (selected.some((s) => s.exercise.id === ex.id)) continue;
+    if (!ex || selectedIds.has(ex.id)) continue;
     selected.push({ exercise: ex, catalogIndex: i });
+    selectedIds.add(ex.id);
   }
 
-  const suggestions: SmartSwapSuggestion[] = selected.map(({ exercise, catalogIndex }) => ({
-    exercise,
-    catalogIndex,
-    rationale: buildOfflineRationale(exercise, resolvedActive, input),
-    loadHint: buildOfflineLoadHint(exercise, resolvedActive, input),
-  }));
+  const suggestions: SmartSwapSuggestion[] = selected.map(({ exercise, catalogIndex }) => {
+    const loadHint = buildOfflineLoadHint(exercise, resolvedActive, input);
+    return {
+      exercise,
+      catalogIndex,
+      rationale: buildOfflineRationale(exercise, resolvedActive, input),
+      ...(loadHint ? { loadHint } : {}),
+    };
+  });
 
   return {
     suggestions,
@@ -563,11 +569,14 @@ function callWithAbortGuard(promise: Promise<string>, signal?: AbortSignal): Pro
 }
 
 function extractJsonObject(raw: string): unknown {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const cleaned = fenced?.[1]
+    ? fenced[1].trim()
+    : trimmed
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
 
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -617,7 +626,7 @@ export function parseSwapResponse(
 
   for (const entry of rawList) {
     if (suggestions.length >= MAX_SWAP_SUGGESTIONS) break;
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const item = entry as Record<string, unknown>;
 
     const rawIndex = item.catalogIndex;
@@ -731,6 +740,9 @@ export async function suggestSmartSwaps(
   }
 
   const resolvedCatalog = catalog ?? (await getPersonalExercises());
+  if (signal?.aborted) {
+    throw new AIError('cancelled', 'Exercise swap cancelled');
+  }
   const { candidates, catalogText, resolvedActive } = filterSwapCandidates(input, resolvedCatalog);
 
   if (candidates.length === 0) {

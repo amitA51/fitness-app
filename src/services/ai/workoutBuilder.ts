@@ -19,7 +19,7 @@ import {
   translateMuscle,
 } from '../../constants/muscleNames';
 import type { PersonalExercise, WorkoutTemplate, WorkoutTemplateExercise } from '../../types';
-import { isCardioExercise } from '../../utils/cardio';
+import { isCardioExercise } from '../../utils/cardio/session';
 import { generateId } from '../../utils/id';
 import { emitTemplatesChanged } from '../dataEvents';
 import { getPersonalExercises } from '../exerciseDb';
@@ -256,20 +256,20 @@ export function filterWorkoutCatalog(
   const targets = normalizeTargetMuscles(input.targetMuscles);
   const experience = profile?.experienceLevel ?? null;
 
-  const eligible = catalog.filter(
-    (ex) => isStrengthCandidate(ex) && isEquipmentCompatible(ex.equipment, input.equipment)
-  );
+  const scoredEligible: Array<{ ex: PersonalExercise; score: number }> = [];
+  for (const ex of catalog) {
+    if (isStrengthCandidate(ex) && isEquipmentCompatible(ex.equipment, input.equipment)) {
+      scoredEligible.push({ ex, score: scoreExerciseForCatalog(ex, experience) });
+    }
+  }
 
   // Bucket exercises per requested muscle group so no single muscle crowds out others.
   const buckets = new Map<string, PersonalExercise[]>();
   for (const muscle of targets) {
-    const matched = eligible
-      .filter((ex) => matchesMuscleFilter(muscle, ex))
-      .sort(
-        (a, b) =>
-          scoreExerciseForCatalog(b, experience) - scoreExerciseForCatalog(a, experience) ||
-          (a.name ?? '').localeCompare(b.name ?? '')
-      );
+    const matched = scoredEligible
+      .filter((entry) => matchesMuscleFilter(muscle, entry.ex))
+      .sort((a, b) => b.score - a.score || (a.ex.name ?? '').localeCompare(b.ex.name ?? ''))
+      .map((entry) => entry.ex);
     buckets.set(muscle, matched);
   }
 
@@ -324,14 +324,27 @@ export function filterWorkoutCatalog(
 // ----------------------------------------------------------------------------
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
-  const n = typeof value === 'number' ? value : Number(value);
+  if (typeof value === 'boolean' || value === null || value === undefined) return fallback;
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value.trim())
+        : Number.NaN;
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
 function clampWeight(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-  const n = typeof value === 'number' ? value : Number(value);
+  if (typeof value === 'boolean' || value === null || value === undefined || value === '') {
+    return null;
+  }
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value.trim())
+        : Number.NaN;
   if (!Number.isFinite(n) || n <= 0) return null;
   const clamped = Math.min(MAX_WEIGHT_KG, n);
   return Math.round(clamped * 2) / 2;
@@ -346,12 +359,13 @@ export function estimateWorkoutMinutes(
   exercises: readonly Pick<GeneratedExercise, 'targetSets' | 'restSeconds'>[]
 ): number {
   if (exercises.length === 0) return 0;
-  const totalSets = exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
+  let totalSets = 0;
+  let totalRestSeconds = 0;
+  for (const ex of exercises) {
+    totalSets += ex.targetSets;
+    totalRestSeconds += Math.max(0, ex.targetSets - 1) * ex.restSeconds;
+  }
   const avgSetSeconds = 45;
-  const totalRestSeconds = exercises.reduce(
-    (sum, ex) => sum + Math.max(0, ex.targetSets - 1) * ex.restSeconds,
-    0
-  );
   const transitionSeconds = exercises.length * 60;
   return Math.max(
     10,
@@ -368,11 +382,14 @@ function sanitizeNoteText(raw: string | undefined, maxLen: number): string {
 }
 
 function extractJsonObject(raw: string): unknown {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const cleaned = fenced?.[1]
+    ? fenced[1].trim()
+    : trimmed
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
 
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -437,7 +454,7 @@ export function parseWorkoutBuilderResponse(
 
   for (const entry of rawExercises) {
     if (exercises.length >= MAX_EXERCISES_PER_PLAN) break;
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const item = entry as Record<string, unknown>;
 
     const rawIndex = item.catalogIndex;
@@ -581,10 +598,13 @@ function buildUserPrompt(
     lines.push(
       `עומס ומוכנות: מוכנות ${tl.readinessScore}/100 | עייפות ${tl.fatigueScore}/100 | המלצה: ${tl.recommendation}`
     );
-    const fatigued = tl.muscles
-      .filter((m) => m.status === 'fatigued' || m.isTight)
-      .slice(0, 4)
-      .map((m) => translateMuscle(m.muscle));
+    const fatigued: string[] = [];
+    for (const m of tl.muscles) {
+      if (m.status === 'fatigued' || m.isTight) {
+        fatigued.push(translateMuscle(m.muscle));
+        if (fatigued.length >= 4) break;
+      }
+    }
     if (fatigued.length > 0) {
       lines.push(`שרירים עייפים/תפוסים: ${fatigued.join(', ')}`);
     }
@@ -632,6 +652,9 @@ export async function buildSmartWorkout(
   }
 
   const catalog = context.catalog ?? (await getPersonalExercises());
+  if (context.signal?.aborted) {
+    throw new AIError('cancelled', 'Workout generation cancelled');
+  }
   const { candidates, catalogText } = filterWorkoutCatalog(catalog, input, context.profile);
 
   if (candidates.length === 0) {
@@ -645,7 +668,7 @@ export async function buildSmartWorkout(
     provider.chat(messages, {
       mode: 'workout_builder',
       temperature: 0.2,
-      signal: context.signal,
+      ...(context.signal ? { signal: context.signal } : {}),
     }),
     context.signal
   );
@@ -809,38 +832,35 @@ export async function saveGeneratedWorkoutAsTemplate(
 ): Promise<WorkoutTemplate> {
   const now = new Date().toISOString();
 
-  const exercises: WorkoutTemplateExercise[] = plan.exercises.map((item, order) => ({
-    id: crypto.randomUUID?.() || generateId('tmpl-ex'),
-    exerciseId: item.exerciseId,
-    exerciseName: item.exerciseName,
-    targetMuscle: item.targetMuscle,
-    muscleGroup: item.muscleGroup,
-    targetSets: item.targetSets,
-    targetReps: item.targetReps,
-    targetWeight: item.targetWeight,
-    restSeconds: item.restSeconds,
-    targetRestTime: item.restSeconds,
-    order,
-    notes: item.note,
-    sets: Array.from({ length: item.targetSets }, () => ({
-      reps: item.targetReps,
-      weight: item.targetWeight ?? 0,
-    })),
-  }));
-
-  const muscleGroups = Array.from(
-    new Set(
-      plan.exercises
-        .map((ex) => ex.muscleGroup || ex.targetMuscle)
-        .filter((m): m is string => Boolean(m?.trim()))
-    )
-  );
+  const muscleGroupSet = new Set<string>();
+  const exercises: WorkoutTemplateExercise[] = plan.exercises.map((item, order) => {
+    const group = item.muscleGroup || item.targetMuscle;
+    if (group?.trim()) muscleGroupSet.add(group);
+    return {
+      id: crypto.randomUUID?.() || generateId('tmpl-ex'),
+      exerciseId: item.exerciseId,
+      exerciseName: item.exerciseName,
+      targetMuscle: item.targetMuscle,
+      muscleGroup: item.muscleGroup,
+      targetSets: item.targetSets,
+      targetReps: item.targetReps,
+      targetWeight: item.targetWeight,
+      restSeconds: item.restSeconds,
+      targetRestTime: item.restSeconds,
+      order,
+      notes: item.note,
+      sets: Array.from({ length: item.targetSets }, () => ({
+        reps: item.targetReps,
+        weight: item.targetWeight ?? 0,
+      })),
+    };
+  });
 
   const created = await createWorkoutTemplate({
     name: plan.name.trim() || 'אימון חכם',
     description: plan.description.trim(),
     exercises,
-    muscleGroups,
+    muscleGroups: Array.from(muscleGroupSet),
     updatedAt: now,
     lastUsed: null,
     timesUsed: 0,

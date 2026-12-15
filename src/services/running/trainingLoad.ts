@@ -7,7 +7,8 @@
 // Pure; takes `now`.
 
 import type { WorkoutSession } from '../../types';
-import { type DatedEffort, datedEfforts, longRunSpike, weeklyCardio } from '../../utils/cardio';
+import { longRunSpike } from '../../utils/cardio/math';
+import { type DatedEffort, datedEfforts, weeklyCardio } from '../../utils/cardio/stats';
 import { type PaceBand, type PaceEffort, paceEffort } from './paceBands';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -121,7 +122,7 @@ export function longRunThresholdKm(medianRunKm: number | null): number {
 const median = (xs: readonly number[]): number | null => {
   if (xs.length === 0) return null;
   const sorted = [...xs].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] as number;
+  return sorted[Math.floor(sorted.length / 2)] ?? null;
 };
 
 /** Whole local calendar days between a run and now (yesterday 20:00 → 1 at 08:00). */
@@ -146,26 +147,64 @@ export function runningLoad(
     intensity: intensityOf(run, options.bands, options.hrMax),
   });
 
-  const recentRuns = runs.filter((r) => nowMs - r.at <= 28 * DAY_MS).map(classify);
-  const last7 = recentRuns.filter((r) => nowMs - r.at <= 7 * DAY_MS);
+  const recentRuns: ClassifiedRun[] = [];
+  const last7: ClassifiedRun[] = [];
+  let kmLast7Days = 0;
+  let easySec = 0;
+  let classifiedSec = 0;
+  const runKms: number[] = [];
+  const runMins: number[] = [];
+  const runPaces: number[] = [];
+  let longest: number | null = null;
+  const priorBlocks = [0, 0, 0, 0];
+
+  for (const r of runs) {
+    const ageMs = nowMs - r.at;
+    const ageDays = ageMs / DAY_MS;
+
+    // Rolling, not calendar weeks: the last 7 days are compared with the four
+    // 7-day blocks right before them, so no run is counted on both sides.
+    if (ageDays > 7 && ageDays <= 35) {
+      const block = Math.min(3, Math.floor((ageDays - 7) / 7));
+      priorBlocks[block] = (priorBlocks[block] ?? 0) + r.distanceKm;
+    }
+
+    if (ageMs <= 28 * DAY_MS) {
+      const classified = classify(r);
+      recentRuns.push(classified);
+
+      if (ageMs <= 7 * DAY_MS) {
+        last7.push(classified);
+        kmLast7Days += classified.distanceKm;
+      }
+      if (classified.intensity) {
+        classifiedSec += classified.durationSec;
+        if (classified.intensity === 'easy') easySec += classified.durationSec;
+      }
+      if (classified.distanceKm > 0) {
+        runKms.push(classified.distanceKm);
+        if (longest === null || classified.distanceKm > longest) longest = classified.distanceKm;
+      }
+      if (classified.durationSec > 0) {
+        runMins.push(classified.durationSec / 60);
+      }
+      if (classified.secPerKm !== null) {
+        runPaces.push(classified.secPerKm);
+      }
+    }
+  }
 
   const weeks = weeklyCardio(sessions, 5, now, 'running');
   const weeklyKm = weeks.map((w) => w.distanceKm);
   const thisWeekKm = weeklyKm[weeklyKm.length - 1] ?? 0;
-  const kmLast7Days = last7.reduce((a, r) => a + r.distanceKm, 0);
 
-  // Rolling, not calendar weeks: the last 7 days are compared with the four
-  // 7-day blocks right before them, so no run is counted on both sides.
-  const priorBlocks = [0, 0, 0, 0];
-  for (const r of runs) {
-    const ageDays = (nowMs - r.at) / DAY_MS;
-    if (ageDays <= 7 || ageDays > 35) continue;
-    const block = Math.min(3, Math.floor((ageDays - 7) / 7));
-    priorBlocks[block] = (priorBlocks[block] ?? 0) + r.distanceKm;
+  let priorTotal = 0;
+  let activePriorWeeks = 0;
+  for (const km of priorBlocks) {
+    priorTotal += km;
+    if (km > 0) activePriorWeeks += 1;
   }
-  const priorTotal = priorBlocks.reduce((a, b) => a + b, 0);
   const priorFourWeekAvgKm = priorTotal > 0 ? priorTotal / 4 : null;
-  const activePriorWeeks = priorBlocks.filter((km) => km > 0).length;
   const activePriorAvgKm = priorTotal > 0 ? priorTotal / Math.max(1, activePriorWeeks) : null;
   const rampFraction = priorFourWeekAvgKm !== null ? kmLast7Days / priorFourWeekAvgKm - 1 : null;
 
@@ -184,7 +223,8 @@ export function runningLoad(
     const priorFrom = r.at - 30 * DAY_MS;
     let longestPrior: number | null = null;
     for (const prev of runs) {
-      if (prev.at < priorFrom || prev.at >= r.at || prev.distanceKm <= 0) continue;
+      if (prev.at >= r.at) break;
+      if (prev.at < priorFrom || prev.distanceKm <= 0) continue;
       if (longestPrior === null || prev.distanceKm > longestPrior) longestPrior = prev.distanceKm;
     }
     const spike = longRunSpike(r.distanceKm, longestPrior);
@@ -214,35 +254,36 @@ export function runningLoad(
     }
   }
 
-  let easySec = 0;
-  let classifiedSec = 0;
-  for (const r of recentRuns) {
-    if (!r.intensity) continue;
-    classifiedSec += r.durationSec;
-    if (r.intensity === 'easy') easySec += r.durationSec;
-  }
-
-  const medianRunKm = median(recentRuns.filter((r) => r.distanceKm > 0).map((r) => r.distanceKm));
-  const medianRunMin = median(
-    recentRuns.filter((r) => r.durationSec > 0).map((r) => r.durationSec / 60)
-  );
-  const medianPaceSecPerKm = median(
-    recentRuns.map((r) => r.secPerKm).filter((p): p is number => p !== null)
-  );
+  const medianRunKm = median(runKms);
+  const medianRunMin = median(runMins);
+  const medianPaceSecPerKm = median(runPaces);
   const longKm = longRunThresholdKm(medianRunKm);
   const isLong = (run: DatedEffort) =>
     run.durationSec >= LONG_RUN_MIN_MIN * 60 || run.distanceKm >= longKm;
 
-  const lastOf = (pred: (r: ClassifiedRun) => boolean): number | null => {
-    const all = runs.map(classify).filter(pred);
-    const last = all[all.length - 1];
-    return last ? calendarDaysAgo(last.at, now) : null;
-  };
+  let daysSinceLastRun: number | null = null;
+  let daysSinceHardRun: number | null = null;
+  let daysSinceLongRun: number | null = null;
 
-  const longest = recentRuns.reduce<number | null>(
-    (m, r) => (r.distanceKm > 0 && (m === null || r.distanceKm > m) ? r.distanceKm : m),
-    null
-  );
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const run = runs[i];
+    if (!run) continue;
+    if (daysSinceLastRun === null) {
+      daysSinceLastRun = calendarDaysAgo(run.at, now);
+    }
+    if (daysSinceHardRun === null) {
+      const intensity = intensityOf(run, options.bands, options.hrMax);
+      if (intensity === 'threshold' || intensity === 'hard') {
+        daysSinceHardRun = calendarDaysAgo(run.at, now);
+      }
+    }
+    if (daysSinceLongRun === null && isLong(run)) {
+      daysSinceLongRun = calendarDaysAgo(run.at, now);
+    }
+    if (daysSinceLastRun !== null && daysSinceHardRun !== null && daysSinceLongRun !== null) {
+      break;
+    }
+  }
 
   return {
     recentRuns,
@@ -264,8 +305,8 @@ export function runningLoad(
     medianRunKm,
     medianRunMin,
     medianPaceSecPerKm,
-    daysSinceLastRun: lastOf(() => true),
-    daysSinceHardRun: lastOf((r) => r.intensity === 'threshold' || r.intensity === 'hard'),
-    daysSinceLongRun: lastOf(isLong),
+    daysSinceLastRun,
+    daysSinceHardRun,
+    daysSinceLongRun,
   };
 }

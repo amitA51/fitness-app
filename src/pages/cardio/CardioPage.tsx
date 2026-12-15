@@ -7,20 +7,15 @@
 import { Activity, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SegmentedArcGauge } from '../../components/atmospheric';
+import { SegmentedArcGauge } from '../../components/atmospheric/SegmentedArcGauge';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
 import PageHeader from '../../components/ui/PageHeader';
 import { useData } from '../../contexts/DataContext';
 import { readLastActivity, rememberLastActivity } from '../../services/running/cardioPrefs';
 import type { CardioActivity } from '../../types';
-import {
-  UNIT_KM,
-  cardioActivityConfig,
-  formatKm,
-  loggedActivities,
-  mostUsedActivities,
-  weeklyCardio,
-} from '../../utils/cardio';
+import { cardioActivityConfig, mostUsedActivities } from '../../utils/cardio/activities';
+import { UNIT_KM, formatKm } from '../../utils/cardio/format';
+import { loggedActivities, weeklyCardio } from '../../utils/cardio/stats';
 import { CoachHubCard } from './coach/CoachHubCard';
 import { ActivityPicker } from './components/ActivityPicker';
 import { pendingLiveActivity } from './live/useLiveTracker';
@@ -75,31 +70,15 @@ export default function CardioPage() {
   }, [navigate]);
 
   const eyebrow =
-    week.count > 0 ? (
-      <span>
-        השבוע:{' '}
-        <span dir="ltr" className="kinetic-number tabular-nums">
-          {week.minutes}
-        </span>{' '}
-        דק׳
-        {week.distanceKm > 0 && (
-          <>
-            {' · '}
-            <span dir="ltr" className="kinetic-number tabular-nums">
-              {formatKm(week.distanceKm)}
-            </span>{' '}
-            {UNIT_KM}
-          </>
-        )}{' '}
-        ·{' '}
-        <span dir="ltr" className="kinetic-number tabular-nums">
-          {week.count}
-        </span>{' '}
-        {week.count === 1 ? 'פעילות' : 'פעילויות'}
-      </span>
-    ) : (
-      'בחרו פעילות'
-    );
+    week.count > 0
+      ? [
+          `השבוע: ${week.minutes} דק׳`,
+          week.distanceKm > 0 ? `${formatKm(week.distanceKm)} ${UNIT_KM}` : null,
+          `${week.count} ${week.count === 1 ? 'פעילות' : 'פעילויות'}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : 'בחרו פעילות';
 
   return (
     <div
@@ -110,7 +89,7 @@ export default function CardioPage() {
     >
       <PageHeader title="אירובי וספורט" eyebrow={eyebrow} onBack={goBack} />
 
-      <div className="page-shell page-shell--wide" style={{ paddingTop: 16 }}>
+      <div className="page-shell page-shell--wide pt-4">
         <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
           {/* Primary column (7/12): pending live banner, activity picker, and actions */}
           <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
@@ -124,9 +103,9 @@ export default function CardioPage() {
                 <span className="choice-row-icon" aria-hidden="true">
                   <ActivityIcon activity={pending} />
                 </span>
-                <span style={{ flex: 1, display: 'grid', gap: 2 }}>
-                  <span style={{ fontWeight: 600, fontSize: 17 }}>יש אימון פעיל</span>
-                  <span style={{ fontSize: 14, color: 'var(--fs-muted)' }}>
+                <span className="flex-1 grid gap-0.5">
+                  <span className="font-semibold text-[17px]">יש אימון פעיל</span>
+                  <span className="text-sm" style={{ color: 'var(--fs-muted)' }}>
                     {cardioActivityConfig(pending).label} · לחצו כדי להמשיך או לסיים
                   </span>
                 </span>
@@ -175,13 +154,8 @@ export default function CardioPage() {
                 </h2>
                 <button
                   type="button"
-                  className="cta-ghost focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-                  style={{
-                    minHeight: 44,
-                    paddingInline: 8,
-                    fontSize: 12.5,
-                    color: 'var(--atmo-text)',
-                  }}
+                  className="cta-ghost focus-ring min-h-[44px] px-2 text-[12.5px] active:scale-[0.98] motion-reduce:active:scale-100"
+                  style={{ color: 'var(--atmo-text)' }}
                   onClick={() =>
                     navigate('/progress', { state: { tab: 'workouts', subTab: 'cardio' } })
                   }
@@ -199,10 +173,10 @@ export default function CardioPage() {
                 sublabel={week.distanceKm > 0 ? `${UNIT_KM} השבוע` : 'דקות השבוע'}
               />
 
-              <div className="atmo-kpi-tray" role="group" aria-label="נתוני אירובי השבוע">
-                <div className="atmo-kpi-cell">
+              <ul className="atmo-kpi-tray list-none m-0 p-0" aria-label="נתוני אירובי השבוע">
+                <li className="atmo-kpi-cell">
                   <div
-                    className="flex items-center gap-1 text-[11.5px] font-semibold"
+                    className="flex items-center gap-1 text-xs font-semibold"
                     style={{ color: 'var(--fs-muted)' }}
                   >
                     <Flame size={12} aria-hidden="true" />
@@ -215,10 +189,10 @@ export default function CardioPage() {
                   >
                     {week.count}
                   </div>
-                </div>
-                <div className="atmo-kpi-cell">
+                </li>
+                <li className="atmo-kpi-cell">
                   <div
-                    className="flex items-center gap-1 text-[11.5px] font-semibold"
+                    className="flex items-center gap-1 text-xs font-semibold"
                     style={{ color: 'var(--fs-muted)' }}
                   >
                     <Clock size={12} aria-hidden="true" />
@@ -231,9 +205,9 @@ export default function CardioPage() {
                   >
                     {week.minutes}
                   </div>
-                </div>
-                <div className="atmo-kpi-cell">
-                  <div className="text-[11.5px] font-semibold" style={{ color: 'var(--fs-muted)' }}>
+                </li>
+                <li className="atmo-kpi-cell">
+                  <div className="text-xs font-semibold" style={{ color: 'var(--fs-muted)' }}>
                     {UNIT_KM}
                   </div>
                   <div
@@ -243,8 +217,8 @@ export default function CardioPage() {
                   >
                     {formatKm(week.distanceKm)}
                   </div>
-                </div>
-              </div>
+                </li>
+              </ul>
             </section>
 
             <CoachHubCard />

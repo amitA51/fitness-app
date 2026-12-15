@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AIContext } from '../../../services/ai/contextBuilder';
-import { QuickPromptBar, buildQuickPrompts } from '../QuickPromptBar';
+import { QuickPromptBar } from '../QuickPromptBar';
+import { buildQuickPrompts } from '../quickPrompts';
 
 const makeContext = (overrides: Partial<AIContext> = {}): AIContext =>
   ({

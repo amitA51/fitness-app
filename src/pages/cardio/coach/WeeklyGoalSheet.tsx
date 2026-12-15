@@ -5,8 +5,8 @@
 import { Minus, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
-import { readCardioPrefs, writeCardioPrefs } from '../../../services/running';
-import { UNIT_KM, formatKm, parseDecimal } from '../../../utils/cardio';
+import { readCardioPrefs, writeCardioPrefs } from '../../../services/running/cardioPrefs';
+import { UNIT_KM, formatKm, parseDecimal } from '../../../utils/cardio/format';
 
 const MIN_KM = 1;
 const MAX_KM = 500;

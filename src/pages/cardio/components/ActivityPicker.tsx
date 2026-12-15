@@ -9,11 +9,11 @@ import { memo, useId, useState } from 'react';
 import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
 import type { CardioActivity } from '../../../types';
 import {
-  CARDIO_ACTIVITIES,
   CARDIO_GROUPS,
   DEFAULT_TOP_ACTIVITIES,
   cardioActivityConfig,
-} from '../../../utils/cardio';
+} from '../../../utils/cardio/activities';
+import { ACTIVITIES_BY_GROUP, quickActivities } from './activityPickerUtils';
 
 interface ActivityPickerProps {
   value: CardioActivity;
@@ -24,16 +24,6 @@ interface ActivityPickerProps {
   variant: 'tiles' | 'chips';
   /** Heading of the whole picker, read by screen readers as the group's name. */
   label: string;
-}
-
-/** The quick row: the most-used, with the current choice always in it. */
-export function quickActivities(
-  value: CardioActivity,
-  top: readonly CardioActivity[]
-): CardioActivity[] {
-  const list = top.length > 0 ? [...top] : [...DEFAULT_TOP_ACTIVITIES];
-  if (list.includes(value)) return list;
-  return [value, ...list.slice(0, Math.max(0, list.length - 1))];
 }
 
 export const ActivityPicker = memo(function ActivityPicker({
@@ -80,10 +70,8 @@ export const ActivityPicker = memo(function ActivityPicker({
   const listClass = variant === 'tiles' ? 'cardio-grid' : 'cardio-chips';
 
   return (
-    <div className="cardio-picker" role="group" aria-labelledby={`${uid}-label`}>
-      <span id={`${uid}-label`} className="cardio-group-title">
-        {label}
-      </span>
+    <fieldset className="cardio-picker cardio-fieldset">
+      <legend className="cardio-group-title p-0 mb-2.5">{label}</legend>
       <div className={listClass}>{quick.map(item)}</div>
 
       <button
@@ -102,7 +90,7 @@ export const ActivityPicker = memo(function ActivityPicker({
       </button>
 
       {open && (
-        <div id={`${uid}-all`} className="page-stack" style={{ gap: 16 }}>
+        <div id={`${uid}-all`} className="page-stack gap-4">
           {CARDIO_GROUPS.map((group) => (
             <section
               key={group.id}
@@ -112,13 +100,11 @@ export const ActivityPicker = memo(function ActivityPicker({
               <h3 id={`${uid}-g-${group.id}`} className="cardio-group-title">
                 {group.title}
               </h3>
-              <div className={listClass}>
-                {CARDIO_ACTIVITIES.filter((a) => a.group === group.id).map((a) => item(a.id))}
-              </div>
+              <div className={listClass}>{ACTIVITIES_BY_GROUP[group.id].map(item)}</div>
             </section>
           ))}
         </div>
       )}
-    </div>
+    </fieldset>
   );
 });

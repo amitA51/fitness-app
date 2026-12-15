@@ -13,20 +13,24 @@ import type { CardioActivity, WorkoutSession } from '../../types';
 import {
   CARDIO_DISCIPLINE_LABELS,
   type CardioDiscipline,
-  type DatedEffort,
+  cardioActivityConfig,
+} from '../../utils/cardio/activities';
+import {
   UNIT_KM,
   UNIT_M,
   UNIT_PACE_KM,
-  cardioActivityConfig,
-  datedEfforts,
   formatKm,
   formatMeters,
   formatPace,
-  longRunSpike,
+} from '../../utils/cardio/format';
+import { longRunSpike } from '../../utils/cardio/math';
+import {
+  type DatedEffort,
+  datedEfforts,
   longestInPrior30Days,
   totalsByDiscipline,
   weeklyCardio,
-} from '../../utils/cardio';
+} from '../../utils/cardio/stats';
 import { toLocalDateStr } from '../../utils/dateUtils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,20 +134,19 @@ function daysAgoOf(effort: DatedEffort, now: Date): number {
 }
 
 function totalsOf(efforts: readonly DatedEffort[]): CardioTotals {
-  return efforts.reduce<CardioTotals>(
-    (acc, e) => ({
-      efforts: acc.efforts + 1,
-      distanceKm: acc.distanceKm + e.distanceKm,
-      durationSec: acc.durationSec + e.durationSec,
-    }),
-    { efforts: 0, distanceKm: 0, durationSec: 0 }
-  );
+  let distanceKm = 0;
+  let durationSec = 0;
+  for (const e of efforts) {
+    distanceKm += e.distanceKm;
+    durationSec += e.durationSec;
+  }
+  return { efforts: efforts.length, distanceKm, durationSec };
 }
 
 /** Total time over total distance — a long run weighs more than a short one. */
 function paceOf(runs: readonly DatedEffort[]): number {
   const t = totalsOf(runs);
-  return t.durationSec / t.distanceKm;
+  return t.distanceKm > 0 ? t.durationSec / t.distanceKm : 0;
 }
 
 function runPaceOf(runs: readonly DatedEffort[]): RunPace | null {
@@ -185,15 +188,33 @@ export const RUN_TREND_WEEKS = 8;
 const MIN_SPLITS_FOR_SHAPE = 4;
 
 function recentEffortOf(effort: DatedEffort, now: Date): RecentEffort {
-  const whole = effort.splits.filter((s) => Math.abs(s.distanceKm - 1) < 0.001 && s.seconds > 0);
-  const shaped = whole.length >= MIN_SPLITS_FOR_SHAPE;
-  const withHr = whole.filter((s) => (s.avgHr ?? 0) > 0);
+  let wholeCount = 0;
+  let minSec = Number.POSITIVE_INFINITY;
+  let maxSec = Number.NEGATIVE_INFINITY;
+  const hrs: number[] = [];
+
+  for (const s of effort.splits) {
+    if (Math.abs(s.distanceKm - 1) >= 0.001 || !(s.seconds > 0)) continue;
+    wholeCount += 1;
+    if (s.seconds < minSec) minSec = s.seconds;
+    if (s.seconds > maxSec) maxSec = s.seconds;
+    if (typeof s.avgHr === 'number' && Number.isFinite(s.avgHr) && s.avgHr > 0) {
+      hrs.push(s.avgHr);
+    }
+  }
+
+  const shaped = wholeCount >= MIN_SPLITS_FOR_SHAPE;
   let hrDriftBpm: number | null = null;
-  if (withHr.length >= MIN_SPLITS_FOR_SHAPE) {
-    const half = Math.floor(withHr.length / 2);
-    const avg = (list: typeof withHr) =>
-      list.reduce((sum, s) => sum + (s.avgHr ?? 0), 0) / list.length;
-    hrDriftBpm = Math.round(avg(withHr.slice(withHr.length - half)) - avg(withHr.slice(0, half)));
+  if (hrs.length >= MIN_SPLITS_FOR_SHAPE) {
+    const half = Math.floor(hrs.length / 2);
+    let firstSum = 0;
+    let secondSum = 0;
+    const secondStart = hrs.length - half;
+    for (let i = 0; i < half; i++) {
+      firstSum += hrs[i] ?? 0;
+      secondSum += hrs[secondStart + i] ?? 0;
+    }
+    hrDriftBpm = Math.round(secondSum / half - firstSum / half);
   }
   return {
     daysAgo: daysAgoOf(effort, now),
@@ -204,17 +225,22 @@ function recentEffortOf(effort: DatedEffort, now: Date): RecentEffort {
     avgHr: effort.avgHr,
     maxHr: effort.maxHr,
     elevationGainM: effort.elevationGainM,
-    fastestKmSec: shaped ? Math.min(...whole.map((s) => s.seconds)) : null,
-    slowestKmSec: shaped ? Math.max(...whole.map((s) => s.seconds)) : null,
+    fastestKmSec: shaped ? minSec : null,
+    slowestKmSec: shaped ? maxSec : null,
     hrDriftBpm,
   };
 }
 
 function weeklyRunKmOf(sessions: readonly WorkoutSession[], now: Date): number[] | null {
-  const weeks = weeklyCardio(sessions, RUN_TREND_WEEKS, now, 'running').map(
-    (w) => Math.round(w.distanceKm * 10) / 10
-  );
-  return weeks.filter((km) => km > 0).length >= 2 ? weeks : null;
+  const rawWeeks = weeklyCardio(sessions, RUN_TREND_WEEKS, now, 'running');
+  const weeks: number[] = [];
+  let activeWeeks = 0;
+  for (const w of rawWeeks) {
+    const rounded = Math.round(w.distanceKm * 10) / 10;
+    weeks.push(rounded);
+    if (rounded > 0) activeWeeks += 1;
+  }
+  return activeWeeks >= 2 ? weeks : null;
 }
 
 /** A long-run spike is worth mentioning for this many days after the run. */
@@ -231,7 +257,7 @@ function spikeOf(
   if (!latest) return null;
   // A spike is a warning about THIS week's legs; three weeks later it is history
   // and repeating it in every prompt would make the coach nag.
-  if (now.getTime() - latest.at > SPIKE_RELEVANT_DAYS * 24 * 60 * 60 * 1000) return null;
+  if (now.getTime() - latest.at > SPIKE_RELEVANT_DAYS * DAY_MS) return null;
   const priorLongestKm = longestInPrior30Days(sessions, latest.at, 'running');
   const over = longRunSpike(latest.distanceKm, priorLongestKm);
   if (over === null || priorLongestKm === null) return null;
@@ -252,17 +278,38 @@ export function buildCardioSummary(
   const efforts = datedEfforts(sessions).filter((e) => e.date >= windowStart && e.date <= todayKey);
   if (efforts.length === 0) return null;
 
-  const runs = efforts.filter((e) => e.discipline === 'running');
+  const runs: DatedEffort[] = [];
+  let acuteEfforts = 0;
+  let acuteDistanceKm = 0;
+  let acuteDurationSec = 0;
+
+  for (const e of efforts) {
+    if (e.discipline === 'running') runs.push(e);
+    if (e.date >= acuteStart) {
+      acuteEfforts += 1;
+      acuteDistanceKm += e.distanceKm;
+      acuteDurationSec += e.durationSec;
+    }
+  }
+
+  const recentEfforts: RecentEffort[] = [];
+  const recentFloor = Math.max(0, efforts.length - RECENT_EFFORTS_LISTED);
+  for (let i = efforts.length - 1; i >= recentFloor; i--) {
+    const effort = efforts[i];
+    if (effort) recentEfforts.push(recentEffortOf(effort, now));
+  }
+
   return {
-    last7Days: totalsOf(efforts.filter((e) => e.date >= acuteStart)),
+    last7Days: {
+      efforts: acuteEfforts,
+      distanceKm: acuteDistanceKm,
+      durationSec: acuteDurationSec,
+    },
     disciplines: totalsByDiscipline(efforts).map(({ count, ...t }) => ({ ...t, efforts: count })),
     runPace: runPaceOf(runs),
     longestRun: longestRunOf(runs, now),
     longRunSpike: spikeOf(sessions, runs, now),
-    recentEfforts: efforts
-      .slice(-RECENT_EFFORTS_LISTED)
-      .reverse()
-      .map((e) => recentEffortOf(e, now)),
+    recentEfforts,
     weeklyRunKm: weeklyRunKmOf(sessions, now),
   };
 }

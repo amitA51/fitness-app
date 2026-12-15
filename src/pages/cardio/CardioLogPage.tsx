@@ -13,12 +13,12 @@ import { readLastActivity, rememberLastActivity } from '../../services/running/c
 import { saveWorkoutSession } from '../../services/sessionDb';
 import type { CardioActivity } from '../../types';
 import {
-  buildCardioSession,
   cardioActivityConfig,
   isCardioActivity,
-  loggedActivities,
   mostUsedActivities,
-} from '../../utils/cardio';
+} from '../../utils/cardio/activities';
+import { buildCardioSession } from '../../utils/cardio/session';
+import { loggedActivities } from '../../utils/cardio/stats';
 import { logger } from '../../utils/logger';
 import { CardioEntryForm, type CardioFormValues } from './components/CardioEntryForm';
 import { useBodyWeightKg } from './useBodyWeightKg';
@@ -95,7 +95,7 @@ export default function CardioLogPage() {
       lang="he"
     >
       <PageHeader title={`רישום ${cardioActivityConfig(activity).label}`} onBack={goBack} />
-      <div className="page-shell" style={{ paddingTop: 16, paddingBottom: 0 }}>
+      <div className="page-shell pt-4 pb-0">
         <CardioEntryForm
           activity={activity}
           onActivityChange={changeActivity}

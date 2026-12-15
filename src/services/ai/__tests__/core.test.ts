@@ -409,6 +409,30 @@ describe('RemoteProvider SSE streaming and AbortSignal cancellation', () => {
     expect(state.controller).not.toBeNull();
   });
 
+  it('ignores non-object JSON SSE frames and stops emitting buffered deltas after onDelta aborts', async () => {
+    const fetchFn = vi.fn<FetchArgs, Promise<Response>>(async () =>
+      makeSseResponse([
+        'data: null\n\ndata: 123\n\ndata: ["ignored"]\n\ndata: {"choices":[{"delta":{"content":"א"}}]}\n\ndata: {"choices":[{"delta":{"content":"ב"}}]}\n\ndata: [DONE]\n\n',
+      ])
+    );
+
+    const provider = createTestProvider(fetchFn, { retries: 0 });
+    const abortController = new AbortController();
+    const deltas: string[] = [];
+
+    const promise = provider.chatStream(
+      [{ role: 'user', content: 'בדיקה' }],
+      (chunk) => {
+        deltas.push(chunk);
+        abortController.abort();
+      },
+      { signal: abortController.signal }
+    );
+
+    await expect(promise).rejects.toMatchObject({ name: 'AIError', code: 'cancelled' });
+    expect(deltas).toEqual(['א']);
+  });
+
   it('streamAiChat falls back to provider.chat when chatStream is unavailable', async () => {
     setAIProvider(new LocalFallbackProvider());
     const chunks: string[] = [];
@@ -466,11 +490,19 @@ describe('humanizeAIError', () => {
     expect(humanizeAIError(new AIError('cancelled', 'stop'))).toContain('הופסקה');
     expect(humanizeAIError(new AIError('entitlement_unavailable', '503'))).toContain('לאמת');
   });
+
+  it('maps DOMException AbortError and TimeoutError cleanly', () => {
+    expect(humanizeAIError(new DOMException('aborted', 'AbortError'))).toContain('הופסקה');
+    expect(humanizeAIError(new DOMException('timed out', 'TimeoutError'))).toContain('זמן רב');
+  });
 });
 
 describe('aiConsent scopes', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   it('preserves legacy keys and stores new scopes under sparkos_ai_consent_${scope}', () => {
     grantAiShareConsent('exercise');
@@ -484,6 +516,18 @@ describe('aiConsent scopes', () => {
       expect(localStorage.getItem(`sparkos_ai_consent_${scope}`)).not.toBeNull();
       expect(hasAiShareConsent(scope)).toBe(true);
     }
+  });
+
+  it('handles storage exceptions and invalid Date without throwing', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+
+    expect(hasAiShareConsent('coach')).toBe(false);
+    expect(() => grantAiShareConsent('coach', new Date('invalid'))).not.toThrow();
   });
 });
 
@@ -572,6 +616,31 @@ describe('useAiChatStream', () => {
 
     unmount();
     expect(unmountSignal?.aborted).toBe(true);
+  });
+
+  it('treats raw AbortError and external signal abort as silent cancellation without setting error', async () => {
+    const onError = vi.fn();
+    setAIProvider({
+      isAvailable: () => true,
+      chat: async () => {
+        throw new DOMException('The user aborted a request.', 'AbortError');
+      },
+    });
+
+    const { result } = renderHook(() => useAiChatStream({ onError }));
+    const controller = new AbortController();
+
+    let res: string | null = 'unset';
+    await act(async () => {
+      res = await result.current.send([{ role: 'user', content: 'בדיקה' }], {
+        signal: controller.signal,
+      });
+    });
+
+    expect(res).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(result.current.isStreaming).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
   });
 });
 

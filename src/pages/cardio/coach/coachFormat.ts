@@ -1,8 +1,8 @@
 // Small text helpers shared by the running-coach screens. Pure strings; the
 // callers render numbers inside `.kinetic-number` / dir="ltr" spans.
 
-import type { FinishVerdict } from '../../../services/running';
-import { formatPace } from '../../../utils/cardio';
+import type { FinishVerdict } from '../../../services/running/goalProgress';
+import { formatPace } from '../../../utils/cardio/format';
 import { HEBREW_MONTHS } from '../../../utils/dateUtils';
 
 /** "6:15–7:21" — fast edge first, the way a pace range is read. */

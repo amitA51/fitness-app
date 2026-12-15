@@ -40,10 +40,10 @@ export interface ChatMessage {
 export type AIMessage = ChatMessage;
 
 export interface AIChatOptions {
-  signal?: AbortSignal;
-  mode?: AiTaskMode;
-  temperature?: number;
-  maxTokens?: number;
+  signal?: AbortSignal | undefined;
+  mode?: AiTaskMode | undefined;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
 }
 
 export interface AIProvider {
@@ -87,8 +87,8 @@ export class AIError extends Error {
   constructor(
     public code: AIErrorCode,
     message: string,
-    public status?: number,
-    public retryAfter?: number
+    public status?: number | undefined,
+    public retryAfter?: number | undefined
   ) {
     super(message);
     this.name = 'AIError';
@@ -181,23 +181,26 @@ export class LocalFallbackProvider implements AIProvider {
     // If the system context carries a deterministic load recommendation, stay
     // consistent with it instead of returning generic keyword advice that could
     // contradict the math (e.g. "raise weight" while the engine says rest) — AW-5.
-    const systemText = messages
-      .filter((m) => m.role === 'system')
-      .map((m) => m.content)
-      .join('\n');
+    const systemParts: string[] = [];
+    let lastUserContent = '';
+    for (const m of messages) {
+      if (m.role === 'system') systemParts.push(m.content);
+      else if (m.role === 'user') lastUserContent = m.content;
+    }
+    const systemText = systemParts.join('\n');
     const recMatch = systemText.match(/המלצת עומס מתמטית:\s*(push|maintain|deload|rest)/);
-    if (recMatch) {
+    const recKey = recMatch?.[1];
+    if (recKey) {
       const lines: Record<string, string> = {
         rest: 'הנתונים מצביעים על עומס מצטבר גבוה — היום עדיף מנוחה. חזרו כשהמוכנות עולה.',
         deload: 'המוכנות נמוכה — אימון קל (דלואד): הורידו בערך 15-20% מהעומס ושמרו על טכניקה.',
         maintain: 'שמרו על העומס הנוכחי והתמקדו בביצוע נקי לפני שמעלים.',
         push: 'המוכנות טובה — אפשר להעלות עומס בהדרגה תוך שמירה על טכניקה.',
       };
-      return lines[recMatch[1] as string] ?? 'שמרו על העומס הנוכחי והתמקדו בביצוע נקי לפני שמעלים.';
+      return lines[recKey] ?? 'שמרו על העומס הנוכחי והתמקדו בביצוע נקי לפני שמעלים.';
     }
 
-    const lastUserMessage = messages.filter((m) => m.role === 'user').pop();
-    const query = lastUserMessage?.content.toLowerCase() || '';
+    const query = lastUserContent.toLowerCase();
 
     if (query.includes('משקל') || query.includes('weight')) {
       return 'המלצה: העלו משקל ב-2.5% אם השלמתם את כל החזרות בקלות בשבוע שעבר. אם לא הצלחתם, שמרו על אותו משקל.';
@@ -237,14 +240,14 @@ export interface RemoteProviderOptions {
 
 export class RemoteProvider implements AIProvider {
   private model: string;
-  private customTemperature?: number;
+  private customTemperature: number | undefined;
   private maxTokens: number;
   private timeoutMs: number;
   private retries: number;
-  private supabaseUrl?: string;
-  private supabaseAnonKey?: string;
-  private fetchFn?: typeof fetch;
-  private getAccessToken?: () => Promise<string | null>;
+  private supabaseUrl: string | undefined;
+  private supabaseAnonKey: string | undefined;
+  private fetchFn: typeof fetch | undefined;
+  private getAccessToken: (() => Promise<string | null>) | undefined;
 
   constructor(opts: RemoteProviderOptions = {}) {
     this.model = opts.model ?? AI_DEFAULT_MODEL;
@@ -503,10 +506,10 @@ export class RemoteProvider implements AIProvider {
       }
 
       const content = await parseJsonContentResponse(response);
+      if (callerSignal?.aborted) {
+        throw new AIError('cancelled', 'Request cancelled');
+      }
       if (stream && onDelta && content) {
-        if (callerSignal?.aborted) {
-          throw new AIError('cancelled', 'Request cancelled');
-        }
         onDelta(content);
       }
       return content;
@@ -553,23 +556,23 @@ export class RemoteProvider implements AIProvider {
       );
     }, this.timeoutMs);
 
+    let onControllerAbort: (() => void) | undefined;
     try {
       const invokePromise = supabase.functions.invoke(AI_FUNCTION_NAME, {
         body,
         signal: controller.signal,
       });
+      // Prevent unhandled rejection if abortPromise settles first.
+      void invokePromise.catch(() => {});
       const abortPromise = new Promise<never>((_, reject) => {
-        controller.signal.addEventListener(
-          'abort',
-          () => {
-            if (callerSignal?.aborted) {
-              reject(new AIError('cancelled', 'Request cancelled'));
-            } else {
-              reject(new AIError('timeout', `Request timed out after ${this.timeoutMs}ms`));
-            }
-          },
-          { once: true }
-        );
+        onControllerAbort = () => {
+          if (callerSignal?.aborted) {
+            reject(new AIError('cancelled', 'Request cancelled'));
+          } else {
+            reject(new AIError('timeout', `Request timed out after ${this.timeoutMs}ms`));
+          }
+        };
+        controller.signal.addEventListener('abort', onControllerAbort, { once: true });
       });
       const { data, error } = await Promise.race([invokePromise, abortPromise]);
 
@@ -594,6 +597,9 @@ export class RemoteProvider implements AIProvider {
       throw new AIError('network_error', e instanceof Error ? e.message : String(e));
     } finally {
       clearTimeout(timer);
+      if (onControllerAbort) {
+        controller.signal.removeEventListener('abort', onControllerAbort);
+      }
       callerSignal?.removeEventListener('abort', onCallerAbort);
     }
   }
@@ -621,7 +627,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 function extractContentFromPayload(data: unknown): string {
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new AIError('bad_response', 'Empty response from edge function');
   }
 
@@ -720,7 +726,18 @@ async function parseSseStream(
     if (!payload) return false;
     if (payload === '[DONE]') return true;
 
-    let parsed: {
+    let parsedUnknown: unknown;
+    try {
+      parsedUnknown = JSON.parse(payload);
+    } catch {
+      return false;
+    }
+
+    if (!parsedUnknown || typeof parsedUnknown !== 'object' || Array.isArray(parsedUnknown)) {
+      return false;
+    }
+
+    const parsed = parsedUnknown as {
       choices?: Array<{
         delta?: { content?: string | null };
         message?: { content?: string | null };
@@ -728,11 +745,6 @@ async function parseSseStream(
       content?: string;
       error?: { code?: unknown; message?: unknown; retryAfter?: unknown } | string;
     };
-    try {
-      parsed = JSON.parse(payload);
-    } catch {
-      return false;
-    }
 
     if (parsed.error) {
       if (typeof parsed.error === 'string') {
@@ -752,6 +764,9 @@ async function parseSseStream(
       parsed.content;
 
     if (typeof delta === 'string' && delta.length > 0) {
+      if (signal?.aborted) {
+        throw new AIError('cancelled', 'Request cancelled');
+      }
       fullText += delta;
       onDelta(delta);
     }
@@ -810,8 +825,8 @@ async function parseSseStream(
 export interface ExtractedAIErrorDetails {
   code: AIErrorCode;
   message: string;
-  status?: number;
-  retryAfter?: number;
+  status?: number | undefined;
+  retryAfter?: number | undefined;
 }
 
 export async function extractErrorDetails(error: unknown): Promise<ExtractedAIErrorDetails> {
@@ -851,11 +866,15 @@ export async function extractErrorDetails(error: unknown): Promise<ExtractedAIEr
   if (response) {
     try {
       const readable = typeof response.clone === 'function' ? response.clone() : response;
-      const body = (await readable.json()) as {
-        error?: { code?: unknown; message?: unknown; retryAfter?: unknown } | string;
-        error_hebrew?: unknown;
-        retry_after?: unknown;
-      } | null;
+      const rawBody: unknown = await readable.json();
+      const body =
+        rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+          ? (rawBody as {
+              error?: { code?: unknown; message?: unknown; retryAfter?: unknown } | string;
+              error_hebrew?: unknown;
+              retry_after?: unknown;
+            })
+          : null;
 
       if (body?.error && typeof body.error === 'object') {
         const code = normalizeErrorCode(body.error.code, status);
@@ -920,7 +939,7 @@ export function getAIProvider(): AIProvider {
 }
 
 export function setAIProvider(providerOrConfig: AIProvider | AIConfig): void {
-  if ((providerOrConfig as AIProvider).chat) {
+  if (typeof (providerOrConfig as Partial<AIProvider>).chat === 'function') {
     currentProvider = providerOrConfig as AIProvider;
     return;
   }

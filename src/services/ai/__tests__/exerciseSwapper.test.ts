@@ -284,6 +284,22 @@ describe('exerciseSwapper — parseSwapResponse & suggestSmartSwaps', () => {
     ).toThrow(AIError);
   });
 
+  it('extracts fenced JSON with surrounding prose, skips array items, and does not mutate catalog', () => {
+    const snapshot = SWAP_CATALOG.map((e) => e.id);
+    const input: ExerciseSwapInput = {
+      exerciseName: 'לחיצת חזה | Bench Press',
+      reason: 'machine_busy',
+    };
+    const { candidates, resolvedActive } = filterSwapCandidates(input, SWAP_CATALOG);
+    expect(SWAP_CATALOG.map((e) => e.id)).toEqual(snapshot);
+
+    const raw =
+      'המלצה:\n```json\n{"safetyNotice":null,"swaps":[["noise"],{"catalogIndex":0,"rationale":"חלופה טובה"}]}\n```\nסיום.';
+    const res = parseSwapResponse(raw, candidates, resolvedActive, input);
+    expect(res.suggestions).toHaveLength(1);
+    expect(res.suggestions[0]?.exercise.id).toBe(candidates[0]?.id);
+  });
+
   it('calls provider.chat with mode exercise_swap, temperature 0.15, and sets safetyNoticeRequired for joint_pain', async () => {
     const chatMock = vi.fn().mockResolvedValue(
       JSON.stringify({

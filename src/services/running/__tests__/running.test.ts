@@ -11,9 +11,11 @@ import {
   paceEffort,
   paceReference,
   parseRunningGoal,
+  readCardioPrefs,
   readRunningGoal,
   runInsights,
   runningLoad,
+  writeCardioPrefs,
   writeRunningGoal,
 } from '..';
 import type { CardioSplit, RunType } from '../../../types';
@@ -114,11 +116,19 @@ describe('pace bands', () => {
     expect(ref!.fiveKSec).toBeGreaterThan(1400);
     expect(ref!.fiveKSec).toBeLessThan(1460);
   });
+  it('returns empty bands for non-positive or non-finite 5K times', () => {
+    expect(paceBandsFrom(0)).toEqual([]);
+    expect(paceBandsFrom(-100)).toEqual([]);
+    expect(paceBandsFrom(Number.NaN)).toEqual([]);
+  });
 });
 
 describe('goals', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   it('names standard distances and formats the rest', () => {
     expect(goalLabelFor(21.0975)).toBe('חצי מרתון');
@@ -131,10 +141,33 @@ describe('goals', () => {
     expect(readRunningGoal()).toMatchObject({ distanceKm: 10, targetSec: 3300 });
     expect(parseRunningGoal('{"distanceKm":-3}')).toBeNull();
     expect(parseRunningGoal('not json')).toBeNull();
+    expect(parseRunningGoal('[]')).toBeNull();
+    expect(
+      parseRunningGoal(JSON.stringify({ distanceKm: 10, raceDate: '2026-02-31' }))?.raceDate
+    ).toBeNull();
     writeRunningGoal(null);
     expect(readRunningGoal()).toBeNull();
     // Stored as JSON null, so the cloud copy carries the removal.
     expect(localStorage.getItem('running_goal_v1')).toBe('null');
+  });
+
+  it('survives storage exceptions and malformed JSON in goals and cardioPrefs', () => {
+    localStorage.setItem('cardio_prefs_v1', '[]');
+    expect(readCardioPrefs()).toEqual({ maxHr: null, restingHr: null, weeklyGoalKm: null });
+    localStorage.setItem('cardio_prefs_v1', 'null');
+    expect(readCardioPrefs()).toEqual({ maxHr: null, restingHr: null, weeklyGoalKm: null });
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+
+    expect(readRunningGoal()).toBeNull();
+    expect(() => writeRunningGoal(goal())).not.toThrow();
+    expect(readCardioPrefs()).toEqual({ maxHr: null, restingHr: null, weeklyGoalKm: null });
+    expect(() => writeCardioPrefs({ maxHr: 190, restingHr: 55, weeklyGoalKm: 30 })).not.toThrow();
   });
 
   it('counts days and places the runner in a phase', () => {

@@ -9,8 +9,8 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, Lightbulb, type LucideIcon } 
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useRunningCoach } from '../../../hooks/useRunningCoach';
-import type { InsightTone, RunInsight } from '../../../services/running';
-import type { CardioEffort } from '../../../utils/cardio';
+import type { InsightTone, RunInsight } from '../../../services/running/runInsights';
+import type { CardioEffort } from '../../../utils/cardio/session';
 import { RunAiReview } from './RunAiReview';
 
 const TONE_ICON: Record<InsightTone, LucideIcon> = {
@@ -91,7 +91,7 @@ export function RunCoachCard({
         <p className="run-coach-muted">
           {hasPacingSplits
             ? 'אין הערות מיוחדות לריצה הזאת.'
-            : 'אין הערות מיוחדות לריצה הזאת. כשנרשם קצב לכל קילומטר — במעקב החי או מ-Strava — המאמן יכול לומר יותר.'}
+            : 'אין הערות מיוחדות לריצה הזאת. כשנרשם קצב לכל קילומטר, במעקב החי או מ-Strava, המאמן יכול לומר יותר.'}
         </p>
       )}
 

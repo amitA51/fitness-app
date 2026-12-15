@@ -53,12 +53,12 @@ export function goalProgress(
   now: Date = new Date()
 ): GoalProgress {
   const predictedSec =
-    reference && goal.distanceKm <= PREDICT_MAX_KM
+    reference && goal.distanceKm > 0 && goal.distanceKm <= PREDICT_MAX_KM
       ? reference.fiveKSec * (goal.distanceKm / 5) ** 1.06
       : null;
 
   let verdict: FinishVerdict | null = null;
-  if (predictedSec && goal.targetSec) {
+  if (predictedSec && goal.targetSec && goal.targetSec > 0) {
     const over = predictedSec / goal.targetSec - 1;
     verdict = over <= 0 ? 'on_track' : over <= CLOSE ? 'close' : 'stretch';
   }
@@ -66,12 +66,18 @@ export function goalProgress(
   const targetKm = longRunTargetKm(goal.distanceKm);
   const longest = load.longestLast28Km;
   const [lowKm, highKm] = GOAL_SCALE_NUMBERS[goalScale(goal.distanceKm)].weeklyKm;
-  const recent = load.weeklyKm.slice(0, -1);
-  const recentTotal = recent.reduce((a, b) => a + b, 0);
-  const activeRecentWeeks = recent.filter((km) => km > 0).length;
-  const activePriorAvgKm =
-    load.activePriorAvgKm ??
-    (recentTotal > 0 ? recentTotal / Math.max(1, activeRecentWeeks) : null);
+
+  let recentTotal = 0;
+  let activeRecentWeeks = 0;
+  const priorEnd = Math.max(0, load.weeklyKm.length - 1);
+  for (let i = 0; i < priorEnd; i++) {
+    const km = load.weeklyKm[i] ?? 0;
+    recentTotal += km;
+    if (km > 0) activeRecentWeeks += 1;
+  }
+
+  const computedRecentAvg = recentTotal > 0 ? recentTotal / Math.max(1, activeRecentWeeks) : null;
+  const activePriorAvgKm = load.activePriorAvgKm ?? computedRecentAvg;
 
   return {
     goal,
@@ -82,12 +88,12 @@ export function goalProgress(
     longRun: {
       targetKm,
       longestKm: longest,
-      share: longest ? Math.min(1, longest / targetKm) : 0,
+      share: longest && targetKm > 0 ? Math.min(1, longest / targetKm) : 0,
     },
     weekly: {
       lowKm,
       highKm,
-      recentAvgKm: recentTotal > 0 ? recentTotal / Math.max(1, activeRecentWeeks) : null,
+      recentAvgKm: computedRecentAvg,
       activePriorAvgKm,
     },
   };

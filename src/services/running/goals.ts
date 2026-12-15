@@ -47,21 +47,31 @@ const MAX_TARGET_SEC = 24 * 3600;
 
 /** Label for any distance: the named ones by name, the rest as "7.5 ק״מ". */
 export function goalLabelFor(km: number): string {
+  if (!Number.isFinite(km) || km <= 0) return '0 ק״מ';
   const named = GOAL_DISTANCES.find((d) => Math.abs(d.km - km) < 0.05);
   if (named) return named.label;
   const rounded = Math.round(km * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} ק״מ`;
 }
 
-const isDateStr = (v: unknown): v is string =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const isDateStr = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const parts = v.split('-').map(Number);
+  const y = parts[0];
+  const m = parts[1];
+  const d = parts[2];
+  if (y === undefined || m === undefined || d === undefined) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
 
 /** A stored goal, validated; anything malformed reads as "no goal". */
 export function parseRunningGoal(raw: string | null): RunningGoal | null {
   if (!raw) return null;
   try {
-    const g = JSON.parse(raw) as Partial<RunningGoal> | null;
-    if (g === null || typeof g !== 'object') return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const g = parsed as Partial<RunningGoal>;
     const km = typeof g.distanceKm === 'number' ? g.distanceKm : Number.NaN;
     if (!Number.isFinite(km) || km < MIN_KM || km > MAX_KM) return null;
     const target =
@@ -84,6 +94,7 @@ export function parseRunningGoal(raw: string | null): RunningGoal | null {
 }
 
 export function readRunningGoal(): RunningGoal | null {
+  if (typeof localStorage === 'undefined') return null;
   try {
     return parseRunningGoal(localStorage.getItem(RUNNING_GOAL_KEY));
   } catch {
@@ -93,13 +104,16 @@ export function readRunningGoal(): RunningGoal | null {
 
 /** Save (or clear, with null) the goal, mirror it, and tell open screens. */
 export function writeRunningGoal(goal: RunningGoal | null): void {
+  if (typeof localStorage === 'undefined') return;
   try {
     // A cleared goal is stored as JSON null, not removed, so the mirror carries
     // the removal to other devices instead of restoring the old goal. (An empty
     // string would not do: the restore skips values that do not parse.)
     localStorage.setItem(RUNNING_GOAL_KEY, goal ? JSON.stringify(goal) : 'null');
     mirrorLocalKey(RUNNING_GOAL_KEY);
-    window.dispatchEvent(new Event(GOAL_EVENT));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(GOAL_EVENT));
+    }
   } catch {
     // Storage blocked: the goal simply is not kept.
   }
@@ -109,12 +123,16 @@ export function writeRunningGoal(goal: RunningGoal | null): void {
 export function useRunningGoal(): RunningGoal | null {
   const [goal, setGoal] = useState<RunningGoal | null>(readRunningGoal);
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const reload = () => setGoal(readRunningGoal());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === RUNNING_GOAL_KEY) reload();
+    };
     window.addEventListener(GOAL_EVENT, reload);
-    window.addEventListener('storage', reload);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(GOAL_EVENT, reload);
-      window.removeEventListener('storage', reload);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
   return goal;
@@ -128,7 +146,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Whole days from `now` (local day) to the goal date; negative once it has passed. */
 export function daysUntil(raceDate: string, now: Date = new Date()): number {
-  const [y, m, d] = raceDate.split('-').map(Number) as [number, number, number];
+  const parts = raceDate.split('-').map(Number);
+  const y = parts[0];
+  const m = parts[1];
+  const d = parts[2];
+  if (
+    y === undefined ||
+    m === undefined ||
+    d === undefined ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(m) ||
+    !Number.isFinite(d)
+  ) {
+    return 0;
+  }
   const race = new Date(y, m - 1, d).getTime();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return Math.round((race - today) / DAY_MS);
@@ -222,5 +253,5 @@ export function longRunTargetKm(goalKm: number): number {
 
 /** Pace needed for the finish-time goal, seconds per km. */
 export function targetPaceSecPerKm(goal: RunningGoal): number | null {
-  return goal.targetSec ? goal.targetSec / goal.distanceKm : null;
+  return goal.targetSec && goal.distanceKm > 0 ? goal.targetSec / goal.distanceKm : null;
 }

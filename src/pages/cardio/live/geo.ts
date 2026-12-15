@@ -95,8 +95,13 @@ export function applyFix(
   activity: CardioActivity,
   movingSec: number
 ): { state: TrackState; verdict: FixVerdict; stepM: number } {
-  // `!(accuracy <= MAX)` also rejects a missing / NaN accuracy.
-  if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng) || !(fix.accuracy <= MAX_ACCURACY_M)) {
+  // `!(accuracy >= 0 && accuracy <= MAX)` also rejects missing / NaN / negative accuracy.
+  if (
+    !Number.isFinite(fix.lat) ||
+    !Number.isFinite(fix.lng) ||
+    !Number.isFinite(fix.t) ||
+    !(fix.accuracy >= 0 && fix.accuracy <= MAX_ACCURACY_M)
+  ) {
     return { state, verdict: 'inaccurate', stepM: 0 };
   }
   const anchor = state.anchor;

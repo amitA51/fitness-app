@@ -142,6 +142,11 @@ describe('debriefService', () => {
     sessionStorage.setItem(workoutDebriefCacheKey(sess), JSON.stringify({ text: '   ' }));
     expect(getCachedWorkoutDebrief(sess)).toBeNull();
 
+    for (const bad of ['null', '[]', '123', '"text"']) {
+      sessionStorage.setItem(workoutDebriefCacheKey(sess), bad);
+      expect(getCachedWorkoutDebrief(sess)).toBeNull();
+    }
+
     sessionStorage.setItem(
       weeklyDebriefCacheKey('2026-W49'),
       JSON.stringify({ text: 'סיכום שבועי', prompt: 'p', createdAt: '2026-12-05' })
@@ -149,6 +154,11 @@ describe('debriefService', () => {
     expect(getCachedWeeklyDebrief('2026-W49')?.text).toBe('סיכום שבועי');
     clearCachedWeeklyDebrief('2026-W49');
     expect(getCachedWeeklyDebrief('2026-W49')).toBeNull();
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    expect(getCachedWorkoutDebrief(sess)).toBeNull();
   });
 
   it('builds a workout debrief brief with volume diff, PRs, pain/RPE flags, muscle fatigue, and notes', () => {

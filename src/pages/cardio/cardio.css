@@ -111,6 +111,13 @@ html.a11y-contrast-high .cardio-tile[aria-pressed="true"] {
 
 /* ---- form ---------------------------------------------------------------- */
 
+.cardio-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
 .cardio-field {
   display: grid;
   gap: 6px;
@@ -315,6 +322,8 @@ html.a11y-contrast-high .cardio-chip[aria-checked="true"] {
   .cardio-more,
   .cardio-icon-btn,
   .cardio-round-btn,
+  .cardio-live-action-pill,
+  .cardio-live-unlock-btn,
   .cardio-split-bar > span {
     transition: none;
   }
@@ -322,7 +331,9 @@ html.a11y-contrast-high .cardio-chip[aria-checked="true"] {
   .cardio-chip:active,
   .cardio-more:active,
   .cardio-icon-btn:active,
-  .cardio-round-btn:active {
+  .cardio-round-btn:active,
+  .cardio-live-action-pill:active,
+  .cardio-live-unlock-btn:active {
     transform: none;
   }
 }
@@ -332,12 +343,16 @@ html.reduce-motion .cardio-chip,
 html.reduce-motion .cardio-more,
 html.reduce-motion .cardio-icon-btn,
 html.reduce-motion .cardio-round-btn,
+html.reduce-motion .cardio-live-action-pill,
+html.reduce-motion .cardio-live-unlock-btn,
 html.reduce-motion .cardio-split-bar > span,
 html.a11y-reduce-motion .cardio-tile,
 html.a11y-reduce-motion .cardio-chip,
 html.a11y-reduce-motion .cardio-more,
 html.a11y-reduce-motion .cardio-icon-btn,
 html.a11y-reduce-motion .cardio-round-btn,
+html.a11y-reduce-motion .cardio-live-action-pill,
+html.a11y-reduce-motion .cardio-live-unlock-btn,
 html.a11y-reduce-motion .cardio-split-bar > span {
   transition: none;
 }
@@ -347,11 +362,15 @@ html.reduce-motion .cardio-chip:active,
 html.reduce-motion .cardio-more:active,
 html.reduce-motion .cardio-icon-btn:active,
 html.reduce-motion .cardio-round-btn:active,
+html.reduce-motion .cardio-live-action-pill:active,
+html.reduce-motion .cardio-live-unlock-btn:active,
 html.a11y-reduce-motion .cardio-tile:active,
 html.a11y-reduce-motion .cardio-chip:active,
 html.a11y-reduce-motion .cardio-more:active,
 html.a11y-reduce-motion .cardio-icon-btn:active,
-html.a11y-reduce-motion .cardio-round-btn:active {
+html.a11y-reduce-motion .cardio-round-btn:active,
+html.a11y-reduce-motion .cardio-live-action-pill:active,
+html.a11y-reduce-motion .cardio-live-unlock-btn:active {
   transform: none;
 }
 
@@ -412,6 +431,17 @@ html.a11y-reduce-motion .cardio-round-btn:active {
   transform: scale(0.96);
 }
 
+.cardio-live-close-btn {
+  width: 48px;
+  height: 48px;
+  border-color: var(--color-border-strong);
+}
+
+.cardio-live-close-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .cardio-status {
   display: inline-flex;
   align-items: center;
@@ -426,12 +456,28 @@ html.a11y-reduce-motion .cardio-round-btn:active {
   color: var(--fs-ink);
 }
 
+.cardio-status--locked {
+  border: 1px solid var(--fs-edge);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+}
+
+.cardio-status--bordered {
+  border: 1px solid var(--color-border);
+}
+
 .cardio-status[data-tone="good"] {
   background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
 }
 
 .cardio-status[data-tone="warn"] {
   background: color-mix(in srgb, var(--fs-warn) 18%, var(--fs-surface));
+}
+
+html.high-contrast .cardio-status,
+html.a11y-contrast-high .cardio-status {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
 }
 
 .cardio-live-body {
@@ -443,6 +489,10 @@ html.a11y-reduce-motion .cardio-round-btn:active {
   max-width: var(--max-width);
   margin-inline: auto;
   padding: 12px var(--content-padding) 0;
+}
+
+.cardio-live-body--narrow {
+  max-width: 560px;
 }
 
 .cardio-live-hero {
@@ -483,6 +533,7 @@ html.a11y-reduce-motion .cardio-round-btn:active {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
   text-align: center;
 }
 
@@ -506,6 +557,10 @@ html.a11y-contrast-high .cardio-live-stat {
   color: var(--fs-ink);
 }
 
+.cardio-live-stat-value--lg {
+  font-size: clamp(34px, 9vw, 44px);
+}
+
 .cardio-live-stat-unit {
   font-family: var(--font-body);
   font-size: 13px;
@@ -521,6 +576,17 @@ html.a11y-contrast-high .cardio-live-stat {
   font-size: 14px;
   line-height: 1.5;
   color: var(--fs-ink);
+}
+
+.cardio-note--warn {
+  border: 1px solid color-mix(in srgb, var(--fs-warn) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface));
+}
+
+html.high-contrast .cardio-note,
+html.a11y-contrast-high .cardio-note {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
 }
 
 .cardio-splits {
@@ -543,9 +609,26 @@ html.a11y-contrast-high .cardio-live-stat {
   color: var(--fs-ink);
 }
 
+html.high-contrast .cardio-splits li,
+html.a11y-contrast-high .cardio-splits li {
+  border-width: 2px;
+}
+
 .cardio-toggles {
   display: grid;
   gap: 8px;
+}
+
+.cardio-toggles--card {
+  padding: 8px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+}
+
+html.high-contrast .cardio-toggles--card,
+html.a11y-contrast-high .cardio-toggles--card {
+  border-width: 2px;
 }
 
 .cardio-toggle-row {
@@ -606,16 +689,87 @@ html.a11y-contrast-high .cardio-live-stat {
 .cardio-round-btn[data-kind="pause"] {
   background: var(--fs-surface-2);
   color: var(--fs-ink);
-  border: 1.5px solid var(--fs-edge);
+  border: 2px solid var(--fs-edge);
 }
 
 .cardio-round-btn[data-kind="stop"] {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
+  background: var(--color-error);
+  color: var(--color-ink-on-error);
+  border: 2px solid transparent;
+}
+
+.cardio-live-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 116px;
+  padding: 0 20px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--fs-edge);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-live-action-pill:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.cardio-live-action-pill:active {
+  transform: scale(0.97);
+}
+
+.cardio-lap-badge {
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+  color: var(--fs-accent-text);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.cardio-live-unlock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--fs-edge);
+  background: var(--atmo-cta-bg);
+  color: var(--atmo-cta-text);
+  box-shadow: var(--atmo-cta-shadow);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), filter 150ms ease;
+}
+
+.cardio-live-unlock-btn:active {
+  transform: scale(0.97);
 }
 
 html.high-contrast .cardio-round-btn,
-html.a11y-contrast-high .cardio-round-btn {
+html.a11y-contrast-high .cardio-round-btn,
+html.high-contrast .cardio-live-action-pill,
+html.a11y-contrast-high .cardio-live-action-pill,
+html.high-contrast .cardio-live-unlock-btn,
+html.a11y-contrast-high .cardio-live-unlock-btn {
   border: 2px solid var(--color-border);
   box-shadow: none;
 }
@@ -691,6 +845,81 @@ html.a11y-contrast-high .cardio-round-btn {
   background: var(--fs-surface);
 }
 
+.cardio-stat--elevated {
+  gap: 4px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.cardio-surface-card {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .cardio-surface-card {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.high-contrast .cardio-surface-card,
+html.a11y-contrast-high .cardio-surface-card {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.cardio-notes-body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fs-ink);
+}
+
+.cardio-accent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border));
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html.high-contrast .cardio-accent-pill,
+html.a11y-contrast-high .cardio-accent-pill {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
+}
+
+.cardio-splits-head-row {
+  border-bottom: 1px solid var(--color-separator);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.cardio-splits-data-row {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-ink);
+  border-top: 1px solid var(--color-separator);
+}
+
+.cardio-splits-data-row[data-first="true"] {
+  border-top: 0;
+}
+
+.cardio-splits-data-row[data-best="true"] {
+  background: color-mix(in srgb, var(--fs-accent) 8%, transparent);
+}
+
 html.dark .cardio-stat {
   box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
 }
@@ -734,6 +963,17 @@ html.a11y-contrast-high .cardio-stat {
   font-size: 15px;
   line-height: 1.5;
   color: var(--fs-ink);
+}
+
+.cardio-banner--saved {
+  border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+}
+
+html.high-contrast .cardio-banner--saved,
+html.a11y-contrast-high .cardio-banner--saved {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
 }
 
 .cardio-banner[data-tone="record"] {

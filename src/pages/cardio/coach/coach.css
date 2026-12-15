@@ -399,6 +399,25 @@ html.a11y-contrast-high .rc-bar {
   color: var(--color-error-fg);
 }
 
+html.high-contrast .rc-hero,
+html.a11y-contrast-high .rc-hero,
+html.high-contrast .rc-error,
+html.a11y-contrast-high .rc-error,
+html.high-contrast .rc-confirm,
+html.a11y-contrast-high .rc-confirm,
+html.high-contrast .rc-chip,
+html.a11y-contrast-high .rc-chip {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .rc-guide,
+html.a11y-contrast-high .rc-guide,
+html.high-contrast .rc-step-btn,
+html.a11y-contrast-high .rc-step-btn {
+  border-width: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rc-step-btn,
   .rc-bar-fill {

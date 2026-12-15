@@ -11,6 +11,7 @@
 }
 
 .rc-msg {
+  display: block;
   max-width: 92%;
   padding: 12px 14px;
   border-radius: var(--radius-xl);
@@ -123,6 +124,45 @@ html.a11y-contrast-high .rc-msg {
   color: var(--fs-ink);
 }
 
+.rc-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--fs-edge);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rc-stop-btn:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.rc-stop-btn:active {
+  transform: scale(0.98);
+}
+
+html.high-contrast .rc-stop-btn,
+html.a11y-contrast-high .rc-stop-btn,
+html.high-contrast .rc-consent,
+html.a11y-contrast-high .rc-consent,
+html.high-contrast .rc-typing,
+html.a11y-contrast-high .rc-typing {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rc-dots > span {
     animation: none;
@@ -130,6 +170,12 @@ html.a11y-contrast-high .rc-msg {
   }
   .rc-stream-cursor {
     display: none;
+  }
+  .rc-stop-btn {
+    transition: none;
+  }
+  .rc-stop-btn:active {
+    transform: none;
   }
 }
 
@@ -142,4 +188,14 @@ html.a11y-reduce-motion .rc-dots > span {
 html.reduce-motion .rc-stream-cursor,
 html.a11y-reduce-motion .rc-stream-cursor {
   display: none;
+}
+
+html.reduce-motion .rc-stop-btn,
+html.a11y-reduce-motion .rc-stop-btn {
+  transition: none;
+}
+
+html.reduce-motion .rc-stop-btn:active,
+html.a11y-reduce-motion .rc-stop-btn:active {
+  transform: none;
 }

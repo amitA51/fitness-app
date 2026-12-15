@@ -8,13 +8,8 @@
 // session average HR.
 
 import type { WorkoutSession } from '../../types';
-import {
-  type HrZone,
-  type HrZoneNumber,
-  datedEfforts,
-  hrZoneOf,
-  hrZones,
-} from '../../utils/cardio';
+import { type HrZone, type HrZoneNumber, hrZoneOf, hrZones } from '../../utils/cardio/math';
+import { datedEfforts } from '../../utils/cardio/stats';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ZONE_NUMBERS: readonly HrZoneNumber[] = [1, 2, 3, 4, 5];
@@ -124,42 +119,41 @@ export function computeHrZoneDistribution(
   options: HrZoneDistributionOptions
 ): HrZoneDistribution {
   const { hrMax, restingHr = null, now = new Date(), windowDays = 28 } = options;
-  const zones = hrMax > 0 ? hrZones(hrMax, restingHr) : [];
+  const safeWindowDays = Number.isFinite(windowDays) && windowDays > 0 ? windowDays : 28;
+  const zones = Number.isFinite(hrMax) && hrMax > 0 ? hrZones(hrMax, restingHr) : [];
   const nowMs = now.getTime();
-  const fromMs = nowMs - windowDays * DAY_MS;
+  const fromMs = nowMs - safeWindowDays * DAY_MS;
 
   const secByZone: Record<HrZoneNumber, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let runsWithHr = 0;
   let runsFromSplits = 0;
 
   if (zones.length > 0) {
-    const runs = datedEfforts(sessions).filter(
-      (e) => e.discipline === 'running' && e.at >= fromMs && e.at <= nowMs
-    );
+    for (const run of datedEfforts(sessions)) {
+      if (run.discipline !== 'running' || run.at < fromMs || run.at > nowMs) continue;
 
-    for (const run of runs) {
-      const hrSplits = run.splits.filter(
-        (s) =>
-          typeof s.avgHr === 'number' &&
-          Number.isFinite(s.avgHr) &&
-          s.avgHr > 0 &&
-          Number.isFinite(s.seconds) &&
-          s.seconds > 0
-      );
+      let contributedFromSplits = false;
+      for (const split of run.splits) {
+        const splitHr = split.avgHr;
+        if (
+          typeof splitHr !== 'number' ||
+          !Number.isFinite(splitHr) ||
+          splitHr <= 0 ||
+          !Number.isFinite(split.seconds) ||
+          split.seconds <= 0
+        ) {
+          continue;
+        }
+        const z = classifyZone(splitHr, zones);
+        if (z !== null) {
+          secByZone[z] += split.seconds;
+          contributedFromSplits = true;
+        }
+      }
 
-      if (hrSplits.length > 0) {
-        let contributed = false;
-        for (const split of hrSplits) {
-          const z = classifyZone(split.avgHr as number, zones);
-          if (z !== null) {
-            secByZone[z] += split.seconds;
-            contributed = true;
-          }
-        }
-        if (contributed) {
-          runsWithHr += 1;
-          runsFromSplits += 1;
-        }
+      if (contributedFromSplits) {
+        runsWithHr += 1;
+        runsFromSplits += 1;
       } else if (run.avgHr && run.avgHr > 0 && run.durationSec > 0) {
         const z = classifyZone(run.avgHr, zones);
         if (z !== null) {
@@ -206,7 +200,7 @@ export function computeHrZoneDistribution(
   }
 
   return {
-    windowDays,
+    windowDays: safeWindowDays,
     zones: buckets,
     totalClassifiedSec,
     runsWithHr,
@@ -232,40 +226,48 @@ export function computeAerobicEfficiency(
   options: AerobicEfficiencyOptions = {}
 ): AerobicEfficiencySummary {
   const { now = new Date(), windowDays = 90 } = options;
+  const safeWindowDays = Number.isFinite(windowDays) && windowDays > 0 ? windowDays : 90;
   const nowMs = now.getTime();
-  const fromMs = nowMs - windowDays * DAY_MS;
+  const fromMs = nowMs - safeWindowDays * DAY_MS;
 
-  const runs = datedEfforts(sessions).filter(
-    (e) =>
-      e.discipline === 'running' &&
-      e.at >= fromMs &&
-      e.at <= nowMs &&
-      e.runType !== 'intervals' &&
-      e.distanceKm >= 1 &&
-      e.durationSec >= 300 &&
-      e.avgHr !== null &&
-      e.avgHr >= 80 &&
-      e.avgHr <= 230
-  );
+  const points: AerobicEfficiencyPoint[] = [];
+  let efSum = 0;
 
-  const points: AerobicEfficiencyPoint[] = runs.map((run) => {
+  for (const run of datedEfforts(sessions)) {
+    const avgHr = run.avgHr;
+    if (
+      run.discipline !== 'running' ||
+      run.at < fromMs ||
+      run.at > nowMs ||
+      run.runType === 'intervals' ||
+      run.distanceKm < 1 ||
+      run.durationSec < 300 ||
+      avgHr === null ||
+      !Number.isFinite(avgHr) ||
+      avgHr < 80 ||
+      avgHr > 230
+    ) {
+      continue;
+    }
     const minutes = run.durationSec / 60;
     const speedMPerMin = (run.distanceKm * 1000) / minutes;
-    const avgHr = run.avgHr as number;
-    return {
+    const ef = round2(speedMPerMin / avgHr);
+    efSum += ef;
+    points.push({
       sessionId: run.sessionId,
       date: run.date,
       at: run.at,
-      ef: round2(speedMPerMin / avgHr),
+      ef,
       speedMPerMin: round1(speedMPerMin),
       avgHr,
       distanceKm: run.distanceKm,
-    };
-  });
+    });
+  }
 
-  if (points.length === 0) {
+  const lastPoint = points[points.length - 1];
+  if (!lastPoint) {
     return {
-      windowDays,
+      windowDays: safeWindowDays,
       points: [],
       latestEf: null,
       avgEf: null,
@@ -274,18 +276,24 @@ export function computeAerobicEfficiency(
     };
   }
 
-  const latestEf = points[points.length - 1]!.ef;
-  const avgEf = round2(points.reduce((sum, p) => sum + p.ef, 0) / points.length);
+  const latestEf = lastPoint.ef;
+  const avgEf = round2(efSum / points.length);
 
   let trendDeltaPct: number | null = null;
   let trend: EfficiencyTrend = 'insufficient';
 
   if (points.length >= 4) {
     const mid = Math.floor(points.length / 2);
-    const earlier = points.slice(0, mid);
-    const recent = points.slice(mid);
-    const earlierMean = earlier.reduce((sum, p) => sum + p.ef, 0) / earlier.length;
-    const recentMean = recent.reduce((sum, p) => sum + p.ef, 0) / recent.length;
+    let earlierSum = 0;
+    let recentSum = 0;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (!p) continue;
+      if (i < mid) earlierSum += p.ef;
+      else recentSum += p.ef;
+    }
+    const earlierMean = earlierSum / mid;
+    const recentMean = recentSum / (points.length - mid);
     if (earlierMean > 0) {
       trendDeltaPct = round1(((recentMean - earlierMean) / earlierMean) * 100);
       if (trendDeltaPct >= 2) trend = 'improving';
@@ -295,7 +303,7 @@ export function computeAerobicEfficiency(
   }
 
   return {
-    windowDays,
+    windowDays: safeWindowDays,
     points,
     latestEf,
     avgEf,

@@ -46,8 +46,12 @@ export function humanizeAIError(error: unknown): string {
     }
     return MESSAGES[error.code] ?? MESSAGES.unknown;
   }
+  if (error && typeof error === 'object') {
+    const name = (error as { name?: unknown }).name;
+    if (name === 'AbortError') return MESSAGES.cancelled;
+    if (name === 'TimeoutError') return MESSAGES.timeout;
+  }
   if (error instanceof Error) {
-    if (error.name === 'AbortError') return MESSAGES.cancelled;
     const msg = error.message.toLowerCase();
     if (msg.includes('network') || msg.includes('fetch')) return MESSAGES.network_error;
     if (msg.includes('timeout')) return MESSAGES.timeout;

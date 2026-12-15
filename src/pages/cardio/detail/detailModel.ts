@@ -8,20 +8,12 @@
 // anything that describes ONE effort — splits, the route, the coach notes, the
 // long-run jump — reads one part, never the first part by accident.
 
-import {
-  type RunInsight,
-  paceBandsFrom,
-  paceReference,
-  runInsights,
-} from '../../../services/running';
+import { paceBandsFrom, paceReference } from '../../../services/running/paceBands';
+import { type RunInsight, runInsights } from '../../../services/running/runInsights';
 import type { WorkoutSession } from '../../../types';
-import {
-  type CardioEffort,
-  cardioActivityConfig,
-  cardioEffortsOf,
-  effortCalories,
-  longestInPrior30Days,
-} from '../../../utils/cardio';
+import { cardioActivityConfig } from '../../../utils/cardio/activities';
+import { type CardioEffort, cardioEffortsOf, effortCalories } from '../../../utils/cardio/session';
+import { longestInPrior30Days } from '../../../utils/cardio/stats';
 
 /** The part the screen is about: the longest running part, else the longest part. */
 export function primaryEffort(efforts: readonly CardioEffort[]): CardioEffort | null {

@@ -9,26 +9,15 @@
 // max heart rate, incline and climb live behind "פרטים נוספים".
 
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { type FormEvent, memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type FormEvent, memo, useId, useMemo, useState } from 'react';
 import type { CardioActivity, RunType } from '../../../types';
-import {
-  RUN_TYPES,
-  RUN_TYPE_LABELS,
-  UNIT_KM,
-  UNIT_M,
-  cardioActivityConfig,
-  cardioPace,
-  estimateCardioCalories,
-  parseDecimal,
-} from '../../../utils/cardio';
+import { RUN_TYPES, RUN_TYPE_LABELS, cardioActivityConfig } from '../../../utils/cardio/activities';
+import { UNIT_KM, UNIT_M, cardioPace, parseDecimal } from '../../../utils/cardio/format';
+import { estimateCardioCalories } from '../../../utils/cardio/math';
 import { toLocalDateStr } from '../../../utils/dateUtils';
 import { ActivityPicker } from './ActivityPicker';
-import {
-  DurationField,
-  type DurationParts,
-  EMPTY_DURATION,
-  durationPartsToSec,
-} from './DurationField';
+import { DurationField } from './DurationField';
+import { type DurationParts, EMPTY_DURATION, durationPartsToSec } from './durationParts';
 
 /** Perceived effort, five plain steps mapped onto the 1–10 RPE scale. */
 const EFFORT_LEVELS: readonly { value: number; label: string }[] = [
@@ -128,10 +117,17 @@ export const CardioEntryForm = memo(function CardioEntryForm({
   const config = cardioActivityConfig(activity);
   const unit = config.distanceUnit;
 
+  const [todayMax] = useState(() => toLocalDateStr(new Date()));
   const [date, setDate] = useState(() => toLocalDateStr(new Date()));
   const [time, setTime] = useState(nowTime);
   const [duration, setDuration] = useState<DurationParts>(initial?.durationParts ?? EMPTY_DURATION);
-  const [distance, setDistance] = useState(() => distanceText(initial?.distanceKm, unit));
+  // Store distance together with the unit it was entered in so switching
+  // between km and metre activities (run → swim) converts cleanly on render
+  // with zero effects.
+  const [distanceState, setDistanceState] = useState<{ text: string; unit: 'km' | 'm' }>(() => ({
+    text: distanceText(initial?.distanceKm, unit),
+    unit,
+  }));
   const [effort, setEffort] = useState<number | null>(null);
   const [runType, setRunType] = useState<RunType | null>(null);
   const [showMore, setShowMore] = useState(false);
@@ -145,16 +141,10 @@ export const CardioEntryForm = memo(function CardioEntryForm({
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Errors>({});
 
-  // Switching between a km activity and a metre one (run → swim) converts the
-  // typed distance instead of silently reading "5" km as 5 m.
-  const prevUnit = useRef(unit);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the unit flip is the trigger; `distance` is read at that moment, not on every keystroke
-  useEffect(() => {
-    if (prevUnit.current === unit) return;
-    const km = distanceToKm(distance, prevUnit.current);
-    prevUnit.current = unit;
-    setDistance(distanceText(km, unit));
-  }, [unit]);
+  const distance =
+    distanceState.unit === unit
+      ? distanceState.text
+      : distanceText(distanceToKm(distanceState.text, distanceState.unit), unit);
 
   const durationSec = durationPartsToSec(duration);
   // A sport without distance never reads one, even if a run's distance was
@@ -193,7 +183,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
           aria-invalid={errors.distance ? true : undefined}
           aria-describedby={errors.distance ? `${uid}-dist-err` : undefined}
           onChange={(e) => {
-            setDistance(e.target.value.replace(/[^\d.,]/g, ''));
+            setDistanceState({ text: e.target.value.replace(/[^\d.,]/g, ''), unit });
             if (errors.distance) setErrors((er) => ({ ...er, distance: undefined }));
           }}
         />
@@ -257,7 +247,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="page-stack" style={{ gap: 20 }}>
+    <form onSubmit={submit} noValidate className="page-stack gap-5">
       {onActivityChange && (
         <ActivityPicker
           value={activity}
@@ -278,9 +268,10 @@ export const CardioEntryForm = memo(function CardioEntryForm({
               <input
                 id={`${uid}-date`}
                 type="date"
+                dir="ltr"
                 className={`input${errors.when ? ' input-error' : ''}`}
                 value={date}
-                max={toLocalDateStr(new Date())}
+                max={todayMax}
                 aria-label="תאריך"
                 onChange={(e) => setDate(e.target.value)}
               />
@@ -292,6 +283,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
               <input
                 id={`${uid}-time`}
                 type="time"
+                dir="ltr"
                 className={`input${errors.when ? ' input-error' : ''}`}
                 value={time}
                 aria-label="שעת סיום"
@@ -332,10 +324,8 @@ export const CardioEntryForm = memo(function CardioEntryForm({
         </div>
       )}
 
-      <div className="cardio-field" role="group" aria-labelledby={`${uid}-effort`}>
-        <span id={`${uid}-effort`} className="cardio-label">
-          כמה זה היה קשה?
-        </span>
+      <fieldset className="cardio-field cardio-fieldset">
+        <legend className="cardio-label p-0 mb-1.5">כמה זה היה קשה?</legend>
         <div className="cardio-chips">
           {EFFORT_LEVELS.map((lvl) => (
             <button
@@ -349,13 +339,11 @@ export const CardioEntryForm = memo(function CardioEntryForm({
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
 
       {config.runTypes && (
-        <div className="cardio-field" role="group" aria-labelledby={`${uid}-runtype`}>
-          <span id={`${uid}-runtype`} className="cardio-label">
-            סוג הריצה (לא חובה)
-          </span>
+        <fieldset className="cardio-field cardio-fieldset">
+          <legend className="cardio-label p-0 mb-1.5">סוג הריצה (לא חובה)</legend>
           <div className="cardio-chips">
             {RUN_TYPES.map((rt) => (
               <button
@@ -369,7 +357,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
       )}
 
       <div className="cardio-row">
@@ -408,7 +396,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
           )}
         </button>
         {showMore && (
-          <div id={`${uid}-more`} className="page-stack" style={{ gap: 16 }}>
+          <div id={`${uid}-more`} className="page-stack gap-4">
             {config.distance === 'optional' && distanceField}
             <div className="cardio-row">
               <NumberField

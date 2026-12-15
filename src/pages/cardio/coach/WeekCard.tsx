@@ -3,8 +3,8 @@
 
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { type RunningLoad, longRunThresholdKm } from '../../../services/running';
-import { UNIT_KM, formatKm } from '../../../utils/cardio';
+import { type RunningLoad, longRunThresholdKm } from '../../../services/running/trainingLoad';
+import { UNIT_KM, formatKm } from '../../../utils/cardio/format';
 import { getWeekStart } from '../../../utils/dateUtils';
 import { MileageSafetyCard } from '../../progress/tabs/cardio/MileageSafetyCard';
 import { Meter } from './Meter';
@@ -23,7 +23,7 @@ interface WeekCardProps {
 function easyShareNote(share: number): string {
   if (share >= EASY_SHARE_GUIDE.low) return 'מצוין: רוב הריצה קלה, כמו שצריך.';
   if (share >= 0.6) return 'כדאי יותר ריצה קלה: האטו חלק מהריצות.';
-  return 'רוב הריצות מהירות מדי. האטו את הריצות הקלות — ככה בונים סיבולת בלי להישחק.';
+  return 'רוב הריצות מהירות מדי. האטו את הריצות הקלות, ככה בונים סיבולת בלי להישחק.';
 }
 
 export function WeekCard({ load, weeklyGoalKm, hasRuns, now, goalRange }: WeekCardProps) {

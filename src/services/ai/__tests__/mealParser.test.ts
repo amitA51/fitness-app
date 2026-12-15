@@ -150,14 +150,32 @@ describe('mealParser — parseAiMealJson', () => {
     expect(items[2]?.calories).toBe(185);
   });
 
-  it('throws bad_response on non-JSON content', () => {
+  it('throws bad_response on non-JSON content and JSON primitives', () => {
     expect(() => parseAiMealJson('לא הבנתי את הבקשה')).toThrow(AIError);
+    for (const primitive of ['null', '42', 'true', '"just a string"']) {
+      expect(() => parseAiMealJson(primitive)).toThrow(AIError);
+    }
     try {
       parseAiMealJson('לא הבנתי');
     } catch (e) {
       expect(e).toBeInstanceOf(AIError);
       expect((e as AIError).code).toBe('bad_response');
     }
+  });
+
+  it('rejects boolean/array noise in numeric macro fields and extracts fenced JSON surrounded by prose', () => {
+    const raw =
+      'הנה הפירוק:\n```json\n{"items":[["bad"],{"name":"יוגורט","servingSize":"גביע","calories":120,"protein":true,"carbs":false,"fat":"NaN","fiber":null}]}\n```\nבתיאבון!';
+    const items = parseAiMealJson(raw, 99);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      name: 'יוגורט',
+      protein: 0,
+      carbs: 0,
+      fat: 0,
+      fiber: 0,
+      calories: 120,
+    });
   });
 });
 

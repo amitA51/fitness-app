@@ -25,6 +25,43 @@ const CURRENT_CONVERSATION_KEY = 'ai_current_conversation';
 // Long conversations otherwise inflate token cost without improving answers.
 const MAX_HISTORY_MESSAGES = 20;
 
+interface StampedChatMessage extends ChatMessage {
+  id: string;
+  timestamp: string;
+}
+
+function readCurrentConversationId(): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    return localStorage.getItem(CURRENT_CONVERSATION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeCurrentConversationId(id: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(CURRENT_CONVERSATION_KEY, id);
+  } catch {
+    // Private mode / quota exceeded — conversation is still durable in IndexedDB.
+  }
+}
+
+function clearCurrentConversationId(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(CURRENT_CONVERSATION_KEY);
+  } catch {
+    // Ignore restricted storage failures.
+  }
+}
+
+function parseUpdatedAt(iso: string): number {
+  const t = new Date(iso).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
 /**
  * Stamp a persisted message with a stable id and timestamp.
  *
@@ -34,7 +71,7 @@ const MAX_HISTORY_MESSAGES = 20;
  * EVERY local message was silently dropped and the chat came back empty. The
  * timestamp is what orders the union, so both are required.
  */
-const stampMessage = (msg: ChatMessage): ChatMessage => ({
+const stampMessage = (msg: ChatMessage): StampedChatMessage => ({
   ...msg,
   id: msg.id ?? crypto.randomUUID?.() ?? generateId('msg', 8),
   timestamp: msg.timestamp ?? new Date().toISOString(),
@@ -76,10 +113,10 @@ const syncConversation = async (conversation: Conversation): Promise<void> => {
     messages: conversation.messages.map((m) => {
       const s = stampMessage(m);
       return {
-        id: s.id as string,
+        id: s.id,
         role: s.role === 'assistant' ? ('assistant' as const) : ('user' as const),
         content: s.content,
-        timestamp: s.timestamp as string,
+        timestamp: s.timestamp,
       };
     }),
     createdAt: conversation.createdAt,
@@ -103,22 +140,23 @@ const syncConversation = async (conversation: Conversation): Promise<void> => {
 };
 
 export async function createConversation(title = 'שיחה חדשה'): Promise<Conversation> {
+  const nowIso = new Date().toISOString();
   const conversation: Conversation = {
     // UUID — cloud ai_conversations.id is uuid; PostgREST rejects `conv-...`
     // ids with 22P02, so the bulk push silently dropped these conversations.
     id: crypto.randomUUID?.() || generateId('conv', 5),
     title,
     messages: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: nowIso,
+    updatedAt: nowIso,
   };
   await dbPut(STORES.AI_CONVERSATIONS, conversation);
-  localStorage.setItem(CURRENT_CONVERSATION_KEY, conversation.id);
+  writeCurrentConversationId(conversation.id);
   return conversation;
 }
 
 export async function getCurrentConversation(): Promise<Conversation | null> {
-  const convId = localStorage.getItem(CURRENT_CONVERSATION_KEY);
+  const convId = readCurrentConversationId();
   if (!convId) return null;
 
   try {
@@ -136,9 +174,17 @@ export async function getOrCreateConversation(): Promise<Conversation> {
 
 export async function sendMessage(
   userMessage: string,
-  systemPrompt?: string
+  systemPrompt?: string,
+  signal?: AbortSignal
 ): Promise<{ response: string; conversation: Conversation }> {
+  if (signal?.aborted) {
+    throw new DOMException('Request cancelled', 'AbortError');
+  }
+
   const conversation = await getOrCreateConversation();
+  if (signal?.aborted) {
+    throw new DOMException('Request cancelled', 'AbortError');
+  }
 
   // Trim the slice we forward to the provider. Full history is still
   // persisted locally; only the prompt sent to the AI is capped.
@@ -157,7 +203,13 @@ export async function sendMessage(
   }
   chatMessages.push(...recentMessages, { role: 'user', content: userMessage });
 
-  const response = await provider.chat(chatMessages);
+  const response = signal
+    ? await provider.chat(chatMessages, { signal })
+    : await provider.chat(chatMessages);
+
+  if (signal?.aborted) {
+    throw new DOMException('Request cancelled', 'AbortError');
+  }
 
   newMessages.push(stampMessage({ role: 'assistant', content: response }));
 
@@ -202,19 +254,19 @@ export async function clearConversation(): Promise<void> {
       }
     }
   }
-  localStorage.removeItem(CURRENT_CONVERSATION_KEY);
+  clearCurrentConversationId();
 }
 
 export async function getAllConversations(): Promise<Conversation[]> {
   const all = await dbGetAll<Conversation>(STORES.AI_CONVERSATIONS);
-  return all.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  return [...all].sort((a, b) => parseUpdatedAt(b.updatedAt) - parseUpdatedAt(a.updatedAt));
 }
 
 export async function deleteConversation(id: string): Promise<void> {
   await dbDelete(STORES.AI_CONVERSATIONS, id);
-  const current = localStorage.getItem(CURRENT_CONVERSATION_KEY);
+  const current = readCurrentConversationId();
   if (current === id) {
-    localStorage.removeItem(CURRENT_CONVERSATION_KEY);
+    clearCurrentConversationId();
   }
 
   // Propagate as a cloud soft-delete (tombstone). Without this the conversation

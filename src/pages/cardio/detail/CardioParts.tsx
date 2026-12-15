@@ -3,14 +3,9 @@
 // heart rate to the run.
 
 import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
-import {
-  type CardioEffort,
-  RUN_TYPE_LABELS,
-  cardioActivityConfig,
-  cardioDistance,
-  cardioPace,
-  formatClock,
-} from '../../../utils/cardio';
+import { RUN_TYPE_LABELS, cardioActivityConfig } from '../../../utils/cardio/activities';
+import { cardioDistance, cardioPace, formatClock } from '../../../utils/cardio/format';
+import type { CardioEffort } from '../../../utils/cardio/session';
 import { RouteMap } from '../components/RouteMap';
 import { SplitList } from './SplitList';
 
@@ -87,7 +82,7 @@ export function CardioParts({ efforts }: { efforts: readonly CardioEffort[] }) {
       <h2 id="cardio-parts-title" className="cardio-section-title">
         חלקי האימון
       </h2>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div className="grid gap-2.5">
         {efforts.map((e, i) => (
           <PartCard key={`${e.exerciseId}-${i}`} effort={e} index={i} />
         ))}

@@ -2,8 +2,8 @@
 
 import { Play } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import type { NextRun } from '../../../services/running';
-import { UNIT_PACE_KM } from '../../../utils/cardio';
+import type { NextRun } from '../../../services/running/nextRun';
+import { UNIT_PACE_KM } from '../../../utils/cardio/format';
 import { paceRangeText } from './coachFormat';
 
 interface NextRunCardProps {

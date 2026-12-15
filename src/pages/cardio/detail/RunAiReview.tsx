@@ -12,8 +12,8 @@ import { AiAnswerFooter } from '../../../components/ai/AiAnswerFooter';
 import type { RunningCoach } from '../../../hooks/useRunningCoach';
 import { grantAiShareConsent, hasAiShareConsent } from '../../../services/ai/aiConsent';
 import type { ChatMessage } from '../../../services/ai/core';
-import type { RunInsight } from '../../../services/running';
-import type { CardioEffort } from '../../../utils/cardio';
+import type { RunInsight } from '../../../services/running/runInsights';
+import type { CardioEffort } from '../../../utils/cardio/session';
 import { logger } from '../../../utils/logger';
 import { type CachedReview, readCachedReview, writeCachedReview } from './runReviewCache';
 
@@ -114,54 +114,58 @@ export function RunAiReview({
     abortRef.current = controller;
 
     setPhase({ kind: 'loading', streamed: '' });
-    let humanize: (error: unknown) => string = () => FALLBACK_ERROR;
     let rawStreamed = '';
 
     try {
-      const [errors, ai, core] = await Promise.all([
-        import('../../../services/ai/errorMessages'),
+      const [ai, core] = await Promise.all([
         import('../../../services/ai/runningCoach'),
         import('../../../services/ai/core'),
       ]);
-      if (token !== requestRef.current || controller.signal.aborted) return;
+      if (token === requestRef.current && !controller.signal.aborted) {
+        const question = ai.runForReview(effort, when, insights);
+        const brief = ai.runningBrief({ ...coach, now: new Date() });
 
-      humanize = errors.humanizeAIError;
-      const question = ai.runForReview(effort, when, insights);
-      const brief = ai.runningBrief({ ...coach, now: new Date() });
+        const messages: ChatMessage[] = [
+          {
+            role: 'system',
+            content: ai.fitContext(`${RUNNING_COACH_RULES}\n\n${question}\n\n${brief}`),
+          },
+          { role: 'user', content: RUN_REVIEW_PROMPT },
+        ];
 
-      const messages: ChatMessage[] = [
-        {
-          role: 'system',
-          content: ai.fitContext(`${RUNNING_COACH_RULES}\n\n${question}\n\n${brief}`),
-        },
-        { role: 'user', content: RUN_REVIEW_PROMPT },
-      ];
+        const fullReply = await core.streamAiChat(
+          messages,
+          (delta) => {
+            rawStreamed += delta;
+            if (token === requestRef.current && !controller.signal.aborted) {
+              setPhase({ kind: 'loading', streamed: stripMarkdown(rawStreamed) });
+            }
+          },
+          { signal: controller.signal, mode: 'running_coach' }
+        );
 
-      const fullReply = await core.streamAiChat(
-        messages,
-        (delta) => {
-          rawStreamed += delta;
-          if (token === requestRef.current && !controller.signal.aborted) {
-            setPhase({ kind: 'loading', streamed: stripMarkdown(rawStreamed) });
-          }
-        },
-        { signal: controller.signal, mode: 'running_coach' }
-      );
-
-      const answer = cleanAnswer(fullReply || rawStreamed);
-      if (answer && !controller.signal.aborted) {
-        writeCachedReview(cacheKey, { question, answer });
+        const answer = cleanAnswer(fullReply || rawStreamed);
+        if (answer && !controller.signal.aborted) {
+          writeCachedReview(cacheKey, { question, answer });
+        }
+        if (token === requestRef.current && !controller.signal.aborted) {
+          setPhase(
+            answer
+              ? { kind: 'done', review: { question, answer } }
+              : { kind: 'error', message: FALLBACK_ERROR }
+          );
+        }
       }
-      if (token !== requestRef.current || controller.signal.aborted) return;
-      setPhase(
-        answer
-          ? { kind: 'done', review: { question, answer } }
-          : { kind: 'error', message: FALLBACK_ERROR }
-      );
     } catch (error) {
-      if (token !== requestRef.current || isAbortError(error, controller.signal)) return;
-      logger.ai.error('Run review failed', error);
-      setPhase({ kind: 'error', message: humanize(error) });
+      if (token === requestRef.current && !isAbortError(error, controller.signal)) {
+        logger.ai.error('Run review failed', error);
+        const message = await import('../../../services/ai/errorMessages')
+          .then((mod) => mod.humanizeAIError(error))
+          .catch(() => FALLBACK_ERROR);
+        if (token === requestRef.current && !controller.signal.aborted) {
+          setPhase({ kind: 'error', message });
+        }
+      }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -251,16 +255,7 @@ export function RunAiReview({
         {streamingText && (
           <p className="run-review-text" dir="auto">
             {streamingText}
-            <span
-              aria-hidden="true"
-              className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
-              style={{
-                width: 2,
-                height: 15,
-                borderRadius: 1,
-                background: 'var(--fs-accent)',
-              }}
-            />
+            <span aria-hidden="true" className="run-review-stream-cursor" />
           </p>
         )}
         {review && (
@@ -271,26 +266,7 @@ export function RunAiReview({
       </div>
 
       {phase.kind === 'loading' && (
-        <button
-          type="button"
-          onClick={stop}
-          className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 44,
-            padding: '0 14px',
-            borderRadius: 'var(--radius-full)',
-            border: '1px solid var(--fs-edge)',
-            background: 'var(--fs-surface)',
-            color: 'var(--fs-ink)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={stop} className="run-review-stop focus-ring">
           <Square size={13} aria-hidden="true" />
           עצירה
         </button>

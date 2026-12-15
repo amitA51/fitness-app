@@ -2,7 +2,7 @@
 // effort — whichever the session recorded. The hero holds the one big number;
 // everything else lives here, labelled, once.
 
-import { type ValueWithUnit, formatClock } from '../../../utils/cardio';
+import { type ValueWithUnit, formatClock } from '../../../utils/cardio/format';
 import type { CardioSummary } from './detailModel';
 
 const ZONE_NAMES = ['', 'התאוששות', 'קל', 'בינוני', 'מאומץ', 'מקסימלי'] as const;

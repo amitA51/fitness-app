@@ -4,74 +4,34 @@
 // until it is pressed once. The AI answers only a signed-in account, so a
 // guest sees the way to sign in instead of a question that would fail.
 
-import { LogIn, RotateCcw, Send, Square } from 'lucide-react';
+import { LogIn, RotateCcw, Send } from 'lucide-react';
 import {
   type FormEvent,
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useReducer,
   useRef,
-  useState,
 } from 'react';
-import { AiAnswerFooter } from '../../../components/ai/AiAnswerFooter';
 import { useAuth } from '../../../contexts/AuthContext';
-import { grantAiShareConsent, hasAiShareConsent } from '../../../services/ai/aiConsent';
+import { grantAiShareConsent } from '../../../services/ai/aiConsent';
 import { type ChatMessage, streamAiChat } from '../../../services/ai/core';
 import { humanizeAIError } from '../../../services/ai/errorMessages';
-import { type CoachTurn, SUGGESTED_QUESTIONS, fitContext } from '../../../services/ai/runningCoach';
+import { SUGGESTED_QUESTIONS, fitContext } from '../../../services/ai/runningCoach';
 import { logger } from '../../../utils/logger';
-import { COACH_CHAT_KEY, readCoachChat } from './useCoachChat';
+import { CoachChatLog } from './CoachChatLog';
+import {
+  HISTORY_TURNS,
+  QUESTION_MAX_CHARS,
+  RUNNING_COACH_RULES,
+  cleanQuestion,
+  coachChatReducer,
+  createInitialChatState,
+  isAbortError,
+  writeCoachChat,
+} from './coachChatState';
 import './coach-chat.css';
-
-const QUESTION_MAX_CHARS = 600;
-const KEEP_TURNS = 10;
-const HISTORY_TURNS = 8;
-
-const RUNNING_COACH_RULES = [
-  'אתה מאמן הריצה של המשתמש. ענה בעברית, בגוף שני רבים, קצר ומעשי (עד 8 שורות), בלי הקדמות.',
-  'עקרונות: רוב זמן הריצה קל (מבחן הדיבור, עד ~80% מהדופק המקסימלי); אימון קשה אחד-שניים בשבוע, 48 שעות ביניהם;',
-  'הריצה הארוכה לא יותר מ-10% מעל הארוכה של החודש האחרון ועד שעתיים וחצי; טמפו ≈ קצב 5 ק״מ ועוד 16 שניות לק״מ;',
-  'לפני מרוץ מורידים 40 עד 60% מהנפח ושומרים עצימות; בחום רצים לפי תחושה ודופק ושותים לפי צמא; אין צורך לשנות סוג נחיתה;',
-  'קצב צעדים: אין 180 אוניברסלי — תוספת של 5 עד 10% רק למי שפוסע רחוק מדי. מתחילים: ריצה-הליכה, בלי אימונים מהירים עד חצי שעה רצופה 3 פעמים בשבוע.',
-  'בטיחות: אל תאבחן. כאב נקודתי בעצם, כאב במנוחה או בלילה, צליעה, כאב בחזה או סחרחורת — הורה לעצור ולפנות לאיש מקצוע.',
-  'השתמש רק במספרים שבנתונים. כשאין נתון — אמור זאת ותן כלל אצבע. אל תסתור את ההמלצה לריצה הבאה בלי להסביר למה.',
-  'כתוב טווחים במילים ("6:30 עד 7:10", "3 עד 5 דקות") ולא עם מקף, כדי שיוצגו נכון בעברית.',
-].join('\n');
-
-const cleanQuestion = (q: string) =>
-  q
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters from user text
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, QUESTION_MAX_CHARS);
-
-function writeCoachChat(turns: readonly CoachTurn[]): void {
-  try {
-    if (turns.length) {
-      sessionStorage.setItem(COACH_CHAT_KEY, JSON.stringify(turns.slice(-KEEP_TURNS)));
-    } else {
-      sessionStorage.removeItem(COACH_CHAT_KEY);
-    }
-  } catch {
-    // Storage blocked: the chat lives only while the screen is open.
-  }
-}
-
-function isAbortError(error: unknown, signal: AbortSignal): boolean {
-  if (signal.aborted) return true;
-  if (error instanceof Error && error.name === 'AbortError') return true;
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === 'cancelled'
-  ) {
-    return true;
-  }
-  return false;
-}
 
 interface CoachChatProps {
   /** Builds the runner's brief at send time. */
@@ -93,7 +53,7 @@ function SignInToAsk({ onSignIn }: { onSignIn: () => void }) {
       <h2 id={`${uid}-h`} className="rc-title">
         שאלו את מאמן הריצה
       </h2>
-      <p className="rc-muted" style={{ fontSize: 14 }}>
+      <p className="rc-muted text-sm">
         מאמן שעונה לפי הריצות והמטרה שלכם זמין בחשבון מחובר. ההמלצות למעלה עובדות גם בלי.
       </p>
       <button type="button" className="cta-secondary focus-ring" onClick={onSignIn}>
@@ -106,19 +66,13 @@ function SignInToAsk({ onSignIn }: { onSignIn: () => void }) {
 
 function SignedInChat({ getBrief, subject }: CoachChatProps) {
   const uid = useId();
-  const [turns, setTurns] = useState<CoachTurn[]>(readCoachChat);
-  const [pending, setPending] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [streamingText, setStreamingText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [text, setText] = useState('');
-  const [consent, setConsent] = useState(() => hasAiShareConsent('running'));
+  const [state, dispatch] = useReducer(coachChatReducer, undefined, createInitialChatState);
 
   const sendRef = useRef<HTMLButtonElement>(null);
-  const turnsRef = useRef(turns);
+  const turnsRef = useRef(state.turns);
   useLayoutEffect(() => {
-    turnsRef.current = turns;
-  }, [turns]);
+    turnsRef.current = state.turns;
+  }, [state.turns]);
   const askingRef = useRef(false);
   const mountedRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
@@ -131,7 +85,7 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
     };
   }, []);
 
-  useEffect(() => writeCoachChat(turns), [turns]);
+  useEffect(() => writeCoachChat(state.turns), [state.turns]);
 
   const ask = useCallback(
     async (question: string) => {
@@ -143,10 +97,7 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
       abortRef.current = controller;
 
       askingRef.current = true;
-      setPending(q);
-      setAsking(true);
-      setStreamingText('');
-      setError(null);
+      dispatch({ type: 'ASK_START', question: q });
 
       let streamed = '';
       try {
@@ -163,7 +114,7 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
           (delta) => {
             streamed += delta;
             if (mountedRef.current && !controller.signal.aborted) {
-              setStreamingText(streamed);
+              dispatch({ type: 'STREAM_UPDATE', value: streamed });
             }
           },
           { signal: controller.signal, mode: 'running_coach' }
@@ -175,42 +126,21 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
         }
 
         if (!mountedRef.current) return;
-        setTurns((prev) =>
-          [
-            ...prev,
-            { role: 'user' as const, content: q },
-            { role: 'assistant' as const, content: answer },
-          ].slice(-KEEP_TURNS)
-        );
-        setPending(null);
-        setStreamingText('');
+        dispatch({ type: 'ASK_SUCCESS', question: q, answer });
       } catch (e) {
         if (!mountedRef.current) return;
         if (isAbortError(e, controller.signal)) {
-          const partial = streamed.trim();
-          if (partial) {
-            setTurns((prev) =>
-              [
-                ...prev,
-                { role: 'user' as const, content: q },
-                { role: 'assistant' as const, content: partial },
-              ].slice(-KEEP_TURNS)
-            );
-          } else {
-            setText(q);
-          }
-          setPending(null);
-          setStreamingText('');
+          dispatch({ type: 'ASK_ABORTED', question: q, partial: streamed.trim() });
           return;
         }
         logger.ai.warn('Running coach question failed', e);
-        setError(humanizeAIError(e));
+        dispatch({ type: 'ASK_ERROR', message: humanizeAIError(e) });
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
         }
         askingRef.current = false;
-        if (mountedRef.current) setAsking(false);
+        if (mountedRef.current) dispatch({ type: 'ASK_DONE' });
       }
     },
     [getBrief]
@@ -221,47 +151,44 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
   }, []);
 
   const retry = useCallback(() => {
-    if (pending) void ask(pending);
-  }, [ask, pending]);
+    if (state.pending) void ask(state.pending);
+  }, [ask, state.pending]);
 
   const clear = useCallback(() => {
     if (askingRef.current) return;
-    setTurns([]);
-    setPending(null);
-    setStreamingText('');
-    setError(null);
+    dispatch({ type: 'CLEAR' });
   }, []);
 
   const consentId = `${uid}-consent`;
-  const canSend = !asking && text.trim().length > 0;
+  const canSend = !state.asking && state.text.trim().length > 0;
 
   const send = (question: string) => {
-    if (asking || !question.trim()) return;
+    if (state.asking || !question.trim()) return;
     // Pressing "אישור ושליחה" under the notice is the explicit permission.
-    if (!consent) {
+    if (!state.consent) {
       grantAiShareConsent('running');
-      setConsent(true);
+      dispatch({ type: 'GRANT_CONSENT' });
     }
-    setText('');
+    dispatch({ type: 'SET_TEXT', value: '' });
     void ask(question);
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    send(text);
+    send(state.text);
   };
 
   /** A suggested question: sent at once after consent, else staged under the notice. */
   const pick = (question: string) => {
-    if (consent) {
+    if (state.consent) {
       send(question);
       return;
     }
-    setText(question);
+    dispatch({ type: 'SET_TEXT', value: question });
     sendRef.current?.focus();
   };
 
-  const isEmpty = turns.length === 0 && !pending;
+  const isEmpty = state.turns.length === 0 && !state.pending;
 
   return (
     <section className="rc-card" aria-labelledby={`${uid}-h`}>
@@ -269,13 +196,12 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
         <h2 id={`${uid}-h`} className="rc-title">
           שאלו את מאמן הריצה
         </h2>
-        {turns.length > 0 && (
+        {state.turns.length > 0 && (
           <button
             type="button"
-            className="cta-ghost focus-ring"
-            style={{ paddingInline: 8 }}
+            className="cta-ghost focus-ring px-2"
             onClick={clear}
-            disabled={asking}
+            disabled={state.asking}
           >
             שיחה חדשה
           </button>
@@ -283,100 +209,27 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
       </div>
 
       {isEmpty && (
-        <p className="rc-muted" style={{ fontSize: 14 }}>
-          אימון, קצב, מרוץ או ציוד — המאמן עונה לפי הריצות והמטרה שלכם.
+        <p className="rc-muted text-sm">
+          אימון, קצב, מרוץ או ציוד: המאמן עונה לפי הריצות והמטרה שלכם.
         </p>
       )}
 
-      <div className="rc-chat-log" role="log" aria-label="השיחה עם מאמן הריצה">
-        {(() => {
-          const seen = new Map<string, number>();
-          return turns.map((turn, i) => {
-            const base = `${turn.role}:${turn.content.slice(0, 32)}`;
-            const occ = (seen.get(base) ?? 0) + 1;
-            seen.set(base, occ);
-            const turnKey = `${base}#${occ}`;
-            return turn.role === 'user' ? (
-              <p key={turnKey} className="rc-msg" data-role="user" dir="auto">
-                <span className="sr-only">אתם: </span>
-                {turn.content}
-              </p>
-            ) : (
-              <div key={turnKey} className="rc-msg" data-role="assistant">
-                <p className="rc-msg-text" dir="auto">
-                  <span className="sr-only">המאמן: </span>
-                  {turn.content}
-                </p>
-                <AiAnswerFooter
-                  surface="running_coach"
-                  subject={subject}
-                  question={turns[i - 1]?.content ?? ''}
-                  answer={turn.content}
-                />
-              </div>
-            );
-          });
-        })()}
-        {pending && (
-          <p className="rc-msg" data-role="user" dir="auto">
-            <span className="sr-only">אתם: </span>
-            {pending}
-          </p>
-        )}
-        {asking && (
-          <div style={{ display: 'grid', gap: 8, justifyItems: 'start', width: '100%' }}>
-            {streamingText ? (
-              <div className="rc-msg" data-role="assistant" role="status" aria-live="polite">
-                <p className="rc-msg-text" dir="auto">
-                  <span className="sr-only">המאמן: </span>
-                  {streamingText}
-                  <span aria-hidden="true" className="rc-stream-cursor" />
-                </p>
-              </div>
-            ) : (
-              <div className="rc-typing" role="status">
-                <span className="rc-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                המאמן כותב תשובה…
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={stop}
-              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                minHeight: 44,
-                padding: '0 14px',
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid var(--fs-edge)',
-                background: 'var(--fs-surface)',
-                color: 'var(--fs-ink)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Square size={13} aria-hidden="true" />
-              עצירה
-            </button>
-          </div>
-        )}
-      </div>
+      <CoachChatLog
+        turns={state.turns}
+        pending={state.pending}
+        asking={state.asking}
+        streamingText={state.streamingText}
+        subject={subject}
+        onStop={stop}
+      />
 
-      {error && !asking && (
+      {state.error && !state.asking && (
         <div className="rc-error" role="alert">
-          <span>{error}</span>
+          <span>{state.error}</span>
           <button
             type="button"
-            className="cta-ghost focus-ring"
-            style={{ justifySelf: 'start', paddingInline: 0, gap: 6, color: 'var(--fs-link)' }}
+            className="cta-ghost focus-ring justify-self-start px-0 gap-1.5"
+            style={{ color: 'var(--fs-link)' }}
             onClick={retry}
           >
             <RotateCcw size={16} aria-hidden="true" />
@@ -386,26 +239,26 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
       )}
 
       {isEmpty && (
-        <div className="cardio-chips" role="group" aria-label="שאלות לדוגמה">
+        <section className="cardio-chips" aria-label="שאלות לדוגמה">
           {SUGGESTED_QUESTIONS.map((q) => (
             <button
               key={q}
               type="button"
               className="cardio-chip focus-ring"
               onClick={() => pick(q)}
-              disabled={asking}
+              disabled={state.asking}
             >
               {q}
             </button>
           ))}
-        </div>
+        </section>
       )}
 
       <form className="rc-form" onSubmit={onSubmit}>
         <label htmlFor={`${uid}-q`} className="cardio-label">
           השאלה שלכם
         </label>
-        {!consent && (
+        {!state.consent && (
           <p id={consentId} className="rc-consent">
             כדי לענות, השאלה ונתוני הריצה שלכם (תאריכים, סוג הריצה, מרחקים, זמנים, קצב, דופק והמטרה)
             נשלחים לשירות בינה מלאכותית חיצוני. השם והמייל שלכם לא נשלחים.
@@ -419,11 +272,11 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
           autoComplete="off"
           enterKeyHint="send"
           maxLength={QUESTION_MAX_CHARS}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+          value={state.text}
+          onChange={(e) => dispatch({ type: 'SET_TEXT', value: e.target.value })}
           placeholder="למשל: כמה לרוץ השבוע?"
           aria-label="השאלה שלכם"
-          aria-describedby={consent ? undefined : consentId}
+          aria-describedby={state.consent ? undefined : consentId}
         />
         <button
           ref={sendRef}
@@ -431,11 +284,11 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
           className="cta-secondary focus-ring"
           // aria-disabled, not disabled: the button keeps focus after a send.
           aria-disabled={!canSend}
-          aria-describedby={consent ? undefined : consentId}
+          aria-describedby={state.consent ? undefined : consentId}
           style={canSend ? undefined : { opacity: 0.55, cursor: 'default' }}
         >
           <Send size={16} className="rtl:-scale-x-100" aria-hidden="true" />
-          {asking ? 'שולחים…' : consent ? 'שלחו למאמן' : 'אישור ושליחה'}
+          {state.asking ? 'שולחים…' : state.consent ? 'שלחו למאמן' : 'אישור ושליחה'}
         </button>
       </form>
     </section>

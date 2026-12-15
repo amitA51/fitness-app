@@ -8,25 +8,15 @@
 // ai-chat caps at 4,000 characters (config.withPersona), so the brief is
 // compact and checked against that cap.
 
-import {
-  type CardioEffort,
-  RUN_TYPE_LABELS,
-  formatClock,
-  formatKm,
-  formatPace,
-} from '../../utils/cardio';
-import {
-  GOAL_PHASE_LABELS,
-  type GoalProgress,
-  type NextRun,
-  PACE_EFFORT_LABELS,
-  type PaceBand,
-  type PaceReference,
-  type RunInsight,
-  type RunningGoal,
-  type RunningLoad,
-  calendarDaysAgo,
-} from '../running';
+import { RUN_TYPE_LABELS } from '../../utils/cardio/activities';
+import { formatClock, formatKm, formatPace } from '../../utils/cardio/format';
+import type { CardioEffort } from '../../utils/cardio/session';
+import type { GoalProgress } from '../running/goalProgress';
+import { GOAL_PHASE_LABELS, type RunningGoal } from '../running/goals';
+import type { NextRun } from '../running/nextRun';
+import { PACE_EFFORT_LABELS, type PaceBand, type PaceReference } from '../running/paceBands';
+import type { RunInsight } from '../running/runInsights';
+import { type RunningLoad, calendarDaysAgo } from '../running/trainingLoad';
 import { type ChatMessage, getAIProvider } from './core';
 
 /** Context budget for one ai-chat message, with room for the header. */
@@ -77,7 +67,7 @@ function goalLine(goal: RunningGoal, progress: GoalProgress | null): string {
     parts.push(`בתאריך ${goal.raceDate}${when}`);
   } else parts.push('בלי תאריך');
   if (progress) parts.push(`שלב: ${GOAL_PHASE_LABELS[progress.phase]}`);
-  if (goal.targetSec) {
+  if (goal.targetSec && goal.distanceKm > 0) {
     parts.push(
       `זמן יעד ${formatClock(goal.targetSec)} (קצב ${formatPace(goal.targetSec / goal.distanceKm)})`
     );
@@ -101,18 +91,20 @@ function goalLine(goal: RunningGoal, progress: GoalProgress | null): string {
 }
 
 function recentRunsLines(load: RunningLoad, now: Date): string[] {
-  return [...load.recentRuns]
-    .reverse()
-    .slice(0, 6)
-    .map((r) => {
-      const days = calendarDaysAgo(r.at, now);
-      const when = days === 0 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`;
-      const parts = [`${when}: ${formatKm(r.distanceKm)} ק״מ ב-${formatClock(r.durationSec)}`];
-      if (r.secPerKm) parts.push(`קצב ${formatPace(r.secPerKm)}`);
-      if (r.avgHr) parts.push(`דופק ${r.avgHr}`);
-      if (r.intensity) parts.push(PACE_EFFORT_LABELS[r.intensity]);
-      return `  - ${parts.join(' | ')}`;
-    });
+  const out: string[] = [];
+  const floor = Math.max(0, load.recentRuns.length - 6);
+  for (let i = load.recentRuns.length - 1; i >= floor; i--) {
+    const r = load.recentRuns[i];
+    if (!r) continue;
+    const days = calendarDaysAgo(r.at, now);
+    const when = days === 0 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`;
+    const parts = [`${when}: ${formatKm(r.distanceKm)} ק״מ ב-${formatClock(r.durationSec)}`];
+    if (r.secPerKm) parts.push(`קצב ${formatPace(r.secPerKm)}`);
+    if (r.avgHr) parts.push(`דופק ${r.avgHr}`);
+    if (r.intensity) parts.push(PACE_EFFORT_LABELS[r.intensity]);
+    out.push(`  - ${parts.join(' | ')}`);
+  }
+  return out;
 }
 
 /** The runner's numbers, compact, for the model. */
@@ -188,14 +180,14 @@ export function runForReview(
   if (effort.elevationGainM >= 10) head.push(`טיפוס ${Math.round(effort.elevationGainM)} מ׳`);
   if (effort.runType) head.push(`סוג: ${RUN_TYPE_LABELS[effort.runType]}`);
   lines.push(head.join(' | '));
-  const kms = effort.splits.filter((s) => Math.abs(s.distanceKm - 1) < 0.02);
-  if (kms.length >= 2) {
-    lines.push(
-      `קצב לכל ק״מ: ${kms
-        .slice(0, 30)
-        .map((s) => `${formatPace(s.seconds)}${s.avgHr ? `/${s.avgHr}` : ''}`)
-        .join(' ')}`
-    );
+  const splitLabels: string[] = [];
+  for (const s of effort.splits) {
+    if (Math.abs(s.distanceKm - 1) >= 0.02) continue;
+    splitLabels.push(`${formatPace(s.seconds)}${s.avgHr ? `/${s.avgHr}` : ''}`);
+    if (splitLabels.length >= 30) break;
+  }
+  if (splitLabels.length >= 2) {
+    lines.push(`קצב לכל ק״מ: ${splitLabels.join(' ')}`);
   }
   if (insights.length) {
     lines.push(`מה האפליקציה זיהתה: ${insights.map((i) => i.title).join('; ')}.`);
@@ -205,15 +197,31 @@ export function runForReview(
 
 /** Fit the context into one ai-chat message: drop the oldest run lines first. */
 export function fitContext(text: string, budget = CONTEXT_CHAR_BUDGET): string {
-  if (text.length <= budget) return text;
+  if (!Number.isFinite(budget) || budget <= 0) return '';
+  const limit = Math.floor(budget);
+  if (text.length <= limit) return text;
+
   const lines = text.split('\n');
-  while (lines.join('\n').length > budget) {
-    const lastRun = lines.map((l) => l.startsWith('  - ')).lastIndexOf(true);
+  let totalLen = text.length;
+  let scanFrom = lines.length - 1;
+
+  while (totalLen > limit && scanFrom >= 0) {
+    let lastRun = -1;
+    for (let i = scanFrom; i >= 0; i--) {
+      if (lines[i]?.startsWith('  - ')) {
+        lastRun = i;
+        break;
+      }
+    }
     if (lastRun === -1) break;
-    lines.splice(lastRun, 1);
+    const removed = lines.splice(lastRun, 1)[0] ?? '';
+    // Account for the line plus its joining newline (unless it was the sole line).
+    totalLen -= removed.length + (lines.length > 0 ? 1 : 0);
+    scanFrom = lastRun - 1;
   }
+
   const joined = lines.join('\n');
-  return joined.length <= budget ? joined : joined.slice(0, budget);
+  return joined.length <= limit ? joined : joined.slice(0, limit);
 }
 
 const cleanQuestion = (q: string) =>
@@ -233,10 +241,14 @@ export interface CoachTurn {
 export async function askRunningCoach(
   question: string,
   brief: string,
-  history: readonly CoachTurn[] = []
+  history: readonly CoachTurn[] = [],
+  signal?: AbortSignal
 ): Promise<string> {
   const q = cleanQuestion(question);
   if (!q) throw new Error('empty question');
+  if (signal?.aborted) {
+    throw new DOMException('Request cancelled', 'AbortError');
+  }
   const messages: ChatMessage[] = [
     { role: 'system', content: fitContext(`${COACH_RULES}\n\n${brief}`) },
     ...history
@@ -244,11 +256,18 @@ export async function askRunningCoach(
       .map((t) => ({ role: t.role, content: t.content.slice(0, 3000) })),
     { role: 'user', content: q },
   ];
-  return getAIProvider().chat(messages);
+  return signal ? getAIProvider().chat(messages, { signal }) : getAIProvider().chat(messages);
 }
 
 /** A coach's review of one run: what went well, what to change, what next. */
-export async function reviewRun(runText: string, brief: string): Promise<string> {
+export async function reviewRun(
+  runText: string,
+  brief: string,
+  signal?: AbortSignal
+): Promise<string> {
+  if (signal?.aborted) {
+    throw new DOMException('Request cancelled', 'AbortError');
+  }
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -260,7 +279,7 @@ export async function reviewRun(runText: string, brief: string): Promise<string>
         'נתחו את הריצה הזאת בשלושה חלקים קצרים: מה היה טוב, מה כדאי לשפר בפעם הבאה, ומה הריצה הבאה. עד 6 שורות, בלי לחזור על המספרים שכבר מוצגים לי.',
     },
   ];
-  return getAIProvider().chat(messages);
+  return signal ? getAIProvider().chat(messages, { signal }) : getAIProvider().chat(messages);
 }
 
 /** Questions a runner tends to ask — shown as one-tap chips. */

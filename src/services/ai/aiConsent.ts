@@ -36,6 +36,7 @@ const CONSENT_KEYS: Readonly<Record<AiConsentScope, string>> = {
 };
 
 export function hasAiShareConsent(scope: AiConsentScope = 'exercise'): boolean {
+  if (typeof localStorage === 'undefined') return false;
   try {
     return localStorage.getItem(CONSENT_KEYS[scope]) !== null;
   } catch {
@@ -47,8 +48,10 @@ export function grantAiShareConsent(
   scope: AiConsentScope = 'exercise',
   now: Date = new Date()
 ): void {
+  if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(CONSENT_KEYS[scope], now.toISOString());
+    const iso = Number.isNaN(now.getTime()) ? new Date().toISOString() : now.toISOString();
+    localStorage.setItem(CONSENT_KEYS[scope], iso);
   } catch {
     // Private mode without storage: the panel simply asks again next time.
   }

@@ -11,7 +11,7 @@ import {
   TIP_TOPIC_LABELS,
   type TipTopic,
   tipsFor,
-} from '../../../services/running';
+} from '../../../services/running/knowledge';
 import './coach-tips.css';
 
 interface TipsSectionProps {

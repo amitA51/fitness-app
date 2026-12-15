@@ -93,10 +93,12 @@ describe('runningBrief', () => {
 });
 
 describe('fitContext', () => {
-  it('drops the oldest run lines first', () => {
+  it('drops the oldest run lines first and handles non-positive budgets safely', () => {
     const text = ['head', '  - newest', '  - middle', '  - oldest', 'tail'].join('\n');
     expect(fitContext(text, text.length - 5)).not.toContain('oldest');
     expect(fitContext(text, text.length - 5)).toContain('newest');
+    expect(fitContext(text, 0)).toBe('');
+    expect(fitContext(text, Number.NaN)).toBe('');
   });
 });
 
@@ -120,6 +122,19 @@ describe('askRunningCoach / reviewRun', () => {
 
   it('refuses an empty question', async () => {
     await expect(askRunningCoach('   ', 'BRIEF')).rejects.toThrow();
+    expect(chat).not.toHaveBeenCalled();
+  });
+
+  it('rejects immediately with AbortError when signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      askRunningCoach('מה לעשות?', 'BRIEF', [], controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(reviewRun('RUN', 'BRIEF', controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     expect(chat).not.toHaveBeenCalled();
   });
 

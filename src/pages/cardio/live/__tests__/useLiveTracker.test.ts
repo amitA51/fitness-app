@@ -65,4 +65,27 @@ describe('useLiveTracker', () => {
     unmount();
     expect(pendingLiveActivity()).toBeNull();
   });
+
+  it('safely ignores corrupted localStorage snapshots', () => {
+    localStorage.setItem(
+      'cardio_live_v1',
+      JSON.stringify({ version: 1, activity: 'not_a_real_sport', phase: 'running', track: {} })
+    );
+    expect(pendingLiveActivity()).toBeNull();
+    const { result } = renderHook(() => useLiveTracker('run'));
+    expect(result.current.restored).toBe(false);
+    expect(result.current.phase).toBe('ready');
+    expect(result.current.activity).toBe('run');
+  });
+
+  it('persists a fresh session started after discarding a previous one', () => {
+    const { result, unmount } = renderHook(() => useLiveTracker('treadmill'));
+    act(() => result.current.start());
+    act(() => result.current.discard());
+    expect(pendingLiveActivity()).toBeNull();
+
+    act(() => result.current.start());
+    unmount();
+    expect(pendingLiveActivity()).toBe('treadmill');
+  });
 });

@@ -24,8 +24,9 @@ import { SkeletonBox } from '../../components/ui/SkeletonLoader';
 import { useData } from '../../contexts/DataContext';
 import { useRunningCoach } from '../../hooks/useRunningCoach';
 import { runningBrief } from '../../services/ai/runningCoach';
-import { GOAL_PHASE_LABELS, isHotSeason, writeRunningGoal } from '../../services/running';
-import { UNIT_KM, UNIT_PACE_KM, formatKm, formatPace } from '../../utils/cardio';
+import { GOAL_PHASE_LABELS, writeRunningGoal } from '../../services/running/goals';
+import { isHotSeason } from '../../services/running/knowledge';
+import { UNIT_KM, UNIT_PACE_KM, formatKm, formatPace } from '../../utils/cardio/format';
 import { CoachChat } from './coach/CoachChat';
 import { GoalCard } from './coach/GoalCard';
 import { NextRunCard } from './coach/NextRunCard';
@@ -44,9 +45,8 @@ const TACTILE_CLS =
 
 function CoachSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-5"
-      role="status"
+    <output
+      className="flex flex-col gap-5 w-full"
       aria-busy="true"
       aria-label="טוענים את נתוני מאמן הריצה"
     >
@@ -62,7 +62,7 @@ function CoachSkeleton() {
           <SkeletonBox height={180} borderRadius="var(--radius-2xl)" />
         </div>
       </div>
-    </div>
+    </output>
   );
 }
 
@@ -121,16 +121,15 @@ export default function RunningCoachPage() {
         }
       />
 
-      <div className="page-shell page-shell--wide" style={{ paddingTop: 18 }}>
+      <div className="page-shell page-shell--wide pt-[18px]">
         {isFirstLoad ? (
           <CoachSkeleton />
         ) : (
           <div className="flex flex-col gap-5">
             {error && (
               <div
-                className="rc-error flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                className="rc-error flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3.5 px-4 rounded-[var(--radius-xl)]"
                 role="alert"
-                style={{ padding: '14px 16px', borderRadius: 'var(--radius-xl)' }}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   <AlertCircle
@@ -183,10 +182,10 @@ export default function RunningCoachPage() {
                   )}
                 </div>
 
-                <div className="atmo-kpi-tray" role="group" aria-label="מדדי ריצה מרכזיים">
-                  <div className="atmo-kpi-cell">
+                <ul className="atmo-kpi-tray list-none m-0 p-0" aria-label="מדדי ריצה מרכזיים">
+                  <li className="atmo-kpi-cell">
                     <span
-                      className="text-[11.5px] font-semibold"
+                      className="text-xs font-semibold"
                       style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
                     >
                       השבוע
@@ -203,11 +202,11 @@ export default function RunningCoachPage() {
                         {UNIT_KM}
                       </span>
                     </div>
-                  </div>
+                  </li>
 
-                  <div className="atmo-kpi-cell">
+                  <li className="atmo-kpi-cell">
                     <span
-                      className="text-[11.5px] font-semibold"
+                      className="text-xs font-semibold"
                       style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
                     >
                       ריצות (28 יום)
@@ -219,11 +218,11 @@ export default function RunningCoachPage() {
                     >
                       {coach.load.recentRuns.length}
                     </span>
-                  </div>
+                  </li>
 
-                  <div className="atmo-kpi-cell">
+                  <li className="atmo-kpi-cell">
                     <span
-                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold"
+                      className="inline-flex items-center gap-1 text-xs font-semibold"
                       style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
                     >
                       {easyBand ? (
@@ -247,7 +246,7 @@ export default function RunningCoachPage() {
                         >
                           {formatPace(easyBand.fastSec)}
                         </span>
-                        <span className="text-[11px]" style={{ color: 'var(--fs-muted)' }}>
+                        <span className="text-xs" style={{ color: 'var(--fs-muted)' }}>
                           {UNIT_PACE_KM}
                         </span>
                       </div>
@@ -259,8 +258,8 @@ export default function RunningCoachPage() {
                         {coach.goal ? coach.goal.label : 'בניית בסיס'}
                       </span>
                     )}
-                  </div>
-                </div>
+                  </li>
+                </ul>
               </section>
             ) : (
               <section

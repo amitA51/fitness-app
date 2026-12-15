@@ -3,13 +3,19 @@
 // volume the distance asks for.
 
 import { Pencil, Target } from 'lucide-react';
+import type { GoalProgress } from '../../../services/running/goalProgress';
 import {
   GOAL_PHASE_LABELS,
-  type GoalProgress,
   type RunningGoal,
   targetPaceSecPerKm,
-} from '../../../services/running';
-import { UNIT_KM, UNIT_PACE_KM, formatClock, formatKm, formatPace } from '../../../utils/cardio';
+} from '../../../services/running/goals';
+import {
+  UNIT_KM,
+  UNIT_PACE_KM,
+  formatClock,
+  formatKm,
+  formatPace,
+} from '../../../utils/cardio/format';
 import { Meter } from './Meter';
 import { VERDICT_LABELS, VERDICT_TONE, daysLeftText, hebrewDayMonth } from './coachFormat';
 
@@ -45,7 +51,7 @@ export function GoalCard({
           המטרה שלכם
         </h2>
         <p className="rc-body">
-          5 ק״מ ראשונים, 10 ק״מ בזמן מסוים או חצי מרתון — עם מטרה, המאמן בונה את הריצות סביבה.
+          5 ק״מ ראשונים, 10 ק״מ בזמן מסוים או חצי מרתון. עם מטרה, המאמן בונה את הריצות סביבה.
         </p>
         <button type="button" className="cta-secondary focus-ring" onClick={() => onEdit(true)}>
           <Target size={18} aria-hidden="true" />
@@ -59,7 +65,7 @@ export function GoalCard({
     return (
       <section className="rc-card" aria-labelledby="rc-goal-h">
         <h2 id="rc-goal-h" className="rc-title">
-          המרוץ עבר — מה הלאה?
+          המרוץ עבר. מה הלאה?
         </h2>
         <p className="rc-body">
           המטרה ({goal.label}
@@ -72,8 +78,7 @@ export function GoalCard({
         </button>
         <button
           type="button"
-          className="cta-ghost focus-ring"
-          style={{ justifySelf: 'center' }}
+          className="cta-ghost focus-ring justify-self-center"
           onClick={onClear}
         >
           בלי מטרה כרגע
@@ -101,7 +106,7 @@ export function GoalCard({
         </button>
       </div>
 
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="grid gap-2">
         <p className="rc-big">
           <span className="rc-big-value">{goal.label}</span>
           {goal.targetSec && (
@@ -116,13 +121,13 @@ export function GoalCard({
         <div className="rc-tags">
           <span className="rc-chip">{GOAL_PHASE_LABELS[progress.phase]}</span>
           {goal.raceDate && progress.daysLeft !== null && (
-            <span className="rc-muted" style={{ fontSize: 14 }}>
+            <span className="rc-muted text-sm">
               {hebrewDayMonth(goal.raceDate, now)} · {daysLeftText(progress.daysLeft)}
             </span>
           )}
         </div>
         {targetPace && (
-          <p className="rc-muted" style={{ fontSize: 14 }}>
+          <p className="rc-muted text-sm">
             קצב יעד{' '}
             <span className="kinetic-number" dir="ltr">
               {formatPace(targetPace)}
@@ -219,18 +224,18 @@ function Prediction({
     );
   }
   return (
-    <div className="rc-row" style={{ borderBottom: 0, paddingBlock: 0 }}>
+    <div className="rc-row border-b-0 py-0">
       <span className="rc-row-label">
-        <span style={{ fontWeight: 600 }}>תחזית היום</span>
+        <span className="font-semibold">תחזית היום</span>
         <span className="rc-row-hint">
           {estimateOnly ? 'הערכה מריצה רגילה, כנראה שמרנית' : 'לפי הריצה הטובה האחרונה'}
         </span>
       </span>
       <span className="rc-tags">
         <span
-          className="kinetic-number rc-row-value"
+          className="kinetic-number rc-row-value text-[22px]"
           dir="ltr"
-          style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}
+          style={{ fontFamily: 'var(--font-display)' }}
         >
           {formatClock(progress.predictedSec)}
         </span>

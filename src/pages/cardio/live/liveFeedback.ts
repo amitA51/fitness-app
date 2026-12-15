@@ -36,8 +36,9 @@ export function splitAnnouncement(split: CardioSplit): string {
 /** Speak a short line in Hebrew; vibrate as well (and instead, where TTS is missing). */
 export function announce(text: string): void {
   try {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator)
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([120, 60, 120]);
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'he-IL';
@@ -50,30 +51,66 @@ export function announce(text: string): void {
   }
 }
 
-/** Keep the screen on while `active` — re-acquired when the tab returns. */
+/** Keep the screen on while `active` — released on pause/hide/unmount and re-acquired on return. */
 export function useScreenAwake(active: boolean): void {
   useEffect(() => {
     if (!active || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return undefined;
     let sentinel: WakeLockSentinel | null = null;
     let cancelled = false;
-    const acquire = async () => {
+    let reqSeq = 0;
+
+    const releaseCurrent = async () => {
+      const current = sentinel;
+      sentinel = null;
+      if (!current) return;
       try {
-        if (document.visibilityState !== 'visible') return;
-        sentinel = await navigator.wakeLock.request('screen');
-        if (cancelled) void sentinel.release();
-      } catch (err) {
-        logger.workout.warn('cardio live: wake lock refused', err);
+        await current.release();
+      } catch {
+        // Already released by the browser when backgrounded.
       }
     };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void acquire();
+
+    const acquire = async () => {
+      if (cancelled || typeof document === 'undefined' || document.visibilityState !== 'visible') {
+        return;
+      }
+      const seq = ++reqSeq;
+      try {
+        const next = await navigator.wakeLock.request('screen');
+        if (cancelled || seq !== reqSeq || document.visibilityState !== 'visible') {
+          void next.release().catch(() => undefined);
+          return;
+        }
+        await releaseCurrent();
+        sentinel = next;
+        next.addEventListener(
+          'release',
+          () => {
+            if (sentinel === next) sentinel = null;
+          },
+          { once: true }
+        );
+      } catch (err) {
+        if (!cancelled) logger.workout.warn('cardio live: wake lock refused', err);
+      }
     };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void acquire();
+      } else {
+        reqSeq += 1;
+        void releaseCurrent();
+      }
+    };
+
     void acquire();
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      void sentinel?.release().catch(() => undefined);
+      reqSeq += 1;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void releaseCurrent();
     };
   }, [active]);
 }

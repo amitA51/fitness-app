@@ -242,6 +242,20 @@ describe('workoutBuilder — parseWorkoutBuilderResponse', () => {
     });
     expect(() => parseWorkoutBuilderResponse(allBad, candidates, BASE_INPUT)).toThrow(AIError);
   });
+
+  it('handles fenced JSON with trailing prose, boolean noise, and preserves caller catalog order', () => {
+    const snapshot = SAMPLE_CATALOG.map((e) => e.id);
+    const { candidates } = filterWorkoutCatalog(SAMPLE_CATALOG, BASE_INPUT);
+    expect(SAMPLE_CATALOG.map((e) => e.id)).toEqual(snapshot);
+
+    const raw =
+      'תוכנית מוצעת:\n```json\n{"name":"בדיקה","exercises":[["noise"],{"catalogIndex":0,"targetSets":true,"targetReps":false,"restSeconds":"Infinity","targetWeight":true}]}\n```\nבהצלחה!';
+    const plan = parseWorkoutBuilderResponse(raw, candidates, BASE_INPUT);
+    expect(plan.exercises).toHaveLength(1);
+    expect(plan.exercises[0]?.targetWeight).toBeNull();
+    expect(plan.exercises[0]?.targetSets).toBeGreaterThanOrEqual(1);
+    expect(plan.exercises[0]?.targetReps).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe('workoutBuilder — buildSmartWorkout', () => {

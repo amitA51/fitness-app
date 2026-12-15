@@ -287,11 +287,22 @@ export const RUNNING_TIPS: readonly RunningTip[] = [
   },
 ];
 
+const TIPS_BY_TOPIC: ReadonlyMap<TipTopic, readonly RunningTip[]> = (() => {
+  const grouped = new Map<TipTopic, RunningTip[]>();
+  for (const tip of RUNNING_TIPS) {
+    const bucket = grouped.get(tip.topic);
+    if (bucket) bucket.push(tip);
+    else grouped.set(tip.topic, [tip]);
+  }
+  return grouped;
+})();
+
 /** Tips that fit the moment: summer → heat first, new runner → beginner first. */
 export function tipsFor(
   context: { isSummer: boolean; isBeginner: boolean },
   limit = 4
 ): RunningTip[] {
+  if (!Number.isFinite(limit) || limit <= 0) return [];
   const priority: TipTopic[] = [
     ...(context.isSummer ? (['heat'] as const) : []),
     ...(context.isBeginner ? (['beginner'] as const) : (['workouts', 'load'] as const)),
@@ -300,13 +311,24 @@ export function tipsFor(
     'recovery',
   ];
   const picked: RunningTip[] = [];
+  const pickedIds = new Set<string>();
   for (const topic of priority) {
-    const tip = RUNNING_TIPS.find((t) => t.topic === topic && !picked.includes(t));
-    if (tip) picked.push(tip);
+    const candidates = TIPS_BY_TOPIC.get(topic);
+    if (!candidates) continue;
+    for (const tip of candidates) {
+      if (!pickedIds.has(tip.id)) {
+        pickedIds.add(tip.id);
+        picked.push(tip);
+        break;
+      }
+    }
     if (picked.length >= limit) break;
   }
   return picked;
 }
 
 /** The Israeli hot season, for heat advice. */
-export const isHotSeason = (d: Date): boolean => [5, 6, 7, 8, 9].includes(d.getMonth() + 1);
+export const isHotSeason = (d: Date): boolean => {
+  const month = d.getMonth() + 1;
+  return month >= 5 && month <= 9;
+};

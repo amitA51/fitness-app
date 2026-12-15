@@ -1,6 +1,6 @@
 // Reading and checking the goal form — pure, so the sheet stays thin.
 
-import { parseClock, parseDecimal } from '../../../utils/cardio';
+import { parseClock, parseDecimal } from '../../../utils/cardio/format';
 
 export const GOAL_KM_MIN = 1;
 export const GOAL_KM_MAX = 100;

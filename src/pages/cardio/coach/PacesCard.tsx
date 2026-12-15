@@ -1,8 +1,8 @@
 // "הקצבים שלכם" — the five personal pace bands, where they come from, and the
 // easy heart-rate ceiling.
 
-import type { PaceBand, PaceBandId, PaceReference } from '../../../services/running';
-import { UNIT_KM, formatClock, formatKm } from '../../../utils/cardio';
+import type { PaceBand, PaceBandId, PaceReference } from '../../../services/running/paceBands';
+import { UNIT_KM, formatClock, formatKm } from '../../../utils/cardio/format';
 import { EASY_HR_TOP, hebrewDayMonth, paceRangeText } from './coachFormat';
 
 /** A few plain words per band, so no name is jargon. */
@@ -34,7 +34,7 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
             {bands.map((band) => (
               <li key={band.id} className="rc-row">
                 <span className="rc-row-label">
-                  <span style={{ fontWeight: 600 }}>{band.label}</span>
+                  <span className="font-semibold">{band.label}</span>
                   <span className="rc-row-hint">{BAND_HINTS[band.id]}</span>
                 </span>
                 <span className="rc-row-value kinetic-number" dir="ltr">
@@ -55,8 +55,7 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
             ({hebrewDayMonth(reference.date, now)})
             {Math.abs(reference.distanceKm - 5) > 0.2 && (
               <>
-                {' '}
-                — שווה ערך ל-5 ק״מ ב-
+                , שווה ערך ל-5 ק״מ ב-
                 <span className="kinetic-number" dir="ltr">
                   {formatClock(reference.fiveKSec)}
                 </span>
@@ -76,16 +75,16 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
       )}
 
       {hrMax && (
-        <p className="rc-muted" style={{ fontSize: 14 }}>
+        <p className="rc-muted text-sm">
           ריצה קלה: דופק עד{' '}
           <span
             dir="ltr"
-            className="kinetic-number tabular-nums"
-            style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+            className="kinetic-number tabular-nums font-bold"
+            style={{ color: 'var(--fs-ink)' }}
           >
             {Math.round(hrMax.hrMax * EASY_HR_TOP)}
           </span>
-          {hrMax.measured ? '.' : ' (לפי הגיל — הערכה שעלולה לטעות ב-10 פעימות לכל כיוון).'}
+          {hrMax.measured ? '.' : ' (לפי הגיל, הערכה שעלולה לטעות ב-10 פעימות לכל כיוון).'}
         </p>
       )}
     </section>

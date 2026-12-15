@@ -31,6 +31,7 @@ export const WORKOUT_DEBRIEF_CACHE_PREFIX = 'workout_debrief_v1:';
 export const WEEKLY_DEBRIEF_CACHE_PREFIX = 'weekly_debrief_v1:';
 
 const BRIEF_MAX_CHARS = 2400;
+const EN_INT_FORMAT = new Intl.NumberFormat('en-US');
 
 export interface CachedDebrief {
   text: string;
@@ -93,7 +94,8 @@ export function workoutDebriefCacheKey(session: WorkoutDebriefCacheKeyInput): st
 }
 
 export function getIsoWeekKey(date: Date = new Date()): string {
-  const utc = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const utc = new Date(Date.UTC(safeDate.getFullYear(), safeDate.getMonth(), safeDate.getDate()));
   const dayNum = utc.getUTCDay() || 7; // Monday = 1 .. Sunday = 7
   utc.setUTCDate(utc.getUTCDate() + 4 - dayNum); // Nearest Thursday determines ISO week-year
   const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
@@ -110,7 +112,11 @@ function readCachedEntry(key: string): CachedDebrief | null {
   try {
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CachedDebrief>;
+    const parsedUnknown: unknown = JSON.parse(raw);
+    if (!parsedUnknown || typeof parsedUnknown !== 'object' || Array.isArray(parsedUnknown)) {
+      return null;
+    }
+    const parsed = parsedUnknown as Partial<CachedDebrief>;
     if (typeof parsed.text === 'string' && parsed.text.trim().length > 0) {
       return {
         text: parsed.text,
@@ -180,10 +186,7 @@ interface ExerciseSummary {
 }
 
 function summarizeExercise(exercise: WorkoutExercise): ExerciseSummary {
-  const workingSets = (exercise.sets ?? []).filter(
-    (s) => s.isCompleted && !s.isWarmup && !s.skipped
-  );
-
+  let workingSetsCount = 0;
   let topWeight = 0;
   let topReps = 0;
   let best1RM = 0;
@@ -193,7 +196,9 @@ function summarizeExercise(exercise: WorkoutExercise): ExerciseSummary {
   let failureSets = 0;
   let painSets = 0;
 
-  for (const set of workingSets) {
+  for (const set of exercise.sets ?? []) {
+    if (!set.isCompleted || set.isWarmup || set.skipped) continue;
+    workingSetsCount += 1;
     if (set.weight > 0 && set.reps > 0) {
       const est = oneRepMax(set.weight, set.reps);
       if (est > best1RM) {
@@ -216,7 +221,7 @@ function summarizeExercise(exercise: WorkoutExercise): ExerciseSummary {
     name: sanitize(exercise.exerciseName || exercise.name || 'תרגיל'),
     muscleHe: translateMuscle(muscleKey),
     muscleKey,
-    workingSets: workingSets.length,
+    workingSets: workingSetsCount,
     volume: completedSetsVolume(exercise.sets),
     topWeight,
     topReps,
@@ -247,10 +252,26 @@ export function buildWorkoutDebriefBrief(
   trainingLoad?: TrainingLoadResult | null,
   options?: WorkoutDebriefOptions
 ): string {
-  const summaries = (session.exercises ?? [])
-    .filter((ex) => countsTowardMuscleWork(ex) || (ex.sets?.length ?? 0) > 0)
-    .map(summarizeExercise)
-    .filter((ex) => ex.workingSets > 0);
+  const summaries: ExerciseSummary[] = [];
+  let totalWorkingSets = 0;
+  let rpeSum = 0;
+  let rpeCount = 0;
+  const painExercises: ExerciseSummary[] = [];
+  const hardExercises: ExerciseSummary[] = [];
+
+  for (const ex of session.exercises ?? []) {
+    if (!countsTowardMuscleWork(ex) && (ex.sets?.length ?? 0) === 0) continue;
+    const summary = summarizeExercise(ex);
+    if (summary.workingSets === 0) continue;
+    summaries.push(summary);
+    totalWorkingSets += summary.workingSets;
+    if (summary.avgRpe !== null) {
+      rpeSum += summary.avgRpe;
+      rpeCount += 1;
+    }
+    if (summary.painSets > 0) painExercises.push(summary);
+    if (summary.highRpeSets > 0 || summary.failureSets > 0) hardExercises.push(summary);
+  }
 
   const prevByName = new Map<string, ExerciseSummary>();
   if (previousSession) {
@@ -262,15 +283,9 @@ export function buildWorkoutDebriefBrief(
     }
   }
 
-  const totalWorkingSets = summaries.reduce((sum, s) => sum + s.workingSets, 0);
   const totalVolume = calcSessionWorkingVolume(session);
   const durationMin = session.duration > 0 ? Math.round(session.duration / 60) : 0;
-
-  const rpeEntries = summaries.map((s) => s.avgRpe).filter((v): v is number => v !== null);
-  const sessionAvgRpe =
-    rpeEntries.length > 0
-      ? round1(rpeEntries.reduce((sum, v) => sum + v, 0) / rpeEntries.length)
-      : null;
+  const sessionAvgRpe = rpeCount > 0 ? round1(rpeSum / rpeCount) : null;
 
   const lines: string[] = ['--- נתוני האימון שהסתיים (חישוב מתמטי) ---'];
   const headerParts = [
@@ -278,7 +293,7 @@ export function buildWorkoutDebriefBrief(
     durationMin > 0 ? `משך: ${durationMin} דק׳` : null,
     `תרגילים: ${summaries.length}`,
     `סטים עובדים: ${totalWorkingSets}`,
-    `נפח כולל: ${Math.round(totalVolume).toLocaleString('en-US')} ק״ג`,
+    `נפח כולל: ${EN_INT_FORMAT.format(Math.round(totalVolume))} ק״ג`,
     sessionAvgRpe !== null ? `RPE ממוצע: ${sessionAvgRpe}` : null,
     session.rating ? `דירוג מתאמן: ${session.rating}/5` : null,
   ].filter(Boolean);
@@ -342,8 +357,6 @@ export function buildWorkoutDebriefBrief(
   }
 
   // High-RPE / failure / pain flags
-  const painExercises = summaries.filter((s) => s.painSets > 0);
-  const hardExercises = summaries.filter((s) => s.highRpeSets > 0 || s.failureSets > 0);
   if (painExercises.length > 0) {
     lines.push(
       `התראת כאב שדווחה בסטים: ${painExercises.map((s) => `${s.name} (${s.painSets} סטים)`).join(', ')}.`
@@ -465,10 +478,13 @@ export function buildWeeklyDebriefBrief(
     );
   }
 
-  const fatigued = context.muscleRecovery
-    .filter((m) => m.status === 'fatigued')
-    .slice(0, 4)
-    .map((m) => translateMuscle(m.muscle));
+  const fatigued: string[] = [];
+  for (const m of context.muscleRecovery) {
+    if (m.status === 'fatigued') {
+      fatigued.push(translateMuscle(m.muscle));
+      if (fatigued.length >= 4) break;
+    }
+  }
   const neglected = context.neglectedMuscles.slice(0, 4).map(translateMuscle);
   if (fatigued.length > 0) lines.push(`שרירים עייפים: ${fatigued.join(', ')}.`);
   if (neglected.length > 0) lines.push(`שרירים מוזנחים השבוע: ${neglected.join(', ')}.`);
@@ -531,7 +547,10 @@ export async function streamWorkoutDebrief(
     { role: 'user', content: ask },
   ];
 
-  const fullText = await streamAiChat(messages, onDelta, {
+  const safeOnDelta = (chunk: string) => {
+    if (!signal?.aborted) onDelta(chunk);
+  };
+  const fullText = await streamAiChat(messages, safeOnDelta, {
     mode: 'debrief',
     signal,
   });
@@ -567,7 +586,10 @@ export async function streamWeeklyDebrief(
     { role: 'user', content: WEEKLY_DEBRIEF_USER_PROMPT },
   ];
 
-  const fullText = await streamAiChat(messages, onDelta, {
+  const safeOnDelta = (chunk: string) => {
+    if (!signal?.aborted) onDelta(chunk);
+  };
+  const fullText = await streamAiChat(messages, safeOnDelta, {
     mode: 'debrief',
     signal,
   });

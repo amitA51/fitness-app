@@ -119,15 +119,21 @@ export function useAiChatStream(hookOptions?: UseAiChatStreamOptions): UseAiChat
 
       try {
         const chatOptions: AIChatOptions = {
-          mode: options?.mode,
-          temperature: options?.temperature,
-          maxTokens: options?.maxTokens,
           signal: controller.signal,
+          ...(options?.mode !== undefined ? { mode: options.mode } : {}),
+          ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
+          ...(options?.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
         };
         const fullText = await streamAiChat(
           messages,
           (chunk) => {
-            if (!mountedRef.current || requestIdRef.current !== requestId) return;
+            if (
+              !mountedRef.current ||
+              requestIdRef.current !== requestId ||
+              controller.signal.aborted
+            ) {
+              return;
+            }
             accumulated += chunk;
             setStreamingText(accumulated);
             callbacksRef.current?.onDelta?.(chunk, accumulated);
@@ -135,7 +141,11 @@ export function useAiChatStream(hookOptions?: UseAiChatStreamOptions): UseAiChat
           chatOptions
         );
 
-        if (!mountedRef.current || requestIdRef.current !== requestId) {
+        if (
+          !mountedRef.current ||
+          requestIdRef.current !== requestId ||
+          controller.signal.aborted
+        ) {
           return null;
         }
 
@@ -152,7 +162,13 @@ export function useAiChatStream(hookOptions?: UseAiChatStreamOptions): UseAiChat
         controllerRef.current = null;
         setIsStreaming(false);
 
-        if (err instanceof AIError && err.code === 'cancelled') {
+        const isAbortError =
+          controller.signal.aborted ||
+          (err instanceof AIError && err.code === 'cancelled') ||
+          (typeof err === 'object' &&
+            err !== null &&
+            (err as { name?: unknown }).name === 'AbortError');
+        if (isAbortError) {
           return null;
         }
 
@@ -162,6 +178,9 @@ export function useAiChatStream(hookOptions?: UseAiChatStreamOptions): UseAiChat
         callbacksRef.current?.onError?.(err, message);
         return null;
       } finally {
+        if (controllerRef.current === controller) {
+          controllerRef.current = null;
+        }
         outerSignal?.removeEventListener('abort', onOuterAbort);
       }
     },

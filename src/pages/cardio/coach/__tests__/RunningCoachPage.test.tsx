@@ -111,7 +111,7 @@ describe('RunningCoachPage', () => {
       })
     );
     renderAt('/cardio/coach');
-    expect(screen.getByRole('heading', { name: 'המרוץ עבר — מה הלאה?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'המרוץ עבר. מה הלאה?' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'מטרה חדשה' }));
     expect(screen.getByRole('dialog', { name: 'מטרה חדשה' })).toBeInTheDocument();
   });

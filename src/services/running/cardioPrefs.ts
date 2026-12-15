@@ -4,12 +4,14 @@
 
 import { useEffect, useState } from 'react';
 import type { CardioActivity } from '../../types';
-import { hrMaxFromAge, isCardioActivity } from '../../utils/cardio';
+import { isCardioActivity } from '../../utils/cardio/activities';
+import { hrMaxFromAge } from '../../utils/cardio/math';
 import { mirrorLocalKey } from '../localStateMirror';
 
 const LAST_ACTIVITY_KEY = 'cardio_last_activity';
 
 export function readLastActivity(): CardioActivity {
+  if (typeof localStorage === 'undefined') return 'run';
   try {
     const stored = localStorage.getItem(LAST_ACTIVITY_KEY);
     return isCardioActivity(stored) ? stored : 'run';
@@ -19,6 +21,7 @@ export function readLastActivity(): CardioActivity {
 }
 
 export function rememberLastActivity(activity: CardioActivity): void {
+  if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(LAST_ACTIVITY_KEY, activity);
   } catch {
@@ -50,10 +53,13 @@ const num = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null;
 
 export function readCardioPrefs(): CardioPrefs {
+  if (typeof localStorage === 'undefined') return EMPTY_PREFS;
   try {
     const raw = localStorage.getItem(CARDIO_PREFS_KEY);
     if (!raw) return EMPTY_PREFS;
-    const p = JSON.parse(raw) as Partial<CardioPrefs>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_PREFS;
+    const p = parsed as Partial<CardioPrefs>;
     return {
       maxHr: num(p.maxHr, 100, 230),
       restingHr: num(p.restingHr, 30, 120),
@@ -65,10 +71,13 @@ export function readCardioPrefs(): CardioPrefs {
 }
 
 export function writeCardioPrefs(next: CardioPrefs): void {
+  if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(CARDIO_PREFS_KEY, JSON.stringify(next));
     mirrorLocalKey(CARDIO_PREFS_KEY);
-    window.dispatchEvent(new Event(PREFS_EVENT));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(PREFS_EVENT));
+    }
   } catch {
     // preference only
   }
@@ -78,12 +87,16 @@ export function writeCardioPrefs(next: CardioPrefs): void {
 export function useCardioPrefs(): CardioPrefs {
   const [prefs, setPrefs] = useState<CardioPrefs>(readCardioPrefs);
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const reload = () => setPrefs(readCardioPrefs());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === CARDIO_PREFS_KEY) reload();
+    };
     window.addEventListener(PREFS_EVENT, reload);
-    window.addEventListener('storage', reload);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(PREFS_EVENT, reload);
-      window.removeEventListener('storage', reload);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
   return prefs;
@@ -94,7 +107,9 @@ export function effectiveHrMax(
   prefs: CardioPrefs,
   age: number | null
 ): { hrMax: number; measured: boolean } | null {
-  if (prefs.maxHr) return { hrMax: prefs.maxHr, measured: true };
+  if (prefs.maxHr && Number.isFinite(prefs.maxHr) && prefs.maxHr > 0) {
+    return { hrMax: prefs.maxHr, measured: true };
+  }
   const predicted = hrMaxFromAge(age);
   return predicted ? { hrMax: predicted, measured: false } : null;
 }

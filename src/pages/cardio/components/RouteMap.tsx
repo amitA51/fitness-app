@@ -119,7 +119,7 @@ export const RouteMap = memo(function RouteMap({ points, label, height = 200 }: 
           y={18}
           textAnchor="middle"
           fill="var(--fs-muted)"
-          fontSize={9}
+          fontSize={10}
           fontWeight={700}
           fontFamily="var(--font-mono)"
         >
