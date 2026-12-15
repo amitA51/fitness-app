@@ -183,15 +183,23 @@ let installed = false;
 /** Android only (iOS has no back button); inert on the web. */
 export async function installBackButton(): Promise<void> {
   if (installed || getPlatform() !== 'android') return;
-  const app = await loadCapacitorPlugin<AppPlugin>('App');
-  if (!app) return;
   installed = true;
-  const minimize = () => {
-    app.plugin.minimizeApp().catch((err: unknown) => {
-      logger.app.warn('minimizeApp failed', err);
+  try {
+    const app = await loadCapacitorPlugin<AppPlugin>('App');
+    if (!app) {
+      installed = false;
+      return;
+    }
+    const minimize = () => {
+      app.plugin.minimizeApp().catch((err: unknown) => {
+        logger.app.warn('minimizeApp failed', err);
+      });
+    };
+    await app.plugin.addListener('backButton', ({ canGoBack }) => {
+      performBack(decideBack(readBackContext(canGoBack)), minimize);
     });
-  };
-  await app.plugin.addListener('backButton', ({ canGoBack }) => {
-    performBack(decideBack(readBackContext(canGoBack)), minimize);
-  });
+  } catch (err) {
+    installed = false;
+    throw err;
+  }
 }

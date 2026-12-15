@@ -23,9 +23,10 @@
 import {
   type ReactNode,
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -65,7 +66,24 @@ interface ConsentContextValue {
   refresh: () => Promise<void>;
 }
 
+interface ConsentState {
+  pending: LegalVersionStatus[];
+  loading: boolean;
+  statusUnavailable: boolean;
+  unverified: boolean;
+}
+
 const ConsentContext = createContext<ConsentContextValue | null>(null);
+
+function readInitialConsentState(userId: string | null): ConsentState {
+  const cached = userId ? readCachedConsentPending(userId) : null;
+  return {
+    pending: cached ?? [],
+    loading: userId !== null && cached === null,
+    statusUnavailable: false,
+    unverified: false,
+  };
+}
 
 export function ConsentProvider({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
@@ -75,14 +93,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   const createdAt = user?.created_at;
 
   // First paint uses the stored answer, so a returning user is decided at once.
-  const [pending, setPending] = useState<LegalVersionStatus[]>(() =>
-    userId ? (readCachedConsentPending(userId) ?? []) : []
-  );
-  const [loading, setLoading] = useState(
-    () => userId !== null && readCachedConsentPending(userId) === null
-  );
-  const [statusUnavailable, setStatusUnavailable] = useState(false);
-  const [unverified, setUnverified] = useState(false);
+  const [state, setState] = useState<ConsentState>(() => readInitialConsentState(userId));
   // Bumped per read, so a slow answer for a previous account (or an older
   // read) cannot overwrite a newer one.
   const generationRef = useRef(0);
@@ -90,26 +101,26 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const generation = ++generationRef.current;
     if (!userId) {
-      setPending([]);
-      setStatusUnavailable(false);
-      setUnverified(false);
-      setLoading(false);
+      setState({ pending: [], loading: false, statusUnavailable: false, unverified: false });
       return;
     }
     try {
       const result = await getConsentGateStatus({ id: userId, created_at: createdAt });
-      if (generation !== generationRef.current) return;
-      setStatusUnavailable(result.unavailable);
-      setUnverified(result.unverified);
-      setPending(result.pending);
+      if (generation === generationRef.current) {
+        setState({
+          loading: false,
+          statusUnavailable: result.unavailable,
+          unverified: result.unverified,
+          pending: result.pending,
+        });
+      }
     } catch (err) {
       // Not expected (the service reports failures in its result), but a throw
       // must still end the first-load state and start the background re-check.
       logger.app.warn('Consent status check failed', err);
-      if (generation !== generationRef.current) return;
-      setStatusUnavailable(true);
-    } finally {
-      if (generation === generationRef.current) setLoading(false);
+      if (generation === generationRef.current) {
+        setState((prev) => ({ ...prev, loading: false, statusUnavailable: true }));
+      }
     }
   }, [userId, createdAt]);
 
@@ -118,36 +129,37 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (lastUserRef.current !== userId) {
       lastUserRef.current = userId;
-      const cached = userId ? readCachedConsentPending(userId) : null;
-      setPending(cached ?? []);
-      setLoading(userId !== null && cached === null);
-      setStatusUnavailable(false);
-      setUnverified(false);
+      setState(readInitialConsentState(userId));
     }
     void refresh();
   }, [userId, refresh]);
 
+  const onRecheck = useEffectEvent(() => {
+    void refresh();
+  });
+
   // Recover in the background while the read keeps failing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: React 19 useEffectEvent is non-reactive
   useEffect(() => {
-    if (!statusUnavailable) return;
-    const recheck = () => void refresh();
+    if (!state.statusUnavailable) return;
+    const recheck = () => onRecheck();
     const timer = window.setInterval(recheck, CONSENT_RECHECK_MS);
     window.addEventListener('online', recheck);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('online', recheck);
     };
-  }, [statusUnavailable, refresh]);
+  }, [state.statusUnavailable]);
 
   const accept = useCallback(
     async (options?: RecordConsentOptions) => {
       // Held without knowing WHICH documents (no answer yet for a new account):
       // there is nothing that could be recorded, so only try to get an answer.
-      if (pending.length === 0) {
+      if (state.pending.length === 0) {
         await refresh();
         return false;
       }
-      const recorded = await acceptPendingConsents(pending, options);
+      const recorded = await acceptPendingConsents(state.pending, options);
       // Stamped AFTER the write: a read asked before this moment may not see it.
       const askedAt = Date.now();
       if (recorded && userId) {
@@ -158,33 +170,33 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
         // it may miss a document the server added since; the next LIVE read
         // replaces this answer and asks for it then.
         cacheConsentPending(userId, [], askedAt);
-        setPending([]);
+        setState((prev) => ({ ...prev, pending: [] }));
       }
       await refresh();
       return recorded;
     },
-    [pending, refresh, userId]
+    [state.pending, refresh, userId]
   );
 
   const value = useMemo<ConsentContextValue>(
     () => ({
-      loading,
+      loading: state.loading,
       // Only documents the server listed (now, or at its last answer) block —
       // plus a new account the server has never answered for.
-      needsConsent: pending.length > 0 || unverified,
-      pending,
-      statusUnavailable,
+      needsConsent: state.pending.length > 0 || state.unverified,
+      pending: state.pending,
+      statusUnavailable: state.statusUnavailable,
       accept,
       refresh,
     }),
-    [loading, pending, unverified, statusUnavailable, accept, refresh]
+    [state.loading, state.pending, state.unverified, state.statusUnavailable, accept, refresh]
   );
 
   return <ConsentContext.Provider value={value}>{children}</ConsentContext.Provider>;
 }
 
 export function useConsent(): ConsentContextValue {
-  const ctx = useContext(ConsentContext);
+  const ctx = use(ConsentContext);
   if (!ctx) throw new Error('useConsent must be used within a ConsentProvider');
   return ctx;
 }

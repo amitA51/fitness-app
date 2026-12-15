@@ -14,8 +14,8 @@
 import {
   type ReactNode,
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -46,80 +46,98 @@ interface AgeGateContextValue {
   refresh: () => Promise<void>;
 }
 
+interface AgeGateState {
+  loading: boolean;
+  needsBirthDate: boolean;
+  blockedUnderAge: boolean;
+}
+
 const AgeGateContext = createContext<AgeGateContextValue | null>(null);
 
 const needsDob = (s: AgeStatus | null): boolean => s !== null && !s.hasRecord;
 const isUnderAge = (s: AgeStatus | null): boolean =>
   s?.hasRecord === true && !s.ageVerified && s.parentalConsentStatus !== 'granted';
 
+function readInitialAgeGateState(userId: string | null): AgeGateState {
+  const cached = userId ? readCachedAgeStatus(userId) : null;
+  return {
+    loading: userId !== null && cached === null,
+    needsBirthDate: needsDob(cached),
+    blockedUnderAge: isUnderAge(cached),
+  };
+}
+
 export function AgeGateProvider({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
   const userId = status === 'authenticated' ? (user?.id ?? null) : null;
   const createdAt = user?.created_at;
 
-  const [loading, setLoading] = useState(
-    () => userId !== null && readCachedAgeStatus(userId) === null
-  );
-  const [needsBirthDate, setNeedsBirthDate] = useState(() =>
-    needsDob(userId ? readCachedAgeStatus(userId) : null)
-  );
-  const [blockedUnderAge, setBlockedUnderAge] = useState(() =>
-    isUnderAge(userId ? readCachedAgeStatus(userId) : null)
-  );
-  const [unavailable, setUnavailable] = useState(false);
+  const [state, setState] = useState<AgeGateState>(() => readInitialAgeGateState(userId));
   const generationRef = useRef(0);
+  const recheckCleanupRef = useRef<(() => void) | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+
+  const stopRecheck = useCallback(() => {
+    recheckCleanupRef.current?.();
+    recheckCleanupRef.current = null;
+  }, []);
+
+  const startRecheck = useCallback(() => {
+    if (recheckCleanupRef.current !== null) return;
+    const recheck = () => {
+      void refreshRef.current();
+    };
+    const timer = window.setInterval(recheck, AGE_RECHECK_MS);
+    window.addEventListener('online', recheck);
+    recheckCleanupRef.current = () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', recheck);
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     const generation = ++generationRef.current;
     if (!userId) {
-      setNeedsBirthDate(false);
-      setBlockedUnderAge(false);
-      setUnavailable(false);
-      setLoading(false);
+      stopRecheck();
+      setState({ loading: false, needsBirthDate: false, blockedUnderAge: false });
       return;
     }
     try {
       const s = await getAgeStatus({ id: userId, created_at: createdAt });
-      if (generation !== generationRef.current) return;
-      setNeedsBirthDate(needsDob(s));
-      setBlockedUnderAge(isUnderAge(s));
-      setUnavailable(Boolean(s.unavailable));
+      if (generation === generationRef.current) {
+        setState({
+          loading: false,
+          needsBirthDate: needsDob(s),
+          blockedUnderAge: isUnderAge(s),
+        });
+        if (s.unavailable) startRecheck();
+        else stopRecheck();
+      }
     } catch (err) {
       // Not expected (getAgeStatus reports failures in its result), but a throw
       // must still end the first-load state and start the background re-check.
       logger.app.warn('Age status check failed', err);
-      if (generation !== generationRef.current) return;
-      setUnavailable(true);
-    } finally {
-      if (generation === generationRef.current) setLoading(false);
+      if (generation === generationRef.current) {
+        setState((prev) => ({ ...prev, loading: false }));
+        startRecheck();
+      }
     }
-  }, [userId, createdAt]);
+  }, [userId, createdAt, startRecheck, stopRecheck]);
+
+  refreshRef.current = refresh;
 
   // A different account on this device starts from ITS stored answer.
   const lastUserRef = useRef(userId);
   useEffect(() => {
     if (lastUserRef.current !== userId) {
       lastUserRef.current = userId;
-      const cached = userId ? readCachedAgeStatus(userId) : null;
-      setNeedsBirthDate(needsDob(cached));
-      setBlockedUnderAge(isUnderAge(cached));
-      setUnavailable(false);
-      setLoading(userId !== null && cached === null);
+      stopRecheck();
+      setState(readInitialAgeGateState(userId));
     }
     void refresh();
-  }, [userId, refresh]);
+  }, [userId, refresh, stopRecheck]);
 
-  // Recover in the background while the read keeps failing.
-  useEffect(() => {
-    if (!unavailable) return;
-    const recheck = () => void refresh();
-    const timer = window.setInterval(recheck, AGE_RECHECK_MS);
-    window.addEventListener('online', recheck);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('online', recheck);
-    };
-  }, [unavailable, refresh]);
+  useEffect(() => stopRecheck, [stopRecheck]);
 
   const submit = useCallback(
     async (dobISO: string, country = 'XX') => {
@@ -131,15 +149,21 @@ export function AgeGateProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AgeGateContextValue>(
-    () => ({ loading, needsBirthDate, blockedUnderAge, submit, refresh }),
-    [loading, needsBirthDate, blockedUnderAge, submit, refresh]
+    () => ({
+      loading: state.loading,
+      needsBirthDate: state.needsBirthDate,
+      blockedUnderAge: state.blockedUnderAge,
+      submit,
+      refresh,
+    }),
+    [state.loading, state.needsBirthDate, state.blockedUnderAge, submit, refresh]
   );
 
   return <AgeGateContext.Provider value={value}>{children}</AgeGateContext.Provider>;
 }
 
 export function useAgeGate(): AgeGateContextValue {
-  const ctx = useContext(AgeGateContext);
+  const ctx = use(AgeGateContext);
   if (!ctx) throw new Error('useAgeGate must be used within an AgeGateProvider');
   return ctx;
 }

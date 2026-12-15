@@ -86,11 +86,14 @@ async function startAnalytics() {
 }
 
 if (hasAnalyticsConsent()) {
-  startAnalytics();
+  void startAnalytics();
 } else {
   // Start live the moment the user opts in via the cookie banner.
-  onTrackingConsentChange((consent) => {
-    if (consent.analytics) startAnalytics();
+  const unsubscribeConsent = onTrackingConsentChange((consent) => {
+    if (consent.analytics) {
+      unsubscribeConsent();
+      void startAnalytics();
+    }
   });
 }
 
@@ -220,12 +223,20 @@ if (isNativePlatform()) {
   // Back on the screen the user left if Android ended the app in the
   // background. Synchronous: it must rewrite the URL before the router reads it.
   restoreLastRoute();
-  void import('./services/nativeOAuth').then((m) => m.installNativeAuthCallback());
-  void import('./services/nativeChrome').then((m) => m.installNativeChrome());
+  void import('./services/nativeOAuth')
+    .then((m) => m.installNativeAuthCallback())
+    .catch((err) => logger.app.warn('Native OAuth callback failed to install', err));
+  void import('./services/nativeChrome')
+    .then((m) => m.installNativeChrome())
+    .catch((err) => logger.app.warn('Native chrome failed to install', err));
   // Android back button (close the top sheet first, never leave a live
   // workout unconfirmed), deep links, and saving the route for the above.
-  void import('./platform/backButton').then((m) => m.installBackButton());
-  void installNativeLifecycle();
+  void import('./platform/backButton')
+    .then((m) => m.installBackButton())
+    .catch((err) => logger.app.warn('Native back button handler failed to install', err));
+  void installNativeLifecycle().catch((err) =>
+    logger.app.warn('Native lifecycle handler failed to install', err)
+  );
   // Earlier test builds of the Android app registered the web service worker;
   // left in place it would keep serving that build's cached files over the
   // ones shipped inside this one. The app itself uses no Cache Storage.

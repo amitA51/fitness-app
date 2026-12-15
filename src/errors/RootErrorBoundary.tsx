@@ -43,7 +43,9 @@ export class RootErrorBoundary extends Component<Props, State> {
   };
 
   handleReload = () => {
-    window.location.reload();
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   };
 
   render() {
@@ -52,73 +54,25 @@ export class RootErrorBoundary extends Component<Props, State> {
     return (
       <div
         dir="rtl"
+        lang="he"
         role="alert"
-        style={{
-          minHeight: '100dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px',
-          background: 'var(--fs-bg)',
-          color: 'var(--fs-ink)',
-          fontFamily: 'var(--font-hebrew, system-ui, sans-serif)',
-        }}
+        className="min-h-screen min-h-[100dvh] flex flex-col items-center justify-center p-6 text-center bg-[var(--fs-bg)] text-[var(--fs-ink)]"
+        style={{ fontFamily: 'var(--font-hebrew, system-ui, sans-serif)' }}
       >
-        <div
-          style={{
-            width: '80px',
-            height: '80px',
-            borderRadius: '24px',
-            background: 'var(--color-error-muted)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '24px',
-          }}
-        >
-          <AlertTriangle size={40} aria-hidden="true" style={{ color: 'var(--color-error-fg)' }} />
+        <div className="size-20 rounded-3xl flex items-center justify-center mb-6 border border-[var(--color-border)] bg-[var(--color-error-muted)]">
+          <AlertTriangle size={38} aria-hidden="true" className="text-[var(--color-error-fg)]" />
         </div>
-        <h1
-          style={{
-            fontSize: '24px',
-            fontWeight: 700,
-            marginBottom: '12px',
-            textAlign: 'center',
-          }}
-        >
+        <h1 className="text-2xl font-bold text-[var(--fs-ink)] mb-3 leading-tight">
           אירעה שגיאה קריטית
         </h1>
-        <p
-          style={{
-            fontSize: '16px',
-            color: 'var(--fs-muted)',
-            maxWidth: '400px',
-            textAlign: 'center',
-            marginBottom: '32px',
-            lineHeight: 1.5,
-          }}
-        >
-          אירעה בעיה בלתי צפויה וייתכן שהפעולה האחרונה לא הושלמה. נסו לרענן את הדף.
+        <p className="text-base text-[var(--fs-muted)] max-w-[400px] leading-relaxed mb-8">
+          אירעה בעיה בלתי צפויה וייתכן שהפעולה האחרונה לא הושלמה. נסו שוב או רעננו את הדף.
         </p>
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={this.handleReset}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              minHeight: '44px',
-              padding: '12px 24px',
-              fontSize: '16px',
-              fontWeight: 600,
-              background: 'var(--btn-primary-bg)',
-              color: 'var(--btn-primary-text)',
-              border: 'none',
-              borderRadius: 'var(--radius-full)',
-              cursor: 'pointer',
-            }}
+            className="btn-primary focus-ring inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 text-base font-semibold whitespace-nowrap active:scale-[0.98]"
           >
             <RefreshCcw size={18} aria-hidden="true" />
             נסו שוב
@@ -126,17 +80,7 @@ export class RootErrorBoundary extends Component<Props, State> {
           <button
             type="button"
             onClick={this.handleReload}
-            style={{
-              minHeight: '44px',
-              padding: '12px 24px',
-              fontSize: '16px',
-              fontWeight: 600,
-              background: 'transparent',
-              color: 'var(--fs-ink)',
-              border: '2px solid var(--fs-edge)',
-              borderRadius: 'var(--radius-full)',
-              cursor: 'pointer',
-            }}
+            className="btn-secondary focus-ring inline-flex items-center justify-center min-h-[44px] px-6 py-3 text-base font-semibold whitespace-nowrap border-2 border-[var(--fs-edge)] active:scale-[0.98]"
           >
             רענון הדף
           </button>

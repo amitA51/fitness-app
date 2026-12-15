@@ -120,12 +120,14 @@ export function fireSparks(
 
   const centerIdx = (count - 1) / 2;
   const particles: Particle[] = [];
+  const fragment = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const el = document.createElement('span');
+    el.setAttribute('aria-hidden', 'true');
     const size = Math.round(randomBetween(sizeMin, sizeMax));
     const isCircle = mixedShapes ? i % 2 === 0 : true;
     el.style.cssText = `position:absolute;left:${originX}px;top:${originY}px;width:${size}px;height:${size}px;background:${resolvedColors[i % resolvedColors.length]};border-radius:${isCircle ? '50%' : '2px'};pointer-events:none;will-change:transform,opacity;z-index:50;`;
-    container.appendChild(el);
+    fragment.appendChild(el);
 
     const speed = randomBetween(minVelocity, maxVelocity);
     const angleRad = (randomBetween(angleMin, angleMax) * Math.PI) / 180;
@@ -137,6 +139,7 @@ export function fireSparks(
       delayMs: Math.abs(i - centerIdx) * 10,
     });
   }
+  container.appendChild(fragment);
 
   const durationMs = Math.max(1, duration * 1000);
   const startTime = performance.now();

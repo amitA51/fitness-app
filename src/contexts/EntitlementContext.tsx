@@ -11,10 +11,11 @@
 import {
   type ReactNode,
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../services/billing/entitlementService';
 import type { Entitlement } from '../services/billing/types';
 import { FREE_ENTITLEMENT, isPremiumFeature } from '../services/billing/types';
+import { logger } from '../utils/logger';
 import { useAuth } from './AuthContext';
 
 interface EntitlementContextValue {
@@ -39,23 +41,38 @@ interface EntitlementContextValue {
 const EntitlementContext = createContext<EntitlementContextValue | null>(null);
 
 export function EntitlementProvider({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const userId = status === 'authenticated' ? (user?.id ?? null) : null;
   const [loading, setLoading] = useState(true);
   const [entitlement, setEntitlement] = useState<Entitlement>(FREE_ENTITLEMENT);
+  const generationRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const generation = ++generationRef.current;
     // Only cloud-authenticated users can have a paid entitlement. Guests
     // (local-only) and unauthenticated states stay on the free plan.
-    if (status !== 'authenticated') {
+    if (!userId) {
       setEntitlement(FREE_ENTITLEMENT);
       setLoading(false);
       return;
     }
     setLoading(true);
-    const next = await getEntitlement();
-    setEntitlement(next);
-    setLoading(false);
-  }, [status]);
+    try {
+      const next = await getEntitlement();
+      if (generation === generationRef.current) {
+        setEntitlement(next);
+      }
+    } catch (err) {
+      logger.app.warn('Entitlement fetch failed; falling back to free tier', err);
+      if (generation === generationRef.current) {
+        setEntitlement(FREE_ENTITLEMENT);
+      }
+    } finally {
+      if (generation === generationRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [userId]);
 
   useEffect(() => {
     void refresh();
@@ -70,7 +87,7 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
 }
 
 export function useEntitlement(): EntitlementContextValue {
-  const ctx = useContext(EntitlementContext);
+  const ctx = use(EntitlementContext);
   if (!ctx) throw new Error('useEntitlement must be used within an EntitlementProvider');
   return ctx;
 }
@@ -105,15 +122,11 @@ export function PlanGate({ feature, fallback, children }: PlanGateProps) {
 function DefaultLockedNotice() {
   return (
     <div
+      dir="rtl"
+      lang="he"
       role="note"
-      style={{
-        padding: 'var(--space-4)',
-        borderRadius: 'var(--radius-asymmetric)',
-        border: '1px solid var(--color-separator)',
-        background: 'var(--fs-surface)',
-        color: 'var(--fs-ink)',
-        textAlign: 'center',
-      }}
+      className="p-4 text-center border border-[var(--color-separator)] bg-[var(--fs-surface)] text-[var(--fs-ink)]"
+      style={{ borderRadius: 'var(--radius-asymmetric)' }}
     >
       תכונה זו זמינה במנוי הפרימיום.
     </div>

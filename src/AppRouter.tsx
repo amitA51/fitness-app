@@ -1,11 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Route, Routes, type useLocation } from 'react-router-dom';
 import { PageLoader } from './AppPageLoader';
-import {
-  getWeightGoalFromOnboarding,
-  saveOnboardingData,
-  savePartialOnboardingData,
-} from './appOnboarding';
+import { saveOnboardingData, savePartialOnboardingData } from './appOnboarding';
 import { AgeGate } from './components/consent/AgeGate';
 import { ConsentGate } from './components/consent/ConsentGate';
 import { AgeGateProvider } from './contexts/AgeGateContext';
@@ -26,43 +22,18 @@ import {
 } from './router/RouteGuards';
 import {
   AccessibilityStatement,
-  AiCoachPage,
-  CardioLivePage,
-  CardioLogPage,
-  CardioPage,
-  ClientDetail,
-  ClientReport,
-  CoachClients,
-  CoachGroups,
-  CoachHome,
-  CoachInvites,
-  CoachMessages,
-  CoachPrograms,
-  CommunityFeed,
-  Dashboard,
-  ExercisesPage,
-  FormLabPage,
-  GroupThread,
   JoinPage,
   Login,
-  MessageThread,
-  MyCoach,
   Nutrition,
   OnboardingFlow,
   PaywallScreen,
   PrivacyPage,
-  Program,
-  Progress,
-  PublicProfilePage,
   ResetPassword,
-  RunningCoachPage,
-  Settings,
   StravaCallbackPage,
-  Templates,
   TermsPage,
-  WorkoutDetail,
-  WorkoutPlaceholder,
 } from './router/lazyPages';
+import { ensureOnboardingProfileSeeded } from './router/onboardingSeed';
+import { COACH_ROUTES, STANDARD_ROUTES, TRAINEE_COACH_ROUTES } from './router/routeConfig';
 import { ROUTER_FUTURE } from './router/routerHelpers';
 import { trackFunnel } from './services/analytics/funnel';
 import {
@@ -73,44 +44,51 @@ import {
   getPendingInviteRedirect,
 } from './services/authContinuation';
 import { peekLinkedCoach } from './services/coach/invitePeek';
-import { safeJsonParse } from './utils/safeJson';
 
 // Hidden operator screen stays declared in AppRouter.tsx per the /admin security audit.
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 
-// Preserved public re-exports for existing consumers and tests
+// Preserved component re-exports for existing consumers and tests
 export { AdminGuard, NutritionGuard, RoleHome } from './router/RouteGuards';
-export { pageLoaderVariant, routeSlideOffset } from './router/routerHelpers';
+
+const ONBOARDING_COMPLETED_KEY = 'onboarding_completed';
+
+interface LocalAuthSnapshot {
+  userId: string | null;
+  onboardingDone: boolean;
+  pendingInviteRedirect: string | null;
+  joinedMarker: JoinedCoachMarker | null;
+}
+
+function readOnboardingDone(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_COMPLETED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readLocalAuthSnapshot(userId: string | null): LocalAuthSnapshot {
+  return {
+    userId,
+    onboardingDone: readOnboardingDone(),
+    pendingInviteRedirect: getPendingInviteRedirect(),
+    joinedMarker: getJoinedCoach(userId),
+  };
+}
 
 function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
   return (
     <Routes location={location}>
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<RoleHome />} />
-      <Route
-        path="/me"
-        element={
-          <PageErrorBoundary pageLabel="אימונים שלי">
-            <Dashboard />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/workout"
-        element={
-          <PageErrorBoundary pageLabel="אימון">
-            <WorkoutPlaceholder />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/workout/:templateId"
-        element={
-          <PageErrorBoundary pageLabel="אימון">
-            <WorkoutPlaceholder />
-          </PageErrorBoundary>
-        }
-      />
+      {STANDARD_ROUTES.map(({ path, pageLabel, element }) => (
+        <Route
+          key={path}
+          path={path}
+          element={<PageErrorBoundary pageLabel={pageLabel}>{element}</PageErrorBoundary>}
+        />
+      ))}
       <Route
         path="/nutrition"
         element={
@@ -121,280 +99,28 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
           </NutritionGuard>
         }
       />
-      <Route
-        path="/progress"
-        element={
-          <PageErrorBoundary pageLabel="עמוד ההתקדמות">
-            <Progress />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/templates"
-        element={
-          <PageErrorBoundary pageLabel="תבניות">
-            <Templates />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/program"
-        element={
-          <PageErrorBoundary pageLabel="תוכנית האימון">
-            <Program />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/cardio"
-        element={
-          <PageErrorBoundary pageLabel="אירובי וספורט">
-            <CardioPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/cardio/log"
-        element={
-          <PageErrorBoundary pageLabel="רישום אירובי">
-            <CardioLogPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/cardio/live"
-        element={
-          <PageErrorBoundary pageLabel="אירובי פעיל">
-            <CardioLivePage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/cardio/coach"
-        element={
-          <PageErrorBoundary pageLabel="מאמן הריצה">
-            <RunningCoachPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/ai-coach"
-        element={
-          <PageErrorBoundary pageLabel="מאמן AI">
-            <AiCoachPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/form-lab"
-        element={
-          <PageErrorBoundary pageLabel="מעבדת טכניקה">
-            <FormLabPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/exercises"
-        element={
-          <PageErrorBoundary pageLabel="ספריית תרגילים">
-            <ExercisesPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/detail/:id"
-        element={
-          <PageErrorBoundary pageLabel="פרטי האימון">
-            <WorkoutDetail />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <PageErrorBoundary pageLabel="הגדרות">
-            <Settings />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/coach"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="מאמן">
-              <CoachHome />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/clients"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="מתאמנים">
-              <CoachClients />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/programs"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="תוכניות">
-              <CoachPrograms />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/invites"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="הזמנות">
-              <CoachInvites />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/groups"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="קבוצות">
-              <CoachGroups />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/messages"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="הודעות">
-              <CoachMessages />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/messages/:otherId"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="שיחה">
-              <MessageThread viewer="coach" />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/clients/:id"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="מתאמן">
-              <ClientDetail />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/clients/:id/report"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="דוח התקדמות">
-              <ClientReport />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/coach/groups/:groupId/chat"
-        element={
-          <CoachGuard>
-            <PageErrorBoundary pageLabel="צ׳אט קבוצתי">
-              <GroupThread viewer="coach" />
-            </PageErrorBoundary>
-          </CoachGuard>
-        }
-      />
-      <Route
-        path="/my-coach"
-        element={
-          <TraineeGuard>
-            <PageErrorBoundary pageLabel="מאמן שלי">
-              <MyCoach />
-            </PageErrorBoundary>
-          </TraineeGuard>
-        }
-      />
-      <Route
-        path="/my-coach/messages/:otherId"
-        element={
-          <TraineeGuard>
-            <PageErrorBoundary pageLabel="שיחה">
-              <MessageThread viewer="trainee" />
-            </PageErrorBoundary>
-          </TraineeGuard>
-        }
-      />
-      <Route
-        path="/my-coach/groups/:groupId/chat"
-        element={
-          <TraineeGuard>
-            <PageErrorBoundary pageLabel="צ׳אט קבוצתי">
-              <GroupThread viewer="member" />
-            </PageErrorBoundary>
-          </TraineeGuard>
-        }
-      />
-      <Route
-        path="/join"
-        element={
-          <PageErrorBoundary pageLabel="חיבור למאמן">
-            <JoinPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/accessibility"
-        element={
-          <PageErrorBoundary pageLabel="הצהרת נגישות">
-            <AccessibilityStatement />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/legal/terms"
-        element={
-          <PageErrorBoundary pageLabel="תנאי שימוש">
-            <TermsPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/legal/privacy"
-        element={
-          <PageErrorBoundary pageLabel="מדיניות פרטיות">
-            <PrivacyPage />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/community"
-        element={
-          <PageErrorBoundary pageLabel="קהילה">
-            <CommunityFeed />
-          </PageErrorBoundary>
-        }
-      />
-      <Route
-        path="/u/:userId"
-        element={
-          <PageErrorBoundary pageLabel="פרופיל ציבורי">
-            <PublicProfilePage />
-          </PageErrorBoundary>
-        }
-      />
+      {COACH_ROUTES.map(({ path, pageLabel, element }) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <CoachGuard>
+              <PageErrorBoundary pageLabel={pageLabel}>{element}</PageErrorBoundary>
+            </CoachGuard>
+          }
+        />
+      ))}
+      {TRAINEE_COACH_ROUTES.map(({ path, pageLabel, element }) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <TraineeGuard>
+              <PageErrorBoundary pageLabel={pageLabel}>{element}</PageErrorBoundary>
+            </TraineeGuard>
+          }
+        />
+      ))}
       <Route
         path="/paywall"
         element={
@@ -420,21 +146,11 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
   );
 }
 
-const renderRoutes = (location: ReturnType<typeof useLocation>) => (
-  <AppRoutes location={location} />
-);
-
 export function AppRouter() {
   const { status, user, clearGuest } = useAuth();
   const userId = user?.id ?? null;
-  const [onboardingDone, setOnboardingDone] = useState<boolean>(
-    () => localStorage.getItem('onboarding_completed') === 'true'
-  );
-  const [pendingInviteRedirect, setPendingInviteRedirect] = useState<string | null>(() =>
-    getPendingInviteRedirect()
-  );
-  const [joinedMarker, setJoinedMarker] = useState<JoinedCoachMarker | null>(() =>
-    getJoinedCoach(userId)
+  const [localAuth, setLocalAuth] = useState<LocalAuthSnapshot>(() =>
+    readLocalAuthSnapshot(userId)
   );
   const [accountCoach, setAccountCoach] = useState<{
     userId: string;
@@ -443,9 +159,7 @@ export function AppRouter() {
 
   useEffect(() => {
     const refreshLocalAuthState = () => {
-      setOnboardingDone(localStorage.getItem('onboarding_completed') === 'true');
-      setPendingInviteRedirect(getPendingInviteRedirect());
-      setJoinedMarker(getJoinedCoach(userId));
+      setLocalAuth(readLocalAuthSnapshot(userId));
     };
     window.addEventListener('auth:local-data-cleared', refreshLocalAuthState);
     window.addEventListener(INVITE_CONTINUATION_CHANGED_EVENT, refreshLocalAuthState);
@@ -455,11 +169,8 @@ export function AppRouter() {
     };
   }, [userId]);
 
-  useEffect(() => {
-    setOnboardingDone(localStorage.getItem('onboarding_completed') === 'true');
-    setPendingInviteRedirect(getPendingInviteRedirect());
-    setJoinedMarker(getJoinedCoach(userId));
-  }, [userId]);
+  const activeLocalAuth = localAuth.userId === userId ? localAuth : readLocalAuthSnapshot(userId);
+  const { onboardingDone, pendingInviteRedirect, joinedMarker } = activeLocalAuth;
 
   const needsAccountCoachCheck =
     status === 'authenticated' &&
@@ -472,13 +183,18 @@ export function AppRouter() {
   useEffect(() => {
     if (!needsAccountCoachCheck || userId === null) return;
     let live = true;
-    void peekLinkedCoach({ checkPlan: true }).then((found) => {
-      if (!live) return;
-      setAccountCoach({
-        userId,
-        coach: found ? { name: found.name, hasPlan: found.hasPlan } : null,
+    void peekLinkedCoach({ checkPlan: true })
+      .then((found) => {
+        if (!live) return;
+        setAccountCoach({
+          userId,
+          coach: found ? { name: found.name, hasPlan: found.hasPlan } : null,
+        });
+      })
+      .catch(() => {
+        if (!live) return;
+        setAccountCoach({ userId, coach: null });
       });
-    });
     return () => {
       live = false;
     };
@@ -494,58 +210,44 @@ export function AppRouter() {
 
   useEffect(() => {
     if (status === 'authenticated') markWelcomeSeen();
+    if (status === 'authenticated' || status === 'guest') {
+      ensureOnboardingProfileSeeded();
+    }
   }, [status]);
-
-  useEffect(() => {
-    if (status !== 'authenticated' && status !== 'guest') return;
-    if (!onboardingDone) return;
-
-    const data = safeJsonParse<OnboardingData>(localStorage.getItem('onboarding_data'));
-    if (!data) return;
-
-    if (localStorage.getItem('user_profile') === null) {
-      localStorage.setItem(
-        'user_profile',
-        JSON.stringify({
-          name: data.name,
-          age: data.age,
-          height: data.height,
-          weight: data.weight,
-          gender: data.gender,
-          weightGoal: getWeightGoalFromOnboarding(data.primaryGoal),
-        })
-      );
-    }
-    if (localStorage.getItem('workout_prefs') === null) {
-      localStorage.setItem(
-        'workout_prefs',
-        JSON.stringify({
-          autoStartRest: true,
-          hapticsEnabled: true,
-        })
-      );
-    }
-  }, [status, onboardingDone]);
 
   const handleOnboardingComplete = useCallback(
     (data: OnboardingData) => {
       saveOnboardingData(data);
       trackFunnel('onboarding_completed', { role: 'trainee', persona: data.persona || 'solo' });
       clearJoinedCoach();
-      setOnboardingDone(true);
+      setLocalAuth((prev) => ({
+        ...prev,
+        userId,
+        onboardingDone: true,
+        joinedMarker: null,
+      }));
       if (status === 'guest' && hasSignUpIntent()) clearGuest();
     },
-    [status, clearGuest]
+    [status, clearGuest, userId]
   );
 
   const handleOnboardingSkip = useCallback(
     (data: OnboardingData) => {
       savePartialOnboardingData(data, joinedCoach);
-      localStorage.setItem('onboarding_completed', 'true');
+      try {
+        localStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true');
+      } catch {
+        // best-effort persistence
+      }
       clearJoinedCoach();
-      setOnboardingDone(true);
+      setLocalAuth((prev) => ({
+        ...prev,
+        userId,
+        onboardingDone: true,
+        joinedMarker: null,
+      }));
     },
-    [joinedCoach]
+    [joinedCoach, userId]
   );
 
   if (status === 'loading') {
@@ -612,7 +314,7 @@ export function AppRouter() {
         <AgeGate>
           <ConsentProvider>
             <ConsentGate>
-              <AppShell key={user?.id ?? 'guest'} renderRoutes={renderRoutes} />
+              <AppShell key={user?.id ?? 'guest'} RoutesView={AppRoutes} />
             </ConsentGate>
           </ConsentProvider>
         </AgeGate>

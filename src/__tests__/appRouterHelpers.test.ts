@@ -4,7 +4,7 @@
 // These are pure functions (no React), so they're tested directly.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { pageLoaderVariant, routeSlideOffset } from '../AppRouter';
+import { pageLoaderVariant, routeSlideOffset } from '../router/routerHelpers';
 
 describe('pageLoaderVariant', () => {
   it('maps detail/thread routes to the detail silhouette', () => {

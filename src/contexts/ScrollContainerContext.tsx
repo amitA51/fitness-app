@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, createContext, useContext, useMemo } from 'react';
+import { type ReactNode, type RefObject, createContext, use, useMemo } from 'react';
 
 export interface ScrollContainerContextValue {
   /** Ref to the active `#main-content` scroll container inside `AppShell`, or `null` outside it. */
@@ -30,7 +30,7 @@ export function ScrollContainerProvider({ mainRef, children }: ScrollContainerPr
  * `{ mainRef: null }` on standalone pages and isolated unit tests.
  */
 export function useScrollContainer(): ScrollContainerContextValue {
-  return useContext(ScrollContainerContext);
+  return use(ScrollContainerContext);
 }
 
 export default ScrollContainerContext;

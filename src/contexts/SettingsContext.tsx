@@ -1,14 +1,6 @@
 // Settings Context - Provides app-wide settings access
 import type React from 'react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type A11yPrefs,
   applyA11yPrefsToDocument,
@@ -153,19 +145,25 @@ const systemPrefersDark = (): boolean => {
   }
 };
 
-export const loadStoredSettings = (): AppSettings => {
-  try {
-    const stored = localStorage.getItem('appSettings');
-    if (!stored) {
-      return { ...DEFAULT_SETTINGS, darkMode: systemPrefersDark() };
-    }
+const APP_SETTINGS_STORAGE_KEY = 'appSettings';
 
-    const parsed = safeJsonParse<Partial<AppSettings>>(stored);
-    if (parsed && typeof parsed === 'object') {
-      return mergeSettings(parsed);
-    }
+const readStorageItem = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
   } catch {
-    // Ignore parse errors
+    return null;
+  }
+};
+
+export const loadStoredSettings = (): AppSettings => {
+  const stored = readStorageItem(APP_SETTINGS_STORAGE_KEY);
+  if (!stored) {
+    return { ...DEFAULT_SETTINGS, darkMode: systemPrefersDark() };
+  }
+
+  const parsed = safeJsonParse<Partial<AppSettings>>(stored);
+  if (parsed && typeof parsed === 'object') {
+    return mergeSettings(parsed);
   }
 
   return { ...DEFAULT_SETTINGS, darkMode: systemPrefersDark() };
@@ -195,21 +193,17 @@ const persistSettings = (settings: AppSettings): string | null => {
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const base = loadStoredSettings();
-    try {
-      if (localStorage.getItem(A11Y_PREFS_STORAGE_KEY) !== null) {
-        const prefs = getA11yPrefs();
-        return {
-          ...base,
-          workoutSettings: {
-            ...base.workoutSettings,
-            highContrast: prefs.contrast === 'high',
-            largeText: prefs.textSize > 100,
-            reducedAnimations: prefs.reduceMotion,
-          },
-        };
-      }
-    } catch {
-      // Ignore storage errors
+    if (readStorageItem(A11Y_PREFS_STORAGE_KEY) !== null) {
+      const prefs = getA11yPrefs();
+      return {
+        ...base,
+        workoutSettings: {
+          ...base.workoutSettings,
+          highContrast: prefs.contrast === 'high',
+          largeText: prefs.textSize > 100,
+          reducedAnimations: prefs.reduceMotion,
+        },
+      };
     }
     return base;
   });
@@ -310,12 +304,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // (`settings-updated` after a cloud reflection, `storage` from another tab).
   useEffect(() => {
     const adoptExternalWrite = () => {
-      let raw: string | null = null;
-      try {
-        raw = localStorage.getItem('appSettings');
-      } catch {
-        return;
-      }
+      const raw = readStorageItem(APP_SETTINGS_STORAGE_KEY);
       // Nothing there, or it is the value we just wrote: nothing to adopt.
       if (raw === null || raw === lastWrittenRef.current) return;
 
@@ -373,12 +362,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     };
 
-    let hasStoredA11y = false;
-    try {
-      hasStoredA11y = localStorage.getItem(A11Y_PREFS_STORAGE_KEY) !== null;
-    } catch {
-      hasStoredA11y = false;
-    }
+    const hasStoredA11y = readStorageItem(A11Y_PREFS_STORAGE_KEY) !== null;
 
     if (hasStoredA11y) {
       applyA11yPrefsToDocument();
@@ -474,7 +458,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 };
 
 export const useSettings = (): SettingsContextValue => {
-  const context = useContext(SettingsContext);
+  const context = use(SettingsContext);
   if (!context) {
     throw new Error('useSettings must be used within a SettingsProvider');
   }
@@ -490,6 +474,6 @@ export const useSettings = (): SettingsContextValue => {
  * fallbacks render outside the provider (see hooks/useReducedMotion), as do
  * unit tests that mount a subtree on its own.
  */
-export const useOptionalSettings = (): SettingsContextValue | null => useContext(SettingsContext);
+export const useOptionalSettings = (): SettingsContextValue | null => use(SettingsContext);
 
 export default SettingsContext;

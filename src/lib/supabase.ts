@@ -117,16 +117,21 @@ export const timedFetch: typeof fetch = async (input, init) => {
 
   const controller = new AbortController();
   const outer = init?.signal;
+  const onOuterAbort = () => controller.abort(outer?.reason);
   // The caller's own abort (a "stop" button) still cancels the request, the
-  // body included, so this link is never removed.
+  // body included — so on a successful response we keep this link alive for
+  // streaming reads, and only remove it if fetch itself fails before headers.
   if (outer?.aborted) controller.abort(outer.reason);
-  else outer?.addEventListener('abort', () => controller.abort(outer.reason), { once: true });
+  else outer?.addEventListener('abort', onOuterAbort, { once: true });
   const timer = setTimeout(
     () => controller.abort(new DOMException('The server did not answer in time', 'TimeoutError')),
     limit
   );
   try {
     return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    outer?.removeEventListener('abort', onOuterAbort);
+    throw err;
   } finally {
     clearTimeout(timer);
   }

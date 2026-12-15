@@ -1,11 +1,12 @@
 import { AnimatePresence, m } from 'framer-motion';
 import {
-  type ReactNode,
+  type ComponentType,
   Suspense,
   lazy,
   memo,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -63,14 +64,9 @@ function isEditableElement(target: EventTarget | null): boolean {
  * keeping returning sessions off the welcome-sheet chunk during cold boot.
  */
 function WelcomeGuideHost() {
-  const { isWelcomeOpen } = useGuidance();
-  const [everOpened, setEverOpened] = useState(isWelcomeOpen);
+  const { hasOpenedWelcome } = useGuidance();
 
-  useEffect(() => {
-    if (isWelcomeOpen) setEverOpened(true);
-  }, [isWelcomeOpen]);
-
-  if (!everOpened) return null;
+  if (!hasOpenedWelcome) return null;
   return (
     <Suspense fallback={null}>
       <LazyWelcomeGuideSheet />
@@ -97,10 +93,10 @@ function PostAuthInviteRedirect({
 }
 
 export interface AppShellProps {
-  renderRoutes: (location: ReturnType<typeof useLocation>) => ReactNode;
+  RoutesView: ComponentType<{ location: ReturnType<typeof useLocation> }>;
 }
 
-export function AppShell({ renderRoutes }: AppShellProps) {
+export function AppShell({ RoutesView }: AppShellProps) {
   const routeLocation = useLocation();
   const { pathname, search } = routeLocation;
   const navigationType = useNavigationType();
@@ -147,60 +143,56 @@ export function AppShell({ renderRoutes }: AppShellProps) {
 
   // Lightweight global shortcut + custom-event listeners stay mounted in AppShell
   // so CommandPalette and KeyboardShortcutsModal chunks load strictly on demand.
+  const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    // Ctrl+K / Cmd+K — physical KeyK check works on Hebrew keyboard layouts too.
+    if (
+      !isWorkoutActive &&
+      (e.metaKey || e.ctrlKey) &&
+      !e.altKey &&
+      (e.code === 'KeyK' || e.key.toLowerCase() === 'k')
+    ) {
+      const openDialog = document.querySelector('[role="dialog"]');
+      if (openDialog && !commandPaletteOpen) return;
+      e.preventDefault();
+      if (commandPaletteOpen) {
+        closeCommandPalette();
+      } else {
+        openCommandPalette();
+      }
+      return;
+    }
+
+    // `?` (Shift+/) opens the keyboard shortcuts modal.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isEditableElement(e.target)) return;
+    if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
+      const openDialog = document.querySelector('[role="dialog"]');
+      if (openDialog && !shortcutsOpen) return;
+      e.preventDefault();
+      if (shortcutsOpen) {
+        closeShortcuts();
+      } else {
+        openShortcuts();
+      }
+    }
+  });
+
+  const handleOpenShortcutsEvent = useEffectEvent(() => {
+    openShortcuts();
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: React 19 useEffectEvent callbacks are non-reactive
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+K / Cmd+K — physical KeyK check works on Hebrew keyboard layouts too.
-      if (
-        !isWorkoutActive &&
-        (e.metaKey || e.ctrlKey) &&
-        !e.altKey &&
-        (e.code === 'KeyK' || e.key.toLowerCase() === 'k')
-      ) {
-        const openDialog = document.querySelector('[role="dialog"]');
-        if (openDialog && !commandPaletteOpen) return;
-        e.preventDefault();
-        if (commandPaletteOpen) {
-          closeCommandPalette();
-        } else {
-          openCommandPalette();
-        }
-        return;
-      }
-
-      // `?` (Shift+/) opens the keyboard shortcuts modal.
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isEditableElement(e.target)) return;
-      if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
-        const openDialog = document.querySelector('[role="dialog"]');
-        if (openDialog && !shortcutsOpen) return;
-        e.preventDefault();
-        if (shortcutsOpen) {
-          closeShortcuts();
-        } else {
-          openShortcuts();
-        }
-      }
-    };
-
-    const onOpenShortcutsEvent = () => {
-      openShortcuts();
-    };
+    const onKeyDown = (e: KeyboardEvent) => handleGlobalKeyDown(e);
+    const onOpenShortcuts = () => handleOpenShortcutsEvent();
 
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcutsEvent);
+    window.addEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcuts);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcutsEvent);
+      window.removeEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcuts);
     };
-  }, [
-    isWorkoutActive,
-    commandPaletteOpen,
-    shortcutsOpen,
-    openCommandPalette,
-    closeCommandPalette,
-    openShortcuts,
-    closeShortcuts,
-  ]);
+  }, []);
 
   return (
     <DataProvider>
@@ -263,7 +255,9 @@ export function AppShell({ renderRoutes }: AppShellProps) {
                   <Suspense fallback={<PageLoader variant={pageLoaderVariant(pathname)} />}>
                     <AnimatePresence mode="wait" initial={false}>
                       {reduceMotion ? (
-                        <div key={pathname}>{renderRoutes(routeLocation)}</div>
+                        <div key={pathname}>
+                          <RoutesView location={routeLocation} />
+                        </div>
                       ) : (
                         <m.div
                           key={pathname}
@@ -272,7 +266,7 @@ export function AppShell({ renderRoutes }: AppShellProps) {
                           exit={{ opacity: 0, transition: { duration: 0 } }}
                           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         >
-                          {renderRoutes(routeLocation)}
+                          <RoutesView location={routeLocation} />
                         </m.div>
                       )}
                     </AnimatePresence>

@@ -132,9 +132,9 @@ export const matchesMuscleFilter = (
   ex: { targetMuscle?: string; muscleGroup?: string }
 ): boolean => {
   if (filterKey === 'all') return true;
-  const value = resolveMuscleKey(ex);
+  const lower = resolveMuscleKey(ex).toLowerCase();
   const covered = FILTER_COVERAGE[filterKey];
-  if (covered) return covered.some((entry) => entry.toLowerCase() === value.toLowerCase());
+  if (covered) return covered.some((entry) => entry.toLowerCase() === lower);
   // Unknown chip (user-authored muscle): fall back to an exact match.
-  return value.toLowerCase() === filterKey.toLowerCase();
+  return lower === filterKey.toLowerCase();
 };

@@ -18,8 +18,8 @@ import type React from 'react';
 import {
   type ReactNode,
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -203,7 +203,7 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 };
 
 export const useCoach = (): CoachContextValue => {
-  const ctx = useContext(CoachContext);
+  const ctx = use(CoachContext);
   if (!ctx) {
     throw new Error('useCoach must be used within a CoachProvider');
   }

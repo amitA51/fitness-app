@@ -11,8 +11,8 @@ import type React from 'react';
 import {
   type ReactNode,
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -47,7 +47,7 @@ interface DataContextValue {
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
 export const useData = () => {
-  const context = useContext(DataContext);
+  const context = use(DataContext);
   if (!context) {
     throw new Error('useData must be used within DataProvider');
   }
@@ -71,22 +71,27 @@ export const DataProvider: React.FC<DataProviderProps> = ({ children }) => {
     try {
       logger.db.info('Loading session history from IndexedDB...');
       const loadedSessions = await getWorkoutSessions(SESSION_HISTORY_LIMIT);
-      if (requestSeq !== requestSeqRef.current) return;
-      setSessions(loadedSessions);
-      setError(null);
-      logger.db.info('Sessions loaded successfully', { sessions: loadedSessions.length });
+      if (requestSeq === requestSeqRef.current) {
+        setSessions(loadedSessions);
+        setError(null);
+        logger.db.info('Sessions loaded successfully', { sessions: loadedSessions.length });
+      }
     } catch (err) {
-      if (requestSeq !== requestSeqRef.current) return;
-      logger.db.error('Failed to load data', err);
-      setError(err instanceof Error ? err.message : 'Failed to load data');
+      if (requestSeq === requestSeqRef.current) {
+        logger.db.error('Failed to load data', err);
+        setError(err instanceof Error ? err.message : 'Failed to load data');
+      }
     }
   }, []);
 
   const refreshData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    await loadData();
-    setLoading(false);
+    try {
+      await loadData();
+    } finally {
+      setLoading(false);
+    }
   }, [loadData]);
 
   useEffect(() => {

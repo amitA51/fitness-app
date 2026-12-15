@@ -58,7 +58,9 @@ export const webPlatform: PlatformAdapter = {
         const sentinel = await navigator.wakeLock.request('screen');
         return {
           release: () => {
-            sentinel.release();
+            void sentinel.release().catch(() => {
+              /* sentinel may already have been released by the OS */
+            });
           },
         };
       }

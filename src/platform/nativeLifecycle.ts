@@ -133,20 +133,28 @@ let installed = false;
 /** Save the route on background, route deep links. Native shells only. */
 export async function installNativeLifecycle(): Promise<void> {
   if (installed || !isNativePlatform()) return;
-  const app = await loadCapacitorPlugin<AppPlugin>('App');
-  if (!app) return;
   installed = true;
-
-  await app.plugin.addListener('appStateChange', ({ isActive }) => {
-    try {
-      if (isActive) localStorage.removeItem(LAST_ROUTE_KEY);
-      else localStorage.setItem(LAST_ROUTE_KEY, serializeRoute(currentAppPath(), Date.now()));
-    } catch {
-      /* storage full or blocked: resume falls back to home */
+  try {
+    const app = await loadCapacitorPlugin<AppPlugin>('App');
+    if (!app) {
+      installed = false;
+      return;
     }
-  });
-  await app.plugin.addListener('appUrlOpen', ({ url }) => openDeepLink(url));
 
-  const launch = await app.plugin.getLaunchUrl().catch(() => undefined);
-  if (launch?.url) openDeepLink(launch.url);
+    await app.plugin.addListener('appStateChange', ({ isActive }) => {
+      try {
+        if (isActive) localStorage.removeItem(LAST_ROUTE_KEY);
+        else localStorage.setItem(LAST_ROUTE_KEY, serializeRoute(currentAppPath(), Date.now()));
+      } catch {
+        /* storage full or blocked: resume falls back to home */
+      }
+    });
+    await app.plugin.addListener('appUrlOpen', ({ url }) => openDeepLink(url));
+
+    const launch = await app.plugin.getLaunchUrl().catch(() => undefined);
+    if (launch?.url) openDeepLink(launch.url);
+  } catch (err) {
+    installed = false;
+    throw err;
+  }
 }

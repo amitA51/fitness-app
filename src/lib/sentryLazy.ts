@@ -34,10 +34,15 @@ let loadPromise: Promise<SentryModule> | null = null;
  */
 export function loadSentry(): Promise<SentryModule> {
   if (!loadPromise) {
-    loadPromise = import('@sentry/react').then((mod) => {
-      sentry = mod;
-      return mod;
-    });
+    loadPromise = import('@sentry/react')
+      .then((mod) => {
+        sentry = mod;
+        return mod;
+      })
+      .catch((err: unknown) => {
+        loadPromise = null;
+        throw err;
+      });
   }
   return loadPromise;
 }

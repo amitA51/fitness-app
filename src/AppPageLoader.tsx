@@ -18,16 +18,16 @@ interface PageLoaderProps {
   variant?: PageLoaderVariant;
 }
 
-function ShimmerBlock({ height, radius = 0 }: { height: number; radius?: number }) {
+function ShimmerBlock({ height, radius = 12 }: { height: number; radius?: number }) {
   return (
     <div
-      className="animate-shimmer"
+      aria-hidden="true"
+      className="animate-shimmer mb-4 border border-[var(--color-border)]"
       style={{
         height,
         borderRadius: radius,
         background: SHIMMER_BG,
         backgroundSize: '200% 100%',
-        marginBottom: 16,
       }}
     />
   );
@@ -36,38 +36,39 @@ function ShimmerBlock({ height, radius = 0 }: { height: number; radius?: number 
 /** Masthead bar + body silhouette keyed to the page family. */
 export function PageLoader({ variant = 'default' }: PageLoaderProps) {
   return (
-    <div
-      className="min-h-screen min-h-[100dvh]"
-      role="status"
+    <output
+      dir="rtl"
+      lang="he"
+      className="block min-h-screen min-h-[100dvh] bg-[var(--fs-bg)]"
       aria-live="polite"
+      aria-busy="true"
       aria-label="טוען"
-      style={{ background: 'var(--fs-bg)' }}
     >
-      <div style={{ padding: '24px 20px' }}>
+      <div className="mx-auto max-w-3xl px-5 py-6">
         {/* Masthead bar — the solid block every screen opens with. */}
-        <ShimmerBlock height={104} />
+        <ShimmerBlock height={104} radius={16} />
 
         {variant === 'list' ? (
           // List family (history, rosters): a stack of short rows.
           <>
-            <ShimmerBlock height={64} radius={8} />
-            <ShimmerBlock height={64} radius={8} />
-            <ShimmerBlock height={64} radius={8} />
+            <ShimmerBlock height={64} radius={12} />
+            <ShimmerBlock height={64} radius={12} />
+            <ShimmerBlock height={64} radius={12} />
           </>
         ) : variant === 'detail' ? (
           // Detail family: one tall hero block + a shorter supporting block.
           <>
-            <ShimmerBlock height={220} radius={8} />
-            <ShimmerBlock height={96} radius={8} />
+            <ShimmerBlock height={220} radius={16} />
+            <ShimmerBlock height={96} radius={12} />
           </>
         ) : (
           // Default: a 2-card silhouette mirroring typical page chrome.
           <>
-            <ShimmerBlock height={96} radius={8} />
-            <ShimmerBlock height={180} radius={8} />
+            <ShimmerBlock height={96} radius={12} />
+            <ShimmerBlock height={180} radius={16} />
           </>
         )}
       </div>
-    </div>
+    </output>
   );
 }

@@ -256,7 +256,7 @@ export interface ProgramExtras {
   // Verbatim-from-PDF presentation fields so the UI never re-parses strings:
   /** Rep range, e.g. "8-10" (render LTR/bdi). */
   repRange?: string;
-  /** Human rest range in Hebrew, e.g. "3–5 דק'" (already formatted with en-dash). */
+  /** Human rest range in Hebrew, e.g. "3–5 דק׳" (already formatted with en-dash). */
   restRange?: string;
   /** Low end of the rest range, in seconds (timer target). */
   restSecondsMin?: number;
