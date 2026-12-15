@@ -47,6 +47,27 @@ const VIEW_BADGE_HE: Record<CameraView, string> = {
   any: 'צד או חזית',
 };
 
+/** Render Hebrew distance like "2–3 מ׳" with LTR-isolated numerals so RTL never flips it to "מ׳ 2–3". */
+function DistanceHe({ distanceM, color }: { distanceM: string; color?: string }) {
+  const match = /^([0-9.,–-]+)\s*(.+)$/.exec(distanceM.trim());
+  if (!match) {
+    return (
+      <span dir="rtl" style={{ unicodeBidi: 'isolate', whiteSpace: 'nowrap', color }}>
+        {distanceM}
+      </span>
+    );
+  }
+  const [, digits, unit] = match;
+  return (
+    <span dir="rtl" style={{ unicodeBidi: 'isolate', whiteSpace: 'nowrap', color }}>
+      <span dir="ltr" className="kinetic-number">
+        {digits}
+      </span>{' '}
+      {unit}
+    </span>
+  );
+}
+
 const PHASE_MOVE_MS = 920;
 const PHASE_DWELL_MS = 380;
 const PHASE_WRAP_SHORT_MS = 260;
@@ -265,6 +286,92 @@ function computeAngleArc(
   };
 }
 
+function jointTravel(phases: readonly ExercisePhase[], key: StickJointKey): number {
+  let total = 0;
+  for (let i = 0; i < phases.length; i++) {
+    const a = phases[i]?.joints[key];
+    const b = phases[(i + 1) % phases.length]?.joints[key];
+    if (a && b) total += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return total;
+}
+
+/** Pick the joint whose motion arc best visualizes the exercise's real bar/body path. */
+function pickTrailJoint(
+  phases: readonly ExercisePhase[],
+  focusJoint: StickJointKey | undefined
+): StickJointKey | null {
+  if (phases.length < 2) return null;
+  if (focusJoint && jointTravel(phases, focusJoint) >= 10) return focusJoint;
+  const candidates: readonly StickJointKey[] = ['hipL', 'wristL', 'shoulderL', 'kneeL', 'ankleL'];
+  let best: StickJointKey | null = null;
+  let bestDist = 4;
+  for (const key of candidates) {
+    const d = jointTravel(phases, key);
+    if (d > bestDist) {
+      bestDist = d;
+      best = key;
+    }
+  }
+  return best;
+}
+
+function buildMotionTrailPath(
+  phases: readonly ExercisePhase[],
+  timeline: { readonly segments: readonly CycleSegment[]; readonly totalMs: number },
+  joint: StickJointKey,
+  steps = 28
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * timeline.totalMs;
+    const p = sampleTimeline(phases, timeline, t).joints[joint];
+    pts.push(`${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function buildRecentTailPath(
+  phases: readonly ExercisePhase[],
+  timeline: { readonly segments: readonly CycleSegment[]; readonly totalMs: number },
+  joint: StickJointKey,
+  elapsedMs: number,
+  windowMs = 340,
+  steps = 10
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = elapsedMs - windowMs + (windowMs * i) / steps;
+    const p = sampleTimeline(phases, timeline, t).joints[joint];
+    pts.push(`${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function computeFloorShadow(
+  joints: StickJoints,
+  floorY: number
+): { readonly cx: number; readonly rx: number; readonly opacity: number } {
+  const xs: number[] = [];
+  let lowestY = 0;
+  for (const key of STICK_JOINT_KEYS) {
+    const p = joints[key];
+    xs.push(p.x);
+    if (p.y > lowestY) lowestY = p.y;
+  }
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const cx = (minX + maxX) / 2;
+  const clearance = Math.max(0, floorY - lowestY);
+  const closeness = Math.max(0.28, 1 - clearance / 30);
+  const baseSpan = Math.max(12, Math.min(34, (maxX - minX) * 0.55 + 9));
+  return {
+    cx,
+    rx: baseSpan * (0.78 + 0.22 * closeness),
+    opacity: 0.42 * closeness,
+  };
+}
+
 interface KinematicFigureProps {
   guide: ExerciseGuide;
   joints: StickJoints;
@@ -274,6 +381,8 @@ interface KinematicFigureProps {
   guideFocusJoint?: StickJointKey;
   activeFocusPhase: ExercisePhase | null;
   focusOpacity: number;
+  trailTrackPath?: string | null;
+  trailTailPath?: string | null;
   mini?: boolean;
 }
 
@@ -287,11 +396,18 @@ const KinematicFigure = memo<KinematicFigureProps>(
     guideFocusJoint,
     activeFocusPhase,
     focusOpacity,
+    trailTrackPath = null,
+    trailTailPath = null,
     mini = false,
   }) => {
     const uid = useId().replace(/:/g, '');
     const glowId = `efg-glow-${uid}`;
+    const shadowGradId = `efg-shadow-${uid}`;
     const bilateral = isBilateralPose(guide, joints);
+    const floorShadow = useMemo(
+      () => (floorY !== undefined ? computeFloorShadow(joints, floorY) : null),
+      [joints, floorY]
+    );
     const primeBones = useMemo(
       () => getPrimeBones(activeFocusPhase?.focusJoint ?? guideFocusJoint, bilateral),
       [activeFocusPhase?.focusJoint, guideFocusJoint, bilateral]
@@ -354,11 +470,26 @@ const KinematicFigure = memo<KinematicFigureProps>(
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <radialGradient id={shadowGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#000000" stopOpacity="0.85" />
+            <stop offset="62%" stopColor="#000000" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+          </radialGradient>
         </defs>
 
-        {/* Reference floor line */}
+        {/* Reference floor line & grounded contact shadow */}
         {floorY !== undefined && (
           <g aria-hidden>
+            {floorShadow && (
+              <ellipse
+                cx={floorShadow.cx}
+                cy={floorY + 0.8}
+                rx={floorShadow.rx}
+                ry={mini ? 2.4 : 3.2}
+                fill={`url(#${shadowGradId})`}
+                opacity={floorShadow.opacity}
+              />
+            )}
             <line
               x1={8}
               y1={floorY}
@@ -375,9 +506,36 @@ const KinematicFigure = memo<KinematicFigureProps>(
                 x2={78}
                 y2={floorY}
                 stroke="var(--fs-accent)"
-                strokeOpacity={0.32}
-                strokeWidth={1.1}
+                strokeOpacity={0.34}
+                strokeWidth={1.15}
                 strokeLinecap="round"
+              />
+            )}
+          </g>
+        )}
+
+        {/* Biomechanical joint motion-trail arc */}
+        {trailTrackPath && !mini && (
+          <g aria-hidden>
+            <path
+              d={trailTrackPath}
+              fill="none"
+              stroke="var(--fs-accent)"
+              strokeOpacity={0.26}
+              strokeWidth={1.15}
+              strokeDasharray="1.8 2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {trailTailPath && (
+              <path
+                d={trailTailPath}
+                fill="none"
+                stroke="var(--fs-accent)"
+                strokeOpacity={0.74}
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             )}
           </g>
@@ -536,17 +694,22 @@ const KinematicFigure = memo<KinematicFigureProps>(
           ))}
         </g>
 
-        {/* Athletic head */}
-        <circle
-          cx={head.x}
-          cy={head.y}
-          r={3.5 * strokeScale}
-          fill="var(--fs-rubber)"
-          stroke="rgba(255,255,255,0.92)"
-          strokeWidth={1.5 * strokeScale}
-        />
+        {/* Athletic head with subtle studio specular rim */}
+        <g aria-hidden>
+          <circle
+            cx={head.x}
+            cy={head.y}
+            r={3.5 * strokeScale}
+            fill="var(--fs-rubber)"
+            stroke="rgba(255,255,255,0.92)"
+            strokeWidth={1.5 * strokeScale}
+          />
+          {!mini && (
+            <circle cx={head.x - 1.1} cy={head.y - 1.1} r={0.85} fill="rgba(255,255,255,0.45)" />
+          )}
+        </g>
 
-        {/* Machined joint nodes */}
+        {/* Machined joint nodes with specular highlights */}
         {STICK_JOINT_KEYS.map((key) => {
           if (key === 'head' || key === 'neck') return null;
           const p = joints[key];
@@ -568,7 +731,7 @@ const KinematicFigure = memo<KinematicFigureProps>(
                 <circle
                   cx={p.x}
                   cy={p.y}
-                  r={4.2 * strokeScale}
+                  r={4.4 * strokeScale}
                   fill="var(--fs-accent)"
                   fillOpacity={0.26 * focusOpacity}
                 />
@@ -576,17 +739,25 @@ const KinematicFigure = memo<KinematicFigureProps>(
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={(isFocus ? 2.3 : 1.55) * strokeScale}
+                r={(isFocus ? 2.35 : 1.6) * strokeScale}
                 fill={isFocus ? 'var(--fs-accent)' : 'var(--fs-rubber)'}
                 stroke={
                   isFocus
                     ? 'var(--color-ink-on-dark)'
                     : isFar
                       ? 'rgba(255,255,255,0.45)'
-                      : 'rgba(255,255,255,0.92)'
+                      : 'rgba(255,255,255,0.94)'
                 }
-                strokeWidth={(isFocus ? 1.1 : 0.95) * strokeScale}
+                strokeWidth={(isFocus ? 1.15 : 0.95) * strokeScale}
               />
+              {!mini && !isFar && (
+                <circle
+                  cx={p.x - 0.5}
+                  cy={p.y - 0.5}
+                  r={isFocus ? 0.65 : 0.45}
+                  fill="rgba(255,255,255,0.72)"
+                />
+              )}
             </g>
           );
         })}
@@ -619,10 +790,20 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
     );
 
     const [playing, setPlaying] = useState<boolean>(() => !reducedMotion);
+    const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
     const [manualPhaseIdx, setManualPhaseIdx] = useState<number>(() =>
       reducedMotion ? firstFocusIdx : 0
     );
     const [elapsedMs, setElapsedMs] = useState<number>(0);
+
+    const trailJoint = useMemo(
+      () => pickTrailJoint(guide.phases, guideFocusJoint),
+      [guide.phases, guideFocusJoint]
+    );
+    const trailTrackPath = useMemo(
+      () => (trailJoint ? buildMotionTrailPath(guide.phases, timeline, trailJoint) : null),
+      [guide.phases, timeline, trailJoint]
+    );
 
     // Sync playing state with reduced motion changes.
     useEffect(() => {
@@ -649,7 +830,7 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
       let lastTs: number | null = null;
       const tick = (now: number) => {
         if (lastTs != null) {
-          const dt = Math.min(80, Math.max(0, now - lastTs));
+          const dt = Math.min(80, Math.max(0, now - lastTs)) * playbackRate;
           setElapsedMs((prev) => (prev + dt) % timeline.totalMs);
         }
         lastTs = now;
@@ -657,7 +838,16 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
       };
       rafId = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(rafId);
-    }, [playing, reducedMotion, timeline.totalMs]);
+    }, [playing, reducedMotion, playbackRate, timeline.totalMs]);
+
+    const toggleSpeed = useCallback(() => {
+      setPlaybackRate((prev) => (prev === 1 ? 0.5 : 1));
+    }, []);
+
+    const trailTailPath = useMemo(() => {
+      if (!trailJoint || !playing || reducedMotion || mode === 'pip') return null;
+      return buildRecentTailPath(guide.phases, timeline, trailJoint, elapsedMs);
+    }, [trailJoint, playing, reducedMotion, mode, guide.phases, timeline, elapsedMs]);
 
     const pose: FramePose = useMemo(() => {
       if (playing && !reducedMotion) {
@@ -937,389 +1127,448 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
             </div>
           ))}
 
-        {/* Machined dark kinematic viewport */}
+        {/* Main studio body: 2-column split on desktop (animation + phases | placement + steps + checks) */}
         <div
-          style={{
-            position: 'relative',
-            height: compact ? 132 : 216,
-            borderRadius: 'var(--radius-lg)',
-            background:
-              'radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--fs-accent) 16%, var(--fs-rubber)) 0%, var(--fs-rubber) 78%)',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
-          }}
+          className={
+            compact
+              ? 'flex flex-col gap-2'
+              : 'grid grid-cols-1 lg:grid-cols-[minmax(300px,360px)_1fr] lg:items-start gap-3.5 lg:gap-5'
+          }
         >
-          {/* Top-start camera view badge */}
-          <span
-            style={{
-              position: 'absolute',
-              top: 10,
-              insetInlineStart: 10,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-full)',
-              background: 'rgba(0, 0, 0, 0.56)',
-              border: '1px solid rgba(255, 255, 255, 0.14)',
-              color: INK,
-              fontSize: 11.5,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-            }}
+          <div
+            style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10, minWidth: 0 }}
           >
-            <Camera size={12} aria-hidden style={{ color: 'var(--fs-accent)' }} />
-            {VIEW_BADGE_HE[guide.view]}
-          </span>
-
-          {/* Top-end Play / Pause toggle (>= 44x44 touch target) */}
-          {!reducedMotion && (
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={playing ? 'השהיית ההדגמה' : 'הפעלת ההדגמה'}
-              aria-pressed={playing}
-              className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            {/* Machined dark kinematic viewport */}
+            <div
+              className={compact ? undefined : 'lg:h-[264px]'}
               style={{
-                position: 'absolute',
-                top: 6,
-                insetInlineEnd: 6,
-                width: 44,
-                height: 44,
-                borderRadius: 'var(--radius-full)',
-                display: 'inline-flex',
+                position: 'relative',
+                height: compact ? 132 : 216,
+                borderRadius: 'var(--radius-lg)',
+                background:
+                  'radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--fs-accent) 16%, var(--fs-rubber)) 0%, var(--fs-rubber) 78%)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0, 0, 0, 0.56)',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                color: INK,
+                overflow: 'hidden',
               }}
             >
-              {playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
-            </button>
-          )}
-
-          {/* Centered SVG kinematic skeleton */}
-          <div
-            style={{
-              width: compact ? 108 : 178,
-              height: compact ? 108 : 178,
-              marginBottom: compact ? 12 : 14,
-            }}
-          >
-            <KinematicFigure
-              guide={guide}
-              joints={pose.joints}
-              barLine={pose.barLine}
-              floorY={floorY}
-              benchRect={benchRect}
-              guideFocusJoint={guideFocusJoint}
-              activeFocusPhase={pose.focusPhase}
-              focusOpacity={pose.focusOpacity}
-            />
-          </div>
-
-          {/* Live phase pill */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 8,
-              insetInline: 10,
-              display: 'flex',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 12px',
-                borderRadius: 'var(--radius-full)',
-                background: 'rgba(0, 0, 0, 0.68)',
-                border: `1px solid ${
-                  pose.focusPhase
-                    ? 'color-mix(in srgb, var(--fs-accent) 55%, transparent)'
-                    : 'rgba(255, 255, 255, 0.14)'
-                }`,
-                color: INK,
-                fontSize: 12,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <span>{currentPhase.labelHe}</span>
-              {currentPhase.targetAngleDeg !== undefined && (
+              {/* Top-start camera view badge (omitted when outer card header already renders it via hideHeader) */}
+              {!hideHeader && (
                 <span
-                  dir="ltr"
-                  className="kinetic-number"
-                  style={{ color: 'var(--fs-accent)', fontWeight: 700 }}
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    insetInlineStart: 10,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '4px 10px',
+                    borderRadius: 'var(--radius-full)',
+                    background: 'rgba(0, 0, 0, 0.56)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: INK,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                  }}
                 >
-                  {currentPhase.targetAngleDeg}°
+                  <Camera size={12} aria-hidden style={{ color: 'var(--fs-accent)' }} />
+                  {VIEW_BADGE_HE[guide.view]}
                 </span>
               )}
-            </span>
-          </div>
-        </div>
 
-        {/* Interactive phase step pills (>= 44px touch target) */}
-        <div
-          role="group"
-          aria-label="שלבי התנועה"
-          style={{
-            display: 'flex',
-            gap: 6,
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
-            paddingBlock: 1,
-          }}
-        >
-          {guide.phases.map((phase, idx) => {
-            const active = idx === pose.activeIdx;
-            return (
-              <button
-                key={`${phase.labelHe}-${idx}`}
-                type="button"
-                onClick={() => selectPhase(idx)}
-                aria-pressed={active}
-                className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              {/* Top-end playback speed (0.5x / 1x) + Play / Pause controls (>= 44x44 touch targets) */}
+              {!reducedMotion && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    insetInlineEnd: 6,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    zIndex: 2,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={toggleSpeed}
+                    aria-label={playbackRate === 0.5 ? 'מהירות הדגמה רגילה' : 'הילוך איטי להדגמה'}
+                    aria-pressed={playbackRate === 0.5}
+                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    style={{
+                      minWidth: 44,
+                      height: 44,
+                      padding: '0 10px',
+                      borderRadius: 'var(--radius-full)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background:
+                        playbackRate === 0.5
+                          ? 'color-mix(in srgb, var(--fs-accent) 22%, rgba(0, 0, 0, 0.72))'
+                          : 'rgba(0, 0, 0, 0.56)',
+                      border:
+                        playbackRate === 0.5
+                          ? '1px solid var(--fs-accent)'
+                          : '1px solid rgba(255, 255, 255, 0.18)',
+                      color: playbackRate === 0.5 ? 'var(--fs-accent)' : INK,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span dir="ltr" className="kinetic-number">
+                      {playbackRate === 0.5 ? '0.5×' : '1×'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    aria-label={playing ? 'השהיית ההדגמה' : 'הפעלת ההדגמה'}
+                    aria-pressed={playing}
+                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 'var(--radius-full)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'rgba(0, 0, 0, 0.56)',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      color: INK,
+                    }}
+                  >
+                    {playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
+                  </button>
+                </div>
+              )}
+
+              {/* Centered SVG kinematic skeleton */}
+              <div
+                className={compact ? undefined : 'lg:w-[206px] lg:h-[206px]'}
                 style={{
-                  flex: '1 0 auto',
-                  minHeight: 44,
-                  padding: '0 12px',
-                  borderRadius: 'var(--radius-full)',
-                  fontSize: 12.5,
-                  fontWeight: active ? 700 : 500,
-                  whiteSpace: 'nowrap',
-                  display: 'inline-flex',
-                  alignItems: 'center',
+                  width: compact ? 108 : 178,
+                  height: compact ? 108 : 178,
+                  marginBottom: compact ? 12 : 14,
+                }}
+              >
+                <KinematicFigure
+                  guide={guide}
+                  joints={pose.joints}
+                  barLine={pose.barLine}
+                  floorY={floorY}
+                  benchRect={benchRect}
+                  guideFocusJoint={guideFocusJoint}
+                  activeFocusPhase={pose.focusPhase}
+                  focusOpacity={pose.focusOpacity}
+                  trailTrackPath={trailTrackPath}
+                  trailTailPath={trailTailPath}
+                />
+              </div>
+
+              {/* Live phase pill */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 8,
+                  insetInline: 10,
+                  display: 'flex',
                   justifyContent: 'center',
-                  gap: 6,
-                  color: active ? 'var(--color-ink-on-accent)' : inkPrimary,
-                  background: active ? 'var(--fs-accent)' : chipBg,
-                  border: active ? '1px solid var(--fs-accent)' : `1px solid ${cardBorder}`,
+                  pointerEvents: 'none',
                 }}
               >
                 <span
-                  dir="ltr"
-                  className="kinetic-number"
-                  style={{ fontSize: 11, opacity: active ? 0.85 : 0.7 }}
-                >
-                  {idx + 1}
-                </span>
-                <span>{phase.labelHe}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Compact footer: target cue + concise phone placement strip */}
-        {compact ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 12.5,
-                lineHeight: 1.3,
-                fontWeight: 700,
-                color: accentText,
-                textAlign: 'center',
-              }}
-            >
-              {guide.targetCue}
-            </p>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 11.5,
-                lineHeight: 1.3,
-                color: inkMuted,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                flexWrap: 'wrap',
-              }}
-            >
-              <Smartphone size={13} aria-hidden />
-              <span>{HEIGHT_LABEL_HE[guide.phonePlacement.height]}</span>
-              <span aria-hidden>·</span>
-              <span dir="ltr" className="kinetic-number">
-                {guide.phonePlacement.distanceM}
-              </span>
-              <span aria-hidden>·</span>
-              <span>{VIEW_BADGE_HE[guide.view]}</span>
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Phone placement block */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 10,
-                padding: '10px 12px',
-                borderRadius: 'var(--radius-md)',
-                background: chipBg,
-              }}
-            >
-              <Smartphone
-                size={17}
-                aria-hidden
-                style={{ color: accentText, flexShrink: 0, marginTop: 2 }}
-              />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                <div
                   style={{
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                    fontSize: 12.5,
+                    gap: 6,
+                    padding: '4px 12px',
+                    borderRadius: 'var(--radius-full)',
+                    background: 'rgba(0, 0, 0, 0.68)',
+                    border: `1px solid ${
+                      pose.focusPhase
+                        ? 'color-mix(in srgb, var(--fs-accent) 55%, transparent)'
+                        : 'rgba(255, 255, 255, 0.14)'
+                    }`,
+                    color: INK,
+                    fontSize: 12,
                     fontWeight: 700,
-                    color: inkPrimary,
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <span>{VIEW_BADGE_HE[guide.view]}</span>
-                  <span aria-hidden style={{ color: inkMuted }}>
-                    ·
-                  </span>
-                  <span>{HEIGHT_LABEL_HE[guide.phonePlacement.height]}</span>
-                  <span aria-hidden style={{ color: inkMuted }}>
-                    ·
-                  </span>
-                  <span dir="ltr" className="kinetic-number" style={{ color: accentText }}>
-                    {guide.phonePlacement.distanceM}
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: inkMuted }}>
-                  {guide.phonePlacement.angleHe}
-                </p>
+                  <span>{currentPhase.labelHe}</span>
+                  {currentPhase.targetAngleDeg !== undefined && (
+                    <span
+                      dir="ltr"
+                      className="kinetic-number"
+                      style={{ color: 'var(--fs-accent)', fontWeight: 700 }}
+                    >
+                      {currentPhase.targetAngleDeg}°
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
 
-            {/* 3-step checklist */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <h4
-                style={{
-                  margin: 0,
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  color: inkMuted,
-                }}
-              >
-                איך לבצע נכון
-              </h4>
-              <ol
-                style={{
-                  margin: 0,
-                  padding: 0,
-                  listStyle: 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
-                {guide.steps.map((step, i) => (
-                  <li
-                    key={step}
+            {/* Interactive phase step pills (>= 44px touch target) with soft inline-end fade mask */}
+            <div
+              role="group"
+              aria-label="שלבי התנועה"
+              style={{
+                display: 'flex',
+                gap: 6,
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
+                paddingBlock: 1,
+                paddingInlineEnd: 18,
+                maskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
+              }}
+            >
+              {guide.phases.map((phase, idx) => {
+                const active = idx === pose.activeIdx;
+                return (
+                  <button
+                    key={`${phase.labelHe}-${idx}`}
+                    type="button"
+                    onClick={() => selectPhase(idx)}
+                    aria-pressed={active}
+                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 10,
-                      fontSize: 13.5,
-                      lineHeight: 1.5,
-                      color: inkPrimary,
+                      flex: '1 0 auto',
+                      minHeight: 44,
+                      padding: '0 12px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: 12.5,
+                      fontWeight: active ? 700 : 500,
+                      whiteSpace: 'nowrap',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      color: active ? 'var(--color-ink-on-accent)' : inkPrimary,
+                      background: active ? 'var(--fs-accent)' : chipBg,
+                      border: active ? '1px solid var(--fs-accent)' : `1px solid ${cardBorder}`,
                     }}
                   >
                     <span
                       dir="ltr"
                       className="kinetic-number"
-                      aria-hidden
-                      style={{
-                        width: 22,
-                        height: 22,
-                        flexShrink: 0,
-                        marginTop: 1,
-                        borderRadius: 'var(--radius-full)',
-                        background: chipBg,
-                        color: accentText,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
+                      style={{ fontSize: 11, opacity: active ? 0.85 : 0.7 }}
                     >
-                      {i + 1}
+                      {idx + 1}
                     </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
+                    <span>{phase.labelHe}</span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            {/* What the camera checks (mistake badges from RULE) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <h4
+          {/* Compact footer OR full cues column (adjacent to animation on desktop) */}
+          {compact ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <p
                 style={{
                   margin: 0,
-                  fontFamily: 'var(--font-body)',
                   fontSize: 12.5,
+                  lineHeight: 1.3,
                   fontWeight: 700,
-                  color: inkMuted,
+                  color: accentText,
+                  textAlign: 'center',
                 }}
               >
-                מה המצלמה בודקת
-              </h4>
-              <ul
+                {guide.targetCue}
+              </p>
+              <p
                 style={{
                   margin: 0,
-                  padding: 0,
-                  listStyle: 'none',
+                  fontSize: 11.5,
+                  lineHeight: 1.3,
+                  color: inkMuted,
                   display: 'flex',
-                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   gap: 6,
+                  flexWrap: 'wrap',
                 }}
               >
-                {guide.mistakes.map((ruleId) => {
-                  const rule = RULE[ruleId];
-                  return (
+                <Smartphone size={13} aria-hidden />
+                <span>{HEIGHT_LABEL_HE[guide.phonePlacement.height]}</span>
+                <span aria-hidden>·</span>
+                <DistanceHe distanceM={guide.phonePlacement.distanceM} />
+                <span aria-hidden>·</span>
+                <span>{VIEW_BADGE_HE[guide.view]}</span>
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+              {/* Phone placement block */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-md)',
+                  background: chipBg,
+                }}
+              >
+                <Smartphone
+                  size={17}
+                  aria-hidden
+                  style={{ color: accentText, flexShrink: 0, marginTop: 2 }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: inkPrimary,
+                    }}
+                  >
+                    <span>{VIEW_BADGE_HE[guide.view]}</span>
+                    <span aria-hidden style={{ color: inkMuted }}>
+                      ·
+                    </span>
+                    <span>{HEIGHT_LABEL_HE[guide.phonePlacement.height]}</span>
+                    <span aria-hidden style={{ color: inkMuted }}>
+                      ·
+                    </span>
+                    <DistanceHe distanceM={guide.phonePlacement.distanceM} color={accentText} />
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: inkMuted }}>
+                    {guide.phonePlacement.angleHe}
+                  </p>
+                </div>
+              </div>
+
+              {/* 3-step checklist */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h4
+                  style={{
+                    margin: 0,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: inkMuted,
+                  }}
+                >
+                  איך לבצע נכון
+                </h4>
+                <ol
+                  style={{
+                    margin: 0,
+                    padding: 0,
+                    listStyle: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  {guide.steps.map((step, i) => (
                     <li
-                      key={ruleId}
+                      key={step}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '6px 10px',
-                        borderRadius: 'var(--radius-full)',
-                        background: 'color-mix(in srgb, var(--fs-warn) 12%, transparent)',
-                        border: '1px solid color-mix(in srgb, var(--fs-warn) 32%, transparent)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 10,
+                        fontSize: 13.5,
+                        lineHeight: 1.5,
                         color: inkPrimary,
-                        fontSize: 12.5,
-                        fontWeight: 600,
                       }}
                     >
-                      <AlertTriangle
-                        size={13}
-                        strokeWidth={2.3}
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
                         aria-hidden
-                        style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
-                      />
-                      <span>{rule.name}</span>
+                        style={{
+                          width: 22,
+                          height: 22,
+                          flexShrink: 0,
+                          marginTop: 1,
+                          borderRadius: 'var(--radius-full)',
+                          background: chipBg,
+                          color: accentText,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {i + 1}
+                      </span>
+                      <span>{step}</span>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ol>
+              </div>
+
+              {/* What the camera checks (mistake badges from RULE) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h4
+                  style={{
+                    margin: 0,
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: inkMuted,
+                  }}
+                >
+                  מה המצלמה בודקת
+                </h4>
+                <ul
+                  style={{
+                    margin: 0,
+                    padding: 0,
+                    listStyle: 'none',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                  }}
+                >
+                  {guide.mistakes.map((ruleId) => {
+                    const rule = RULE[ruleId];
+                    return (
+                      <li
+                        key={ruleId}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: 'var(--radius-full)',
+                          background: 'color-mix(in srgb, var(--fs-warn) 12%, transparent)',
+                          border: '1px solid color-mix(in srgb, var(--fs-warn) 32%, transparent)',
+                          color: inkPrimary,
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                        }}
+                      >
+                        <AlertTriangle
+                          size={13}
+                          strokeWidth={2.3}
+                          aria-hidden
+                          style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
+                        />
+                        <span>{rule.name}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
-          </>
-        )}
+          )}
+        </div>
       </section>
     );
   }

@@ -16,7 +16,20 @@ import {
   type ViewVote,
   createAnalyser,
 } from './analyser';
-import { BONES, DOTS, type Landmark } from './geometry';
+import {
+  EXERCISE_GUIDES,
+  type Point2D,
+  STICK_BONES,
+  STICK_JOINT_KEYS,
+  type StickJointKey,
+} from './exerciseGuides';
+import { BONES, DOTS, type Landmark, P } from './geometry';
+import {
+  type LightingReading,
+  type SignalBars,
+  computePoseConfidence,
+  createLightingSampler,
+} from './lighting';
 import { createAngleSmoother, createLandmarkSmoother } from './oneEuroFilter';
 import { type PoseModel, loadPoseModel } from './poseModel';
 import {
@@ -45,6 +58,270 @@ const TELEMETRY_INTERVAL_MS = 100;
 const DEFAULT_WARN_COLOR = '#e26e3f';
 /** Upper-body-only families whose framing brackets check torso + arms instead of full legs. */
 const UPPER_FRAMING_KINDS: ReadonlySet<MoveKind> = new Set(['raise', 'shrugs', 'pullup']);
+const FLOOR_GHOST_KINDS: ReadonlySet<MoveKind> = new Set([
+  'pushup',
+  'kneepush',
+  'plank',
+  'sideplank',
+  'row',
+]);
+const HANGING_GHOST_KINDS: ReadonlySet<MoveKind> = new Set(['pullup', 'hangraise']);
+const GHOST_KEY_JOINTS: readonly StickJointKey[] = [
+  'shoulderL',
+  'shoulderR',
+  'elbowL',
+  'elbowR',
+  'wristL',
+  'wristR',
+  'hipL',
+  'hipR',
+  'kneeL',
+  'kneeR',
+  'ankleL',
+  'ankleR',
+];
+
+export interface ProjectedGhost {
+  readonly joints: Readonly<Record<StickJointKey, Point2D>>;
+  readonly focusJoint: StickJointKey | null;
+  readonly anchor: Point2D;
+  readonly scale: number;
+}
+
+const dist2 = (a: Point2D, b: Point2D): number => Math.hypot(a.x - b.x, a.y - b.y);
+const mid2 = (a: Point2D, b: Point2D): Point2D => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+function visibleMidPx(
+  lm: readonly Landmark[],
+  leftIdx: number,
+  rightIdx: number,
+  W: number,
+  H: number
+): Point2D | null {
+  const isSeen = (p: Landmark | undefined): p is Landmark =>
+    !!p && p.visibility >= 0.4 && p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 1.05;
+  const l = lm[leftIdx];
+  const r = lm[rightIdx];
+  const lOk = isSeen(l);
+  const rOk = isSeen(r);
+  if (lOk && rOk) {
+    return { x: ((l.x + r.x) / 2) * W, y: ((l.y + r.y) / 2) * H };
+  }
+  if (lOk) return { x: l.x * W, y: l.y * H };
+  if (rOk) return { x: r.x * W, y: r.y * H };
+  return null;
+}
+
+/**
+ * Project the target bottom/peak posture from `EXERCISE_GUIDES[kind]` into
+ * canvas pixel space, scaled by invariant live limb lengths and anchored to
+ * the trainee's stationary contact point (ankles, floor wrists/ankles, bar
+ * wrists, or hip/shoulder center).
+ */
+export function projectTargetGhost(
+  lm: readonly Landmark[],
+  kind: MoveKind,
+  W: number,
+  H: number
+): ProjectedGhost | null {
+  if (lm.length < 33 || W <= 0 || H <= 0) return null;
+  const guide = EXERCISE_GUIDES[kind];
+  const targetPhase =
+    guide.phases.find((p) => Boolean(p.focusJoint)) ??
+    guide.phases[Math.floor(guide.phases.length / 2)] ??
+    guide.phases[0];
+  if (!targetPhase) return null;
+
+  const g = targetPhase.joints;
+  const gShoulder = mid2(g.shoulderL, g.shoulderR);
+  const gHip = mid2(g.hipL, g.hipR);
+  const gKnee = mid2(g.kneeL, g.kneeR);
+  const gAnkle = mid2(g.ankleL, g.ankleR);
+  const gWrist = mid2(g.wristL, g.wristR);
+
+  const lShoulder = visibleMidPx(lm, P.ls, P.rs, W, H);
+  const lHip = visibleMidPx(lm, P.lh, P.rh, W, H);
+  const lKnee = visibleMidPx(lm, P.lk, P.rk, W, H);
+  const lAnkle = visibleMidPx(lm, P.la, P.ra, W, H);
+  const lWrist = visibleMidPx(lm, 15, 16, W, H);
+
+  // Measure live body scale from invariant bone segment lengths so the target
+  // ghost never shrinks as the trainee squats or hinges down.
+  let liveSum = 0;
+  let ghostSum = 0;
+  const addSeg = (la: Point2D | null, lb: Point2D | null, ga: Point2D, gb: Point2D) => {
+    if (!la || !lb) return;
+    const gd = dist2(ga, gb);
+    const ld = dist2(la, lb);
+    if (gd > 2 && ld > 4) {
+      liveSum += ld;
+      ghostSum += gd;
+    }
+  };
+  addSeg(lShoulder, lHip, gShoulder, gHip);
+  if (!UPPER_FRAMING_KINDS.has(kind)) {
+    addSeg(lHip, lKnee, gHip, gKnee);
+    addSeg(lKnee, lAnkle, gKnee, gAnkle);
+  }
+  if (liveSum <= 0 || ghostSum <= 0) {
+    // Fallback to shoulder width for front-facing upper-body framing.
+    const ls = lm[P.ls];
+    const rs = lm[P.rs];
+    const gShW = dist2(g.shoulderL, g.shoulderR);
+    if (ls && rs && ls.visibility >= 0.4 && rs.visibility >= 0.4 && gShW > 4) {
+      liveSum = Math.hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H);
+      ghostSum = gShW;
+    } else {
+      return null;
+    }
+  }
+
+  const minSide = Math.min(W, H);
+  const scale = Math.min(minSide * 0.015, Math.max(minSide * 0.0025, liveSum / ghostSum));
+
+  // Choose stationary anchor point matching the exercise's contact surface.
+  let anchorLive: Point2D | null = null;
+  let anchorGhost: Point2D = gAnkle;
+  if (HANGING_GHOST_KINDS.has(kind) && lWrist) {
+    anchorLive = lWrist;
+    anchorGhost = gWrist;
+  } else if (FLOOR_GHOST_KINDS.has(kind) && lWrist && lAnkle) {
+    anchorLive = mid2(lWrist, lAnkle);
+    anchorGhost = mid2(gWrist, gAnkle);
+  } else if (!UPPER_FRAMING_KINDS.has(kind) && lAnkle) {
+    anchorLive = lAnkle;
+    anchorGhost = gAnkle;
+  } else if (lHip) {
+    anchorLive = lHip;
+    anchorGhost = gHip;
+  } else if (lShoulder) {
+    anchorLive = lShoulder;
+    anchorGhost = gShoulder;
+  }
+  if (!anchorLive) return null;
+
+  // Match the trainee's left/right facing direction on side-view guides.
+  const isBilateral = guide.view === 'front' || Math.abs(g.shoulderR.x - g.shoulderL.x) > 8;
+  let flipX: 1 | -1 = 1;
+  if (!isBilateral) {
+    const ghostDir =
+      FLOOR_GHOST_KINDS.has(kind) || Math.abs(gWrist.x - gAnkle.x) > 16
+        ? Math.sign(gWrist.x - gAnkle.x) || 1
+        : Math.sign(gShoulder.x - gHip.x) || 1;
+    let liveDir = 0;
+    if (FLOOR_GHOST_KINDS.has(kind) && lWrist && lAnkle) {
+      liveDir = Math.sign(lWrist.x - lAnkle.x);
+    } else {
+      const nose = lm[0];
+      const earL = lm[7];
+      const earR = lm[8];
+      const ear =
+        earL && earR ? (earL.visibility >= earR.visibility ? earL : earR) : (earL ?? earR);
+      if (nose && ear && nose.visibility >= 0.45 && ear.visibility >= 0.45) {
+        const dx = (nose.x - ear.x) * W;
+        if (Math.abs(dx) > 4) liveDir = Math.sign(dx);
+      }
+      if (!liveDir && lKnee && lHip) {
+        const dx = lKnee.x - lHip.x;
+        if (Math.abs(dx) > 8) liveDir = Math.sign(dx);
+      }
+    }
+    if (liveDir !== 0 && liveDir !== ghostDir) flipX = -1;
+  }
+
+  const joints = {} as Record<StickJointKey, Point2D>;
+  for (const key of STICK_JOINT_KEYS) {
+    const pt = g[key];
+    joints[key] = {
+      x: anchorLive.x + (pt.x - anchorGhost.x) * scale * flipX,
+      y: anchorLive.y + (pt.y - anchorGhost.y) * scale,
+    };
+  }
+
+  return {
+    joints,
+    focusJoint: targetPhase.focusJoint ?? null,
+    anchor: anchorLive,
+    scale,
+  };
+}
+
+/** Draw the translucent dashed target posture ghost onto the camera canvas. */
+function drawTargetGhost(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  ghost: ProjectedGhost,
+  color: string
+) {
+  const baseWidth = Math.max(2.2, W / 240);
+  const { joints, focusJoint } = ghost;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (typeof ctx.setLineDash === 'function') {
+    ctx.setLineDash([Math.max(6, baseWidth * 2.4), Math.max(5, baseWidth * 1.8)]);
+  }
+
+  // Soft outer halo so the ghost reads clearly over both bright and dark gym walls.
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.16;
+  ctx.lineWidth = baseWidth * 2.5;
+  for (const [a, b] of STICK_BONES) {
+    const p = joints[a];
+    const q = joints[b];
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+  }
+
+  // Crisp translucent dashed alignment bones.
+  ctx.globalAlpha = 0.56;
+  ctx.lineWidth = baseWidth;
+  for (const [a, b] of STICK_BONES) {
+    const p = joints[a];
+    const q = joints[b];
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+  }
+
+  // Subtle head circle & joint alignment rings.
+  if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = Math.max(1.5, baseWidth * 0.7);
+  ctx.beginPath();
+  ctx.arc(joints.head.x, joints.head.y, Math.max(6, ghost.scale * 3.4), 0, Math.PI * 2);
+  ctx.stroke();
+
+  const jointR = Math.max(2.5, baseWidth * 1.05);
+  for (const key of GHOST_KEY_JOINTS) {
+    const p = joints[key];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, jointR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Target depth/alignment reticle at the exercise's focus joint.
+  if (focusJoint) {
+    const fp = joints[focusJoint];
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(fp.x, fp.y, jointR * 2.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.82;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.8, baseWidth * 0.85);
+    ctx.beginPath();
+    ctx.arc(fp.x, fp.y, jointR * 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
 
 function resolveWarnColor(explicit?: string): string {
   if (explicit) return explicit;
@@ -349,6 +626,8 @@ export interface PainterFrameState {
   readonly framingReady?: boolean;
   readonly showSkeleton?: boolean;
   readonly showAngles?: boolean;
+  /** Project translucent dashed target-posture alignment ghost on canvas. */
+  readonly showGhost?: boolean;
   readonly mirror?: boolean;
   readonly warnColor?: string;
 }
@@ -360,12 +639,16 @@ export type PainterFn = (
 ) => void;
 
 /**
- * Draw the biomechanical overlay over the video: skeleton with fault-highlighted
- * bones/joints, live primary joint protractor arc, pre-set framing brackets, and
- * the depth gauge with peak-depth marker.
+ * Draw the biomechanical overlay over the video: optional target-posture ghost,
+ * skeleton with fault-highlighted bones/joints, live primary joint protractor
+ * arc, pre-set framing brackets, and the depth gauge with peak-depth marker.
  */
 export function createPainter(canvas: HTMLCanvasElement, color: string): PainterFn {
   const ctx = canvas.getContext('2d');
+  let smoothGhostAnchor: Point2D | null = null;
+  let smoothGhostScale: number | null = null;
+  let lastGhostKind: MoveKind | null = null;
+
   return (lm, depth, state) => {
     if (!ctx) return;
     const W = canvas.width;
@@ -377,7 +660,57 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
     if (state?.framingReady === false) {
       drawFramingBrackets(ctx, W, H, isBodyAlignedForFraming(lm, state.kind), color);
     }
-    if (!lm) return;
+    if (!lm) {
+      smoothGhostAnchor = null;
+      smoothGhostScale = null;
+      return;
+    }
+
+    if (state?.showGhost && state?.kind) {
+      if (lastGhostKind !== state.kind) {
+        smoothGhostAnchor = null;
+        smoothGhostScale = null;
+        lastGhostKind = state.kind;
+      }
+      const rawGhost = projectTargetGhost(lm, state.kind, W, H);
+      if (rawGhost) {
+        const a = 0.22;
+        if (smoothGhostAnchor && smoothGhostScale != null) {
+          const ax = smoothGhostAnchor.x + (rawGhost.anchor.x - smoothGhostAnchor.x) * a;
+          const ay = smoothGhostAnchor.y + (rawGhost.anchor.y - smoothGhostAnchor.y) * a;
+          const sc = smoothGhostScale + (rawGhost.scale - smoothGhostScale) * a;
+          const ratio = rawGhost.scale > 0 ? sc / rawGhost.scale : 1;
+          const smoothedJoints = {} as Record<StickJointKey, Point2D>;
+          for (const key of STICK_JOINT_KEYS) {
+            const pt = rawGhost.joints[key];
+            smoothedJoints[key] = {
+              x: ax + (pt.x - rawGhost.anchor.x) * ratio,
+              y: ay + (pt.y - rawGhost.anchor.y) * ratio,
+            };
+          }
+          smoothGhostAnchor = { x: ax, y: ay };
+          smoothGhostScale = sc;
+          drawTargetGhost(
+            ctx,
+            W,
+            {
+              joints: smoothedJoints,
+              focusJoint: rawGhost.focusJoint,
+              anchor: smoothGhostAnchor,
+              scale: sc,
+            },
+            color
+          );
+        } else {
+          smoothGhostAnchor = rawGhost.anchor;
+          smoothGhostScale = rawGhost.scale;
+          drawTargetGhost(ctx, W, rawGhost, color);
+        }
+      }
+    } else {
+      smoothGhostAnchor = null;
+      smoothGhostScale = null;
+    }
 
     if (depth != null) {
       drawDepth(ctx, W, H, depth, color, state?.peakDepth ?? null, warnColor);
@@ -499,11 +832,20 @@ export interface LiveTelemetry {
   readonly view: ViewVote | null;
   readonly framingReady: boolean;
   readonly rear: boolean;
+  /** Front-view bilateral shoulder/hip levelness (0–100%), or null when not in front view. */
+  readonly symmetryPct?: number | null;
+  /** Real-time pose tracking confidence (0..1) from required exercise landmarks. */
+  readonly poseConfidence?: number;
+  /** Discrete 0..3 HUD signal bars derived from poseConfidence. */
+  readonly signalBars?: SignalBars;
+  /** Zero-cost ~2 Hz ambient lighting assessment from the live video feed. */
+  readonly lighting?: LightingReading | null;
 }
 
 export interface CoachVisualOptions {
   readonly showSkeleton?: boolean;
   readonly showAngles?: boolean;
+  readonly showGhost?: boolean;
   readonly mirror?: boolean;
 }
 
@@ -544,9 +886,10 @@ export async function startLiveCoach(opts: {
   voiceMode: VoiceMode;
   /** Use the rear camera (someone else films). */
   rear?: boolean;
-  /** Initial visual overlay toggles (all default on; mirror defaults to `!rear`). */
+  /** Initial visual overlay toggles (all default on except showGhost; mirror defaults to `!rear`). */
   showSkeleton?: boolean;
   showAngles?: boolean;
+  showGhost?: boolean;
   warnColor?: string;
   callbacks?: CoachCallbacks;
   /** True once the caller no longer wants the camera (screen closed mid-load). */
@@ -648,9 +991,14 @@ export async function startLiveCoach(opts: {
   const warnColor = resolveWarnColor(opts.warnColor);
   const landmarkSmoother = createLandmarkSmoother();
   const angleSmoother = createAngleSmoother();
+  const lightingSampler = createLightingSampler();
+  let lastLighting: LightingReading | null = null;
+  let lastPoseConfidence = 0;
+  let lastSignalBars: SignalBars = 0;
   let visuals = {
     showSkeleton: opts.showSkeleton ?? true,
     showAngles: opts.showAngles ?? true,
+    showGhost: opts.showGhost ?? false,
     mirror: !isRear,
   };
   let analyser: ReturnType<typeof createAnalyser> | null = null;
@@ -748,6 +1096,10 @@ export async function startLiveCoach(opts: {
       view: analyser?.view ?? null,
       framingReady: analyser?.framingReady ?? false,
       rear: isRear,
+      symmetryPct: analyser?.symmetryPct ?? null,
+      poseConfidence: lastPoseConfidence,
+      signalBars: lastSignalBars,
+      lighting: lastLighting,
     });
   };
 
@@ -782,6 +1134,10 @@ export async function startLiveCoach(opts: {
       }
       const events = analyser ? analyser.step(lm, now, model.world) : [];
       if (import.meta.env.DEV) devTrace(now, lm, model.world, events);
+      lastLighting = lightingSampler.sample(video, now);
+      const signal = computePoseConfidence(lm, current);
+      lastPoseConfidence = signal.confidence;
+      lastSignalBars = signal.bars;
       const visualLm = lm ? landmarkSmoother.smooth(lm, now) : null;
       const rawAngle = analyser?.primaryAngleDeg ?? null;
       let smoothAngleDeg: number | null = null;
@@ -799,6 +1155,7 @@ export async function startLiveCoach(opts: {
         framingReady: analyser?.framingReady ?? false,
         showSkeleton: visuals.showSkeleton,
         showAngles: visuals.showAngles,
+        showGhost: visuals.showGhost,
         mirror: visuals.mirror,
         warnColor,
       });
@@ -885,6 +1242,8 @@ export async function startLiveCoach(opts: {
         lastTime = -1;
         landmarkSmoother.reset();
         angleSmoother.reset();
+        lightingSampler.reset();
+        lastLighting = null;
         lastTelemetryAt = 0;
         lastActive = performance.now();
         if (hasRvfc) video.cancelVideoFrameCallback(vfc);
@@ -899,11 +1258,13 @@ export async function startLiveCoach(opts: {
       visuals = {
         showSkeleton: next.showSkeleton ?? visuals.showSkeleton,
         showAngles: next.showAngles ?? visuals.showAngles,
+        showGhost: next.showGhost ?? visuals.showGhost,
         mirror: next.mirror ?? visuals.mirror,
       };
     },
     stop() {
       running = false;
+      lightingSampler.reset();
       cancelAnimationFrame(raf);
       if (hasRvfc) video.cancelVideoFrameCallback(vfc);
       document.removeEventListener('visibilitychange', onVisible);
@@ -925,6 +1286,10 @@ export interface RecordedRep {
   /** Seconds into the clip where the rep started. */
   readonly startAt: number;
   readonly durationS: number;
+  /** Optional eccentric phase duration (ms) from rep start to turnaround. */
+  readonly eccentricMs?: number;
+  /** Optional concentric phase duration (ms) from turnaround back to lockout. */
+  readonly concentricMs?: number;
   readonly faults: RuleId[];
   readonly detail: string;
   readonly unclear: boolean;
@@ -1013,6 +1378,8 @@ function toRecorded(e: RepEvent, n: number, at: number): RecordedRep {
     at,
     startAt: Math.max(0, at - durationS),
     durationS,
+    ...(e.eccentricMs != null ? { eccentricMs: e.eccentricMs } : {}),
+    ...(e.concentricMs != null ? { concentricMs: e.concentricMs } : {}),
     faults: e.faults,
     detail: e.detail,
     unclear: e.unclear,

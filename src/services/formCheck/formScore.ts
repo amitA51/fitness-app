@@ -8,14 +8,20 @@
 // ============================================================================
 
 import type { FormCheckEntry } from './history';
-import { TEMPO_MIN_REPS, slowdownOf } from './report';
+import { type RirZone, TEMPO_MIN_REPS, computeVelocityFatigue, slowdownOf } from './report';
 import { RULE, type RuleId, byRank } from './rules';
+
+export type { RirZone } from './report';
 
 export type FormGrade = 'elite' | 'solid' | 'work';
 
 export interface SetFormRepInput {
   readonly faults: readonly RuleId[];
   readonly durationS: number;
+  /** Optional eccentric phase duration (ms) from rep start to turnaround. */
+  readonly eccentricMs?: number;
+  /** Optional concentric phase duration (ms) from turnaround to lockout. */
+  readonly concentricMs?: number;
   readonly unclear?: boolean;
   readonly judged?: boolean;
 }
@@ -31,6 +37,15 @@ export interface SetFormScore {
   readonly tempoAvgS: number | null;
   /** Percentage slowdown from start to end of set (positive = slower), or null. */
   readonly tempoDriftPct: number | null;
+  /** Velocity-based slowdown % (concentric phase preferred, >= 0) across >= 4 clear reps, or null. */
+  readonly concentricVelocityLossPct: number | null;
+  /** Estimated reps in reserve in Hebrew derived from velocity loss, or null. */
+  readonly rirEstimateHe: string | null;
+  readonly rirZone: RirZone | null;
+  /** Mean eccentric phase duration (seconds) when split timing was measured, or null. */
+  readonly avgEccentricS: number | null;
+  /** Mean concentric phase duration (seconds) when split timing was measured, or null. */
+  readonly avgConcentricS: number | null;
   readonly grade: FormGrade | null;
   /** Natural, concise Hebrew verdict for the set summary card. */
   readonly summaryHe: string;
@@ -101,17 +116,54 @@ function computeTempoMetrics(reps: readonly SetFormRepInput[]): {
   readonly tempoAvgS: number | null;
   readonly tempoDriftPct: number | null;
   readonly consistencyScore: number;
+  readonly concentricVelocityLossPct: number | null;
+  readonly rirEstimateHe: string | null;
+  readonly rirZone: RirZone | null;
+  readonly avgEccentricS: number | null;
+  readonly avgConcentricS: number | null;
 } {
-  const durations = reps
-    .filter((r) => !r.unclear && Number.isFinite(r.durationS) && r.durationS > 0)
-    .map((r) => r.durationS);
+  const clear = reps.filter((r) => !r.unclear && Number.isFinite(r.durationS) && r.durationS > 0);
+  const durations = clear.map((r) => r.durationS);
+  const eccVals = clear
+    .map((r) => r.eccentricMs)
+    .filter((ms): ms is number => typeof ms === 'number' && Number.isFinite(ms) && ms > 0);
+  const conVals = clear
+    .map((r) => r.concentricMs)
+    .filter((ms): ms is number => typeof ms === 'number' && Number.isFinite(ms) && ms > 0);
+  const avgEccentricS =
+    eccVals.length > 0 ? round2(eccVals.reduce((a, b) => a + b, 0) / eccVals.length / 1000) : null;
+  const avgConcentricS =
+    conVals.length > 0 ? round2(conVals.reduce((a, b) => a + b, 0) / conVals.length / 1000) : null;
+  const fatigue = computeVelocityFatigue(clear);
+  const concentricVelocityLossPct = fatigue?.velocityLossPct ?? null;
+  const rirEstimateHe = fatigue?.rirEstimateHe ?? null;
+  const rirZone = fatigue?.zone ?? null;
+
   if (durations.length === 0) {
-    return { tempoAvgS: null, tempoDriftPct: null, consistencyScore: 0 };
+    return {
+      tempoAvgS: null,
+      tempoDriftPct: null,
+      consistencyScore: 0,
+      concentricVelocityLossPct,
+      rirEstimateHe,
+      rirZone,
+      avgEccentricS,
+      avgConcentricS,
+    };
   }
   const mean = durations.reduce((a, b) => a + b, 0) / durations.length;
   const tempoAvgS = round2(mean);
   if (durations.length < 2) {
-    return { tempoAvgS, tempoDriftPct: null, consistencyScore: 100 };
+    return {
+      tempoAvgS,
+      tempoDriftPct: null,
+      consistencyScore: 100,
+      concentricVelocityLossPct,
+      rirEstimateHe,
+      rirZone,
+      avgEccentricS,
+      avgConcentricS,
+    };
   }
   const variance = durations.reduce((sum, d) => sum + (d - mean) ** 2, 0) / durations.length;
   const cv = mean > 0 ? Math.sqrt(variance) / mean : 0;
@@ -126,7 +178,16 @@ function computeTempoMetrics(reps: readonly SetFormRepInput[]): {
     driftRatio = first > 0 ? (last - first) / first : 0;
   }
   const tempoDriftPct = Math.round(driftRatio * 100);
-  return { tempoAvgS, tempoDriftPct, consistencyScore };
+  return {
+    tempoAvgS,
+    tempoDriftPct,
+    consistencyScore,
+    concentricVelocityLossPct,
+    rirEstimateHe,
+    rirZone,
+    avgEccentricS,
+    avgConcentricS,
+  };
 }
 
 function pickTopFault(judged: readonly SetFormRepInput[]): RuleId | null {
@@ -176,12 +237,26 @@ export function computeSetFormScore(reps: readonly SetFormRepInput[]): SetFormSc
       consistencyScore: 0,
       tempoAvgS: null,
       tempoDriftPct: null,
+      concentricVelocityLossPct: null,
+      rirEstimateHe: null,
+      rirZone: null,
+      avgEccentricS: null,
+      avgConcentricS: null,
       grade: null,
       summaryHe: 'אין חזרות לניתוח',
     };
   }
 
-  const { tempoAvgS, tempoDriftPct, consistencyScore } = computeTempoMetrics(reps);
+  const {
+    tempoAvgS,
+    tempoDriftPct,
+    consistencyScore,
+    concentricVelocityLossPct,
+    rirEstimateHe,
+    rirZone,
+    avgEccentricS,
+    avgConcentricS,
+  } = computeTempoMetrics(reps);
   const judged = reps.filter((r) => r.judged !== false && r.unclear !== true);
 
   if (judged.length === 0) {
@@ -192,6 +267,11 @@ export function computeSetFormScore(reps: readonly SetFormRepInput[]): SetFormSc
       consistencyScore,
       tempoAvgS,
       tempoDriftPct,
+      concentricVelocityLossPct,
+      rirEstimateHe,
+      rirZone,
+      avgEccentricS,
+      avgConcentricS,
       grade: null,
       summaryHe: countOnly
         ? 'ספירה בלבד — הטכניקה לא נבדקה מהזווית הזו'
@@ -215,6 +295,11 @@ export function computeSetFormScore(reps: readonly SetFormRepInput[]): SetFormSc
     consistencyScore,
     tempoAvgS,
     tempoDriftPct,
+    concentricVelocityLossPct,
+    rirEstimateHe,
+    rirZone,
+    avgEccentricS,
+    avgConcentricS,
     grade,
     summaryHe: buildSummaryHe(grade, cleanRatio, topFault),
   };

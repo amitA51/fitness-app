@@ -21,6 +21,28 @@ export const TEMPO_MIN_REPS = 4;
 /** Last reps this much slower than the first ones ≈ close to failure. */
 export const SLOWDOWN_NEAR_FAILURE = 0.3;
 export const SLOWDOWN_STEADY = 0.1;
+/** Concentric / tempo slowdown percentage thresholds for RIR estimation. */
+export const VELOCITY_LOSS_MODERATE_PCT = 15;
+export const VELOCITY_LOSS_NEAR_FAILURE_PCT = 30;
+
+export type RirZone = 'reserve' | 'moderate' | 'near-failure';
+
+export interface VelocityFatigueInput {
+  readonly durationS: number;
+  readonly eccentricMs?: number;
+  readonly concentricMs?: number;
+  readonly unclear?: boolean;
+}
+
+export interface VelocityFatigueEstimate {
+  /** Slowdown / velocity loss percentage (>= 0) from the opening reps to the closing reps. */
+  readonly velocityLossPct: number;
+  readonly zone: RirZone;
+  /** Concise Hebrew RIR estimate derived from velocity loss. */
+  readonly rirEstimateHe: string;
+  /** True when computed directly from per-rep concentric phase times. */
+  readonly fromConcentric: boolean;
+}
 
 export interface TempoInsight {
   readonly fastest: RecordedRep;
@@ -28,6 +50,13 @@ export interface TempoInsight {
   /** (avg of the last 2 − avg of the first 2) / avg of the first 2. */
   readonly slowdown: number;
   readonly note: string;
+  /** Velocity-based fatigue slowdown percentage (>= 0) when >= TEMPO_MIN_REPS timed reps exist. */
+  readonly velocityLossPct: number | null;
+  /** Estimated reps in reserve in Hebrew, or null when fewer than TEMPO_MIN_REPS timed reps exist. */
+  readonly rirEstimateHe: string | null;
+  readonly rirZone: RirZone | null;
+  /** True when velocity loss was measured from concentric split times rather than total rep duration. */
+  readonly fromConcentric: boolean;
 }
 
 const avg = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
@@ -37,6 +66,41 @@ export function slowdownOf(durations: readonly number[]): number {
   const first = avg(durations.slice(0, 2));
   const last = avg(durations.slice(-2));
   return first > 0 ? (last - first) / first : 0;
+}
+
+/** Map a velocity-loss slowdown percentage into a concise Hebrew RIR band. */
+export function estimateRirFromSlowdown(velocityLossPct: number): {
+  readonly zone: RirZone;
+  readonly rirEstimateHe: string;
+} {
+  if (velocityLossPct >= VELOCITY_LOSS_NEAR_FAILURE_PCT) {
+    return { zone: 'near-failure', rirEstimateHe: 'קרוב לכישלון (0–1 RIR)' };
+  }
+  if (velocityLossPct >= VELOCITY_LOSS_MODERATE_PCT) {
+    return { zone: 'moderate', rirEstimateHe: '1–2 חזרות במאגר' };
+  }
+  return { zone: 'reserve', rirEstimateHe: '3+ חזרות במאגר' };
+}
+
+/**
+ * Estimate concentric velocity loss % and RIR from a set's reps.
+ * Prefers concentric-phase durations (`concentricMs`) when available across at
+ * least `TEMPO_MIN_REPS` clear reps (isolating true lifting slowdown from
+ * deliberate slow eccentrics), falling back to total rep durations otherwise.
+ */
+export function computeVelocityFatigue(
+  reps: readonly VelocityFatigueInput[]
+): VelocityFatigueEstimate | null {
+  const clear = reps.filter((r) => !r.unclear && Number.isFinite(r.durationS) && r.durationS > 0);
+  if (clear.length < TEMPO_MIN_REPS) return null;
+  const concentric = clear
+    .map((r) => r.concentricMs)
+    .filter((ms): ms is number => typeof ms === 'number' && Number.isFinite(ms) && ms > 0);
+  const fromConcentric = concentric.length >= TEMPO_MIN_REPS;
+  const series = fromConcentric ? concentric : clear.map((r) => r.durationS);
+  const velocityLossPct = Math.max(0, Math.round(slowdownOf(series) * 100));
+  const { zone, rirEstimateHe } = estimateRirFromSlowdown(velocityLossPct);
+  return { velocityLossPct, zone, rirEstimateHe, fromConcentric };
 }
 
 /**
@@ -52,18 +116,28 @@ export function tempoInsight(reps: readonly RecordedRep[]): TempoInsight | null 
   const slowest = byTime[byTime.length - 1];
   if (!fastest || !slowest) return null;
   const slowdown = slowdownOf(timed.map((r) => r.durationS));
+  const fatigue = computeVelocityFatigue(timed);
   let note = `החזרה הארוכה: ${slowest.n} (${slowest.durationS.toFixed(1)} שנ׳)`;
-  if (timed.length >= TEMPO_MIN_REPS) {
-    const pct = Math.round(Math.abs(slowdown) * 100);
-    if (slowdown >= SLOWDOWN_NEAR_FAILURE) {
-      note = `החזרות האחרונות איטיות ב־${pct}% מהראשונות — כנראה קרוב לכישלון.`;
-    } else if (slowdown <= SLOWDOWN_STEADY) {
-      note = 'קצב יציב עד הסוף — כנראה נשארו עוד חזרות במיכל.';
+  if (fatigue) {
+    const pct = fatigue.velocityLossPct;
+    if (fatigue.zone === 'near-failure') {
+      note = `החזרות האחרונות איטיות ב־${pct}% מהראשונות — קרוב לכישלון (0–1 RIR).`;
+    } else if (fatigue.zone === 'reserve') {
+      note = 'קצב יציב עד הסוף — כנראה נשארו עוד חזרות במאגר (3+ RIR).';
     } else {
-      note = `האטה של ${pct}% לקראת הסוף.`;
+      note = `האטה של ${pct}% לקראת הסוף — בערך 1–2 חזרות במאגר.`;
     }
   }
-  return { fastest, slowest, slowdown, note };
+  return {
+    fastest,
+    slowest,
+    slowdown,
+    note,
+    velocityLossPct: fatigue?.velocityLossPct ?? null,
+    rirEstimateHe: fatigue?.rirEstimateHe ?? null,
+    rirZone: fatigue?.zone ?? null,
+    fromConcentric: fatigue?.fromConcentric ?? false,
+  };
 }
 
 /** The headline result line for a clip or a live set. */

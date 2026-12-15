@@ -43,6 +43,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { EXERCISE_GUIDES } from '../services/formCheck/exerciseGuides';
 import {
   type ExerciseFormTrend,
+  type FormTrendPoint,
   type TrendDirection,
   computeExerciseFormTrend,
 } from '../services/formCheck/formScore';
@@ -290,6 +291,69 @@ function readHistorySafe(): { entries: FormCheckEntry[]; error: boolean } {
   } catch {
     return { entries: [], error: true };
   }
+}
+
+/** Compact chronological score sparkline for History trend cards (LTR time axis). */
+function TrendSparkline({
+  points,
+  isAttention,
+}: {
+  points: readonly FormTrendPoint[];
+  isAttention: boolean;
+}) {
+  const gradId = useId().replace(/:/g, '');
+  if (points.length < 2) return null;
+
+  const w = 160;
+  const h = 36;
+  const padX = 5;
+  const padY = 5;
+  const spanX = w - padX * 2;
+  const spanY = h - padY * 2;
+  const recent = points.slice(-10);
+  const coords = recent.map((p, idx) => {
+    const x = padX + (recent.length > 1 ? (idx / (recent.length - 1)) * spanX : spanX / 2);
+    const y = padY + (1 - Math.min(100, Math.max(0, p.score)) / 100) * spanY;
+    return { x, y };
+  });
+  const lineD = coords
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' ');
+  const first = coords[0]!;
+  const last = coords[coords.length - 1]!;
+  const areaD = `${lineD} L ${last.x.toFixed(1)} ${h} L ${first.x.toFixed(1)} ${h} Z`;
+  const strokeColor = isAttention ? 'var(--fs-warn)' : 'var(--fs-accent)';
+
+  return (
+    <div dir="ltr" aria-hidden="true" style={{ width: '100%', height: h }}>
+      <svg
+        aria-hidden="true"
+        viewBox={`0 0 ${w} ${h}`}
+        preserveAspectRatio="none"
+        width="100%"
+        height={h}
+        style={{ display: 'block', overflow: 'visible' }}
+      >
+        <defs>
+          <linearGradient id={`spark-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
+            <stop offset="100%" stopColor={strokeColor} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={areaD} fill={`url(#spark-${gradId})`} />
+        <path
+          d={lineD}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle cx={last.x} cy={last.y} r={3.2} fill={strokeColor} />
+      </svg>
+    </div>
+  );
 }
 
 export function FormLabPage() {
@@ -585,6 +649,7 @@ export function FormLabPage() {
                     fontSize: 'clamp(1.5rem, 5vw, 1.875rem)',
                     lineHeight: 1.15,
                     letterSpacing: '-0.02em',
+                    textWrap: 'balance',
                     color: 'var(--fs-ink)',
                   }}
                 >
@@ -594,7 +659,8 @@ export function FormLabPage() {
                   style={{
                     margin: 0,
                     fontSize: '0.875rem',
-                    lineHeight: 1.4,
+                    lineHeight: 1.45,
+                    textWrap: 'pretty',
                     color: 'var(--fs-muted)',
                   }}
                 >
@@ -698,6 +764,7 @@ export function FormLabPage() {
                           fontWeight: 700,
                           fontSize: '1.3125rem',
                           lineHeight: 1.2,
+                          textWrap: 'balance',
                           color: 'var(--fs-ink)',
                         }}
                       >
@@ -907,8 +974,13 @@ export function FormLabPage() {
                 <div
                   role="group"
                   aria-label="סינון תרגילים לפי קבוצת שרירים"
-                  className="flex gap-2 overflow-x-auto pb-1"
-                  style={{ scrollbarWidth: 'none' }}
+                  className="flex gap-2 overflow-x-auto pb-1 pe-5"
+                  style={{
+                    scrollbarWidth: 'none',
+                    maskImage: 'linear-gradient(to right, transparent 0px, black 22px, black 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(to right, transparent 0px, black 22px, black 100%)',
+                  }}
                 >
                   {FILTER_CATEGORIES.map((cat) => {
                     const isActive = activeCategory === cat.id;
@@ -992,7 +1064,7 @@ export function FormLabPage() {
                           type="button"
                           aria-pressed={isSelected}
                           onClick={() => handleSelectExercise(ex)}
-                          className="flex flex-col justify-between gap-2.5 text-start rounded-[20px] p-4 transition-transform active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                          className="flex flex-col justify-between gap-2.5 text-start rounded-[20px] p-4 transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                           style={{
                             minHeight: 108,
                             background: isSelected
@@ -1001,7 +1073,7 @@ export function FormLabPage() {
                             border: isSelected
                               ? '2px solid var(--fs-accent)'
                               : '1px solid var(--color-border)',
-                            boxShadow: 'var(--shadow-card)',
+                            boxShadow: isSelected ? 'none' : 'var(--elevation-1)',
                             cursor: 'pointer',
                           }}
                         >
@@ -1384,6 +1456,11 @@ export function FormLabPage() {
                               )}
                             </div>
 
+                            {/* Chronological Accuracy Sparkline (when >= 2 scored sets) */}
+                            {trend.points.length >= 2 && (
+                              <TrendSparkline points={trend.points} isAttention={isAttention} />
+                            )}
+
                             {/* GPU-Scaled RTL Form Accuracy Progress Bar */}
                             {score !== null && (
                               <div>
@@ -1503,7 +1580,7 @@ export function FormLabPage() {
                               style={{ minHeight: 44, fontSize: '0.875rem', paddingInline: 12 }}
                             >
                               <Sparkles size={15} aria-hidden="true" />
-                              <span>שאל את מאמן ה־AI</span>
+                              <span>שאלו את מאמן ה־AI</span>
                             </button>
                           </div>
                         </article>

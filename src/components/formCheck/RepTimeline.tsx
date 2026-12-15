@@ -108,8 +108,11 @@ export const RepTimeline = memo<RepTimelineProps>(
             overflowX: 'auto',
             margin: 0,
             padding: '2px 0 4px',
+            paddingInlineEnd: 18,
             listStyle: 'none',
             scrollbarWidth: 'none',
+            maskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
           }}
         >
           {reps.map((r) => {
@@ -123,6 +126,12 @@ export const RepTimeline = memo<RepTimelineProps>(
                   : 'טובה';
             const isSel = selected === r.n;
             const slowest = tempo && tempo.slowest.n === r.n && reps.length >= 3;
+            const hasSplit =
+              typeof r.eccentricMs === 'number' &&
+              typeof r.concentricMs === 'number' &&
+              (r.eccentricMs > 0 || r.concentricMs > 0);
+            const eccS = hasSplit ? (r.eccentricMs! / 1000).toFixed(1) : null;
+            const conS = hasSplit ? (r.concentricMs! / 1000).toFixed(1) : null;
             const content = (
               <>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -149,10 +158,26 @@ export const RepTimeline = memo<RepTimelineProps>(
                     {r.n}
                   </span>
                 </span>
-                <span dir="ltr" className="kinetic-number" style={{ fontSize: 11, opacity: 0.8 }}>
-                  {r.durationS.toFixed(1)}″
-                </span>
-                <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                {hasSplit ? (
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      lineHeight: 1.15,
+                      color: 'var(--fs-accent)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {eccS}↓ · {conS}↑
+                  </span>
+                ) : (
+                  <span dir="ltr" className="kinetic-number" style={{ fontSize: 11, opacity: 0.8 }}>
+                    {r.durationS.toFixed(1)}″
+                  </span>
+                )}
+                <span style={{ fontSize: 11, whiteSpace: 'nowrap', opacity: 0.92 }}>
                   {slowest && !fault ? 'הכי איטית' : label}
                 </span>
               </>
@@ -162,13 +187,19 @@ export const RepTimeline = memo<RepTimelineProps>(
               flexDirection: 'column' as const,
               alignItems: 'center',
               gap: 2,
-              minWidth: 64,
+              minWidth: hasSplit ? 80 : 64,
               minHeight: 44,
-              padding: '6px 8px',
+              padding: '6px 9px',
               borderRadius: 'var(--radius-lg)',
               color: 'var(--color-ink-on-dark)',
               background: isSel ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)',
-              border: `1px solid ${fault ? 'color-mix(in srgb, var(--fs-warn) 55%, transparent)' : 'rgba(255,255,255,0.12)'}`,
+              border: `1px solid ${
+                isSel
+                  ? 'var(--fs-accent)'
+                  : fault
+                    ? 'color-mix(in srgb, var(--fs-warn) 55%, transparent)'
+                    : 'rgba(255,255,255,0.12)'
+              }`,
             };
             return (
               <li key={r.n}>
@@ -177,8 +208,12 @@ export const RepTimeline = memo<RepTimelineProps>(
                     type="button"
                     onClick={() => onSelect(r)}
                     aria-pressed={isSel}
-                    aria-label={`חזרה ${r.n}, ${r.durationS.toFixed(1)} שניות, ${label}`}
-                    className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    aria-label={
+                      hasSplit
+                        ? `חזרה ${r.n}, ירידה ${eccS} שניות ועלייה ${conS} שניות, ${label}`
+                        : `חזרה ${r.n}, ${r.durationS.toFixed(1)} שניות, ${label}`
+                    }
+                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={style}
                   >
                     {content}
@@ -191,9 +226,60 @@ export const RepTimeline = memo<RepTimelineProps>(
           })}
         </ol>
         {tempo && (
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--color-ink-on-dark)', opacity: 0.85 }}>
-            {tempo.note}
-          </p>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            {tempo.rirEstimateHe && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '3px 10px',
+                  borderRadius: 'var(--radius-full)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  color:
+                    tempo.rirZone === 'near-failure'
+                      ? 'var(--fs-warn)'
+                      : tempo.rirZone === 'reserve'
+                        ? 'var(--fs-accent)'
+                        : 'var(--color-ink-on-dark)',
+                  background:
+                    tempo.rirZone === 'near-failure'
+                      ? 'color-mix(in srgb, var(--fs-warn) 16%, rgba(255,255,255,0.06))'
+                      : tempo.rirZone === 'reserve'
+                        ? 'color-mix(in srgb, var(--fs-accent) 16%, rgba(255,255,255,0.06))'
+                        : 'rgba(255,255,255,0.1)',
+                  border: `1px solid ${
+                    tempo.rirZone === 'near-failure'
+                      ? 'color-mix(in srgb, var(--fs-warn) 44%, transparent)'
+                      : tempo.rirZone === 'reserve'
+                        ? 'color-mix(in srgb, var(--fs-accent) 40%, transparent)'
+                        : 'rgba(255,255,255,0.16)'
+                  }`,
+                }}
+              >
+                <span>{tempo.rirEstimateHe}</span>
+                {tempo.velocityLossPct != null && tempo.velocityLossPct > 0 && (
+                  <span dir="ltr" className="kinetic-number" style={{ opacity: 0.88 }}>
+                    −{tempo.velocityLossPct}%
+                  </span>
+                )}
+              </span>
+            )}
+            <p
+              style={{ margin: 0, fontSize: 13, color: 'var(--color-ink-on-dark)', opacity: 0.86 }}
+            >
+              {tempo.note}
+            </p>
+          </div>
         )}
       </div>
     );

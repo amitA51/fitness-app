@@ -1,8 +1,19 @@
 // FormCheckHudBar — floating glass HUD bar for the live camera stage.
 // Sits at top-end opposite BigCount (and clear of CueBubble at the bottom):
-// live view/framing pill, joint angle readout, live form score, and 44x44
-// quick toggles (demo PiP, angles/skeleton, camera flip, local clip recording).
-import { Check, DraftingCompass, PictureInPicture2, SwitchCamera, Video } from 'lucide-react';
+// live view/framing + 3-bar signal strength pill, front-view symmetry badge,
+// joint angle readout, live form score, non-intrusive lighting warning pill,
+// and 44x44 quick toggles (demo PiP, target ghost, angles/skeleton, camera
+// flip, local clip recording).
+import {
+  Check,
+  DraftingCompass,
+  PictureInPicture2,
+  Sun,
+  SunDim,
+  SwitchCamera,
+  Target,
+  Video,
+} from 'lucide-react';
 import { type CSSProperties, type ReactNode, memo, useMemo } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ViewVote } from '../../services/formCheck/analyser';
@@ -11,9 +22,12 @@ import {
   type SetFormRepInput,
   computeSetFormScore,
 } from '../../services/formCheck/formScore';
+import type { LightingReading, SignalBars } from '../../services/formCheck/lighting';
 import { type MoveKind, PRIMARY_ANGLE_JOINTS } from '../../services/formCheck/rules';
 import type { LiveTelemetry } from '../../services/formCheck/session';
 import { INK } from './formCheckUi';
+
+const SYMMETRY_WARN_BELOW = 82;
 
 export interface FormCheckHudBarProps {
   /** Optional LiveTelemetry object from startLiveCoach (individual props override it). */
@@ -36,9 +50,18 @@ export interface FormCheckHudBarProps {
   reps?: readonly SetFormRepInput[];
   /** Optional pre-computed live score override (0–100). */
   liveScore?: number | null;
+  /** Optional front-view bilateral symmetry percentage (0–100). */
+  symmetryPct?: number | null;
+  /** Optional 0..3 pose tracking signal strength bars. */
+  signalBars?: SignalBars | null;
+  /** Optional live ambient lighting reading from lighting.ts. */
+  lighting?: LightingReading | null;
   /** Demo PiP toggle state & handler. */
   showDemoPip: boolean;
   onToggleDemoPip: () => void;
+  /** Optional target posture ghost overlay toggle state & handler (opt-in). */
+  showGhost?: boolean;
+  onToggleGhost?: () => void;
   /** Joint angles / skeleton visibility toggle state & handler. */
   showAngles: boolean;
   onToggleAngles: () => void;
@@ -73,7 +96,44 @@ const GLASS_PILL: CSSProperties = {
 };
 
 const ICON_BTN_CLASS =
-  'active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]';
+  'active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]';
+
+const SIGNAL_HEIGHTS = [5, 8, 11] as const;
+
+function SignalBarsGlyph({ bars }: { bars: SignalBars }) {
+  const activeColor =
+    bars >= 2 ? 'var(--fs-accent)' : bars === 1 ? 'var(--fs-warn)' : 'rgba(255, 255, 255, 0.28)';
+  return (
+    <span
+      data-signal-bars={bars}
+      aria-label={`איכות זיהוי תנועה: ${bars} מתוך 3`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'flex-end',
+        gap: 2,
+        height: 11,
+        marginInlineStart: 2,
+        flexShrink: 0,
+      }}
+    >
+      {SIGNAL_HEIGHTS.map((h, idx) => {
+        const lit = idx < bars;
+        return (
+          <span
+            key={h}
+            aria-hidden
+            style={{
+              width: 2.5,
+              height: h,
+              borderRadius: 1.5,
+              background: lit ? activeColor : 'rgba(255, 255, 255, 0.24)',
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+}
 
 function HudIconButton({
   label,
@@ -149,8 +209,13 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     kind = null,
     reps,
     liveScore,
+    symmetryPct,
+    signalBars,
+    lighting,
     showDemoPip,
     onToggleDemoPip,
+    showGhost = false,
+    onToggleGhost,
     showAngles,
     onToggleAngles,
     rearCamera,
@@ -168,6 +233,11 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     const resolvedAngleDeg =
       primaryAngleDeg !== undefined ? primaryAngleDeg : (telemetry?.primaryAngleDeg ?? null);
     const resolvedRear = rearCamera !== undefined ? rearCamera : (telemetry?.rear ?? false);
+    const resolvedSymmetry =
+      symmetryPct !== undefined ? symmetryPct : (telemetry?.symmetryPct ?? null);
+    const resolvedSignalBars =
+      signalBars !== undefined ? signalBars : (telemetry?.signalBars ?? null);
+    const resolvedLighting = lighting !== undefined ? lighting : (telemetry?.lighting ?? null);
 
     const computed = useMemo(() => {
       if (liveScore !== undefined) {
@@ -218,6 +288,18 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       computed.grade === 'work'
         ? 'color-mix(in srgb, var(--fs-warn) 50%, transparent)'
         : 'color-mix(in srgb, var(--fs-accent) 45%, transparent)';
+
+    const showSymmetryPill =
+      resolvedSymmetry != null &&
+      Number.isFinite(resolvedSymmetry) &&
+      (resolvedView === 'front' || symmetryPct !== undefined);
+    const roundedSymmetry = showSymmetryPill ? Math.round(resolvedSymmetry) : null;
+    const isSymmetryWarn = roundedSymmetry !== null && roundedSymmetry < SYMMETRY_WARN_BELOW;
+
+    const showLightingWarning =
+      resolvedLighting != null &&
+      (resolvedLighting.quality === 'dark' || resolvedLighting.quality === 'overexposed') &&
+      Boolean(resolvedLighting.hintHe);
 
     const containerStyle: CSSProperties =
       layout === 'overlay'
@@ -289,7 +371,35 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
                 )}
               </>
             )}
+            {resolvedSignalBars != null && <SignalBarsGlyph bars={resolvedSignalBars} />}
           </span>
+
+          {/* Front-view bilateral symmetry badge */}
+          {roundedSymmetry !== null && (
+            <span
+              aria-label={`סימטריה דו-צדדית: ${roundedSymmetry} אחוז`}
+              style={{
+                ...GLASS_PILL,
+                border: `1px solid ${
+                  isSymmetryWarn
+                    ? 'color-mix(in srgb, var(--fs-warn) 56%, transparent)'
+                    : 'color-mix(in srgb, var(--fs-accent) 42%, transparent)'
+                }`,
+              }}
+            >
+              <span style={{ opacity: 0.84 }}>סימטריה</span>
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{
+                  fontWeight: 700,
+                  color: isSymmetryWarn ? 'var(--fs-warn)' : 'var(--fs-accent)',
+                }}
+              >
+                {roundedSymmetry}%
+              </span>
+            </span>
+          )}
 
           {/* Live primary joint angle pill */}
           {roundedAngle !== null && (
@@ -344,6 +454,16 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             <PictureInPicture2 size={18} strokeWidth={2.1} aria-hidden />
           </HudIconButton>
 
+          {onToggleGhost && (
+            <HudIconButton
+              label={showGhost ? 'הסתרת קווי יעד לתנוחה' : 'הצגת קווי יעד לתנוחה'}
+              pressed={showGhost}
+              onClick={onToggleGhost}
+            >
+              <Target size={18} strokeWidth={2.1} aria-hidden />
+            </HudIconButton>
+          )}
+
           <HudIconButton
             label={showAngles ? 'הסתרת זוויות ושלד' : 'הצגת זוויות ושלד'}
             pressed={showAngles}
@@ -386,6 +506,42 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </HudIconButton>
           )}
         </div>
+
+        {/* Row 3 (conditional): non-intrusive lighting warning pill */}
+        {showLightingWarning && resolvedLighting?.hintHe && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              ...GLASS_PILL,
+              height: 'auto',
+              minHeight: 28,
+              padding: '4px 10px',
+              background: 'color-mix(in srgb, var(--fs-warn) 18%, rgba(10, 14, 15, 0.8))',
+              border: '1px solid color-mix(in srgb, var(--fs-warn) 56%, transparent)',
+              color: INK,
+              fontSize: 11.5,
+              pointerEvents: 'auto',
+            }}
+          >
+            {resolvedLighting.quality === 'dark' ? (
+              <SunDim
+                size={14}
+                strokeWidth={2.2}
+                aria-hidden
+                style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
+              />
+            ) : (
+              <Sun
+                size={14}
+                strokeWidth={2.2}
+                aria-hidden
+                style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
+              />
+            )}
+            <span>{resolvedLighting.hintHe}</span>
+          </div>
+        )}
       </div>
     );
   }

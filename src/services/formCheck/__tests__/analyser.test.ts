@@ -25,7 +25,7 @@ vi.mock('../poseModel', async (importOriginal) => ({
   }),
 }));
 
-import { type LiveTelemetry, createPainter, startLiveCoach } from '../session';
+import { type LiveTelemetry, createPainter, projectTargetGhost, startLiveCoach } from '../session';
 import {
   type FrontPose,
   STAND,
@@ -78,7 +78,7 @@ describe('form-check analyser — squat, side view', () => {
     expect(events.some((e) => e.type === 'cue' && e.id === 'depth')).toBe(true);
   });
 
-  it('records each rep’s duration for the tempo read-out', () => {
+  it('records each rep’s duration and eccentric/concentric split for the tempo read-out', () => {
     const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
     const warm = run(a, standFrames(20), 0);
     const { events } = run(a, [...squatRep(DEEP, 30), ...squatRep(DEEP, 60)], warm.t);
@@ -86,6 +86,16 @@ describe('form-check analyser — squat, side view', () => {
     expect(reps).toHaveLength(2);
     const [fast, slow] = reps;
     expect(fast && slow && slow.durationMs > fast.durationMs).toBe(true);
+    expect(fast?.eccentricMs).toBeGreaterThan(0);
+    expect(fast?.concentricMs).toBeGreaterThan(0);
+    expect((fast?.eccentricMs ?? 0) + (fast?.concentricMs ?? 0)).toBeCloseTo(
+      fast?.durationMs ?? 0,
+      -1
+    );
+    expect((slow?.eccentricMs ?? 0) + (slow?.concentricMs ?? 0)).toBeCloseTo(
+      slow?.durationMs ?? 0,
+      -1
+    );
   });
 
   it('ends the set after standing idle and summarises it in Hebrew', () => {
@@ -559,6 +569,43 @@ describe('form-check analyser — live biomechanical telemetry', () => {
     a.step(null, FRAME_MS * 3);
     expect(a.primaryAngleDeg).toBeNull();
   });
+
+  it('tracks smoothed front-view bilateral symmetry index and returns null in side view or low visibility', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    // Side view -> symmetry is null.
+    a.step(sidePose(STAND), 0);
+    expect(a.symmetryPct).toBeNull();
+
+    // Level front view -> symmetry near 100%.
+    const aFront = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const levelFront = frontPose({ drop: 0, kneeW: 0.24, ankW: 0.24 });
+    let t = 0;
+    for (let i = 0; i < 10; i++) {
+      aFront.step(levelFront, t);
+      t += FRAME_MS;
+    }
+    expect(aFront.symmetryPct).toBeGreaterThanOrEqual(95);
+
+    // Tilted shoulders & hips -> symmetry drops below 82%.
+    const tilted = levelFront.map((p, i) => {
+      if (i === 11) return { ...p, y: p.y - 0.045 };
+      if (i === 12) return { ...p, y: p.y + 0.045 };
+      if (i === 23) return { ...p, y: p.y - 0.035 };
+      if (i === 24) return { ...p, y: p.y + 0.035 };
+      return p;
+    });
+    for (let i = 0; i < 20; i++) {
+      aFront.step(tilted, t);
+      t += FRAME_MS;
+    }
+    expect(aFront.symmetryPct).not.toBeNull();
+    expect(aFront.symmetryPct ?? 100).toBeLessThan(82);
+
+    // Low shoulder visibility (< 0.6) -> resets to null.
+    const occluded = levelFront.map((p, i) => (i === 12 ? { ...p, visibility: 0.4 } : p));
+    aFront.step(occluded, t);
+    expect(aFront.symmetryPct).toBeNull();
+  });
 });
 
 describe('createPainter — biomechanical overlay', () => {
@@ -605,6 +652,7 @@ describe('createPainter — biomechanical overlay', () => {
       arc: vi.fn(),
       save: vi.fn(),
       restore: vi.fn(),
+      setLineDash: vi.fn(),
       translate: vi.fn(),
       scale: vi.fn((sx: number, sy: number) => {
         ops.scales.push([sx, sy]);
@@ -664,6 +712,35 @@ describe('createPainter — biomechanical overlay', () => {
     expect(ops.fillTexts).toEqual([]);
     expect(ops.strokeStyles).toContain('#ffffff');
     expect(ctx.arc).toHaveBeenCalledTimes(1); // only the peak-depth marker pip
+  });
+
+  it('projects and draws the dashed target posture ghost when showGhost is enabled', () => {
+    const pose = sidePose(STAND);
+    const ghost = projectTargetGhost(pose, 'squat', 960, 540);
+    expect(ghost).not.toBeNull();
+    expect(ghost?.focusJoint).toBe('kneeL');
+    expect(ghost?.scale).toBeGreaterThan(0);
+
+    const { canvas, ctx } = makePainterCanvas();
+    const draw = createPainter(canvas, '#43c7a5');
+    draw(pose, null, {
+      kind: 'squat',
+      framingReady: true,
+      showSkeleton: false,
+      showAngles: false,
+      showGhost: false,
+    });
+    expect(ctx.setLineDash).not.toHaveBeenCalled();
+
+    draw(pose, null, {
+      kind: 'squat',
+      framingReady: true,
+      showSkeleton: false,
+      showAngles: false,
+      showGhost: true,
+    });
+    expect(ctx.setLineDash).toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalled();
   });
 });
 
@@ -746,6 +823,8 @@ describe('startLiveCoach — telemetry throttling, setVisuals, and mid-session f
     expect(telemetry[telemetry.length - 1]?.rear).toBe(false);
     expect(telemetry[telemetry.length - 1]?.framingReady).toBe(true);
     expect(telemetry[telemetry.length - 1]?.primaryJointHe).toBe('ברך');
+    expect(telemetry[telemetry.length - 1]?.signalBars).toBe(3);
+    expect(telemetry[telemetry.length - 1]?.symmetryPct).toBeNull();
 
     // Flip to rear camera mid-set (even with a different video resolution): reps stay intact!
     video.videoWidth = 1280;

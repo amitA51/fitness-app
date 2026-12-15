@@ -20,6 +20,8 @@ export interface FormCheckPrefs {
   readonly showAngles: boolean;
   /** Show the mini exercise demonstration picture-in-picture card. */
   readonly showDemoPip: boolean;
+  /** Project the translucent target-posture alignment ghost on the live camera canvas (opt-in). */
+  readonly showGhost: boolean;
 }
 
 const DEFAULTS: FormCheckPrefs = {
@@ -29,6 +31,7 @@ const DEFAULTS: FormCheckPrefs = {
   showSkeleton: true,
   showAngles: true,
   showDemoPip: true,
+  showGhost: false,
 };
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
@@ -45,6 +48,7 @@ export function readFormCheckPrefs(): FormCheckPrefs {
     showSkeleton: typeof raw.showSkeleton === 'boolean' ? raw.showSkeleton : DEFAULTS.showSkeleton,
     showAngles: typeof raw.showAngles === 'boolean' ? raw.showAngles : DEFAULTS.showAngles,
     showDemoPip: typeof raw.showDemoPip === 'boolean' ? raw.showDemoPip : DEFAULTS.showDemoPip,
+    showGhost: typeof raw.showGhost === 'boolean' ? raw.showGhost : DEFAULTS.showGhost,
   };
 }
 

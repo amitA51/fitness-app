@@ -143,6 +143,7 @@ describe('form check preferences', () => {
       showSkeleton: true,
       showAngles: true,
       showDemoPip: true,
+      showGhost: false,
     });
   });
 
@@ -154,6 +155,7 @@ describe('form check preferences', () => {
       showSkeleton: false,
       showAngles: false,
       showDemoPip: false,
+      showGhost: true,
     });
     expect(readFormCheckPrefs()).toEqual({
       voice: 'mute',
@@ -162,6 +164,7 @@ describe('form check preferences', () => {
       showSkeleton: false,
       showAngles: false,
       showDemoPip: false,
+      showGhost: true,
     });
     localStorage.setItem(
       'form_check_prefs_v1',
@@ -172,6 +175,7 @@ describe('form check preferences', () => {
         showSkeleton: 1,
         showAngles: null,
         showDemoPip: 'off',
+        showGhost: 'on',
       })
     );
     expect(readFormCheckPrefs()).toEqual({
@@ -181,6 +185,7 @@ describe('form check preferences', () => {
       showSkeleton: true,
       showAngles: true,
       showDemoPip: true,
+      showGhost: false,
     });
   });
 
@@ -193,6 +198,7 @@ describe('form check preferences', () => {
       showSkeleton: true,
       showAngles: true,
       showDemoPip: true,
+      showGhost: false,
     });
   });
 });

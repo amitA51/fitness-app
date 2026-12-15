@@ -156,7 +156,7 @@ export function PillButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+      className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
       style={{
         flex: 1,
         minHeight: 52,
@@ -188,11 +188,14 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  tone = 'neutral',
 }: {
   label: string;
   value: T;
   options: readonly { id: T; label: string }[];
   onChange: (id: T) => void;
+  /** 'neutral' keeps secondary toggles calm so the primary CTA owns the mint focal point. */
+  tone?: 'neutral' | 'accent';
 }) {
   return (
     <div
@@ -203,27 +206,35 @@ export function Segmented<T extends string>({
         gap: 4,
         padding: 3,
         borderRadius: 'var(--radius-full)',
-        background: 'rgba(255,255,255,0.08)',
+        background: 'rgba(255,255,255,0.07)',
+        border: '1px solid rgba(255,255,255,0.1)',
       }}
     >
       {options.map((o) => {
         const on = o.id === value;
+        const activeBg = tone === 'accent' ? 'var(--fs-accent)' : 'rgba(255, 255, 255, 0.18)';
+        const activeColor = tone === 'accent' ? 'var(--color-ink-on-accent)' : INK;
         return (
           <button
             key={o.id}
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{
               flex: 1,
-              minHeight: 40,
+              minHeight: 44,
               borderRadius: 'var(--radius-full)',
               fontSize: 13,
               fontWeight: on ? 700 : 500,
               whiteSpace: 'nowrap',
-              color: on ? 'var(--color-ink-on-accent)' : INK,
-              background: on ? 'var(--fs-accent)' : 'transparent',
+              color: on ? activeColor : 'rgba(255, 255, 255, 0.78)',
+              background: on ? activeBg : 'transparent',
+              border:
+                on && tone === 'neutral'
+                  ? '1px solid rgba(255, 255, 255, 0.24)'
+                  : '1px solid transparent',
+              boxShadow: on && tone === 'neutral' ? '0 2px 8px rgba(0, 0, 0, 0.28)' : 'none',
             }}
           >
             {o.label}

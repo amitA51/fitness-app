@@ -101,12 +101,23 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
   ({ isOpen, clip, exerciseName, reps, trace, onClose, onAskCoach }) => {
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const [selectedRep, setSelectedRep] = useState<number | null>(null);
+    const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
 
-    // Reset rep selection when a new clip arrives.
+    // Reset rep selection and playback speed when a new clip arrives.
     const clipUrl = clip?.url ?? null;
     useEffect(() => {
-      if (clipUrl !== undefined) setSelectedRep(null);
+      if (clipUrl !== undefined) {
+        setSelectedRep(null);
+        setPlaybackRate(1);
+        if (videoRef.current) videoRef.current.playbackRate = 1;
+      }
     }, [clipUrl]);
+
+    useEffect(() => {
+      if (videoRef.current) {
+        videoRef.current.playbackRate = playbackRate;
+      }
+    }, [playbackRate]);
 
     const title = hebrewOf(exerciseName);
     const scoreData = useMemo(() => computeSetFormScore(reps), [reps]);
@@ -119,16 +130,20 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
       [reps]
     );
 
-    const handleSelectRep = useCallback((rep: RecordedRep) => {
-      setSelectedRep(rep.n);
-      const video = videoRef.current;
-      if (!video) return;
-      video.currentTime = Math.max(0, rep.startAt - SEEK_LEAD_S);
-      const playRes = video.play?.();
-      if (playRes && typeof playRes.catch === 'function') {
-        void playRes.catch(() => undefined);
-      }
-    }, []);
+    const handleSelectRep = useCallback(
+      (rep: RecordedRep) => {
+        setSelectedRep(rep.n);
+        const video = videoRef.current;
+        if (!video) return;
+        video.playbackRate = playbackRate;
+        video.currentTime = Math.max(0, rep.startAt - SEEK_LEAD_S);
+        const playRes = video.play?.();
+        if (playRes && typeof playRes.catch === 'function') {
+          void playRes.catch(() => undefined);
+        }
+      },
+      [playbackRate]
+    );
 
     const handleDownload = useCallback(() => {
       if (!clip) return;
@@ -260,30 +275,86 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
               </div>
             </div>
 
-            {/* Video viewport (playsInline required for iOS Safari) */}
-            <div
-              style={{
-                borderRadius: 'var(--radius-xl)',
-                overflow: 'hidden',
-                background: '#000',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-              }}
-            >
-              <video
-                ref={videoRef}
-                src={clip.url}
-                controls
-                playsInline
+            {/* Video viewport (playsInline required for iOS Safari) + 0.5x / 1x speed control */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
                 style={{
-                  display: 'block',
-                  width: '100%',
-                  maxHeight: '38dvh',
-                  objectFit: 'contain',
+                  borderRadius: 'var(--radius-xl)',
+                  overflow: 'hidden',
                   background: '#000',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
                 }}
               >
-                <track kind="captions" srcLang="he" label="כתוביות" />
-              </video>
+                <video
+                  ref={videoRef}
+                  src={clip.url}
+                  controls
+                  playsInline
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    maxHeight: '38dvh',
+                    objectFit: 'contain',
+                    background: '#000',
+                  }}
+                >
+                  <track kind="captions" srcLang="he" label="כתוביות" />
+                </video>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <span style={{ fontSize: 12, opacity: 0.74, fontWeight: 600 }}>
+                  מהירות צפייה לניתוח עומק ומסלול ברך
+                </span>
+                <div
+                  role="group"
+                  aria-label="מהירות ניגון הסרטון"
+                  style={{
+                    display: 'inline-flex',
+                    gap: 4,
+                    padding: 3,
+                    borderRadius: 'var(--radius-full)',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    flexShrink: 0,
+                  }}
+                >
+                  {([0.5, 1] as const).map((rate) => {
+                    const active = playbackRate === rate;
+                    return (
+                      <button
+                        key={rate}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={rate === 0.5 ? 'הילוך איטי 0.5x' : 'מהירות רגילה 1x'}
+                        onClick={() => setPlaybackRate(rate)}
+                        className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                        style={{
+                          minWidth: 52,
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 'var(--radius-full)',
+                          border: 'none',
+                          background: active ? 'var(--fs-accent)' : 'transparent',
+                          color: active ? 'var(--color-ink-on-accent)' : INK,
+                          fontSize: 13,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span dir="ltr" className="kinetic-number">
+                          {rate === 0.5 ? '0.5×' : '1×'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Form Score Summary Strip */}
@@ -364,8 +435,25 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
                     <span>
                       קצב ממוצע:{' '}
                       <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
-                        {scoreData.tempoAvgS.toFixed(1)}″
+                        {scoreData.avgEccentricS !== null && scoreData.avgConcentricS !== null
+                          ? `${scoreData.avgEccentricS.toFixed(1)}↓ · ${scoreData.avgConcentricS.toFixed(1)}↑`
+                          : `${scoreData.tempoAvgS.toFixed(1)}″`}
                       </span>
+                    </span>
+                  )}
+                  {scoreData.rirEstimateHe && (
+                    <span
+                      style={{
+                        color:
+                          scoreData.rirZone === 'near-failure'
+                            ? 'var(--fs-warn)'
+                            : scoreData.rirZone === 'reserve'
+                              ? 'var(--fs-accent)'
+                              : INK,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {scoreData.rirEstimateHe}
                     </span>
                   )}
                 </div>
@@ -397,7 +485,7 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
               {onAskCoach && (
                 <PillButton onClick={handleAskCoach}>
                   <Bot size={17} aria-hidden />
-                  שאל את המאמן
+                  שאלו את המאמן
                 </PillButton>
               )}
               <PillButton onClick={onClose}>

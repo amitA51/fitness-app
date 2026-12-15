@@ -113,6 +113,36 @@ describe('computeSetFormScore', () => {
     expect(grinding.tempoAvgS).toBe(1.62);
     // Clean technique still stays elite even when approaching failure.
     expect(grinding.grade).toBe('elite');
+    expect(grinding.concentricVelocityLossPct).toBe(60);
+    expect(grinding.rirZone).toBe('near-failure');
+    expect(grinding.rirEstimateHe).toBe('קרוב לכישלון (0–1 RIR)');
+  });
+
+  it('computes concentric velocity loss & RIR zones from eccentric/concentric splits', () => {
+    // Deliberately slowing eccentric while keeping concentric crisp stays in reserve (<15% loss).
+    const slowEccOnly = computeSetFormScore([
+      rep([], 2.0, { eccentricMs: 1200, concentricMs: 800 }),
+      rep([], 2.2, { eccentricMs: 1400, concentricMs: 820 }),
+      rep([], 2.8, { eccentricMs: 2000, concentricMs: 840 }),
+      rep([], 3.0, { eccentricMs: 2150, concentricMs: 850 }),
+    ]);
+    expect(slowEccOnly.concentricVelocityLossPct).toBeLessThan(15);
+    expect(slowEccOnly.rirZone).toBe('reserve');
+    expect(slowEccOnly.rirEstimateHe).toBe('3+ חזרות במאגר');
+    expect(slowEccOnly.avgEccentricS).toBeCloseTo(1.69, 2);
+    expect(slowEccOnly.avgConcentricS).toBeCloseTo(0.83, 2);
+
+    // 20% concentric slowdown -> 1-2 RIR moderate zone.
+    const moderate = computeSetFormScore([
+      rep([], 2.0, { eccentricMs: 1000, concentricMs: 1000 }),
+      rep([], 2.0, { eccentricMs: 1000, concentricMs: 1000 }),
+      rep([], 2.1, { eccentricMs: 1000, concentricMs: 1100 }),
+      rep([], 2.2, { eccentricMs: 1000, concentricMs: 1200 }),
+      rep([], 2.2, { eccentricMs: 1000, concentricMs: 1200 }),
+    ]);
+    expect(moderate.concentricVelocityLossPct).toBe(20);
+    expect(moderate.rirZone).toBe('moderate');
+    expect(moderate.rirEstimateHe).toBe('1–2 חזרות במאגר');
   });
 });
 

@@ -54,6 +54,26 @@ describe('RepTimeline', () => {
     expect(screen.getByRole('img', { name: /גרף התנועה/ })).toBeTruthy();
   });
 
+  it('renders eccentric/concentric tempo badges and RIR fatigue pill when split timing is present', () => {
+    const splitRep = (n: number, eccentricMs: number, concentricMs: number): RecordedRep => ({
+      ...rep(n, (eccentricMs + concentricMs) / 1000),
+      eccentricMs,
+      concentricMs,
+    });
+    render(
+      <RepTimeline
+        reps={[
+          splitRep(1, 2300, 1100),
+          splitRep(2, 2200, 1100),
+          splitRep(3, 2300, 1400),
+          splitRep(4, 2400, 1600),
+        ]}
+      />
+    );
+    expect(screen.getByText('2.3↓ · 1.1↑')).toBeTruthy();
+    expect(screen.getByText('קרוב לכישלון (0–1 RIR)')).toBeTruthy();
+  });
+
   it('renders nothing without reps', () => {
     const { container } = render(<RepTimeline reps={[]} />);
     expect(container.textContent).toBe('');

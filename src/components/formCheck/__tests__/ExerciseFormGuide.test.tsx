@@ -37,9 +37,11 @@ describe('ExerciseFormGuide', () => {
     // 3-step checklist
     expect(screen.getByText('איך לבצע נכון')).toBeTruthy();
     expect(screen.getByText(/לעמוד ברוחב כתפיים/)).toBeTruthy();
-    // Phone placement
+    // Phone placement (numerals isolated LTR inside RTL distance span)
     expect(screen.getByText('גובה מותניים')).toBeTruthy();
-    expect(screen.getByText('2–3 מ׳')).toBeTruthy();
+    const distDigits = screen.getByText('2–3');
+    expect(distDigits.getAttribute('dir')).toBe('ltr');
+    expect(distDigits.parentElement?.textContent).toBe('2–3 מ׳');
     // Mistake badges sourced from RULE
     expect(screen.getByText('מה המצלמה בודקת')).toBeTruthy();
     expect(screen.getByText('ברכיים קורסות פנימה')).toBeTruthy();
@@ -53,6 +55,15 @@ describe('ExerciseFormGuide', () => {
     expect(screen.getByRole('button', { name: 'הפעלת ההדגמה' }).getAttribute('aria-pressed')).toBe(
       'false'
     );
+
+    // 0.5x / 1x slow-motion toggle works
+    const slowBtn = screen.getByRole('button', { name: 'הילוך איטי להדגמה' });
+    expect(slowBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(slowBtn.textContent).toBe('1×');
+    fireEvent.click(slowBtn);
+    const normalBtn = screen.getByRole('button', { name: 'מהירות הדגמה רגילה' });
+    expect(normalBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(normalBtn.textContent).toBe('0.5×');
   });
 
   it('respects useReducedMotion without auto-looping and lets user step through phases', () => {
@@ -178,6 +189,37 @@ describe('FormCheckHudBar', () => {
     expect(screen.queryByLabelText(/ציון טכניקה חי/)).toBeNull();
     expect(screen.queryByRole('button', { name: /הקלטת הסט/ })).toBeNull();
   });
+
+  it('surfaces 3-bar signal strength, front-view symmetry badge, dark lighting warning, and ghost toggle', () => {
+    const onToggleGhost = vi.fn();
+    render(
+      <FormCheckHudBar
+        view="front"
+        framingReady
+        kind="squat"
+        signalBars={3}
+        symmetryPct={96}
+        lighting={{ luma: 30, quality: 'dark', hintHe: 'תאורה חלשה — הפנו מקור אור' }}
+        showDemoPip={false}
+        onToggleDemoPip={vi.fn()}
+        showGhost={false}
+        onToggleGhost={onToggleGhost}
+        showAngles
+        onToggleAngles={vi.fn()}
+        onFlipCamera={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText('איכות זיהוי תנועה: 3 מתוך 3')).toBeTruthy();
+    expect(screen.getByLabelText('סימטריה דו-צדדית: 96 אחוז')).toBeTruthy();
+    expect(screen.getByText('96%')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('תאורה חלשה — הפנו מקור אור');
+
+    const ghostBtn = screen.getByRole('button', { name: 'הצגת קווי יעד לתנוחה' });
+    expect(ghostBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(ghostBtn);
+    expect(onToggleGhost).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('SetReplaySheet', () => {
@@ -227,12 +269,22 @@ describe('SetReplaySheet', () => {
     expect(playSpy).toHaveBeenCalledTimes(1);
     expect(rep2Btn.getAttribute('aria-pressed')).toBe('true');
 
+    // 0.5x / 1x playback speed toggle updates video.playbackRate and persists across rep seeks
+    const slowBtn = screen.getByRole('button', { name: 'הילוך איטי 0.5x' });
+    fireEvent.click(slowBtn);
+    expect(slowBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(video?.playbackRate).toBe(0.5);
+    fireEvent.click(screen.getByRole('button', { name: /חזרה 1/ }));
+    expect(video?.playbackRate).toBe(0.5);
+    fireEvent.click(screen.getByRole('button', { name: 'מהירות רגילה 1x' }));
+    expect(video?.playbackRate).toBe(1);
+
     // Download button triggers clip.download
     fireEvent.click(screen.getByRole('button', { name: 'הורדת סרטון' }));
     expect(download).toHaveBeenCalledTimes(1);
 
     // Coach handoff passes structured Hebrew summary
-    fireEvent.click(screen.getByRole('button', { name: 'שאל את המאמן' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שאלו את המאמן' }));
     expect(onAskCoach).toHaveBeenCalledWith(expect.stringContaining('ניתוח סט — סקוואט'));
 
     // Privacy disclaimer visible

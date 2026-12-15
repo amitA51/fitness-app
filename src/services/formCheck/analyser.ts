@@ -116,6 +116,10 @@ const STILL_TOLERANCE = 0.03;
 export const ACTIVE_FAULT_TTL_MS = 1800;
 /** Minimum landmark visibility to report the live primary joint angle. */
 const PRIMARY_ANGLE_MIN_VIS = 0.45;
+/** Minimum shoulder/hip visibility for front-view bilateral symmetry estimation. */
+const SYMMETRY_MIN_VIS = 0.6;
+/** EMA smoothing factor for front-view bilateral symmetry index. */
+const SYMMETRY_ALPHA = 0.25;
 
 /** Tracks one coordinate over the last few frames to tell "still" from "moving". */
 function createStillness() {
@@ -144,6 +148,10 @@ export interface RepEvent {
   readonly startedAt: number;
   /** ms from leaving rest to returning. */
   readonly durationMs: number;
+  /** ms from rep start to turnaround / bottom extreme (eccentric phase). */
+  readonly eccentricMs?: number;
+  /** ms from turnaround back to lockout (concentric phase). */
+  readonly concentricMs?: number;
   /** Part of this rep was not seen clearly — faults were not judged. */
   readonly unclear: boolean;
   /** False when only counted (legs out of frame): technique was not checked. */
@@ -215,6 +223,8 @@ export interface Analyser {
   readonly peakDepth: number | null;
   /** Live angle (deg) at the exercise's primary joint on the better-seen side, or null. */
   readonly primaryAngleDeg: number | null;
+  /** Smoothed front-view bilateral shoulder/hip levelness index (0–100%), or null outside front view. */
+  readonly symmetryPct: number | null;
 }
 
 /** The gauge stops here: deeper than this reads as "plenty". */
@@ -232,6 +242,7 @@ function depthBetween(v: number, top: number, target: number): number | null {
 interface RepWrap {
   state: object;
   far: number;
+  farAt: number;
   turned: boolean;
   said: Set<RuleId>;
   unclear: boolean;
@@ -246,6 +257,7 @@ interface SquatRep {
   unclear: boolean;
   valgus: boolean;
   maxDrop: number;
+  extremeAt: number;
 }
 
 interface RaiseRep {
@@ -256,6 +268,7 @@ interface RaiseRep {
   turned: boolean;
   said: Set<RuleId>;
   unclear: boolean;
+  extremeAt: number;
 }
 
 const MISSING: Landmark = { x: 0, y: 0, visibility: 0 };
@@ -340,6 +353,7 @@ export function createAnalyser(opts: {
   let currentRepPeakDepth: number | null = null;
   let lastRepPeakDepth: number | null = null;
   let primaryAngleDeg: number | null = null;
+  let symmetrySmooth: number | null = null;
   const faultTimestamps = new Map<RuleId, number>();
   let readySince: number | null = null;
   let repLog: RepLogEntry[] = [];
@@ -405,6 +419,7 @@ export function createAnalyser(opts: {
     currentRepPeakDepth = null;
     lastRepPeakDepth = null;
     primaryAngleDeg = null;
+    symmetrySmooth = null;
     faultTimestamps.clear();
   };
   fresh(false);
@@ -522,6 +537,36 @@ export function createAnalyser(opts: {
   const clean = (flags: readonly Flag[]): RuleId[] =>
     flags.filter((f): f is RuleId => typeof f === 'string');
 
+  const updateSymmetry = (lm: readonly Landmark[], isFront: boolean) => {
+    if (!isFront) {
+      symmetrySmooth = null;
+      return;
+    }
+    const ls = lm[P.ls];
+    const rs = lm[P.rs];
+    const lh = lm[P.lh];
+    const rh = lm[P.rh];
+    if (
+      !ok(ls, SYMMETRY_MIN_VIS) ||
+      !ok(rs, SYMMETRY_MIN_VIS) ||
+      !ok(lh, SYMMETRY_MIN_VIS) ||
+      !ok(rh, SYMMETRY_MIN_VIS)
+    ) {
+      symmetrySmooth = null;
+      return;
+    }
+    if (dist(ls, rs) < 8 || dist(lh, rh) < 8) {
+      symmetrySmooth = null;
+      return;
+    }
+    const shTilt = horiz(ls, rs);
+    const hipTilt = horiz(lh, rh);
+    const errDeg = 0.6 * Math.max(shTilt, hipTilt) + 0.4 * Math.min(shTilt, hipTilt);
+    const raw = Math.min(100, Math.max(0, 100 - errDeg * 2.5));
+    symmetrySmooth =
+      symmetrySmooth == null ? raw : symmetrySmooth * (1 - SYMMETRY_ALPHA) + raw * SYMMETRY_ALPHA;
+  };
+
   const finishRep = (
     out: FormEvent[],
     flags: readonly Flag[],
@@ -529,7 +574,8 @@ export function createAnalyser(opts: {
     t: number,
     unclearSoFar: boolean,
     judged = true,
-    far: number | null = null
+    far: number | null = null,
+    extremeAt: number | null = null
   ): boolean => {
     phase = 'up';
     const duration = t - repStartAt;
@@ -551,13 +597,26 @@ export function createAnalyser(opts: {
     if (faults.length) markFaults(faults, t);
     faultsByRep.push(faults);
     unclearByRep.push(unclear && judged);
+    const durationMs = Math.max(0, t - repStartAt);
+    const split =
+      extremeAt != null
+        ? (() => {
+            const eccentricMs = Math.max(
+              0,
+              Math.min(durationMs, Math.round(extremeAt - repStartAt))
+            );
+            const concentricMs = Math.max(0, Math.round(durationMs - eccentricMs));
+            return { eccentricMs, concentricMs };
+          })()
+        : null;
     out.push({
       type: 'rep',
       n: reps,
       faults,
       detail,
       startedAt: repStartAt,
-      durationMs: Math.max(0, t - repStartAt),
+      durationMs,
+      ...(split ?? {}),
       unclear,
       judged,
     });
@@ -674,6 +733,7 @@ export function createAnalyser(opts: {
     const usable = raw && raw.length >= LANDMARK_COUNT ? raw : null;
     if (!usable) {
       metric = null;
+      symmetrySmooth = null;
       missed(t);
       account(t, false);
       if (HOLD && started && hold) {
@@ -694,7 +754,10 @@ export function createAnalyser(opts: {
     primaryAngleDeg = measurePrimaryAngle(lm);
     // Fed on every frame, so it knows the start position by the time it's needed.
     const counted = jc ? jc.push(lm, world, t) : null;
-    if (anyMode) return anyAngle(counted, t, out);
+    if (anyMode) {
+      symmetrySmooth = null;
+      return anyAngle(counted, t, out);
+    }
     // Front or side: shoulder width against torso length (works lying down too).
     const shW = dist(at(lm, P.ls), at(lm, P.rs));
     const mid = (a: Landmark, b: Landmark) => ({
@@ -705,6 +768,7 @@ export function createAnalyser(opts: {
     const torso = dist(mid(at(lm, P.ls), at(lm, P.rs)), mid(at(lm, P.lh), at(lm, P.rh))) || 1;
     const vote = classifyView(shW, torso);
     views.push(vote, t);
+    updateSymmetry(lm, (view ?? views.top) === 'front');
     if (kind === 'squat' || kind === 'jumpsquat') return squat(lm, t, out, vote);
     if (kind === 'raise' || kind === 'shrugs') return raise(lm, t, out);
 
@@ -807,6 +871,9 @@ export function createAnalyser(opts: {
         detail: 'ספירה בלבד — מהזווית הזו הטכניקה לא נבדקת',
         startedAt: counted.startedAt,
         durationMs: counted.durationMs,
+        ...(counted.eccentricMs != null && counted.concentricMs != null
+          ? { eccentricMs: counted.eccentricMs, concentricMs: counted.concentricMs }
+          : {}),
         unclear: false,
         judged: false,
       });
@@ -855,7 +922,14 @@ export function createAnalyser(opts: {
         phase = 'down';
         repStartAt = t;
         currentRepPeakDepth = depth;
-        rep = { state: k.start(j, peak), far: v, turned: false, said: new Set(), unclear: false };
+        rep = {
+          state: k.start(j, peak),
+          far: v,
+          farAt: t,
+          turned: false,
+          said: new Set(),
+          unclear: false,
+        };
         peak = null;
         k.frame(j, rep.state, t);
       }
@@ -868,6 +942,10 @@ export function createAnalyser(opts: {
         currentRepPeakDepth == null ? depth : Math.max(currentRepPeakDepth, depth);
     }
     k.frame(j, r.state, t);
+    if (low ? v > r.far : v < r.far) {
+      r.far = v;
+      r.farAt = t;
+    }
     if (!k.fast) {
       if (k.live) {
         const liveFlags = k.live(r.state);
@@ -877,14 +955,12 @@ export function createAnalyser(opts: {
         }
         cue(out, r, liveFlags, t);
       }
-      r.far = low ? Math.max(r.far, v) : Math.min(r.far, v);
       const turn = k.turn ?? 10;
       if (!r.turned && (low ? v < r.far - turn : v > r.far + turn)) {
         r.turned = true;
         cue(out, r, k.judge(r.state), t);
       }
     }
-    r.far = low ? Math.max(r.far, v) : Math.min(r.far, v);
     if (low ? v < returnLine(k, r.far) : v > returnLine(k, r.far)) {
       const state = r.state;
       const clear = finishRep(
@@ -894,7 +970,8 @@ export function createAnalyser(opts: {
         t,
         r.unclear,
         true,
-        r.far
+        r.far,
+        r.farAt
       );
       if (clear && k.amount) amounts.push(k.amount(state));
     }
@@ -1008,11 +1085,15 @@ export function createAnalyser(opts: {
           turned: false,
           said: new Set(),
           unclear: false,
+          extremeAt: t,
         };
       }
     } else if (raiseRep) {
       const r = raiseRep;
-      r.top = Math.max(r.top, lift);
+      if (lift > r.top) {
+        r.top = lift;
+        r.extremeAt = t;
+      }
       r.min = Math.min(r.min, earNow / baseEar);
       r.shrugRun = earNow < baseEar * RULE.shrug.limit ? r.shrugRun + 1 : 0;
       if (r.shrugRun >= RUN_FRAMES) {
@@ -1030,7 +1111,10 @@ export function createAnalyser(opts: {
           r.unclear ? [] : [(r.shrug || creeping) && 'shrug'],
           `הרמה עד ${Math.round((1 + r.top) * 100)}% מגובה הכתף`,
           t,
-          r.unclear
+          r.unclear,
+          true,
+          null,
+          r.extremeAt
         );
         if (clear) amounts.push(r.min);
       }
@@ -1055,11 +1139,15 @@ export function createAnalyser(opts: {
           turned: false,
           said: new Set(),
           unclear: false,
+          extremeAt: t,
         };
       }
     } else if (raiseRep) {
       const r = raiseRep;
-      r.min = Math.min(r.min, ratio);
+      if (ratio < r.min) {
+        r.min = ratio;
+        r.extremeAt = t;
+      }
       if (!r.turned && ratio > r.min + 0.03) {
         r.turned = true;
         cue(out, r, [r.min > RULE.shrugLow.limit && 'shrugLow'], t);
@@ -1070,7 +1158,10 @@ export function createAnalyser(opts: {
           r.unclear ? [] : [r.min > RULE.shrugLow.limit && 'shrugLow'],
           `בשיא נשאר ${Math.round(r.min * 100)}% מהמרחק אוזן–כתף`,
           t,
-          r.unclear
+          r.unclear,
+          true,
+          null,
+          r.extremeAt
         );
       }
     }
@@ -1234,10 +1325,14 @@ export function createAnalyser(opts: {
           unclear: false,
           valgus: false,
           maxDrop: drop,
+          extremeAt: t,
         };
       }
     } else {
-      maxShDrop = Math.max(maxShDrop, drop);
+      if (drop > maxShDrop) {
+        maxShDrop = drop;
+        if (squatRep) squatRep.extremeAt = t;
+      }
       if (drop < COUNT_ONLY_BACK) {
         finishRep(
           out,
@@ -1246,7 +1341,9 @@ export function createAnalyser(opts: {
           t,
           // Timing stays valid even if a frame or two was missed; nothing is judged.
           false,
-          false
+          false,
+          null,
+          squatRep?.extremeAt ?? null
         );
       }
     }
@@ -1288,6 +1385,7 @@ export function createAnalyser(opts: {
           unclear: false,
           valgus: false,
           maxDrop: 0,
+          extremeAt: t,
         };
       }
       return;
@@ -1301,6 +1399,7 @@ export function createAnalyser(opts: {
     if (knA < r.minKnee) {
       r.minKnee = knA;
       r.leanBottom = lk;
+      r.extremeAt = t;
     }
     if ((hip.y - knee.y) * H > -RULE.depth.limit * leg) r.deep = true;
     if (kind !== 'jumpsquat') {
@@ -1320,7 +1419,10 @@ export function createAnalyser(opts: {
         flags,
         `ברך בנקודה הנמוכה: ${Math.round(r.minKnee)}°, נטייה: ${Math.round(r.leanBottom)}°`,
         t,
-        r.unclear
+        r.unclear,
+        true,
+        null,
+        r.extremeAt
       );
     }
   }
@@ -1364,6 +1466,7 @@ export function createAnalyser(opts: {
           unclear: false,
           valgus: false,
           maxDrop: drop,
+          extremeAt: t,
         };
         valgusRun = 0;
       }
@@ -1371,7 +1474,10 @@ export function createAnalyser(opts: {
     }
     const r = squatRep;
     if (!r) return;
-    r.maxDrop = Math.max(r.maxDrop, drop);
+    if (drop > r.maxDrop) {
+      r.maxDrop = drop;
+      r.extremeAt = t;
+    }
     valgusRun = standStance != null && stance < standStance * RULE.valgus.limit ? valgusRun + 1 : 0;
     // Knees caving can hurt: say it during the rep, even on jump squats.
     if (valgusRun >= RUN_FRAMES) {
@@ -1387,7 +1493,10 @@ export function createAnalyser(opts: {
         r.unclear ? [] : [r.valgus && 'valgus'],
         `האגן ירד ${Math.round(r.maxDrop * 100)}% מאורך הרגל`,
         t,
-        r.unclear
+        r.unclear,
+        true,
+        null,
+        r.extremeAt
       );
     }
   }
@@ -1427,6 +1536,9 @@ export function createAnalyser(opts: {
     },
     get primaryAngleDeg() {
       return primaryAngleDeg;
+    },
+    get symmetryPct() {
+      return symmetrySmooth == null ? null : Math.round(symmetrySmooth);
     },
   };
 }

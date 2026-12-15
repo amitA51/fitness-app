@@ -347,18 +347,18 @@ describe('camera rest timer', () => {
   });
 
   it('speaks the rest itself only when the workout countdown is silent', async () => {
-    vi.useRealTimers();
-    const tick = () => new Promise((done) => setTimeout(done, 400));
-    await openCamera(restControls(10.2));
-    await act(tick);
+    await openCamera(restControls(10.4));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
     expect(coach.said).toContain('עוד עשר שניות');
   });
 
   it('stays quiet when the workout countdown already speaks', async () => {
-    vi.useRealTimers();
-    const tick = () => new Promise((done) => setTimeout(done, 400));
-    await openCamera(restControls(10.2, true));
-    await act(tick);
+    await openCamera(restControls(10.4, true));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
     expect(screen.getByRole('timer')).toBeTruthy();
     expect(coach.said).not.toContain('עוד עשר שניות');
   });
@@ -636,6 +636,24 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(readFormCheckPrefs().showAngles).toBe(true);
   });
 
+  it('toggles target posture ghost live via setVisuals and persists opt-in preference', async () => {
+    await openCamera();
+
+    expect(coach.lastOpts).toMatchObject({ showGhost: false });
+    const ghostBtn = screen.getByRole('button', { name: 'הצגת קווי יעד לתנוחה' });
+    expect(ghostBtn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(ghostBtn);
+    expect(coach.setVisuals).toHaveBeenCalledWith({ showGhost: true });
+    expect(readFormCheckPrefs().showGhost).toBe(true);
+
+    const hideGhostBtn = screen.getByRole('button', { name: 'הסתרת קווי יעד לתנוחה' });
+    expect(hideGhostBtn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(hideGhostBtn);
+    expect(coach.setVisuals).toHaveBeenCalledWith({ showGhost: false });
+    expect(readFormCheckPrefs().showGhost).toBe(false);
+  });
+
   it('flips camera mid-session via flipCamera, saves rear pref, and keeps set rep count intact', async () => {
     await openCamera();
 
@@ -701,7 +719,7 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     const replayBtn = screen.getByRole('button', { name: /צפייה ב־Replay/ });
     fireEvent.click(replayBtn);
     expect(screen.getByRole('dialog', { name: 'צפייה חוזרת בסט: סקוואט' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'שאל את המאמן' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שאלו את המאמן' }));
     expect(onAskCoach).toHaveBeenCalledWith(expect.stringContaining('ניתוח סט — סקוואט'));
 
     // Unmounting always disposes every recorder cleanly.

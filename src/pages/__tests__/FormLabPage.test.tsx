@@ -325,7 +325,7 @@ describe('FormLabPage', () => {
       .getByRole('heading', { level: 3, name: 'שכיבות סמיכה' })
       .closest('article')!;
 
-    fireEvent.click(within(pushUpArticleAgain).getByRole('button', { name: 'שאל את מאמן ה־AI' }));
+    fireEvent.click(within(pushUpArticleAgain).getByRole('button', { name: 'שאלו את מאמן ה־AI' }));
 
     const coachDest = screen.getByTestId('ai-coach-destination');
     expect(coachDest).toBeInTheDocument();

@@ -120,6 +120,10 @@ function angle3(a: Point3, b: Point3, c: Point3): number | null {
 export interface CountedRep {
   readonly startedAt: number;
   readonly durationMs: number;
+  /** ms from rep start to peak excursion / turnaround. */
+  readonly eccentricMs?: number;
+  /** ms from turnaround back to rest. */
+  readonly concentricMs?: number;
 }
 
 export interface JointCounter {
@@ -143,6 +147,7 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   let inRep = false;
   let peak: number | null = null;
   let far = 0;
+  let farAt = 0;
   let startedAt = 0;
   let seen = false;
   let value: number | null = null;
@@ -180,17 +185,24 @@ export function createJointCounter(spec: CountJoint): JointCounter {
         if (x < peak - ENTER) {
           inRep = true;
           far = x;
+          farAt = t;
           startedAt = t;
         }
         return null;
       }
-      far = Math.min(far, x);
+      if (x < far) {
+        far = x;
+        farAt = t;
+      }
       const top = peak ?? x;
       if (x <= far + Math.min(RETURN * (top - far), BACK_ABS)) return null;
       inRep = false;
       peak = x;
       const durationMs = t - startedAt;
-      return top - far >= MIN_AMP && durationMs >= MIN_REP_MS ? { startedAt, durationMs } : null;
+      if (top - far < MIN_AMP || durationMs < MIN_REP_MS) return null;
+      const eccentricMs = Math.max(0, Math.min(durationMs, Math.round(farAt - startedAt)));
+      const concentricMs = Math.max(0, Math.round(durationMs - eccentricMs));
+      return { startedAt, durationMs, eccentricMs, concentricMs };
     },
     get seen() {
       return seen;
@@ -208,6 +220,7 @@ export function createJointCounter(spec: CountJoint): JointCounter {
       inRep = false;
       peak = null;
       far = 0;
+      farAt = 0;
       startedAt = 0;
       seen = false;
       value = null;

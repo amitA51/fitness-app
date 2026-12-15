@@ -407,6 +407,8 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               at: (e.startedAt + e.durationMs - base) / 1000,
               startAt: (e.startedAt - base) / 1000,
               durationS: e.durationMs / 1000,
+              ...(e.eccentricMs != null ? { eccentricMs: e.eccentricMs } : {}),
+              ...(e.concentricMs != null ? { concentricMs: e.concentricMs } : {}),
               faults: e.faults,
               detail: e.detail,
               unclear: e.unclear,
@@ -578,6 +580,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           rear: currentPrefs.rear,
           showSkeleton: currentPrefs.showSkeleton,
           showAngles: currentPrefs.showAngles,
+          showGhost: currentPrefs.showGhost,
           callbacks: {
             onStatus: setStatus,
             onEvent: handleEvent,
@@ -665,6 +668,13 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       coachRef.current?.setVisuals?.({ showAngles: next });
     }, [updatePrefs]);
 
+    const handleToggleGhost = useCallback(() => {
+      const cur = prefsRef.current;
+      const next = !cur.showGhost;
+      updatePrefs({ ...cur, showGhost: next });
+      coachRef.current?.setVisuals?.({ showGhost: next });
+    }, [updatePrefs]);
+
     const handleFlipCamera = useCallback(async () => {
       const coach = coachRef.current;
       if (!coach || flippingRef.current) return;
@@ -718,10 +728,12 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               reps={reps}
               rearCamera={prefs.rear}
               showDemoPip={prefs.showDemoPip}
+              showGhost={prefs.showGhost}
               showAngles={prefs.showAngles}
               canRecord={recordingSupported}
               recording={isRecording}
               onToggleDemoPip={handleToggleDemoPip}
+              onToggleGhost={handleToggleGhost}
               onToggleAngles={handleToggleAngles}
               onFlipCamera={handleFlipCamera}
               onToggleRecord={handleToggleRecord}
@@ -844,7 +856,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
                     type="button"
                     aria-expanded={guideExpanded}
                     onClick={() => setGuideExpanded((v) => !v)}
-                    className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={{
                       minHeight: 44,
                       width: '100%',
@@ -1067,7 +1079,7 @@ function AutoSaveStrip({ text, onKeepGoing }: { text: string; onKeepGoing: () =>
         <button
           type="button"
           onClick={onKeepGoing}
-          className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             minHeight: 44,
             padding: '0 14px',
@@ -1097,7 +1109,7 @@ function AutoSaveStrip({ text, onKeepGoing }: { text: string; onKeepGoing: () =>
           style={{
             height: '100%',
             background: 'var(--fs-accent)',
-            transformOrigin: 'right',
+            transformOrigin: 'var(--progress-fill-origin-inline-start)',
           }}
         />
       </div>
