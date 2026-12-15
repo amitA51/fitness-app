@@ -30,27 +30,26 @@ export const RelaySyncButton = memo(function RelaySyncButton({
   onClick,
 }: RelaySyncButtonProps) {
   const reduced = useReducedMotion();
-  const [prevIsSyncing, setPrevIsSyncing] = useState(isSyncing);
-  const [showDone, setShowDone] = useState(false);
+  const [syncCycle, setSyncCycle] = useState({ wasSyncing: false, showDone: false });
 
-  if (prevIsSyncing !== isSyncing) {
-    setPrevIsSyncing(isSyncing);
-    if (isSyncing) {
-      setShowDone(false);
-    } else {
-      setShowDone(true);
-    }
+  if (syncCycle.wasSyncing !== isSyncing) {
+    setSyncCycle({
+      wasSyncing: isSyncing,
+      showDone: !isSyncing && syncCycle.wasSyncing,
+    });
   }
 
   useEffect(() => {
-    if (!showDone) return undefined;
+    if (!syncCycle.showDone) return undefined;
     triggerHapticEffect('success');
-    const timer = setTimeout(() => setShowDone(false), 2200);
+    const timer = setTimeout(() => {
+      setSyncCycle((prev) => (prev.showDone ? { ...prev, showDone: false } : prev));
+    }, 2200);
     return () => clearTimeout(timer);
-  }, [showDone]);
+  }, [syncCycle.showDone]);
 
   const isBusy = isSyncing;
-  const isDone = !isSyncing && showDone;
+  const isDone = !isSyncing && syncCycle.showDone;
 
   return (
     <button

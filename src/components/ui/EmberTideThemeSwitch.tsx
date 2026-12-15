@@ -9,6 +9,7 @@ import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../utils/haptics';
+import './emberTideSwitch.css';
 
 export interface EmberTideThemeSwitchProps {
   /** True when Obsidian dark mode is active. */
@@ -129,12 +130,16 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
   const reduced = useReducedMotion();
   const dim = DIMENSIONS[size];
   const travel = dim.trackW - dim.knob - dim.pad * 2;
+  const targetProgress = isDark ? 1 : 0;
 
   // Progress t in [0, 1]: 0 = light (sun), 1 = dark (moon)
-  const [progress, setProgress] = useState<number>(isDark ? 1 : 0);
+  const [animProgress, setAnimProgress] = useState<number>(() => (isDark ? 1 : 0));
   const [isDragging, setIsDragging] = useState(false);
 
+  // Under reduced motion (when not scrubbing), derive directly from `isDark`.
+  const progress = reduced && !isDragging ? targetProgress : animProgress;
   const progressRef = useRef(progress);
+  progressRef.current = progress;
   const rafRef = useRef<number | null>(null);
   const dragRef = useRef<{
     pointerId: number;
@@ -151,45 +156,48 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
     }
   }, []);
 
-  const animateTo = useCallback(
-    (target: number) => {
-      stopAnim();
-      if (reduced) {
-        progressRef.current = target;
-        setProgress(target);
-        return;
-      }
-      const from = progressRef.current;
-      if (Math.abs(target - from) < 0.005) {
-        progressRef.current = target;
-        setProgress(target);
-        return;
-      }
-      const startTime = performance.now();
-      const duration = 460;
-      const tick = (now: number) => {
-        const raw = Math.min(1, (now - startTime) / duration);
-        // Smooth ease-out-cubic with crisp finish
-        const eased = 1 - (1 - raw) ** 3;
-        const next = from + (target - from) * eased;
-        progressRef.current = next;
-        setProgress(next);
-        if (raw < 1) {
-          rafRef.current = requestAnimationFrame(tick);
-        } else {
-          rafRef.current = null;
-        }
-      };
-      rafRef.current = requestAnimationFrame(tick);
-    },
-    [stopAnim, reduced]
-  );
-
-  // Sync external theme flips (e.g., toggled from another screen)
+  // Smoothly animate toward `targetProgress` on external theme flips or drag release.
   useEffect(() => {
-    if (isDragging) return;
-    animateTo(isDark ? 1 : 0);
-  }, [isDark, isDragging, animateTo]);
+    if (reduced || isDragging) return;
+    const from = progressRef.current;
+    const to = targetProgress;
+    let frameId = 0;
+
+    if (Math.abs(to - from) < 0.005) {
+      frameId = requestAnimationFrame(() => {
+        progressRef.current = to;
+        setAnimProgress(to);
+      });
+      rafRef.current = frameId;
+      return () => {
+        cancelAnimationFrame(frameId);
+        if (rafRef.current === frameId) rafRef.current = null;
+      };
+    }
+
+    const startTime = performance.now();
+    const duration = 460;
+    const tick = (now: number) => {
+      const raw = Math.min(1, (now - startTime) / duration);
+      // Smooth ease-out-cubic with crisp finish
+      const eased = 1 - (1 - raw) ** 3;
+      const next = from + (to - from) * eased;
+      progressRef.current = next;
+      setAnimProgress(next);
+      if (raw < 1) {
+        frameId = requestAnimationFrame(tick);
+        rafRef.current = frameId;
+      } else {
+        rafRef.current = null;
+      }
+    };
+    frameId = requestAnimationFrame(tick);
+    rafRef.current = frameId;
+    return () => {
+      cancelAnimationFrame(frameId);
+      if (rafRef.current === frameId) rafRef.current = null;
+    };
+  }, [targetProgress, isDragging, reduced]);
 
   useEffect(() => stopAnim, [stopAnim]);
 
@@ -226,7 +234,7 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
         triggerHaptic('light');
       }
       progressRef.current = nextT;
-      setProgress(nextT);
+      setAnimProgress(nextT);
     },
     [travel]
   );
@@ -252,11 +260,9 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
       if (targetDark !== isDark) {
         triggerHaptic('light');
         onToggle();
-      } else {
-        animateTo(isDark ? 1 : 0);
       }
     },
-    [isDark, onToggle, animateTo]
+    [isDark, onToggle]
   );
 
   const handleKeyDown = useCallback(
@@ -293,22 +299,10 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
       onPointerCancel={handlePointerUp}
       onKeyDown={handleKeyDown}
       className="ember-tide-switch focus-ring relative inline-flex items-center shrink-0 overflow-visible touch-none"
-      style={{
-        width: dim.trackW,
-        height: dim.trackH,
-        padding: dim.pad,
-        borderRadius: dim.radius,
-        background: trackBg,
-        border:
-          progress > 0.5
-            ? '1px solid var(--color-border-strong)'
-            : '1px solid color-mix(in srgb, var(--color-border-strong) 45%, var(--color-border))',
-        boxShadow:
-          progress > 0.5
-            ? 'inset 0 2px 8px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.08)'
-            : 'inset 0 2px 6px rgba(13, 21, 22, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.7)',
-        cursor: isDragging ? 'grabbing' : 'pointer',
-      }}
+      data-size={size}
+      data-dark={progress > 0.5 ? 'true' : 'false'}
+      data-dragging={isDragging ? 'true' : 'false'}
+      style={{ background: trackBg }}
     >
       {/* Subtle ambient glow in the track behind the active knob */}
       <span
@@ -328,20 +322,10 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
       <span
         aria-hidden="true"
         className="ember-tide-knob relative grid place-items-center pointer-events-none overflow-hidden"
+        data-size={size}
         data-dark={progress > 0.5 ? 'true' : 'false'}
         style={{
-          width: dim.knob,
-          height: dim.knob,
-          borderRadius: dim.knobRadius,
           transform: `translate3d(${knobOffsetX}px, 0, 0) scale(${1 + burst * 0.06})`,
-          background:
-            progress > 0.5
-              ? 'linear-gradient(155deg, rgba(64, 82, 88, 0.85) 0%, rgba(22, 34, 38, 0.92) 100%)'
-              : 'linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(232, 243, 240, 0.9) 100%)',
-          boxShadow:
-            progress > 0.5
-              ? 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--fs-accent) 32%, transparent)'
-              : 'inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 3px 10px rgba(13, 21, 22, 0.16), 0 0 8px color-mix(in srgb, var(--fs-accent) 22%, transparent)',
         }}
       >
         {/* Orbiting rim light ring */}

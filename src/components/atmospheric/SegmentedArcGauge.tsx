@@ -137,10 +137,11 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
 
         {/* Non-interactive visual gauge container carries the accessible label while
             the raw SVG stays strictly decorative. */}
-        <div
-          role="img"
-          aria-label={ariaLabel}
-          style={{ width: '100%', maxWidth: width, display: 'block' }}
+        <figure
+          role={ariaLabel ? 'img' : undefined}
+          aria-label={ariaLabel || undefined}
+          aria-hidden={ariaLabel ? undefined : true}
+          style={{ width: '100%', maxWidth: width, display: 'block', margin: 0 }}
         >
           <svg
             width="100%"
@@ -197,7 +198,7 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
               </g>
             )}
           </svg>
-        </div>
+        </figure>
 
         {rightControl && (
           <div

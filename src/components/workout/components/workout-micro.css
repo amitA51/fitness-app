@@ -85,6 +85,42 @@
   }
 }
 
+/* WorkoutSharePreview direct-download action button */
+.workout-share-download-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-heading);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.workout-share-download-btn:disabled {
+  cursor: wait;
+}
+
+/* RestTimerArc primary countdown readout */
+.rest-timer-arc-digits {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  color: var(--fs-ink);
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms ease;
+}
+
+.rest-timer-arc-digits--final {
+  color: var(--fs-warn);
+}
+
+.rest-timer-arc-digits--reduced {
+  transition: none;
+}
+
 /* Honor OS reduced-motion and in-app accessibility toggle */
 @media (prefers-reduced-motion: reduce) {
   .workout-check-path--draw {
@@ -100,6 +136,10 @@
   .workout-mint-pulse-ring {
     animation: none;
     display: none;
+  }
+
+  .rest-timer-arc-digits {
+    transition: none;
   }
 }
 
@@ -120,4 +160,9 @@ html.reduce-motion .workout-mint-pulse-ring,
 html.a11y-reduce-motion .workout-mint-pulse-ring {
   animation: none;
   display: none;
+}
+
+html.reduce-motion .rest-timer-arc-digits,
+html.a11y-reduce-motion .rest-timer-arc-digits {
+  transition: none;
 }

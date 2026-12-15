@@ -163,17 +163,14 @@ export type GlassLensProps = {
   disabled?: boolean
 }
 
-export function GlassLens({ value, disabled = false }: GlassLensProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const syncRef = useRef<((slide: boolean) => void) | null>(null)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const root = canvas?.parentElement
-    const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
-    if (!canvas || !root || !ctx || !engine) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+function attachGlassLens(
+  canvas: HTMLCanvasElement,
+  root: HTMLElement,
+  ctx: CanvasRenderingContext2D,
+  engine: NonNullable<ReturnType<typeof getGlassEngine>>,
+  syncRef: { current: ((slide: boolean) => void) | null },
+) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let target: Box | null = null
     let active = false
@@ -603,6 +600,19 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
+}
+
+export function GlassLens({ value, disabled = false }: GlassLensProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const syncRef = useRef<((slide: boolean) => void) | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const root = canvas?.parentElement
+    const ctx = canvas?.getContext('2d')
+    const engine = disabled ? null : getGlassEngine()
+    if (!canvas || !root || !ctx || !engine) return
+    return attachGlassLens(canvas, root, ctx, engine, syncRef)
   }, [disabled])
 
   useEffect(() => {

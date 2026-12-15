@@ -2,7 +2,7 @@
 // Orchestrates timer hooks, downward-tick haptics/audio cues, keyboard shortcuts,
 // RestTimerHeader, RestTimerArc, and RestTelemetryTray.
 
-import { memo, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
@@ -17,6 +17,7 @@ import {
   buildRestNotifyBody,
   dispatchRestTimerKeyShortcut,
 } from './interval/restTimerArcMath';
+import { useRestCountdownCues } from './interval/useRestCountdownCues';
 
 export interface InlineRestTimerProps {
   active: boolean;
@@ -90,27 +91,17 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
     const isFinalCountdown = active && timeLeft <= 5 && timeLeft > 0;
     const isUrgentMotion = isFinalCountdown && !isPaused && !prefersReduced;
 
-    const lastSecondRef = useRef<number | null>(null);
-
-    const handleCountdownCue = useEffectEvent((sec: number) => {
-      if (sec === 5) haptics.warning();
-      else if (sec === 3 || sec === 2 || sec === 1) haptics.impact('heavy');
-
-      if (sec > 0 && sec <= 10) announceCountdown(sec, effectiveTotalTime || sec);
-      else if (sec === 0 && get('voiceCountdownEnabled')) announceReady();
+    useRestCountdownCues({
+      active,
+      isPaused,
+      timeLeft,
+      effectiveTotalTime,
+      isVoiceCountdownEnabled: () => Boolean(get('voiceCountdownEnabled')),
+      onWarningHaptic: haptics.warning,
+      onHeavyImpactHaptic: () => haptics.impact('heavy'),
+      onAnnounceCountdown: announceCountdown,
+      onAnnounceReady: announceReady,
     });
-
-    // biome-ignore lint/correctness/useExhaustiveDependencies: useEffectEvent callback is non-reactive by React 19.2 spec
-    useEffect(() => {
-      if (!active || isPaused) {
-        lastSecondRef.current = null;
-        return;
-      }
-      const prev = lastSecondRef.current;
-      if (timeLeft === prev) return;
-      lastSecondRef.current = timeLeft;
-      if (prev !== null && timeLeft < prev) handleCountdownCue(timeLeft);
-    }, [timeLeft, active, isPaused]);
 
     const handleKeyShortcut = useEffectEvent((e: KeyboardEvent) => {
       dispatchRestTimerKeyShortcut(e, onAddTime, onSkip);

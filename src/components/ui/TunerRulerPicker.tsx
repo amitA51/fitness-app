@@ -67,6 +67,7 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
   const [dragging, setDragging] = useState(false);
 
   const floatRef = useRef(floatSteps);
+  const rangeRef = useRef<HTMLInputElement>(null);
   const lastEmittedRef = useRef(safeValue);
   const velocityRef = useRef(0); // steps per frame
   const rafRef = useRef<number | null>(null);
@@ -153,6 +154,7 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       stopInertia();
+      rangeRef.current?.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
       setDragging(true);
       const now = performance.now();
@@ -209,8 +211,18 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
     [stopInertia, commitSteps]
   );
 
+  const handleRangeChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const nextVal = Number.parseFloat(e.target.value);
+      if (!Number.isFinite(nextVal)) return;
+      stopInertia();
+      commitSteps(nextVal / step);
+    },
+    [stopInertia, commitSteps, step]
+  );
+
   const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
       const majorSteps = Math.max(1, Math.round(majorStep / step));
       if (e.key === 'Home') {
         e.preventDefault();
@@ -283,23 +295,15 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
 
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      {/* Tactile FM-dial ruler trough */}
+      {/* Tactile FM-dial ruler trough backed by a native range input for a11y */}
       <div
-        role="slider"
-        tabIndex={0}
-        aria-label={ariaLabel}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={safeValue}
-        aria-valuetext={`${safeValue} ${unit}`}
         dir="ltr"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        onKeyDown={handleKeyDown}
-        className="liquid-glass-rail focus-ring"
+        className="liquid-glass-rail focus-within:outline-2 focus-within:outline-transparent focus-within:ring-2 focus-within:ring-[var(--fs-accent)] focus-within:ring-offset-2"
         style={{
           position: 'relative',
           height: 68,
@@ -310,6 +314,20 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
           cursor: dragging ? 'grabbing' : 'grab',
         }}
       >
+        <input
+          ref={rangeRef}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={safeValue}
+          aria-label={ariaLabel}
+          aria-valuenow={safeValue}
+          aria-valuetext={`${safeValue} ${unit}`}
+          onChange={handleRangeChange}
+          onKeyDown={handleKeyDown}
+          className="sr-only"
+        />
         {/* Edge-faded tick tape */}
         <div
           aria-hidden="true"

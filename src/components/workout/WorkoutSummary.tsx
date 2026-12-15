@@ -1,26 +1,15 @@
 // WorkoutSummary - Fresh Steel / Obsidian design language
 // Orchestrates masthead, overview/details panels, share card, XP & finish choreography.
 
-import { useCountUp } from '@/hooks/useCountUp';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { fireSparks } from '@/lib/gsapSparks';
-import { DUR } from '@/lib/motionTokens';
-import { levelFromXp } from '@/utils/workoutLevels';
 import { computeWorkoutXp } from '@/utils/workoutXp';
-import { awardSessionXp, getTotalXp, isSessionCounted } from '@/utils/xpStore';
 import { AnimatePresence, m } from 'framer-motion';
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { translateMuscle } from '../../constants/muscleNames';
-import { HABIT_HAPTIC_PATTERNS } from '../../hooks/useHaptics';
-import { useIsRTL } from '../../hooks/useIsRTL';
-import { arrowKeyTargetIndex } from '../../pages/progress/components/SegmentedControl';
+import React, { useCallback, useEffect, useId, useMemo, useReducer, useRef } from 'react';
 import { saveWorkoutSession } from '../../services/dataService';
 import { exportWorkoutHistoryCSV } from '../../services/exportService';
 import type { WorkoutSession } from '../../types';
-import { triggerHapticEffect, vibratePattern } from '../../utils/haptics';
+import { triggerHapticEffect } from '../../utils/haptics';
 import { logger } from '../../utils/logger';
-import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
-import { formatDuration } from '../../utils/workoutFormatters';
 import { type WorkoutShareStats, shareOrDownloadWorkoutCard } from '../../utils/workoutShareCard';
 import { showToast } from '../ui/GlobalToast';
 import { ModalOverlay } from '../ui/ModalOverlay';
@@ -28,6 +17,13 @@ import { SummaryFooterDock, SummarySecondaryActions } from './summary/SummaryAct
 import SummaryDetailsPanel from './summary/SummaryDetailsPanel';
 import SummaryMasthead from './summary/SummaryMasthead';
 import SummaryOverviewPanel from './summary/SummaryOverviewPanel';
+import SummaryViewTabs, { type SummaryViewTab } from './summary/SummaryViewTabs';
+import {
+  buildShareCardTitle,
+  buildSummaryShareText,
+  extractWorkedMuscles,
+} from './summary/summaryShareHelpers';
+import { useSummaryCelebration } from './summary/useSummaryCelebration';
 import { useWorkoutSummaryData } from './summary/useWorkoutSummaryData';
 import { computeSummaryStats, findTopLift } from './summary/workoutSummaryStats';
 
@@ -40,10 +36,41 @@ interface WorkoutSummaryProps {
   onViewProgress?: () => void;
 }
 
-const HEADLINE_DELAY = 0.15;
+interface SummaryUiState {
+  view: SummaryViewTab;
+  workoutRating: number | null;
+  isSharingCard: boolean;
+  cardFeedback: string | null;
+}
+
+type SummaryUiAction =
+  | { type: 'SET_VIEW'; view: SummaryViewTab }
+  | { type: 'SET_RATING'; rating: number }
+  | { type: 'SET_SHARING'; isSharingCard: boolean }
+  | { type: 'SET_FEEDBACK'; cardFeedback: string | null };
+
+const INITIAL_UI_STATE: SummaryUiState = {
+  view: 'overview',
+  workoutRating: null,
+  isSharingCard: false,
+  cardFeedback: null,
+};
+
+function summaryUiReducer(state: SummaryUiState, action: SummaryUiAction): SummaryUiState {
+  switch (action.type) {
+    case 'SET_VIEW':
+      return { ...state, view: action.view };
+    case 'SET_RATING':
+      return { ...state, workoutRating: action.rating };
+    case 'SET_SHARING':
+      return { ...state, isSharingCard: action.isSharingCard };
+    case 'SET_FEEDBACK':
+      return { ...state, cardFeedback: action.cardFeedback };
+  }
+}
+
 const STATS_START = 0.5;
 const EXERCISES_START = 0.78;
-const SPARKS_DELAY = 1.0;
 
 const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   isOpen,
@@ -53,10 +80,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   onRepeatWorkout,
   onViewProgress,
 }) => {
-  const [view, setView] = useState<'overview' | 'details'>('overview');
-  const [workoutRating, setWorkoutRating] = useState<number | null>(null);
-  const [isSharingCard, setIsSharingCard] = useState(false);
-  const [cardFeedback, setCardFeedback] = useState<string | null>(null);
+  const [ui, dispatchUi] = useReducer(summaryUiReducer, INITIAL_UI_STATE);
   const cardFeedbackTimerRef = useRef<number | null>(null);
 
   const { comparison, prsCount, prExercises, isFirstSession, streakMilestone } =
@@ -72,9 +96,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
   );
 
   const reduced = useReducedMotion();
-  const isRTL = useIsRTL();
   const tabIdPrefix = useId();
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const mastheadRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLSpanElement>(null);
@@ -91,28 +113,19 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     [stats.totalVolume, stats.totalSets, prsCount]
   );
 
-  // Snapshot pre-award XP once at mount, derive cumulative XP inline during render,
-  // and persist idempotently in the effect (no setState-in-effect derivation).
-  const [xpBaseline] = useState(() => ({
-    total: getTotalXp(),
-    alreadyCounted: isSessionCounted(session.id),
-  }));
-  useEffect(() => {
-    if (xp > 0) {
-      awardSessionXp(xp, session.id);
-    }
-  }, [xp, session.id]);
-  const xpTotal = xpBaseline.alreadyCounted ? xpBaseline.total : xpBaseline.total + xp;
-  const { level, intoLevel, levelSpan } = useMemo(() => levelFromXp(xpTotal), [xpTotal]);
+  const { level, intoLevel, levelSpan, isPrCelebration } = useSummaryCelebration({
+    isOpen,
+    sessionId: session.id,
+    xp,
+    prsCount,
+    isFirstSession,
+    streakMilestone,
+    reduced,
+    mastheadRef,
+    headlineRef,
+  });
 
-  const workedMuscles = useMemo(() => {
-    const set = new Set<string>();
-    for (const ex of session.exercises ?? []) {
-      const muscle = ex.targetMuscle || ex.muscleGroup || '';
-      if (muscle.length > 0) set.add(muscle);
-    }
-    return Array.from(set);
-  }, [session.exercises]);
+  const workedMuscles = useMemo(() => extractWorkedMuscles(session.exercises), [session.exercises]);
 
   const dateLabel = useMemo(
     () =>
@@ -123,6 +136,10 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
       }),
     []
   );
+
+  const handleSelectView = useCallback((view: SummaryViewTab) => {
+    dispatchUi({ type: 'SET_VIEW', view });
+  }, []);
 
   const handleExportCSV = useCallback(() => {
     exportWorkoutHistoryCSV([session as WorkoutSession]);
@@ -136,7 +153,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
 
   const handleRateWorkout = useCallback(
     (rating: number) => {
-      setWorkoutRating(rating);
+      dispatchUi({ type: 'SET_RATING', rating });
       if (!session.id) return;
       const updated = { ...session, rating } as WorkoutSession;
       saveWorkoutSession(updated).catch((err) => {
@@ -153,24 +170,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
 
   const handleShare = useCallback(async () => {
     if (!navigator.share) return;
-    const liftReceipt =
-      stats.totalVolume > 0
-        ? ` · ${stats.totalVolume.toLocaleString()} ק״ג · ${pluralizeHe(stats.totalSets, HE_NOUNS.set)}`
-        : '';
-    const receipt = `אימון · ${formatDuration(stats.durationSec)}${liftReceipt}${
-      stats.cardioReceipt ? ` · ${stats.cardioReceipt}` : ''
-    }`;
-
-    let headline: string | null = null;
-    if (prsCount > 0) {
-      headline = `${prsCount} ${prsCount === 1 ? 'שיא חדש' : 'שיאים חדשים'}`;
-    } else if (streakMilestone !== null) {
-      headline = `${streakMilestone} ימי אימון ברצף`;
-    } else if (topLift) {
-      headline = `${topLift.exerciseName} · ${topLift.weight} ק״ג × ${topLift.reps}`;
-    }
-
-    const text = headline ? `${headline}\n${receipt}` : receipt;
+    const text = buildSummaryShareText(stats, prsCount, streakMilestone, topLift);
     try {
       await navigator.share({ title: 'סיכום אימון', text });
     } catch (err) {
@@ -178,16 +178,10 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     }
   }, [stats, prsCount, streakMilestone, topLift]);
 
-  const shareCardTitle = useMemo(() => {
-    const translated = new Set<string>();
-    for (const muscle of workedMuscles) {
-      const label = translateMuscle(muscle);
-      if (label && label !== 'אחר') translated.add(label);
-    }
-    if (translated.size > 0) return Array.from(translated).slice(0, 2).join(' + ');
-    if (stats.cardioHero) return 'אימון אירובי';
-    return 'אימון כוח';
-  }, [workedMuscles, stats.cardioHero]);
+  const shareCardTitle = useMemo(
+    () => buildShareCardTitle(workedMuscles, stats.cardioHero),
+    [workedMuscles, stats.cardioHero]
+  );
 
   const shareStats = useMemo<WorkoutShareStats>(
     () => ({
@@ -221,18 +215,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     triggerHapticEffect('success');
     const message = 'כרטיס האימון נשמר כתמונה';
     showToast(message, 'success');
-    setCardFeedback(message);
+    dispatchUi({ type: 'SET_FEEDBACK', cardFeedback: message });
     if (cardFeedbackTimerRef.current !== null) {
       window.clearTimeout(cardFeedbackTimerRef.current);
     }
     cardFeedbackTimerRef.current = window.setTimeout(() => {
-      setCardFeedback(null);
+      dispatchUi({ type: 'SET_FEEDBACK', cardFeedback: null });
     }, 3500);
   }, []);
 
   const handleShareCard = useCallback(async () => {
-    if (isSharingCard) return;
-    setIsSharingCard(true);
+    if (ui.isSharingCard) return;
+    dispatchUi({ type: 'SET_SHARING', isSharingCard: true });
     try {
       const result = await shareOrDownloadWorkoutCard(shareStats);
       if (result === 'shared') {
@@ -252,77 +246,9 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         showToast('לא הצלחנו ליצור כרטיס תמונה כרגע. נסו שוב.', { variant: 'error' });
       }
     } finally {
-      setIsSharingCard(false);
+      dispatchUi({ type: 'SET_SHARING', isSharingCard: false });
     }
-  }, [isSharingCard, shareStats, showDownloadedFeedback, handleShare]);
-
-  useCountUp(headlineRef, prsCount, {
-    delay: HEADLINE_DELAY,
-    duration: DUR.slow,
-    pop: true,
-    enabled: isOpen && prsCount > 0,
-  });
-
-  const hapticsFiredRef = useRef(false);
-  useEffect(() => {
-    if (!isOpen) {
-      hapticsFiredRef.current = false;
-      return;
-    }
-    if (hapticsFiredRef.current) return;
-    const hasCelebration = prsCount > 0 || isFirstSession || streakMilestone !== null;
-    if (!hasCelebration) return;
-    hapticsFiredRef.current = true;
-    if (streakMilestone !== null) {
-      vibratePattern([...HABIT_HAPTIC_PATTERNS.streakMilestone]);
-    } else {
-      triggerHapticEffect('success', 'medium');
-    }
-  }, [isOpen, prsCount, isFirstSession, streakMilestone]);
-
-  const isPrCelebration = prsCount > 0;
-  const hasCelebration = isPrCelebration || isFirstSession || streakMilestone !== null;
-  useEffect(() => {
-    if (reduced || !isOpen || !hasCelebration) return;
-    const cont = mastheadRef.current;
-    if (!cont) return;
-    const head = headlineRef.current;
-    let originX = cont.clientWidth / 2;
-    let originY = cont.clientHeight / 2;
-    if (head) {
-      const cr = cont.getBoundingClientRect();
-      const hr = head.getBoundingClientRect();
-      originX = hr.left - cr.left + hr.width / 2;
-      originY = hr.top - cr.top + hr.height / 2;
-    }
-    let prColors: string[] | undefined;
-    if (isPrCelebration) {
-      const computed = getComputedStyle(cont);
-      const signal = computed.getPropertyValue('--fs-signal').trim();
-      const lightInk = computed.getPropertyValue('--color-ink-on-dark').trim();
-      const accent = computed.getPropertyValue('--fs-accent').trim();
-      if (signal) prColors = [signal, lightInk || accent || signal, signal];
-    }
-    let burst: ReturnType<typeof fireSparks> = null;
-    const timer = window.setTimeout(() => {
-      burst = fireSparks(cont, {
-        count: 18,
-        ...(prColors ? { colors: prColors } : {}),
-        originX,
-        originY,
-        angleMin: 240,
-        angleMax: 300,
-        minVelocity: 220,
-        maxVelocity: 420,
-        gravity: 700,
-        duration: 1.1,
-      });
-    }, SPARKS_DELAY * 1000);
-    return () => {
-      window.clearTimeout(timer);
-      burst?.kill();
-    };
-  }, [isOpen, hasCelebration, isPrCelebration, reduced]);
+  }, [ui.isSharingCard, shareStats, showDownloadedFeedback, handleShare]);
 
   return (
     <ModalOverlay
@@ -362,41 +288,15 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             stats={stats}
           />
 
-          <div className="tab-row mx-5 mt-3 shrink-0" role="tablist" aria-label="תצוגת סיכום אימון">
-            {(['overview', 'details'] as const).map((v, idx) => {
-              const isSelected = view === v;
-              return (
-                <button
-                  key={v}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  id={`${tabIdPrefix}-tab-${v}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  aria-controls={`${tabIdPrefix}-panel-${v}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setView(v)}
-                  onKeyDown={(e) => {
-                    const nextIdx = arrowKeyTargetIndex(e.key, isRTL, idx, 2);
-                    if (nextIdx === null) return;
-                    e.preventDefault();
-                    const nextView = nextIdx === 0 ? 'overview' : 'details';
-                    setView(nextView);
-                    tabRefs.current[nextIdx]?.focus();
-                  }}
-                  className={`tab focus-ring min-h-[44px] tracking-[-0.01em]${isSelected ? ' active' : ''}`}
-                >
-                  {v === 'overview' ? 'סקירה' : 'פרטים'}
-                </button>
-              );
-            })}
-          </div>
+          <SummaryViewTabs
+            tabIdPrefix={tabIdPrefix}
+            view={ui.view}
+            onSelectView={handleSelectView}
+          />
 
           <div className="px-5 pt-5 pb-4 bg-[var(--fs-bg)]">
             <AnimatePresence mode="wait">
-              {view === 'overview' ? (
+              {ui.view === 'overview' ? (
                 <SummaryOverviewPanel
                   panelId={`${tabIdPrefix}-panel-overview`}
                   labelledById={`${tabIdPrefix}-tab-overview`}
@@ -412,11 +312,11 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                   level={level}
                   intoLevel={intoLevel}
                   levelSpan={levelSpan}
-                  workoutRating={workoutRating}
+                  workoutRating={ui.workoutRating}
                   onRateWorkout={handleRateWorkout}
                   workedMuscles={workedMuscles}
                   shareStats={shareStats}
-                  isSharingCard={isSharingCard}
+                  isSharingCard={ui.isSharingCard}
                   onShareCard={handleShareCard}
                   onDownloadedFeedback={showDownloadedFeedback}
                 />
@@ -433,18 +333,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           </div>
 
           <SummarySecondaryActions
-            onViewProgress={onViewProgress}
-            onRepeatWorkout={onRepeatWorkout}
+            {...(onViewProgress ? { onViewProgress } : {})}
+            {...(onRepeatWorkout ? { onRepeatWorkout } : {})}
             onRepeat={handleRepeat}
             onShareCard={handleShareCard}
-            isSharingCard={isSharingCard}
-            cardFeedback={cardFeedback}
+            isSharingCard={ui.isSharingCard}
+            cardFeedback={ui.cardFeedback}
             onExportCSV={handleExportCSV}
-            onSaveAsTemplate={onSaveAsTemplate}
+            {...(onSaveAsTemplate ? { onSaveAsTemplate } : {})}
           />
         </div>
 
-        <SummaryFooterDock cardFeedback={cardFeedback} onClose={onClose} />
+        <SummaryFooterDock cardFeedback={ui.cardFeedback} onClose={onClose} />
       </m.div>
     </ModalOverlay>
   );

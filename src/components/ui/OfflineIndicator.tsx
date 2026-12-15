@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { onSyncQueueChanged } from '../../services/dataEvents';
 import { getQueueDepth, processQueue } from '../../services/offlineQueue';
 import { flushUnsyncedSessions, getUnsyncedRecordCounts } from '../../services/sessionDb';
@@ -13,9 +13,55 @@ interface OfflineIndicatorProps {
   isGuest?: boolean;
 }
 
+interface OfflineState {
+  isOffline: boolean;
+  queueDepth: number;
+  unsyncedSessions: number;
+  unsyncedOthers: number;
+  isSyncing: boolean;
+}
+
+type OfflineAction =
+  | { type: 'set-offline'; isOffline: boolean }
+  | { type: 'set-syncing'; isSyncing: boolean }
+  | {
+      type: 'set-counts';
+      queueDepth?: number;
+      unsyncedSessions?: number;
+      unsyncedOthers?: number;
+    };
+
+function createInitialOfflineState(): OfflineState {
+  return {
+    isOffline: !navigator.onLine,
+    queueDepth: 0,
+    unsyncedSessions: 0,
+    unsyncedOthers: 0,
+    isSyncing: false,
+  };
+}
+
+function offlineReducer(state: OfflineState, action: OfflineAction): OfflineState {
+  switch (action.type) {
+    case 'set-offline':
+      return state.isOffline === action.isOffline
+        ? state
+        : { ...state, isOffline: action.isOffline };
+    case 'set-syncing':
+      return state.isSyncing === action.isSyncing
+        ? state
+        : { ...state, isSyncing: action.isSyncing };
+    case 'set-counts':
+      return {
+        ...state,
+        queueDepth: action.queueDepth ?? state.queueDepth,
+        unsyncedSessions: action.unsyncedSessions ?? state.unsyncedSessions,
+        unsyncedOthers: action.unsyncedOthers ?? state.unsyncedOthers,
+      };
+  }
+}
+
 export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [queueDepth, setQueueDepth] = useState(0);
   // Queue depth alone was a blind spot with the same shape as the sign-out
   // guard's: a record written while getCurrentUser() returned null (a 401
   // during token refresh) entered no queue, so this component rendered
@@ -26,49 +72,47 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
   // T-115: the ledger now covers nutrition, water and body-stat rows too, so
   // `others` is counted alongside workouts. Before that, an orphaned meal or
   // weigh-in was counted by nothing and wiped by sign-out's store loop.
-  const [unsyncedSessions, setUnsyncedSessions] = useState(0);
-  const [unsyncedOthers, setUnsyncedOthers] = useState(0);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [state, dispatch] = useReducer(offlineReducer, undefined, createInitialOfflineState);
+  const { isOffline, queueDepth, unsyncedSessions, unsyncedOthers, isSyncing } = state;
 
   const refreshQueueDepth = useCallback(async () => {
     const [depthResult, countsResult] = await Promise.allSettled([
       getQueueDepth(),
       isGuest ? Promise.resolve({ sessions: 0, others: 0, total: 0 }) : getUnsyncedRecordCounts(),
     ]);
-    if (depthResult.status === 'fulfilled') {
-      setQueueDepth(depthResult.value);
-    }
-    if (countsResult.status === 'fulfilled') {
-      setUnsyncedSessions(countsResult.value.sessions);
-      setUnsyncedOthers(countsResult.value.others);
-    }
+    dispatch({
+      type: 'set-counts',
+      queueDepth: depthResult.status === 'fulfilled' ? depthResult.value : undefined,
+      unsyncedSessions:
+        countsResult.status === 'fulfilled' ? countsResult.value.sessions : undefined,
+      unsyncedOthers: countsResult.status === 'fulfilled' ? countsResult.value.others : undefined,
+    });
   }, [isGuest]);
 
   // Force a sync pass now. Success/failure feedback is surfaced by the queue
   // itself via the shared toast; here we just refresh the visible depth.
   const handleSyncNow = async () => {
     if (isSyncing) return;
-    setIsSyncing(true);
+    dispatch({ type: 'set-syncing', isSyncing: true });
     try {
       // A ledgered-only workout is in no queue, so processQueue cannot see it.
-      // Flushing first is what keeps this button from being a no-op for exactly
-      // the case the banner is warning about.
-      await flushUnsyncedSessions();
-      await processQueue();
+      // Flush ledgered workouts and drain the queue concurrently, then refresh
+      // the visible pending counts once both settle.
+      await Promise.all([flushUnsyncedSessions(), processQueue()]);
       await refreshQueueDepth();
     } catch {
       // ignore — the queue keeps its items and the periodic retry will run
     } finally {
-      setIsSyncing(false);
+      dispatch({ type: 'set-syncing', isSyncing: false });
     }
   };
 
   useEffect(() => {
     const handleOnline = () => {
-      setIsOffline(false);
+      dispatch({ type: 'set-offline', isOffline: false });
       void refreshQueueDepth();
     };
-    const handleOffline = () => setIsOffline(true);
+    const handleOffline = () => dispatch({ type: 'set-offline', isOffline: true });
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
@@ -106,13 +150,13 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
         getUnsyncedRecordCounts(),
       ]);
       if (!active) return;
-      if (depthResult.status === 'fulfilled') {
-        setQueueDepth(depthResult.value);
-      }
-      if (countsResult.status === 'fulfilled') {
-        setUnsyncedSessions(countsResult.value.sessions);
-        setUnsyncedOthers(countsResult.value.others);
-      }
+      dispatch({
+        type: 'set-counts',
+        queueDepth: depthResult.status === 'fulfilled' ? depthResult.value : undefined,
+        unsyncedSessions:
+          countsResult.status === 'fulfilled' ? countsResult.value.sessions : undefined,
+        unsyncedOthers: countsResult.status === 'fulfilled' ? countsResult.value.others : undefined,
+      });
     };
 
     const id = setInterval(poll, 5000);

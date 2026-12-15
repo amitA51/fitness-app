@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, Pause, Play } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { Exercise } from '../../../types';
@@ -9,7 +9,9 @@ import AnimatedCheckmark from '../components/AnimatedCheckmark';
 import ExerciseNav from '../components/ExerciseNav';
 import { splitExerciseName } from '../core/exerciseDisplayName';
 import type { SupersetGroup } from '../core/workoutTypes';
-import WorkoutBottomBarDesktop from './WorkoutBottomBarDesktop';
+import WorkoutBottomBarDesktop, {
+  type WorkoutBottomBarDesktopFlags,
+} from './WorkoutBottomBarDesktop';
 
 /**
  * Cooldown lock after logging a set: instant 0ms commit on first tap, while
@@ -136,16 +138,32 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
     onFinishWorkout?.();
   }, [onFinishWorkout]);
 
+  const hasNextIncompleteAny = Boolean(nextIncompleteAny);
+  const hasNextIncompleteAfter = Boolean(nextIncompleteAfter);
+
+  const desktopFlags = useMemo<WorkoutBottomBarDesktopFlags>(
+    () => ({
+      isCommitLocked,
+      prefersReduced,
+      isExerciseComplete,
+      hasNextIncompleteAny,
+      hasNextIncompleteAfter,
+    }),
+    [
+      isCommitLocked,
+      prefersReduced,
+      isExerciseComplete,
+      hasNextIncompleteAny,
+      hasNextIncompleteAfter,
+    ]
+  );
+
   if (isDesktop) {
     return (
       <WorkoutBottomBarDesktop
-        isCommitLocked={isCommitLocked}
-        prefersReduced={prefersReduced}
-        isExerciseComplete={isExerciseComplete}
-        hasNextIncompleteAny={Boolean(nextIncompleteAny)}
+        flags={desktopFlags}
         nextExIndex={nextExIndex}
         nextIncompleteAnyName={nextIncompleteAnyName}
-        hasNextIncompleteAfter={Boolean(nextIncompleteAfter)}
         nextIncompleteAfterName={nextIncompleteAfterName}
         completeLabel={completeLabel}
         onCompleteSet={handleCompleteSetGuarded}

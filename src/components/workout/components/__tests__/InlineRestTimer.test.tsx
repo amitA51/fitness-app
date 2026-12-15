@@ -63,10 +63,11 @@ describe('InlineRestTimer', () => {
   });
 
   it('exposes clean timer semantics, marks SVG aria-hidden, and puts zero buttons inside role="img"', () => {
+    const targetEnd = Date.now() + 45000;
     const { container } = render(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 45000}
+        endTime={targetEnd}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -85,10 +86,11 @@ describe('InlineRestTimer', () => {
   });
 
   it('enforces >= 44px x 44px touch targets on all controls including presets, skip, pause, +/-15, and RIR', () => {
+    const targetEnd = Date.now() + 45000;
     render(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 45000}
+        endTime={targetEnd}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -115,10 +117,11 @@ describe('InlineRestTimer', () => {
   it('shows final-5s visual urgency cues (pulsing ring + dot) and fires audio/haptic cues on downward ticks', () => {
     mockTimer.timeLeft = 6;
     mockTimer.formatted = '00:06';
+    const endAt6s = Date.now() + 6000;
     const { rerender } = render(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 6000}
+        endTime={endAt6s}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -130,10 +133,11 @@ describe('InlineRestTimer', () => {
     // Tick down to 5s -> enters final-5s urgency
     mockTimer.timeLeft = 5;
     mockTimer.formatted = '00:05';
+    const endAt5s = Date.now() + 5000;
     rerender(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 5000}
+        endTime={endAt5s}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -148,10 +152,11 @@ describe('InlineRestTimer', () => {
     // Tick down to 3s -> heavy haptic escalation
     mockTimer.timeLeft = 3;
     mockTimer.formatted = '00:03';
+    const endAt3s = Date.now() + 3000;
     rerender(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 3000}
+        endTime={endAt3s}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -165,11 +170,12 @@ describe('InlineRestTimer', () => {
     mockReduced.value = true;
     mockTimer.timeLeft = 4;
     mockTimer.formatted = '00:04';
+    const endAt4s = Date.now() + 4000;
 
     const { container } = render(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 4000}
+        endTime={endAt4s}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -182,10 +188,11 @@ describe('InlineRestTimer', () => {
   });
 
   it('displays explicit units in the next-set preview for reps-only, weight-only, and weight×reps sets', () => {
+    const targetEnd = Date.now() + 45000;
     const { rerender } = render(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 45000}
+        endTime={targetEnd}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -202,7 +209,7 @@ describe('InlineRestTimer', () => {
     rerender(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 45000}
+        endTime={targetEnd}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}
@@ -216,7 +223,7 @@ describe('InlineRestTimer', () => {
     rerender(
       <InlineRestTimer
         active={true}
-        endTime={Date.now() + 45000}
+        endTime={targetEnd}
         totalTime={90}
         onSkip={vi.fn()}
         onAddTime={vi.fn()}

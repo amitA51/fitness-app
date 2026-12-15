@@ -157,26 +157,26 @@ export function GlassSwap({ children }: { children?: ReactNode }) {
     )
   }
   if (shown.turn === 0 || children === null || children === undefined || typeof children === 'boolean') return <>{children}</>
-  if (typeof children === 'string' || typeof children === 'number') {
-    const text = String(children)
-    const glyphs = Array.from(text, (char, idx) => ({ id: `${shown.turn}-${idx}-${char}`, char, idx }))
+  if (isValidElement(children) || typeof children === 'object') {
     return (
-      <>
-        <span key={shown.turn} aria-hidden="true">
-          {glyphs.map((glyph) => (
-            <span key={glyph.id} data-glass-letter="" style={{ '--glass-c': glyph.idx } as CSSProperties}>
-              {glyph.char}
-            </span>
-          ))}
-        </span>
-        <span className="sr-only">{text}</span>
-      </>
+      <span key={shown.turn} data-glass-in="" className="inline-flex">
+        {children}
+      </span>
     )
   }
+  const text = String(children)
+  const glyphs = Array.from(text, (char, idx) => ({ id: `${shown.turn}-${idx}-${char}`, char, idx }))
   return (
-    <span key={shown.turn} data-glass-in="" className="inline-flex">
-      {children}
-    </span>
+    <>
+      <span key={shown.turn} aria-hidden="true">
+        {glyphs.map((glyph) => (
+          <span key={glyph.id} data-glass-letter="" style={{ '--glass-c': glyph.idx } as CSSProperties}>
+            {glyph.char}
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">{text}</span>
+    </>
   )
 }
 
@@ -260,64 +260,49 @@ export function GlassStyles() {
   )
 }
 
-export function GlassLayer({
-  material = 'clear',
-  droplet = 'none',
-  tint = 0.6,
-  blur = 0,
-  backdrop,
-  live = false,
-  slack = 0,
-  except,
-  trigger,
-  disabled = false,
-  swell = true,
-  pulse,
-  pulseHold,
-  pull = true,
-  restHeight,
-  optics,
-}: GlassLayerProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  // The droplet mode changes without rebuilding the glass, so the change itself animates.
-  const dropletRef = useRef(droplet)
-  dropletRef.current = droplet
-  // The room in the picture of the page, each way (`slack`), as two numbers: an object written in place is a new one on every render.
-  const roomX = Math.max(0, typeof slack === 'number' ? slack : (slack.x ?? 0))
-  const roomY = Math.max(0, typeof slack === 'number' ? slack : (slack.y ?? 0))
-  const fixedWidth = typeof slack === 'object' && !!slack.fixedWidth
-  // Tint, frost and optics are read on every frame: changing them redraws, never rebuilds.
-  const tuneRef = useRef({ tint, blur, optics, restHeight })
-  tuneRef.current = { tint, blur, optics, restHeight }
-  const pokeRef = useRef<(() => void) | null>(null)
-  useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight])
-  // A pulse plays when the value changes, never for the one the glass was mounted with.
-  const pulseRef = useRef<(() => void) | null>(null)
-  const pulseHoldRef = useRef(pulseHold)
-  pulseHoldRef.current = pulseHold
-  // The droplet splitting off or melting in: the glass swells once, as under a hover.
-  const nodRef = useRef<(() => void) | null>(null)
-  const lastDroplet = useRef(droplet)
-  useEffect(() => {
-    const from = lastDroplet.current
-    lastDroplet.current = droplet
-    if (from !== droplet && from !== 'none' && droplet !== 'none') nodRef.current?.()
-  }, [droplet])
-  const lastPulse = useRef(pulse)
-  useEffect(() => {
-    if (Object.is(lastPulse.current, pulse)) return
-    lastPulse.current = pulse
-    pulseRef.current?.()
-  }, [pulse])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const host = canvas?.parentElement
-    const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
-    if (!canvas || !host || !ctx || !engine) return
-
-    const clear = material === 'clear'
+function attachGlassLayer(params: {
+  canvas: HTMLCanvasElement
+  host: HTMLElement
+  ctx: CanvasRenderingContext2D
+  engine: NonNullable<ReturnType<typeof getGlassEngine>>
+  material: GlassMaterial
+  backdrop?: string
+  live: boolean
+  roomX: number
+  roomY: number
+  fixedWidth: boolean
+  except?: string
+  trigger?: string
+  swell: boolean
+  pull: boolean
+  dropletRef: { current: GlassDroplet }
+  tuneRef: { current: { tint: number; blur: number; optics?: GlassOptics; restHeight?: number } }
+  pokeRef: { current: (() => void) | null }
+  pulseRef: { current: (() => void) | null }
+  pulseHoldRef: { current: number | undefined }
+}) {
+  const {
+    canvas,
+    host,
+    ctx,
+    engine,
+    material,
+    backdrop,
+    live,
+    roomX,
+    roomY,
+    fixedWidth,
+    except,
+    trigger,
+    swell,
+    pull,
+    dropletRef,
+    tuneRef,
+    pokeRef,
+    pulseRef,
+    pulseHoldRef,
+  } = params
+  const clear = material === 'clear'
     let w = 0
     let h = 0
     let hasDroplet = false
@@ -938,13 +923,22 @@ export function GlassLayer({
       view.dirty = true
       engine.wake()
     }
-    pokeRef.current = dirty
     // The nod: a hover's swell alone, for PULSE seconds. A droplet melting in swells once it is
     // in: pushed while it is still out, its end would stick out past the body's.
-    nodRef.current = () => {
+    let prevDroplet = dropletRef.current
+    const triggerNod = () => {
       if (!swell || host.matches(':disabled')) return
       if (hasDroplet && dropletRef.current === 'merged' && drop.x >= NOD_AT) nodDue = true
       else playNod()
+      dirty()
+    }
+    pokeRef.current = () => {
+      const nextDroplet = dropletRef.current
+      if (prevDroplet !== nextDroplet) {
+        const from = prevDroplet
+        prevDroplet = nextDroplet
+        if (from !== 'none' && nextDroplet !== 'none') triggerNod()
+      }
       dirty()
     }
     // The pulse (see `pulse`): the glass swells as under a hover and a press at once, and lets
@@ -1051,9 +1045,79 @@ export function GlassLayer({
       canvas.style.scale = ''
       pokeRef.current = null
       pulseRef.current = null
-      nodRef.current = null
       unlit()
     }
+}
+
+export function GlassLayer({
+  material = 'clear',
+  droplet = 'none',
+  tint = 0.6,
+  blur = 0,
+  backdrop,
+  live = false,
+  slack = 0,
+  except,
+  trigger,
+  disabled = false,
+  swell = true,
+  pulse,
+  pulseHold,
+  pull = true,
+  restHeight,
+  optics,
+}: GlassLayerProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  // The droplet mode changes without rebuilding the glass, so the change itself animates.
+  const dropletRef = useRef(droplet)
+  dropletRef.current = droplet
+  // The room in the picture of the page, each way (`slack`), as two numbers: an object written in place is a new one on every render.
+  const roomX = Math.max(0, typeof slack === 'number' ? slack : (slack.x ?? 0))
+  const roomY = Math.max(0, typeof slack === 'number' ? slack : (slack.y ?? 0))
+  const fixedWidth = typeof slack === 'object' && !!slack.fixedWidth
+  // Tint, frost and optics are read on every frame: changing them redraws, never rebuilds.
+  const tuneRef = useRef({ tint, blur, optics, restHeight })
+  tuneRef.current = { tint, blur, optics, restHeight }
+  const pokeRef = useRef<(() => void) | null>(null)
+  useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight])
+  // A pulse plays when the value changes, never for the one the glass was mounted with.
+  const pulseRef = useRef<(() => void) | null>(null)
+  const pulseHoldRef = useRef(pulseHold)
+  pulseHoldRef.current = pulseHold
+  const lastPulse = useRef(pulse)
+  useEffect(() => {
+    if (Object.is(lastPulse.current, pulse)) return
+    lastPulse.current = pulse
+    pulseRef.current?.()
+  }, [pulse])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const host = canvas?.parentElement
+    const ctx = canvas?.getContext('2d')
+    const engine = disabled ? null : getGlassEngine()
+    if (!canvas || !host || !ctx || !engine) return
+    return attachGlassLayer({
+      canvas,
+      host,
+      ctx,
+      engine,
+      material,
+      backdrop,
+      live,
+      roomX,
+      roomY,
+      fixedWidth,
+      except,
+      trigger,
+      swell,
+      pull,
+      dropletRef,
+      tuneRef,
+      pokeRef,
+      pulseRef,
+      pulseHoldRef,
+    })
   }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
 
   return (

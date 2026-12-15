@@ -19,6 +19,7 @@ import {
   downloadWorkoutCard,
   renderWorkoutShareCardDataUrl,
 } from '../../../utils/workoutShareCard';
+import './workout-micro.css';
 
 export interface WorkoutSharePreviewProps {
   shareStats: WorkoutShareStats;
@@ -69,17 +70,7 @@ const SharePreviewActions = memo<{
         onClick={onDownloadDirect}
         disabled={isDownloading}
         aria-label="הורדת הכרטיס כתמונה"
-        className="focus-ring inline-flex items-center justify-center px-3.5 rounded-full font-semibold whitespace-nowrap transition-transform active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-50"
-        style={{
-          minWidth: 44,
-          minHeight: 44,
-          background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--fs-heading)',
-          fontFamily: 'var(--font-body)',
-          fontSize: 13,
-          cursor: isDownloading ? 'wait' : 'pointer',
-        }}
+        className="workout-share-download-btn focus-ring inline-flex items-center justify-center px-3.5 rounded-full font-semibold whitespace-nowrap transition-transform active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-50"
       >
         <Download size={15} strokeWidth={2.3} aria-hidden="true" />
       </button>

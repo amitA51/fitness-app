@@ -5,6 +5,7 @@ import type React from 'react';
 import { memo, useId } from 'react';
 import { SplitFlapDigits } from '../../../ui/SplitFlapDigits';
 import { formatTime } from '../../hooks/useWorkoutTimer';
+import '../workout-micro.css';
 import {
   ARC_CX,
   ARC_CY,
@@ -201,17 +202,9 @@ export const RestTimerArc = memo<RestTimerArcProps>(
         >
           <div
             dir="ltr"
-            className="kinetic-number inline-flex items-center gap-1.5"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 40,
-              lineHeight: 0.96,
-              letterSpacing: '-0.035em',
-              color: isFinalCountdown ? 'var(--fs-warn)' : 'var(--fs-ink)',
-              fontVariantNumeric: 'tabular-nums',
-              transition: prefersReduced ? 'none' : 'color 200ms ease',
-            }}
+            className={`kinetic-number rest-timer-arc-digits inline-flex items-center gap-1.5${
+              isFinalCountdown ? ' rest-timer-arc-digits--final' : ''
+            }${prefersReduced ? ' rest-timer-arc-digits--reduced' : ''}`}
           >
             {isFinalCountdown && (
               <span

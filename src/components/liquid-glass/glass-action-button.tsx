@@ -49,7 +49,7 @@
 // sweep its own action as the work, and lands its success inside the change.
 // Without WebGL2 it is a plain button with a divider. COPY VERBATIM. MIT.
 
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useReducer, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
 import { GlassLayer, type GlassMaterial } from './glass-layer'
@@ -179,6 +179,54 @@ const Check = () => (
   </svg>
 )
 
+interface ActionButtonMachineState {
+  state: GlassActionState
+  failed: boolean
+  touched: boolean
+  labelWidth: number | undefined
+  landed: number
+  prevResetKey: unknown
+}
+
+type ActionButtonAction =
+  | { type: 'start' }
+  | { type: 'succeed' }
+  | { type: 'fail' }
+  | { type: 'reset-to-idle' }
+  | { type: 'sync-reset-key'; resetKey: unknown }
+  | { type: 'set-label-width'; width: number }
+
+function createActionButtonState(resetKey: unknown): ActionButtonMachineState {
+  return {
+    state: 'idle',
+    failed: false,
+    touched: false,
+    labelWidth: undefined,
+    landed: 0,
+    prevResetKey: resetKey,
+  }
+}
+
+function actionButtonReducer(
+  prev: ActionButtonMachineState,
+  action: ActionButtonAction,
+): ActionButtonMachineState {
+  switch (action.type) {
+    case 'start':
+      return { ...prev, touched: true, failed: false, state: 'pending' }
+    case 'succeed':
+      return { ...prev, state: 'success', landed: prev.landed + 1 }
+    case 'fail':
+      return { ...prev, state: 'idle', failed: true }
+    case 'reset-to-idle':
+      return prev.state === 'idle' ? prev : { ...prev, state: 'idle' }
+    case 'sync-reset-key':
+      return { ...prev, prevResetKey: action.resetKey, state: 'idle', failed: false }
+    case 'set-label-width':
+      return prev.labelWidth === action.width ? prev : { ...prev, labelWidth: action.width }
+  }
+}
+
 export function GlassActionButton({
   children,
   onAction,
@@ -199,49 +247,45 @@ export function GlassActionButton({
   ...rest
 }: GlassActionButtonProps) {
   const s = sizes[size]
-  const [state, setState] = useState<GlassActionState>('idle')
-  // The last action failed: the idle label gives way to `errorLabel` until the next press.
-  const [failed, setFailed] = useState(false)
-  // Swaps animate only after the first press, never on page load.
-  const [touched, setTouched] = useState(false)
-  const [labelWidth, setLabelWidth] = useState<number>()
-  // Counts the successes: each one makes the glass swell once (GlassLayer's `pulse`).
-  const [landed, setLanded] = useState(0)
-  const sizer = useRef<HTMLSpanElement>(null)
+  const [btn, dispatch] = useReducer(actionButtonReducer, resetKey, createActionButtonState)
+  const { state, failed, touched, labelWidth, landed } = btn
   const alive = useRef(true)
+  const roRef = useRef<ResizeObserver | null>(null)
 
   const label = state === 'pending' ? (pendingLabel ?? children) : state === 'success' ? (successLabel ?? children) : failed ? (errorLabel ?? children) : children
 
   // The label's width springs to fit the new text (the sizer holds it, unclipped).
-  useEffect(() => {
-    const el = sizer.current
+  const sizerRef = useCallback((el: HTMLSpanElement | null) => {
+    roRef.current?.disconnect()
+    roRef.current = null
     if (!el) return
-    const ro = new ResizeObserver(() => setLabelWidth(el.offsetWidth))
+    const ro = new ResizeObserver(() => {
+      dispatch({ type: 'set-label-width', width: el.offsetWidth })
+    })
     ro.observe(el)
-    return () => ro.disconnect()
+    roRef.current = ro
   }, [])
 
   useEffect(() => {
     alive.current = true
     return () => {
       alive.current = false
+      roRef.current?.disconnect()
+      roRef.current = null
     }
   }, [])
 
   useEffect(() => {
     if (state !== 'success' || !resetAfter) return
-    const id = setTimeout(() => setState('idle'), resetAfter)
+    const id = setTimeout(() => dispatch({ type: 'reset-to-idle' }), resetAfter)
     return () => clearTimeout(id)
   }, [state, resetAfter])
 
   // A new `resetKey` returns to idle from wherever the button is. The action that was
   // running is not cancelled, but its result no longer reaches the button.
   const runId = useRef(0)
-  const [prevResetKey, setPrevResetKey] = useState(resetKey)
-  if (!Object.is(prevResetKey, resetKey)) {
-    setPrevResetKey(resetKey)
-    setState('idle')
-    setFailed(false)
+  if (!Object.is(btn.prevResetKey, resetKey)) {
+    dispatch({ type: 'sync-reset-key', resetKey })
   }
   const lastKey = useRef(resetKey)
   useEffect(() => {
@@ -254,20 +298,16 @@ export function GlassActionButton({
     if (state !== 'idle' || disabled) return
     const id = ++runId.current
     const current = () => alive.current && id === runId.current
-    setTouched(true)
-    setFailed(false)
-    setState('pending')
+    dispatch({ type: 'start' })
     // (An action that throws at once fails as one whose promise rejects does.)
     const work = new Promise<unknown>((done) => done(onAction()))
     const land = () => {
       if (!current()) return
-      setState('success')
-      setLanded((n) => n + 1)
+      dispatch({ type: 'succeed' })
     }
     const fail = (error: unknown) => {
       if (current()) {
-        setState('idle')
-        setFailed(true)
+        dispatch({ type: 'fail' })
       }
       onActionError?.(error)
     }
@@ -321,7 +361,7 @@ export function GlassActionButton({
       {/* The label's box is 16px larger than the text on every side and fades out over its outer
           8px: a letter's blur has room, and is never cut off at a hard edge. */}
       <span aria-hidden="true" className={`relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${ease}`} style={{ width: labelWidth, ...LABEL_MASK, ...BEND }}>
-        <span ref={sizer} className="invisible absolute">
+        <span ref={sizerRef} className="invisible absolute">
           {label}
         </span>
         {spelled ? (

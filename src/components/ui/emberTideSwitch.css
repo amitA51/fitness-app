@@ -1,0 +1,52 @@
+.ember-tide-switch {
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--color-border-strong) 45%, var(--color-border));
+  box-shadow: inset 0 2px 6px rgba(13, 21, 22, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.ember-tide-switch[data-size="sm"] {
+  width: 72px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 13px;
+}
+
+.ember-tide-switch[data-size="md"] {
+  width: 94px;
+  height: 48px;
+  padding: 4px;
+  border-radius: 16px;
+}
+
+.ember-tide-switch[data-dark="true"] {
+  border: 1px solid var(--color-border-strong);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ember-tide-switch[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.ember-tide-knob {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(232, 243, 240, 0.9) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 3px 10px rgba(13, 21, 22, 0.16), 0 0 8px
+    color-mix(in srgb, var(--fs-accent) 22%, transparent);
+}
+
+.ember-tide-knob[data-size="sm"] {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.ember-tide-knob[data-size="md"] {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+
+.ember-tide-knob[data-dark="true"] {
+  background: linear-gradient(155deg, rgba(64, 82, 88, 0.85) 0%, rgba(22, 34, 38, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 12px
+    color-mix(in srgb, var(--fs-accent) 32%, transparent);
+}

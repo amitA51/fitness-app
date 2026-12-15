@@ -161,10 +161,12 @@ const AlternativesSheet = memo<AlternativesSheetProps>(
         let catalog: PersonalExercise[] = [];
         try {
           catalog = await loadCatalog();
-          if (controller.signal.aborted) return;
-          const aiResult = await suggestSmartSwaps(swapInput, catalog, controller.signal);
-          if (controller.signal.aborted) return;
-          setSwapResult(aiResult);
+          if (!controller.signal.aborted) {
+            const aiResult = await suggestSmartSwaps(swapInput, catalog, controller.signal);
+            if (!controller.signal.aborted) {
+              setSwapResult(aiResult);
+            }
+          }
         } catch (err) {
           if (controller.signal.aborted || isAbortLikeError(err)) return;
           if (catalog.length === 0) {

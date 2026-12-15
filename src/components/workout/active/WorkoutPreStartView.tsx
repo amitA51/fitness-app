@@ -9,28 +9,32 @@ const ExerciseSelector = React.lazy(() => import('../ExerciseSelector'));
 const QuickExerciseForm = React.lazy(() => import('../QuickExerciseForm'));
 const WorkoutPlanScreen = React.lazy(() => import('../states/WorkoutPlanScreen'));
 
-interface WorkoutPreStartViewProps {
+export interface WorkoutPreStartFlags {
   planningMode: boolean;
+  showGhostValues: boolean;
+  hasCoachProgram: boolean;
+  isStartingCoachProgram: boolean;
+  hasProgram: boolean;
+  isStartingProgram: boolean;
+  showExerciseSelector: boolean;
+  showQuickForm: boolean;
+}
+
+interface WorkoutPreStartViewProps {
+  flags: WorkoutPreStartFlags;
   planDraft: ActiveExercise[];
   workoutSettings: Partial<WorkoutSettings>;
-  showGhostValues: boolean;
   onStartPlan: (exercises: ActiveExercise[]) => void;
   onCancelPlan: () => void;
   onChangeDefaultRestTime: (seconds: number) => void;
   coachProgramTitle: string | null;
-  hasCoachProgram: boolean;
-  isStartingCoachProgram: boolean;
   onStartCoachProgram: () => void;
-  hasProgram: boolean;
   programTitle: string | null;
   programSubtitle: string | null;
-  isStartingProgram: boolean;
   onStartProgram: () => void;
   onStartWorkout: () => void;
   onCancelPreWorkout: () => void;
   onSelectTemplate: (templateId: string) => void;
-  showExerciseSelector: boolean;
-  showQuickForm: boolean;
   onAddExercise: (ex: Exercise) => void;
   onAddExercises: (exs: Exercise[]) => void;
   onCloseSelector: () => void;
@@ -40,27 +44,20 @@ interface WorkoutPreStartViewProps {
 }
 
 const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
-  planningMode,
+  flags,
   planDraft,
   workoutSettings,
-  showGhostValues,
   onStartPlan,
   onCancelPlan,
   onChangeDefaultRestTime,
   coachProgramTitle,
-  hasCoachProgram,
-  isStartingCoachProgram,
   onStartCoachProgram,
-  hasProgram,
   programTitle,
   programSubtitle,
-  isStartingProgram,
   onStartProgram,
   onStartWorkout,
   onCancelPreWorkout,
   onSelectTemplate,
-  showExerciseSelector,
-  showQuickForm,
   onAddExercise,
   onAddExercises,
   onCloseSelector,
@@ -68,7 +65,7 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
   onCloseQuickForm,
   onPlanRequested,
 }) => {
-  if (planningMode) {
+  if (flags.planningMode) {
     return (
       <React.Suspense fallback={<OverlayLoader />}>
         <WorkoutPlanScreen
@@ -77,7 +74,7 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
           weightIncrement={workoutSettings.weightIncrementAmount ?? 2.5}
           goal={workoutSettings.defaultWorkoutGoal}
           oledMode={!!workoutSettings.oledMode}
-          showGhostValues={showGhostValues}
+          showGhostValues={flags.showGhostValues}
           onStart={onStartPlan}
           onCancel={onCancelPlan}
         />
@@ -92,22 +89,22 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
         defaultRestTime={workoutSettings.defaultRestTime ?? 90}
         onChangeDefaultRestTime={onChangeDefaultRestTime}
         coachProgramTitle={coachProgramTitle}
-        hasCoachProgram={hasCoachProgram}
-        isStartingCoachProgram={isStartingCoachProgram}
+        hasCoachProgram={flags.hasCoachProgram}
+        isStartingCoachProgram={flags.isStartingCoachProgram}
         onStartCoachProgram={onStartCoachProgram}
-        hasProgram={hasProgram}
+        hasProgram={flags.hasProgram}
         programTitle={programTitle}
         programSubtitle={programSubtitle}
-        isStartingProgram={isStartingProgram}
+        isStartingProgram={flags.isStartingProgram}
         onStartProgram={onStartProgram}
         onStartWorkout={onStartWorkout}
         onCancel={onCancelPreWorkout}
         onSelectTemplate={onSelectTemplate}
       />
 
-      {(showExerciseSelector || showQuickForm) && (
+      {(flags.showExerciseSelector || flags.showQuickForm) && (
         <React.Suspense fallback={null}>
-          {showExerciseSelector && (
+          {flags.showExerciseSelector && (
             <ExerciseSelector
               isOpen={true}
               onSelect={onAddExercise}
@@ -119,7 +116,9 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
             />
           )}
 
-          {showQuickForm && <QuickExerciseForm onAdd={onAddExercise} onClose={onCloseQuickForm} />}
+          {flags.showQuickForm && (
+            <QuickExerciseForm onAdd={onAddExercise} onClose={onCloseQuickForm} />
+          )}
         </React.Suspense>
       )}
     </>

@@ -6,8 +6,6 @@ import { useCoach } from '../../contexts/CoachContext';
 import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
-import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../../services/coach/messageService';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { safeJsonParse } from '../../utils/safeJson';
 import { parseUserProfile } from '../../utils/validation';
@@ -15,40 +13,12 @@ import { levelFromXp } from '../../utils/workoutLevels';
 import { getTotalXp } from '../../utils/xpStore';
 import { SidebarFooter } from './SidebarFooter';
 import {
-  COACHES_LIST_HASH,
   OPEN_A11Y_WIDGET_EVENT,
   SIDEBAR_STORAGE_KEY,
   buildSidebarGroups,
   matchesSidebarPath,
 } from './desktopSidebarData';
-
-function useTraineeChatTarget(enabled: boolean): string | null {
-  const [coachIds, setCoachIds] = useState<readonly string[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    const load = () => {
-      getCoachLinkState()
-        .then((link) => {
-          if (active && link) setCoachIds(link.coachIds);
-        })
-        .catch(() => {
-          /* offline — keep chat entry hidden */
-        });
-    };
-    load();
-    window.addEventListener(COACH_LINK_STATE_EVENT, load);
-    return () => {
-      active = false;
-      window.removeEventListener(COACH_LINK_STATE_EVENT, load);
-    };
-  }, [enabled]);
-
-  if (coachIds.length === 1 && coachIds[0]) return `/my-coach/messages/${coachIds[0]}`;
-  if (coachIds.length > 1) return `/my-coach${COACHES_LIST_HASH}`;
-  return null;
-}
+import { useTraineeChatTarget } from './useTraineeChatTarget';
 
 export interface DesktopSidebarProps {
   onOpenCommandPalette: () => void;

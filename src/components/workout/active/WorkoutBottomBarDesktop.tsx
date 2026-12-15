@@ -2,14 +2,18 @@ import { Check, ChevronLeft } from 'lucide-react';
 import React from 'react';
 import AnimatedCheckmark from '../components/AnimatedCheckmark';
 
-interface WorkoutBottomBarDesktopProps {
+export interface WorkoutBottomBarDesktopFlags {
   isCommitLocked: boolean;
   prefersReduced: boolean;
   isExerciseComplete: boolean;
   hasNextIncompleteAny: boolean;
+  hasNextIncompleteAfter: boolean;
+}
+
+interface WorkoutBottomBarDesktopProps {
+  flags: WorkoutBottomBarDesktopFlags;
   nextExIndex: number;
   nextIncompleteAnyName: string;
-  hasNextIncompleteAfter: boolean;
   nextIncompleteAfterName: string;
   completeLabel: string;
   onCompleteSet: () => void;
@@ -21,13 +25,9 @@ const KBD_CLASS =
   'rounded-[6px] px-[7px] py-[2px] text-[12px] font-semibold [font-family:var(--font-mono)] bg-[var(--fs-surface-2)] border border-[var(--color-border)] text-[var(--fs-ink)]';
 
 const WorkoutBottomBarDesktop: React.FC<WorkoutBottomBarDesktopProps> = ({
-  isCommitLocked,
-  prefersReduced,
-  isExerciseComplete,
-  hasNextIncompleteAny,
+  flags,
   nextExIndex,
   nextIncompleteAnyName,
-  hasNextIncompleteAfter,
   nextIncompleteAfterName,
   completeLabel,
   onCompleteSet,
@@ -44,12 +44,12 @@ const WorkoutBottomBarDesktop: React.FC<WorkoutBottomBarDesktopProps> = ({
   >
     <div className="max-w-[1360px] mx-auto w-full flex items-center justify-between gap-4">
       <div className="flex items-center gap-3">
-        {isCommitLocked ? (
+        {flags.isCommitLocked ? (
           <button
             type="button"
             disabled
             aria-live="polite"
-            className={`btn-primary focus-ring inline-flex items-center gap-2 whitespace-nowrap min-h-[46px] px-6 opacity-100 cursor-default${prefersReduced ? '' : ' workout-commit-pulse'}`}
+            className={`btn-primary focus-ring inline-flex items-center gap-2 whitespace-nowrap min-h-[46px] px-6 opacity-100 cursor-default${flags.prefersReduced ? '' : ' workout-commit-pulse'}`}
             style={{
               background: 'var(--fs-accent)',
               color: 'var(--color-ink-on-accent)',
@@ -58,7 +58,7 @@ const WorkoutBottomBarDesktop: React.FC<WorkoutBottomBarDesktopProps> = ({
             <AnimatedCheckmark size={18} strokeWidth={3} animate />
             <span>הסט נרשם</span>
           </button>
-        ) : isExerciseComplete && hasNextIncompleteAny && nextExIndex >= 0 ? (
+        ) : flags.isExerciseComplete && flags.hasNextIncompleteAny && nextExIndex >= 0 ? (
           <button
             type="button"
             onClick={onGoToNextExercise}
@@ -68,7 +68,7 @@ const WorkoutBottomBarDesktop: React.FC<WorkoutBottomBarDesktopProps> = ({
             <span className="truncate max-w-[260px]">התרגיל הבא: {nextIncompleteAnyName}</span>
             <ChevronLeft size={17} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
           </button>
-        ) : isExerciseComplete && !hasNextIncompleteAny ? (
+        ) : flags.isExerciseComplete && !flags.hasNextIncompleteAny ? (
           <button
             type="button"
             onClick={onFinishWorkout}
@@ -99,7 +99,7 @@ const WorkoutBottomBarDesktop: React.FC<WorkoutBottomBarDesktopProps> = ({
           </button>
         )}
 
-        {!isExerciseComplete && hasNextIncompleteAfter && (
+        {!flags.isExerciseComplete && flags.hasNextIncompleteAfter && (
           <button
             type="button"
             onClick={onGoToNextExercise}

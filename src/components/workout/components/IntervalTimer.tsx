@@ -2,7 +2,7 @@
 // Orchestrates timestamp-driven clock state, wake lock, audio/haptic cues, and
 // setup / running / result sub-views.
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { webPlatform } from '../../../platform/web';
 import { playBeep, unlockAudio } from '../../../utils/audio';
@@ -32,13 +32,99 @@ export interface IntervalTimerProps {
   now?: () => number;
 }
 
+interface IntervalTimerState {
+  config: IntervalConfig;
+  clock: IntervalClock | null;
+  tick: number;
+  athleteRounds: number;
+  manualResult: IntervalResult | null;
+}
+
+type IntervalTimerAction =
+  | { type: 'TICK'; now: number }
+  | { type: 'START'; now: number }
+  | { type: 'TOGGLE_PAUSE'; now: number }
+  | { type: 'FINISH'; now: number }
+  | { type: 'RESET' }
+  | { type: 'PICK_MODE'; mode: IntervalMode }
+  | { type: 'PATCH_CONFIG'; patch: Partial<IntervalConfig> }
+  | { type: 'INCREMENT_ROUND' }
+  | { type: 'DECREMENT_ROUND' };
+
+function initIntervalTimerState(getNow: () => number): IntervalTimerState {
+  return {
+    config: INTERVAL_PRESETS.tabata,
+    clock: null,
+    tick: getNow(),
+    athleteRounds: 0,
+    manualResult: null,
+  };
+}
+
+function intervalTimerReducer(
+  state: IntervalTimerState,
+  action: IntervalTimerAction
+): IntervalTimerState {
+  switch (action.type) {
+    case 'TICK':
+      return { ...state, tick: action.now };
+    case 'START':
+      return {
+        ...state,
+        athleteRounds: 0,
+        manualResult: null,
+        tick: action.now,
+        clock: { startedAt: action.now, pausedMs: 0, pausedAt: null },
+      };
+    case 'TOGGLE_PAUSE': {
+      if (!state.clock) return state;
+      return {
+        ...state,
+        tick: action.now,
+        clock:
+          state.clock.pausedAt === null
+            ? pauseClock(state.clock, action.now)
+            : resumeClock(state.clock, action.now),
+      };
+    }
+    case 'FINISH': {
+      if (!state.clock) return state;
+      const snap = intervalSnapshot(state.config, clockElapsedMs(state.clock, action.now));
+      return {
+        ...state,
+        manualResult: {
+          config: state.config,
+          durationSec: snap.workoutElapsed,
+          rounds: completedRounds(snap, state.athleteRounds),
+        },
+      };
+    }
+    case 'RESET':
+      return { ...state, clock: null, manualResult: null, athleteRounds: 0 };
+    case 'PICK_MODE':
+      return { ...state, config: INTERVAL_PRESETS[action.mode] };
+    case 'PATCH_CONFIG': {
+      const next = { ...state.config, ...action.patch };
+      if (
+        'repsTarget' in action.patch &&
+        (!action.patch.repsTarget || action.patch.repsTarget <= 0)
+      ) {
+        const { repsTarget: _cleared, ...rest } = next;
+        return { ...state, config: rest };
+      }
+      return { ...state, config: next };
+    }
+    case 'DECREMENT_ROUND':
+      return { ...state, athleteRounds: Math.max(0, state.athleteRounds - 1) };
+    case 'INCREMENT_ROUND':
+      return { ...state, athleteRounds: state.athleteRounds + 1 };
+  }
+}
+
 export default function IntervalTimer({ onSave, onClose, now = Date.now }: IntervalTimerProps) {
   const reduced = useReducedMotion() ?? false;
-  const [config, setConfig] = useState<IntervalConfig>(INTERVAL_PRESETS.tabata);
-  const [clock, setClock] = useState<IntervalClock | null>(null);
-  const [tick, setTick] = useState(() => now());
-  const [athleteRounds, setAthleteRounds] = useState(0);
-  const [manualResult, setManualResult] = useState<IntervalResult | null>(null);
+  const [state, dispatch] = useReducer(intervalTimerReducer, now, initIntervalTimerState);
+  const { config, clock, tick, athleteRounds, manualResult } = state;
   const lastCue = useRef<string | null>(null);
 
   const snap = useMemo(
@@ -63,7 +149,7 @@ export default function IntervalTimer({ onSave, onClose, now = Date.now }: Inter
   const isTicking = isClockActive && snap?.phase !== 'done';
 
   const sampleClock = useEffectEvent(() => {
-    setTick(now());
+    dispatch({ type: 'TICK', now: now() });
   });
 
   // Re-render while ticking; the position itself always comes from timestamps.
@@ -123,63 +209,43 @@ export default function IntervalTimer({ onSave, onClose, now = Date.now }: Inter
 
   const handleFinish = useCallback(() => {
     if (!clock) return;
-    const s = intervalSnapshot(config, clockElapsedMs(clock, now()));
-    setManualResult({
-      config,
-      durationSec: s.workoutElapsed,
-      rounds: completedRounds(s, athleteRounds),
-    });
-  }, [clock, config, athleteRounds, now]);
+    dispatch({ type: 'FINISH', now: now() });
+  }, [clock, now]);
 
   const handleStart = useCallback(() => {
     unlockAudio();
     triggerHaptic('medium');
-    const t = now();
     lastCue.current = null;
-    setAthleteRounds(0);
-    setManualResult(null);
-    setTick(t);
-    setClock({ startedAt: t, pausedMs: 0, pausedAt: null });
+    dispatch({ type: 'START', now: now() });
   }, [now]);
 
   const handleTogglePause = useCallback(() => {
     if (!clock) return;
-    const t = now();
     triggerHaptic('light');
-    setTick(t);
-    setClock(clock.pausedAt === null ? pauseClock(clock, t) : resumeClock(clock, t));
+    dispatch({ type: 'TOGGLE_PAUSE', now: now() });
   }, [clock, now]);
 
   const handleReset = useCallback(() => {
-    setClock(null);
-    setManualResult(null);
-    setAthleteRounds(0);
+    dispatch({ type: 'RESET' });
   }, []);
 
   const handlePickMode = useCallback((mode: IntervalMode) => {
     triggerHaptic('light');
-    setConfig(INTERVAL_PRESETS[mode]);
+    dispatch({ type: 'PICK_MODE', mode });
   }, []);
 
   const handlePatchConfig = useCallback((patch: Partial<IntervalConfig>) => {
-    setConfig((prev) => {
-      const next = { ...prev, ...patch };
-      if ('repsTarget' in patch && (!patch.repsTarget || patch.repsTarget <= 0)) {
-        const { repsTarget: _cleared, ...rest } = next;
-        return rest;
-      }
-      return next;
-    });
+    dispatch({ type: 'PATCH_CONFIG', patch });
   }, []);
 
   const handleDecrementRound = useCallback(() => {
     triggerHaptic('light');
-    setAthleteRounds((r) => Math.max(0, r - 1));
+    dispatch({ type: 'DECREMENT_ROUND' });
   }, []);
 
   const handleIncrementRound = useCallback(() => {
     triggerHaptic('medium');
-    setAthleteRounds((r) => r + 1);
+    dispatch({ type: 'INCREMENT_ROUND' });
   }, []);
 
   if (effectiveResult) {
