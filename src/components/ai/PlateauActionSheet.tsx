@@ -116,22 +116,33 @@ function AdviceFormattedBody({
     />
   );
 
+  const seenSections = new Map<string, number>();
+
   return (
     <div dir="auto" className="space-y-2.5" style={{ textAlign: 'start' }}>
       {sections.map((section, sIdx) => {
         const isLastSection = sIdx === sections.length - 1;
+        const secBase = section.heading || section.lines[0]?.slice(0, 28) || 'body';
+        const secOcc = (seenSections.get(secBase) ?? 0) + 1;
+        seenSections.set(secBase, secOcc);
+        const secKey = `${secBase}#${secOcc}`;
+        const seenLines = new Map<string, number>();
+        const lineKey = (line: string) => {
+          const base = line.slice(0, 32);
+          const occ = (seenLines.get(base) ?? 0) + 1;
+          seenLines.set(base, occ);
+          return `${base}#${occ}`;
+        };
         if (section.heading) {
           return (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
-              key={sIdx}
+              key={secKey}
               className="space-y-1"
               style={{
-                padding: '9px 12px',
+                padding: '10px 13px',
                 borderRadius: 'var(--radius-lg)',
                 background: 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))',
-                border: '1px solid var(--color-border)',
-                borderInlineStart: '3px solid var(--fs-accent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
               }}
             >
               <h4
@@ -148,8 +159,7 @@ function AdviceFormattedBody({
               </h4>
               {section.lines.map((line, lIdx) => (
                 <p
-                  // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-                  key={lIdx}
+                  key={lineKey(line)}
                   style={{
                     fontFamily: 'var(--font-body)',
                     fontSize: 14,
@@ -166,15 +176,10 @@ function AdviceFormattedBody({
           );
         }
         return (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: streamed sections are append-only in display order
-            key={sIdx}
-            className="space-y-1.5"
-          >
+          <div key={secKey} className="space-y-1.5">
             {section.lines.map((line, lIdx) => (
               <p
-                // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-                key={lIdx}
+                key={lineKey(line)}
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 14,

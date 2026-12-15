@@ -124,11 +124,11 @@ describe('ProfileEditSection visibility switch uses the shared SettingsToggle', 
     expect(knob).not.toContain('--fs-muted');
   });
 
-  it('uses the canonical ON knob --fs-surface, not the near-black copy (D1)', async () => {
+  it('uses the canonical ON knob --toggle-knob-on, not the near-black copy (D1)', async () => {
     const { container } = await renderSection(true);
 
     const knob = fillOf(partsOf(container).knob);
-    expect(knob).toContain('var(--fs-surface)');
+    expect(knob).toContain('var(--toggle-knob-on, #ffffff)');
     // The copy painted #071412 here — 1.16:1 from the shared OFF knob, so a dark
     // knob meant ON on this row and OFF on every other row of the same screen.
     expect(knob).not.toContain('--color-ink-on-accent');

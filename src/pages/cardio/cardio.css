@@ -678,6 +678,10 @@ html.a11y-contrast-high .cardio-round-btn {
   gap: 10px;
 }
 
+.cardio-stats > .cardio-stat:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .cardio-stat {
   display: grid;
   gap: 2px;
@@ -733,14 +737,63 @@ html.a11y-contrast-high .cardio-stat {
 }
 
 .cardio-banner[data-tone="record"] {
-  background: color-mix(in srgb, var(--fs-signal) 30%, var(--fs-surface));
-  border-color: color-mix(in srgb, var(--fs-signal) 70%, var(--color-border));
+  gap: 10px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fs-signal) 10%, var(--fs-surface)),
+    var(--fs-surface) 64%
+  );
+  border-color: color-mix(in srgb, var(--fs-signal) 56%, var(--color-border));
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .cardio-banner[data-tone="record"] {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fs-signal) 8%, var(--fs-surface)),
+    var(--fs-surface) 58%
+  );
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cardio-pr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: var(--radius-full);
+  background: var(--fs-signal);
+  color: var(--color-on-mustard);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cardio-pr-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cardio-pr-item {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fs-ink);
 }
 
 html.high-contrast .cardio-banner[data-tone="record"],
 html.a11y-contrast-high .cardio-banner[data-tone="record"] {
   background: var(--fs-surface);
   border: 2px solid var(--fs-signal);
+  box-shadow: none;
 }
 
 .cardio-banner[data-tone="warn"] {

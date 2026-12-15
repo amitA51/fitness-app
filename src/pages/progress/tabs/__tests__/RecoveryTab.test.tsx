@@ -91,8 +91,8 @@ describe('RecoveryTab', () => {
     );
 
     const tray = screen.getByRole('group', { name: 'מדדי התאוששות אחרונים' });
-    expect(tray).toHaveTextContent('8.5h');
-    expect(tray).not.toHaveTextContent('4.5h');
+    expect(tray).toHaveTextContent('8.5/8 שע׳');
+    expect(tray).not.toHaveTextContent('4.5/8 שע׳');
     expect(tray).toHaveTextContent('לחץ');
   });
 
@@ -130,6 +130,7 @@ describe('RecoveryTab', () => {
 
     const tray = screen.getByRole('group', { name: 'פירוט התאוששות' });
     expect(tray).toHaveTextContent('שינה');
+    expect(tray).toHaveTextContent('8 שע׳');
     expect(tray).toHaveTextContent('אנרגיה');
     expect(tray).toHaveTextContent('כאב שרירים');
     expect(tray).toHaveTextContent('לחץ');

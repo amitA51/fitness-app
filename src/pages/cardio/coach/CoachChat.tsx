@@ -289,29 +289,34 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
       )}
 
       <div className="rc-chat-log" role="log" aria-label="השיחה עם מאמן הריצה">
-        {turns.map((turn, i) =>
-          turn.role === 'user' ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only; the index is stable
-            <p key={i} className="rc-msg" data-role="user" dir="auto">
-              <span className="sr-only">אתם: </span>
-              {turn.content}
-            </p>
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only; the index is stable
-            <div key={i} className="rc-msg" data-role="assistant">
-              <p className="rc-msg-text" dir="auto">
-                <span className="sr-only">המאמן: </span>
+        {(() => {
+          const seen = new Map<string, number>();
+          return turns.map((turn, i) => {
+            const base = `${turn.role}:${turn.content.slice(0, 32)}`;
+            const occ = (seen.get(base) ?? 0) + 1;
+            seen.set(base, occ);
+            const turnKey = `${base}#${occ}`;
+            return turn.role === 'user' ? (
+              <p key={turnKey} className="rc-msg" data-role="user" dir="auto">
+                <span className="sr-only">אתם: </span>
                 {turn.content}
               </p>
-              <AiAnswerFooter
-                surface="running_coach"
-                subject={subject}
-                question={turns[i - 1]?.content ?? ''}
-                answer={turn.content}
-              />
-            </div>
-          )
-        )}
+            ) : (
+              <div key={turnKey} className="rc-msg" data-role="assistant">
+                <p className="rc-msg-text" dir="auto">
+                  <span className="sr-only">המאמן: </span>
+                  {turn.content}
+                </p>
+                <AiAnswerFooter
+                  surface="running_coach"
+                  subject={subject}
+                  question={turns[i - 1]?.content ?? ''}
+                  answer={turn.content}
+                />
+              </div>
+            );
+          });
+        })()}
         {pending && (
           <p className="rc-msg" data-role="user" dir="auto">
             <span className="sr-only">אתם: </span>
@@ -417,6 +422,7 @@ function SignedInChat({ getBrief, subject }: CoachChatProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="למשל: כמה לרוץ השבוע?"
+          aria-label="השאלה שלכם"
           aria-describedby={consent ? undefined : consentId}
         />
         <button

@@ -106,6 +106,7 @@ export function WeeklyGoalSheet({
               setText(e.target.value.replace(/[^\d.,]/g, ''));
               setError(null);
             }}
+            aria-label="כמה קילומטרים בשבוע?"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${uid}-err` : `${uid}-hint`}
           />

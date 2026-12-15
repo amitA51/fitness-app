@@ -13,7 +13,7 @@
 // numerals are bidi-isolated for the RTL layout.
 
 import { ChevronLeft, Sparkles, Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BBT_PROGRAM_METADATA,
@@ -40,9 +40,8 @@ type ProgramView =
 
 // Resolves synchronously from small, eagerly available metadata plus local progress.
 // Eliminates mount skeleton flash while keeping the full exercise catalog lazy.
-function computeProgramView(): ProgramView {
+function computeProgramView(progress: ReturnType<typeof getProgress>): ProgramView {
   const totalDays = BBT_PROGRAM_METADATA.totalWeeks * TRAINING_DAYS.length;
-  const progress = getProgress();
   if (!progress) {
     return {
       kind: 'not-started',
@@ -71,23 +70,42 @@ function computeProgramView(): ProgramView {
   };
 }
 
+// Re-read on return-to-tab or program progress event: finishing a program
+// day advances the pointer via the save-flow reconcile.
+function subscribeProgramProgress(onStoreChange: () => void): () => void {
+  const unsubscribe = onProgramProgressUpdated(onStoreChange);
+  window.addEventListener('focus', onStoreChange);
+  document.addEventListener('visibilitychange', onStoreChange);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('focus', onStoreChange);
+    document.removeEventListener('visibilitychange', onStoreChange);
+  };
+}
+
+let cachedProgressKey: string | null = null;
+let cachedProgramView: ProgramView | null = null;
+
+function getProgramViewSnapshot(): ProgramView {
+  const progress = getProgress();
+  const key = progress
+    ? `${progress.status}|${progress.currentWeek}|${progress.currentDayIndex}|${progress.completed.length}`
+    : 'none';
+  if (cachedProgramView !== null && cachedProgressKey === key) {
+    return cachedProgramView;
+  }
+  cachedProgressKey = key;
+  cachedProgramView = computeProgramView(progress);
+  return cachedProgramView;
+}
+
 export function ProgramCard() {
   const navigate = useNavigate();
-  const [view, setView] = useState<ProgramView>(() => computeProgramView());
-
-  useEffect(() => {
-    // Re-read on return-to-tab or program progress event: finishing a program
-    // day advances the pointer via the save-flow reconcile.
-    const refresh = () => setView(computeProgramView());
-    const unsubscribe = onProgramProgressUpdated(refresh);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      unsubscribe();
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
+  const view = useSyncExternalStore(
+    subscribeProgramProgress,
+    getProgramViewSnapshot,
+    getProgramViewSnapshot
+  );
 
   const goToProgram = () => navigate('/program');
 

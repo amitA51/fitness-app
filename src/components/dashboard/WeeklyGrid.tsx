@@ -67,14 +67,12 @@ export const WeeklyGrid = memo(function WeeklyGrid({
     const weekEnd = getWeekEnd(targetWeekStart);
     const todayKey = toLocalDateStr(now);
     const done = new Set(
-      sessions
-        .filter((s) => s.status === 'completed')
-        .map((s) => {
-          if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) return s.date;
-          const parsed = new Date(s.startTime);
-          return Number.isNaN(parsed.getTime()) ? '' : toLocalDateStr(parsed);
-        })
-        .filter(Boolean)
+      sessions.flatMap((s) => {
+        if (s.status !== 'completed') return [];
+        if (s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) return [s.date];
+        const parsed = new Date(s.startTime);
+        return Number.isNaN(parsed.getTime()) ? [] : [toLocalDateStr(parsed)];
+      })
     );
 
     const daysArray = Array.from({ length: 7 }, (_, i) => {

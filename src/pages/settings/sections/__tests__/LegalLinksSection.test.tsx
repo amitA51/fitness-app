@@ -108,12 +108,12 @@ describe('LegalLinksSection consent switch uses the shared SettingsToggle', () =
     expect(knob).not.toContain('--color-ink-on-accent');
   });
 
-  it('uses the canonical ON knob --fs-surface, not the near-black copy (F1)', () => {
+  it('uses the canonical ON knob --toggle-knob-on, not the near-black copy (F1)', () => {
     setConsent(true);
     const { container } = renderSection();
 
     const knob = fillOf(partsOf(container).knob);
-    expect(knob).toContain('var(--fs-surface)');
+    expect(knob).toContain('var(--toggle-knob-on, #ffffff)');
     // The inverted copy painted #071412 here — 1.16:1 from the shared OFF knob.
     expect(knob).not.toContain('--color-ink-on-accent');
   });

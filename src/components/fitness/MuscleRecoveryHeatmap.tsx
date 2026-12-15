@@ -611,8 +611,10 @@ const LEGEND_ITEMS: readonly { status: MuscleRecoveryStatus; label: string; rang
   { status: 'untrained', label: 'לא אומן', range: '' },
 ];
 
+const EMPTY_SESSIONS: readonly WorkoutSession[] = [];
+
 export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
-  sessions = [],
+  sessions = EMPTY_SESSIONS,
   now,
   initialSelected = null,
   onSelectMuscle,
@@ -644,6 +646,13 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
       }
     },
     [onSelectMuscle, report.byId]
+  );
+
+  const handleFigureSelect = useCallback(
+    (region: MuscleRegion) => {
+      handleSelectRegion(region, false);
+    },
+    [handleSelectRegion]
   );
 
   const handleClearSelection = useCallback(() => {
@@ -925,7 +934,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 caption="חזית"
                 byId={report.byId}
                 selectedRegion={selectedRegion}
-                onSelect={(r) => handleSelectRegion(r, false)}
+                onSelect={handleFigureSelect}
                 reduced={reduced}
                 highContrast={highContrast}
               />
@@ -934,7 +943,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 caption="גב"
                 byId={report.byId}
                 selectedRegion={selectedRegion}
-                onSelect={(r) => handleSelectRegion(r, false)}
+                onSelect={handleFigureSelect}
                 reduced={reduced}
                 highContrast={highContrast}
               />
@@ -952,7 +961,7 @@ export const MuscleRecoveryHeatmap = memo(function MuscleRecoveryHeatmap({
                 caption={activeSide === 'front' ? 'חזית' : 'גב'}
                 byId={report.byId}
                 selectedRegion={selectedRegion}
-                onSelect={(r) => handleSelectRegion(r, false)}
+                onSelect={handleFigureSelect}
                 reduced={reduced}
                 highContrast={highContrast}
               />

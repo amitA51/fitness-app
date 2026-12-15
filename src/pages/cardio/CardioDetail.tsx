@@ -1015,33 +1015,35 @@ function CardioDetailView({
 
       {records.length > 0 && (
         <div className="cardio-banner" data-tone="record" role={justSaved ? 'status' : undefined}>
-          <div className="flex items-center gap-2">
-            <Trophy size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span className="cardio-pr-badge">
+            <Trophy size={15} strokeWidth={2.25} aria-hidden="true" style={{ flexShrink: 0 }} />
             <strong>{justSaved ? 'שיא אישי חדש!' : 'שיא אישי'}</strong>
+          </span>
+          <div className="cardio-pr-list">
+            {records.map((r) => {
+              const longest = cardioDistance(primary.activity, r.distanceKm);
+              return (
+                <span key={`${r.kind}-${r.distanceKm}`} className="cardio-pr-item">
+                  {r.kind === 'longest' ? (
+                    <>
+                      המרחק הארוך ביותר שלכם:{' '}
+                      <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+                        {longest?.value}
+                      </span>{' '}
+                      {longest?.unit ?? UNIT_KM}
+                    </>
+                  ) : (
+                    <>
+                      {r.label} ב־
+                      <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+                        {formatClock(r.seconds)}
+                      </span>
+                    </>
+                  )}
+                </span>
+              );
+            })}
           </div>
-          {records.map((r) => {
-            const longest = cardioDistance(primary.activity, r.distanceKm);
-            return (
-              <span key={`${r.kind}-${r.distanceKm}`}>
-                {r.kind === 'longest' ? (
-                  <>
-                    המרחק הארוך ביותר שלכם:{' '}
-                    <span dir="ltr" className="kinetic-number tabular-nums font-bold">
-                      {longest?.value}
-                    </span>{' '}
-                    {longest?.unit ?? UNIT_KM}
-                  </>
-                ) : (
-                  <>
-                    {r.label} ב־
-                    <span dir="ltr" className="kinetic-number tabular-nums font-bold">
-                      {formatClock(r.seconds)}
-                    </span>
-                  </>
-                )}
-              </span>
-            );
-          })}
         </div>
       )}
 

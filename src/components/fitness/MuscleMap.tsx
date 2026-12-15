@@ -143,12 +143,18 @@ export interface MuscleMapProps {
   className?: string;
 }
 
+const EMPTY_MUSCLES: ReadonlyArray<string | undefined | null> = [];
+
 /**
  * Body diagram of the muscles an exercise works. Pass `primary`/`secondary`
  * muscle keys (the same values exercises already carry); the map resolves them
  * to body regions and highlights front + back accordingly.
  */
-export function MuscleMap({ primary = [], secondary = [], className }: MuscleMapProps) {
+export function MuscleMap({
+  primary = EMPTY_MUSCLES,
+  secondary = EMPTY_MUSCLES,
+  className,
+}: MuscleMapProps) {
   const reduced = useReducedMotion();
   const highContrast = useHighContrast();
 

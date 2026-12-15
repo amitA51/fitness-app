@@ -15,17 +15,21 @@ export function SplitList({ splits }: SplitListProps) {
   // Faster = longer bar; the slowest still shows a sliver.
   const range = slowest - fastest || 1;
 
+  const seen = new Map<string, number>();
+
   return (
     <div style={{ display: 'grid', gap: 4 }}>
-      {splits.map((s, i) => {
+      {splits.map((s) => {
         if (s.distanceKm <= 0) return null;
+        const base = `${s.index}-${s.distanceKm}-${s.seconds}`;
+        const occ = (seen.get(base) ?? 0) + 1;
+        seen.set(base, occ);
+        const rowKey = `${base}#${occ}`;
         const pace = s.seconds / s.distanceKm;
         const width = 35 + 65 * ((slowest - pace) / range);
         return (
           <div
-            // Several sets can each restart at kilometre 1, so the index is not unique.
-            // biome-ignore lint/suspicious/noArrayIndexKey: the list is static per render
-            key={i}
+            key={rowKey}
             className="cardio-split-row"
             data-best={pace === fastest && perKm.length > 1 ? 'true' : undefined}
           >

@@ -59,6 +59,24 @@ describe('Button primitive', () => {
     fireEvent.click(btn);
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('defaults to explicit type="button" while preserving type="submit" and type="reset"', () => {
+    render(
+      <div>
+        <Button>ברירת מחדל</Button>
+        <Button type="submit">שליחה</Button>
+        <Button type="reset">איפוס</Button>
+        <Button variant="editorial" type="submit">
+          התחברות
+        </Button>
+      </div>
+    );
+
+    expect(screen.getByRole('button', { name: 'ברירת מחדל' })).toHaveAttribute('type', 'button');
+    expect(screen.getByRole('button', { name: 'שליחה' })).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: 'איפוס' })).toHaveAttribute('type', 'reset');
+    expect(screen.getByRole('button', { name: 'התחברות' })).toHaveAttribute('type', 'submit');
+  });
 });
 
 describe('Card primitive', () => {

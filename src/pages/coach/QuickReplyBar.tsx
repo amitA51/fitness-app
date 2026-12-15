@@ -99,15 +99,22 @@ export interface QuickReplyBarProps {
 }
 
 export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: QuickReplyBarProps) {
-  const [category, setCategory] = useState<QuickReplyCategory>(initialCategory);
+  const [override, setOverride] = useState<{
+    forInitial: QuickReplyCategory;
+    category: QuickReplyCategory;
+  } | null>(null);
+  const category =
+    override && override.forInitial === initialCategory ? override.category : initialCategory;
+  const setCategory = useCallback(
+    (next: QuickReplyCategory) => {
+      setOverride({ forInitial: initialCategory, category: next });
+    },
+    [initialCategory]
+  );
   const [customReplies, setCustomReplies] = useState<string[]>(loadCustomQuickReplies);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const addInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    setCategory(initialCategory);
-  }, [initialCategory]);
 
   useEffect(() => {
     if (adding) addInputRef.current?.focus();
@@ -123,7 +130,7 @@ export function QuickReplyBar({ onInsert, initialCategory = 'encouragement' }: Q
       saveCustomQuickReplies(next);
       setCategory('custom');
     },
-    [customReplies]
+    [customReplies, setCategory]
   );
 
   const removeCustomReply = useCallback((phrase: string) => {

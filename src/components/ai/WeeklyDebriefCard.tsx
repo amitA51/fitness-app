@@ -62,18 +62,23 @@ function WeeklyDebriefBody({ text, streaming = false }: { text: string; streamin
     [text]
   );
 
+  const keyedLines = useMemo(() => {
+    const seen = new Map<string, number>();
+    return lines.map((line) => {
+      const occ = (seen.get(line) ?? 0) + 1;
+      seen.set(line, occ);
+      return { line, key: `${line.slice(0, 32)}#${occ}` };
+    });
+  }, [lines]);
+
   return (
     <div dir="auto" className="space-y-2" style={{ textAlign: 'start' }}>
-      {lines.map((line, index) => {
-        const isLast = index === lines.length - 1;
+      {keyedLines.map(({ line, key }, index) => {
+        const isLast = index === keyedLines.length - 1;
         const isBullet = /^[-•*]\s+/.test(line);
         const content = isBullet ? line.replace(/^[-•*]\s+/, '') : line;
         return (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
-            key={index}
-            className={isBullet ? 'flex items-start gap-2.5' : undefined}
-          >
+          <div key={key} className={isBullet ? 'flex items-start gap-2.5' : undefined}>
             {isBullet && (
               <span
                 aria-hidden="true"

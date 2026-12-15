@@ -189,6 +189,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
           autoComplete="off"
           placeholder={unit === 'm' ? '1500' : '5.0'}
           value={distance}
+          aria-label={config.distance === 'main' ? 'מרחק' : 'מרחק (לא חובה)'}
           aria-invalid={errors.distance ? true : undefined}
           aria-describedby={errors.distance ? `${uid}-dist-err` : undefined}
           onChange={(e) => {
@@ -280,6 +281,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
                 className={`input${errors.when ? ' input-error' : ''}`}
                 value={date}
                 max={toLocalDateStr(new Date())}
+                aria-label="תאריך"
                 onChange={(e) => setDate(e.target.value)}
               />
             </div>
@@ -292,6 +294,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
                 type="time"
                 className={`input${errors.when ? ' input-error' : ''}`}
                 value={time}
+                aria-label="שעת סיום"
                 onChange={(e) => setTime(e.target.value)}
               />
             </div>
@@ -452,6 +455,7 @@ export const CardioEntryForm = memo(function CardioEntryForm({
           maxLength={500}
           dir="auto"
           value={notes}
+          aria-label="הערות (לא חובה)"
           onChange={(e) => setNotes(e.target.value)}
         />
       </div>
@@ -513,6 +517,7 @@ const NumberField = memo(function NumberField({
           autoComplete="off"
           value={value}
           placeholder={placeholder}
+          aria-label={label}
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
           onChange={(e) => onChange(e.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ''))}

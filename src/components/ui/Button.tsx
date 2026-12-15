@@ -270,6 +270,7 @@ const sizeStyles: Record<ButtonSize, string> = {
 
 export const Button: React.FC<ButtonProps> = ({
   children,
+  type = 'button',
   variant = 'primary',
   size = 'md',
   shape,
@@ -293,7 +294,7 @@ export const Button: React.FC<ButtonProps> = ({
     const decorClass = variant === 'editorial' ? 'start-workout-btn accent-glow' : '';
     return (
       <button
-        type="button"
+        type={type}
         disabled={disabled || busy}
         aria-busy={busy || undefined}
         className={`${EDITORIAL_BASE} ${decorClass} ${fullWidth ? 'w-full' : ''} ${className}`}
@@ -318,7 +319,7 @@ export const Button: React.FC<ButtonProps> = ({
   if (isFsVariant(variant)) {
     return (
       <button
-        type="button"
+        type={type}
         disabled={disabled || busy}
         aria-busy={busy || undefined}
         className={`ui-btn-base whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
@@ -344,6 +345,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   return (
     <button
+      type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={`

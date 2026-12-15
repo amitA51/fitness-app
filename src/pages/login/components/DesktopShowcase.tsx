@@ -250,17 +250,20 @@ export function DesktopShowcase() {
             }}
           >
             <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>משקל</div>
-            <div
-              dir="ltr"
-              className="kinetic-number mt-0.5"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 19,
-                fontWeight: 700,
-                color: 'var(--fs-heading)',
-              }}
-            >
-              90 kg
+            <div className="mt-0.5 flex items-baseline gap-1">
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 19,
+                  fontWeight: 700,
+                  color: 'var(--fs-heading)',
+                }}
+              >
+                90
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>ק״ג</span>
             </div>
           </div>
           <div
@@ -292,17 +295,20 @@ export function DesktopShowcase() {
             }}
           >
             <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>1RM משוער</div>
-            <div
-              dir="ltr"
-              className="kinetic-number mt-0.5"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 19,
-                fontWeight: 700,
-                color: 'var(--fs-accent-text)',
-              }}
-            >
-              114 kg
+            <div className="mt-0.5 flex items-baseline gap-1">
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 19,
+                  fontWeight: 700,
+                  color: 'var(--fs-accent-text)',
+                }}
+              >
+                114
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>ק״ג</span>
             </div>
           </div>
         </div>

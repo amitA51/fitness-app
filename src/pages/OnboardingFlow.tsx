@@ -27,7 +27,7 @@ import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { getBuiltInWorkoutTemplates } from '../data/builtInWorkoutTemplates';
 import { useMotionConfigMode } from '../hooks/useReducedMotion';
-import { pickFirstWorkout } from '../services/trainingProfile';
+import { type FirstWorkoutPick, pickFirstWorkout } from '../services/trainingProfile';
 import { JoinedCoachLine } from './onboarding/components/JoinedCoachLine';
 import { OnboardingDesktopRail } from './onboarding/components/OnboardingDesktopRail';
 import { ProgressDots } from './onboarding/components/ProgressDots';
@@ -39,11 +39,67 @@ import { InterestsStep } from './onboarding/steps/InterestsStep';
 import { ProfileStep } from './onboarding/steps/ProfileStep';
 import { ScheduleStep } from './onboarding/steps/ScheduleStep';
 import { WhoStep } from './onboarding/steps/WhoStep';
-import type { OnboardingData, OnboardingProps } from './onboarding/types';
+import type { OnboardingData, OnboardingProps, OnboardingStepId } from './onboarding/types';
 import { useOnboardingWizard } from './onboarding/useOnboardingWizard';
 
 // Re-export types for consumers
 export type { OnboardingData, OnboardingProps } from './onboarding/types';
+
+interface OnboardingStepContentProps {
+  stepId: OnboardingStepId;
+  data: OnboardingData;
+  direction: number;
+  pick: FirstWorkoutPick | null;
+  starting: boolean;
+  onChange: (updates: Partial<OnboardingData>) => void;
+  onSelectGoal: (goal: OnboardingData['primaryGoal']) => void;
+  onStart: () => void;
+  onLater: () => void;
+  onBack: () => void;
+}
+
+/** Named step router component for clean reconciliation under AnimatePresence. */
+function OnboardingStepContent({
+  stepId,
+  data,
+  direction,
+  pick,
+  starting,
+  onChange,
+  onSelectGoal,
+  onStart,
+  onLater,
+  onBack,
+}: OnboardingStepContentProps) {
+  switch (stepId) {
+    case 'who':
+      return <WhoStep data={data} onChange={onChange} direction={direction} />;
+    case 'goals':
+      return <GoalsStep data={data} onSelect={onSelectGoal} direction={direction} />;
+    case 'interests':
+      return <InterestsStep data={data} onChange={onChange} direction={direction} />;
+    case 'schedule':
+      return <ScheduleStep data={data} onChange={onChange} direction={direction} />;
+    case 'equipment':
+      return <EquipmentStep data={data} onChange={onChange} direction={direction} />;
+    case 'about':
+      return <ProfileStep data={data} onChange={onChange} direction={direction} />;
+    case 'first-workout':
+      return (
+        <FirstWorkoutStep
+          pick={pick}
+          name={data.name}
+          busy={starting}
+          onStart={onStart}
+          onLater={onLater}
+          onBack={onBack}
+          direction={direction}
+        />
+      );
+    default:
+      return null;
+  }
+}
 
 export default function OnboardingFlow({
   onComplete,
@@ -174,36 +230,8 @@ export default function OnboardingFlow({
     else goNext();
   };
 
-  // Steps render by id. The list itself comes from the wizard (types.ts).
-  const renderStep = () => {
-    switch (stepId) {
-      case 'who':
-        return <WhoStep data={data} onChange={updateData} direction={direction} />;
-      case 'goals':
-        return <GoalsStep data={data} onSelect={handleGoalSelected} direction={direction} />;
-      case 'interests':
-        return <InterestsStep data={data} onChange={updateData} direction={direction} />;
-      case 'schedule':
-        return <ScheduleStep data={data} onChange={updateData} direction={direction} />;
-      case 'equipment':
-        return <EquipmentStep data={data} onChange={updateData} direction={direction} />;
-      case 'about':
-        return <ProfileStep data={data} onChange={updateData} direction={direction} />;
-      case 'first-workout':
-        return (
-          <FirstWorkoutStep
-            pick={pick}
-            name={data.name}
-            busy={starting}
-            onStart={handleStart}
-            onLater={() => finish()}
-            onBack={goBack}
-            direction={direction}
-          />
-        );
-      default:
-        return null;
-    }
+  const handleLater = () => {
+    finish();
   };
 
   return (
@@ -271,7 +299,19 @@ export default function OnboardingFlow({
 
             <div className="flex-1 overflow-hidden">
               <AnimatePresence mode="sync" initial={false}>
-                {renderStep()}
+                <OnboardingStepContent
+                  key={stepId}
+                  stepId={stepId}
+                  data={data}
+                  direction={direction}
+                  pick={pick}
+                  starting={starting}
+                  onChange={updateData}
+                  onSelectGoal={handleGoalSelected}
+                  onStart={handleStart}
+                  onLater={handleLater}
+                  onBack={goBack}
+                />
               </AnimatePresence>
             </div>
 

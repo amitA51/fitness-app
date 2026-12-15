@@ -171,10 +171,15 @@ describe('SettingsToggle dark-mode contrast', () => {
       expect(fillOf(knob)).not.toContain('--fs-primary');
     });
 
-    it('uses --fs-surface when ON, contrasting the mint fill it sits on', () => {
+    it('uses --toggle-knob-on when ON so Obsidian Dark renders a crisp white thumb while HC flips to black', () => {
       const { container } = render(<SettingsToggle checked onChange={() => {}} label="מצב כהה" />);
 
-      expectFill(partsOf(container).knob, 'var(--fs-surface)');
+      expectFill(partsOf(container).knob, 'var(--toggle-knob-on, #ffffff)');
+      expect(resolveInBlock(':root', '--toggle-knob-on').toLowerCase()).toBe('#ffffff');
+      expect(resolveInBlock('html.dark', '--toggle-knob-on').toLowerCase()).toBe('#ffffff');
+      expect(resolveInBlock('html.high-contrast', '--toggle-knob-on').toLowerCase()).toBe(
+        '#000000'
+      );
     });
   });
 
@@ -197,12 +202,16 @@ describe('SettingsToggle dark-mode contrast', () => {
 
     it('uses a deeper mint in dark mode so border, ON knob, and OFF track all clear 3:1', () => {
       const darkOn = resolveInBlock('html.dark', '--toggle-track-on');
+      const darkOnKnob = resolveInBlock('html.dark', '--toggle-knob-on');
       const darkOff = resolveInBlock('html.dark', '--fs-surface-2');
       const darkInk = resolveInBlock('html.dark', '--fs-ink');
       const darkSurface = resolveInBlock('html.dark', '--fs-surface');
 
-      // #4ddcbb scaled 0.64 per channel — bright #4ddcbb left the edge at 1.50:1; #318d78 gives 3.54:1.
+      // #4ddcbb scaled 0.64 per channel — bright #4ddcbb left the edge at 1.50:1; #318d78 gives 3.54:1
+      // against --fs-ink and 4.03:1 against the pure white #ffffff ON knob.
       expect(darkOn.toLowerCase()).toBe('#318d78');
+      expect(darkOnKnob.toLowerCase()).toBe('#ffffff');
+      expect(contrastRatio(darkOnKnob, darkOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
       expect(contrastRatio(darkInk, darkOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
       expect(contrastRatio(darkSurface, darkOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
       expect(contrastRatio(darkOn, darkOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
@@ -223,10 +232,12 @@ describe('SettingsToggle dark-mode contrast', () => {
     it('declares --toggle-track-on in high-contrast blocks and clears 3:1 on black surfaces', () => {
       for (const selector of ['html.high-contrast', 'html.a11y-contrast-high']) {
         const hcOn = resolveInBlock(selector, '--toggle-track-on');
+        const hcOnKnob = resolveInBlock(selector, '--toggle-knob-on');
         const hcOff = resolveInBlock(selector, '--fs-surface-2');
         const hcInk = resolveInBlock(selector, '--fs-ink');
         const hcSurface = resolveInBlock(selector, '--fs-surface');
 
+        expect(contrastRatio(hcOnKnob, hcOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
         expect(contrastRatio(hcSurface, hcOn)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
         expect(contrastRatio(hcOn, hcOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);
         expect(contrastRatio(hcInk, hcOff)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_FLOOR);

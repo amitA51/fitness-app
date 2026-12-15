@@ -254,15 +254,26 @@ function FormattedCoachMessage({
 }) {
   const blocks = useMemo(() => parseCoachMessageBlocks(text), [text]);
 
+  const seenBlocks = new Map<string, number>();
+
   return (
     <div dir="auto" className="space-y-2.5" style={{ textAlign: 'start', maxWidth: '68ch' }}>
       {blocks.map((block, bIdx) => {
         const isLastBlock = bIdx === blocks.length - 1;
+        const blockBase = block.heading || block.items[0]?.text.slice(0, 28) || 'block';
+        const blockOcc = (seenBlocks.get(blockBase) ?? 0) + 1;
+        seenBlocks.set(blockBase, blockOcc);
+        const blockKey = `${blockBase}#${blockOcc}`;
+        const seenItems = new Map<string, number>();
         const renderItem = (item: ParsedLine, iIdx: number) => {
           const isLastLine = isLastBlock && iIdx === block.items.length - 1;
+          const itemBase = `${item.kind}:${item.text.slice(0, 32)}`;
+          const itemOcc = (seenItems.get(itemBase) ?? 0) + 1;
+          seenItems.set(itemBase, itemOcc);
+          const itemKey = `${itemBase}#${itemOcc}`;
           if (item.kind === 'bullet') {
             return (
-              <div key={iIdx} className="flex items-start gap-2.5">
+              <div key={itemKey} className="flex items-start gap-2.5">
                 <span
                   aria-hidden="true"
                   style={{
@@ -285,7 +296,7 @@ function FormattedCoachMessage({
           }
           if (item.kind === 'step') {
             return (
-              <div key={iIdx} className="flex items-start gap-2.5">
+              <div key={itemKey} className="flex items-start gap-2.5">
                 <span
                   dir="ltr"
                   aria-hidden="true"
@@ -312,7 +323,7 @@ function FormattedCoachMessage({
             );
           }
           return (
-            <p key={iIdx} style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+            <p key={itemKey} style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
               {item.text}
               {streaming && isLastLine && <StreamingCursor />}
             </p>
@@ -324,15 +335,13 @@ function FormattedCoachMessage({
           const palette = TAKEAWAY_TONE_COLORS[block.tone ?? 'accent'];
           return (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: streamed blocks are append-only in display order
-              key={bIdx}
+              key={blockKey}
               className="space-y-1.5"
               style={{
                 padding: '10px 13px',
                 borderRadius: 'var(--radius-lg)',
                 background: palette.wash,
-                border: '1px solid var(--color-border)',
-                borderInlineStart: `3px solid ${palette.rail}`,
+                border: `1px solid color-mix(in srgb, ${palette.rail} 32%, var(--color-border))`,
               }}
             >
               <h3
@@ -356,11 +365,7 @@ function FormattedCoachMessage({
         }
 
         return (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: streamed blocks are append-only in display order
-            key={bIdx}
-            className="space-y-2"
-          >
+          <div key={blockKey} className="space-y-2">
             {block.items.map(renderItem)}
           </div>
         );

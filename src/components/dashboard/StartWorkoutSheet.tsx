@@ -8,7 +8,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
-import { type ReactNode, memo } from 'react';
+import { type CSSProperties, type ReactNode, memo, useMemo } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
 import { Stagger, StaggerItem } from '../motion/Stagger';
@@ -131,6 +131,15 @@ const StartOption = memo(function StartOption({
   );
 });
 
+const STAGGER_LIST_STYLE: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
+const ICON_CONTINUE = <RotateCcw size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_SMART_BUILDER = <Wand2 size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_SPARKLES = <Sparkles size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_TEMPLATES = <LayoutList size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_EMPTY = <Dumbbell size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_CARDIO = <Footprints size={20} strokeWidth={2} aria-hidden="true" />;
+const ICON_AI_COACH = <Bot size={20} strokeWidth={2} aria-hidden="true" />;
+
 /**
  * The single entry point for starting a workout from the dashboard.
  * First-run clarity: when there is no last-used template, "בחרו תבנית מוכנה" is the
@@ -148,6 +157,16 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
   onAiCoach,
 }: StartWorkoutSheetProps) {
   const hasLast = Boolean(lastUsedTemplate);
+  const lastTemplateName = lastUsedTemplate?.name ?? null;
+  const continueTitle = useMemo(
+    () =>
+      lastTemplateName ? (
+        <>
+          המשך · <bdi>{lastTemplateName}</bdi>
+        </>
+      ) : null,
+    [lastTemplateName]
+  );
 
   return (
     <Sheet isOpen={isOpen} onClose={onClose} title="התחלת אימון">
@@ -166,18 +185,14 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           : 'מומלץ לבחור תבנית מוכנה עם תרגילים. אימון ריק מתאים אם אתם יודעים בדיוק מה תרצו.'}
       </p>
 
-      <Stagger stagger={0.04} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {lastUsedTemplate && (
+      <Stagger stagger={0.04} style={STAGGER_LIST_STYLE}>
+        {continueTitle && (
           <StaggerItem>
             <StartOption
               accent
               badge="מומלץ"
-              icon={<RotateCcw size={20} strokeWidth={2} aria-hidden="true" />}
-              title={
-                <>
-                  המשך · <bdi>{lastUsedTemplate.name}</bdi>
-                </>
-              }
+              icon={ICON_CONTINUE}
+              title={continueTitle}
               subtitle="התבנית האחרונה שלכם"
               onClick={onContinueLast}
             />
@@ -186,7 +201,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
         {onSmartBuilder && (
           <StaggerItem>
             <StartOption
-              icon={<Wand2 size={20} strokeWidth={2} aria-hidden="true" />}
+              icon={ICON_SMART_BUILDER}
               title="בניית אימון חכם (AI)"
               subtitle="אימון מותאם לציוד, לזמן ולמוכנות השרירים שלכם"
               onClick={onSmartBuilder}
@@ -197,13 +212,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           <StartOption
             accent={!hasLast}
             badge={!hasLast ? 'מומלץ למתחילים' : undefined}
-            icon={
-              !hasLast ? (
-                <Sparkles size={20} strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <LayoutList size={20} strokeWidth={2} aria-hidden="true" />
-              )
-            }
+            icon={hasLast ? ICON_TEMPLATES : ICON_SPARKLES}
             title="בחרו תבנית מוכנה"
             subtitle="תרגילים מוכנים מראש — פשוט להתחיל"
             onClick={onPickTemplate}
@@ -211,7 +220,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
         </StaggerItem>
         <StaggerItem>
           <StartOption
-            icon={<Dumbbell size={20} strokeWidth={2} aria-hidden="true" />}
+            icon={ICON_EMPTY}
             title="אימון ריק"
             subtitle="הוסיפו תרגילים תוך כדי — למתקדמים"
             onClick={onEmptyWorkout}
@@ -219,7 +228,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
         </StaggerItem>
         <StaggerItem>
           <StartOption
-            icon={<Footprints size={20} strokeWidth={2} aria-hidden="true" />}
+            icon={ICON_CARDIO}
             title="ריצה או אירובי"
             subtitle="ריצה, הליכה, רכיבה, הליכון ועוד — עם שעון ו־GPS"
             onClick={onCardio}
@@ -228,7 +237,7 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
         {onAiCoach && (
           <StaggerItem>
             <StartOption
-              icon={<Bot size={20} strokeWidth={2} aria-hidden="true" />}
+              icon={ICON_AI_COACH}
               title="מאמן AI"
               subtitle="שאלו מה כדאי לאמן היום או קבלו התאמות בזמן אמת"
               onClick={onAiCoach}

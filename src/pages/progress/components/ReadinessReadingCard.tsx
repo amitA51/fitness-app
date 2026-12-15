@@ -194,22 +194,43 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                 שינה
               </span>
-              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
-                <span
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
-                  {sleepHours !== null ? `${sleepHours}h` : `${latestRecovery.sleepQuality}/5`}
-                </span>
-                {sleepHours !== null && (
-                  <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/8h</span>
-                )}
-              </div>
+              {sleepHours !== null ? (
+                <div className="inline-flex items-baseline self-start" style={{ gap: 4 }}>
+                  <span dir="ltr" className="inline-flex items-baseline gap-0.5">
+                    <span
+                      className="kinetic-number"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 16,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      {sleepHours}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/8</span>
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    {' '}
+                    שע׳
+                  </span>
+                </div>
+              ) : (
+                <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
+                  <span
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {latestRecovery.sleepQuality}
+                  </span>
+                  <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
+                </div>
+              )}
               <div className="pt-0.5">
                 <SegmentedMiniTicks
                   percent={

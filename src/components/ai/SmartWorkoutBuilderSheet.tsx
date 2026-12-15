@@ -1044,9 +1044,9 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                 className="flex items-start gap-2.5"
                 style={{
                   padding: '10px 12px',
-                  borderRadius: 'var(--radius-md)',
+                  borderRadius: 'var(--radius-lg)',
                   background: 'var(--color-warning-muted)',
-                  borderInlineStart: '3px solid var(--fs-warn)',
+                  border: '1px solid color-mix(in srgb, var(--fs-warn) 42%, var(--color-border))',
                   color: 'var(--fs-ink)',
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,

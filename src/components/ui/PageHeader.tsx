@@ -227,7 +227,6 @@ const PageHeader = memo<PageHeaderProps>(
                       ...eyebrowStyle,
                       opacity: collapse.eyebrowOpacity,
                       y: collapse.eyebrowY,
-                      willChange: 'transform, opacity',
                     }}
                   >
                     {eyebrow}
@@ -239,7 +238,6 @@ const PageHeader = memo<PageHeaderProps>(
                     scale: collapse.titleScale,
                     y: eyebrow != null ? collapse.titleY : 0,
                     transformOrigin: 'var(--progress-fill-origin-inline-start)',
-                    willChange: 'transform',
                   }}
                 >
                   {title}

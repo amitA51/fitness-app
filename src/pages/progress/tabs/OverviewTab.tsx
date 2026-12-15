@@ -691,11 +691,10 @@ export const OverviewTab = memo(function OverviewTab({
                         paddingBlock: 10,
                         paddingInline: 12,
                         background: 'var(--fs-surface-2)',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--color-border)',
-                        // Trailing-edge accent: in RTL the visual trailing edge is the
-                        // inline-end (left). Anchors the row without a full rail.
-                        borderInlineEnd: '3px solid var(--fs-accent)',
+                        borderRadius: 'var(--radius-xl)',
+                        border: fresh
+                          ? '1px solid color-mix(in srgb, var(--fs-accent) 42%, var(--color-border))'
+                          : '1px solid var(--color-border)',
                       }}
                     >
                       <span

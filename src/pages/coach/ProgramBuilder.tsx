@@ -427,21 +427,24 @@ export default function ProgramBuilder({
     setInvalidDayIdx(null);
     setBusy(true);
     try {
-      // Persist one runnable template per day… (stable per-open ids — see
-      // templateIdForDay — so a retry after a mid-loop failure upserts the
-      // same rows instead of leaving days 1..k orphaned and minting new ids)
-      const programDayRefs: { templateId: string; name: string }[] = [];
-      for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
-        const day = days[dayIdx];
-        if (!day) continue;
-        const tpl = buildTemplate(day, templateIdForDay(dayIdx));
-        // upsertClientTemplate returns {error} and never throws — a swallowed
-        // failure would show a false success while the trainee's program points
-        // at templates that were never persisted.
-        const { error } = await upsertClientTemplate(clientId, tpl);
-        if (error) throw new Error(error);
-        programDayRefs.push({ templateId: tpl.id, name: tpl.name });
-      }
+      // Persist one runnable template per day in parallel (stable per-open ids — see
+      // templateIdForDay — so a retry after a failure upserts the same rows
+      // instead of leaving orphaned duplicates on the trainee).
+      const prepared = days
+        .map((day, dayIdx) => (day ? buildTemplate(day, templateIdForDay(dayIdx)) : null))
+        .filter((tpl): tpl is WorkoutTemplate => tpl !== null);
+      // upsertClientTemplate returns {error} and never throws — a swallowed
+      // failure would show a false success while the trainee's program points
+      // at templates that were never persisted.
+      const upsertResults = await Promise.all(
+        prepared.map((tpl) => upsertClientTemplate(clientId, tpl))
+      );
+      const firstFailed = upsertResults.find((res) => res.error);
+      if (firstFailed?.error) throw new Error(firstFailed.error);
+      const programDayRefs: { templateId: string; name: string }[] = prepared.map((tpl) => ({
+        templateId: tpl.id,
+        name: tpl.name,
+      }));
       // …but surface the whole week as ONE program assignment so the trainee
       // sees a structured plan, not N independent "התחל אימון" rows. templateId
       // points at the first day for backward-compatible single-start fallback.
@@ -591,16 +594,17 @@ export default function ProgramBuilder({
         name: d.name,
         weekday: dayWeekdays[i] ?? i % DAYS_PER_WEEK,
       }));
-      let failedWeeks = 0;
-      for (let w = 0; w < weeks; w++) {
-        const { error } = await scheduleProgramWeek(clientId, {
-          assignmentId: scheduleStep.assignmentId,
-          weekStart: addDaysStr(weekStart, w * DAYS_PER_WEEK),
-          dayMap,
-          weeks: 1,
-        });
-        if (error) failedWeeks++;
-      }
+      const weekResults = await Promise.all(
+        Array.from({ length: weeks }, (_, w) =>
+          scheduleProgramWeek(clientId, {
+            assignmentId: scheduleStep.assignmentId,
+            weekStart: addDaysStr(weekStart, w * DAYS_PER_WEEK),
+            dayMap,
+            weeks: 1,
+          })
+        )
+      );
+      const failedWeeks = weekResults.filter((res) => Boolean(res.error)).length;
       if (failedWeeks === 0) {
         showToast('התוכנית שובצה ביומן המתאמן', 'success');
         onSaved?.();

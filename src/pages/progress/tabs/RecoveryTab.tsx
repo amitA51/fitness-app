@@ -148,20 +148,39 @@ export const RecoveryTab = memo(function RecoveryTab({
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     שינה
                   </span>
-                  <span
-                    dir="ltr"
-                    className="kinetic-number self-start"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 16,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    {todayRecovery?.sleepHours
-                      ? `${todayRecovery.sleepHours}h`
-                      : `${recoveryScore.sleepScore}%`}
-                  </span>
+                  {todayRecovery?.sleepHours ? (
+                    <div className="inline-flex items-baseline self-start" style={{ gap: 4 }}>
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: 16,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {todayRecovery.sleepHours}
+                      </span>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                        {' '}
+                        שע׳
+                      </span>
+                    </div>
+                  ) : (
+                    <span
+                      dir="ltr"
+                      className="kinetic-number self-start"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 16,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      {recoveryScore.sleepScore}%
+                    </span>
+                  )}
                   <div className="pt-0.5">
                     <SegmentedMiniTicks
                       percent={recoveryScore.sleepScore}
