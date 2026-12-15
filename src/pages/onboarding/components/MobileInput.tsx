@@ -14,6 +14,10 @@ export interface MobileInputProps {
   step?: number | string;
   /** Optional inline validation error (Hebrew), rendered by the foundation Input. */
   error?: string;
+  onBlur?: () => void;
+  dir?: 'rtl' | 'ltr' | 'auto';
+  required?: boolean;
+  autoComplete?: string;
 }
 
 /**
@@ -36,6 +40,10 @@ export const MobileInput = memo(function MobileInput({
   inputMode,
   step,
   error,
+  onBlur,
+  dir,
+  required,
+  autoComplete,
 }: MobileInputProps) {
   // Raw draft for number fields so partial input (empty, "1.", trailing dot) is
   // never clobbered by eager parsing mid-typing. Committed on blur.
@@ -60,6 +68,7 @@ export const MobileInput = memo(function MobileInput({
         onBlur={() => {
           const parsed = normalizedValue === '' ? '' : Number(normalizedValue);
           onChange(parsed === '' || Number.isNaN(parsed as number) ? '' : parsed);
+          onBlur?.();
         }}
         placeholder={placeholder}
         min={min}
@@ -74,12 +83,17 @@ export const MobileInput = memo(function MobileInput({
   return (
     <Input
       type="text"
+      dir={dir}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       label={label}
       unit={unit}
       error={error}
+      required={required}
+      aria-required={required || undefined}
+      autoComplete={autoComplete}
     />
   );
 });

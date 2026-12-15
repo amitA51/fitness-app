@@ -123,7 +123,7 @@ export default function Settings() {
 
   return (
     <div
-      className="ambient-mesh ambient-mesh-soft"
+      className="min-h-screen min-h-[100dvh] ambient-mesh ambient-mesh-soft"
       style={{ background: 'var(--fs-bg)' }}
       dir="rtl"
     >
@@ -140,7 +140,7 @@ export default function Settings() {
               className="rounded-2xl p-3"
               style={{
                 background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
                 boxShadow: 'var(--shadow-card)',
               }}
             >
@@ -155,7 +155,7 @@ export default function Settings() {
                   <a
                     key={title}
                     href={`#settings-group-${encodeURIComponent(title)}`}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-[var(--fs-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={{
                       color: 'var(--fs-ink)',
                       fontFamily: 'var(--font-hebrew)',
@@ -178,7 +178,8 @@ export default function Settings() {
               className="rounded-2xl p-4 space-y-2"
               style={{
                 background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
               <div className="flex items-center gap-2">
@@ -241,7 +242,7 @@ export default function Settings() {
               {!appAdminLoading && isAppAdmin && (
                 <Link
                   to="/paywall"
-                  className="active:scale-[0.98] focus-ring"
+                  className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[transform,background-color] duration-150 focus-ring"
                   aria-label="פרימיום — הצטרפות לרשימת ההמתנה"
                   style={{
                     display: 'flex',
@@ -254,6 +255,7 @@ export default function Settings() {
                     background: 'var(--fs-surface)',
                     border: '1px solid var(--fs-accent)',
                     borderRadius: 'var(--radius-asymmetric)',
+                    boxShadow: 'var(--shadow-card)',
                     textDecoration: 'none',
                   }}
                 >
@@ -334,7 +336,7 @@ export default function Settings() {
               {/* Direct /accessibility entry outside collapsed disclosures (IS 5568) */}
               <Link
                 to="/accessibility"
-                className="active:scale-[0.98] focus-ring"
+                className="active:scale-[0.98] motion-reduce:active:scale-100 hover:bg-[var(--fs-surface-2)] transition-[transform,background-color] duration-150 focus-ring"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -342,10 +344,11 @@ export default function Settings() {
                   gap: 12,
                   marginBottom: 20,
                   padding: '14px 16px',
-                  minHeight: 44,
+                  minHeight: 52,
                   background: 'var(--fs-surface)',
-                  border: '1px solid var(--fs-surface-2)',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-asymmetric)',
+                  boxShadow: 'var(--shadow-card)',
                   textDecoration: 'none',
                 }}
               >

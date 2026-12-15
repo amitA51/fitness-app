@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Dumbbell, UserCog, Users } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CoachRequestCard } from '../../../components/coach/CoachRequestCard';
 import { Button } from '../../../components/ui/Button';
@@ -28,6 +28,8 @@ export function CoachSection() {
   const { isCoach, coachProfile, loading, disable } = useCoach();
   const navigate = useNavigate();
   const { saved, flash } = useSavedFlash();
+  const businessNameId = useId();
+  const bioId = useId();
 
   // Leave-coach-mode flow state
   const [leaving, setLeaving] = useState(false);
@@ -155,35 +157,37 @@ export function CoachSection() {
             <IconBox>
               <Dumbbell size={15} aria-hidden="true" />
             </IconBox>
-            <span
+            <label
+              htmlFor={businessNameId}
               className="flex-1"
               style={{
                 fontFamily: 'var(--font-body)',
                 fontSize: '15px',
                 fontWeight: 500,
                 color: 'var(--fs-ink)',
+                cursor: 'pointer',
               }}
             >
               שם העסק
-            </span>
+            </label>
             <input
+              id={businessNameId}
               type="text"
               dir="auto"
               value={businessName}
               onChange={(e) => handleBusinessNameChange(e.target.value)}
               placeholder="לדוגמה: סטודיו כוח"
-              aria-label="שם העסק"
+              className="focus-ring"
               style={{
                 width: '144px',
                 minHeight: '44px',
                 padding: '6px 10px',
                 fontSize: '14px',
                 backgroundColor: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 12,
                 color: 'var(--fs-ink)',
                 fontFamily: 'var(--font-body)',
-                outline: 'none',
                 textAlign: 'start',
               }}
             />
@@ -212,7 +216,8 @@ export function CoachSection() {
             <IconBox>
               <Users size={15} aria-hidden="true" />
             </IconBox>
-            <span
+            <label
+              htmlFor={bioId}
               style={{
                 fontFamily: 'var(--font-body)',
                 fontSize: '15px',
@@ -220,28 +225,29 @@ export function CoachSection() {
                 color: 'var(--fs-ink)',
                 paddingTop: '2px',
                 flexShrink: 0,
+                cursor: 'pointer',
               }}
             >
               אודות
-            </span>
+            </label>
             <textarea
+              id={bioId}
               dir="auto"
               value={bio}
               onChange={(e) => handleBioChange(e.target.value)}
               placeholder="ספרו על הניסיון ועל תחומי ההתמחות שלכם"
-              aria-label="אודות"
               rows={3}
+              className="focus-ring"
               style={{
                 flex: 1,
                 minHeight: '72px',
                 padding: '6px 10px',
                 fontSize: '14px',
                 backgroundColor: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 12,
                 color: 'var(--fs-ink)',
                 fontFamily: 'var(--font-body)',
-                outline: 'none',
                 resize: 'vertical',
                 lineHeight: '1.5',
               }}
@@ -279,7 +285,7 @@ export function CoachSection() {
             type="button"
             onClick={() => navigate('/coach')}
             aria-label="מעבר לניהול מתאמנים"
-            className="focus-ring"
+            className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 rounded-xl hover:bg-[var(--fs-overlay-hover)] transition-[background-color,transform] duration-150"
             style={{
               background: 'none',
               border: 'none',

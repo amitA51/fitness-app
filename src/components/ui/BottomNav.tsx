@@ -1,6 +1,9 @@
 import { LayoutGroup, m } from 'framer-motion';
 import {
+  Activity,
+  BookOpen,
   CalendarDays,
+  Camera,
   ClipboardList,
   Dumbbell,
   LayoutDashboard,
@@ -67,6 +70,9 @@ interface NavGroup {
 
 /** Shared "עוד"-sheet subtitles — defined once, referenced in both role groupings. */
 const AI_COACH_SUBTITLE = 'שיחה, עומס והתאוששות לפי הנתונים שלכם';
+const FORM_LAB_SUBTITLE = 'בדיקת תנועה במצלמה והדרכה מונפשת';
+const EXERCISES_SUBTITLE = 'מדריכי ביצוע, שרירים ושיאים';
+const CARDIO_SUBTITLE = 'ריצה, רכיבה ומאמן ריצה';
 const PROGRAM_SUBTITLE = 'תוכנית מובנית · 12 שבועות';
 const TEMPLATES_SUBTITLE = 'אימונים שיצרתם לשימוש חוזר';
 const COMMUNITY_SUBTITLE = 'שיתוף ומעקב עם מתאמנים';
@@ -87,6 +93,9 @@ const COACH_MAIN_TABS: readonly NavDestination[] = [
 
 const TRAINEE_MORE_PATHS: readonly string[] = [
   '/ai-coach',
+  '/form-lab',
+  '/exercises',
+  '/cardio',
   '/my-coach',
   '/program',
   '/templates',
@@ -97,6 +106,9 @@ const TRAINEE_MORE_PATHS: readonly string[] = [
 // surfaces), the "עוד" tab reads as active — those screens live in its sheet.
 const COACH_MORE_PATHS: readonly string[] = [
   '/ai-coach',
+  '/form-lab',
+  '/exercises',
+  '/cardio',
   '/me',
   '/workout',
   '/progress',
@@ -403,6 +415,24 @@ function BottomNav() {
                   subtitle: 'האימון האישי שלכם',
                 },
                 {
+                  path: '/form-lab',
+                  label: 'מעבדת טכניקה',
+                  icon: Camera,
+                  subtitle: FORM_LAB_SUBTITLE,
+                },
+                {
+                  path: '/exercises',
+                  label: 'ספריית תרגילים',
+                  icon: BookOpen,
+                  subtitle: EXERCISES_SUBTITLE,
+                },
+                {
+                  path: '/cardio',
+                  label: 'אירובי וספורט',
+                  icon: Activity,
+                  subtitle: CARDIO_SUBTITLE,
+                },
+                {
                   path: '/program',
                   label: 'תוכנית האימון',
                   icon: CalendarDays,
@@ -438,6 +468,24 @@ function BottomNav() {
                   label: 'מאמן AI',
                   icon: Sparkles,
                   subtitle: AI_COACH_SUBTITLE,
+                },
+                {
+                  path: '/form-lab',
+                  label: 'מעבדת טכניקה',
+                  icon: Camera,
+                  subtitle: FORM_LAB_SUBTITLE,
+                },
+                {
+                  path: '/exercises',
+                  label: 'ספריית תרגילים',
+                  icon: BookOpen,
+                  subtitle: EXERCISES_SUBTITLE,
+                },
+                {
+                  path: '/cardio',
+                  label: 'אירובי וספורט',
+                  icon: Activity,
+                  subtitle: CARDIO_SUBTITLE,
                 },
                 {
                   path: '/program',

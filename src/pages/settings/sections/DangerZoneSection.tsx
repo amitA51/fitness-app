@@ -165,14 +165,14 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
                 >
                   <AlertCircle
                     size={15}
-                    style={{ color: 'var(--color-error)', flexShrink: 0, marginTop: 2 }}
+                    style={{ color: 'var(--color-error-fg)', flexShrink: 0, marginTop: 2 }}
                     aria-hidden="true"
                   />
                   <p
                     style={{
                       fontFamily: 'var(--font-hebrew)',
                       fontSize: '13px',
-                      color: 'var(--color-error)',
+                      color: 'var(--color-error-fg)',
                       margin: 0,
                     }}
                   >

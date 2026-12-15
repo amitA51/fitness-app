@@ -1,13 +1,13 @@
 import { AnimatePresence, m } from 'framer-motion';
 import { Activity, CloudOff, Heart, LayoutGrid, User } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, createContext, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { GlassLens } from '../components/liquid-glass/glass-lens';
 import { FadeIn } from '../components/motion/FadeIn';
 import { showToast } from '../components/ui/GlobalToast';
 import PageHeader from '../components/ui/PageHeader';
 import { useIsRTL } from '../hooks/useIsRTL';
+import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   addBodyMeasurement,
@@ -18,38 +18,97 @@ import {
   updateBodyWeight,
 } from '../services/bodyStatsService';
 import type { BodyMeasurement, BodyWeightEntry, RecoveryLog } from '../services/bodyStatsService';
+import {
+  type PlateauDetectionResult,
+  detectPlateausAndDeload,
+} from '../services/intelligence/plateauDetector';
+import type { TrainingLoadResult } from '../services/trainingLoadService';
+import type { WorkoutSession } from '../types';
 import { todayStr } from '../utils/dateUtils';
 import { triggerHapticEffect } from '../utils/haptics';
 import { safeJsonParse } from '../utils/safeJson';
 import { ProgressSkeleton } from './progress/components/ProgressSkeleton';
-import { arrowKeyTargetIndex } from './progress/components/SegmentedControl';
-import { AddMeasurementModal } from './progress/modals/AddMeasurementModal';
-import { AddRecoveryModal } from './progress/modals/AddRecoveryModal';
-import { AddWeightModal } from './progress/modals/AddWeightModal';
 import { onlyCompleted } from './progress/progressMetrics';
-import { BodyTab } from './progress/tabs/BodyTab';
 import { OverviewTab } from './progress/tabs/OverviewTab';
-import { RecoveryTab } from './progress/tabs/RecoveryTab';
-import { WorkoutsTab } from './progress/tabs/WorkoutsTab';
 import type { ProgressTab, WorkoutsSubTab } from './progress/types';
 import { useProgressData } from './progress/useProgressData';
+
+// Lazy-load the WebGL2 glass lens only when motion is enabled so visitors with
+// reduced motion (and the initial Progress chunk) never download engine.ts.
+const LazyGlassLens = lazy(() => import('../components/liquid-glass/glass-lens'));
+
+// Keep the default OverviewTab eager for instant first paint; lazy-load secondary
+// tabs so Workouts (calendar + virtualized history + strength), Body (photos),
+// and Recovery stay out of the initial Progress bundle until selected.
+const WorkoutsTab = lazy(() =>
+  import('./progress/tabs/WorkoutsTab').then((mod) => ({ default: mod.WorkoutsTab }))
+);
+const BodyTab = lazy(() =>
+  import('./progress/tabs/BodyTab').then((mod) => ({ default: mod.BodyTab }))
+);
+const RecoveryTab = lazy(() =>
+  import('./progress/tabs/RecoveryTab').then((mod) => ({ default: mod.RecoveryTab }))
+);
+
+// Lazy-load the three add/edit sheets and gate them with useMountWhileOpen so
+// closed sheets (including AddWeightModal's GlassDateReel -> liquid-glass engine)
+// are never evaluated, bundled into initial Progress, or mounted until opened.
+const AddWeightModal = lazy(() => import('./progress/modals/AddWeightModal'));
+const AddMeasurementModal = lazy(() => import('./progress/modals/AddMeasurementModal'));
+const AddRecoveryModal = lazy(() => import('./progress/modals/AddRecoveryModal'));
+
+/**
+ * Shared precomputed training-load and plateau analysis provided by ProgressPage
+ * so deep drill-down views (e.g. ExerciseDetail) read cached results in O(1)
+ * instead of rescanning up to 400 sessions on every exercise tap.
+ */
+export interface ProgressAnalysisContextValue {
+  sessions: WorkoutSession[];
+  trainingLoad: TrainingLoadResult;
+  plateauReport: PlateauDetectionResult;
+}
+
+export const ProgressAnalysisContext = createContext<ProgressAnalysisContextValue | null>(null);
 
 // Four grouped sections (was six). Strength folds into Workouts; Weight +
 // Measurements merge into Body. Each tab now owns a secondary segmented control
 // where it needs one, so no single tab is an undifferentiated long scroll.
 const TABS: { key: ProgressTab; label: string; icon: React.ReactNode }[] = [
-  { key: 'overview', label: 'סקירה', icon: <LayoutGrid size={15} aria-hidden="true" /> },
-  { key: 'workouts', label: 'אימונים', icon: <Activity size={15} aria-hidden="true" /> },
-  { key: 'body', label: 'גוף', icon: <User size={15} aria-hidden="true" /> },
-  { key: 'recovery', label: 'התאוששות', icon: <Heart size={15} aria-hidden="true" /> },
+  { key: 'overview', label: 'סקירה', icon: <LayoutGrid size={14} aria-hidden="true" /> },
+  { key: 'workouts', label: 'אימונים', icon: <Activity size={14} aria-hidden="true" /> },
+  { key: 'body', label: 'גוף', icon: <User size={14} aria-hidden="true" /> },
+  { key: 'recovery', label: 'התאוששות', icon: <Heart size={14} aria-hidden="true" /> },
 ];
 
-const motionProps = {
+const MOTION_PROPS = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -8 },
   transition: { duration: 0.2 },
 };
+
+const REDUCED_MOTION_PROPS = {
+  initial: { opacity: 1, y: 0 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 1, y: 0 },
+  transition: { duration: 0 },
+};
+
+/**
+ * Pure RTL-aware roving-tabindex stepper (inlined instead of importing from
+ * SegmentedControl, which statically imports GlassLens -> liquid-glass/engine).
+ */
+function arrowKeyTargetIndex(
+  key: string,
+  isRTL: boolean,
+  currentIndex: number,
+  count: number
+): number | null {
+  if (key !== 'ArrowRight' && key !== 'ArrowLeft') return null;
+  if (count <= 0) return null;
+  const forward = isRTL ? key === 'ArrowLeft' : key === 'ArrowRight';
+  return (currentIndex + (forward ? 1 : -1) + count) % count;
+}
 
 function readUserHeightCm(): number | null {
   try {
@@ -64,6 +123,34 @@ function readUserHeightCm(): number | null {
   }
 }
 
+/**
+ * Viewport gate for the refractive WebGL GlassLens (>= 640px). On narrow phones
+ * (< 640px) the 4-tab Hebrew bar renders a crisp solid elevated pill instead so
+ * refraction never clips or overlaps adjacent tab labels.
+ */
+function useWideViewport(minWidthPx = 640): boolean {
+  const [isWide, setIsWide] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia(`(min-width: ${minWidthPx}px)`).matches;
+    }
+    return window.innerWidth >= minWidthPx;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia(`(min-width: ${minWidthPx}px)`);
+    const sync = () => setIsWide(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, [minWidthPx]);
+
+  return isWide;
+}
+
 export default function ProgressPage() {
   // A forward navigation (e.g. finishing a workout) can request a starting tab
   // via location state; fall back to the overview for a normal visit.
@@ -72,6 +159,8 @@ export default function ProgressPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isRTL = useIsRTL();
   const reducedMotion = useReducedMotion();
+  const isWideViewport = useWideViewport(640);
+  const useGlassLens = !reducedMotion && isWideViewport;
   const [activeTab, setActiveTabState] = useState<ProgressTab>(() => {
     const requested = navState?.tab ?? searchParams.get('tab') ?? undefined;
     return TABS.some((t) => t.key === requested) ? (requested as ProgressTab) : 'overview';
@@ -156,6 +245,10 @@ export default function ProgressPage() {
   const [editingWeight, setEditingWeight] = useState<BodyWeightEntry | null>(null);
   const [showAddMeasurement, setShowAddMeasurement] = useState(false);
   const [showAddRecovery, setShowAddRecovery] = useState(false);
+
+  const weightModalMounted = useMountWhileOpen(showAddWeight);
+  const measurementModalMounted = useMountWhileOpen(showAddMeasurement);
+  const recoveryModalMounted = useMountWhileOpen(showAddRecovery);
   // Height is OPTIONAL in onboarding (useOnboardingWizard.ts:75-77 — the wizard
   // stores '' when skipped), so it is genuinely unknown for many users. There is
   // NO default: BMI and its category are a health claim, and a claim derived from
@@ -179,6 +272,20 @@ export default function ProgressPage() {
 
   // Single status filter feeding every session-derived metric across the tabs.
   const completedSessions = useMemo(() => onlyCompleted(sessions), [sessions]);
+
+  // Precompute plateau/deload diagnostics once per data snapshot and share
+  // alongside trainingLoad so tapping any exercise in ExerciseDetail is instant.
+  const plateauReport = useMemo(
+    () => detectPlateausAndDeload(completedSessions, trainingLoad),
+    [completedSessions, trainingLoad]
+  );
+
+  const progressAnalysis = useMemo<ProgressAnalysisContextValue>(
+    () => ({ sessions: completedSessions, trainingLoad, plateauReport }),
+    [completedSessions, trainingLoad, plateauReport]
+  );
+
+  const tabMotionProps = reducedMotion ? REDUCED_MOTION_PROPS : MOTION_PROPS;
 
   const bmi = useMemo(
     () => (latestWeight && userHeight ? calculateBMI(latestWeight.weight, userHeight) : null),
@@ -279,18 +386,19 @@ export default function ProgressPage() {
           `px-5` (identical 20px) and the hand-rolled `pb-[max(7rem,…)]` that
           used to sit on the wash. */}
       <div className="page-shell page-shell--wide">
-        {/* Liquid Glass Tab Bar — four primary sections with WebGL2 travelling lens */}
+        {/* Tab Bar — crisp elevated pill on < 640px mobile; WebGL2 GlassLens on sm+ */}
         <FadeIn className="pt-4 pb-2">
           <div
-            data-glass-host
-            className="liquid-glass-rail relative isolate flex gap-1 p-1 rounded-full overflow-x-auto lg:inline-flex"
-            style={{
-              scrollbarWidth: 'none',
-            }}
+            data-glass-host={useGlassLens ? '' : undefined}
+            className="liquid-glass-rail relative isolate flex w-full sm:inline-flex sm:w-auto items-center gap-0.5 sm:gap-1 p-1 rounded-full"
             role="tablist"
             aria-label="התקדמות"
           >
-            <GlassLens value={activeTab} disabled={reducedMotion} />
+            {useGlassLens && (
+              <Suspense fallback={null}>
+                <LazyGlassLens value={activeTab} />
+              </Suspense>
+            )}
             {TABS.map((tab, idx) => {
               const isActive = activeTab === tab.key;
               return (
@@ -306,17 +414,14 @@ export default function ProgressPage() {
                     if (!isActive) triggerHapticEffect('selection', 'light');
                     setActiveTab(tab.key);
                   }}
-                  className="relative flex-1 lg:flex-none lg:px-5 lg:text-sm rounded-full focus-ring active:scale-[0.97] motion-reduce:active:scale-100"
+                  className="relative flex-auto sm:flex-none px-2 sm:px-4 lg:px-5 py-2.5 text-[12.5px] sm:text-[13.5px] lg:text-sm whitespace-nowrap rounded-full focus-ring active:scale-[0.97] motion-reduce:active:scale-100"
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    padding: '10px 14px',
                     minHeight: 44,
                     justifyContent: 'center',
                     fontFamily: 'var(--font-body)',
-                    fontSize: 13,
                     letterSpacing: '-0.01em',
                     fontWeight: isActive ? 700 : 500,
                     color: isActive ? 'var(--fs-ink)' : 'var(--fs-muted)',
@@ -324,17 +429,29 @@ export default function ProgressPage() {
                     border: 'none',
                     cursor: 'pointer',
                     transition: 'color 150ms ease, transform 100ms ease',
-                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {isActive && (
-                    <span
-                      data-glass-highlight
-                      aria-hidden="true"
-                      className="liquid-glass-active-pill absolute inset-0 rounded-full"
-                    />
-                  )}
-                  <span className="relative z-20 inline-flex items-center gap-1.5">
+                  {isActive &&
+                    (useGlassLens ? (
+                      <span
+                        data-glass-highlight
+                        aria-hidden="true"
+                        className="liquid-glass-active-pill absolute inset-0 rounded-full"
+                      />
+                    ) : (
+                      <m.span
+                        layoutId={reducedMotion ? undefined : 'progress-tab-active-pill'}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 460, damping: 36 }
+                        }
+                        aria-hidden="true"
+                        className="liquid-glass-active-pill absolute inset-0 rounded-full"
+                        style={{ boxShadow: 'var(--shadow-card)' }}
+                      />
+                    ))}
+                  <span className="relative z-20 inline-flex items-center gap-1 sm:gap-1.5">
                     {tab.icon}
                     {tab.label}
                   </span>
@@ -377,108 +494,130 @@ export default function ProgressPage() {
               </div>
             </div>
           ) : (
-            <AnimatePresence mode="wait">
-              {activeTab === 'overview' && (
-                <m.div
-                  key="overview"
-                  id="progress-panel-overview"
-                  role="tabpanel"
-                  aria-labelledby="progress-tab-overview"
-                  {...motionProps}
-                >
-                  <OverviewTab
-                    sessions={completedSessions}
-                    prs={prs}
-                    recoveryHistory={recoveryHistory}
-                    trainingLoad={trainingLoad}
-                  />
-                </m.div>
-              )}
-              {activeTab === 'workouts' && (
-                <m.div
-                  key="workouts"
-                  id="progress-panel-workouts"
-                  role="tabpanel"
-                  aria-labelledby="progress-tab-workouts"
-                  {...motionProps}
-                >
-                  <WorkoutsTab
-                    sessions={completedSessions}
-                    prs={prs}
-                    isLoading={isLoading}
-                    initialSub={(navState?.subTab as WorkoutsSubTab | undefined) ?? initialSub}
-                    initialStrengthSelection={navState?.exercise}
-                  />
-                </m.div>
-              )}
-              {activeTab === 'body' && (
-                <m.div
-                  key="body"
-                  id="progress-panel-body"
-                  role="tabpanel"
-                  aria-labelledby="progress-tab-body"
-                  {...motionProps}
-                >
-                  <BodyTab
-                    latestWeight={latestWeight}
-                    weightTrend={weightTrend}
-                    bmi={bmi}
-                    bmiCategory={bmiCategory}
-                    weightEntries={weightEntries}
-                    latestMeasurement={latestMeasurement}
-                    measurements={measurements}
-                    onAddWeight={handleShowAddWeight}
-                    onEditWeight={handleEditWeight}
-                    onWeightChanged={reload}
-                    onAddMeasurement={handleShowAddMeasurement}
-                  />
-                </m.div>
-              )}
-              {activeTab === 'recovery' && (
-                <m.div
-                  key="recovery"
-                  id="progress-panel-recovery"
-                  role="tabpanel"
-                  aria-labelledby="progress-tab-recovery"
-                  {...motionProps}
-                >
-                  <RecoveryTab
-                    todayRecovery={todayRecovery}
-                    recoveryScore={recoveryScore}
-                    weeklyRecovery={weeklyRecovery}
-                    history={recoveryHistory}
-                    trainingLoad={trainingLoad}
-                    sessions={completedSessions}
-                    onAdd={handleShowAddRecovery}
-                  />
-                </m.div>
-              )}
-            </AnimatePresence>
+            <ProgressAnalysisContext.Provider value={progressAnalysis}>
+              <AnimatePresence mode="wait">
+                {activeTab === 'overview' && (
+                  <m.div
+                    key="overview"
+                    id="progress-panel-overview"
+                    role="tabpanel"
+                    aria-labelledby="progress-tab-overview"
+                    {...tabMotionProps}
+                  >
+                    <OverviewTab
+                      sessions={completedSessions}
+                      prs={prs}
+                      recoveryHistory={recoveryHistory}
+                      trainingLoad={trainingLoad}
+                    />
+                  </m.div>
+                )}
+                {activeTab === 'workouts' && (
+                  <m.div
+                    key="workouts"
+                    id="progress-panel-workouts"
+                    role="tabpanel"
+                    aria-labelledby="progress-tab-workouts"
+                    {...tabMotionProps}
+                  >
+                    <Suspense fallback={<ProgressSkeleton />}>
+                      <WorkoutsTab
+                        sessions={completedSessions}
+                        prs={prs}
+                        isLoading={isLoading}
+                        initialSub={(navState?.subTab as WorkoutsSubTab | undefined) ?? initialSub}
+                        initialStrengthSelection={navState?.exercise}
+                      />
+                    </Suspense>
+                  </m.div>
+                )}
+                {activeTab === 'body' && (
+                  <m.div
+                    key="body"
+                    id="progress-panel-body"
+                    role="tabpanel"
+                    aria-labelledby="progress-tab-body"
+                    {...tabMotionProps}
+                  >
+                    <Suspense fallback={<ProgressSkeleton />}>
+                      <BodyTab
+                        latestWeight={latestWeight}
+                        weightTrend={weightTrend}
+                        bmi={bmi}
+                        bmiCategory={bmiCategory}
+                        weightEntries={weightEntries}
+                        latestMeasurement={latestMeasurement}
+                        measurements={measurements}
+                        onAddWeight={handleShowAddWeight}
+                        onEditWeight={handleEditWeight}
+                        onWeightChanged={reload}
+                        onAddMeasurement={handleShowAddMeasurement}
+                      />
+                    </Suspense>
+                  </m.div>
+                )}
+                {activeTab === 'recovery' && (
+                  <m.div
+                    key="recovery"
+                    id="progress-panel-recovery"
+                    role="tabpanel"
+                    aria-labelledby="progress-tab-recovery"
+                    {...tabMotionProps}
+                  >
+                    <Suspense fallback={<ProgressSkeleton />}>
+                      <RecoveryTab
+                        todayRecovery={todayRecovery}
+                        recoveryScore={recoveryScore}
+                        weeklyRecovery={weeklyRecovery}
+                        history={recoveryHistory}
+                        trainingLoad={trainingLoad}
+                        sessions={completedSessions}
+                        onAdd={handleShowAddRecovery}
+                      />
+                    </Suspense>
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </ProgressAnalysisContext.Provider>
           )}
         </div>
       </div>
 
-      {/* Add sheets — always mounted; <Sheet> owns open/close animation.
+      {/* Add sheets — gated by useMountWhileOpen + React.lazy so closed sheets
+          never evaluate or pull into the initial Progress chunk, while still
+          staying mounted long enough for Sheet's exit animation to finish.
           Deliberately OUTSIDE the capped column: they are overlays, not page
           content, and must not inherit the 480px cap. */}
-      <AddWeightModal
-        isOpen={showAddWeight}
-        onSave={handleSaveWeight}
-        onClose={handleCloseAddWeight}
-        initialEntry={editingWeight}
-        suggestedWeight={latestWeight?.weight ?? null}
-      />
-      <AddMeasurementModal
-        isOpen={showAddMeasurement}
-        onSave={handleSaveMeasurement}
-        onClose={handleCloseAddMeasurement}
-        latest={latestMeasurement}
-      />
-      <AddRecoveryModal
-        isOpen={showAddRecovery}
-        onSave={handleSaveRecovery}
-        onClose={handleCloseAddRecovery}
-      />
+      {weightModalMounted && (
+        <Suspense fallback={null}>
+          <AddWeightModal
+            isOpen={showAddWeight}
+            onSave={handleSaveWeight}
+            onClose={handleCloseAddWeight}
+            initialEntry={editingWeight}
+            suggestedWeight={latestWeight?.weight ?? null}
+          />
+        </Suspense>
+      )}
+      {measurementModalMounted && (
+        <Suspense fallback={null}>
+          <AddMeasurementModal
+            isOpen={showAddMeasurement}
+            onSave={handleSaveMeasurement}
+            onClose={handleCloseAddMeasurement}
+            latest={latestMeasurement}
+          />
+        </Suspense>
+      )}
+      {recoveryModalMounted && (
+        <Suspense fallback={null}>
+          <AddRecoveryModal
+            isOpen={showAddRecovery}
+            onSave={handleSaveRecovery}
+            onClose={handleCloseAddRecovery}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

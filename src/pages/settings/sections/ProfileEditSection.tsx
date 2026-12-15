@@ -85,6 +85,8 @@ const SAVED_FLASH_MS = 1800;
 
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
+  border: '1px solid var(--color-border)',
+  boxShadow: 'var(--shadow-card)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   padding: 20,
@@ -107,9 +109,8 @@ const INPUT_STYLE: React.CSSProperties = {
   fontSize: 15,
   color: 'var(--fs-ink)',
   background: 'var(--fs-bg)',
-  border: '1px solid var(--fs-surface-2)',
+  border: '1px solid var(--color-border-strong)',
   borderRadius: 10,
-  outline: 'none',
   textAlign: 'start',
 };
 
@@ -351,12 +352,12 @@ export function ProfileEditSection() {
               type="button"
               onClick={handleAvatarPick}
               disabled={uploading}
-              className="focus-ring active:scale-[0.98] inline-flex items-center gap-2"
+              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 inline-flex items-center gap-2 transition-[background-color,transform] duration-150"
               style={{
                 minHeight: 44,
                 padding: '8px 14px',
                 borderRadius: 999,
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border-strong)',
                 cursor: uploading ? 'default' : 'pointer',
                 background: 'var(--fs-bg)',
                 color: 'var(--fs-ink)',
@@ -367,11 +368,15 @@ export function ProfileEditSection() {
               }}
             >
               {uploading ? (
-                <Loader2 size={15} aria-hidden="true" className="animate-spin" />
+                <Loader2
+                  size={15}
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
               ) : (
                 <Camera size={15} aria-hidden="true" />
               )}
-              {uploading ? 'מעלה…' : 'החלפת תמונה'}
+              {uploading ? 'מעלים…' : 'החלפת תמונה'}
             </button>
             <p style={HELPER_STYLE}>
               JPG או PNG, עד <span dir="ltr">2MB</span>.
@@ -408,6 +413,7 @@ export function ProfileEditSection() {
           </label>
           <textarea
             id="profile-bio"
+            dir="auto"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             placeholder="ספרו משהו על עצמכם"
@@ -417,6 +423,7 @@ export function ProfileEditSection() {
             aria-describedby={
               formError ? 'profile-bio-counter profile-form-error' : 'profile-bio-counter'
             }
+            className="focus-ring"
             style={{ ...INPUT_STYLE, minHeight: 80, resize: 'vertical', lineHeight: 1.5 }}
           />
           <p id="profile-bio-counter" style={HELPER_STYLE}>
@@ -437,7 +444,7 @@ export function ProfileEditSection() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="focus-ring active:scale-[0.98] inline-flex items-center justify-center gap-2"
+          className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 inline-flex items-center justify-center gap-2 transition-transform duration-150"
           style={{
             width: '100%',
             minHeight: 44,
@@ -453,8 +460,14 @@ export function ProfileEditSection() {
             marginBottom: 20,
           }}
         >
-          {saving && <Loader2 size={16} aria-hidden="true" className="animate-spin" />}
-          {saving ? 'שומר…' : 'שמירת פרופיל'}
+          {saving && (
+            <Loader2
+              size={16}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          )}
+          {saving ? 'שומרים…' : 'שמירת פרופיל'}
         </button>
 
         {/* ── Public visibility toggle (LegalLinksSection idiom) ───────────── */}
@@ -522,13 +535,15 @@ export function ProfileEditSection() {
                     aria-pressed={active}
                     aria-label={`${days} אימונים בשבוע`}
                     onClick={() => handleDaysPerWeekChange(days)}
-                    className="focus-ring"
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
                     style={{
                       minWidth: 44,
                       minHeight: 44,
                       padding: '8px 14px',
                       borderRadius: 12,
-                      border: '1px solid var(--fs-surface-2)',
+                      border: active
+                        ? '1px solid var(--fs-edge)'
+                        : '1px solid var(--color-border-strong)',
                       fontFamily: 'var(--font-body)',
                       fontSize: 14,
                       fontWeight: 600,
@@ -565,12 +580,14 @@ export function ProfileEditSection() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleEquipmentChange(opt.value)}
-                    className="focus-ring"
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
                     style={{
                       minHeight: 44,
                       padding: '8px 14px',
                       borderRadius: 12,
-                      border: '1px solid var(--fs-surface-2)',
+                      border: active
+                        ? '1px solid var(--fs-edge)'
+                        : '1px solid var(--color-border-strong)',
                       fontFamily: 'var(--font-body)',
                       fontSize: 13.5,
                       fontWeight: 600,

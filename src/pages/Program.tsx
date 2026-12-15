@@ -12,21 +12,27 @@
  */
 
 import { m } from 'framer-motion';
-import { Check, ChevronDown, Dumbbell, PartyPopper, Play, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, ChevronDown, CloudOff, Dumbbell, PartyPopper, Play, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GlassActionButton } from '../components/liquid-glass/glass-action-button';
 import { Stagger, StaggerItem } from '../components/motion/Stagger';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { SkeletonBox, SkeletonCircle } from '../components/ui/SkeletonLoader';
 import { StepPathTimeline } from '../components/ui/StepPathTimeline';
-// AppRouter lazy-loads this route. Rendering its full day cards is the explicit
-// catalog boundary, so this direct import cannot enter the Dashboard graph.
-import { BBT_PROGRAM, type BbtDay } from '../data/bbtProgram.generated';
-import { getBlockForWeek } from '../data/bbtProgramMetadata';
+import {
+  BBT_PROGRAM_METADATA,
+  getBlockForWeek,
+  getProgramDayMetadata,
+} from '../data/bbtProgramMetadata';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
+  type BbtDay,
+  type BbtProgram,
   enDashRange,
+  findProgramDay,
   getExerciseOptions,
+  loadProgramCatalog,
   restRangeHe,
   startProgramDay,
 } from '../services/programCatalogService';
@@ -41,12 +47,8 @@ import {
 } from '../services/programProgressService';
 import { ensurePersistentStorage } from '../services/storagePersistence';
 
-const TOTAL_DAYS = BBT_PROGRAM.totalWeeks * TRAINING_DAYS.length;
+const TOTAL_DAYS = BBT_PROGRAM_METADATA.totalWeeks * TRAINING_DAYS.length;
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
-
-/** Full-day lookup is valid only on this route, which intentionally owns BBT_PROGRAM. */
-const getProgramDay = (week: number, dayType: TrainingDay): BbtDay | null =>
-  BBT_PROGRAM.days.find((day) => day.week === week && day.dayType === dayType) ?? null;
 
 export default function Program() {
   const navigate = useNavigate();
@@ -64,6 +66,38 @@ export default function Program() {
   const [starting, setStarting] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [swaps, setSwaps] = useState<Record<string, string>>(() => getSwaps());
+  const [catalog, setCatalog] = useState<BbtProgram | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const mountedRef = useRef(true);
+
+  // Dynamically load the ~339KB generated exercise catalog via programCatalogService
+  // while the page shell, progress bar, ContinueCard, and week selector paint
+  // immediately from lightweight BBT_PROGRAM_METADATA.
+  const fetchCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError(false);
+    try {
+      const loaded = await loadProgramCatalog();
+      if (!mountedRef.current) return;
+      setCatalog(loaded);
+    } catch {
+      if (!mountedRef.current) return;
+      setCatalogError(true);
+    } finally {
+      if (mountedRef.current) {
+        setCatalogLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void fetchCatalog();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [fetchCatalog]);
 
   // Persist a movement substitution for one day-slot, then re-read so the card
   // (and the next start of that day) reflects the choice. `choice === null`
@@ -155,10 +189,14 @@ export default function Program() {
                   fontSize: 11,
                   fontWeight: 600,
                   letterSpacing: '-0.01em',
-                  color: 'var(--fs-accent-2)',
+                  color: 'var(--fs-accent-text)',
                 }}
               >
-                {BBT_PROGRAM.level} · {BBT_PROGRAM.totalWeeks} שבועות
+                {BBT_PROGRAM_METADATA.level} ·{' '}
+                <span className="kinetic-number" dir="ltr">
+                  {BBT_PROGRAM_METADATA.totalWeeks}
+                </span>{' '}
+                שבועות
               </div>
               <h1
                 style={{
@@ -170,7 +208,7 @@ export default function Program() {
                   margin: 0,
                 }}
               >
-                {BBT_PROGRAM.titleHe}
+                {BBT_PROGRAM_METADATA.titleHe}
               </h1>
               <p style={{ color: 'var(--fs-muted)', fontSize: 14, margin: '2px 0 0' }}>
                 5 אימונים בשבוע · התקדמות מודרכת לפי RPE
@@ -187,12 +225,14 @@ export default function Program() {
                   }}
                 >
                   <span>
-                    <bdi dir="ltr">
+                    <bdi className="kinetic-number" dir="ltr">
                       {completedSet.size}/{TOTAL_DAYS}
                     </bdi>{' '}
                     אימונים הושלמו
                   </span>
-                  <span dir="ltr">{pct}%</span>
+                  <span className="kinetic-number" dir="ltr">
+                    {pct}%
+                  </span>
                 </div>
                 <div
                   aria-hidden="true"
@@ -221,7 +261,7 @@ export default function Program() {
                   <StepPathTimeline
                     orientation="horizontal"
                     ariaLabel="בלוקי תוכנית 12 השבועות"
-                    items={BBT_PROGRAM.blocks.map((b, idx) => {
+                    items={BBT_PROGRAM_METADATA.blocks.map((b, idx) => {
                       const blockDaysTotal = b.weeks.length * TRAINING_DAYS.length;
                       const blockDaysDone = b.weeks.reduce(
                         (sum, w) => sum + TRAINING_DAYS.filter((dt) => isDone(w, dt)).length,
@@ -277,7 +317,7 @@ export default function Program() {
                     }}
                   >
                     <PartyPopper size={20} aria-hidden />
-                    סיימתם את כל {BBT_PROGRAM.totalWeeks} השבועות! כל הכבוד.
+                    סיימתם את כל {BBT_PROGRAM_METADATA.totalWeeks} השבועות! כל הכבוד.
                   </div>
                 )}
               </StaggerItem>
@@ -287,7 +327,7 @@ export default function Program() {
                 <section
                   style={{ padding: '4px 0 0', display: 'flex', flexDirection: 'column', gap: 14 }}
                 >
-                  {BBT_PROGRAM.blocks.map((b) => {
+                  {BBT_PROGRAM_METADATA.blocks.map((b) => {
                     const first = b.weeks[0];
                     const last = b.weeks[b.weeks.length - 1];
                     return (
@@ -322,6 +362,7 @@ export default function Program() {
                               <button
                                 key={w}
                                 type="button"
+                                className="focus-ring active:scale-[0.97] motion-reduce:active:scale-100"
                                 onClick={() => {
                                   setSelectedWeek(w);
                                   setExpanded(null);
@@ -355,7 +396,11 @@ export default function Program() {
                                 aria-pressed={active}
                                 aria-label={`שבוע ${w}${isCurrent ? ' · השבוע הנוכחי' : ''}${doneInWeek > 0 ? ` · הושלמו ${doneInWeek} מתוך ${TRAINING_DAYS.length}` : ''}`}
                               >
-                                <span dir="ltr" style={{ lineHeight: 1 }}>
+                                <span
+                                  className="kinetic-number"
+                                  dir="ltr"
+                                  style={{ lineHeight: 1 }}
+                                >
                                   {w}
                                 </span>
                                 {doneInWeek > 0 && (
@@ -408,25 +453,62 @@ export default function Program() {
                   <div style={{ color: 'var(--fs-muted)', fontSize: 13, marginBottom: 2 }}>
                     שבוע {selectedWeek} · {block.nameHe}
                   </div>
-                  {TRAINING_DAYS.map((dt) => {
-                    const day = getProgramDay(selectedWeek, dt);
-                    if (!day) return null;
-                    return (
-                      <DayCard
-                        key={dt}
-                        day={day}
-                        week={selectedWeek}
-                        swaps={swaps}
-                        done={isDone(selectedWeek, dt)}
-                        isCurrent={selectedWeek === progress.currentWeek && dt === currentDayType}
-                        expanded={expanded === dt}
-                        starting={starting}
-                        onToggle={() => setExpanded((e) => (e === dt ? null : dt))}
-                        onStart={() => handleStart(selectedWeek, dt)}
-                        onSwap={(order, choice) => handleSwap(selectedWeek, dt, order, choice)}
-                      />
-                    );
-                  })}
+                  {catalogLoading && !catalog ? (
+                    <ProgramDaysSkeleton
+                      selectedWeek={selectedWeek}
+                      currentWeek={progress.currentWeek}
+                      currentDayType={currentDayType}
+                      expanded={expanded}
+                    />
+                  ) : catalogError && !catalog ? (
+                    <div
+                      role="alert"
+                      style={{
+                        borderRadius: 16,
+                        border: '1px solid var(--fs-surface-2)',
+                        background: 'var(--fs-surface)',
+                        padding: '28px 20px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        gap: 12,
+                      }}
+                    >
+                      <CloudOff size={28} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--fs-muted)' }}>
+                        טעינת תרגילי התוכנית נכשלה. בדקו את החיבור ונסו שוב.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void fetchCatalog()}
+                        className="btn-primary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+                        style={{ minHeight: 44 }}
+                      >
+                        נסו שוב
+                      </button>
+                    </div>
+                  ) : catalog ? (
+                    TRAINING_DAYS.map((dt) => {
+                      const day = findProgramDay(catalog, selectedWeek, dt);
+                      if (!day) return null;
+                      return (
+                        <DayCard
+                          key={dt}
+                          day={day}
+                          week={selectedWeek}
+                          swaps={swaps}
+                          done={isDone(selectedWeek, dt)}
+                          isCurrent={selectedWeek === progress.currentWeek && dt === currentDayType}
+                          expanded={expanded === dt}
+                          starting={starting}
+                          onToggle={() => setExpanded((e) => (e === dt ? null : dt))}
+                          onStart={() => handleStart(selectedWeek, dt)}
+                          onSwap={(order, choice) => handleSwap(selectedWeek, dt, order, choice)}
+                        />
+                      );
+                    })
+                  ) : null}
                 </section>
               </StaggerItem>
             </div>
@@ -438,6 +520,7 @@ export default function Program() {
           <button
             type="button"
             onClick={() => setShowReset(true)}
+            className="focus-ring rounded-full active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -473,6 +556,87 @@ export default function Program() {
 
 // ---------------------------------------------------------------------------
 
+function ProgramDaysSkeleton({
+  selectedWeek,
+  currentWeek,
+  currentDayType,
+  expanded,
+}: {
+  selectedWeek: number;
+  currentWeek: number;
+  currentDayType: TrainingDay;
+  expanded: TrainingDay | null;
+}) {
+  return (
+    <output
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="טוען את תרגילי התוכנית"
+      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+    >
+      {TRAINING_DAYS.map((dt) => {
+        const isCurrent = selectedWeek === currentWeek && dt === currentDayType;
+        const isExpanded = expanded === dt;
+        const meta = getProgramDayMetadata(selectedWeek, dt);
+        return (
+          <div
+            key={dt}
+            style={{
+              borderRadius: 16,
+              border: isCurrent ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+              background: 'var(--fs-surface)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '14px 16px',
+              }}
+            >
+              <SkeletonCircle size={30} />
+              <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 6 }}>
+                <SkeletonBox height={15} width={meta ? '58%' : '52%'} borderRadius="sm" />
+                <SkeletonBox height={11} width="32%" borderRadius="sm" />
+              </div>
+              <SkeletonBox height={18} width={18} borderRadius="sm" />
+            </div>
+            {isExpanded && (
+              <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
+                {[0, 1, 2, 3].map((row) => (
+                  <div
+                    key={row}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'var(--fs-surface-2)',
+                      display: 'grid',
+                      gap: 7,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <SkeletonBox height={14} width="54%" borderRadius="sm" />
+                      <SkeletonBox height={14} width={44} borderRadius="sm" />
+                    </div>
+                    <SkeletonBox height={11} width="38%" borderRadius="sm" />
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <SkeletonBox height={20} width={76} borderRadius="full" />
+                      <SkeletonBox height={20} width={88} borderRadius="full" />
+                    </div>
+                  </div>
+                ))}
+                <SkeletonBox height={46} width="100%" borderRadius="full" className="mt-1" />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </output>
+  );
+}
+
 function ContinueCard({
   week,
   dayType,
@@ -484,7 +648,7 @@ function ContinueCard({
   starting: boolean;
   onStart: () => void;
 }) {
-  const day = getProgramDay(week, dayType);
+  const day = getProgramDayMetadata(week, dayType);
   if (!day) return null;
   return (
     <div
@@ -506,7 +670,7 @@ function ContinueCard({
             fontSize: 11,
             fontWeight: 600,
             letterSpacing: '-0.01em',
-            color: 'var(--fs-accent-2)',
+            color: 'var(--fs-accent-text)',
             marginBottom: 4,
           }}
         >
@@ -516,7 +680,10 @@ function ContinueCard({
           שבוע {week} · {day.dayHe}
         </div>
         <div style={{ color: 'var(--fs-muted)', fontSize: 13, marginTop: 2 }}>
-          {day.exercises.length} תרגילים · {day.blockHe}
+          <span className="kinetic-number" dir="ltr">
+            {day.exerciseCount}
+          </span>{' '}
+          תרגילים · {day.blockHe}
         </div>
       </div>
       <div dir="ltr" className="w-full flex justify-center">
@@ -572,6 +739,7 @@ function DayCard({
       <button
         type="button"
         onClick={onToggle}
+        className="focus-ring"
         style={{
           width: '100%',
           display: 'flex',
@@ -677,13 +845,13 @@ function DayCard({
                     </span>
                     <span
                       style={{
-                        color: 'var(--fs-accent-2)',
+                        color: 'var(--fs-accent-text)',
                         fontSize: 13,
                         fontWeight: 700,
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      <bdi dir="ltr">
+                      <bdi className="kinetic-number" dir="ltr">
                         {ex.workingSets}×{enDashRange(ex.reps)}
                       </bdi>
                     </span>
@@ -732,6 +900,7 @@ function DayCard({
                               type="button"
                               onClick={() => onSwap(ex.order, oi === 0 ? null : opt.label)}
                               aria-pressed={active}
+                              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                               style={{
                                 fontSize: 11.5,
                                 fontWeight: 600,
@@ -761,7 +930,7 @@ function DayCard({
             type="button"
             onClick={onStart}
             disabled={starting}
-            className="start-workout-btn active:scale-[0.98]"
+            className="start-workout-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               marginTop: 14,
               width: '100%',

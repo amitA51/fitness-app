@@ -23,6 +23,8 @@ import type { BlockedUser } from '../../../services/community/types';
 
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
+  border: '1px solid var(--color-border)',
+  boxShadow: 'var(--shadow-card)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   padding: 20,
@@ -108,13 +110,13 @@ export function BlockedUsersSection() {
       <div className="mb-5">
         <SectionLabel>משתמשים חסומים</SectionLabel>
         <div style={CARD_STYLE}>
-          <p role="alert" style={{ ...HELPER_STYLE, color: 'var(--fs-error)' }}>
+          <p role="alert" style={{ ...HELPER_STYLE, color: 'var(--color-error-fg)' }}>
             לא ניתן לטעון את רשימת החסומים כרגע.
           </p>
           <button
             type="button"
             onClick={load}
-            className="focus-ring active:scale-[0.98]"
+            className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               marginTop: 12,
               minHeight: 44,
@@ -201,13 +203,13 @@ export function BlockedUsersSection() {
                   onClick={() => handleUnblock(user.userId)}
                   disabled={isPending}
                   aria-label={`ביטול חסימה של ${name}`}
-                  className="focus-ring active:scale-[0.98] inline-flex items-center gap-2"
+                  className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 inline-flex items-center gap-2 transition-[background-color,transform] duration-150"
                   style={{
                     flexShrink: 0,
                     minHeight: 44,
                     padding: '8px 16px',
                     borderRadius: 999,
-                    border: '1px solid var(--fs-surface-2)',
+                    border: '1px solid var(--color-border-strong)',
                     background: 'var(--fs-bg)',
                     color: 'var(--fs-ink)',
                     fontFamily: 'var(--font-body)',
@@ -224,7 +226,7 @@ export function BlockedUsersSection() {
                       className="animate-spin motion-reduce:animate-none"
                     />
                   )}
-                  {isPending ? 'מבטל…' : 'ביטול חסימה'}
+                  {isPending ? 'מבטלים…' : 'ביטול חסימה'}
                 </button>
               </li>
             );
@@ -232,7 +234,10 @@ export function BlockedUsersSection() {
         </ul>
 
         {rowError && (
-          <p role="alert" style={{ ...HELPER_STYLE, color: 'var(--fs-error)', marginTop: 12 }}>
+          <p
+            role="alert"
+            style={{ ...HELPER_STYLE, color: 'var(--color-error-fg)', marginTop: 12 }}
+          >
             {rowError}
           </p>
         )}

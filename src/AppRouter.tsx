@@ -40,6 +40,8 @@ import {
   CoachPrograms,
   CommunityFeed,
   Dashboard,
+  ExercisesPage,
+  FormLabPage,
   GroupThread,
   JoinPage,
   Login,
@@ -180,6 +182,22 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
         element={
           <PageErrorBoundary pageLabel="מאמן AI">
             <AiCoachPage />
+          </PageErrorBoundary>
+        }
+      />
+      <Route
+        path="/form-lab"
+        element={
+          <PageErrorBoundary pageLabel="מעבדת טכניקה">
+            <FormLabPage />
+          </PageErrorBoundary>
+        }
+      />
+      <Route
+        path="/exercises"
+        element={
+          <PageErrorBoundary pageLabel="ספריית תרגילים">
+            <ExercisesPage />
           </PageErrorBoundary>
         }
       />

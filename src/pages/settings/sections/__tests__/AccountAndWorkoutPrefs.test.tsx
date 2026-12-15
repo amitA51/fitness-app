@@ -4,16 +4,21 @@
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const clearGuest = vi.fn();
 vi.mock('../../../../contexts/AuthContext', () => ({
   useAuth: () => ({ clearGuest }),
 }));
 
+import { readFormCheckPrefs, saveFormCheckPrefs } from '../../../../services/formCheck/prefs';
 import { DEFAULT_WORKOUT_PREFS } from '../../types';
 import { AccountSection } from '../AccountSection';
 import { WorkoutPrefsSection } from '../WorkoutPrefsSection';
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('AccountSection · guest', () => {
   it('says what signing in adds, and the button leads to sign-in', async () => {
@@ -51,5 +56,35 @@ describe('WorkoutPrefsSection · haptics', () => {
     expect(screen.queryByText(/Haptic/)).toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: 'רטט' }));
     expect(commitWorkout).toHaveBeenCalledWith({ ...DEFAULT_WORKOUT_PREFS, hapticsEnabled: false });
+  });
+
+  it('hydrates and saves camera form-check preferences via readFormCheckPrefs / saveFormCheckPrefs', async () => {
+    saveFormCheckPrefs({ voice: 'count', rear: true, autoFinish: false });
+    render(
+      <WorkoutPrefsSection
+        workoutPrefs={DEFAULT_WORKOUT_PREFS}
+        commitWorkout={vi.fn()}
+        workoutSaved={false}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'רק ספירה' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /מצלמה אחורית/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('switch', { name: 'סיום סט אוטומטי' })).toHaveAttribute(
+      'aria-checked',
+      'false'
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'בלי קול' }));
+    await userEvent.click(screen.getByRole('button', { name: /מצלמה קדמית/ }));
+    await userEvent.click(screen.getByRole('switch', { name: 'סיום סט אוטומטי' }));
+
+    expect(readFormCheckPrefs()).toMatchObject({ voice: 'mute', rear: false, autoFinish: true });
   });
 });

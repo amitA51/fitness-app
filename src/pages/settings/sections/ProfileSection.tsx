@@ -1,4 +1,5 @@
 import { Cake, Ruler, Scale, Target, User, Users, Zap } from 'lucide-react';
+import { useId } from 'react';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { NumberInput } from '../../../components/ui/SettingsNumberInput';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function ProfileSection({ profile, updateProfile, commitProfile, profileSaved }: Props) {
+  const nameInputId = useId();
   return (
     <div className="mb-5">
       {/* "פרטים אישיים" (private metrics), distinct from the public-facing
@@ -35,34 +37,37 @@ export function ProfileSection({ profile, updateProfile, commitProfile, profileS
             <IconBox>
               <User size={15} />
             </IconBox>
-            <span
+            <label
+              htmlFor={nameInputId}
               className="flex-1"
               style={{
                 fontFamily: 'var(--font-hebrew)',
                 fontSize: '15px',
                 fontWeight: 500,
                 color: 'var(--fs-ink)',
+                cursor: 'pointer',
               }}
             >
               שם
-            </span>
+            </label>
             <input
+              id={nameInputId}
               type="text"
+              dir="auto"
               value={profile.name}
               onChange={(e) => updateProfile({ ...profile, name: e.target.value })}
               placeholder="הזינו שם…"
-              aria-label="שם"
+              className="focus-ring"
               style={{
                 width: '144px',
                 minHeight: '44px',
                 padding: '6px 10px',
                 fontSize: '14px',
                 backgroundColor: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 12,
                 color: 'var(--fs-ink)',
                 fontFamily: 'var(--font-hebrew)',
-                outline: 'none',
                 textAlign: 'start',
               }}
             />
@@ -97,7 +102,7 @@ export function ProfileSection({ profile, updateProfile, commitProfile, profileS
 
         {/* Weight (kg) — feeds the TDEE auto-calc in the Nutrition screen */}
         <SettingsRow
-          icon={<Scale size={15} style={{ color: 'var(--fs-accent)' }} />}
+          icon={<Scale size={15} style={{ color: 'var(--fs-accent-text)' }} />}
           label="משקל"
           divider={true}
         >

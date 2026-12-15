@@ -741,7 +741,7 @@ export const PlateauActionSheet = memo(function PlateauActionSheet({
                   type="button"
                   onClick={() => void runAdvice()}
                   aria-label="יצירת תוכנית מחדש"
-                  className="focus-ring inline-flex items-center gap-1"
+                  className="focus-ring inline-flex items-center gap-1 active:scale-[0.98] motion-reduce:active:scale-100"
                   style={{
                     minHeight: 44,
                     paddingInline: 10,
@@ -791,7 +791,7 @@ export const PlateauActionSheet = memo(function PlateauActionSheet({
                   <button
                     type="button"
                     onClick={clearGuest}
-                    className="focus-ring inline-flex items-center justify-center gap-2 w-full"
+                    className="focus-ring inline-flex items-center justify-center gap-2 w-full active:scale-[0.98] motion-reduce:active:scale-100"
                     style={{
                       minHeight: 44,
                       padding: '10px 14px',

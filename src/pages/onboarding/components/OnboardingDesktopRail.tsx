@@ -47,6 +47,10 @@ export function OnboardingDesktopRail({
   const hasSummary = Boolean(
     goalLabel || data.daysPerWeek || data.sessionMinutes || equipmentLabel || previewPick
   );
+  const progressRatio = Math.min(
+    1,
+    Math.max(0, (currentStep + 1) / Math.max(1, activeSteps.length))
+  );
 
   return (
     <aside
@@ -85,6 +89,25 @@ export function OnboardingDesktopRail({
           </div>
         </div>
 
+        {/* RTL-safe desktop step progress bar */}
+        <div
+          aria-hidden="true"
+          className="w-full h-1.5 rounded-full overflow-hidden"
+          style={{
+            background: 'var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
+          <div
+            className="h-full w-full rounded-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+            style={{
+              background: 'var(--fs-accent)',
+              transform: `scaleX(${progressRatio})`,
+              transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
+            }}
+          />
+        </div>
+
         {/* Stepper outline */}
         <ol className="space-y-2 list-none p-0 m-0">
           {activeSteps.map((step, idx) => {
@@ -116,7 +139,13 @@ export function OnboardingDesktopRail({
                     fontFamily: 'var(--font-mono)',
                   }}
                 >
-                  {done ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : idx + 1}
+                  {done ? (
+                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                  ) : (
+                    <span className="kinetic-number" dir="ltr">
+                      {idx + 1}
+                    </span>
+                  )}
                 </span>
                 <span
                   style={{

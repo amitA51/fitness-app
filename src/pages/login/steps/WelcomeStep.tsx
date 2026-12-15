@@ -69,7 +69,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
               key={text}
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl"
               style={{
-                background: 'var(--fs-surface)',
+                background: 'var(--fs-bg)',
                 border: '1px solid var(--color-border)',
               }}
             >
@@ -105,7 +105,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
             variants={staggerItem}
             type="button"
             onClick={onStart}
-            className="start-workout-btn focus-ring w-full"
+            className="start-workout-btn focus-ring w-full active:scale-[0.98] motion-reduce:active:scale-100"
             style={{ minHeight: 56 }}
           >
             בואו נתחיל
@@ -114,7 +114,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
             variants={staggerItem}
             type="button"
             onClick={onHaveAccount}
-            className="cta-secondary focus-ring w-full"
+            className="cta-secondary focus-ring w-full active:scale-[0.98] motion-reduce:active:scale-100"
             style={{ minHeight: 48 }}
           >
             כבר יש לי חשבון

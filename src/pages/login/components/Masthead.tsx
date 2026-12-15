@@ -41,9 +41,9 @@ export function Masthead() {
   const [inviteCode] = useState(pendingInvite);
   return (
     <m.div
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -20 }}
+      animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={reducedMotion ? { duration: 0.1 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       className="w-full px-5 pt-8 pb-6 text-center"
       style={{
         background: 'var(--fs-bg)',

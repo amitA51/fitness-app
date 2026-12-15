@@ -1,0 +1,90 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { WorkoutTemplate } from '../../../types';
+import { DashboardQuickActions } from '../DashboardQuickActions';
+
+const sampleTemplate: WorkoutTemplate = {
+  id: 'tpl-1',
+  name: 'פלג גוף עליון',
+  description: '',
+  exercises: [],
+  createdAt: '2026-10-01T10:00:00.000Z',
+  updatedAt: '2026-10-01T10:00:00.000Z',
+  lastUsed: '2026-10-10T10:00:00.000Z',
+  timesUsed: 1,
+  isFavorite: false,
+};
+
+describe('DashboardQuickActions', () => {
+  it('renders 1-tap Form Lab and Exercise Library pills and invokes their handlers', () => {
+    const onOpenFormLab = vi.fn();
+    const onOpenExercises = vi.fn();
+
+    render(
+      <DashboardQuickActions
+        lastUsedTemplate={sampleTemplate}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onOpenFormLab={onOpenFormLab}
+        onOpenExercises={onOpenExercises}
+      />
+    );
+
+    const formLabBtn = screen.getByRole('button', { name: 'מעבדת טכניקה' });
+    const exercisesBtn = screen.getByRole('button', { name: 'ספריית תרגילים' });
+
+    expect(formLabBtn).toBeInTheDocument();
+    expect(exercisesBtn).toBeInTheDocument();
+
+    fireEvent.click(formLabBtn);
+    fireEvent.click(exercisesBtn);
+
+    expect(onOpenFormLab).toHaveBeenCalledTimes(1);
+    expect(onOpenExercises).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits Form Lab and Exercise Library pills when optional handlers are not passed', () => {
+    render(
+      <DashboardQuickActions
+        lastUsedTemplate={null}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'מעבדת טכניקה' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ספריית תרגילים' })).toBeNull();
+  });
+
+  it('keeps the media Play icon unflipped in RTL and applies tactile press feedback + 44px touch targets on all pills', () => {
+    render(
+      <DashboardQuickActions
+        lastUsedTemplate={sampleTemplate}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onOpenFormLab={vi.fn()}
+        onOpenExercises={vi.fn()}
+      />
+    );
+
+    const continueBtn = screen.getByRole('button', { name: /המשך: פלג גוף עליון/ });
+    const playSvg = continueBtn.querySelector('svg');
+    expect(playSvg).not.toBeNull();
+    expect(playSvg?.getAttribute('class') ?? '').not.toContain('rtl:-scale-x-100');
+
+    for (const btn of screen.getAllByRole('button')) {
+      expect(btn.style.minHeight).toBe('44px');
+      expect(btn.className).toContain('active:scale-[0.98]');
+      expect(btn.className).toContain('motion-reduce:active:scale-100');
+    }
+  });
+});

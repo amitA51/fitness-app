@@ -17,13 +17,18 @@ const makeContext = (overrides: Partial<AIContext> = {}): AIContext =>
   }) as unknown as AIContext;
 
 describe('buildQuickPrompts & QuickPromptBar', () => {
-  it('returns core + fallback prompts when context is null', () => {
+  it('returns practical athletic prompts including camera form check when context is null', () => {
     const prompts = buildQuickPrompts(null);
     expect(prompts.map((p) => p.id)).toEqual([
       'today-workout',
+      'form-check-analysis',
       'weekly-summary',
+      'weekly-fatigue-recovery',
       'progressive-overload',
+      'exercise-swap',
     ]);
+    const formCheck = prompts.find((p) => p.id === 'form-check-analysis');
+    expect(formCheck?.prompt).toBe('נתח את בדיקות הטכניקה האחרונות שלי מהמצלמה');
   });
 
   it('adds priority prompts for deload, stalled lift (stripping English suffix), and neglected muscle', () => {
@@ -48,6 +53,7 @@ describe('buildQuickPrompts & QuickPromptBar', () => {
       'deload-check',
       'plateau-lift',
       'neglected-muscle',
+      'form-check-analysis',
       'weekly-summary',
     ]);
     const plateau = prompts.find((p) => p.id === 'plateau-lift');

@@ -3,6 +3,7 @@
 // No dark hero panel, no internal SlideToComplete
 
 import {
+  Calculator,
   Camera,
   Check,
   ChevronLeft,
@@ -72,6 +73,7 @@ const SetEditBottomSheet = lazy(() => import('./SetEditBottomSheet'));
 const WorkoutToolsSheet = lazy(() => import('./WorkoutToolsSheet'));
 // The camera form check pulls in the pose engine: load it only when opened.
 const FormCheckOverlay = lazy(() => import('../../formCheck/FormCheckOverlay'));
+const OneRepMaxCalculatorSheet = lazy(() => import('../../strength/OneRepMaxCalculatorSheet'));
 
 // ============================================================
 // TYPES
@@ -139,6 +141,39 @@ interface ExerciseDisplayProps {
 const ACTION_ROW_EDGE_FADE =
   'linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%)';
 
+/** Highlighted 1-tap camera form-check chip (>=44px hit target, crisp in Light / Dark / HC). */
+const FormCheckChip = memo<{ onClick: () => void }>(({ onClick }) => (
+  <button
+    type="button"
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick();
+    }}
+    aria-label="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
+    className="liquid-glass-pill liquid-glass-pill--accent focus-ring inline-flex items-center justify-center gap-1.5 shrink-0 px-3.5 rounded-full whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
+    style={{
+      minHeight: 44,
+      color: 'var(--fs-heading)',
+      fontFamily: 'var(--font-body)',
+      fontSize: 13,
+      fontWeight: 700,
+      letterSpacing: '-0.01em',
+      cursor: 'pointer',
+      scrollSnapAlign: 'start',
+    }}
+  >
+    <Camera
+      size={15}
+      strokeWidth={2.4}
+      aria-hidden="true"
+      style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+    />
+    <span>בדיקת תנועה</span>
+  </button>
+));
+
+FormCheckChip.displayName = 'FormCheckChip';
+
 // ============================================================
 // MAIN COMPONENT
 // ============================================================
@@ -200,6 +235,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     const intervalTimerMounted = useMountWhileOpen(showIntervalTimer);
     const [showFormCheck, setShowFormCheck] = useState(false);
     const formCheckMounted = useMountWhileOpen(showFormCheck);
+    const [showOneRmCalc, setShowOneRmCalc] = useState(false);
+    const oneRmCalcMounted = useMountWhileOpen(showOneRmCalc);
     const haptics = useHapticFeedback();
 
     const { previousSet, previousSets, showGhostWeight, showGhostReps } = usePreviousSetData(
@@ -452,6 +489,20 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       !hasWarmups &&
       effectiveWorkingWeight >= minWarmupWeight;
 
+    const canUseOneRmCalc = !cardioActivity && !timedHold;
+    const oneRmInitialWeight =
+      (currentSet.weight ?? 0) > 0
+        ? currentSet.weight
+        : (previousSet?.weight ?? 0) > 0
+          ? previousSet?.weight
+          : undefined;
+    const oneRmInitialReps =
+      (currentSet.reps ?? 0) > 0
+        ? currentSet.reps
+        : (previousSet?.reps ?? 0) > 0
+          ? previousSet?.reps
+          : undefined;
+
     // Cheap existence check so the "כלים" chip renders without allocating the
     // full tools array + JSX icons on every keystroke/stepper tap.
     const hasAnyTools = Boolean(
@@ -460,6 +511,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         (onUpdateSetSegments && currentSet.isDropSet) ||
         (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) ||
         canAddWarmupRamp ||
+        canUseOneRmCalc ||
         (onOpenPlateCalc && !cardioActivity && !loadOptional) ||
         (isInSuperset && onRemoveSuperset) ||
         onCreateSuperset ||
@@ -581,6 +633,16 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           onSelect: () => onAddWarmupRamp(effectiveWorkingWeight),
         });
       }
+      if (canUseOneRmCalc) {
+        list.push({
+          id: 'one-rm-calc',
+          group: 'התרגיל',
+          icon: <Calculator size={18} strokeWidth={2.2} aria-hidden="true" />,
+          label: 'מחשבון 1RM וטווחי אימון',
+          caption: 'הערכת שיא אישי ואחוזי עומס לסט',
+          onSelect: () => setShowOneRmCalc(true),
+        });
+      }
       if (onOpenPlateCalc && !cardioActivity && !loadOptional) {
         list.push({
           id: 'plates',
@@ -652,6 +714,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       onEditSet,
       timedHold,
       canAddWarmupRamp,
+      canUseOneRmCalc,
       onAddWarmupRamp,
       effectiveWorkingWeight,
       onOpenPlateCalc,
@@ -673,6 +736,24 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     // Camera form check: only for movements the camera can actually judge.
     const formCheckKind = cardioActivity ? null : formCheckKindFor(exercise.name);
     const showFormCheckChip = !!formCheckKind && !isExerciseComplete;
+    const formCheckWeight = useMemo(
+      () =>
+        showLoadCard && !cardioActivity && !isExerciseComplete
+          ? {
+              value: currentSet.weight || 0,
+              onUp: handleIncrementWeight,
+              onDown: handleDecrementWeight,
+            }
+          : undefined,
+      [
+        showLoadCard,
+        cardioActivity,
+        isExerciseComplete,
+        currentSet.weight,
+        handleIncrementWeight,
+        handleDecrementWeight,
+      ]
+    );
     // The camera follows the workout: when it moves on (the last set saved, a
     // superset turn, "next exercise") the open camera switches to the new
     // exercise — or, for one it can't count, keeps only the picture and the rest.
@@ -826,11 +907,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             {isDesktop && (
               <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
                 {showFormCheckChip && (
-                  <ActionChip
-                    icon={<Camera size={14} strokeWidth={2.5} aria-hidden="true" />}
-                    label="בדיקה במצלמה"
-                    onClick={() => setShowFormCheck(true)}
-                    ariaLabel="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
+                  <FormCheckChip
+                    onClick={() => {
+                      haptics.impact('light');
+                      setShowFormCheck(true);
+                    }}
                   />
                 )}
                 {showAiChip && (
@@ -839,6 +920,17 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     label="מאמן AI והערות"
                     onClick={() => onOpenAICoach?.()}
                     ariaLabel="מאמן AI, מדריך תרגיל ופתק לסט"
+                  />
+                )}
+                {canUseOneRmCalc && (
+                  <ActionChip
+                    icon={<Calculator size={14} strokeWidth={2.5} aria-hidden="true" />}
+                    label="מחשבון 1RM"
+                    onClick={() => {
+                      haptics.impact('light');
+                      setShowOneRmCalc(true);
+                    }}
+                    ariaLabel="מחשבון 1RM וטווחי אימון"
                   />
                 )}
                 {onOpenPlateCalc && !cardioActivity && !loadOptional && (
@@ -1602,14 +1694,11 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                   }}
                 >
                   {showFormCheckChip && (
-                    <ActionChip
-                      icon={<Camera size={14} strokeWidth={2.5} aria-hidden="true" />}
-                      label="מצלמה"
+                    <FormCheckChip
                       onClick={() => {
                         haptics.impact('light');
                         setShowFormCheck(true);
                       }}
-                      ariaLabel="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
                     />
                   )}
                   {showWarmupChip && onAddWarmupRamp && (
@@ -1712,15 +1801,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 workingDone: workingCompleted,
                 workingTotal,
               })}
-              weight={
-                showLoadCard && !cardioActivity && !isExerciseComplete
-                  ? {
-                      value: currentSet.weight || 0,
-                      onUp: handleIncrementWeight,
-                      onDown: handleDecrementWeight,
-                    }
-                  : undefined
-              }
+              weight={formCheckWeight}
               kind={formCheckKind}
               canLog={!isExerciseComplete}
               onNext={hasNextExercise ? onNextExercise : undefined}
@@ -1742,6 +1823,18 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               onClose={() => setShowToolsSheet(false)}
               exerciseName={exercise.name || ''}
               tools={tools}
+            />
+          </Suspense>
+        )}
+
+        {canUseOneRmCalc && oneRmCalcMounted && (
+          <Suspense fallback={null}>
+            <OneRepMaxCalculatorSheet
+              isOpen={showOneRmCalc}
+              onClose={() => setShowOneRmCalc(false)}
+              initialWeight={oneRmInitialWeight}
+              initialReps={oneRmInitialReps}
+              exerciseName={exercise.name || undefined}
             />
           </Suspense>
         )}

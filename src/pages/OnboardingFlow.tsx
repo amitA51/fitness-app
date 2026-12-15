@@ -20,7 +20,7 @@ import { AnimatePresence, MotionConfig, m } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 // RTL direction note: in Hebrew, "forward/next" points LEFT and "back" points
 // RIGHT. Back button uses ChevronRight; the next/finish CTA uses ChevronLeft.
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { postOnboardingDestination, setPostOnboardingPath } from '../appOnboarding';
 import { Button } from '../components/ui/Button';
@@ -66,6 +66,8 @@ export default function OnboardingFlow({
   // True while "התחילו עכשיו" resolves the template's stored id (IndexedDB).
   const [starting, setStarting] = useState(false);
   const hintId = useId();
+  const stepPanelRef = useRef<HTMLDivElement>(null);
+  const prevStepRef = useRef(stepId);
   // Onboarding mounts its own MotionConfig, so it needs the combined
   // OS + in-app reduced-motion signal explicitly.
   const motionConfigMode = useMotionConfigMode();
@@ -87,11 +89,37 @@ export default function OnboardingFlow({
   );
   const pick = isEndScreen ? previewPick : null;
 
-  // Desktop keyboard convenience: pressing Enter inside the wizard advances
-  // when the current step is ready (unless focus is inside a button or textarea).
+  // Move keyboard & screen-reader focus to the new step heading on step transitions.
+  useEffect(() => {
+    if (prevStepRef.current === stepId) return;
+    prevStepRef.current = stepId;
+    const rafId = window.requestAnimationFrame(() => {
+      const heading = stepPanelRef.current?.querySelector<HTMLElement>('[data-step-heading]');
+      heading?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [stepId]);
+
+  // Keyboard navigation: Enter advances when ready; Alt+ArrowRight (RTL back)
+  // and Alt+ArrowLeft (RTL next) step cleanly without trapping text inputs.
   useEffect(() => {
     if (isEndScreen || showSkipConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.key === 'ArrowRight' && currentStep > 0) {
+          e.preventDefault();
+          goBack();
+          return;
+        }
+        if (e.key === 'ArrowLeft' && canProceed()) {
+          e.preventDefault();
+          if (isLastStep) {
+            setPostOnboardingPath(postOnboardingDestination(data, joinedCoach));
+          }
+          goNext();
+          return;
+        }
+      }
       if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
@@ -107,7 +135,17 @@ export default function OnboardingFlow({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isEndScreen, showSkipConfirm, canProceed, isLastStep, data, joinedCoach, goNext]);
+  }, [
+    isEndScreen,
+    showSkipConfirm,
+    currentStep,
+    goBack,
+    canProceed,
+    isLastStep,
+    data,
+    joinedCoach,
+    goNext,
+  ]);
 
   // Where a finish lands: /my-coach for a trainee already linked to a coach,
   // /join?code= for an invite code, home otherwise. Pre-seeded BEFORE the
@@ -171,7 +209,7 @@ export default function OnboardingFlow({
   return (
     <MotionConfig reducedMotion={motionConfigMode}>
       <div
-        className="fixed inset-0 z-overlay flex flex-col"
+        className="fixed inset-0 min-h-screen min-h-[100dvh] z-overlay flex flex-col"
         style={{
           background: 'var(--fs-bg)',
         }}
@@ -186,7 +224,7 @@ export default function OnboardingFlow({
               <button
                 type="button"
                 onClick={() => setShowSkipConfirm(true)}
-                className="focus-ring shrink-0"
+                className="focus-ring shrink-0 rounded-xl hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 14,
@@ -198,7 +236,7 @@ export default function OnboardingFlow({
                   cursor: 'pointer',
                   minHeight: '44px',
                   minWidth: '44px',
-                  paddingInline: 8,
+                  paddingInline: 10,
                 }}
               >
                 דלגו
@@ -224,18 +262,15 @@ export default function OnboardingFlow({
           </div>
 
           <div
-            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6"
-            style={{
-              background: 'var(--fs-bg)',
-            }}
+            ref={stepPanelRef}
+            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6 lg:bg-[var(--fs-surface)] lg:border lg:border-[var(--color-border)] lg:shadow-[var(--shadow-card)]"
           >
+            {/* RTL-safe step progress bar filling from inline-start */}
+            {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
+
             <div className="flex-1 overflow-hidden">
               <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
             </div>
-
-            {/* Progress is shown once — the labeled step dots, which carry the
-                role=progressbar a11y and the "step N of M" read. */}
-            {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
 
             {/* Navigation - thumb zone optimized. The end screen renders its own. */}
             {!isEndScreen && (
@@ -278,7 +313,7 @@ export default function OnboardingFlow({
                         borderRadius: 'var(--radius-asymmetric)',
                       }}
                     >
-                      <ChevronRight size={28} aria-hidden="true" />
+                      <ChevronRight size={28} className="ltr:rotate-180" aria-hidden="true" />
                     </Button>
                   )}
                   <Button
@@ -291,7 +326,7 @@ export default function OnboardingFlow({
                     style={{ minHeight: '56px' }}
                   >
                     {isLastStep ? 'סיום' : 'הבא'}
-                    <ChevronLeft size={24} aria-hidden="true" />
+                    <ChevronLeft size={24} className="ltr:rotate-180" aria-hidden="true" />
                   </Button>
                 </div>
               </div>

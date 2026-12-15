@@ -67,7 +67,8 @@ export function FirstWorkoutStep({
             className="p-5"
             style={{
               background: 'var(--fs-surface)',
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+              boxShadow: 'var(--shadow-card)',
               borderRadius: 'var(--radius-card)',
             }}
           >
@@ -87,8 +88,9 @@ export function FirstWorkoutStep({
                 className="w-12 h-12 flex items-center justify-center shrink-0"
                 aria-hidden="true"
                 style={{
-                  background: 'var(--fs-primary)',
+                  background: 'var(--fs-panel)',
                   color: 'var(--fs-accent)',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 12,
                 }}
               >
@@ -155,7 +157,8 @@ export function FirstWorkoutStep({
                     ))}
                     {previewExercises.length > 4 && (
                       <span
-                        className="px-2 py-1 rounded-lg text-xs font-semibold"
+                        className="kinetic-number px-2 py-1 rounded-lg text-xs font-semibold"
+                        dir="ltr"
                         style={{
                           background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
                           color: 'var(--fs-accent-text)',
@@ -188,7 +191,7 @@ export function FirstWorkoutStep({
                 onLater();
               }}
               disabled={busy}
-              className="focus-ring"
+              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
                 minHeight: 44,
                 padding: 0,
@@ -220,20 +223,20 @@ export function FirstWorkoutStep({
               onClick={() => onBack()}
               disabled={busy}
               aria-label="חזרה לשלב הקודם"
-              className="cta-secondary focus-ring shrink-0"
+              className="cta-secondary focus-ring shrink-0 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{ width: 64, minHeight: 56, padding: 0 }}
             >
-              <ChevronRight size={28} aria-hidden="true" />
+              <ChevronRight size={28} className="ltr:rotate-180" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onStart()}
               disabled={busy}
               aria-busy={busy}
-              className="start-workout-btn focus-ring flex-1"
+              className="start-workout-btn focus-ring flex-1 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{ minHeight: 56 }}
             >
-              <Play size={20} style={{ transform: 'scaleX(-1)' }} aria-hidden="true" />
+              <Play size={20} aria-hidden="true" />
               התחילו עכשיו
             </button>
           </div>
@@ -242,7 +245,7 @@ export function FirstWorkoutStep({
           type="button"
           onClick={() => onLater()}
           disabled={busy}
-          className="cta-secondary focus-ring"
+          className="cta-secondary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           style={{ minHeight: 48 }}
         >
           אחר כך

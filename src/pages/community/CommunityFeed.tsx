@@ -4,7 +4,7 @@
 // Fresh Steel / Obsidian. RTL Hebrew-first.
 // ============================================================================
 
-import { Loader2, RefreshCw } from 'lucide-react';
+import { CloudOff, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommentSheet } from '../../components/community/CommentSheet';
 import { PostCard } from '../../components/community/PostCard';
@@ -37,7 +37,7 @@ const TOPIC_FILTERS: ReadonlyArray<{ id: string | null; label: string }> = [
   ...POST_TOPICS.map((t) => ({ id: t, label: t })),
 ];
 
-// ── Skeleton card ─────────────────────────────────────────────────────────────
+// ── Skeleton card — mirrors PostCard's athletic hierarchy ─────────────────────
 function PostSkeleton() {
   return (
     <div
@@ -45,19 +45,38 @@ function PostSkeleton() {
       style={{
         background: 'var(--fs-surface)',
         borderRadius: 'var(--radius-asymmetric)',
-        border: '1px solid var(--fs-surface-2)',
-        padding: '14px 16px',
+        border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-card)',
+        paddingBlock: 14,
+        paddingInline: 16,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
       }}
     >
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <SkeletonBox width={80} height={12} borderRadius="sm" />
-        <SkeletonBox width={48} height={10} borderRadius="sm" />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <SkeletonBox width={96} height={13} borderRadius="sm" />
+          <SkeletonBox width={58} height={10} borderRadius="sm" />
+        </div>
+        <SkeletonBox width={28} height={28} borderRadius="full" />
       </div>
+      <SkeletonBox width={58} height={20} borderRadius="full" />
       <SkeletonBox width="100%" height={14} borderRadius="sm" />
-      <SkeletonBox width="75%" height={14} borderRadius="sm" />
+      <SkeletonBox width="78%" height={14} borderRadius="sm" />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          borderBlockStart: '1px solid var(--color-border)',
+          paddingBlockStart: 10,
+          marginBlockStart: 2,
+        }}
+      >
+        <SkeletonBox width={46} height={20} borderRadius="sm" />
+        <SkeletonBox width={46} height={20} borderRadius="sm" />
+      </div>
     </div>
   );
 }
@@ -72,37 +91,75 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
         flexDirection: 'column',
         alignItems: 'center',
         gap: 12,
-        padding: '48px 24px',
+        paddingBlock: 36,
+        paddingInline: 24,
         textAlign: 'center',
+        background: 'var(--fs-surface)',
+        borderRadius: 'var(--radius-asymmetric)',
+        border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
-      <p
+      <div
+        aria-hidden="true"
         style={{
-          margin: 0,
-          fontFamily: 'var(--font-body)',
-          fontSize: 15,
+          width: 52,
+          height: 52,
+          borderRadius: 'var(--radius-full)',
+          background: 'var(--color-error-muted)',
           color: 'var(--color-error-fg)',
+          display: 'grid',
+          placeItems: 'center',
         }}
       >
-        לא ניתן לטעון את הפיד כרגע.
-      </p>
+        <CloudOff size={24} strokeWidth={1.85} />
+      </div>
+      <div style={{ display: 'grid', gap: 4, maxWidth: 280 }}>
+        <h2
+          style={{
+            margin: 0,
+            fontFamily: 'var(--font-display)',
+            fontSize: 18,
+            fontWeight: 600,
+            letterSpacing: '-0.02em',
+            color: 'var(--fs-ink)',
+          }}
+        >
+          לא ניתן לטעון את הפיד כרגע
+        </h2>
+        <p
+          style={{
+            margin: 0,
+            fontFamily: 'var(--font-body)',
+            fontSize: 14,
+            lineHeight: 1.5,
+            color: 'var(--fs-muted)',
+          }}
+        >
+          בדקו את החיבור לאינטרנט ונסו שוב.
+        </p>
+      </div>
       <button
         type="button"
         onClick={onRetry}
-        className="focus-ring"
+        className="focus-ring inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
         style={{
-          padding: '10px 20px',
+          minHeight: 44,
+          minWidth: 128,
+          paddingBlock: 10,
+          paddingInline: 22,
           background: 'var(--fs-accent)',
           color: 'var(--color-ink-on-accent)',
           border: 'none',
-          borderRadius: 10,
+          borderRadius: 'var(--radius-full)',
           fontFamily: 'var(--font-body)',
           fontSize: 14,
           fontWeight: 700,
+          whiteSpace: 'nowrap',
           cursor: 'pointer',
-          minHeight: 44,
         }}
       >
+        <RefreshCw size={15} aria-hidden="true" />
         נסו שוב
       </button>
     </div>
@@ -117,6 +174,7 @@ export default function CommunityFeed() {
   const [posts, setPosts] = useState<FeedItem[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -161,6 +219,16 @@ export default function CommunityFeed() {
     await load(activeTopic, { silent: true });
   }, [activeTopic, load]);
 
+  const handleManualRefresh = useCallback(async () => {
+    if (manualRefreshing || loading) return;
+    setManualRefreshing(true);
+    try {
+      await load(activeTopic, { silent: true });
+    } finally {
+      setManualRefreshing(false);
+    }
+  }, [activeTopic, load, loading, manualRefreshing]);
+
   const { isPulling, isRefreshing, pullDistance, threshold, handlers } = usePullToRefresh({
     onRefresh: handleRefresh,
   });
@@ -170,6 +238,7 @@ export default function CommunityFeed() {
     if (loadingMoreRef.current) return;
     const last = posts[posts.length - 1];
     if (!last) return;
+    const reqId = requestIdRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
@@ -179,9 +248,11 @@ export default function CommunityFeed() {
         topic: activeTopic ?? undefined,
         throwOnError: true,
       });
+      if (reqId !== requestIdRef.current) return;
       setPosts((prev) => [...prev, ...page]);
       setHasMore(page.length === PAGE_LIMIT);
     } catch {
+      if (reqId !== requestIdRef.current) return;
       showToast('טעינת פוסטים נוספים נכשלה. נסו שוב.', 'error');
     } finally {
       loadingMoreRef.current = false;
@@ -331,29 +402,119 @@ export default function CommunityFeed() {
     [posts, hiddenAuthorIds]
   );
 
+  const totalComments = useMemo(
+    () => visiblePosts.reduce((sum, p) => sum + p.commentCount, 0),
+    [visiblePosts]
+  );
+
+  const focusComposer = useCallback(() => {
+    const el = document.getElementById('community-post-body');
+    el?.focus();
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, []);
+
   const pullArmed = pullDistance > threshold;
+
+  const headerEyebrow =
+    !loading && !error && visiblePosts.length > 0 ? (
+      <>
+        {visiblePosts.length === 1 && !hasMore ? (
+          <>
+            פוסט{' '}
+            <span dir="ltr" className="kinetic-number">
+              1
+            </span>
+          </>
+        ) : (
+          <>
+            <span dir="ltr" className="kinetic-number">
+              {visiblePosts.length}
+              {hasMore ? '+' : ''}
+            </span>{' '}
+            פוסטים
+          </>
+        )}
+        {totalComments > 0 && (
+          <>
+            {' · '}
+            {totalComments === 1 ? (
+              <>
+                תגובה{' '}
+                <span dir="ltr" className="kinetic-number">
+                  1
+                </span>
+              </>
+            ) : (
+              <>
+                <span dir="ltr" className="kinetic-number">
+                  {totalComments}
+                </span>{' '}
+                תגובות
+              </>
+            )}
+          </>
+        )}
+        {activeTopic ? ` · ${activeTopic}` : ''}
+      </>
+    ) : activeTopic ? (
+      `נושא: ${activeTopic}`
+    ) : (
+      'שיתופים, שיאים ושאלות'
+    );
 
   return (
     <div
       dir="rtl"
+      className="min-h-screen min-h-[100dvh]"
       {...handlers}
       style={{
         background: 'var(--fs-bg)',
-        minHeight: '100dvh',
-        paddingBottom: 'max(7rem, calc(4rem + env(safe-area-inset-bottom)))',
+        paddingBlockEnd: 'max(7rem, calc(4rem + var(--safe-block-end)))',
       }}
     >
       {/* Sticky header */}
-      <PageHeader title="קהילה" size="large" />
+      <PageHeader
+        title="קהילה"
+        size="large"
+        eyebrow={headerEyebrow}
+        action={
+          <button
+            type="button"
+            onClick={() => void handleManualRefresh()}
+            disabled={manualRefreshing || loading}
+            aria-label="רענון פיד"
+            title="רענון פיד"
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
+            style={{
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
+              background: 'var(--fs-surface)',
+              border: '1px solid var(--color-border)',
+              color: 'var(--fs-ink)',
+              cursor: manualRefreshing || loading ? 'wait' : 'pointer',
+              opacity: loading ? 0.55 : 1,
+            }}
+          >
+            <RefreshCw
+              size={17}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={manualRefreshing ? 'animate-spin motion-reduce:animate-none' : undefined}
+            />
+          </button>
+        }
+      />
 
       {/* Content — <div> rather than nested <main> (AppShell owns the single <main> landmark) */}
       <div
         className="page-shell page-shell--reading"
         style={{
-          paddingTop: 16,
+          paddingBlockStart: 16,
           display: 'flex',
           flexDirection: 'column',
-          gap: 12,
+          gap: 14,
         }}
       >
         {/* Pull-to-refresh indicator */}
@@ -366,7 +527,8 @@ export default function CommunityFeed() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              padding: '6px 0',
+              paddingBlock: 6,
+              paddingInline: 0,
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 600,
@@ -400,7 +562,8 @@ export default function CommunityFeed() {
             alignItems: 'center',
             gap: 8,
             overflowX: 'auto',
-            paddingBottom: 2,
+            scrollbarWidth: 'none',
+            paddingBlockEnd: 2,
           }}
         >
           {TOPIC_FILTERS.map((topic) => {
@@ -411,20 +574,24 @@ export default function CommunityFeed() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveTopic(topic.id)}
-                className="focus-ring active:scale-[0.98]"
+                className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
                   flexShrink: 0,
+                  minWidth: 44,
                   minHeight: 44,
-                  padding: '0 14px',
-                  borderRadius: 999,
-                  border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+                  paddingBlock: 0,
+                  paddingInline: 16,
+                  borderRadius: 'var(--radius-full)',
+                  border: active ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
                   background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
                   color: active ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
-                  fontWeight: active ? 700 : 500,
+                  fontWeight: active ? 700 : 600,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
+                  transition:
+                    'background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out)',
                 }}
               >
                 {topic.label}
@@ -436,6 +603,8 @@ export default function CommunityFeed() {
         {/* Feed states */}
         {loading ? (
           <section
+            role="status"
+            aria-busy="true"
             aria-label="טוען פוסטים"
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
@@ -446,19 +615,27 @@ export default function CommunityFeed() {
         ) : error ? (
           <ErrorState onRetry={() => void load(activeTopic)} />
         ) : visiblePosts.length === 0 ? (
-          <div role="status">
+          <div
+            role="status"
+            style={{
+              background: 'var(--fs-surface)',
+              borderRadius: 'var(--radius-asymmetric)',
+              border: '1px solid var(--color-border)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
             <EmptyState
               illustration="feed"
               title={activeTopic ? `אין עדיין פוסטים בנושא "${activeTopic}"` : 'עדיין אין פוסטים'}
               description={
                 activeTopic
-                  ? 'אפשר לפרסם את הפוסט הראשון בנושא הזה או לעבור להכל.'
+                  ? 'אפשר לפרסם את הפוסט הראשון בנושא הזה או לעבור לכל הפוסטים.'
                   : 'היו הראשונים לשתף — כתבו פוסט למעלה והתחילו את השיחה.'
               }
               action={
                 activeTopic
                   ? { label: 'הצגת כל הפוסטים', onClick: () => setActiveTopic(null) }
-                  : undefined
+                  : { label: 'כתיבת פוסט ראשון', onClick: focusComposer }
               }
             />
           </div>
@@ -499,21 +676,32 @@ export default function CommunityFeed() {
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore}
-                  className="focus-ring"
+                  className="focus-ring inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
                   style={{
                     alignSelf: 'center',
-                    padding: '10px 20px',
+                    minWidth: 128,
+                    minHeight: 44,
+                    paddingBlock: 10,
+                    paddingInline: 24,
                     background: 'var(--fs-surface)',
                     color: 'var(--fs-ink)',
-                    border: '1px solid var(--fs-surface-2)',
-                    borderRadius: 10,
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-full)',
+                    boxShadow: 'var(--shadow-card)',
                     fontFamily: 'var(--font-body)',
                     fontSize: 14,
                     fontWeight: 700,
+                    whiteSpace: 'nowrap',
                     cursor: loadingMore ? 'wait' : 'pointer',
-                    minHeight: 44,
                   }}
                 >
+                  {loadingMore && (
+                    <Loader2
+                      size={15}
+                      aria-hidden="true"
+                      className="animate-spin motion-reduce:animate-none"
+                    />
+                  )}
                   {loadingMore ? 'טוען…' : 'הצגת עוד'}
                 </button>
               </>

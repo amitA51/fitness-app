@@ -7,6 +7,16 @@
 // tips behind it all. Every number comes from services/running via
 // useRunningCoach; the AI only explains and answers.
 
+import {
+  Activity,
+  AlertCircle,
+  ChevronLeft,
+  Compass,
+  Gauge,
+  RotateCcw,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
@@ -14,7 +24,8 @@ import { SkeletonBox } from '../../components/ui/SkeletonLoader';
 import { useData } from '../../contexts/DataContext';
 import { useRunningCoach } from '../../hooks/useRunningCoach';
 import { runningBrief } from '../../services/ai/runningCoach';
-import { isHotSeason, writeRunningGoal } from '../../services/running';
+import { GOAL_PHASE_LABELS, isHotSeason, writeRunningGoal } from '../../services/running';
+import { UNIT_KM, UNIT_PACE_KM, formatKm, formatPace } from '../../utils/cardio';
 import { CoachChat } from './coach/CoachChat';
 import { GoalCard } from './coach/GoalCard';
 import { NextRunCard } from './coach/NextRunCard';
@@ -28,12 +39,29 @@ import './coach/coach.css';
 /** Fewer runs than this in four weeks still reads as starting out (tips). */
 const BEGINNER_RUNS_28D = 6;
 
+const TACTILE_CLS =
+  'transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100';
+
 function CoachSkeleton() {
   return (
-    <div className="page-stack" aria-busy="true" aria-label="טוענים את הריצות שלכם">
-      <SkeletonBox height={300} borderRadius="var(--radius-2xl)" />
-      <SkeletonBox height={150} borderRadius="var(--radius-2xl)" />
-      <SkeletonBox height={190} borderRadius="var(--radius-2xl)" />
+    <div
+      className="flex flex-col gap-5"
+      role="status"
+      aria-busy="true"
+      aria-label="טוענים את נתוני מאמן הריצה"
+    >
+      <SkeletonBox height={132} borderRadius="var(--radius-2xl)" />
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
+          <SkeletonBox height={290} borderRadius="var(--radius-2xl)" />
+          <SkeletonBox height={180} borderRadius="var(--radius-2xl)" />
+          <SkeletonBox height={200} borderRadius="var(--radius-2xl)" />
+        </div>
+        <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
+          <SkeletonBox height={260} borderRadius="var(--radius-2xl)" />
+          <SkeletonBox height={180} borderRadius="var(--radius-2xl)" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -56,62 +84,242 @@ export default function RunningCoachPage() {
   const getBrief = useCallback(() => runningBrief({ ...coach, now: new Date() }), [coach]);
 
   const isBeginner = !coach.hasRuns || coach.load.recentRuns.length < BEGINNER_RUNS_28D;
+  const easyBand = coach.bands?.find((b) => b.id === 'easy') ?? null;
+  const activeGoalPhase =
+    coach.progress && coach.progress.phase !== 'past'
+      ? GOAL_PHASE_LABELS[coach.progress.phase]
+      : null;
 
   return (
-    <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
-      <PageHeader title="מאמן הריצה" eyebrow="מה לרוץ, באיזה קצב, ולמה" onBack={goBack} />
+    <div
+      className="min-h-screen min-h-[100dvh]"
+      style={{ background: 'var(--fs-bg)' }}
+      dir="rtl"
+      lang="he"
+    >
+      <PageHeader
+        title="מאמן הריצה"
+        eyebrow="מה לרוץ, באיזה קצב ולמה"
+        onBack={goBack}
+        action={
+          <button
+            type="button"
+            className={`focus-ring inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap ${TACTILE_CLS}`}
+            aria-label="מעבר לגרפים ושיאי אירובי"
+            onClick={() => navigate('/progress', { state: { tab: 'workouts', subTab: 'cardio' } })}
+            style={{
+              background: 'var(--fs-surface)',
+              color: 'var(--fs-link)',
+              border: '1px solid var(--color-border)',
+              fontFamily: 'var(--font-body)',
+            }}
+          >
+            <TrendingUp size={15} aria-hidden="true" />
+            גרפים
+            <ChevronLeft size={14} aria-hidden="true" />
+          </button>
+        }
+      />
 
-      <div className="page-shell" style={{ paddingTop: 16 }}>
+      <div className="page-shell page-shell--wide" style={{ paddingTop: 18 }}>
         {isFirstLoad ? (
           <CoachSkeleton />
         ) : (
-          <div className="page-stack">
+          <div className="flex flex-col gap-5">
             {error && (
-              <div className="rc-error" role="alert">
-                <span>לא הצלחנו לטעון את כל הריצות, אז ההמלצות אולי חלקיות.</span>
+              <div
+                className="rc-error flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                role="alert"
+                style={{ padding: '14px 16px', borderRadius: 'var(--radius-xl)' }}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertCircle
+                    size={18}
+                    aria-hidden="true"
+                    className="shrink-0 mt-0.5"
+                    style={{ color: 'var(--color-error-fg)' }}
+                  />
+                  <span>לא הצלחנו לטעון את כל הריצות, ולכן ההמלצות עלולות להיות חלקיות.</span>
+                </div>
                 <button
                   type="button"
-                  className="cta-ghost focus-ring"
-                  style={{ justifySelf: 'start', paddingInline: 0, color: 'var(--fs-link)' }}
+                  className={`focus-ring inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full text-sm font-semibold cursor-pointer shrink-0 whitespace-nowrap ${TACTILE_CLS}`}
+                  style={{
+                    background: 'var(--fs-surface)',
+                    color: 'var(--fs-ink)',
+                    border: '1px solid var(--color-border-strong)',
+                    fontFamily: 'var(--font-body)',
+                  }}
                   onClick={() => void refreshData()}
                 >
+                  <RotateCcw size={15} aria-hidden="true" />
                   נסו שוב
                 </button>
               </div>
             )}
 
-            <NextRunCard next={coach.next} hasRuns={coach.hasRuns} />
+            {coach.hasRuns ? (
+              <section
+                data-atmo="cardio"
+                aria-label="סיכום מצב הריצה"
+                className="atmo-hero-card space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="atmo-pill">
+                    <Activity size={13} aria-hidden="true" />
+                    תמונת מצב
+                  </span>
+                  {activeGoalPhase && (
+                    <span
+                      className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                      style={{
+                        background: 'var(--fs-surface-2)',
+                        color: 'var(--fs-ink)',
+                        fontFamily: 'var(--font-body)',
+                      }}
+                    >
+                      שלב: {activeGoalPhase}
+                    </span>
+                  )}
+                </div>
 
-            <GoalCard
-              goal={coach.goal}
-              progress={coach.progress}
-              hasReference={coach.reference !== null}
-              estimateOnly={coach.reference?.confidence === 'low'}
-              now={now}
-              onEdit={(fresh) => setGoalSheet(fresh ? 'new' : 'edit')}
-              onClear={() => writeRunningGoal(null)}
-            />
+                <div className="atmo-kpi-tray" role="group" aria-label="מדדי ריצה מרכזיים">
+                  <div className="atmo-kpi-cell">
+                    <span
+                      className="text-[11.5px] font-semibold"
+                      style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+                    >
+                      השבוע
+                    </span>
+                    <div className="inline-flex items-baseline gap-1 flex-wrap">
+                      <span
+                        dir="ltr"
+                        className="kinetic-number tabular-nums text-xl font-bold"
+                        style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
+                      >
+                        {formatKm(coach.load.thisWeekKm)}
+                      </span>
+                      <span className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+                        {UNIT_KM}
+                      </span>
+                    </div>
+                  </div>
 
-            <WeekCard
-              load={coach.load}
-              weeklyGoalKm={coach.weeklyGoalKm}
-              hasRuns={coach.hasRuns}
-              now={now}
-              goalRange={
-                coach.progress && coach.progress.phase !== 'past' ? coach.progress.weekly : null
-              }
-            />
+                  <div className="atmo-kpi-cell">
+                    <span
+                      className="text-[11.5px] font-semibold"
+                      style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+                    >
+                      ריצות (28 יום)
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="kinetic-number tabular-nums text-xl font-bold"
+                      style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
+                    >
+                      {coach.load.recentRuns.length}
+                    </span>
+                  </div>
 
-            <PacesCard
-              bands={coach.bands}
-              reference={coach.reference}
-              hrMax={coach.hrMax}
-              now={now}
-            />
+                  <div className="atmo-kpi-cell">
+                    <span
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold"
+                      style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+                    >
+                      {easyBand ? (
+                        <>
+                          <Gauge size={12} aria-hidden="true" />
+                          קצב קל
+                        </>
+                      ) : (
+                        <>
+                          <Target size={12} aria-hidden="true" />
+                          מטרה
+                        </>
+                      )}
+                    </span>
+                    {easyBand ? (
+                      <div className="inline-flex items-baseline gap-1 flex-wrap">
+                        <span
+                          dir="ltr"
+                          className="kinetic-number tabular-nums text-lg font-bold"
+                          style={{ fontFamily: 'var(--font-display)', color: 'var(--atmo-text)' }}
+                        >
+                          {formatPace(easyBand.fastSec)}
+                        </span>
+                        <span className="text-[11px]" style={{ color: 'var(--fs-muted)' }}>
+                          {UNIT_PACE_KM}
+                        </span>
+                      </div>
+                    ) : (
+                      <span
+                        className="text-sm font-bold truncate"
+                        style={{ color: 'var(--atmo-text)', fontFamily: 'var(--font-body)' }}
+                      >
+                        {coach.goal ? coach.goal.label : 'בניית בסיס'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section
+                data-atmo="readiness"
+                aria-label="פתיחת מסלול ריצה"
+                className="atmo-hero-card space-y-2.5"
+              >
+                <span className="atmo-pill">
+                  <Compass size={13} aria-hidden="true" />
+                  מתחילים מאפס
+                </span>
+                <p
+                  className="m-0 text-sm leading-relaxed"
+                  style={{ color: 'var(--fs-ink)', fontFamily: 'var(--font-body)' }}
+                >
+                  אחרי הריצה הראשונה יופיעו כאן סיכום הנפח השבועי, קצבים מותאמים אישית ותחזית למטרה.
+                  בינתיים המאמן כבר הכין את האימון הראשון למטה.
+                </p>
+              </section>
+            )}
 
-            <CoachChat getBrief={getBrief} subject={coach.goal?.label} />
+            <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+              <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
+                <NextRunCard next={coach.next} hasRuns={coach.hasRuns} />
 
-            <TipsSection isSummer={isHotSeason(now)} isBeginner={isBeginner} />
+                <GoalCard
+                  goal={coach.goal}
+                  progress={coach.progress}
+                  hasReference={coach.reference !== null}
+                  estimateOnly={coach.reference?.confidence === 'low'}
+                  now={now}
+                  onEdit={(fresh) => setGoalSheet(fresh ? 'new' : 'edit')}
+                  onClear={() => writeRunningGoal(null)}
+                />
+
+                <WeekCard
+                  load={coach.load}
+                  weeklyGoalKm={coach.weeklyGoalKm}
+                  hasRuns={coach.hasRuns}
+                  now={now}
+                  goalRange={
+                    coach.progress && coach.progress.phase !== 'past' ? coach.progress.weekly : null
+                  }
+                />
+
+                <PacesCard
+                  bands={coach.bands}
+                  reference={coach.reference}
+                  hrMax={coach.hrMax}
+                  now={now}
+                />
+              </div>
+
+              <div className="flex flex-col gap-5 lg:col-span-5 lg:sticky lg:top-20 min-w-0">
+                <CoachChat getBrief={getBrief} subject={coach.goal?.label} />
+
+                <TipsSection isSummer={isHotSeason(now)} isBeginner={isBeginner} />
+              </div>
+            </div>
           </div>
         )}
       </div>

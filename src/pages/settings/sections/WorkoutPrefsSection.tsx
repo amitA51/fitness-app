@@ -1,12 +1,29 @@
-import { Bell, Dumbbell, Vibrate, Zap } from 'lucide-react';
+import {
+  Bell,
+  Camera,
+  CheckCircle2,
+  Dumbbell,
+  SwitchCamera,
+  Vibrate,
+  Volume2,
+  Zap,
+} from 'lucide-react';
+import { useState } from 'react';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
+import {
+  type FormCheckPrefs,
+  readFormCheckPrefs,
+  saveFormCheckPrefs,
+} from '../../../services/formCheck/prefs';
+import type { VoiceMode } from '../../../services/formCheck/voice';
 import { type HapticsSupport, getHapticsSupport, haptics } from '../../../utils/haptics';
 import { Divider } from '../components/Divider';
 import { IconBox } from '../components/IconBox';
 import { SavedIndicator } from '../components/SavedIndicator';
+import { useSavedFlash } from '../hooks/useAutosave';
 import type { WorkoutPrefs } from '../types';
 import { REST_TIME_OPTIONS } from '../types';
 
@@ -19,6 +36,17 @@ const HAPTICS_SUPPORT_COPY: Record<HapticsSupport, string> = {
     'הדפדפן או המכשיר הנוכחי אינם תומכים ברטט. ההגדרה נשמרת ומסתנכרנת אוטומטית למכשירים תומכים.',
 };
 
+const VOICE_MODE_OPTIONS: ReadonlyArray<{ value: VoiceMode; label: string }> = [
+  { value: 'cue', label: 'ספירה והערות' },
+  { value: 'count', label: 'רק ספירה' },
+  { value: 'mute', label: 'בלי קול' },
+];
+
+const CAMERA_FACING_OPTIONS: ReadonlyArray<{ rear: boolean; label: string; hint: string }> = [
+  { rear: false, label: 'מצלמה קדמית', hint: 'צילום עצמי' },
+  { rear: true, label: 'מצלמה אחורית', hint: 'שותף אימון מצלם' },
+];
+
 interface Props {
   workoutPrefs: WorkoutPrefs;
   /** Immediate autosave — every control here is a discrete choice. */
@@ -29,6 +57,15 @@ interface Props {
 export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved }: Props) {
   const hapticsSupport = getHapticsSupport();
   const hapticsSupportedHere = hapticsSupport === 'native' || hapticsSupport === 'web';
+  const [formCheckPrefs, setFormCheckPrefs] = useState<FormCheckPrefs>(() => readFormCheckPrefs());
+  const { saved: formCheckSaved, flash: flashFormCheckSaved } = useSavedFlash();
+
+  const updateFormCheck = (patch: Partial<FormCheckPrefs>) => {
+    const next: FormCheckPrefs = { ...formCheckPrefs, ...patch };
+    setFormCheckPrefs(next);
+    saveFormCheckPrefs(next);
+    flashFormCheckSaved();
+  };
 
   const handleTestHaptics = () => {
     if (!workoutPrefs.hapticsEnabled || !hapticsSupportedHere) return;
@@ -36,133 +73,333 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
   };
 
   return (
-    <div className="mb-5">
-      <SectionLabel trailing={<SavedIndicator saved={workoutSaved} />}>אימון</SectionLabel>
-      <SettingsCard>
-        {/* Rest time pills */}
-        <div className="px-4 py-4">
-          <div className="flex items-center gap-3 mb-3">
-            <IconBox>
-              <Dumbbell size={15} aria-hidden="true" />
-            </IconBox>
-            <span
+    <>
+      <div className="mb-5">
+        <SectionLabel trailing={<SavedIndicator saved={workoutSaved} />}>אימון</SectionLabel>
+        <SettingsCard>
+          {/* Rest time pills */}
+          <div className="px-4 py-4">
+            <div className="flex items-center gap-3 mb-3">
+              <IconBox>
+                <Dumbbell size={15} aria-hidden="true" />
+              </IconBox>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '15px',
+                  fontWeight: 500,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                זמן מנוחה ברירת מחדל
+              </span>
+            </div>
+            <div
+              className="flex flex-wrap gap-2 ps-11"
+              role="group"
+              aria-label="זמן מנוחה ברירת מחדל"
+            >
+              {REST_TIME_OPTIONS.map((opt) => {
+                const active = workoutPrefs.defaultRestTime === opt.value;
+                return (
+                  <button
+                    type="button"
+                    key={opt.value}
+                    aria-pressed={active}
+                    onClick={() => commitWorkout({ ...workoutPrefs, defaultRestTime: opt.value })}
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    style={{
+                      minHeight: '44px',
+                      padding: '8px 14px',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '13.5px',
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums',
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      border: active
+                        ? '1px solid var(--fs-edge)'
+                        : '1px solid var(--color-border-strong)',
+                      ...(active
+                        ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
+                        : { background: 'transparent', color: 'var(--fs-ink)' }),
+                    }}
+                  >
+                    <span className="kinetic-number" dir="ltr">
+                      {opt.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Divider />
+
+          {/* Auto start rest */}
+          <SettingsRow
+            icon={<Bell size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />}
+            label="התחלה אוטומטית של טיימר"
+            divider={true}
+          >
+            <SettingsToggle
+              checked={workoutPrefs.autoStartRest}
+              onChange={() =>
+                commitWorkout({ ...workoutPrefs, autoStartRest: !workoutPrefs.autoStartRest })
+              }
+              label="התחלה אוטומטית"
+            />
+          </SettingsRow>
+
+          {/* Haptics — Hebrew only, with honest platform guidance and test trigger */}
+          <SettingsRow
+            icon={<Zap size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />}
+            label="רטט"
+            divider={false}
+          >
+            <SettingsToggle
+              checked={workoutPrefs.hapticsEnabled}
+              onChange={() =>
+                commitWorkout({ ...workoutPrefs, hapticsEnabled: !workoutPrefs.hapticsEnabled })
+              }
+              label="רטט"
+            />
+          </SettingsRow>
+
+          <div className="px-4 pb-4 flex flex-col gap-2.5">
+            <p
               style={{
+                margin: 0,
                 fontFamily: 'var(--font-body)',
-                fontSize: '15px',
-                fontWeight: 500,
-                color: 'var(--fs-ink)',
+                fontSize: '13px',
+                lineHeight: 1.5,
+                color: 'var(--fs-muted)',
               }}
             >
-              זמן מנוחה ברירת מחדל
-            </span>
-          </div>
-          <div
-            className="flex flex-wrap gap-2 pe-11"
-            role="group"
-            aria-label="זמן מנוחה ברירת מחדל"
-          >
-            {REST_TIME_OPTIONS.map((opt) => {
-              const active = workoutPrefs.defaultRestTime === opt.value;
-              return (
+              {HAPTICS_SUPPORT_COPY[hapticsSupport]}
+            </p>
+            {hapticsSupportedHere && (
+              <div>
                 <button
                   type="button"
-                  key={opt.value}
-                  aria-pressed={active}
-                  onClick={() => commitWorkout({ ...workoutPrefs, defaultRestTime: opt.value })}
-                  className="focus-ring"
+                  onClick={handleTestHaptics}
+                  disabled={!workoutPrefs.hapticsEnabled}
+                  className="inline-flex items-center gap-2 px-3.5 rounded-xl transition-[background-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 focus-ring disabled:opacity-45 disabled:cursor-not-allowed"
                   style={{
-                    minHeight: '44px',
-                    padding: '8px 14px',
+                    minHeight: 44,
+                    background: 'var(--fs-surface-2)',
+                    border: '1px solid var(--color-border-strong)',
+                    color: 'var(--fs-ink)',
                     fontFamily: 'var(--font-body)',
                     fontSize: '13px',
                     fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    borderRadius: 12,
-                    cursor: 'pointer',
-                    border: '1px solid var(--fs-surface-2)',
-                    transition:
-                      'background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease',
-                    ...(active
-                      ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
-                      : { background: 'transparent', color: 'var(--fs-muted)' }),
+                    cursor: workoutPrefs.hapticsEnabled ? 'pointer' : 'not-allowed',
                   }}
                 >
-                  {opt.label}
+                  <Vibrate
+                    size={15}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
+                  בדיקת רטט
                 </button>
-              );
-            })}
+              </div>
+            )}
           </div>
-        </div>
+        </SettingsCard>
+      </div>
 
-        <Divider />
-
-        {/* Auto start rest */}
-        <SettingsRow
-          icon={<Bell size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />}
-          label="התחלה אוטומטית של טיימר"
-          divider={true}
-        >
-          <SettingsToggle
-            checked={workoutPrefs.autoStartRest}
-            onChange={() =>
-              commitWorkout({ ...workoutPrefs, autoStartRest: !workoutPrefs.autoStartRest })
-            }
-            label="התחלה אוטומטית"
-          />
-        </SettingsRow>
-
-        {/* Haptics — Hebrew only, with honest platform guidance and test trigger */}
-        <SettingsRow
-          icon={<Zap size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />}
-          label="רטט"
-          divider={false}
-        >
-          <SettingsToggle
-            checked={workoutPrefs.hapticsEnabled}
-            onChange={() =>
-              commitWorkout({ ...workoutPrefs, hapticsEnabled: !workoutPrefs.hapticsEnabled })
-            }
-            label="רטט"
-          />
-        </SettingsRow>
-
-        <div className="px-4 pb-4 flex flex-col gap-2.5">
-          <p
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              lineHeight: 1.5,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            {HAPTICS_SUPPORT_COPY[hapticsSupport]}
-          </p>
-          {hapticsSupportedHere && (
-            <div>
-              <button
-                type="button"
-                onClick={handleTestHaptics}
-                disabled={!workoutPrefs.hapticsEnabled}
-                className="inline-flex items-center gap-2 px-3.5 rounded-xl transition-colors active:scale-[0.98] focus-ring disabled:opacity-45 disabled:cursor-not-allowed"
+      {/* Camera Form-Check Preferences — synced locally via readFormCheckPrefs / saveFormCheckPrefs */}
+      <div className="mb-5">
+        <SectionLabel trailing={<SavedIndicator saved={formCheckSaved} />}>
+          בדיקת טכניקה במצלמה
+        </SectionLabel>
+        <SettingsCard>
+          {/* Intro strip */}
+          <div className="flex items-start gap-3 px-4 pt-4 pb-3">
+            <IconBox tone="accent">
+              <Camera size={15} aria-hidden="true" />
+            </IconBox>
+            <div className="min-w-0 flex-1">
+              <p
                 style={{
-                  minHeight: 44,
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--fs-ink)',
+                  margin: 0,
                   fontFamily: 'var(--font-body)',
-                  fontSize: '13px',
+                  fontSize: '15px',
                   fontWeight: 600,
-                  cursor: workoutPrefs.hapticsEnabled ? 'pointer' : 'not-allowed',
+                  color: 'var(--fs-ink)',
                 }}
               >
-                <Vibrate size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />
-                בדיקת רטט
-              </button>
+                העדפות מצלמה ומשוב קולי
+              </p>
+              <p
+                style={{
+                  margin: '2px 0 0',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '13px',
+                  lineHeight: 1.5,
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                נשמרות מקומית במכשיר ומופעלות אוטומטית בפתיחת בדיקת התנועה מהמצלמה במהלך אימון.
+              </p>
             </div>
-          )}
-        </div>
-      </SettingsCard>
-    </div>
+          </div>
+
+          <Divider />
+
+          {/* Voice mode selector */}
+          <div className="px-4 py-4">
+            <div className="flex items-center gap-3 mb-3">
+              <IconBox>
+                <Volume2 size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />
+              </IconBox>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '15px',
+                  fontWeight: 500,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                משוב קולי בזמן הסט
+              </span>
+            </div>
+            <div
+              className="grid grid-cols-3 gap-2"
+              role="group"
+              aria-label="משוב קולי בבדיקת טכניקה"
+            >
+              {VOICE_MODE_OPTIONS.map((opt) => {
+                const active = formCheckPrefs.voice === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateFormCheck({ voice: opt.value })}
+                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    style={{
+                      minHeight: '44px',
+                      padding: '8px 10px',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      border: active
+                        ? '1px solid var(--fs-edge)'
+                        : '1px solid var(--color-border-strong)',
+                      ...(active
+                        ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
+                        : { background: 'transparent', color: 'var(--fs-ink)' }),
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Divider />
+
+          {/* Preferred camera selector */}
+          <div className="px-4 py-4">
+            <div className="flex items-center gap-3 mb-3">
+              <IconBox>
+                <SwitchCamera
+                  size={15}
+                  aria-hidden="true"
+                  style={{ color: 'var(--fs-accent-text)' }}
+                />
+              </IconBox>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: '15px',
+                  fontWeight: 500,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                מצלמה מועדפת
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="מצלמה מועדפת">
+              {CAMERA_FACING_OPTIONS.map((opt) => {
+                const active = formCheckPrefs.rear === opt.rear;
+                return (
+                  <button
+                    key={opt.rear ? 'rear' : 'front'}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateFormCheck({ rear: opt.rear })}
+                    className="focus-ring flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    style={{
+                      minHeight: '52px',
+                      padding: '8px 12px',
+                      fontFamily: 'var(--font-body)',
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      border: active
+                        ? '1px solid var(--fs-edge)'
+                        : '1px solid var(--color-border-strong)',
+                      ...(active
+                        ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
+                        : { background: 'transparent', color: 'var(--fs-ink)' }),
+                    }}
+                  >
+                    <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{opt.label}</span>
+                    <span
+                      style={{
+                        fontSize: '11.5px',
+                        opacity: active ? 0.85 : 0.72,
+                        color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                      }}
+                    >
+                      {opt.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Divider />
+
+          {/* Auto-finish set toggle */}
+          <SettingsRow
+            icon={
+              <CheckCircle2
+                size={15}
+                aria-hidden="true"
+                style={{ color: 'var(--fs-accent-text)' }}
+              />
+            }
+            label="סיום סט אוטומטי"
+            divider={false}
+          >
+            <SettingsToggle
+              checked={formCheckPrefs.autoFinish}
+              onChange={() => updateFormCheck({ autoFinish: !formCheckPrefs.autoFinish })}
+              label="סיום סט אוטומטי"
+            />
+          </SettingsRow>
+          <div className="px-4 pb-4">
+            <p
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-body)',
+                fontSize: '13px',
+                lineHeight: 1.5,
+                color: 'var(--fs-muted)',
+              }}
+            >
+              כשהמצלמה מזהה שהסט הסתיים, הסט נשמר וטיימר המנוחה מתחיל אוטומטית בלי צורך בלחיצה.
+            </p>
+          </div>
+        </SettingsCard>
+      </div>
+    </>
   );
 }

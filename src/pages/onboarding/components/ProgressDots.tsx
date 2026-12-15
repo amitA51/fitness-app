@@ -7,32 +7,71 @@ export interface ProgressDotsProps {
 }
 
 export function ProgressDots({ currentStep, totalSteps }: ProgressDotsProps) {
+  const safeTotal = Math.max(1, totalSteps);
+  const stepNum = Math.min(safeTotal, Math.max(1, currentStep + 1));
+  const progress = stepNum / safeTotal;
+
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: a progressbar is a read-only status indicator (WAI-ARIA APG); a keyboard tab stop here would be non-actionable and harm focus order (WCAG 2.4.3).
     <div
-      className="flex items-center justify-center gap-2 py-4"
-      // direction:ltr so the step progression fills left→right (step 1 → N),
-      // matching SetProgress and the program progress bar. Under the page's RTL
-      // the dots would otherwise advance right→left and read as backwards.
-      style={{ direction: 'ltr' }}
+      className="px-4 pt-1 pb-3 space-y-2"
       role="progressbar"
       aria-valuemin={1}
-      aria-valuemax={totalSteps}
-      aria-valuenow={currentStep + 1}
-      aria-label={`שלב ${currentStep + 1} מתוך ${totalSteps}`}
+      aria-valuemax={safeTotal}
+      aria-valuenow={stepNum}
+      aria-label={`שלב ${stepNum} מתוך ${safeTotal}`}
     >
-      {Array.from({ length: totalSteps }).map((_, i) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: positional step progress dots derived from a count, never reordered
-          key={i}
-          aria-hidden="true"
-          className="h-2 rounded-full transition-[width,background-color] duration-300"
+      <div className="flex items-center justify-between gap-2">
+        <span
           style={{
-            width: i === currentStep ? '24px' : '10px',
-            backgroundColor: i <= currentStep ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12.5,
+            fontWeight: 600,
+            color: 'var(--fs-muted)',
+          }}
+        >
+          שלב{' '}
+          <span className="kinetic-number" dir="ltr">
+            {stepNum}
+          </span>{' '}
+          מתוך{' '}
+          <span className="kinetic-number" dir="ltr">
+            {safeTotal}
+          </span>
+        </span>
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {Array.from({ length: safeTotal }).map((_, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: positional step dots derived from a count, never reordered
+              key={i}
+              className="h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none"
+              style={{
+                width: i === currentStep ? 18 : 6,
+                backgroundColor: i <= currentStep ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Continuous RTL-safe progress bar filling from inline-start */}
+      <div
+        aria-hidden="true"
+        className="w-full h-1.5 rounded-full overflow-hidden"
+        style={{
+          background: 'var(--fs-surface-2)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
+        <div
+          className="h-full w-full rounded-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{
+            background: 'var(--fs-accent)',
+            transform: `scaleX(${progress})`,
+            transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
           }}
         />
-      ))}
+      </div>
     </div>
   );
 }
@@ -58,8 +97,9 @@ export function StepHeader({ title, subtitle, icon }: StepHeaderProps) {
           animate={{ scale: 1 }}
           className="w-14 h-14 flex items-center justify-center mx-auto mb-4"
           style={{
-            background: 'var(--fs-primary)',
+            background: 'var(--fs-panel)',
             color: 'var(--fs-accent)',
+            border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius-card)',
           }}
         >
@@ -67,6 +107,9 @@ export function StepHeader({ title, subtitle, icon }: StepHeaderProps) {
         </m.div>
       )}
       <h2
+        data-step-heading=""
+        tabIndex={-1}
+        className="focus:outline-none"
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 600,

@@ -515,7 +515,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
         type="button"
         disabled={saving || plan.exercises.length === 0}
         onClick={() => void handleSave(true)}
-        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
+        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
         style={{
           borderRadius: 'var(--radius-full)',
           background: 'var(--btn-primary-bg)',
@@ -544,7 +544,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
         type="button"
         disabled={saving || plan.exercises.length === 0}
         onClick={() => void handleSave(false)}
-        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
+        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
         style={{
           borderRadius: 'var(--radius-full)',
           background: 'transparent',
@@ -567,7 +567,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
         <button
           type="button"
           onClick={handleStopGeneration}
-          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui"
+          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui"
           style={{
             borderRadius: 'var(--radius-full)',
             background: 'var(--color-error-muted)',
@@ -590,7 +590,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
             disabled={hydrating || targetMuscles.length === 0}
             aria-describedby={consented ? undefined : consentDescId}
             onClick={() => void handleGenerateAi()}
-            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
+            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
             style={{
               borderRadius: 'var(--radius-full)',
               background: 'var(--btn-primary-bg)',
@@ -611,7 +611,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
             type="button"
             disabled={hydrating || targetMuscles.length === 0}
             onClick={() => void handleGenerateOffline()}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
             style={{
               borderRadius: 'var(--radius-full)',
               background: 'transparent',
@@ -633,7 +633,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
           type="button"
           disabled={hydrating || targetMuscles.length === 0}
           onClick={() => void handleGenerateOffline()}
-          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
+          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui disabled:opacity-45 disabled:cursor-not-allowed"
           style={{
             borderRadius: 'var(--radius-full)',
             background: 'var(--btn-primary-bg)',
@@ -1094,7 +1094,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                         haptics.selection();
                         setGoal(opt);
                       }}
-                      className="min-h-[44px] px-3 py-2 text-center focus-ring transition-ui"
+                      className="min-h-[44px] px-3 py-2 text-center focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui"
                       style={{
                         borderRadius: 'var(--radius-md)',
                         background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
@@ -1154,7 +1154,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                       aria-pressed={selected}
                       aria-label={isFatigued ? `${label} — עייף` : label}
                       onClick={() => toggleMuscle(key)}
-                      className="min-h-[44px] px-2.5 py-2 flex flex-col items-center justify-center gap-0.5 focus-ring transition-ui"
+                      className="min-h-[44px] px-2.5 py-2 flex flex-col items-center justify-center gap-0.5 focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui"
                       style={{
                         borderRadius: 'var(--radius-md)',
                         background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
@@ -1230,7 +1230,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                         haptics.selection();
                         setDurationMinutes(mins);
                       }}
-                      className="min-h-[44px] px-2 py-2 text-center focus-ring transition-ui"
+                      className="min-h-[44px] px-2 py-2 text-center focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui"
                       style={{
                         borderRadius: 'var(--radius-md)',
                         background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
@@ -1281,7 +1281,7 @@ export const SmartWorkoutBuilderSheet = memo(function SmartWorkoutBuilderSheet({
                         haptics.selection();
                         setEquipment(opt);
                       }}
-                      className="min-h-[44px] px-3 py-2 text-center focus-ring transition-ui"
+                      className="min-h-[44px] px-3 py-2 text-center focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-ui"
                       style={{
                         borderRadius: 'var(--radius-md)',
                         background: selected ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',

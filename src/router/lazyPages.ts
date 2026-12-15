@@ -19,6 +19,8 @@ export const CardioLogPage = lazy(() => import('../pages/cardio/CardioLogPage'))
 export const CardioLivePage = lazy(() => import('../pages/cardio/CardioLivePage'));
 export const RunningCoachPage = lazy(() => import('../pages/cardio/RunningCoachPage'));
 export const AiCoachPage = lazy(() => import('../pages/AiCoachPage'));
+export const FormLabPage = lazy(() => import('../pages/FormLabPage'));
+export const ExercisesPage = lazy(() => import('../pages/ExercisesPage'));
 
 // Coach platform pages
 export const CoachHome = lazy(() => import('../pages/coach/CoachHome'));

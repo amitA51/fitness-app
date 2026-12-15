@@ -47,7 +47,7 @@ export function SettingsSelect<T extends string>({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
+      <div className="flex items-center gap-3 ps-4 pe-4 py-3.5 min-h-[52px] hover:bg-[var(--fs-overlay-hover)] focus-within:bg-[var(--fs-overlay-hover)] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--fs-accent)] transition-colors duration-150">
         <IconBox>{icon}</IconBox>
         <label
           htmlFor={selectId}

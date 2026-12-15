@@ -542,7 +542,7 @@ export function BackupSection({ signedIn }: BackupSectionProps = {}) {
                 type="button"
                 onClick={() => void handleRequestPersistentStorage()}
                 disabled={requestingPersist}
-                className="focus-ring px-2.5 rounded-lg"
+                className="focus-ring px-2.5 rounded-lg active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
                   minHeight: 44,
                   background: 'transparent',
@@ -610,6 +610,7 @@ export function BackupSection({ signedIn }: BackupSectionProps = {}) {
         ref={fileInputRef}
         type="file"
         accept="application/json,.json"
+        aria-label="בחירת קובץ גיבוי לשחזור"
         onChange={handleRestorePick}
         style={{ display: 'none' }}
       />

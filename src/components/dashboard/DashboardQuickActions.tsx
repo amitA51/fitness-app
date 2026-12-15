@@ -1,4 +1,14 @@
-import { Activity, Bot, Dumbbell, Heart, Play, Scale, Sparkles } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  Bot,
+  Camera,
+  Dumbbell,
+  Heart,
+  Play,
+  Scale,
+  Sparkles,
+} from 'lucide-react';
 import { memo } from 'react';
 import type { WorkoutTemplate } from '../../types';
 
@@ -13,6 +23,10 @@ interface DashboardQuickActionsProps {
   onOpenAiCoach?: () => void;
   /** Open the AI / offline Smart Workout Builder sheet. */
   onOpenSmartBuilder?: () => void;
+  /** Quick entry to `/form-lab` (camera & video technique lab). */
+  onOpenFormLab?: () => void;
+  /** Quick entry to `/exercises` (searchable exercise library). */
+  onOpenExercises?: () => void;
   /** Direct 1-tap recovery modal trigger when today's recovery log is empty. */
   onQuickLogRecovery?: () => void;
   /** Whether today's recovery check-in has already been logged. */
@@ -33,6 +47,8 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   onOpenRecovery,
   onOpenAiCoach,
   onOpenSmartBuilder,
+  onOpenFormLab,
+  onOpenExercises,
   onQuickLogRecovery,
   hasRecoveryToday = true,
 }: DashboardQuickActionsProps) {
@@ -45,7 +61,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             id: 'continue-last',
             label: `המשך: ${lastUsedTemplate.name}`,
             icon: Play,
-            flipRtl: true,
             accent: true,
             onClick: onContinueLast,
           },
@@ -57,9 +72,30 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             id: 'smart-builder',
             label: 'בניית אימון חכם (AI)',
             icon: Sparkles,
-            flipRtl: false,
             accent: !lastUsedTemplate,
             onClick: onOpenSmartBuilder,
+          },
+        ]
+      : []),
+    ...(onOpenFormLab
+      ? [
+          {
+            id: 'form-lab',
+            label: 'מעבדת טכניקה',
+            icon: Camera,
+            accent: false,
+            onClick: onOpenFormLab,
+          },
+        ]
+      : []),
+    ...(onOpenExercises
+      ? [
+          {
+            id: 'exercises',
+            label: 'ספריית תרגילים',
+            icon: BookOpen,
+            accent: false,
+            onClick: onOpenExercises,
           },
         ]
       : []),
@@ -69,7 +105,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             id: 'ai-coach',
             label: 'מאמן AI',
             icon: Bot,
-            flipRtl: false,
             accent: false,
             onClick: onOpenAiCoach,
           },
@@ -81,7 +116,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             id: 'quick-recovery',
             label: 'דיווח התאוששות',
             icon: Heart,
-            flipRtl: false,
             accent: true,
             onClick: onQuickLogRecovery,
           },
@@ -91,7 +125,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       id: 'empty-workout',
       label: 'אימון ריק',
       icon: Dumbbell,
-      flipRtl: false,
       accent: false,
       onClick: onEmptyWorkout,
     },
@@ -99,7 +132,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       id: 'cardio',
       label: 'אירובי',
       icon: Activity,
-      flipRtl: false,
       accent: false,
       onClick: onCardio,
     },
@@ -107,7 +139,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       id: 'body-weight',
       label: 'משקל וגוף',
       icon: Scale,
-      flipRtl: false,
       accent: false,
       onClick: onOpenBodyStats,
     },
@@ -117,7 +148,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             id: 'recovery',
             label: 'התאוששות',
             icon: Heart,
-            flipRtl: false,
             accent: false,
             onClick: onOpenRecovery,
           },
@@ -126,17 +156,17 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   ];
 
   return (
-    <div
+    <section
       className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible"
       style={{ scrollbarWidth: 'none' }}
       aria-label="פעולות מהירות"
     >
-      {actions.map(({ id, label, icon: Icon, flipRtl, accent, onClick }) => (
+      {actions.map(({ id, label, icon: Icon, accent, onClick }) => (
         <button
           key={id}
           type="button"
           onClick={onClick}
-          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent' : ''} inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full focus-ring`}
+          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent' : ''} inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
           style={{
             minHeight: 44,
             color: accent ? 'var(--fs-heading)' : 'var(--fs-ink)',
@@ -150,7 +180,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           <Icon
             size={15}
             aria-hidden="true"
-            className={flipRtl ? 'rtl:-scale-x-100' : undefined}
             style={{
               color: 'var(--fs-accent-text)',
               flexShrink: 0,
@@ -159,6 +188,6 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           <span className="truncate">{label}</span>
         </button>
       ))}
-    </div>
+    </section>
   );
 });

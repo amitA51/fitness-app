@@ -161,6 +161,54 @@ describe('BottomNav per role', () => {
 
     expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('exposes מעבדת טכניקה, ספריית תרגילים, and אירובי וספורט in the trainee עוד sheet', async () => {
+    const user = userEvent.setup();
+    renderNav('/');
+
+    await user.click(screen.getByRole('button', { name: 'עוד' }));
+
+    expect(await screen.findByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute(
+      'href',
+      '/form-lab'
+    );
+    expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
+      'href',
+      '/exercises'
+    );
+    expect(screen.getByRole('link', { name: 'אירובי וספורט' })).toHaveAttribute('href', '/cardio');
+  });
+
+  it('exposes מעבדת טכניקה, ספריית תרגילים, and אירובי וספורט in the coach עוד sheet', async () => {
+    mockIsCoach = true;
+    const user = userEvent.setup();
+    renderNav('/coach');
+
+    await user.click(screen.getByRole('button', { name: 'עוד' }));
+
+    expect(await screen.findByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute(
+      'href',
+      '/form-lab'
+    );
+    expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
+      'href',
+      '/exercises'
+    );
+    expect(screen.getByRole('link', { name: 'אירובי וספורט' })).toHaveAttribute('href', '/cardio');
+  });
+
+  it.each(['/form-lab', '/exercises', '/cardio', '/cardio/coach'])(
+    'marks עוד active on %s for trainees and coaches',
+    (routePath) => {
+      const traineeView = renderNav(routePath);
+      expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
+      traineeView.unmount();
+
+      mockIsCoach = true;
+      renderNav(routePath);
+      expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
+    }
+  );
 });
 
 describe('BottomNav start-up requests', () => {

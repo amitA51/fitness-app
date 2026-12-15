@@ -23,7 +23,7 @@ export function ChoiceChip({ label, selected, onToggle, numeric = false }: Choic
       type="button"
       onClick={onToggle}
       aria-pressed={selected}
-      className="min-h-[48px] px-4 transition-ui flex items-center justify-center gap-1.5 focus-ring"
+      className="min-h-[48px] px-4 transition-ui flex items-center justify-center gap-1.5 focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
       style={{
         fontFamily: 'var(--font-body)',
         fontWeight: 600,
@@ -32,13 +32,20 @@ export function ChoiceChip({ label, selected, onToggle, numeric = false }: Choic
         // Selected fills with --fs-accent: the on-accent ink keeps AA in both
         // themes (--fs-ink is near-white in dark and fails on mint).
         color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--color-border-strong)',
         borderRadius: 12,
+        cursor: 'pointer',
         fontVariantNumeric: numeric ? 'tabular-nums' : undefined,
       }}
     >
       {selected && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-      {numeric ? <span dir="ltr">{label}</span> : label}
+      {numeric ? (
+        <span className="kinetic-number" dir="ltr">
+          {label}
+        </span>
+      ) : (
+        label
+      )}
     </button>
   );
 }
@@ -58,13 +65,14 @@ export function ChoiceCard({ title, description, icon, selected, onSelect }: Cho
       whileTap={{ scale: 0.98 }}
       onClick={onSelect}
       aria-pressed={selected}
-      className={`w-full min-h-[72px] p-4 transition-ui flex items-center gap-4 text-start focus-ring ${
+      className={`w-full min-h-[72px] p-4 transition-ui flex items-center gap-4 text-start focus-ring active:scale-[0.98] motion-reduce:active:scale-100 ${
         selected ? 'accent-glow' : ''
       }`}
       style={{
         background: selected ? 'var(--fs-accent)' : 'var(--fs-surface)',
-        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
+        border: selected ? '2px solid var(--fs-accent)' : '1px solid var(--color-border)',
         borderRadius: 'var(--radius-card)',
+        cursor: 'pointer',
         // Not `.template-card`: that class is display:grid with a 112px floor,
         // which stacked icon / title / check vertically and pushed the fifth
         // goal card below the fold at 390×844.
@@ -75,7 +83,7 @@ export function ChoiceCard({ title, description, icon, selected, onSelect }: Cho
         className="w-12 h-12 flex items-center justify-center shrink-0"
         aria-hidden="true"
         style={{
-          background: selected ? 'var(--fs-primary)' : 'var(--fs-surface-2)',
+          background: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-surface-2)',
           color: selected ? 'var(--fs-accent)' : 'var(--fs-muted)',
           borderRadius: 12,
         }}
@@ -99,7 +107,8 @@ export function ChoiceCard({ title, description, icon, selected, onSelect }: Cho
               fontFamily: 'var(--font-body)',
               fontSize: 14,
               marginTop: 2,
-              color: selected ? 'var(--fs-primary)' : 'var(--fs-muted)',
+              color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
+              opacity: selected ? 0.88 : 1,
             }}
           >
             {description}
@@ -110,7 +119,11 @@ export function ChoiceCard({ title, description, icon, selected, onSelect }: Cho
         <span
           className="w-7 h-7 flex items-center justify-center shrink-0"
           aria-hidden="true"
-          style={{ background: 'var(--fs-primary)', color: 'var(--fs-accent)', borderRadius: 12 }}
+          style={{
+            background: 'var(--color-ink-on-accent)',
+            color: 'var(--fs-accent)',
+            borderRadius: 12,
+          }}
         >
           <Check size={16} strokeWidth={3} />
         </span>

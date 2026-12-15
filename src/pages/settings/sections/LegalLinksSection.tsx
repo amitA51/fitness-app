@@ -14,6 +14,8 @@ import { getTrackingConsent, setTrackingConsent } from '../../../services/tracki
 
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
+  border: '1px solid var(--color-border)',
+  boxShadow: 'var(--shadow-card)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   marginBottom: 20,
@@ -53,7 +55,11 @@ export function LegalLinksSection() {
       {LINKS.map((link, i) => (
         <div key={link.to}>
           {i > 0 && <div style={DIVIDER} />}
-          <Link to={link.to} style={ROW_STYLE} className="focus-ring">
+          <Link
+            to={link.to}
+            style={ROW_STYLE}
+            className="focus-ring hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
+          >
             <span>{link.label}</span>
             <ChevronLeft
               size={18}

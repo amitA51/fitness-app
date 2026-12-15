@@ -10,8 +10,31 @@
 // part; splits, the route and the coach notes always read ONE part (each part
 // on its own card when there are several, the running part for the coach).
 
-import { Pencil, Share2, Trash2 } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  FileText,
+  Flame,
+  Gauge,
+  Heart,
+  Layers,
+  Mountain,
+  Pencil,
+  Route,
+  Share2,
+  Trash2,
+  Trophy,
+  Zap,
+} from 'lucide-react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 import { ActivityIcon } from '../../components/cardio/ActivityIcon';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { showToast } from '../../components/ui/GlobalToast';
@@ -21,7 +44,7 @@ import { useData } from '../../contexts/DataContext';
 import { readAthleteProfile } from '../../services/intelligence/profile';
 import { effectiveHrMax, useCardioPrefs } from '../../services/running/cardioPrefs';
 import { deleteWorkoutSession, saveWorkoutSession } from '../../services/sessionDb';
-import type { RunType, WorkoutSession } from '../../types';
+import type { CardioSplit, RunType, WorkoutSession } from '../../types';
 import {
   type CardioEffort,
   RUN_TYPES,
@@ -34,6 +57,7 @@ import {
   cardioEffortsOf,
   cardioPace,
   formatClock,
+  formatPace,
   hrZoneOf,
   hrZones,
   parseDecimal,
@@ -51,10 +75,9 @@ import {
 } from './components/DurationField';
 import { RouteMap } from './components/RouteMap';
 import { CardioParts } from './detail/CardioParts';
-import { CardioStats } from './detail/CardioStats';
 import { RunCoachCard } from './detail/RunCoachCard';
-import { SplitList } from './detail/SplitList';
 import {
+  type CardioSummary,
   insightsForRun,
   isLatestRun,
   partsLabel,
@@ -64,6 +87,284 @@ import {
 import { reviewCacheKey } from './detail/runReviewCache';
 import './cardio.css';
 import './detail/detail.css';
+
+const TACTILE_CLS =
+  'transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100';
+
+const ZONE_NAMES = ['', 'התאוששות', 'קל', 'בינוני', 'מאומץ', 'מקסימלי'] as const;
+
+const EFFORT_NAMES: Record<number, string> = {
+  2: 'קל מאוד',
+  4: 'קל',
+  6: 'בינוני',
+  8: 'קשה',
+  10: 'מקסימלי',
+};
+
+function effortName(rpe: number): string {
+  return EFFORT_NAMES[rpe] ?? `${rpe} מתוך 10`;
+}
+
+interface StatCardTileProps {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string;
+  isNumeric?: boolean;
+}
+
+function StatCardTile({ icon, label, value, unit, note, isNumeric = true }: StatCardTileProps) {
+  return (
+    <div
+      className="cardio-stat"
+      style={{
+        boxShadow: 'var(--shadow-card)',
+        gap: 4,
+        padding: '14px 16px',
+      }}
+    >
+      <span className="cardio-stat-label inline-flex items-center gap-1.5">
+        <span style={{ color: 'var(--fs-accent-2)' }} aria-hidden="true">
+          {icon}
+        </span>
+        {label}
+      </span>
+      <span className="inline-flex items-baseline gap-1 flex-wrap">
+        {isNumeric ? (
+          <span dir="ltr" className="cardio-stat-value kinetic-number tabular-nums">
+            {value}
+          </span>
+        ) : (
+          <span className="cardio-stat-value">{value}</span>
+        )}
+        {unit && <span className="cardio-stat-unit">{unit}</span>}
+      </span>
+      {note && <span className="cardio-stat-unit">{note}</span>}
+    </div>
+  );
+}
+
+function SecondaryCardioStats({
+  summary,
+  zone,
+  sets,
+}: {
+  summary: CardioSummary;
+  zone: number | null;
+  sets: number;
+}) {
+  const { calories, avgHr, maxHr, elevationGainM, effort } = summary;
+  const tiles = [
+    avgHr !== null && (
+      <StatCardTile
+        key="avg-hr"
+        icon={<Heart size={14} />}
+        label="דופק ממוצע"
+        value={String(avgHr)}
+        unit="bpm"
+        note={zone ? `אזור ${zone} · ${ZONE_NAMES[zone]}` : undefined}
+      />
+    ),
+    maxHr !== null && (
+      <StatCardTile
+        key="max-hr"
+        icon={<Heart size={14} />}
+        label="דופק מרבי"
+        value={String(maxHr)}
+        unit="bpm"
+      />
+    ),
+    calories !== null && calories > 0 && (
+      <StatCardTile
+        key="kcal"
+        icon={<Flame size={14} />}
+        label="קלוריות"
+        value={String(calories)}
+        unit="קק״ל"
+        note={summary.caloriesFromWatch ? 'מהשעון' : 'הערכה'}
+      />
+    ),
+    elevationGainM > 0 && (
+      <StatCardTile
+        key="climb"
+        icon={<Mountain size={14} />}
+        label="עלייה מצטברת"
+        value={String(Math.round(elevationGainM))}
+        unit={UNIT_M}
+      />
+    ),
+    effort !== null && (
+      <StatCardTile
+        key="effort"
+        icon={<Zap size={14} />}
+        label="מאמץ"
+        value={effortName(effort)}
+        isNumeric={false}
+      />
+    ),
+    sets > 1 && (
+      <StatCardTile key="sets" icon={<Layers size={14} />} label="מקטעים" value={String(sets)} />
+    ),
+  ].filter(Boolean);
+
+  if (tiles.length === 0) return null;
+  return (
+    <section aria-label="נתוני מאמץ נוספים" className="cardio-stats">
+      {tiles}
+    </section>
+  );
+}
+
+function CardioSplitsTable({ splits }: { splits: readonly CardioSplit[] }) {
+  const valid = splits.filter((s) => s.distanceKm > 0);
+  if (valid.length === 0) return null;
+
+  const paces = valid.map((s) => s.seconds / s.distanceKm);
+  const fastest = Math.min(...paces);
+  const slowest = Math.max(...paces);
+  const range = slowest - fastest || 1;
+
+  let cumulativeSec = 0;
+  const rows = valid.map((s, idx) => {
+    cumulativeSec += s.seconds;
+    const pace = s.seconds / s.distanceKm;
+    const width = 35 + 65 * ((slowest - pace) / range);
+    return {
+      key: `${s.index}-${idx}`,
+      split: s,
+      pace,
+      width,
+      cumulativeSec,
+      isFastest: pace === fastest && valid.length > 1,
+    };
+  });
+
+  return (
+    <section
+      aria-labelledby="cardio-splits-title"
+      className="rounded-[var(--radius-2xl)] p-4 space-y-3"
+      style={{
+        background: 'var(--fs-surface)',
+        border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-card)',
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 id="cardio-splits-title" className="cardio-section-title m-0">
+          קילומטרים
+        </h2>
+        {valid.length > 1 && (
+          <span
+            className="text-xs font-semibold px-2.5 py-1 rounded-full"
+            style={{
+              background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
+              color: 'var(--fs-accent-text)',
+              fontFamily: 'var(--font-body)',
+            }}
+          >
+            המהיר ביותר:{' '}
+            <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+              {formatPace(fastest)}
+            </span>
+          </span>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table dir="rtl" className="w-full border-collapse">
+          <caption className="sr-only">פירוט קצב וזמן מצטבר לפי קילומטר</caption>
+          <thead>
+            <tr
+              style={{
+                borderBottom: '1px solid var(--color-separator)',
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--fs-muted)',
+              }}
+            >
+              <th scope="col" className="text-start pb-2 pe-2 font-semibold w-[58px]">
+                ק״מ
+              </th>
+              <th scope="col" className="text-start pb-2 px-2 font-semibold">
+                יחס קצב
+              </th>
+              <th scope="col" className="text-end pb-2 ps-2 font-semibold w-[64px]">
+                קצב
+              </th>
+              <th scope="col" className="text-end pb-2 ps-2 font-semibold w-[68px]">
+                מצטבר
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ key, split, pace, width, cumulativeSec: cumSec, isFastest }) => (
+              <tr
+                key={key}
+                data-best={isFastest ? 'true' : undefined}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                <td className="py-2 pe-2 text-start whitespace-nowrap font-semibold">
+                  {split.distanceKm < 1 ? (
+                    <>
+                      <span dir="ltr" className="kinetic-number tabular-nums">
+                        {Math.round(split.distanceKm * 1000)}
+                      </span>{' '}
+                      {UNIT_M}
+                    </>
+                  ) : (
+                    <span dir="ltr" className="kinetic-number tabular-nums">
+                      {split.index}
+                    </span>
+                  )}
+                </td>
+                <td className="p-2 align-middle">
+                  <span className="cardio-split-bar block w-full" aria-hidden="true">
+                    <span
+                      style={{
+                        width: `${width}%`,
+                        background: isFastest ? 'var(--fs-accent)' : 'var(--fs-accent-2)',
+                      }}
+                    />
+                  </span>
+                  <span className="sr-only">יחס קצב {Math.round(width)}%</span>
+                </td>
+                <td className="py-2 ps-2 text-end whitespace-nowrap">
+                  <span
+                    dir="ltr"
+                    className="kinetic-number tabular-nums"
+                    style={{
+                      fontWeight: isFastest ? 700 : 600,
+                      color: isFastest ? 'var(--fs-accent-text)' : 'var(--fs-ink)',
+                    }}
+                  >
+                    {formatPace(pace)}
+                  </span>
+                  {isFastest && <span className="sr-only"> (הקילומטר המהיר ביותר)</span>}
+                </td>
+                <td className="py-2 ps-2 text-end whitespace-nowrap">
+                  <span
+                    dir="ltr"
+                    className="kinetic-number tabular-nums text-[13px]"
+                    style={{ color: 'var(--fs-muted)' }}
+                  >
+                    {formatClock(cumSec)}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 /** One line for sharing: "ריצה · 5.2 ק״מ · 28:40 · 5:31 דק׳/ק״מ". */
 export function cardioShareText(effort: CardioEffort, label?: string): string {
@@ -288,6 +589,8 @@ function CardioEditSheet({
             <input
               id={`${uid}-date`}
               type="date"
+              dir="ltr"
+              aria-label="תאריך"
               className="input"
               value={date}
               max={toLocalDateStr(new Date())}
@@ -301,6 +604,8 @@ function CardioEditSheet({
             <input
               id={`${uid}-time`}
               type="time"
+              dir="ltr"
+              aria-label="שעת סיום"
               className="input"
               value={time}
               onChange={(e) => setTime(e.target.value)}
@@ -318,6 +623,7 @@ function CardioEditSheet({
             <div className="cardio-unit-input" dir="ltr">
               <input
                 id={`${uid}-dist`}
+                aria-label="מרחק"
                 className="input"
                 inputMode="decimal"
                 value={distance}
@@ -338,7 +644,7 @@ function CardioEditSheet({
                 <button
                   key={rt}
                   type="button"
-                  className="cardio-chip focus-ring"
+                  className={`cardio-chip focus-ring min-h-[44px] ${TACTILE_CLS}`}
                   aria-pressed={runType === rt}
                   onClick={() => setRunType(runType === rt ? null : rt)}
                 >
@@ -357,6 +663,7 @@ function CardioEditSheet({
             <div className="cardio-unit-input" dir="ltr">
               <input
                 id={`${uid}-hr`}
+                aria-label="דופק ממוצע"
                 className="input"
                 inputMode="numeric"
                 value={avgHr}
@@ -372,6 +679,7 @@ function CardioEditSheet({
             <div className="cardio-unit-input" dir="ltr">
               <input
                 id={`${uid}-kcal`}
+                aria-label="קלוריות"
                 className="input"
                 inputMode="numeric"
                 value={calories}
@@ -388,6 +696,7 @@ function CardioEditSheet({
           </label>
           <textarea
             id={`${uid}-notes`}
+            aria-label="הערות"
             className="input"
             rows={2}
             maxLength={500}
@@ -405,9 +714,8 @@ function CardioEditSheet({
 
         <button
           type="submit"
-          className="start-workout-btn focus-ring"
+          className={`start-workout-btn focus-ring min-h-[48px] ${TACTILE_CLS}`}
           disabled={saving}
-          style={{ minHeight: 48 }}
         >
           {saving ? 'שומרים…' : 'שמירת שינויים'}
         </button>
@@ -499,6 +807,7 @@ function CardioDetailView({
   const pace = summary.uniform
     ? cardioPace(primary.activity, summary.distanceKm, summary.durationSec)
     : null;
+  const paceLabel = config.paceStyle === 'speed' ? 'מהירות ממוצעת' : 'קצב ממוצע';
   const when = formatHebrewDate(session.date || session.startTime);
   const reviewKey = reviewCacheKey(session.id, session.updatedAt);
   // Parts of different kinds (a walk and a run): the screen is named after all
@@ -511,6 +820,8 @@ function CardioDetailView({
     : runParts > 1
       ? 'על חלק הריצה הארוך באימון.'
       : 'על חלק הריצה באימון.';
+  const fromStrava = session.exercises.some((ex) => ex.external?.provider === 'strava');
+  const heroHasPrimaryTray = dist !== null || pace !== null;
 
   const handleShare = useCallback(async () => {
     const shared: CardioEffort = {
@@ -535,38 +846,264 @@ function CardioDetailView({
       if (result !== 'unsupported') return;
     }
     try {
-      if (navigator.share) await navigator.share({ text });
-      else if (navigator.clipboard) await navigator.clipboard.writeText(text);
+      if (navigator.share) {
+        await navigator.share({ text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        showToast('סיכום האימון הועתק ללוח', 'success');
+      }
     } catch (err: unknown) {
       if (err instanceof Error && err.name !== 'AbortError')
         logger.workout.error('cardio share failed', err);
     }
   }, [primary, summary, dist, pace, efforts, records.length, title]);
 
+  const primaryColumn = (
+    <div className="flex flex-col gap-5 min-w-0">
+      {justSaved && records.length === 0 && (
+        <div
+          className="cardio-banner"
+          role="status"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--fs-accent) 42%, var(--color-border))',
+            background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2
+              size={18}
+              aria-hidden="true"
+              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+            />
+            <strong>האימון נשמר.</strong>
+          </div>
+          <span style={{ color: 'var(--fs-muted)', fontSize: 14 }}>
+            האימון נכנס להיסטוריה, ללוח השנה ולספירת השבוע.
+          </span>
+        </div>
+      )}
+
+      {records.length > 0 && (
+        <div className="cardio-banner" data-tone="record" role={justSaved ? 'status' : undefined}>
+          <div className="flex items-center gap-2">
+            <Trophy size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <strong>{justSaved ? 'שיא אישי חדש!' : 'שיא אישי'}</strong>
+          </div>
+          {records.map((r) => {
+            const longest = cardioDistance(primary.activity, r.distanceKm);
+            return (
+              <span key={`${r.kind}-${r.distanceKm}`}>
+                {r.kind === 'longest' ? (
+                  <>
+                    המרחק הארוך ביותר שלכם:{' '}
+                    <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+                      {longest?.value}
+                    </span>{' '}
+                    {longest?.unit ?? UNIT_KM}
+                  </>
+                ) : (
+                  <>
+                    {r.label} ב־
+                    <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+                      {formatClock(r.seconds)}
+                    </span>
+                  </>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      <section data-atmo="cardio" className="atmo-hero-card flex flex-col gap-4" aria-label="סיכום">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="atmo-pill">
+            <ActivityIcon activity={primary.activity} size={15} />
+            {title}
+            {!mixed && primary.runType && ` · ${RUN_TYPE_LABELS[primary.runType]}`}
+          </span>
+          {fromStrava && (
+            <span
+              className="text-xs font-semibold px-2.5 py-1 rounded-full"
+              style={{
+                background: 'var(--fs-surface-2)',
+                color: 'var(--fs-muted)',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              מ־<bdi dir="ltr">Strava</bdi>
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <p className="cardio-detail-big">
+            <span dir="ltr" className="cardio-detail-big-value kinetic-number tabular-nums">
+              {dist ? dist.value : formatClock(summary.durationSec)}
+            </span>
+            {dist && <span className="cardio-detail-big-unit">{dist.unit}</span>}
+          </p>
+          {!dist && multi && (
+            <p className="cardio-detail-sub">
+              <span dir="ltr" className="kinetic-number tabular-nums font-bold">
+                {efforts.length}
+              </span>{' '}
+              חלקים
+            </p>
+          )}
+        </div>
+
+        {heroHasPrimaryTray && (
+          <div
+            className="atmo-kpi-tray"
+            role="group"
+            aria-label="מדדים עיקריים"
+            style={{
+              gridTemplateColumns:
+                dist !== null && pace !== null ? 'repeat(2, minmax(0, 1fr))' : '1fr',
+            }}
+          >
+            {dist !== null && (
+              <div className="atmo-kpi-cell">
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                  style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+                >
+                  <Clock size={13} aria-hidden="true" />
+                  זמן
+                </span>
+                <span
+                  dir="ltr"
+                  className="kinetic-number tabular-nums text-2xl font-bold"
+                  style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
+                >
+                  {formatClock(summary.durationSec)}
+                </span>
+              </div>
+            )}
+            {pace !== null && (
+              <div className="atmo-kpi-cell">
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                  style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-body)' }}
+                >
+                  <Gauge size={13} aria-hidden="true" />
+                  {paceLabel}
+                </span>
+                <span className="inline-flex items-baseline gap-1.5 flex-wrap">
+                  <span
+                    dir="ltr"
+                    className="kinetic-number tabular-nums text-2xl font-bold"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--atmo-text)' }}
+                  >
+                    {pace.value}
+                  </span>
+                  <span className="text-xs font-medium" style={{ color: 'var(--fs-muted)' }}>
+                    {pace.unit}
+                  </span>
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <SecondaryCardioStats
+        summary={summary}
+        zone={hrZoneOf(summary.avgHr, zones)}
+        sets={multi ? 1 : primary.sets}
+      />
+
+      {multi ? (
+        <CardioParts efforts={efforts} />
+      ) : (
+        <>
+          {primary.route && primary.route.points.length >= 2 && (
+            <section
+              aria-labelledby="cardio-route-title"
+              className="rounded-[var(--radius-2xl)] p-4 space-y-3"
+              style={{
+                background: 'var(--fs-surface)',
+                border: '1px solid var(--color-border)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <Route size={18} aria-hidden="true" style={{ color: 'var(--fs-accent-2)' }} />
+                <h2 id="cardio-route-title" className="cardio-section-title m-0">
+                  המסלול
+                </h2>
+              </div>
+              <RouteMap points={primary.route.points} label={`צורת המסלול של ה${config.label}`} />
+            </section>
+          )}
+          {primary.splits.length > 0 && <CardioSplitsTable splits={primary.splits} />}
+        </>
+      )}
+
+      {session.notes && (
+        <section
+          aria-label="הערות"
+          className="rounded-[var(--radius-2xl)] p-4 space-y-2"
+          style={{
+            background: 'var(--fs-surface)',
+            border: '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          <span className="cardio-stat-label inline-flex items-center gap-1.5">
+            <FileText size={14} aria-hidden="true" style={{ color: 'var(--fs-accent-2)' }} />
+            הערות
+          </span>
+          <p
+            dir="auto"
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-body)',
+              fontSize: 15,
+              lineHeight: 1.6,
+              color: 'var(--fs-ink)',
+            }}
+          >
+            {session.notes}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+
   return (
-    <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
+    <div
+      className="min-h-screen min-h-[100dvh]"
+      style={{ background: 'var(--fs-bg)' }}
+      dir="rtl"
+      lang="he"
+    >
       <PageHeader
         title={title}
         eyebrow={
           <span>
-            {when} · <span dir="ltr">{formatHebrewTime(session.startTime)}</span>
+            {when} ·{' '}
+            <span dir="ltr" className="kinetic-number tabular-nums">
+              {formatHebrewTime(session.startTime)}
+            </span>
           </span>
         }
         onBack={onBack}
         action={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="cardio-icon-btn focus-ring"
-              aria-label="עריכה"
+              className={`cardio-icon-btn focus-ring min-w-[44px] min-h-[44px] ${TACTILE_CLS}`}
+              aria-label="עריכת האימון"
               onClick={() => setEditing(true)}
             >
               <Pencil size={17} aria-hidden="true" />
             </button>
             <button
               type="button"
-              className="cardio-icon-btn focus-ring"
-              aria-label="מחיקה"
+              className={`cardio-icon-btn focus-ring min-w-[44px] min-h-[44px] ${TACTILE_CLS}`}
+              aria-label="מחיקת האימון"
               onClick={() => {
                 setDeleteError(undefined);
                 setConfirmDelete(true);
@@ -577,8 +1114,8 @@ function CardioDetailView({
             </button>
             <button
               type="button"
-              className="cardio-icon-btn focus-ring"
-              aria-label="שיתוף"
+              className={`cardio-icon-btn focus-ring min-w-[44px] min-h-[44px] ${TACTILE_CLS}`}
+              aria-label="שיתוף האימון"
               onClick={handleShare}
             >
               <Share2 size={18} aria-hidden="true" />
@@ -587,124 +1124,27 @@ function CardioDetailView({
         }
       />
 
-      <div className="page-shell" style={{ paddingTop: 16 }}>
-        <div className="page-stack">
-          {justSaved && records.length === 0 && (
-            <div className="cardio-banner" role="status">
-              <strong>נשמר.</strong>
-              <span>האימון נכנס להיסטוריה, ללוח השנה ולספירת השבוע.</span>
+      <div className="page-shell page-shell--wide" style={{ paddingTop: 18 }}>
+        {runPart ? (
+          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            <div className="lg:col-span-7 min-w-0">{primaryColumn}</div>
+            <div className="lg:col-span-5 lg:sticky lg:top-20 min-w-0">
+              <RunCoachCard
+                // A new run, or an edit of this one, starts the review afresh.
+                key={reviewKey}
+                sessionId={session.id}
+                cacheKey={reviewKey}
+                effort={runPart}
+                when={when}
+                insights={insights}
+                isLatest={latest}
+                partNote={partNote}
+              />
             </div>
-          )}
-
-          {records.length > 0 && (
-            <div
-              className="cardio-banner"
-              data-tone="record"
-              role={justSaved ? 'status' : undefined}
-            >
-              <strong>{justSaved ? 'שיא אישי חדש!' : 'שיא אישי'}</strong>
-              {records.map((r) => {
-                const longest = cardioDistance(primary.activity, r.distanceKm);
-                return (
-                  <span key={`${r.kind}-${r.distanceKm}`}>
-                    {r.kind === 'longest' ? (
-                      <>
-                        המרחק הארוך ביותר שלכם:{' '}
-                        <span className="kinetic-number">{longest?.value}</span>{' '}
-                        {longest?.unit ?? UNIT_KM}
-                      </>
-                    ) : (
-                      <>
-                        {r.label} ב־<span className="kinetic-number">{formatClock(r.seconds)}</span>
-                      </>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-
-          <section className="cardio-detail-hero" aria-label="סיכום">
-            <span className="cardio-detail-kicker">
-              <ActivityIcon activity={primary.activity} size={18} />
-              {title}
-              {!mixed && primary.runType && ` · ${RUN_TYPE_LABELS[primary.runType]}`}
-              {session.exercises.some((ex) => ex.external?.provider === 'strava') && ' · מ-Strava'}
-            </span>
-            <p className="cardio-detail-big">
-              <span className="cardio-detail-big-value kinetic-number">
-                {dist ? dist.value : formatClock(summary.durationSec)}
-              </span>
-              {dist && <span className="cardio-detail-big-unit">{dist.unit}</span>}
-            </p>
-            {!dist && multi && (
-              <p className="cardio-detail-sub">
-                <span className="kinetic-number">{efforts.length}</span> חלקים
-              </p>
-            )}
-          </section>
-
-          <CardioStats
-            summary={summary}
-            pace={pace}
-            paceLabel={config.paceStyle === 'speed' ? 'מהירות ממוצעת' : 'קצב ממוצע'}
-            showTime={dist !== null}
-            zone={hrZoneOf(summary.avgHr, zones)}
-            sets={multi ? 1 : primary.sets}
-          />
-
-          {runPart && (
-            <RunCoachCard
-              // A new run, or an edit of this one, starts the review afresh.
-              key={reviewKey}
-              sessionId={session.id}
-              cacheKey={reviewKey}
-              effort={runPart}
-              when={when}
-              insights={insights}
-              isLatest={latest}
-              partNote={partNote}
-            />
-          )}
-
-          {multi ? (
-            <CardioParts efforts={efforts} />
-          ) : (
-            <>
-              {primary.route && primary.route.points.length >= 2 && (
-                <section aria-labelledby="cardio-route-title">
-                  <h2 id="cardio-route-title" className="cardio-section-title">
-                    המסלול
-                  </h2>
-                  <RouteMap
-                    points={primary.route.points}
-                    label={`צורת המסלול של ה${config.label}`}
-                  />
-                </section>
-              )}
-              {primary.splits.length > 0 && (
-                <section aria-labelledby="cardio-splits-title">
-                  <h2 id="cardio-splits-title" className="cardio-section-title">
-                    קילומטרים
-                  </h2>
-                  <SplitList splits={primary.splits} />
-                </section>
-              )}
-            </>
-          )}
-
-          {session.notes && (
-            <section className="cardio-stat" aria-label="הערות">
-              <span className="cardio-stat-label">הערות</span>
-              <p
-                dir="auto"
-                style={{ margin: 0, fontFamily: 'var(--font-body)', fontSize: 15, lineHeight: 1.6 }}
-              >
-                {session.notes}
-              </p>
-            </section>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="max-w-[680px] mx-auto w-full">{primaryColumn}</div>
+        )}
       </div>
 
       <CardioEditSheet

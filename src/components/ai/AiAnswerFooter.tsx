@@ -64,7 +64,12 @@ export function AiAnswerFooter({ surface, subject, question, answer }: AiAnswerF
       <div style={rowStyle}>
         <span>התשובה נכתבה בבינה מלאכותית ועלולה לטעות.</span>
         {report === 'sent' ? (
-          <span role="status" ref={sentRef} tabIndex={-1} style={{ outline: 'none' }}>
+          <span
+            role="status"
+            ref={sentRef}
+            tabIndex={-1}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          >
             תודה, הדיווח התקבל.
           </span>
         ) : (
@@ -73,7 +78,7 @@ export function AiAnswerFooter({ surface, subject, question, answer }: AiAnswerF
             onClick={handleReport}
             disabled={report === 'sending'}
             aria-busy={report === 'sending'}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               flexShrink: 0,
               // Full touch target although the text is small.
@@ -100,7 +105,7 @@ export function AiAnswerFooter({ surface, subject, question, answer }: AiAnswerF
             margin: '8px 0 0',
             fontFamily: 'var(--font-body)',
             fontSize: 13,
-            color: 'var(--fs-error)',
+            color: 'var(--color-error-fg)',
           }}
         >
           הדיווח לא נשלח. נסו שוב.

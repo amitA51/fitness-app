@@ -1,12 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '../../../contexts/SettingsContext';
 import { CommandPalette } from '../CommandPalette';
 import { DesktopSidebar } from '../DesktopSidebar';
 
+let mockIsCoach = false;
 vi.mock('../../../contexts/CoachContext', () => ({
-  useCoach: () => ({ isCoach: false, loading: false }),
+  useCoach: () => ({ isCoach: mockIsCoach, loading: false }),
 }));
 
 vi.mock('../../../hooks/useIsAppAdmin', () => ({
@@ -32,9 +33,15 @@ vi.mock('../../../services/templateDb', () => ({
   ]),
 }));
 
+function PathEcho() {
+  const { pathname } = useLocation();
+  return <div data-testid="current-path">{pathname}</div>;
+}
+
 describe('DesktopSidebar', () => {
   beforeEach(() => {
     localStorage.clear();
+    mockIsCoach = false;
   });
 
   it('renders full trainee navigation links, start workout CTA, and quick search trigger', () => {
@@ -48,6 +55,11 @@ describe('DesktopSidebar', () => {
     );
 
     expect(screen.getByRole('link', { name: 'התחלת אימון' })).toHaveAttribute('href', '/workout');
+    expect(screen.getByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute('href', '/form-lab');
+    expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
+      'href',
+      '/exercises'
+    );
     expect(screen.getByRole('link', { name: 'התקדמות וסטטיסטיקות' })).toHaveAttribute(
       'aria-current',
       'page'
@@ -64,6 +76,26 @@ describe('DesktopSidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /חיפוש מהיר/ }));
     expect(onOpenPalette).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders מעבדת טכניקה and ספריית תרגילים in the coach personal section', () => {
+    mockIsCoach = true;
+    render(
+      <MemoryRouter initialEntries={['/form-lab']}>
+        <SettingsProvider>
+          <DesktopSidebar onOpenCommandPalette={vi.fn()} />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
+      'href',
+      '/exercises'
+    );
   });
 
   it('collapses and persists collapsed state in localStorage', () => {
@@ -112,5 +144,34 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'דחיפה' } });
     expect(screen.getByText('אימון דחיפה עליון')).toBeInTheDocument();
     expect(screen.queryByText('תוכנית 12 שבועות')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { query: 'camera', label: 'מעבדת טכניקה', targetPath: '/form-lab' },
+    { query: 'מצלמה', label: 'מעבדת טכניקה', targetPath: '/form-lab' },
+    { query: 'טכניקה', label: 'מעבדת טכניקה', targetPath: '/form-lab' },
+    { query: 'ספרייה', label: 'ספריית תרגילים', targetPath: '/exercises' },
+    { query: 'תרגילים', label: 'ספריית תרגילים', targetPath: '/exercises' },
+    { query: 'ריצה', label: 'אירובי וספורט', targetPath: '/cardio' },
+    { query: 'אירובי', label: 'אירובי וספורט', targetPath: '/cardio' },
+  ])('finds and navigates to $targetPath via "$query"', async ({ query, label, targetPath }) => {
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SettingsProvider>
+          <CommandPalette isOpen={true} onOpen={vi.fn()} onClose={onClose} />
+          <PathEcho />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    const input = screen.getByRole('combobox', { name: /חיפוש/ });
+    fireEvent.change(input, { target: { value: query } });
+
+    const option = await screen.findByRole('option', { name: new RegExp(label) });
+    fireEvent.click(option);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('current-path')).toHaveTextContent(targetPath);
   });
 });

@@ -26,7 +26,7 @@ export function ActionRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
+      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fs-accent)] hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
       style={{
         display: 'flex',
         alignItems: 'center',

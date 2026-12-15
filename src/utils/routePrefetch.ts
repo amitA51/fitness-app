@@ -5,6 +5,10 @@
 const routePrefetchMap: Record<string, () => Promise<unknown>> = {
   '/': () => import('../pages/Dashboard'),
   '/me': () => import('../pages/Dashboard'),
+  '/ai-coach': () => import('../pages/AiCoachPage'),
+  '/form-lab': () => import('../pages/FormLabPage'),
+  '/exercises': () => import('../pages/ExercisesPage'),
+  '/cardio': () => import('../pages/cardio/CardioPage'),
   '/nutrition': () => import('../pages/Nutrition'),
   '/progress': () => import('../pages/Progress'),
   '/settings': () => import('../pages/Settings'),

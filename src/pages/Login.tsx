@@ -151,7 +151,7 @@ export default function LoginPage() {
             flexShrink: 0,
           }}
         />
-        SparkOS
+        <span dir="ltr">SparkOS</span>
       </div>
 
       {/* Mobile Masthead — desktop replaces it with the full editorial split showcase */}
@@ -170,7 +170,7 @@ export default function LoginPage() {
         </div>
 
         <div
-          className="flex-1 flex flex-col w-full lg:flex-none lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:py-4 lg:shadow-lg"
+          className="flex-1 flex flex-col w-full lg:flex-none lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:py-4 lg:shadow-[var(--shadow-elevated)]"
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--color-border)',
@@ -269,7 +269,7 @@ export default function LoginPage() {
             type="button"
             onClick={openA11yWidget}
             aria-keyshortcuts="Alt+A"
-            className="focus-ring inline-flex items-center gap-1.5 px-2.5 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
+            className="focus-ring inline-flex items-center gap-1.5 px-2.5 transition-[opacity,transform] duration-150 hover:opacity-85 hover:underline underline-offset-4 active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               minHeight: 44,
               minWidth: 44,
@@ -292,11 +292,11 @@ export default function LoginPage() {
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '12px',
-            color: 'rgba(var(--text-on-navy-rgb), 0.72)',
+            color: 'rgba(var(--text-on-navy-rgb), 0.85)',
             margin: 0,
           }}
         >
-          SparkOS · יומן אימונים · 2026
+          <span dir="ltr">SparkOS</span> · יומן אימונים · 2026
         </p>
       </footer>
     </div>

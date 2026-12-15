@@ -1,4 +1,5 @@
 import { User } from 'lucide-react';
+import { useState } from 'react';
 import { StepFrame } from '../components/Choice';
 import { MobileInput } from '../components/MobileInput';
 import { StepHeader } from '../components/ProgressDots';
@@ -17,9 +18,12 @@ interface ProfileStepProps {
  * Experience moved to the schedule step, next to days and session length.
  */
 export function ProfileStep({ data, onChange, direction = 1 }: ProfileStepProps) {
-  // Inline range errors mirror the wizard's advance-gate (useOnboardingWizard),
-  // so a bad value shows a message under the offending field instead of passing
-  // silently. Only shown once a value has been entered.
+  const [nameTouched, setNameTouched] = useState(false);
+
+  // Inline errors mirror the wizard's advance-gate (useOnboardingWizard),
+  // so invalid or missing required values show inline under the offending field.
+  const nameError =
+    nameTouched && data.name.trim().length === 0 ? 'הזינו שם כדי להמשיך' : undefined;
   const weightError =
     data.weight !== '' && (data.weight < 30 || data.weight > 300)
       ? 'משקל לא תקין (30–300)'
@@ -40,10 +44,15 @@ export function ProfileStep({ data, onChange, direction = 1 }: ProfileStepProps)
       <div className="flex-1 px-4 space-y-5 overflow-y-auto pb-4">
         <MobileInput
           type="text"
+          dir="auto"
           value={data.name}
           onChange={(val) => onChange({ name: val as string })}
+          onBlur={() => setNameTouched(true)}
           placeholder="איך לקרוא לכם?"
           label="שם"
+          required
+          autoComplete="name"
+          error={nameError}
         />
 
         {/* Weight — the strongest consumer in the app: every workout save reads

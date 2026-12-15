@@ -108,7 +108,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           animate="animate"
           type="button"
           onClick={onSignUp}
-          className="focus-ring flex items-center gap-3 text-start active:scale-[0.98] transition-transform"
+          className="focus-ring flex items-center gap-3 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-transform"
           style={{
             background: 'var(--fs-surface)',
             border: '1px solid var(--fs-accent)',
@@ -145,7 +145,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         style={{
           cursor: 'pointer',
           background: 'var(--fs-surface)',
-          border: '1px solid var(--fs-surface-2)',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 'var(--radius-card)',
           padding: '20px',
           minHeight: '72px',
@@ -202,7 +202,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onSignUp}
-        className="focus-ring text-start group scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.94] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+        className="focus-ring text-start group scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
         style={{
           cursor: 'pointer',
           background: 'var(--fs-accent)',
@@ -281,15 +281,15 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onGuest}
-        className="focus-ring w-full h-12 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98]"
+        className="focus-ring w-full h-12 flex items-center justify-center gap-3 transition-ui hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100"
         style={{
           background: 'transparent',
-          border: '1px solid var(--fs-surface-2)',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 'var(--radius-card)',
           fontFamily: 'var(--font-body)',
           fontWeight: 600,
           fontSize: '14px',
-          color: 'var(--fs-muted)',
+          color: 'var(--fs-ink)',
           cursor: 'pointer',
         }}
       >
@@ -307,7 +307,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           onClick={() => void handleOAuth('apple')}
           disabled={oauthBusy !== null}
           aria-busy={oauthBusy === 'apple'}
-          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
+          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
           style={{
             background: 'var(--fs-ink)',
             border: '1px solid var(--fs-ink)',
@@ -335,10 +335,10 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           onClick={handleGoogle}
           disabled={oauthBusy !== null}
           aria-busy={googleBusy}
-          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] disabled:active:scale-100"
+          className="focus-ring w-full h-14 flex items-center justify-center gap-3 transition-ui hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
           style={{
             background: 'var(--fs-surface)',
-            border: '1px solid var(--fs-surface-2)',
+            border: '1px solid var(--color-border-strong)',
             borderRadius: 'var(--radius-card)',
             fontFamily: 'var(--font-display)',
             fontWeight: 600,

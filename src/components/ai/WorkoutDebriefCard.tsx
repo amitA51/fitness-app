@@ -281,7 +281,7 @@ export const WorkoutDebriefCard = memo(function WorkoutDebriefCard({
             type="button"
             onClick={() => void runDebrief(true)}
             aria-label="יצירת ניתוח אימון מחדש"
-            className="focus-ring inline-flex items-center gap-1.5"
+            className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               minHeight: 44,
               paddingInline: 10,
@@ -426,7 +426,7 @@ export const WorkoutDebriefCard = memo(function WorkoutDebriefCard({
             <button
               type="button"
               onClick={() => setPhase('idle')}
-              className="focus-ring inline-flex items-center justify-center"
+              className="focus-ring inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
                 minHeight: 44,
                 paddingInline: 16,

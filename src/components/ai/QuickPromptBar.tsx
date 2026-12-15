@@ -5,15 +5,34 @@
 // load recommendation, stalled lifts, neglected muscles, recovery & cardio)
 // so athletes never stare at a blank prompt box.
 
-import { Sparkles } from 'lucide-react';
+import {
+  BarChart3,
+  Camera,
+  Dumbbell,
+  HeartPulse,
+  Repeat,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { translateMuscle } from '../../constants/muscleNames';
 import type { AIContext } from '../../services/ai/contextBuilder';
+
+export type QuickPromptIcon =
+  | 'workout'
+  | 'form-check'
+  | 'overload'
+  | 'recovery'
+  | 'swap'
+  | 'summary'
+  | 'signal';
 
 export interface QuickPromptItem {
   readonly id: string;
   readonly label: string;
   readonly prompt: string;
+  /** Semantic category icon rendered alongside the chip label. */
+  readonly icon?: QuickPromptIcon;
   /** True when derived from an active coaching signal (deload / plateau / neglected muscle). */
   readonly priority?: boolean;
 }
@@ -33,7 +52,7 @@ export interface QuickPromptBarProps {
   ariaLabel?: string;
 }
 
-const MAX_PROMPTS = 5;
+const MAX_PROMPTS = 6;
 
 /** Strip the bilingual "Hebrew | English" catalog suffix to show clean Hebrew copy. */
 function cleanExerciseLabel(raw: string): string {
@@ -43,10 +62,37 @@ function cleanExerciseLabel(raw: string): string {
   return (head || trimmed).slice(0, 36);
 }
 
+function PromptChipIcon({ icon, priority }: { icon?: QuickPromptIcon; priority?: boolean }) {
+  const color = priority ? 'var(--fs-accent-text)' : 'var(--fs-muted)';
+  const props = {
+    size: 14,
+    strokeWidth: priority ? 2.2 : 2,
+    'aria-hidden': true as const,
+    style: { color, flexShrink: 0 },
+  };
+  if (priority || icon === 'signal') return <Sparkles {...props} />;
+  switch (icon) {
+    case 'form-check':
+      return <Camera {...props} />;
+    case 'overload':
+      return <TrendingUp {...props} />;
+    case 'recovery':
+      return <HeartPulse {...props} />;
+    case 'swap':
+      return <Repeat {...props} />;
+    case 'summary':
+      return <BarChart3 {...props} />;
+    default:
+      return <Dumbbell {...props} />;
+  }
+}
+
 /**
  * Pure helper computing contextual Hebrew prompts from live athlete data.
- * Always includes core daily/weekly prompts, plus conditional prompts when
- * deload/rest, a stalled lift, or a neglected muscle is detected.
+ * Always includes practical athletic coaching prompts (workout selection,
+ * camera form check analysis, progressive overload, fatigue/recovery, and
+ * exercise swap), plus priority prompts when deload/rest, a stalled lift,
+ * or a neglected muscle is detected.
  */
 export function buildQuickPrompts(
   context: AIContext | null,
@@ -57,21 +103,24 @@ export function buildQuickPrompts(
       id: 'today-workout',
       label: 'מה האימון הכי מתאים לי היום?',
       prompt: 'מה האימון הכי מתאים לי היום?',
+      icon: 'workout',
     },
   ];
 
   // 1. Fatigue / deload / rest trigger
-  if (
+  const needsDeloadOrRest = Boolean(
     context &&
-    (context.plateauAnalysis?.needsDeload ||
-      context.trainingLoadRecommendation === 'deload' ||
-      context.trainingLoadRecommendation === 'rest' ||
-      context.fatigueScore >= 70)
-  ) {
+      (context.plateauAnalysis?.needsDeload ||
+        context.trainingLoadRecommendation === 'deload' ||
+        context.trainingLoadRecommendation === 'rest' ||
+        context.fatigueScore >= 70)
+  );
+  if (needsDeloadOrRest) {
     items.push({
       id: 'deload-check',
       label: 'האם לעשות דלואד השבוע?',
       prompt: 'האם לעשות דלואד השבוע?',
+      icon: 'signal',
       priority: true,
     });
   }
@@ -91,6 +140,7 @@ export function buildQuickPrompts(
       id: 'plateau-lift',
       label: text,
       prompt: text,
+      icon: 'signal',
       priority: true,
     });
   }
@@ -105,38 +155,72 @@ export function buildQuickPrompts(
         id: 'neglected-muscle',
         label: text,
         prompt: text,
+        icon: 'signal',
         priority: true,
       });
     }
   }
 
-  // 4. Always-on weekly review
+  // 4. Camera form-check analysis — surfaces saved camera checks in AI context
+  items.push({
+    id: 'form-check-analysis',
+    label: 'ניתוח בדיקות טכניקה מהמצלמה',
+    prompt: 'נתח את בדיקות הטכניקה האחרונות שלי מהמצלמה',
+    icon: 'form-check',
+  });
+
+  // 5. Weekly review
   items.push({
     id: 'weekly-summary',
     label: 'סכמו לי את השבוע',
     prompt: 'סכמו לי את השבוע',
+    icon: 'summary',
   });
 
-  // 5. Fill remaining slot with one secondary relevant prompt when sparse
-  if (items.length < 4) {
-    if (context?.recoveryScore != null && context.recoveryScore < 55) {
-      items.push({
-        id: 'recovery-boost',
-        label: 'איך לשפר התאוששות השבוע?',
-        prompt: 'איך לשפר התאוששות השבוע?',
-      });
-    } else if ((context?.cardio?.disciplines?.length ?? 0) > 0) {
-      items.push({
-        id: 'hybrid-balance',
-        label: 'איך לאזן בין כוח לקרדיו השבוע?',
-        prompt: 'איך לאזן בין כוח לקרדיו השבוע?',
-      });
-    } else {
-      items.push({
-        id: 'progressive-overload',
-        label: 'איך להעלות משקלים בצורה חכמה?',
-        prompt: 'איך להעלות משקלים בצורה חכמה?',
-      });
+  // 6. Contextual athletic prompts filling remaining slots up to MAX_PROMPTS
+  const candidates: QuickPromptItem[] = [];
+  if (context?.recoveryScore != null && context.recoveryScore < 55) {
+    candidates.push({
+      id: 'recovery-boost',
+      label: 'איך לשפר התאוששות השבוע?',
+      prompt: 'איך לשפר התאוששות השבוע?',
+      icon: 'recovery',
+    });
+  } else if ((context?.cardio?.disciplines?.length ?? 0) > 0) {
+    candidates.push({
+      id: 'hybrid-balance',
+      label: 'איך לאזן בין כוח לקרדיו השבוע?',
+      prompt: 'איך לאזן בין כוח לקרדיו השבוע?',
+      icon: 'recovery',
+    });
+  } else if (!needsDeloadOrRest) {
+    candidates.push({
+      id: 'weekly-fatigue-recovery',
+      label: 'עייפות והתאוששות שבועית',
+      prompt: 'איך מצב העייפות וההתאוששות שלי השבוע, והאם כדאי להתאים את העומס?',
+      icon: 'recovery',
+    });
+  }
+
+  candidates.push(
+    {
+      id: 'progressive-overload',
+      label: 'סקירת עומס מתקדם ומשקלים',
+      prompt: 'סקור את ההתקדמות שלי במשקלים והצע איך להעלות עומס בצורה חכמה',
+      icon: 'overload',
+    },
+    {
+      id: 'exercise-swap',
+      label: 'החלפת תרגיל לפי כאב או ציוד',
+      prompt: 'אפשר להציע חלופות לתרגיל בגלל כאב, אי־נוחות או חוסר ציוד?',
+      icon: 'swap',
+    }
+  );
+
+  for (const candidate of candidates) {
+    if (items.length >= MAX_PROMPTS) break;
+    if (!items.some((existing) => existing.id === candidate.id)) {
+      items.push(candidate);
     }
   }
 
@@ -177,7 +261,7 @@ export const QuickPromptBar = memo(function QuickPromptBar({
           type="button"
           disabled={disabled}
           onClick={() => onSelect(item.prompt)}
-          className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+          className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -186,14 +270,14 @@ export const QuickPromptBar = memo(function QuickPromptBar({
             padding: '8px 14px',
             borderRadius: 'var(--radius-full)',
             background: item.priority
-              ? 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))'
+              ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
               : 'var(--fs-surface)',
             border: item.priority
               ? '1px solid var(--fs-edge)'
-              : '1px solid color-mix(in srgb, var(--fs-edge) 28%, transparent)',
+              : '1px solid var(--color-border-strong)',
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
-            fontSize: 14,
+            fontSize: 13.5,
             fontWeight: 600,
             lineHeight: 1.3,
             textAlign: 'start',
@@ -202,17 +286,9 @@ export const QuickPromptBar = memo(function QuickPromptBar({
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled ? 0.55 : 1,
             touchAction: 'manipulation',
-            transition: 'background var(--duration-fast), transform var(--duration-fast)',
           }}
         >
-          {item.priority && (
-            <Sparkles
-              size={14}
-              strokeWidth={2.2}
-              aria-hidden="true"
-              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-            />
-          )}
+          <PromptChipIcon icon={item.icon} priority={item.priority} />
           <span>{item.label}</span>
         </button>
       ))}

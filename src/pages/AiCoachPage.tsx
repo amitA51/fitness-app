@@ -9,14 +9,20 @@
 
 import {
   AlertCircle,
+  Camera,
+  Check,
+  ChevronDown,
+  Copy,
+  HeartPulse,
   History,
   LogIn,
-  MessageSquare,
   Plus,
+  Repeat,
   RotateCcw,
   Sparkles,
   Square,
   Trash2,
+  TrendingUp,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -39,6 +45,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { SendHaloButton } from '../components/ui/SendHaloButton';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { grantAiShareConsent, hasAiShareConsent } from '../services/ai/aiConsent';
 import {
@@ -74,6 +81,191 @@ const LOAD_RECOMMENDATION_HE: Record<TrainingLoadRecommendation, string> = {
   deload: 'מומלץ דלואד',
   rest: 'מומלץ יום מנוחה',
 };
+
+const WELCOME_STARTERS = [
+  {
+    id: 'overload',
+    title: 'עומס מתקדם והעלאת משקלים',
+    subtitle: 'סקירת התקדמות והמלצה להעלאה חכמה',
+    prompt: 'סקור את ההתקדמות שלי במשקלים והצע איך להעלות עומס בצורה חכמה השבוע',
+    icon: TrendingUp,
+  },
+  {
+    id: 'form-check',
+    title: 'ניתוח טכניקה מהמצלמה',
+    subtitle: 'משוב ממוקד על בדיקות התנועה האחרונות',
+    prompt: 'נתח את בדיקות הטכניקה האחרונות שלי מהמצלמה',
+    icon: Camera,
+  },
+  {
+    id: 'fatigue',
+    title: 'עייפות והתאוששות שבועית',
+    subtitle: 'בדיקת מוכנות, שינה ועומס מצטבר',
+    prompt: 'איך מצב העייפות וההתאוששות שלי השבוע, והאם כדאי להתאים את העומס?',
+    icon: HeartPulse,
+  },
+  {
+    id: 'swap',
+    title: 'החלפת תרגיל לפי כאב או ציוד',
+    subtitle: 'חלופות בטוחות שמתאימות לציוד זמין',
+    prompt: 'אפשר להציע חלופות לתרגיל בגלל כאב, אי־נוחות או חוסר ציוד?',
+    icon: Repeat,
+  },
+] as const;
+
+function formatMessageTime(iso?: string): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+}
+
+function stripMarkdownLine(line: string): string {
+  return line
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/\*\*|__/g, '')
+    .trim();
+}
+
+function FormattedCoachMessage({
+  text,
+  streaming = false,
+}: {
+  text: string;
+  streaming?: boolean;
+}) {
+  const lines = useMemo(
+    () =>
+      text
+        .split(/\r?\n/)
+        .map((raw) => ({
+          isHeading: /^#{1,6}\s+/.test(raw.trim()),
+          isBullet: /^[-•*]\s+/.test(raw.trim()),
+          clean: stripMarkdownLine(raw).replace(/^[-•*]\s+/, ''),
+        }))
+        .filter((item) => item.clean.length > 0),
+    [text]
+  );
+
+  return (
+    <div dir="auto" className="space-y-2" style={{ textAlign: 'start' }}>
+      {lines.map((line, index) => {
+        const isLast = index === lines.length - 1;
+        if (line.isHeading) {
+          return (
+            <h3
+              // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+              key={index}
+              style={{
+                margin: index === 0 ? 0 : '10px 0 2px',
+                fontFamily: 'var(--font-display)',
+                fontSize: 15,
+                fontWeight: 700,
+                color: 'var(--fs-accent-text)',
+                lineHeight: 1.4,
+              }}
+            >
+              {line.clean.replace(/[:：]+$/, '')}
+            </h3>
+          );
+        }
+        if (line.isBullet) {
+          return (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+              key={index}
+              className="flex items-start gap-2.5"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 'var(--radius-full)',
+                  background: 'var(--fs-accent)',
+                  marginTop: 9,
+                  flexShrink: 0,
+                }}
+              />
+              <p style={{ margin: 0, flex: 1 }}>
+                {line.clean}
+                {streaming && isLast && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+                    style={{
+                      width: 2,
+                      height: 15,
+                      borderRadius: 1,
+                      background: 'var(--fs-accent)',
+                    }}
+                  />
+                )}
+              </p>
+            </div>
+          );
+        }
+        return (
+          <p
+            // biome-ignore lint/suspicious/noArrayIndexKey: streamed lines are append-only in display order
+            key={index}
+            style={{ margin: 0, whiteSpace: 'pre-wrap' }}
+          >
+            {line.clean}
+            {streaming && isLast && (
+              <span
+                aria-hidden="true"
+                className="inline-block align-middle ms-1 animate-pulse motion-reduce:hidden"
+                style={{
+                  width: 2,
+                  height: 15,
+                  borderRadius: 1,
+                  background: 'var(--fs-accent)',
+                }}
+              />
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function CopyAnswerButton({ content }: { content: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      await navigator.clipboard?.writeText(content);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard blocked in restricted contexts
+    }
+  }, [content]);
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      aria-label={copied ? 'התשובה הועתקה' : 'העתקת התשובה'}
+      className="focus-ring inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100 transition-colors hover:bg-[var(--fs-overlay-hover)]"
+      style={{
+        minWidth: 44,
+        minHeight: 44,
+        borderRadius: 'var(--radius-full)',
+        border: 'none',
+        background: 'transparent',
+        color: copied ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+        cursor: 'pointer',
+        marginBlock: -10,
+        marginInlineEnd: -10,
+      }}
+    >
+      {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+    </button>
+  );
+}
 
 const cardStyle: CSSProperties = {
   background: 'var(--fs-surface)',
@@ -218,7 +410,11 @@ function AvailabilityGateCard({ title, body, icon, onSignIn }: GateCardProps) {
         {body}
       </p>
       {onSignIn && (
-        <button type="button" className="cta-secondary focus-ring" onClick={onSignIn}>
+        <button
+          type="button"
+          className="cta-secondary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+          onClick={onSignIn}
+        >
           <LogIn size={18} className="rtl:-scale-x-100" aria-hidden="true" />
           התחברות או הרשמה
         </button>
@@ -298,7 +494,7 @@ function ConversationList({
               type="button"
               onClick={onCloseMobile}
               aria-label="סגירת רשימת השיחות"
-              className="focus-ring"
+              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -367,7 +563,7 @@ function ConversationList({
                   onClick={() => onSelect(conv)}
                   disabled={streaming}
                   aria-current={isActive ? 'true' : undefined}
-                  className="focus-ring text-start"
+                  className="focus-ring text-start active:scale-[0.99] motion-reduce:active:scale-100"
                   style={{
                     flex: 1,
                     minWidth: 0,
@@ -406,7 +602,10 @@ function ConversationList({
                     <span>{fmtDate(conv.updatedAt)}</span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      <span className="kinetic-number">{conv.messages.length}</span> הודעות
+                      <span className="kinetic-number" dir="ltr">
+                        {conv.messages.length}
+                      </span>{' '}
+                      הודעות
                     </span>
                   </span>
                 </button>
@@ -415,7 +614,7 @@ function ConversationList({
                   onClick={() => onDelete(conv.id)}
                   disabled={streaming}
                   aria-label={`מחיקת השיחה ${conv.title || 'שיחה חדשה'}`}
-                  className="focus-ring"
+                  className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                   style={{
                     flexShrink: 0,
                     display: 'inline-flex',
@@ -446,6 +645,7 @@ export function AiCoachPage() {
   const uid = useId();
   const { sessions } = useData();
   const { clearGuest } = useAuth();
+  const reducedMotion = useReducedMotion();
   const availability = useAiAvailability();
 
   const [recoveryLogs, setRecoveryLogs] = useState<RecoveryLog[]>([]);
@@ -473,6 +673,7 @@ export function AiCoachPage() {
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [streamingReply, setStreamingReply] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showScrollPill, setShowScrollPill] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -551,8 +752,47 @@ export function AiCoachPage() {
   }, [navigate]);
 
   const scrollToBottom = useCallback(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, []);
+    logEndRef.current?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'end',
+    });
+  }, [reducedMotion]);
+
+  const messages = activeConversation?.messages ?? [];
+  const isEmpty = messages.length === 0 && !pendingQuestion;
+
+  // Track whether the bottom of the chat log is visible to toggle the smooth scroll pill.
+  useEffect(() => {
+    if (isEmpty || typeof IntersectionObserver === 'undefined') {
+      setShowScrollPill(false);
+      return;
+    }
+    const sentinel = logEndRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setShowScrollPill(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [isEmpty]);
+
+  // Auto-grow composer textarea cleanly up to 136px.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (!input) {
+      el.style.height = '48px';
+      return;
+    }
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(136, Math.max(48, el.scrollHeight))}px`;
+  }, [input]);
 
   const handleStop = useCallback(() => {
     abortRef.current?.abort();
@@ -760,13 +1000,18 @@ export function AiCoachPage() {
     }
   };
 
-  const messages = activeConversation?.messages ?? [];
-  const isEmpty = messages.length === 0 && !pendingQuestion;
   const canSend = availability.available && !streaming && input.trim().length > 0;
   const loadLabel = LOAD_RECOMMENDATION_HE[aiContext.trainingLoadRecommendation];
+  const isLoadAttention =
+    aiContext.trainingLoadRecommendation === 'deload' ||
+    aiContext.trainingLoadRecommendation === 'rest';
 
   return (
-    <div style={{ background: 'var(--fs-bg)', minHeight: '100%' }} dir="rtl">
+    <div
+      className="min-h-screen min-h-[100dvh] flex flex-col"
+      style={{ background: 'var(--fs-bg)' }}
+      dir="rtl"
+    >
       <PageHeader
         title="מאמן AI"
         eyebrow="כוח, עומס והתאוששות לפי הנתונים שלכם"
@@ -801,6 +1046,7 @@ export function AiCoachPage() {
                 {conversations.length > 0 && (
                   <span
                     className="kinetic-number"
+                    dir="ltr"
                     style={{
                       fontSize: 12,
                       color: 'var(--fs-accent-text)',
@@ -940,16 +1186,21 @@ export function AiCoachPage() {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Sparkles
-                    size={16}
+                  <span
                     aria-hidden="true"
-                    style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 'var(--radius-full)',
+                      background: isLoadAttention ? 'var(--fs-warn)' : 'var(--fs-accent)',
+                      flexShrink: 0,
+                    }}
                   />
                   <span
                     style={{
                       fontFamily: 'var(--font-body)',
                       fontSize: 14,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       color: 'var(--fs-ink)',
                     }}
                   >
@@ -969,14 +1220,18 @@ export function AiCoachPage() {
                 >
                   <span>
                     מוכנות:{' '}
-                    <strong className="kinetic-number" style={{ color: 'var(--fs-ink)' }}>
+                    <strong className="kinetic-number" dir="ltr" style={{ color: 'var(--fs-ink)' }}>
                       {aiContext.readinessScore}/100
                     </strong>
                   </span>
                   {aiContext.streakDays > 0 && (
                     <span>
                       רצף:{' '}
-                      <strong className="kinetic-number" style={{ color: 'var(--fs-ink)' }}>
+                      <strong
+                        className="kinetic-number"
+                        dir="ltr"
+                        style={{ color: 'var(--fs-ink)' }}
+                      >
                         {aiContext.streakDays}
                       </strong>{' '}
                       ימים
@@ -985,7 +1240,11 @@ export function AiCoachPage() {
                   {aiContext.weeklyVolume > 0 && (
                     <span>
                       נפח שבועי:{' '}
-                      <strong className="kinetic-number" style={{ color: 'var(--fs-ink)' }}>
+                      <strong
+                        className="kinetic-number"
+                        dir="ltr"
+                        style={{ color: 'var(--fs-ink)' }}
+                      >
                         {Math.round(aiContext.weeklyVolume).toLocaleString('en-US')}
                       </strong>{' '}
                       ק״ג
@@ -1021,78 +1280,171 @@ export function AiCoachPage() {
                     <div
                       style={{
                         display: 'grid',
-                        gap: 14,
-                        paddingBlock: 8,
+                        gap: 18,
+                        paddingBlock: 6,
                       }}
                     >
-                      <div style={{ display: 'grid', gap: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <MessageSquare
-                            size={18}
-                            aria-hidden="true"
-                            style={{ color: 'var(--fs-accent-text)' }}
-                          />
+                      <div className="flex items-start gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                          style={{
+                            background: 'var(--fs-panel)',
+                            color: 'var(--fs-accent)',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          <Sparkles size={20} />
+                        </span>
+                        <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
                           <h2
                             style={{
                               margin: 0,
                               fontFamily: 'var(--font-display)',
-                              fontSize: 19,
-                              fontWeight: 600,
+                              fontSize: 20,
+                              fontWeight: 700,
+                              letterSpacing: '-0.015em',
                               color: 'var(--fs-heading)',
                             }}
                           >
                             על מה נעבוד היום?
                           </h2>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 14,
+                              lineHeight: 1.55,
+                              color: 'var(--fs-muted)',
+                            }}
+                          >
+                            המאמן מכיר את האימונים, העומס, ההתאוששות ובדיקות הטכניקה מהמצלמה — בחרו
+                            נושא להתחלה או שאלו בחופשיות.
+                          </p>
                         </div>
-                        <p
+                      </div>
+
+                      {/* 2x2 athletic starter prompt cards */}
+                      <div
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                        role="group"
+                        aria-label="נושאי פתיחה למאמן"
+                      >
+                        {WELCOME_STARTERS.map(({ id, title, subtitle, prompt, icon: Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            disabled={streaming || !availability.available}
+                            onClick={() => handlePickPrompt(prompt)}
+                            className="focus-ring text-start flex items-start gap-3 p-3.5 rounded-2xl hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                            style={{
+                              minHeight: 68,
+                              background: 'var(--fs-bg)',
+                              border: '1px solid var(--color-border)',
+                              cursor:
+                                streaming || !availability.available ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+                              style={{
+                                background: 'var(--fs-surface)',
+                                border: '1px solid var(--color-border)',
+                                color: 'var(--fs-accent-text)',
+                              }}
+                            >
+                              <Icon size={17} />
+                            </span>
+                            <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+                              <span
+                                style={{
+                                  fontFamily: 'var(--font-body)',
+                                  fontSize: 14.5,
+                                  fontWeight: 700,
+                                  color: 'var(--fs-ink)',
+                                  lineHeight: 1.35,
+                                }}
+                              >
+                                {title}
+                              </span>
+                              <span
+                                style={{
+                                  fontFamily: 'var(--font-body)',
+                                  fontSize: 12.5,
+                                  color: 'var(--fs-muted)',
+                                  lineHeight: 1.4,
+                                }}
+                              >
+                                {subtitle}
+                              </span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-2">
+                        <span
                           style={{
-                            margin: 0,
+                            display: 'block',
                             fontFamily: 'var(--font-body)',
-                            fontSize: 14,
-                            lineHeight: 1.55,
+                            fontSize: 12.5,
+                            fontWeight: 600,
                             color: 'var(--fs-muted)',
                           }}
                         >
-                          בחרו שאלה מהירה או כתבו כל שאלה על אימון, משקלים, דלואד או התאוששות —
-                          המאמן עונה לפי הנתונים האמיתיים שלכם.
-                        </p>
+                          שאלות מהירות לפי הנתונים שלכם
+                        </span>
+                        <QuickPromptBar
+                          context={aiContext}
+                          stalledExercise={stalledExercise}
+                          onSelect={handlePickPrompt}
+                          disabled={streaming || !availability.available}
+                          layout="wrap"
+                        />
                       </div>
-
-                      <QuickPromptBar
-                        context={aiContext}
-                        stalledExercise={stalledExercise}
-                        onSelect={handlePickPrompt}
-                        disabled={streaming || !availability.available}
-                        layout="wrap"
-                      />
                     </div>
                   ) : (
                     <>
-                      {messages.map((msg, idx) =>
-                        msg.role === 'user' ? (
-                          <p
+                      {messages.map((msg, idx) => {
+                        const timeLabel = formatMessageTime(msg.timestamp);
+                        return msg.role === 'user' ? (
+                          <div
                             key={msg.id ?? `u-${idx}`}
-                            dir="auto"
                             style={{
-                              margin: 0,
                               maxWidth: '88%',
                               justifySelf: 'end',
-                              padding: '12px 14px',
+                              padding: '12px 15px',
                               borderRadius: 'var(--radius-xl)',
                               borderEndEndRadius: 'var(--radius-sm)',
                               background:
-                                'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))',
+                                'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                              border:
+                                '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border))',
                               color: 'var(--fs-ink)',
                               fontFamily: 'var(--font-body)',
                               fontSize: 15,
                               lineHeight: 1.6,
-                              whiteSpace: 'pre-wrap',
                               overflowWrap: 'anywhere',
                             }}
                           >
-                            <span className="sr-only">אתם: </span>
-                            {msg.content}
-                          </p>
+                            <p dir="auto" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                              <span className="sr-only">אתם: </span>
+                              {msg.content}
+                            </p>
+                            {timeLabel && (
+                              <span
+                                className="kinetic-number block mt-1 text-end"
+                                dir="ltr"
+                                style={{
+                                  fontSize: 11,
+                                  color: 'var(--fs-muted)',
+                                }}
+                              >
+                                {timeLabel}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <div
                             key={msg.id ?? `a-${idx}`}
@@ -1103,6 +1455,7 @@ export function AiCoachPage() {
                               borderRadius: 'var(--radius-xl)',
                               borderEndStartRadius: 'var(--radius-sm)',
                               background: 'var(--fs-surface-2)',
+                              border: '1px solid var(--color-border)',
                               color: 'var(--fs-ink)',
                               fontFamily: 'var(--font-body)',
                               fontSize: 15,
@@ -1110,10 +1463,31 @@ export function AiCoachPage() {
                               overflowWrap: 'anywhere',
                             }}
                           >
-                            <p dir="auto" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                              <span className="sr-only">המאמן: </span>
-                              {msg.content}
-                            </p>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <span
+                                className="inline-flex items-center gap-1.5"
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  color: 'var(--fs-accent-text)',
+                                }}
+                              >
+                                <Sparkles size={13} aria-hidden="true" />
+                                מאמן AI
+                                {timeLabel && (
+                                  <span
+                                    className="kinetic-number font-normal ms-1"
+                                    dir="ltr"
+                                    style={{ color: 'var(--fs-muted)', fontSize: 11 }}
+                                  >
+                                    {timeLabel}
+                                  </span>
+                                )}
+                              </span>
+                              <CopyAnswerButton content={msg.content} />
+                            </div>
+                            <span className="sr-only">המאמן: </span>
+                            <FormattedCoachMessage text={msg.content} />
                             <AiAnswerFooter
                               surface="ai_coach"
                               subject={activeConversation?.title || 'strength_coach'}
@@ -1121,37 +1495,40 @@ export function AiCoachPage() {
                               answer={msg.content}
                             />
                           </div>
-                        )
-                      )}
+                        );
+                      })}
 
                       {pendingQuestion && (
-                        <p
-                          dir="auto"
+                        <div
                           style={{
-                            margin: 0,
                             maxWidth: '88%',
                             justifySelf: 'end',
-                            padding: '12px 14px',
+                            padding: '12px 15px',
                             borderRadius: 'var(--radius-xl)',
                             borderEndEndRadius: 'var(--radius-sm)',
                             background:
-                              'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))',
+                              'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                            border:
+                              '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border))',
                             color: 'var(--fs-ink)',
                             fontFamily: 'var(--font-body)',
                             fontSize: 15,
                             lineHeight: 1.6,
-                            whiteSpace: 'pre-wrap',
                             overflowWrap: 'anywhere',
                           }}
                         >
-                          <span className="sr-only">אתם: </span>
-                          {pendingQuestion}
-                        </p>
+                          <p dir="auto" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                            <span className="sr-only">אתם: </span>
+                            {pendingQuestion}
+                          </p>
+                        </div>
                       )}
 
                       {streaming && (
                         <div
                           role="status"
+                          aria-live="polite"
+                          aria-busy="true"
                           style={{
                             width: '100%',
                             justifySelf: 'start',
@@ -1159,6 +1536,7 @@ export function AiCoachPage() {
                             borderRadius: 'var(--radius-xl)',
                             borderEndStartRadius: 'var(--radius-sm)',
                             background: 'var(--fs-surface-2)',
+                            border: '1px solid var(--color-border)',
                             color: 'var(--fs-ink)',
                             fontFamily: 'var(--font-body)',
                             fontSize: 15,
@@ -1168,59 +1546,114 @@ export function AiCoachPage() {
                             overflowWrap: 'anywhere',
                           }}
                         >
-                          {streamingReply ? (
-                            <p dir="auto" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                              {streamingReply}
-                            </p>
-                          ) : (
+                          <div className="flex items-center gap-2">
+                            <Sparkles
+                              size={14}
+                              aria-hidden="true"
+                              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                            />
                             <span
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 8,
-                                fontSize: 14,
-                                color: 'var(--fs-muted)',
+                                fontSize: 12.5,
+                                fontWeight: 700,
+                                color: 'var(--fs-accent-text)',
                               }}
                             >
-                              <Sparkles
-                                size={15}
-                                aria-hidden="true"
-                                style={{ color: 'var(--fs-accent-text)' }}
-                              />
-                              המאמן מנסח תשובה…
+                              מאמן AI
                             </span>
-                          )}
-                          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              onClick={handleStop}
-                              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                minHeight: 44,
-                                padding: '0 14px',
-                                borderRadius: 'var(--radius-full)',
-                                border: '1px solid var(--fs-edge)',
-                                background: 'var(--fs-surface)',
-                                color: 'var(--fs-ink)',
-                                fontFamily: 'var(--font-body)',
-                                fontSize: 13,
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                              }}
+                            <span
+                              aria-hidden="true"
+                              className="inline-flex items-center gap-1 ms-1"
                             >
-                              <Square size={13} aria-hidden="true" />
-                              עצירה
-                            </button>
+                              <span
+                                className="w-1.5 h-1.5 rounded-full animate-pulse motion-reduce:animate-none"
+                                style={{ background: 'var(--fs-accent)' }}
+                              />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full animate-pulse motion-reduce:animate-none"
+                                style={{
+                                  background: 'var(--fs-accent)',
+                                  animationDelay: '160ms',
+                                }}
+                              />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full animate-pulse motion-reduce:animate-none"
+                                style={{
+                                  background: 'var(--fs-accent)',
+                                  animationDelay: '320ms',
+                                }}
+                              />
+                            </span>
                           </div>
+
+                          {streamingReply ? (
+                            <FormattedCoachMessage text={streamingReply} streaming />
+                          ) : (
+                            <div className="space-y-2.5 py-0.5">
+                              <span
+                                style={{
+                                  display: 'block',
+                                  fontSize: 13.5,
+                                  color: 'var(--fs-muted)',
+                                }}
+                              >
+                                המאמן מנתח את הנתונים ומנסח תשובה…
+                              </span>
+                              <div className="space-y-2" aria-hidden="true">
+                                <div
+                                  className="h-2.5 rounded-full animate-pulse motion-reduce:animate-none"
+                                  style={{ width: '78%', background: 'var(--fs-surface)' }}
+                                />
+                                <div
+                                  className="h-2.5 rounded-full animate-pulse motion-reduce:animate-none"
+                                  style={{ width: '56%', background: 'var(--fs-surface)' }}
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </>
                   )}
                   <div ref={logEndRef} />
                 </div>
+
+                {/* Floating smooth scroll-to-bottom pill */}
+                {!isEmpty && showScrollPill && (
+                  <div
+                    className="flex justify-center"
+                    style={{
+                      position: 'sticky',
+                      bottom:
+                        'calc(var(--nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 128px)',
+                      zIndex: 12,
+                      pointerEvents: 'none',
+                      marginBlock: -8,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={scrollToBottom}
+                      className="focus-ring inline-flex items-center gap-1.5 px-4 active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
+                      style={{
+                        pointerEvents: 'auto',
+                        minHeight: 44,
+                        borderRadius: 'var(--radius-full)',
+                        background: 'var(--fs-surface)',
+                        border: '1px solid var(--fs-edge)',
+                        boxShadow: 'var(--shadow-elevated)',
+                        color: 'var(--fs-ink)',
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <ChevronDown size={16} aria-hidden="true" />
+                      להודעה האחרונה
+                    </button>
+                  </div>
+                )}
 
                 {/* Error banner with Retry */}
                 {error && !streaming && (
@@ -1231,8 +1664,8 @@ export function AiCoachPage() {
                       gap: 8,
                       padding: '12px 14px',
                       borderRadius: 'var(--radius-lg)',
-                      background: 'color-mix(in srgb, var(--color-error) 9%, var(--fs-surface))',
-                      border: '1px solid color-mix(in srgb, var(--color-error) 35%, transparent)',
+                      background: 'var(--color-error-muted)',
+                      border: '1px solid var(--color-error)',
                       fontFamily: 'var(--font-body)',
                       fontSize: 14,
                       lineHeight: 1.5,
@@ -1244,10 +1677,11 @@ export function AiCoachPage() {
                       <button
                         type="button"
                         onClick={handleRetry}
-                        className="cta-ghost focus-ring"
+                        className="cta-ghost focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                         style={{
                           justifySelf: 'start',
-                          paddingInline: 4,
+                          minHeight: 44,
+                          paddingInline: 6,
                           gap: 6,
                           color: 'var(--fs-link)',
                         }}
@@ -1271,37 +1705,65 @@ export function AiCoachPage() {
                   />
                 )}
 
-                {/* Consent disclosure + message composer */}
+                {/* Sticky consent disclosure + message composer */}
                 <form
                   onSubmit={handleSubmit}
                   style={{
+                    position: 'sticky',
+                    bottom: 'calc(var(--nav-height, 0px) + env(safe-area-inset-bottom, 0px))',
+                    zIndex: 10,
                     display: 'grid',
                     gap: 10,
+                    marginInline: -18,
+                    marginBottom: -18,
+                    paddingInline: 18,
                     paddingTop: 12,
-                    borderTop: '0.5px solid var(--color-separator)',
+                    paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+                    background: 'var(--fs-surface)',
+                    borderTop: '1px solid var(--color-border)',
+                    borderEndStartRadius: 'var(--radius-2xl)',
+                    borderEndEndRadius: 'var(--radius-2xl)',
                   }}
                 >
-                  <label
-                    htmlFor={`${uid}-input`}
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    השאלה שלכם למאמן
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`${uid}-input`}
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      השאלה שלכם למאמן
+                    </label>
+                    {input.length >= QUESTION_MAX_CHARS * 0.8 && (
+                      <span
+                        className="kinetic-number"
+                        dir="ltr"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color:
+                            input.length >= QUESTION_MAX_CHARS
+                              ? 'var(--color-error-fg)'
+                              : 'var(--fs-muted)',
+                        }}
+                      >
+                        {input.length}/{QUESTION_MAX_CHARS}
+                      </span>
+                    )}
+                  </div>
 
                   {!consent && (
                     <p
                       id={consentId}
                       style={{
                         margin: 0,
-                        padding: '12px 14px',
+                        padding: '10px 12px',
                         borderRadius: 'var(--radius-lg)',
                         background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
-                        border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
+                        border: '1px solid var(--color-border)',
                         fontFamily: 'var(--font-body)',
                         fontSize: 13,
                         lineHeight: 1.55,
@@ -1317,28 +1779,32 @@ export function AiCoachPage() {
                     <textarea
                       ref={inputRef}
                       id={`${uid}-input`}
-                      rows={2}
+                      rows={1}
                       dir="auto"
                       maxLength={QUESTION_MAX_CHARS}
                       value={input}
                       disabled={!availability.available}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleTextareaKeyDown}
-                      placeholder="למשל: מה האימון הכי מתאים לי היום?"
+                      placeholder="שאלו על אימון היום, טכניקה, עומסים או התאוששות…"
+                      aria-label="השאלה שלכם למאמן"
                       aria-describedby={consent ? undefined : consentId}
+                      className="focus-ring"
                       style={{
                         flex: 1,
                         minHeight: 48,
+                        maxHeight: 136,
                         padding: '11px 14px',
-                        borderRadius: 'var(--radius-lg)',
+                        borderRadius: 'var(--radius-xl)',
                         border: '1px solid var(--color-border-strong)',
-                        background: 'var(--fs-surface)',
+                        background: 'var(--fs-bg)',
                         color: 'var(--fs-ink)',
                         fontFamily: 'var(--font-body)',
                         fontSize: 15,
                         lineHeight: 1.5,
                         resize: 'none',
                         textAlign: 'start',
+                        overflowY: 'auto',
                       }}
                     />
 
@@ -1357,17 +1823,18 @@ export function AiCoachPage() {
                           minWidth: 48,
                           padding: '0 16px',
                           borderRadius: 'var(--radius-full)',
-                          border: '1px solid var(--fs-edge)',
-                          background: 'var(--fs-surface-2)',
-                          color: 'var(--fs-ink)',
+                          border: '1px solid var(--color-error)',
+                          background: 'var(--color-error-muted)',
+                          color: 'var(--color-error-fg)',
                           fontFamily: 'var(--font-body)',
                           fontSize: 14,
-                          fontWeight: 600,
+                          fontWeight: 700,
                           cursor: 'pointer',
                           flexShrink: 0,
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        <Square size={15} aria-hidden="true" />
+                        <Square size={14} aria-hidden="true" />
                         עצירה
                       </button>
                     ) : (

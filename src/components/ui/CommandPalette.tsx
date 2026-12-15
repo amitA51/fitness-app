@@ -1,7 +1,9 @@
 import {
   Accessibility,
   Activity,
+  BookOpen,
   CalendarDays,
+  Camera,
   ClipboardList,
   Download,
   Dumbbell,
@@ -292,6 +294,26 @@ export const CommandPalette = memo(function CommandPalette({
         run: () => go('/ai-coach'),
       },
       {
+        id: 'nav-form-lab',
+        group: 'ניווט',
+        label: 'מעבדת טכניקה',
+        subtitle: 'בדיקת תנועה במצלמה והדרכה מונפשת',
+        keywords:
+          'מעבדת טכניקה מצלמה בדיקת תנועה צילום וידאו form lab camera technique posture video',
+        icon: Camera,
+        run: () => go('/form-lab'),
+      },
+      {
+        id: 'nav-exercises',
+        group: 'ניווט',
+        label: 'ספריית תרגילים',
+        subtitle: 'מדריכי ביצוע, שרירים ושיאים אישיים',
+        keywords:
+          'ספריית תרגילים ספרייה תרגילים מדריכי ביצוע שרירים שיאים exercises library guide muscles',
+        icon: BookOpen,
+        run: () => go('/exercises'),
+      },
+      {
         id: 'nav-progress',
         group: 'ניווט',
         label: 'התקדמות וסטטיסטיקות',
@@ -322,8 +344,8 @@ export const CommandPalette = memo(function CommandPalette({
         id: 'nav-cardio',
         group: 'ניווט',
         label: 'אירובי וספורט',
-        subtitle: 'אימוני ריצה ומעקב אירובי',
-        keywords: 'אירובי ריצה ספורט cardio running',
+        subtitle: 'ריצה, רכיבה ומאמן ריצה',
+        keywords: 'אירובי ריצה רכיבה שחייה ספורט מאמן ריצה cardio running cycling',
         icon: Activity,
         run: () => go('/cardio'),
       },

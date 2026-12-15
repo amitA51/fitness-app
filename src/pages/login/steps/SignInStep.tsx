@@ -4,10 +4,11 @@
 
 import { m } from 'framer-motion';
 import { AlertCircle, ChevronRight, LogIn, Mail } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
 import { Button } from '../../../components/ui/Button';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { type AuthErrorKind, authErrorMessage } from '../../../services/authErrors';
 import { resendSignUpConfirmation, signIn } from '../../../services/supabaseAuth';
 import { logger } from '../../../utils/logger';
@@ -48,11 +49,7 @@ export function SignInStep({
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendErrorKind, setResendErrorKind] = useState<AuthErrorKind | null>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    emailRef.current?.focus();
-  }, []);
+  const reducedMotion = useReducedMotion();
 
   const validate = useCallback((): boolean => {
     const newErrors: ValidationErrors = {};
@@ -135,9 +132,13 @@ export function SignInStep({
           <m.div variants={staggerItem}>
             {/* Icon-in-colored-box with spring scale — shared confirmation motif */}
             <m.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
+              initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
+              animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0.1 }
+                  : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+              }
               className="w-14 h-14 flex items-center justify-center mb-4"
               style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
             >
@@ -178,7 +179,11 @@ export function SignInStep({
               type="email"
               inputMode="email"
               value={form.email}
-              onChange={(val) => setForm((f) => ({ ...f, email: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, email: val }));
+                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="name@example.co.il"
               icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
@@ -192,7 +197,11 @@ export function SignInStep({
             <AnnualPasswordInput
               label="סיסמה"
               value={form.password}
-              onChange={(val) => setForm((f) => ({ ...f, password: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, password: val }));
+                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="••••••••"
               error={errors.password}
               autoComplete="current-password"
@@ -205,7 +214,7 @@ export function SignInStep({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="focus-ring inline-flex items-center transition-opacity hover:opacity-80"
+              className="focus-ring inline-flex items-center transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
                 minHeight: '44px',
                 minWidth: '44px',
@@ -230,17 +239,15 @@ export function SignInStep({
               role="alert"
               className="p-4 flex items-start gap-3"
               style={{
-                background: 'var(--fs-surface)',
+                background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                // Trailing edge in RTL is the inline-end (left); a thicker error
-                // bar there gives the alert warmth without the sharp box look.
-                borderInlineEndWidth: '4px',
+                borderInlineStartWidth: '4px',
                 borderRadius: 'var(--radius-asymmetric)',
               }}
             >
               <AlertCircle
                 size={18}
-                style={{ color: 'var(--color-error)', flexShrink: 0, marginTop: '1px' }}
+                style={{ color: 'var(--color-error-fg)', flexShrink: 0, marginTop: '1px' }}
                 aria-hidden="true"
               />
               <div className="flex-1 flex flex-col gap-1">
@@ -260,7 +267,7 @@ export function SignInStep({
                       type="button"
                       onClick={() => void handleResend()}
                       disabled={resendStatus === 'sending' || resendStatus === 'sent'}
-                      className="focus-ring self-start transition-opacity hover:opacity-80 disabled:hover:opacity-100"
+                      className="focus-ring self-start transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100 disabled:hover:opacity-100 disabled:active:scale-100"
                       style={{
                         minHeight: '44px',
                         minWidth: '44px',
@@ -354,7 +361,7 @@ export function SignInStep({
               <button
                 type="button"
                 onClick={onSwitchToSignUp}
-                className="focus-ring font-semibold hover:underline"
+                className="focus-ring font-semibold hover:underline active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
                   background: 'none',
                   border: 'none',

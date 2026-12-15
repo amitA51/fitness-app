@@ -1,7 +1,9 @@
 import {
   Accessibility,
   Activity,
+  BookOpen,
   CalendarDays,
+  Camera,
   ClipboardList,
   Dumbbell,
   FileText,
@@ -174,6 +176,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           items: [
             { path: '/me', label: 'האימונים שלי', icon: Dumbbell },
             { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
+            { path: '/form-lab', label: 'מעבדת טכניקה', icon: Camera },
+            { path: '/exercises', label: 'ספריית תרגילים', icon: BookOpen },
             { path: '/progress', label: 'התקדמות', icon: TrendingUp },
             { path: '/templates', label: 'תבניות', icon: CalendarDays },
             { path: '/cardio', label: 'אירובי וספורט', icon: Activity },
@@ -190,6 +194,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         items: [
           { path: '/', label: 'בית', icon: LayoutDashboard },
           { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
+          { path: '/form-lab', label: 'מעבדת טכניקה', icon: Camera },
+          { path: '/exercises', label: 'ספריית תרגילים', icon: BookOpen },
           { path: '/progress', label: 'התקדמות וסטטיסטיקות', icon: TrendingUp },
           { path: '/templates', label: 'תבניות אימון', icon: ClipboardList },
           { path: '/program', label: 'תוכנית 12 שבועות', icon: CalendarDays },

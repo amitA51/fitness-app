@@ -140,7 +140,7 @@ export function NotificationsSection({
                       aria-pressed={active}
                       aria-label={day.label}
                       onClick={() => schedule.toggleDay(day.value)}
-                      className="focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:outline-none"
+                      className="focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:outline-none active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
                       style={{
                         minHeight: '44px',
                         fontFamily: 'var(--font-body)',
@@ -148,14 +148,16 @@ export function NotificationsSection({
                         fontWeight: 600,
                         borderRadius: 12,
                         cursor: 'pointer',
-                        border: '1px solid var(--fs-surface-2)',
+                        border: active
+                          ? '1px solid var(--fs-edge)'
+                          : '1px solid var(--color-border-strong)',
                         // The SELECTION pair, identical to the rest-time chips in
                         // WorkoutPrefsSection one card above — a chip is a
                         // selection, not a call to action, so it must not wear the
                         // mint action fill.
                         ...(active
                           ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
-                          : { background: 'transparent', color: 'var(--fs-muted)' }),
+                          : { background: 'transparent', color: 'var(--fs-ink)' }),
                       }}
                     >
                       {day.short}
@@ -178,13 +180,14 @@ export function NotificationsSection({
                 value={schedule.time}
                 aria-label="שעת התזכורת"
                 onChange={(event) => schedule.setTime(event.target.value)}
+                className="focus-ring"
                 style={{
                   minHeight: '44px',
                   padding: '0 12px',
                   fontFamily: 'var(--font-mono)',
                   fontSize: '15px',
                   borderRadius: 12,
-                  border: '1px solid var(--fs-surface-2)',
+                  border: '1px solid var(--color-border-strong)',
                   background: 'var(--fs-surface-2)',
                   color: 'var(--fs-ink)',
                 }}
@@ -245,7 +248,12 @@ function RealtimePushRow({
       <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
         <div
           className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
-          style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-heading)' }}
+          style={{
+            background: 'var(--fs-surface-2)',
+            color: 'var(--fs-heading)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 12,
+          }}
         >
           <Bell size={15} aria-hidden="true" />
         </div>

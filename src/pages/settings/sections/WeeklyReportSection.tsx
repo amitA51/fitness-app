@@ -90,7 +90,7 @@ export function WeeklyReportSection({
                 color: 'var(--fs-ink)',
                 background: 'var(--fs-surface-2)',
                 padding: '12px',
-                border: '1px solid var(--fs-primary)',
+                border: '1px solid var(--color-border-strong)',
                 borderRadius: 12,
                 textAlign: 'start',
               }}

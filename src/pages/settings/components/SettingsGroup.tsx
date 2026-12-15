@@ -43,8 +43,8 @@ export function SettingsGroup({
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
             fontSize: 20,
-            letterSpacing: '-0.01em',
-            color: 'var(--fs-ink)',
+            letterSpacing: '-0.015em',
+            color: 'var(--fs-heading)',
             margin: 0,
             textAlign: 'start',
           }}

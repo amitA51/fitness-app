@@ -12,18 +12,18 @@ export function GhostLink({ children, onClick }: GhostLinkProps) {
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center justify-center gap-2 transition-colors hover:opacity-80"
+      className="focus-ring inline-flex items-center justify-center gap-1.5 rounded-xl transition-[color,background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100"
       style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: '12px',
+        fontFamily: 'var(--font-body)',
+        fontSize: '14px',
+        fontWeight: 600,
         color: 'var(--fs-muted)',
-        letterSpacing: '-0.01em',
         minHeight: '44px',
         minWidth: '44px',
         background: 'none',
         border: 'none',
         cursor: 'pointer',
-        padding: '8px',
+        padding: '8px 10px',
       }}
     >
       {children}

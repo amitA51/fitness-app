@@ -120,32 +120,62 @@ export const WorkoutsTab = memo(function WorkoutsTab({
   if (!isLoading && sessions.length === 0) {
     return (
       <div className="space-y-4">
-        <SectionCard rail={false}>
-          <div className="flex flex-col items-center py-10 text-center gap-3">
-            <Dumbbell size={36} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+        <SectionCard rail={false} style={{ border: '1px solid var(--color-border)' }}>
+          <div className="flex flex-col items-center py-10 text-center gap-4 px-2">
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 9999,
+                background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
+                color: 'var(--fs-accent-text)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <Dumbbell size={26} strokeWidth={1.75} aria-hidden="true" />
+            </div>
             <div style={{ display: 'grid', gap: 8, maxWidth: 280 }}>
-              <p
+              <h2
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 600,
-                  fontSize: 18,
+                  fontSize: 22,
+                  letterSpacing: '-0.022em',
                   color: 'var(--fs-ink)',
                   margin: 0,
                 }}
               >
                 עדיין אין אימונים
-              </p>
-              <p style={{ fontSize: 14, color: 'var(--fs-muted)', margin: 0, lineHeight: 1.5 }}>
+              </h2>
+              <p
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 14,
+                  color: 'var(--fs-muted)',
+                  margin: 0,
+                  lineHeight: 1.5,
+                }}
+              >
                 האימון הראשון יופיע כאן עם נפח, משך ותרגילים.
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate('/templates')}
-              className="btn-primary"
-              style={{ minHeight: 48, paddingInline: 20 }}
+              className="start-workout-btn focus-ring motion-reduce:active:scale-100"
+              style={{ maxWidth: 300, whiteSpace: 'nowrap' }}
             >
               בחרו תבנית והתחילו
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/workout')}
+              className="cta-ghost focus-ring motion-reduce:active:scale-100"
+              style={{ whiteSpace: 'nowrap' }}
+            >
+              או אימון ריק
             </button>
           </div>
         </SectionCard>
@@ -185,34 +215,92 @@ export const WorkoutsTab = memo(function WorkoutsTab({
                   ariaLabel="טווח זמן למגמת הנפח"
                   idPrefix="volume-range"
                 />
-                {volumeData.length >= 3 ? (
-                  <div>
-                    <ChartSummary
-                      kicker={`מגמת נפח · ${RANGE_LABEL_HE[range]} · ${volumeData.length} אימונים`}
+                <div
+                  id={`volume-range-panel-${range}`}
+                  role="tabpanel"
+                  aria-labelledby={`volume-range-tab-${range}`}
+                >
+                  {volumeData.length >= 3 ? (
+                    <div className="space-y-2">
+                      <ChartSummary
+                        kicker={`מגמת נפח · ${RANGE_LABEL_HE[range]} · ${volumeData.length} אימונים`}
+                      >
+                        {volumeSentence}
+                      </ChartSummary>
+                      <TrendChartCard
+                        title="מגמת נפח"
+                        data={volumeData}
+                        ariaLabel="מגמת נפח האימונים לאורך זמן"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 10,
+                        paddingBlock: 16,
+                        paddingInline: 14,
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--fs-surface-2)',
+                        border: '1px solid var(--color-border)',
+                        textAlign: 'center',
+                      }}
                     >
-                      {volumeSentence}
-                    </ChartSummary>
-                    <TrendChartCard
-                      title="מגמת נפח"
-                      data={volumeData}
-                      ariaLabel="מגמת נפח האימונים לאורך זמן"
-                    />
-                  </div>
-                ) : (
-                  <p
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 11,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-muted)',
-                      textAlign: 'center',
-                      padding: '12px 0',
-                      margin: 0,
-                    }}
-                  >
-                    אין מספיק אימונים בטווח הזה — בחרו טווח רחב יותר
-                  </p>
-                )}
+                      <p
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 13,
+                          lineHeight: 1.45,
+                          color: 'var(--fs-muted)',
+                          margin: 0,
+                        }}
+                      >
+                        {range !== 'Y' ? (
+                          <>
+                            נדרשים לפחות{' '}
+                            <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
+                              3
+                            </span>{' '}
+                            אימונים בטווח להצגת מגמה — אפשר להרחיב את הטווח.
+                          </>
+                        ) : (
+                          <>
+                            נדרשים לפחות{' '}
+                            <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
+                              3
+                            </span>{' '}
+                            אימונים כדי להציג מגמת נפח.
+                          </>
+                        )}
+                      </p>
+                      {range !== 'Y' && (
+                        <button
+                          type="button"
+                          onClick={() => setRange('Y')}
+                          className="focus-ring inline-flex items-center justify-center transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
+                          style={{
+                            minHeight: 44,
+                            paddingBlock: 8,
+                            paddingInline: 16,
+                            borderRadius: 'var(--radius-full)',
+                            background: 'var(--fs-surface)',
+                            border: '1px solid var(--color-border)',
+                            color: 'var(--fs-accent-text)',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 13,
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          הצגת שנה שלמה
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </AdvancedSection>
           </div>

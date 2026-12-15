@@ -7,7 +7,7 @@ import { ConsistencyScore } from '../../../components/insights/ConsistencyScore'
 import { MuscleBalanceInsight } from '../../../components/insights/MuscleBalanceInsight';
 import { MuscleDistribution } from '../../../components/insights/MuscleDistribution';
 import { MuscleVolumeLandmarks } from '../../../components/insights/MuscleVolumeLandmarks';
-import { VerdictLine, VerdictNumber } from '../../../components/insights/VerdictLine';
+import { VerdictLine } from '../../../components/insights/VerdictLine';
 import { HeroStat } from '../../../components/ui/HeroStat';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { useWorkoutStreak } from '../../../hooks/useWorkoutStreak';
@@ -25,7 +25,7 @@ import { getDeclaredDaysPerWeek } from '../../../services/trainingProfile';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { formatVolume } from '../../../utils/dateUtils';
 import { weeklyTarget } from '../../../utils/trainingWeek';
-import { zoneColor } from '../../../utils/zoneColor';
+import type { Zone } from '../../../utils/zoneColor';
 import { LevelCard } from '../components/LevelCard';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { StrengthSnapshotCard } from '../components/StrengthSnapshotCard';
@@ -62,10 +62,31 @@ class SafeAiCardBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
+/**
+ * Text-safe zone color clearing WCAG AA (>=4.5:1) across Fresh Steel light,
+ * Obsidian dark, and High-Contrast. Raw `--fs-accent` / `--fs-warn` are fill
+ * tokens and fall below AA as small text on light surfaces.
+ */
+function zoneTextColor(zone: Zone): string {
+  switch (zone) {
+    case 'good':
+      return 'var(--fs-accent-text)';
+    case 'attention':
+      return 'var(--atmo-strength-text)';
+    case 'neutral':
+      return 'var(--fs-muted)';
+  }
+}
+
+/** Natural Hebrew `ב` preposition attachment (Hebrew word → `ב`, Latin → `ב-`). */
+function withHebrewIn(label: string): string {
+  return `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
+}
+
 // The answer Progress opens on: one headline ("אתם מתקדמים" / "נתקעתם ב...")
 // and one line of evidence. Plain text on the page, no card: the strength
 // snapshot directly under it is the detail. The headline stays ink in both
-// cases; only the evidence number carries a zone colour.
+// cases; only the evidence number carries a text-safe zone colour.
 function ProgressAnswerLine({
   answer,
   onOpenPlateau,
@@ -74,21 +95,31 @@ function ProgressAnswerLine({
   onOpenPlateau?: () => void;
 }) {
   const label = exerciseLabel(answer.exerciseName);
-  // Hebrew attaches the preposition; a Latin name gets a maqaf ("ב-Squat").
-  const inLabel = `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
-  const othersUp =
-    answer.kind === 'stalled' && answer.othersUp > 0
-      ? answer.othersUp === 1
-        ? ' · תרגיל אחר עולה'
-        : ` · ${answer.othersUp} תרגילים אחרים עולים`
-      : '';
+  const inLabel = withHebrewIn(label);
+  const othersUpNode =
+    answer.kind === 'stalled' && answer.othersUp > 0 ? (
+      answer.othersUp === 1 ? (
+        ' · תרגיל אחר עולה'
+      ) : (
+        <>
+          {' · '}
+          <span dir="ltr" className="kinetic-number">
+            {answer.othersUp}
+          </span>{' '}
+          תרגילים אחרים עולים
+        </>
+      )
+    ) : null;
 
   return (
-    <section aria-labelledby="progress-answer" style={{ display: 'grid', gap: 6, paddingTop: 4 }}>
+    <section
+      aria-labelledby="progress-answer"
+      style={{ display: 'grid', gap: 6, paddingBlockStart: 4 }}
+    >
       <span
         style={{
           fontFamily: 'var(--font-mono)',
-          fontSize: 10,
+          fontSize: 11,
           letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
         }}
@@ -107,7 +138,13 @@ function ProgressAnswerLine({
           color: 'var(--fs-ink)',
         }}
       >
-        {answer.kind === 'progressing' ? 'אתם מתקדמים' : `נתקעתם ${inLabel}`}
+        {answer.kind === 'progressing' ? (
+          'אתם מתקדמים'
+        ) : (
+          <>
+            נתקעתם <bdi>{inLabel}</bdi>
+          </>
+        )}
       </h2>
       <p
         style={{
@@ -121,34 +158,50 @@ function ProgressAnswerLine({
       >
         {answer.kind === 'progressing' ? (
           <>
-            {label} <VerdictNumber value={`+${answer.deltaKg}`} zone="good" /> ק״ג מול 4 השבועות
-            הקודמים
+            <bdi>{label}</bdi>{' '}
+            <span
+              className="kinetic-number"
+              dir="ltr"
+              style={{ fontWeight: 700, color: zoneTextColor('good') }}
+            >
+              +{answer.deltaKg}
+            </span>{' '}
+            ק״ג מול 4 השבועות הקודמים
           </>
         ) : answer.deltaKg < 0 ? (
           <>
-            ירידה של <VerdictNumber value={Math.abs(answer.deltaKg)} zone="attention" /> ק״ג מול 4
-            השבועות הקודמים{othersUp}
+            ירידה של{' '}
+            <span
+              className="kinetic-number"
+              dir="ltr"
+              style={{ fontWeight: 700, color: zoneTextColor('attention') }}
+            >
+              {Math.abs(answer.deltaKg)}
+            </span>{' '}
+            ק״ג מול 4 השבועות הקודמים{othersUpNode}
           </>
         ) : (
-          <>אותו משקל כמו ב-4 השבועות הקודמים{othersUp}</>
+          <>אותו משקל כמו ב-4 השבועות הקודמים{othersUpNode}</>
         )}
       </p>
       {answer.kind === 'stalled' && onOpenPlateau && (
-        <div style={{ paddingTop: 4 }}>
+        <div style={{ paddingBlockStart: 4 }}>
           <button
             type="button"
             onClick={onOpenPlateau}
-            className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+            className="focus-ring inline-flex items-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               minHeight: 44,
-              padding: '8px 14px',
+              paddingBlock: 8,
+              paddingInline: 16,
               borderRadius: 'var(--radius-full)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 40%, var(--color-border))',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
               background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
               color: 'var(--fs-accent-text)',
               fontFamily: 'var(--font-body)',
               fontSize: 13,
               fontWeight: 700,
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
             }}
           >
@@ -176,40 +229,40 @@ function CountUpValue({
   const ref = useRef<HTMLSpanElement>(null);
   useCountUp(ref, value, { delay, ...(format ? { format } : {}) });
   return (
-    <span ref={ref} dir="ltr">
+    <span ref={ref} dir="ltr" className="kinetic-number">
       {format ? format(value) : value}
     </span>
   );
 }
 
-// Mono "vs last week" delta chip. Color comes from the zone vocabulary
-// (up=good/accent, down=attention/warn) — never lime. The chip owns the sign;
-// `format` receives the absolute magnitude.
+// Mono "vs last week" delta chip. Color comes from the text-safe zone vocabulary
+// (up=good/accent-text, down=attention/strength-text) — never lime. The chip owns
+// the sign; `format` receives the absolute magnitude.
 //
 // A FLAT delta renders NOTHING. It used to print a bare muted "0" with no sign,
 // no icon and no baseline under "אימונים", which read as the week's second
 // number rather than as "same as last week".
 function DeltaChip({ delta, format }: { delta: StatDelta; format: (v: number) => string }) {
   if (!delta.hasPrev || delta.diff === 0) return null;
-  const color = zoneColor(delta.zone);
+  const color = zoneTextColor(delta.zone);
   const up = delta.diff > 0;
   return (
     <span
       className="mt-1 inline-flex items-center gap-1"
       style={{
         fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 700,
         letterSpacing: '-0.01em',
         color,
       }}
     >
       {up ? (
-        <TrendingUp size={11} aria-hidden="true" />
+        <TrendingUp size={12} aria-hidden="true" />
       ) : (
-        <TrendingDown size={11} aria-hidden="true" />
+        <TrendingDown size={12} aria-hidden="true" />
       )}
-      <span dir="ltr">
+      <span dir="ltr" className="kinetic-number">
         {up ? '+' : '−'}
         {format(Math.abs(delta.diff))}
       </span>
@@ -274,11 +327,11 @@ export const OverviewTab = memo(function OverviewTab({
 
   if (sessions.length === 0) {
     return (
-      <div className="page-stack" style={{ paddingTop: 4 }}>
+      <div className="page-stack" style={{ paddingBlockStart: 4 }}>
         <div className="section-heading">
           <h2 className="section-heading-title">סקירה</h2>
         </div>
-        <div className="fs-surface-card-soft">
+        <div className="fs-surface-card-soft" style={{ border: '1px solid var(--color-border)' }}>
           <div className="flex flex-col items-center py-8 text-center gap-5 px-2">
             <div
               style={{
@@ -286,6 +339,7 @@ export const OverviewTab = memo(function OverviewTab({
                 height: 56,
                 borderRadius: 9999,
                 background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
                 color: 'var(--fs-accent-text)',
                 display: 'grid',
                 placeItems: 'center',
@@ -294,7 +348,7 @@ export const OverviewTab = memo(function OverviewTab({
               <Trophy size={26} strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div style={{ display: 'grid', gap: 8, maxWidth: 300 }}>
-              <p
+              <h3
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 600,
@@ -305,7 +359,7 @@ export const OverviewTab = memo(function OverviewTab({
                 }}
               >
                 האימון הראשון פותח את המעקב
-              </p>
+              </h3>
               <p
                 style={{
                   fontSize: 15,
@@ -334,27 +388,35 @@ export const OverviewTab = memo(function OverviewTab({
                 (label, i) => (
                   <li key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span
-                      aria-hidden
+                      aria-hidden="true"
+                      dir="ltr"
+                      className="kinetic-number"
                       style={{
                         width: 28,
                         height: 28,
                         borderRadius: 999,
-                        /* Accent-tinted ring (matches the FirstRunHero steps):
-                           the flat surface fill vanished against the dark card. */
                         background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
-                        border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, transparent)',
-                        color: 'var(--fs-accent-2)',
+                        border:
+                          '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+                        color: 'var(--fs-accent-text)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontSize: 13,
-                        fontWeight: 600,
+                        fontWeight: 700,
                         flexShrink: 0,
                       }}
                     >
                       {i + 1}
                     </span>
-                    <span style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.01em' }}>
+                    <span
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 500,
+                        letterSpacing: '-0.01em',
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
                       {label}
                     </span>
                   </li>
@@ -364,12 +426,17 @@ export const OverviewTab = memo(function OverviewTab({
             <button
               type="button"
               onClick={() => navigate('/templates')}
-              className="start-workout-btn"
-              style={{ maxWidth: 300 }}
+              className="start-workout-btn focus-ring motion-reduce:active:scale-100"
+              style={{ maxWidth: 300, whiteSpace: 'nowrap' }}
             >
               בחרו תבנית והתחילו
             </button>
-            <button type="button" onClick={() => navigate('/workout')} className="cta-ghost">
+            <button
+              type="button"
+              onClick={() => navigate('/workout')}
+              className="cta-ghost focus-ring motion-reduce:active:scale-100"
+              style={{ whiteSpace: 'nowrap' }}
+            >
               או אימון ריק
             </button>
           </div>
@@ -385,13 +452,14 @@ export const OverviewTab = memo(function OverviewTab({
       (item) => item.exerciseName.trim().toLowerCase() === normalized
     );
     if (matched) {
+      const matchedInLabel = withHebrewIn(exerciseLabel(matched.exerciseName));
       setActiveAlert({
         kind: 'plateau',
         severity: matched.severity,
         title:
           matched.status === 'declining'
-            ? `ירידה בביצועים ב-${exerciseLabel(matched.exerciseName)}`
-            : `תקיעה מתמשכת ב-${exerciseLabel(matched.exerciseName)}`,
+            ? `ירידה בביצועים ${matchedInLabel}`
+            : `תקיעה מתמשכת ${matchedInLabel}`,
         summary: matched.reason,
         exerciseName: matched.exerciseName,
         reasons: [matched.reason],
@@ -399,10 +467,11 @@ export const OverviewTab = memo(function OverviewTab({
       return;
     }
     const label = exerciseLabel(answer.exerciseName);
+    const inLabel = withHebrewIn(label);
     setActiveAlert({
       kind: 'plateau',
       severity: answer.deltaKg < 0 ? 'high' : 'medium',
-      title: `תקיעה ב-${label}`,
+      title: `תקיעה ${inLabel}`,
       summary:
         answer.deltaKg < 0
           ? `ירידה של ${Math.abs(answer.deltaKg)} ק״ג ב-1RM משוער מול 4 השבועות הקודמים.`
@@ -410,8 +479,8 @@ export const OverviewTab = memo(function OverviewTab({
       exerciseName: answer.exerciseName,
       reasons: [
         answer.deltaKg < 0
-          ? `ירידה של ${Math.abs(answer.deltaKg)} ק״ג ב-${label} מול 4 השבועות הקודמים`
-          : `אותו משקל ב-${label} כמו ב-4 השבועות הקודמים`,
+          ? `ירידה של ${Math.abs(answer.deltaKg)} ק״ג ${inLabel} מול 4 השבועות הקודמים`
+          : `אותו משקל ${inLabel} כמו ב-4 השבועות הקודמים`,
       ],
     });
   };
@@ -428,7 +497,13 @@ export const OverviewTab = memo(function OverviewTab({
       ) : (
         <VerdictLine kicker="סיכום השבוע">
           {verdict.lead}
-          <VerdictNumber value={verdict.count} zone={verdict.zone} />
+          <span
+            className="kinetic-number"
+            dir="ltr"
+            style={{ fontWeight: 700, color: zoneTextColor(verdict.zone) }}
+          >
+            {verdict.count}
+          </span>
           {verdict.tail}
         </VerdictLine>
       )}
@@ -439,17 +514,20 @@ export const OverviewTab = memo(function OverviewTab({
           <button
             type="button"
             onClick={() => setActiveAlert(plateauReport.topAlert)}
-            className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
+            className="focus-ring inline-flex items-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
             style={{
               minHeight: 44,
-              padding: '8px 14px',
+              paddingBlock: 8,
+              paddingInline: 16,
               borderRadius: 'var(--radius-full)',
-              border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, var(--color-border))',
-              background: 'color-mix(in srgb, var(--fs-warn) 12%, var(--fs-surface))',
-              color: 'var(--fs-warn)',
+              border:
+                '1px solid color-mix(in srgb, var(--atmo-strength-accent) 45%, var(--color-border))',
+              background: 'color-mix(in srgb, var(--atmo-strength-accent) 12%, var(--fs-surface))',
+              color: 'var(--atmo-strength-text)',
               fontFamily: 'var(--font-body)',
               fontSize: 13,
               fontWeight: 700,
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
             }}
           >
@@ -463,13 +541,13 @@ export const OverviewTab = memo(function OverviewTab({
           Snapshot when backing the opening answer) on desktop. */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch">
         <div className="lg:col-span-5 min-w-0 flex flex-col">
-          <SectionCard>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-              <Flame size={16} style={{ color: zoneColor(verdict.zone) }} aria-hidden="true" />
+          <SectionCard style={{ border: '1px solid var(--color-border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlockEnd: 14 }}>
+              <Flame size={16} style={{ color: zoneTextColor(verdict.zone) }} aria-hidden="true" />
               <span
                 style={{
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
+                  fontSize: 11,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                 }}
@@ -478,7 +556,13 @@ export const OverviewTab = memo(function OverviewTab({
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 12,
+              }}
+            >
               <div style={{ minWidth: 0 }}>
                 <HeroStat
                   value={
@@ -487,7 +571,7 @@ export const OverviewTab = memo(function OverviewTab({
                     target === null ? (
                       <CountUpValue value={weekly.count} />
                     ) : (
-                      <span dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                      <span dir="ltr" className="kinetic-number" style={{ whiteSpace: 'nowrap' }}>
                         <CountUpValue value={weekly.count} />
                         <span style={{ color: 'var(--fs-muted)', fontSize: '0.62em' }}>
                           {' / '}
@@ -524,9 +608,11 @@ export const OverviewTab = memo(function OverviewTab({
             {hasAnyDelta && (
               <p
                 style={{
-                  margin: '12px 0 0',
-                  fontFamily: 'var(--font-hebrew)',
-                  fontSize: 11,
+                  marginBlockStart: 12,
+                  marginBlockEnd: 0,
+                  marginInline: 0,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
                   lineHeight: 1.4,
                   color: 'var(--fs-muted)',
                 }}
@@ -568,13 +654,13 @@ export const OverviewTab = memo(function OverviewTab({
         {/* Recent PRs — pulled from the same prService source as the Strength board */}
         {latestPRs.length > 0 && (
           <div className="lg:col-span-5 min-w-0">
-            <SectionCard>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <Trophy size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
+            <SectionCard style={{ border: '1px solid var(--color-border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlockEnd: 12 }}>
+                <Trophy size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
                 <span
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
+                    fontSize: 11,
                     letterSpacing: '-0.01em',
                     color: 'var(--fs-muted)',
                   }}
@@ -582,61 +668,77 @@ export const OverviewTab = memo(function OverviewTab({
                   שיאים אחרונים
                 </span>
               </div>
-              <div style={{ display: 'grid', gap: 6 }}>
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                  display: 'grid',
+                  gap: 8,
+                }}
+              >
                 {latestPRs.map((pr) => {
                   const fresh = isRecentPR(pr);
+                  const displayExercise = pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName;
                   return (
-                    <div
+                    <li
                       key={pr.id}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 12,
-                        padding: '10px 12px',
+                        paddingBlock: 10,
+                        paddingInline: 12,
                         background: 'var(--fs-surface-2)',
-                        borderRadius: 10,
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--color-border)',
                         // Trailing-edge accent: in RTL the visual trailing edge is the
                         // inline-end (left). Anchors the row without a full rail.
-                        borderInlineEnd: '2px solid var(--fs-accent)',
+                        borderInlineEnd: '3px solid var(--fs-accent)',
                       }}
                     >
-                      {/* Exercise name demoted: small, medium weight, muted. */}
                       <span
                         style={{
-                          fontFamily: 'var(--font-hebrew)',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: 'var(--fs-muted)',
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: 'var(--fs-ink)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                           minWidth: 0,
                         }}
                       >
-                        {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
+                        <bdi>{displayExercise}</bdi>
                       </span>
                       <div
                         style={{
                           display: 'flex',
                           alignItems: 'baseline',
-                          gap: 5,
+                          gap: 6,
                           flexShrink: 0,
                         }}
                       >
                         {/* Lime dot ONLY when the PR was earned recently (celebration). */}
                         {fresh && (
-                          <span
-                            aria-label="שיא חדש"
-                            style={{
-                              alignSelf: 'center',
-                              width: 7,
-                              height: 7,
-                              borderRadius: '50%',
-                              background: 'var(--fs-signal)',
-                              marginInlineEnd: 2,
-                            }}
-                          />
+                          <>
+                            <span
+                              aria-hidden="true"
+                              title="שיא חדש"
+                              style={{
+                                alignSelf: 'center',
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: 'var(--fs-signal)',
+                                border:
+                                  '1px solid color-mix(in srgb, var(--fs-ink) 28%, transparent)',
+                                marginInlineEnd: 2,
+                              }}
+                            />
+                            <span className="sr-only">שיא חדש</span>
+                          </>
                         )}
                         {/* Weight is the anchor — hero-like display number, LTR. */}
                         <span
@@ -656,19 +758,23 @@ export const OverviewTab = memo(function OverviewTab({
                         <span
                           style={{
                             fontFamily: 'var(--font-mono)',
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight: 700,
                             color: 'var(--fs-muted)',
                             letterSpacing: '-0.01em',
+                            whiteSpace: 'nowrap',
                           }}
                         >
-                          ק״ג × {pr.reps}
+                          ק״ג ×{' '}
+                          <span dir="ltr" className="kinetic-number">
+                            {pr.reps}
+                          </span>
                         </span>
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </SectionCard>
           </div>
         )}

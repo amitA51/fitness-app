@@ -7,6 +7,7 @@ import { AlertCircle, Check, ChevronRight, Mail } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { Button } from '../../../components/ui/Button';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { authErrorMessage } from '../../../services/authErrors';
 import { resetPassword } from '../../../services/supabaseAuth';
 import { pageVariants, slideFromLeft, staggerContainer, staggerItem } from '../animations';
@@ -23,6 +24,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const validate = useCallback((): boolean => {
     const newErrors: ValidationErrors = {};
@@ -65,9 +67,11 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         className="flex flex-col items-center justify-center flex-1 px-5 py-8 text-center"
       >
         <m.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 15 }}
+          initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
+          animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+          transition={
+            reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 200, damping: 15 }
+          }
           className="w-20 h-20 flex items-center justify-center mb-6"
           style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
         >
@@ -79,9 +83,10 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           style={{
-            fontFamily: 'var(--font-body)',
-            fontWeight: 700,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 600,
             fontSize: '28px',
+            letterSpacing: '-0.02em',
             color: 'var(--fs-ink)',
             marginBottom: '12px',
           }}
@@ -187,7 +192,10 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
               type="email"
               inputMode="email"
               value={form.email}
-              onChange={(val) => setForm((f) => ({ ...f, email: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, email: val }));
+                if (errors.email || errors.general) setErrors({});
+              }}
               placeholder="name@example.co.il"
               icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
@@ -204,7 +212,8 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
               style={{
                 background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                borderRadius: 12,
+                borderInlineStartWidth: '4px',
+                borderRadius: 'var(--radius-asymmetric)',
               }}
             >
               <AlertCircle

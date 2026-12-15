@@ -198,6 +198,16 @@ export default function Dashboard() {
     navigate('/ai-coach');
   }, [navigate]);
 
+  const openFormLab = useCallback(() => {
+    setIsStartSheetOpen(false);
+    navigate('/form-lab');
+  }, [navigate]);
+
+  const openExercises = useCallback(() => {
+    setIsStartSheetOpen(false);
+    navigate('/exercises');
+  }, [navigate]);
+
   const openRecoveryModal = useCallback(() => {
     setRecoveryModalMounted(true);
     setIsRecoveryModalOpen(true);
@@ -317,6 +327,8 @@ export default function Dashboard() {
       onOpenRecovery={goToRecovery}
       onOpenAiCoach={openAiCoach}
       onOpenSmartBuilder={openSmartBuilder}
+      onOpenFormLab={openFormLab}
+      onOpenExercises={openExercises}
       onQuickLogRecovery={openRecoveryModal}
       hasRecoveryToday={Boolean(todayRecoveryLog)}
     />
@@ -325,10 +337,9 @@ export default function Dashboard() {
   return (
     <div
       dir="rtl"
-      className="ambient-mesh ambient-mesh-soft"
+      className="ambient-mesh ambient-mesh-soft min-h-screen min-h-[100dvh]"
       style={{
         background: 'var(--fs-bg)',
-        minHeight: '100dvh',
         touchAction: 'pan-y',
         WebkitOverflowScrolling: 'touch',
       }}
@@ -356,7 +367,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={openStartSheet}
-                className="cta-ghost focus-ring"
+                className="cta-ghost focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
                 aria-haspopup="dialog"
                 aria-expanded={isStartSheetOpen}
                 style={{ width: '100%', gap: 6 }}
@@ -377,7 +388,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={openStartSheet}
-                className="home-start-cta focus-ring"
+                className="home-start-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                 aria-haspopup="dialog"
                 aria-expanded={isStartSheetOpen}
                 aria-label={hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
@@ -425,9 +436,9 @@ export default function Dashboard() {
                     style={{
                       fontFamily: 'var(--font-body)',
                       fontSize: 13,
-                      fontWeight: 500,
+                      fontWeight: 600,
                       letterSpacing: '-0.01em',
-                      opacity: 0.88,
+                      opacity: 0.9,
                       lineHeight: 1.3,
                     }}
                   >
@@ -451,7 +462,7 @@ export default function Dashboard() {
                     flexShrink: 0,
                   }}
                 >
-                  <Play size={20} aria-hidden="true" className="rtl:-scale-x-100" />
+                  <Play size={20} aria-hidden="true" />
                 </span>
               </button>
 

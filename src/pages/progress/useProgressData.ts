@@ -158,6 +158,9 @@ export function useProgressData(): ProgressData {
 
   useEffect(() => {
     void reload();
+    return () => {
+      requestSeqRef.current += 1;
+    };
   }, [reload]);
 
   // Live subscriptions: refresh after Strava imports, cloud Realtime sync,

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
 import { Button } from '../../../components/ui/Button';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { type AuthErrorKind, authErrorMessage } from '../../../services/authErrors';
 import {
   passwordRuleError,
@@ -57,6 +58,7 @@ export function SignUpStep({
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendErrorKind, setResendErrorKind] = useState<AuthErrorKind | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const validate = useCallback((): boolean => {
     const newErrors: ValidationErrors = {};
@@ -165,9 +167,13 @@ export function SignUpStep({
         className="flex flex-col items-center justify-center flex-1 px-5 py-8 text-center"
       >
         <m.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
+          initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
+          animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+          transition={
+            reducedMotion
+              ? { duration: 0.1 }
+              : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+          }
           className="w-20 h-20 flex items-center justify-center mb-6"
           style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
         >
@@ -247,7 +253,7 @@ export function SignUpStep({
             type="button"
             onClick={handleResend}
             disabled={resendCooldown > 0 || resendStatus === 'sending'}
-            className="focus-ring active:scale-[0.98] transition-transform disabled:active:scale-100"
+            className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform disabled:active:scale-100"
             style={{
               minHeight: '44px',
               minWidth: '44px',
@@ -262,11 +268,19 @@ export function SignUpStep({
               opacity: resendStatus === 'sending' ? 0.6 : 1,
             }}
           >
-            {resendStatus === 'sending'
-              ? 'שולחים…'
-              : resendCooldown > 0
-                ? `שליחה חוזרת בעוד ${resendCooldown} שנ׳`
-                : 'לא קיבלתם? שלחו שוב'}
+            {resendStatus === 'sending' ? (
+              'שולחים…'
+            ) : resendCooldown > 0 ? (
+              <>
+                שליחה חוזרת בעוד{' '}
+                <span className="kinetic-number" dir="ltr">
+                  {resendCooldown}
+                </span>{' '}
+                שנ׳
+              </>
+            ) : (
+              'לא קיבלתם? שלחו שוב'
+            )}
           </button>
 
           <p
@@ -316,9 +330,13 @@ export function SignUpStep({
           <m.div variants={staggerItem}>
             {/* Icon-in-colored-box with spring scale — shared confirmation motif */}
             <m.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
+              initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
+              animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0.1 }
+                  : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+              }
               className="w-14 h-14 flex items-center justify-center mb-4"
               style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
             >
@@ -372,7 +390,11 @@ export function SignUpStep({
               label="שם מלא"
               type="text"
               value={form.fullName}
-              onChange={(val) => setForm((f) => ({ ...f, fullName: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, fullName: val }));
+                if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="ישראל ישראלי"
               icon={<User size={16} aria-hidden="true" />}
               error={errors.fullName}
@@ -388,7 +410,11 @@ export function SignUpStep({
               type="email"
               inputMode="email"
               value={form.email}
-              onChange={(val) => setForm((f) => ({ ...f, email: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, email: val }));
+                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="name@example.co.il"
               icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
@@ -416,7 +442,11 @@ export function SignUpStep({
             <AnnualPasswordInput
               label="סיסמה"
               value={form.password}
-              onChange={(val) => setForm((f) => ({ ...f, password: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, password: val }));
+                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="לפחות 8 תווים, אות וספרה"
               error={errors.password}
               autoComplete="new-password"
@@ -459,7 +489,12 @@ export function SignUpStep({
             <AnnualPasswordInput
               label="אישור סיסמה"
               value={form.confirmPassword}
-              onChange={(val) => setForm((f) => ({ ...f, confirmPassword: val }))}
+              onChange={(val) => {
+                setForm((f) => ({ ...f, confirmPassword: val }));
+                if (errors.confirmPassword)
+                  setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                if (generalError) setGeneralError('');
+              }}
               placeholder="הקלידו שוב את הסיסמה"
               error={errors.confirmPassword}
               autoComplete="new-password"
@@ -474,17 +509,15 @@ export function SignUpStep({
               role="alert"
               className="p-4 flex items-start gap-3"
               style={{
-                background: 'var(--fs-surface)',
+                background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                // Trailing edge in RTL is the inline-end (left); a thicker error
-                // bar there gives the alert warmth without the sharp box look.
-                borderInlineEndWidth: '4px',
+                borderInlineStartWidth: '4px',
                 borderRadius: 'var(--radius-asymmetric)',
               }}
             >
               <AlertCircle
                 size={18}
-                style={{ color: 'var(--color-error)', flexShrink: 0, marginTop: '1px' }}
+                style={{ color: 'var(--color-error-fg)', flexShrink: 0, marginTop: '1px' }}
                 aria-hidden="true"
               />
               <p
@@ -521,7 +554,7 @@ export function SignUpStep({
               <button
                 type="button"
                 onClick={onSwitchToSignIn}
-                className="focus-ring font-semibold hover:underline"
+                className="focus-ring font-semibold hover:underline active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{
                   background: 'none',
                   border: 'none',
