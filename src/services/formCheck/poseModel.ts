@@ -38,6 +38,13 @@ const stamp = (x: number): number => {
   return lastTs;
 };
 
+/** Tuned MediaPipe confidence thresholds to reject background gym-goers cleanly. */
+export const POSE_CONFIDENCE_THRESHOLDS = {
+  minPoseDetectionConfidence: 0.55,
+  minPosePresenceConfidence: 0.55,
+  minTrackingConfidence: 0.6,
+} as const;
+
 async function create(delegate: 'GPU' | 'CPU'): Promise<PoseLandmarker> {
   const { PoseLandmarker: Landmarker } = await import('@mediapipe/tasks-vision');
   return Landmarker.createFromOptions(
@@ -46,6 +53,7 @@ async function create(delegate: 'GPU' | 'CPU'): Promise<PoseLandmarker> {
       baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate },
       runningMode: 'VIDEO',
       numPoses: 1,
+      ...POSE_CONFIDENCE_THRESHOLDS,
     }
   );
 }

@@ -43,13 +43,25 @@ export function Stage({
         position: 'relative',
         flex: 1,
         minHeight: 0,
-        background: '#000',
+        background: 'var(--fs-rubber)',
         borderRadius: 'var(--radius-xl)',
         overflow: 'hidden',
       }}
     >
-      <video ref={videoRef} playsInline muted controls={controls} style={layer} />
-      <canvas ref={canvasRef} aria-hidden style={{ ...layer, pointerEvents: 'none' }} />
+      <video
+        ref={videoRef}
+        playsInline
+        muted
+        controls={controls}
+        aria-label="תצוגת מצלמה לבדיקת תנועה"
+        style={layer}
+      />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        tabIndex={-1}
+        style={{ ...layer, pointerEvents: 'none' }}
+      />
       {children}
     </div>
   );
@@ -68,8 +80,14 @@ export function BigCount({ value, unit }: { value: number; unit: string }) {
         gap: 6,
         padding: '4px 14px',
         borderRadius: 'var(--radius-full)',
-        background: 'rgba(0,0,0,0.55)',
+        background: 'rgba(10, 14, 15, 0.68)',
+        backdropFilter: 'saturate(180%) blur(10px)',
+        WebkitBackdropFilter: 'saturate(180%) blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
+        boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
         color: INK,
+        pointerEvents: 'none',
+        zIndex: 3,
       }}
     >
       <span
@@ -95,6 +113,8 @@ export function CueBubble({ cue }: { cue: { text: string; bad: boolean } | null 
         bottom: 12,
         display: 'flex',
         justifyContent: 'center',
+        pointerEvents: 'none',
+        zIndex: 4,
       }}
     >
       <span
@@ -121,12 +141,14 @@ export function PillButton({
   primary,
   disabled,
   ariaLabel,
+  style,
 }: {
   children: ReactNode;
   onClick: () => void;
   primary?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  style?: CSSProperties;
 }) {
   return (
     <button
@@ -152,6 +174,7 @@ export function PillButton({
         color: primary ? 'var(--color-ink-on-accent)' : INK,
         background: primary ? 'var(--fs-accent)' : 'rgba(255,255,255,0.12)',
         border: primary ? 'none' : '1px solid rgba(255,255,255,0.18)',
+        ...style,
       }}
     >
       {children}
@@ -191,7 +214,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.id)}
-            className="transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
             style={{
               flex: 1,
               minHeight: 40,

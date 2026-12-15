@@ -17,6 +17,7 @@
 // ============================================================================
 
 import type { Landmark } from './geometry';
+import { createWorldSmoother } from './oneEuroFilter';
 import type { MoveKind } from './rules';
 
 /** A MediaPipe world landmark: metres, origin between the hips. */
@@ -136,6 +137,7 @@ export interface JointCounter {
 export function createJointCounter(spec: CountJoint): JointCounter {
   const sign = spec.rest === 'high' ? 1 : -1; // flip so rest is always "high"
   const [left, right] = TRIPLES[spec.joint];
+  const worldSmoother = createWorldSmoother();
   let side: 0 | 1 | null = null;
   let recent: number[] = [];
   let inRep = false;
@@ -149,19 +151,24 @@ export function createJointCounter(spec: CountJoint): JointCounter {
     Math.min(...ids.map((i) => image[i]?.visibility ?? 0));
 
   /** The 3D angle on the better-seen side, or null when neither is clear. */
-  function read(image: readonly Landmark[], world: readonly Point3[] | null): number | null {
+  function read(
+    image: readonly Landmark[],
+    world: readonly Point3[] | null,
+    t: number
+  ): number | null {
     if (!world || world.length < 33) return null;
+    const smoothWorld = worldSmoother.smooth(world, t, image);
     const vis = [minVis(image, left), minVis(image, right)] as const;
     const best: 0 | 1 = vis[0] >= vis[1] ? 0 : 1;
     if (side == null || vis[best] > vis[side] + SIDE_MARGIN) side = best;
     if (vis[side] < MIN_VIS) return null;
-    const [a, b, c] = (side === 0 ? left : right).map((i) => world[i]);
+    const [a, b, c] = (side === 0 ? left : right).map((i) => smoothWorld[i]);
     return a && b && c ? angle3(a, b, c) : null;
   }
 
   return {
     push(image, world, t) {
-      const v = read(image, world);
+      const v = read(image, world, t);
       seen = v != null;
       value = v;
       if (v == null) return null;
@@ -195,6 +202,7 @@ export function createJointCounter(spec: CountJoint): JointCounter {
       return value;
     },
     reset() {
+      worldSmoother.reset();
       side = null;
       recent = [];
       inRep = false;

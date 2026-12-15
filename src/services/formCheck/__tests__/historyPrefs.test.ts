@@ -136,21 +136,63 @@ describe('form check history', () => {
 
 describe('form check preferences', () => {
   it('defaults to counting with cues on the front camera, ending sets by itself', () => {
-    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false, autoFinish: true });
+    expect(readFormCheckPrefs()).toEqual({
+      voice: 'cue',
+      rear: false,
+      autoFinish: true,
+      showSkeleton: true,
+      showAngles: true,
+      showDemoPip: true,
+    });
   });
 
   it('round-trips and ignores bad values', () => {
-    saveFormCheckPrefs({ voice: 'mute', rear: true, autoFinish: false });
-    expect(readFormCheckPrefs()).toEqual({ voice: 'mute', rear: true, autoFinish: false });
+    saveFormCheckPrefs({
+      voice: 'mute',
+      rear: true,
+      autoFinish: false,
+      showSkeleton: false,
+      showAngles: false,
+      showDemoPip: false,
+    });
+    expect(readFormCheckPrefs()).toEqual({
+      voice: 'mute',
+      rear: true,
+      autoFinish: false,
+      showSkeleton: false,
+      showAngles: false,
+      showDemoPip: false,
+    });
     localStorage.setItem(
       'form_check_prefs_v1',
-      JSON.stringify({ voice: 'loud', rear: 'yes', autoFinish: 'no' })
+      JSON.stringify({
+        voice: 'loud',
+        rear: 'yes',
+        autoFinish: 'no',
+        showSkeleton: 1,
+        showAngles: null,
+        showDemoPip: 'off',
+      })
     );
-    expect(readFormCheckPrefs()).toEqual({ voice: 'cue', rear: false, autoFinish: true });
+    expect(readFormCheckPrefs()).toEqual({
+      voice: 'cue',
+      rear: false,
+      autoFinish: true,
+      showSkeleton: true,
+      showAngles: true,
+      showDemoPip: true,
+    });
   });
 
-  it('keeps the choices saved before auto-finish existed', () => {
+  it('keeps the choices saved before auto-finish and overlay prefs existed', () => {
     localStorage.setItem('form_check_prefs_v1', JSON.stringify({ voice: 'count', rear: true }));
-    expect(readFormCheckPrefs()).toEqual({ voice: 'count', rear: true, autoFinish: true });
+    expect(readFormCheckPrefs()).toEqual({
+      voice: 'count',
+      rear: true,
+      autoFinish: true,
+      showSkeleton: true,
+      showAngles: true,
+      showDemoPip: true,
+    });
   });
 });

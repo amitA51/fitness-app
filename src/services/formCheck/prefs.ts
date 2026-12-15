@@ -14,9 +14,22 @@ export interface FormCheckPrefs {
    * the set and start the rest timer by itself — no tap needed.
    */
   readonly autoFinish: boolean;
+  /** Draw the live skeleton overlay on top of the camera feed. */
+  readonly showSkeleton: boolean;
+  /** Draw the live primary joint angle protractor arc and degree readout. */
+  readonly showAngles: boolean;
+  /** Show the mini exercise demonstration picture-in-picture card. */
+  readonly showDemoPip: boolean;
 }
 
-const DEFAULTS: FormCheckPrefs = { voice: 'cue', rear: false, autoFinish: true };
+const DEFAULTS: FormCheckPrefs = {
+  voice: 'cue',
+  rear: false,
+  autoFinish: true,
+  showSkeleton: true,
+  showAngles: true,
+  showDemoPip: true,
+};
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
 export function readFormCheckPrefs(): FormCheckPrefs {
@@ -29,13 +42,17 @@ export function readFormCheckPrefs(): FormCheckPrefs {
     voice: raw.voice && VOICES.includes(raw.voice) ? raw.voice : DEFAULTS.voice,
     rear: typeof raw.rear === 'boolean' ? raw.rear : DEFAULTS.rear,
     autoFinish: typeof raw.autoFinish === 'boolean' ? raw.autoFinish : DEFAULTS.autoFinish,
+    showSkeleton: typeof raw.showSkeleton === 'boolean' ? raw.showSkeleton : DEFAULTS.showSkeleton,
+    showAngles: typeof raw.showAngles === 'boolean' ? raw.showAngles : DEFAULTS.showAngles,
+    showDemoPip: typeof raw.showDemoPip === 'boolean' ? raw.showDemoPip : DEFAULTS.showDemoPip,
   };
 }
 
-export function saveFormCheckPrefs(prefs: FormCheckPrefs): void {
+export function saveFormCheckPrefs(prefs: Partial<FormCheckPrefs>): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(FORM_CHECK_PREFS_KEY, JSON.stringify(prefs));
+    const merged: FormCheckPrefs = { ...readFormCheckPrefs(), ...prefs };
+    localStorage.setItem(FORM_CHECK_PREFS_KEY, JSON.stringify(merged));
   } catch {
     // Storage full or blocked: the choice just won't be remembered.
   }

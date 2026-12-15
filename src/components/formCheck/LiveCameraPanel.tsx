@@ -2,25 +2,48 @@
 // the one fault that matters, and fills the count into the logged set.
 // Flow and behaviour follow IronM's live form check (Apache-2.0); see
 // services/formCheck for the engine.
-import { ArrowLeft, Camera, Check, RefreshCw } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
 import { type SetPlace, liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import { POSE_DOWNLOAD_MB } from '../../services/formCheck/poseModel';
-import { readFormCheckPrefs, saveFormCheckPrefs } from '../../services/formCheck/prefs';
+import {
+  type FormCheckPrefs,
+  readFormCheckPrefs,
+  saveFormCheckPrefs,
+} from '../../services/formCheck/prefs';
+import {
+  type RecordedClip,
+  type SetRecorder,
+  createSetRecorder,
+  isRecordingSupported,
+} from '../../services/formCheck/recorder';
 import type { MoveKind } from '../../services/formCheck/rules';
 import {
   FormCheckError,
   type LiveCoach,
+  type LiveTelemetry,
   type RecordedRep,
   startLiveCoach,
 } from '../../services/formCheck/session';
 import { type VoiceMode, totalText } from '../../services/formCheck/voice';
 import type { RestControls } from '../workout/core/WorkoutContext';
 import { CameraRest } from './CameraRest';
+import { ExerciseFormGuide } from './ExerciseFormGuide';
+import { FormCheckHudBar } from './FormCheckHudBar';
 import { RepTimeline } from './RepTimeline';
+import { SetReplaySheet } from './SetReplaySheet';
 import {
   BigCount,
   CueBubble,
@@ -93,6 +116,8 @@ interface LiveCameraPanelProps {
   onNext?: () => void;
   /** The workout's rest timer, shown on the camera between sets (null outside a workout). */
   rest?: RestControls | null;
+  /** 1-tap handoff to AI Coach from a recorded local replay clip. */
+  onAskCoach?: (report: string) => void;
 }
 
 /** Ignore a second "finish set" tap within this window (a double tap). */
@@ -121,6 +146,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     onClose,
     onNext,
     rest = null,
+    onAskCoach,
   }) => {
     const setup = kind ? KIND_SETUP[kind] : null;
     const unit = setup?.hold ? 'שניות' : 'חזרות';
@@ -175,8 +201,96 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     const [count, setCount] = useState(0);
     const [cue, setCue] = useState<{ text: string; bad: boolean } | null>(null);
     const [reps, setReps] = useState<RecordedRep[]>([]);
+    const repsRef = useRef<RecordedRep[]>([]);
     const [lastSummary, setLastSummary] = useState('');
     const [autoSave, setAutoSave] = useState<{ value: number; text: string } | null>(null);
+    const [telemetry, setTelemetry] = useState<LiveTelemetry | null>(null);
+    const [guideExpanded, setGuideExpanded] = useState(false);
+
+    // Local privacy-first composite clip recorder (video + skeleton canvas).
+    const recordingSupported = useMemo(() => isRecordingSupported(), []);
+    const activeRecorderRef = useRef<SetRecorder | null>(null);
+    const clipRecorderRef = useRef<SetRecorder | null>(null);
+    const recordGenRef = useRef(0);
+    const flippingRef = useRef(false);
+    const mountedRef = useRef(true);
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordedClip, setRecordedClip] = useState<RecordedClip | null>(null);
+    const [recordedReps, setRecordedReps] = useState<RecordedRep[]>([]);
+    const [replayOpen, setReplayOpen] = useState(false);
+
+    useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
+
+    const setRepsSynced = useCallback(
+      (next: RecordedRep[] | ((prev: RecordedRep[]) => RecordedRep[])) => {
+        const resolved = typeof next === 'function' ? next(repsRef.current) : next;
+        repsRef.current = resolved;
+        setReps(resolved);
+      },
+      []
+    );
+
+    const disposeAllRecorders = useCallback(() => {
+      recordGenRef.current += 1;
+      activeRecorderRef.current?.dispose();
+      activeRecorderRef.current = null;
+      clipRecorderRef.current?.dispose();
+      clipRecorderRef.current = null;
+    }, []);
+
+    const stopRecording = useCallback(async () => {
+      const rec = activeRecorderRef.current;
+      if (!rec) return;
+      activeRecorderRef.current = null;
+      const gen = recordGenRef.current;
+      setIsRecording(false);
+      const clip = await rec.stop();
+      if (!mountedRef.current || recordGenRef.current !== gen) {
+        rec.dispose();
+        return;
+      }
+      if (!clip) {
+        rec.dispose();
+        return;
+      }
+      // Dispose the previous clip's recorder so its object URL is always revoked.
+      clipRecorderRef.current?.dispose();
+      clipRecorderRef.current = rec;
+      setRecordedClip(clip);
+      setRecordedReps(repsRef.current);
+    }, []);
+
+    const startRecording = useCallback(() => {
+      if (activeRecorderRef.current) return;
+      const video = videoRef.current;
+      if (!video) return;
+      const rec = createSetRecorder({
+        video,
+        overlayCanvas: canvasRef.current,
+        mirror: () => !prefsRef.current.rear,
+      });
+      if (!rec.start()) {
+        rec.dispose();
+        setStatus('הקלטה מקומית לא זמינה בדפדפן הזה.');
+        return;
+      }
+      activeRecorderRef.current = rec;
+      setReplayOpen(false);
+      setIsRecording(true);
+    }, []);
+
+    const handleToggleRecord = useCallback(() => {
+      if (activeRecorderRef.current) {
+        void stopRecording();
+      } else {
+        startRecording();
+      }
+    }, [startRecording, stopRecording]);
 
     const showCue = useCallback((c: { text: string; bad: boolean }, ms = CUE_MS) => {
       setCue(c);
@@ -236,6 +350,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           return;
         }
         if (p && !p.logged) remember();
+        if (activeRecorderRef.current) void stopRecording();
         count(value);
         complete();
         const since = lastRepEnd.current;
@@ -249,7 +364,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
         firstRepAt.current = null;
         setStatus('הסט נשמר. מנוחה — המצלמה ממשיכה לסט הבא');
       },
-      [clearAutoSave, remember, setCarry]
+      [clearAutoSave, remember, setCarry, stopRecording]
     );
 
     /** Moving again after the camera saw the set end: a pause, or — long after — a new set. */
@@ -285,7 +400,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           const base = firstRepAt.current;
           const fresh = newSetPending.current;
           newSetPending.current = false;
-          setReps((prev) => [
+          setRepsSynced((prev) => [
             ...(fresh ? [] : prev),
             {
               n,
@@ -310,7 +425,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           if (e.mode === 'reps' && e.dropped?.length) {
             // Picking up / putting down the weight was counted as a rep: drop it.
             const gone = new Set(e.dropped.map((n) => carry.current + n));
-            setReps((prev) =>
+            setRepsSynced((prev) =>
               prev.filter((r) => !gone.has(r.n)).map((r, i) => ({ ...r, n: i + 1 }))
             );
           }
@@ -349,7 +464,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           }
         }
       },
-      [commitSet, remember, resumeAfterPending, setCarry, showCue]
+      [commitSet, remember, resumeAfterPending, setCarry, setRepsSynced, showCue]
     );
 
     const stop = useCallback(() => {
@@ -364,13 +479,14 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     // Leaving the screen mid-set keeps what was counted: write it into the set
     // (without finishing the set), then switch the camera off.
     const closeKeepingCount = useCallback(() => {
+      disposeAllRecorders();
       finishing.current = true;
       coachRef.current?.finishSet();
       finishing.current = false;
       // "שומר ומתחיל מנוחה…" was on screen: keep that promise.
       if (autoTimer.current && pending.current) commitSet(pending.current.value);
       stop();
-    }, [commitSet, stop]);
+    }, [commitSet, disposeAllRecorders, stop]);
 
     useEffect(() => closeKeepingCount, [closeKeepingCount]);
 
@@ -391,9 +507,16 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       setParts.current = [];
       setSavedAt.current = null;
       setCount(0);
-      setReps([]);
+      setRepsSynced([]);
       setLastSummary('');
       setCue(null);
+      setTelemetry(null);
+      setGuideExpanded(false);
+      disposeAllRecorders();
+      setIsRecording(false);
+      setRecordedClip(null);
+      setRecordedReps([]);
+      setReplayOpen(false);
       const coach = coachRef.current;
       if (!coach) return; // not filming yet: the setup screen shows the new exercise
       coach.switchKind(kind);
@@ -403,7 +526,16 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       showCue({ text: `התרגיל הבא: ${exerciseName}`, bad: false }, NEXT_UP_MS);
       // Not urgent: the set summary that was just spoken finishes first.
       coach.voice.say(line);
-    }, [clearAutoSave, exerciseId, exerciseName, kind, setCarry, showCue]);
+    }, [
+      clearAutoSave,
+      disposeAllRecorders,
+      exerciseId,
+      exerciseName,
+      kind,
+      setCarry,
+      setRepsSynced,
+      showCue,
+    ]);
 
     // The set was finished outside the camera (the workout screen, a keyboard
     // shortcut) while a count waited to be saved: it belonged to that set, so
@@ -424,20 +556,33 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas) return;
+      disposeAllRecorders();
+      setIsRecording(false);
+      setRecordedClip(null);
+      setRecordedReps([]);
+      setReplayOpen(false);
+      setTelemetry(null);
       stop();
       const gen = generation.current;
       setPhase('loading');
       setError('');
       const watching = latest.current.kind;
+      const currentPrefs = prefsRef.current;
       try {
         const coach = await startLiveCoach({
           video,
           canvas,
           kind: watching,
           color: accentColor(),
-          voiceMode: prefs.voice,
-          rear: prefs.rear,
-          callbacks: { onStatus: setStatus, onEvent: handleEvent },
+          voiceMode: currentPrefs.voice,
+          rear: currentPrefs.rear,
+          showSkeleton: currentPrefs.showSkeleton,
+          showAngles: currentPrefs.showAngles,
+          callbacks: {
+            onStatus: setStatus,
+            onEvent: handleEvent,
+            onTelemetry: setTelemetry,
+          },
           isCancelled: () => generation.current !== gen,
         });
         if (generation.current !== gen) {
@@ -455,14 +600,16 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
         setError(err instanceof FormCheckError ? err.message : 'המצלמה לא נפתחה. אפשר לנסות שוב.');
         setPhase('error');
       }
-    }, [handleEvent, prefs.rear, prefs.voice, stop]);
+    }, [disposeAllRecorders, handleEvent, stop]);
 
     const finishSet = useCallback(() => {
       const now = Date.now();
       if (now - lastFinishAt.current < FINISH_DEBOUNCE_MS) return;
       lastFinishAt.current = now;
+      const wasRecording = Boolean(activeRecorderRef.current);
       const { kind: counting, canLog: can, onCompleteSet: complete } = latest.current;
       if (!counting) {
+        if (wasRecording) void stopRecording();
         // Nothing is counted here: the button checks the set off as it is
         // in the workout, like the workout screen's own button.
         if (!can) {
@@ -476,10 +623,11 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       finishing.current = true;
       coachRef.current?.finishSet();
       finishing.current = false;
+      if (wasRecording) void stopRecording();
       // The set event (if any reps were counted) left its total in `pending`;
       // after "עוד לא סיימתי" with no new reps, the count is still in `carry`.
       commitSet(pending.current?.value ?? carry.current);
-    }, [commitSet]);
+    }, [commitSet, stopRecording]);
 
     // "Not finished yet": keep the count and carry on with the same set.
     const keepGoing = useCallback(() => {
@@ -493,18 +641,104 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       setStatus(`ממשיכים — הספירה ממשיכה מ־${p.value}`);
     }, [clearAutoSave, setCarry]);
 
-    const updatePrefs = (next: typeof prefs) => {
+    const updatePrefs = useCallback((next: FormCheckPrefs) => {
+      prefsRef.current = next;
       setPrefs(next);
       saveFormCheckPrefs(next);
       if (coachRef.current) coachRef.current.voice.mode = next.voice;
-    };
+    }, []);
+
+    const handleToggleDemoPip = useCallback(() => {
+      const cur = prefsRef.current;
+      updatePrefs({ ...cur, showDemoPip: !cur.showDemoPip });
+    }, [updatePrefs]);
+
+    const handleCloseDemoPip = useCallback(() => {
+      const cur = prefsRef.current;
+      updatePrefs({ ...cur, showDemoPip: false });
+    }, [updatePrefs]);
+
+    const handleToggleAngles = useCallback(() => {
+      const cur = prefsRef.current;
+      const next = !cur.showAngles;
+      updatePrefs({ ...cur, showAngles: next });
+      coachRef.current?.setVisuals?.({ showAngles: next });
+    }, [updatePrefs]);
+
+    const handleFlipCamera = useCallback(async () => {
+      const coach = coachRef.current;
+      if (!coach || flippingRef.current) return;
+      const gen = generation.current;
+      const nextRear = !prefsRef.current.rear;
+      flippingRef.current = true;
+      try {
+        await coach.flipCamera?.(nextRear);
+        if (!mountedRef.current || generation.current !== gen) return;
+        updatePrefs({ ...prefsRef.current, rear: nextRear });
+      } catch (err) {
+        if (!mountedRef.current || generation.current !== gen) return;
+        setStatus(
+          err instanceof FormCheckError ? err.message : 'לא הצלחנו להחליף מצלמה — אפשר לנסות שוב.'
+        );
+      } finally {
+        flippingRef.current = false;
+      }
+    }, [updatePrefs]);
+
+    const handleCloseReplay = useCallback(() => setReplayOpen(false), []);
+
+    const handleReplayAskCoach = useCallback(
+      (summary: string) => {
+        setReplayOpen(false);
+        closeKeepingCount();
+        onAskCoach?.(summary);
+      },
+      [closeKeepingCount, onAskCoach]
+    );
 
     const sayLine = useCallback((text: string) => coachRef.current?.voice.say(text, true), []);
     const running = phase === 'running';
+    const restOverlayActive = Boolean(running && rest?.rest.active && !autoSave);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: running ? 12 : 10,
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
         <Stage videoRef={videoRef} canvasRef={canvasRef} mirror={!prefs.rear}>
           {running && setup && <BigCount value={count} unit={unit} />}
+          {running && kind && (
+            <FormCheckHudBar
+              kind={kind}
+              telemetry={telemetry}
+              reps={reps}
+              rearCamera={prefs.rear}
+              showDemoPip={prefs.showDemoPip}
+              showAngles={prefs.showAngles}
+              canRecord={recordingSupported}
+              recording={isRecording}
+              onToggleDemoPip={handleToggleDemoPip}
+              onToggleAngles={handleToggleAngles}
+              onFlipCamera={handleFlipCamera}
+              onToggleRecord={handleToggleRecord}
+            />
+          )}
+          {running && kind && prefs.showDemoPip && !restOverlayActive && (
+            <div
+              style={{
+                position: 'absolute',
+                insetInlineStart: 12,
+                bottom: 72,
+                zIndex: 2,
+              }}
+            >
+              <ExerciseFormGuide kind={kind} mode="pip" onClose={handleCloseDemoPip} />
+            </div>
+          )}
           <CueBubble cue={running ? cue : null} />
           {running && rest && !autoSave && (
             // One voice at a time: if the workout's own countdown speaks, it
@@ -516,50 +750,184 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               style={{
                 position: 'absolute',
                 inset: 0,
+                overflowY: 'auto',
                 display: 'flex',
                 flexDirection: 'column',
-                justifyContent: 'center',
-                gap: 12,
-                padding: 20,
+                justifyContent: setup && kind ? 'flex-start' : 'center',
+                gap: setup && kind ? 8 : 10,
+                padding: setup && kind ? '10px 14px' : 20,
                 color: INK,
-                textAlign: 'center',
+                textAlign: setup && kind ? 'start' : 'center',
+                background:
+                  'linear-gradient(180deg, rgba(13, 21, 22, 0.94) 0%, rgba(0, 0, 0, 0.98) 100%)',
               }}
             >
-              <Camera
-                size={40}
-                strokeWidth={1.6}
-                aria-hidden
-                style={{ alignSelf: 'center', opacity: 0.9 }}
-              />
-              <p
-                style={{
-                  margin: 0,
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 18,
-                }}
-              >
-                {setup ? VIEW_LABEL[setup.view] : 'את התרגיל הזה המצלמה לא סופרת'}
-              </p>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>
-                {setup ? setup.tip : 'היא תציג את המנוחה ותתחיל לספור לבד בתרגיל הבא שהיא מכירה.'}
-              </p>
-              <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>
-                הווידאו נשאר בטלפון — לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
-                <span dir="ltr">{POSE_DOWNLOAD_MB}</span> מגה.
-              </p>
               {phase === 'loading' && (
-                <p role="status" style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+                <p
+                  role="status"
+                  style={{
+                    margin: 0,
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-lg)',
+                    background: 'color-mix(in srgb, var(--fs-accent) 16%, rgba(0, 0, 0, 0.6))',
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 42%, transparent)',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    textAlign: 'center',
+                  }}
+                >
                   {status || 'טוען…'}
                 </p>
               )}
               {phase === 'error' && (
                 <p
                   role="alert"
-                  style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--fs-warn)' }}
+                  style={{
+                    margin: 0,
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-lg)',
+                    background: 'color-mix(in srgb, var(--fs-warn) 16%, rgba(0, 0, 0, 0.6))',
+                    border: '1px solid color-mix(in srgb, var(--fs-warn) 45%, transparent)',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: 'var(--fs-warn)',
+                    textAlign: 'center',
+                  }}
                 >
                   {error}
                 </p>
+              )}
+
+              {setup && kind ? (
+                <>
+                  <ExerciseFormGuide
+                    kind={kind}
+                    mode="full"
+                    compact={!guideExpanded}
+                    surface="stage"
+                  />
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                      paddingInline: 2,
+                    }}
+                  >
+                    <p
+                      style={{
+                        margin: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 14.5,
+                        color: INK,
+                      }}
+                    >
+                      <Camera
+                        size={15}
+                        strokeWidth={2.2}
+                        aria-hidden
+                        style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                      />
+                      <span>{VIEW_LABEL[setup.view]}</span>
+                    </p>
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.38, opacity: 0.9 }}>
+                      {setup.tip}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-expanded={guideExpanded}
+                    onClick={() => setGuideExpanded((v) => !v)}
+                    className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                    style={{
+                      minHeight: 44,
+                      width: '100%',
+                      padding: '0 14px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      color: INK,
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span>
+                      {guideExpanded ? 'הסתרת ההוראות המלאות' : 'איך לבצע ומה המצלמה בודקת'}
+                    </span>
+                    {guideExpanded ? (
+                      <ChevronUp size={16} aria-hidden />
+                    ) : (
+                      <ChevronDown size={16} aria-hidden />
+                    )}
+                  </button>
+
+                  <p
+                    style={{
+                      margin: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      fontSize: 11.5,
+                      opacity: 0.72,
+                      textAlign: 'center',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    <ShieldCheck
+                      size={14}
+                      aria-hidden
+                      style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                    />
+                    <span>
+                      הווידאו נשאר בטלפון — לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {POSE_DOWNLOAD_MB}
+                      </span>{' '}
+                      מגה.
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Camera
+                    size={40}
+                    strokeWidth={1.6}
+                    aria-hidden
+                    style={{ alignSelf: 'center', opacity: 0.9 }}
+                  />
+                  <p
+                    style={{
+                      margin: 0,
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 18,
+                    }}
+                  >
+                    את התרגיל הזה המצלמה לא סופרת
+                  </p>
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>
+                    היא תציג את המנוחה ותתחיל לספור לבד בתרגיל הבא שהיא מכירה.
+                  </p>
+                  <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>
+                    הווידאו נשאר בטלפון — לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
+                    <span dir="ltr" className="kinetic-number">
+                      {POSE_DOWNLOAD_MB}
+                    </span>{' '}
+                    מגה.
+                  </p>
+                </>
               )}
             </div>
           )}
@@ -605,7 +973,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           />
         )}
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {running ? (
             <>
               {canLog || !onNext ? (
@@ -617,6 +985,18 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
                 <PillButton primary onClick={onNext}>
                   לתרגיל הבא
                   <ArrowLeft size={18} strokeWidth={2.4} aria-hidden />
+                </PillButton>
+              )}
+              {recordedClip && !isRecording && (
+                <PillButton
+                  onClick={() => setReplayOpen(true)}
+                  style={{
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 55%, transparent)',
+                    background: 'color-mix(in srgb, var(--fs-accent) 14%, rgba(255,255,255,0.08))',
+                  }}
+                >
+                  <Play size={17} aria-hidden style={{ color: 'var(--fs-accent)' }} />
+                  צפייה ב־Replay
                 </PillButton>
               )}
               <PillButton
@@ -639,6 +1019,15 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
             </PillButton>
           )}
         </div>
+
+        <SetReplaySheet
+          isOpen={replayOpen}
+          clip={recordedClip}
+          exerciseName={exerciseName}
+          reps={recordedReps}
+          onAskCoach={onAskCoach ? handleReplayAskCoach : undefined}
+          onClose={handleCloseReplay}
+        />
       </div>
     );
   }

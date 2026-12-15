@@ -17,8 +17,15 @@ import {
   createAnalyser,
 } from './analyser';
 import { BONES, DOTS, type Landmark } from './geometry';
+import { createAngleSmoother, createLandmarkSmoother } from './oneEuroFilter';
 import { type PoseModel, loadPoseModel } from './poseModel';
-import type { MoveKind, RuleId } from './rules';
+import {
+  FAULT_BONES,
+  FAULT_JOINTS,
+  type MoveKind,
+  PRIMARY_ANGLE_JOINTS,
+  type RuleId,
+} from './rules';
 import { type Voice, type VoiceMode, browserSpeaker, createVoice, unlockSpeech } from './voice';
 
 /** Only the first 3 minutes of a clip are analysed. */
@@ -32,6 +39,21 @@ const IDLE_AFTER_MS = 10_000;
  * camera (10 fps). A hair under 100 ms, or rounding makes it every fourth.
  */
 const IDLE_FRAME_MS = 90;
+/** Throttle live telemetry callbacks to ~10 Hz so React HUD stays fast. */
+const TELEMETRY_INTERVAL_MS = 100;
+/** Fallback warning accent (matches --fs-warn in light mode) when CSS token is unavailable. */
+const DEFAULT_WARN_COLOR = '#e26e3f';
+/** Upper-body-only families whose framing brackets check torso + arms instead of full legs. */
+const UPPER_FRAMING_KINDS: ReadonlySet<MoveKind> = new Set(['raise', 'shrugs', 'pullup']);
+
+function resolveWarnColor(explicit?: string): string {
+  if (explicit) return explicit;
+  if (typeof document === 'undefined') return DEFAULT_WARN_COLOR;
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--fs-warn').trim();
+  return v || DEFAULT_WARN_COLOR;
+}
+
+const boneKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
 export type FormCheckErrorCode =
   | 'insecure'
@@ -62,15 +84,18 @@ function modelError(err: unknown): FormCheckError {
 
 /**
  * The live depth gauge: a bar at the edge of the picture that fills as the
- * trainee goes down, with a line where the rep becomes deep enough. It turns
- * the accent colour once past the line — "how much lower" at a glance.
+ * trainee goes down, with a target line where the rep becomes deep enough, a
+ * peak-depth tick showing the deepest point reached on the current/last rep,
+ * and a subtle glow once past the target line.
  */
 function drawDepth(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   depth: number,
-  color: string
+  color: string,
+  peakDepth: number | null = null,
+  warnColor: string = DEFAULT_WARN_COLOR
 ) {
   // Sized by the short side: a portrait 360-pixel stream still gets a bar
   // that reads at arm's length.
@@ -78,22 +103,31 @@ function drawDepth(
   const x = W - w - Math.max(12, W / 30);
   const top = H * 0.18;
   const h = H * 0.56;
-  const bar = (y: number, height: number) => {
+  const bar = (bx: number, by: number, bw: number, bh: number, radius = bw / 2) => {
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, w, height, w / 2);
-    else ctx.rect(x, y, w, height);
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, radius);
+    else ctx.rect(bx, by, bw, bh);
     ctx.fill();
   };
   // Dark track with a light rim: visible on a bright wall and in a dim gym.
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  bar(top, h);
+  bar(x, top, w, h);
   ctx.strokeStyle = 'rgba(255,255,255,0.6)';
   ctx.lineWidth = Math.max(1.5, w / 8);
   ctx.stroke();
   const filled = (Math.min(depth, DEPTH_MAX) / DEPTH_MAX) * h;
   if (filled > 1) {
+    if (depth >= 1) {
+      // Subtle glow halo when the trainee clears depth — avoids expensive shadowBlur on mobile GPUs.
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = color;
+      const pad = Math.max(3, w * 0.22);
+      bar(x - pad, top - pad / 2, w + pad * 2, filled + pad, (w + pad * 2) / 2);
+      ctx.restore();
+    }
     ctx.fillStyle = depth >= 1 ? color : 'rgba(255,255,255,0.85)';
-    bar(top, filled);
+    bar(x, top, w, filled);
   }
   const lineY = top + h / DEPTH_MAX;
   ctx.strokeStyle = '#ffffff';
@@ -102,6 +136,187 @@ function drawDepth(
   ctx.moveTo(x - w * 0.6, lineY);
   ctx.lineTo(x + w * 1.6, lineY);
   ctx.stroke();
+
+  // Peak-depth marker tick for the current or previous rep.
+  if (peakDepth != null && peakDepth > 0.05) {
+    const peakY = top + (Math.min(peakDepth, DEPTH_MAX) / DEPTH_MAX) * h;
+    const peakColor = peakDepth >= 1 ? color : warnColor;
+    ctx.save();
+    ctx.strokeStyle = peakColor;
+    ctx.lineWidth = Math.max(2.5, W / 340);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.45, peakY);
+    ctx.lineTo(x + w * 1.45, peakY);
+    ctx.stroke();
+    ctx.fillStyle = peakColor;
+    ctx.beginPath();
+    ctx.arc(x - w * 0.55, peakY, Math.max(3, w * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function isBodyAlignedForFraming(
+  lm: readonly Landmark[] | null,
+  kind: MoveKind | null | undefined
+): boolean {
+  if (!lm || lm.length < 33) return false;
+  const seen = (i: number) => {
+    const p = lm[i];
+    return !!p && p.visibility >= 0.45 && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 1.05;
+  };
+  if (kind && UPPER_FRAMING_KINDS.has(kind)) {
+    return [11, 12, 13, 14, 15, 16].every(seen);
+  }
+  return [11, 23, 25, 27].every(seen) || [12, 24, 26, 28].every(seen);
+}
+
+/** Pre-set viewfinder corner brackets: mint when framed, soft white while adjusting. */
+function drawFramingBrackets(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  aligned: boolean,
+  color: string
+) {
+  const padX = Math.max(18, W * 0.08);
+  const padY = Math.max(18, H * 0.07);
+  const arm = Math.max(24, Math.min(W, H) * 0.085);
+  ctx.save();
+  ctx.strokeStyle = aligned ? color : 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = Math.max(2.5, Math.min(W, H) / 160);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const corners: readonly [number, number, number, number][] = [
+    [padX, padY, 1, 1],
+    [W - padX, padY, -1, 1],
+    [padX, H - padY, 1, -1],
+    [W - padX, H - padY, -1, -1],
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * arm, cy);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx, cy + dy * arm);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Pick the better-seen [a, vertex, c] triple for the exercise's primary joint. */
+function pickPrimaryTriple(
+  lm: readonly Landmark[],
+  kind: MoveKind
+): readonly [number, number, number] | null {
+  const spec = PRIMARY_ANGLE_JOINTS[kind];
+  const score = (ids: readonly [number, number, number]): number => {
+    const a = lm[ids[0]];
+    const b = lm[ids[1]];
+    const c = lm[ids[2]];
+    if (!a || !b || !c) return -1;
+    if (a.visibility < 0.4 || b.visibility < 0.4 || c.visibility < 0.4) return -1;
+    return (a.visibility + b.visibility + c.visibility) / 3;
+  };
+  const ls = score(spec.left);
+  const rs = score(spec.right);
+  if (ls < 0 && rs < 0) return null;
+  return ls >= rs ? spec.left : spec.right;
+}
+
+/**
+ * Live joint-angle protractor wedge + arc + degree pill at the primary joint.
+ * Counter-flips text horizontally when `mirror` is true so CSS `scaleX(-1)` on
+ * front cameras never renders backwards digits.
+ */
+function drawPrimaryAngle(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  lm: readonly Landmark[],
+  kind: MoveKind,
+  angleDeg: number,
+  arcColor: string,
+  mirror: boolean
+) {
+  const triple = pickPrimaryTriple(lm, kind);
+  if (!triple) return;
+  const a = lm[triple[0]];
+  const b = lm[triple[1]];
+  const c = lm[triple[2]];
+  if (!a || !b || !c) return;
+  const ax = a.x * W;
+  const ay = a.y * H;
+  const bx = b.x * W;
+  const by = b.y * H;
+  const cx = c.x * W;
+  const cy = c.y * H;
+  const lenBA = Math.hypot(ax - bx, ay - by);
+  const lenBC = Math.hypot(cx - bx, cy - by);
+  if (lenBA < 6 || lenBC < 6) return;
+
+  const angA = Math.atan2(ay - by, ax - bx);
+  const angC = Math.atan2(cy - by, cx - bx);
+  let delta = angC - angA;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  const anticlockwise = delta < 0;
+  const radius = Math.min(Math.max(18, Math.min(W, H) * 0.06), Math.min(lenBA, lenBC) * 0.55);
+
+  ctx.save();
+  // Translucent pie wedge
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = arcColor;
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.arc(bx, by, radius, angA, angA + delta, anticlockwise);
+  ctx.closePath();
+  ctx.fill();
+  // Crisp outer arc
+  ctx.globalAlpha = 0.95;
+  ctx.strokeStyle = arcColor;
+  ctx.lineWidth = Math.max(2, W / 300);
+  ctx.beginPath();
+  ctx.arc(bx, by, radius, angA, angA + delta, anticlockwise);
+  ctx.stroke();
+
+  // Degree pill along the bisector, clamped safely inside canvas edges.
+  const fontSize = Math.max(13, Math.round(Math.min(W, H) * 0.032));
+  const label = `${Math.round(angleDeg)}°`;
+  const midAng = angA + delta / 2;
+  const labelDist = radius + Math.max(18, fontSize * 0.95);
+  const padX = Math.round(fontSize * 0.48);
+  const pillH = Math.round(fontSize * 1.48);
+  ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  const textW =
+    typeof ctx.measureText === 'function'
+      ? ctx.measureText(label).width
+      : label.length * fontSize * 0.62;
+  const pillW = Math.max(pillH, textW + padX * 2);
+  const tx = Math.min(
+    W - pillW / 2 - 8,
+    Math.max(pillW / 2 + 8, bx + Math.cos(midAng) * labelDist)
+  );
+  const ty = Math.min(
+    H - pillH / 2 - 8,
+    Math.max(pillH / 2 + 8, by + Math.sin(midAng) * labelDist)
+  );
+
+  ctx.translate(tx, ty);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
+  else ctx.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+  ctx.fill();
+  ctx.strokeStyle = arcColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
 }
 
 /**
@@ -126,46 +341,177 @@ function devTrace(
   });
 }
 
-/** Draw the skeleton over the video, in the brand accent (and the depth gauge). */
-export function createPainter(
-  canvas: HTMLCanvasElement,
-  color: string
-): (lm: readonly Landmark[] | null, depth?: number | null) => void {
+export interface PainterFrameState {
+  readonly kind?: MoveKind | null;
+  readonly activeFaults?: readonly RuleId[];
+  readonly peakDepth?: number | null;
+  readonly primaryAngleDeg?: number | null;
+  readonly framingReady?: boolean;
+  readonly showSkeleton?: boolean;
+  readonly showAngles?: boolean;
+  readonly mirror?: boolean;
+  readonly warnColor?: string;
+}
+
+export type PainterFn = (
+  lm: readonly Landmark[] | null,
+  depth?: number | null,
+  state?: PainterFrameState
+) => void;
+
+/**
+ * Draw the biomechanical overlay over the video: skeleton with fault-highlighted
+ * bones/joints, live primary joint protractor arc, pre-set framing brackets, and
+ * the depth gauge with peak-depth marker.
+ */
+export function createPainter(canvas: HTMLCanvasElement, color: string): PainterFn {
   const ctx = canvas.getContext('2d');
-  return (lm, depth = null) => {
+  return (lm, depth, state) => {
     if (!ctx) return;
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    if (!lm) return;
-    if (depth != null) drawDepth(ctx, W, H, depth, color);
-    ctx.lineWidth = Math.max(3, W / 200);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = color;
-    for (const [a, b] of BONES) {
-      const p = lm[a];
-      const q = lm[b];
-      if (!p || !q || p.visibility < 0.4 || q.visibility < 0.4) continue;
-      ctx.beginPath();
-      ctx.moveTo(p.x * W, p.y * H);
-      ctx.lineTo(q.x * W, q.y * H);
-      ctx.stroke();
+    if (!W || !H) return;
+
+    const warnColor = state?.warnColor ?? DEFAULT_WARN_COLOR;
+    if (state?.framingReady === false) {
+      drawFramingBrackets(ctx, W, H, isBodyAlignedForFraming(lm, state.kind), color);
     }
-    ctx.fillStyle = '#ffffff';
-    for (const i of DOTS) {
-      const p = lm[i];
-      if (!p || p.visibility < 0.4) continue;
-      ctx.beginPath();
-      ctx.arc(p.x * W, p.y * H, ctx.lineWidth * 1.3, 0, Math.PI * 2);
-      ctx.fill();
+    if (!lm) return;
+
+    if (depth != null) {
+      drawDepth(ctx, W, H, depth, color, state?.peakDepth ?? null, warnColor);
+    }
+
+    const faultBones = new Set<string>();
+    const faultJoints = new Set<number>();
+    if (state?.activeFaults?.length) {
+      for (const id of state.activeFaults) {
+        for (const [a, b] of FAULT_BONES[id]) faultBones.add(boneKey(a, b));
+        for (const j of FAULT_JOINTS[id]) faultJoints.add(j);
+      }
+    }
+
+    if (state?.showSkeleton !== false) {
+      const baseWidth = Math.max(3, W / 200);
+      ctx.lineCap = 'round';
+
+      // Normal bones first, then offending bones on top so faults stay unmistakable.
+      ctx.lineWidth = baseWidth;
+      ctx.strokeStyle = color;
+      for (const [a, b] of BONES) {
+        if (faultBones.has(boneKey(a, b))) continue;
+        const p = lm[a];
+        const q = lm[b];
+        if (!p || !q || p.visibility < 0.4 || q.visibility < 0.4) continue;
+        ctx.beginPath();
+        ctx.moveTo(p.x * W, p.y * H);
+        ctx.lineTo(q.x * W, q.y * H);
+        ctx.stroke();
+      }
+
+      if (faultBones.size > 0) {
+        for (const [a, b] of BONES) {
+          if (!faultBones.has(boneKey(a, b))) continue;
+          const p = lm[a];
+          const q = lm[b];
+          if (!p || !q || p.visibility < 0.4 || q.visibility < 0.4) continue;
+          ctx.save();
+          ctx.globalAlpha = 0.3;
+          ctx.strokeStyle = warnColor;
+          ctx.lineWidth = baseWidth * 2.4;
+          ctx.beginPath();
+          ctx.moveTo(p.x * W, p.y * H);
+          ctx.lineTo(q.x * W, q.y * H);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = baseWidth * 1.25;
+          ctx.beginPath();
+          ctx.moveTo(p.x * W, p.y * H);
+          ctx.lineTo(q.x * W, q.y * H);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      const dotR = baseWidth * 1.3;
+      ctx.fillStyle = '#ffffff';
+      for (const i of DOTS) {
+        if (faultJoints.has(i)) continue;
+        const p = lm[i];
+        if (!p || p.visibility < 0.4) continue;
+        ctx.beginPath();
+        ctx.arc(p.x * W, p.y * H, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (faultJoints.size > 0) {
+        for (const i of faultJoints) {
+          const p = lm[i];
+          if (!p || p.visibility < 0.4) continue;
+          const px = p.x * W;
+          const py = p.y * H;
+          ctx.save();
+          // Outer glow ring on offending joints.
+          ctx.globalAlpha = 0.32;
+          ctx.fillStyle = warnColor;
+          ctx.beginPath();
+          ctx.arc(px, py, dotR * 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = warnColor;
+          ctx.lineWidth = Math.max(2, baseWidth * 0.7);
+          ctx.beginPath();
+          ctx.arc(px, py, dotR * 1.85, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(px, py, dotR * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    if (state?.showAngles !== false && state?.primaryAngleDeg != null && state?.kind) {
+      const triple = pickPrimaryTriple(lm, state.kind);
+      const arcColor = triple && faultJoints.has(triple[1]) ? warnColor : color;
+      drawPrimaryAngle(
+        ctx,
+        W,
+        H,
+        lm,
+        state.kind,
+        state.primaryAngleDeg,
+        arcColor,
+        Boolean(state.mirror)
+      );
     }
   };
+}
+
+export interface LiveTelemetry {
+  readonly depth: number | null;
+  readonly peakDepth: number | null;
+  readonly primaryAngleDeg: number | null;
+  readonly primaryJointHe: string | null;
+  readonly activeFaults: readonly RuleId[];
+  readonly view: ViewVote | null;
+  readonly framingReady: boolean;
+  readonly rear: boolean;
+}
+
+export interface CoachVisualOptions {
+  readonly showSkeleton?: boolean;
+  readonly showAngles?: boolean;
+  readonly mirror?: boolean;
 }
 
 export interface CoachCallbacks {
   onStatus?(text: string): void;
   onEvent?(e: FormEvent): void;
   onFps?(fps: number): void;
+  onTelemetry?(t: LiveTelemetry): void;
 }
 
 export interface LiveCoach {
@@ -178,6 +524,10 @@ export interface LiveCoach {
    * null = an exercise the camera can't count — it only shows the picture.
    */
   switchKind(next: MoveKind | null): void;
+  /** Flip between front and rear camera mid-session without restarting or losing set counts. */
+  flipCamera(rear: boolean): Promise<void>;
+  /** Update live overlay visual toggles without restarting the camera or analyser. */
+  setVisuals(opts: CoachVisualOptions): void;
   stop(): void;
 }
 
@@ -194,6 +544,10 @@ export async function startLiveCoach(opts: {
   voiceMode: VoiceMode;
   /** Use the rear camera (someone else films). */
   rear?: boolean;
+  /** Initial visual overlay toggles (all default on; mirror defaults to `!rear`). */
+  showSkeleton?: boolean;
+  showAngles?: boolean;
+  warnColor?: string;
   callbacks?: CoachCallbacks;
   /** True once the caller no longer wants the camera (screen closed mid-load). */
   isCancelled?: () => boolean;
@@ -213,20 +567,21 @@ export async function startLiveCoach(opts: {
       ? new FormCheckError('no-camera-api', 'הדפדפן הזה לא תומך במצלמה.')
       : new FormCheckError('insecure', 'המצלמה עובדת רק בכתובת מאובטחת (https).');
   }
-  const constraints: MediaStreamConstraints = {
+  let isRear = Boolean(opts.rear);
+  const buildConstraints = (rear: boolean): MediaStreamConstraints => ({
     // The model looks at a 256-pixel crop: a 540p stream is plenty, and
     // half the pixels of 720p to copy to the GPU on every frame.
     video: {
-      facingMode: opts.rear ? 'environment' : 'user',
+      facingMode: rear ? 'environment' : 'user',
       width: { ideal: 960 },
       height: { ideal: 540 },
       frameRate: { ideal: 30 },
     },
     audio: false,
-  };
+  });
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    stream = await navigator.mediaDevices.getUserMedia(buildConstraints(isRear));
   } catch (err) {
     const name = (err as { name?: string })?.name;
     throw name === 'NotAllowedError' || name === 'SecurityError'
@@ -236,8 +591,14 @@ export async function startLiveCoach(opts: {
         )
       : new FormCheckError('camera-busy', 'המצלמה לא נפתחה — אולי אפליקציה אחרת משתמשת בה.');
   }
+  const stopTracks = (s: MediaStream) => {
+    for (const track of s.getTracks()) {
+      track.onended = null;
+      track.stop();
+    }
+  };
   const releaseStream = () => {
-    for (const track of stream.getTracks()) track.stop();
+    stopTracks(stream);
     video.srcObject = null;
   };
   if (opts.isCancelled?.()) {
@@ -284,14 +645,24 @@ export async function startLiveCoach(opts: {
 
   const voice = createVoice(browserSpeaker(), opts.voiceMode);
   const draw = createPainter(canvas, opts.color);
+  const warnColor = resolveWarnColor(opts.warnColor);
+  const landmarkSmoother = createLandmarkSmoother();
+  const angleSmoother = createAngleSmoother();
+  let visuals = {
+    showSkeleton: opts.showSkeleton ?? true,
+    showAngles: opts.showAngles ?? true,
+    mirror: !isRear,
+  };
   let analyser: ReturnType<typeof createAnalyser> | null = null;
   let watching: MoveKind | null = kind;
   let running = true;
+  let flipping = false;
   let lastTime = -1;
   let frames = 0;
   let fpsAt = performance.now();
   let raf = 0;
   let vfc = 0;
+  let lastTelemetryAt = 0;
   // Between sets nothing happens for minutes: run the model at 10 fps then
   // (counting holds at 10 fps on the test clips) to keep the phone cool.
   let lastActive = performance.now();
@@ -337,13 +708,13 @@ export async function startLiveCoach(opts: {
     };
   };
   const resume = async () => {
-    if (!running || resuming) return;
+    if (!running || resuming || flipping) return;
     resuming = true;
     try {
       if (stream.getVideoTracks()[0]?.readyState === 'ended') {
-        const next = await navigator.mediaDevices.getUserMedia(constraints);
+        const next = await navigator.mediaDevices.getUserMedia(buildConstraints(isRear));
         if (!running) {
-          for (const track of next.getTracks()) track.stop();
+          stopTracks(next);
           return;
         }
         stream = next;
@@ -363,6 +734,23 @@ export async function startLiveCoach(opts: {
   };
   watchTrack();
 
+  const emitTelemetry = (now: number, angleDeg: number | null, force = false) => {
+    if (!on.onTelemetry) return;
+    if (!force && now - lastTelemetryAt < TELEMETRY_INTERVAL_MS) return;
+    lastTelemetryAt = now;
+    const current = watching;
+    on.onTelemetry({
+      depth: analyser?.depth ?? null,
+      peakDepth: analyser?.peakDepth ?? null,
+      primaryAngleDeg: angleDeg,
+      primaryJointHe: current ? PRIMARY_ANGLE_JOINTS[current].nameHe : null,
+      activeFaults: analyser?.activeFaults ?? [],
+      view: analyser?.view ?? null,
+      framingReady: analyser?.framingReady ?? false,
+      rear: isRear,
+    });
+  };
+
   const loop = (_now?: number, meta?: VideoFrameCallbackMetadata) => {
     if (!running) return;
     const frameTime = meta?.mediaTime ?? video.currentTime;
@@ -375,7 +763,10 @@ export async function startLiveCoach(opts: {
       if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
-        analyser = null;
+        // Preserve in-progress reps/set across mid-session camera flips or resizes.
+        if (!analyser || (analyser.reps === 0 && !analyser.framingReady)) {
+          analyser = null;
+        }
       }
       if (!analyser && canvas.width && canvas.height) {
         analyser = createAnalyser({ width: canvas.width, height: canvas.height, kind: current });
@@ -391,10 +782,29 @@ export async function startLiveCoach(opts: {
       }
       const events = analyser ? analyser.step(lm, now, model.world) : [];
       if (import.meta.env.DEV) devTrace(now, lm, model.world, events);
+      const visualLm = lm ? landmarkSmoother.smooth(lm, now) : null;
+      const rawAngle = analyser?.primaryAngleDeg ?? null;
+      let smoothAngleDeg: number | null = null;
+      if (rawAngle != null) {
+        smoothAngleDeg = Math.round(angleSmoother.filter(rawAngle, now));
+      } else {
+        angleSmoother.reset();
+      }
       const depth = analyser?.depth ?? null;
-      draw(lm, depth);
+      draw(visualLm, depth, {
+        kind: current,
+        activeFaults: analyser?.activeFaults,
+        peakDepth: analyser?.peakDepth ?? null,
+        primaryAngleDeg: smoothAngleDeg,
+        framingReady: analyser?.framingReady ?? false,
+        showSkeleton: visuals.showSkeleton,
+        showAngles: visuals.showAngles,
+        mirror: visuals.mirror,
+        warnColor,
+      });
       depthBeep(depth);
       emit(events);
+      emitTelemetry(now, smoothAngleDeg);
       frames += 1;
       if (now - fpsAt >= 1000) {
         on.onFps?.(Math.round((frames * 1000) / (now - fpsAt)));
@@ -422,8 +832,75 @@ export async function startLiveCoach(opts: {
       analyser = null;
       deepBeeped = false;
       voice.offset = 0;
+      landmarkSmoother.reset();
+      angleSmoother.reset();
+      lastTelemetryAt = 0;
       lastActive = performance.now();
       draw(null);
+      emitTelemetry(performance.now(), null, true);
+    },
+    async flipCamera(nextRear) {
+      if (!running || flipping) return;
+      flipping = true;
+      let stoppedOld = false;
+      try {
+        let nextStream: MediaStream;
+        try {
+          nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(nextRear));
+        } catch {
+          // Many phones allow only one active camera at a time: release current tracks and retry once.
+          stopTracks(stream);
+          stoppedOld = true;
+          try {
+            nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(nextRear));
+          } catch {
+            // Best-effort recovery back to the previous camera so the session stays alive.
+            try {
+              const recovered = await navigator.mediaDevices.getUserMedia(buildConstraints(isRear));
+              if (running) {
+                stream = recovered;
+                video.srcObject = recovered;
+                watchTrack();
+                await video.play().catch(() => undefined);
+              } else {
+                stopTracks(recovered);
+              }
+            } catch {
+              // Ignore recovery failure and surface camera-busy error below.
+            }
+            throw new FormCheckError('camera-busy', 'לא הצלחנו להחליף מצלמה — אפשר לנסות שוב.');
+          }
+        }
+        if (!running) {
+          stopTracks(nextStream);
+          return;
+        }
+        if (!stoppedOld) stopTracks(stream);
+        stream = nextStream;
+        isRear = nextRear;
+        visuals = { ...visuals, mirror: !nextRear };
+        video.srcObject = nextStream;
+        watchTrack();
+        await video.play();
+        lastTime = -1;
+        landmarkSmoother.reset();
+        angleSmoother.reset();
+        lastTelemetryAt = 0;
+        lastActive = performance.now();
+        if (hasRvfc) video.cancelVideoFrameCallback(vfc);
+        cancelAnimationFrame(raf);
+        schedule();
+        emitTelemetry(performance.now(), null, true);
+      } finally {
+        flipping = false;
+      }
+    },
+    setVisuals(next) {
+      visuals = {
+        showSkeleton: next.showSkeleton ?? visuals.showSkeleton,
+        showAngles: next.showAngles ?? visuals.showAngles,
+        mirror: next.mirror ?? visuals.mirror,
+      };
     },
     stop() {
       running = false;
@@ -606,6 +1083,9 @@ export async function analyseVideo(opts: {
   const analyser = createAnalyser({ width: video.videoWidth, height: video.videoHeight, kind });
   const rec = createRecorder(kind);
   const draw = createPainter(canvas, opts.color);
+  const warnColor = resolveWarnColor();
+  const landmarkSmoother = createLandmarkSmoother();
+  const angleSmoother = createAngleSmoother();
   const t0 = performance.now();
   let finished = false;
   let last = -1;
@@ -643,8 +1123,23 @@ export async function analyseVideo(opts: {
         finish();
         return;
       }
-      draw(lm);
       const events = analyser.step(lm, at * 1000, model.world);
+      const visualLm = lm ? landmarkSmoother.smooth(lm, at * 1000) : null;
+      const rawAngle = analyser.primaryAngleDeg;
+      const smoothAngleDeg =
+        rawAngle != null ? Math.round(angleSmoother.filter(rawAngle, at * 1000)) : null;
+      if (rawAngle == null) angleSmoother.reset();
+      draw(visualLm, analyser.depth, {
+        kind,
+        activeFaults: analyser.activeFaults,
+        peakDepth: analyser.peakDepth,
+        primaryAngleDeg: smoothAngleDeg,
+        framingReady: analyser.framingReady,
+        showSkeleton: true,
+        showAngles: true,
+        mirror: false,
+        warnColor,
+      });
       rec.frame(lm, events, at, analyser.metric);
       for (const e of events) {
         if (e.type === 'status') opts.onStatus?.(e.text);

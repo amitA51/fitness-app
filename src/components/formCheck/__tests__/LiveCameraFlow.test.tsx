@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormEvent } from '../../../services/formCheck/analyser';
 import { readFormCheckHistory } from '../../../services/formCheck/history';
-import type { CoachCallbacks } from '../../../services/formCheck/session';
+import { readFormCheckPrefs } from '../../../services/formCheck/prefs';
+import type { RecordedClip } from '../../../services/formCheck/recorder';
+import type { CoachCallbacks, LiveTelemetry } from '../../../services/formCheck/session';
 import type { RestControls } from '../../workout/core/WorkoutContext';
 import { CameraRest, formatRest, restSecondsLeft } from '../CameraRest';
 import { AUTO_SAVE_MS, LiveCameraPanel, RESUME_MS, nextExerciseLine } from '../LiveCameraPanel';
@@ -10,16 +12,54 @@ import { AUTO_SAVE_MS, LiveCameraPanel, RESUME_MS, nextExerciseLine } from '../L
 // A fake camera: the test plays the analyser's events through the callbacks.
 const coach = vi.hoisted(() => ({
   callbacks: null as CoachCallbacks | null,
+  lastOpts: null as Record<string, unknown> | null,
   said: [] as string[],
   finishSet: vi.fn(() => null),
   switchKind: vi.fn(),
+  flipCamera: vi.fn(async (_rear: boolean) => undefined),
+  setVisuals: vi.fn(),
   stop: vi.fn(),
+}));
+
+const recorderMock = vi.hoisted(() => ({
+  supported: false,
+  nextClip: null as RecordedClip | null,
+  instances: [] as Array<{
+    isRecording: boolean;
+    start: Mock<[], boolean>;
+    stop: Mock<[], Promise<RecordedClip | null>>;
+    dispose: Mock<[], void>;
+  }>,
+}));
+
+vi.mock('../../../services/formCheck/recorder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/formCheck/recorder')>()),
+  isRecordingSupported: () => recorderMock.supported,
+  createSetRecorder: vi.fn(() => {
+    const inst = {
+      isRecording: false,
+      start: vi.fn(() => {
+        inst.isRecording = true;
+        return true;
+      }),
+      stop: vi.fn(async () => {
+        inst.isRecording = false;
+        return recorderMock.nextClip;
+      }),
+      dispose: vi.fn(() => {
+        inst.isRecording = false;
+      }),
+    };
+    recorderMock.instances.push(inst);
+    return inst;
+  }),
 }));
 
 vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../services/formCheck/session')>()),
-  startLiveCoach: vi.fn(async (opts: { callbacks?: CoachCallbacks }) => {
+  startLiveCoach: vi.fn(async (opts: { callbacks?: CoachCallbacks } & Record<string, unknown>) => {
     coach.callbacks = opts.callbacks ?? null;
+    coach.lastOpts = opts;
     return {
       voice: {
         mode: 'cue',
@@ -29,6 +69,8 @@ vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
       reps: 0,
       finishSet: coach.finishSet,
       switchKind: coach.switchKind,
+      flipCamera: coach.flipCamera,
+      setVisuals: coach.setVisuals,
       stop: coach.stop,
     };
   }),
@@ -483,5 +525,187 @@ describe('the camera follows the workout', () => {
     );
     expect(coach.switchKind).not.toHaveBeenCalled();
     expect(screen.getByText('את התרגיל הזה המצלמה לא סופרת')).toBeTruthy();
+  });
+});
+
+describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    coach.callbacks = null;
+    coach.lastOpts = null;
+    coach.said = [];
+    coach.switchKind.mockClear();
+    coach.flipCamera.mockClear();
+    coach.setVisuals.mockClear();
+    coach.stop.mockClear();
+    recorderMock.supported = false;
+    recorderMock.nextClip = null;
+    recorderMock.instances = [];
+  });
+
+  function makeClip(url: string): RecordedClip {
+    return {
+      blob: new Blob(['video'], { type: 'video/webm' }),
+      url,
+      mimeType: 'video/webm',
+      durationMs: 12_000,
+      download: vi.fn(),
+    };
+  }
+
+  it('shows the animated ExerciseFormGuide in setup stage and expands full steps & checks on demand', () => {
+    render(
+      <LiveCameraPanel
+        exerciseName="סקוואט"
+        kind="squat"
+        canLog
+        onCount={vi.fn()}
+        onCompleteSet={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    // Compact ExerciseFormGuide renders with animated SVG before camera starts.
+    expect(screen.getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeTruthy();
+    expect(screen.getByText('מהצד או מלפנים')).toBeTruthy();
+    expect(screen.getByText(/הווידאו נשאר בטלפון — לא נשמר ולא נשלח/)).toBeTruthy();
+    expect(screen.queryByText('איך לבצע נכון')).toBeNull();
+
+    // Expanding shows the 3-step checklist and common faults checked by the camera.
+    const toggle = screen.getByRole('button', { name: 'איך לבצע ומה המצלמה בודקת' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(screen.getByText('איך לבצע נכון')).toBeTruthy();
+    expect(screen.getByText('מה המצלמה בודקת')).toBeTruthy();
+
+    // Collapsing returns to compact setup guide.
+    const collapse = screen.getByRole('button', { name: 'הסתרת ההוראות המלאות' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(collapse);
+    expect(screen.queryByText('איך לבצע נכון')).toBeNull();
+  });
+
+  it('renders FormCheckHudBar and PiP guide while running, updates telemetry, and toggles PiP', async () => {
+    await openCamera();
+
+    expect(coach.lastOpts).toMatchObject({ showSkeleton: true, showAngles: true });
+    expect(screen.getByRole('toolbar', { name: 'בקרת מצלמת טכניקה' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'הדגמת תנועה: סקוואט' })).toBeTruthy();
+
+    // Live telemetry updates the HUD angle and view pills.
+    const telemetry: LiveTelemetry = {
+      depth: 0.85,
+      peakDepth: 1.05,
+      primaryAngleDeg: 94,
+      primaryJointHe: 'ברך',
+      activeFaults: [],
+      view: 'side',
+      framingReady: true,
+      rear: false,
+    };
+    act(() => {
+      coach.callbacks?.onTelemetry?.(telemetry);
+    });
+    expect(screen.getByText('צד')).toBeTruthy();
+    expect(screen.getByText('94°')).toBeTruthy();
+
+    // Closing PiP removes it and updates prefs; HUD toggle brings it back.
+    fireEvent.click(screen.getByRole('button', { name: 'סגירת תצוגת ההדגמה' }));
+    expect(screen.queryByRole('complementary', { name: 'הדגמת תנועה: סקוואט' })).toBeNull();
+    expect(readFormCheckPrefs().showDemoPip).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'הצגת הדגמת התרגיל' }));
+    expect(screen.getByRole('complementary', { name: 'הדגמת תנועה: סקוואט' })).toBeTruthy();
+    expect(readFormCheckPrefs().showDemoPip).toBe(true);
+  });
+
+  it('toggles joint angles live via setVisuals and persists preference', async () => {
+    await openCamera();
+
+    const anglesBtn = screen.getByRole('button', { name: 'הסתרת זוויות ושלד' });
+    expect(anglesBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(anglesBtn);
+    expect(coach.setVisuals).toHaveBeenCalledWith({ showAngles: false });
+    expect(readFormCheckPrefs().showAngles).toBe(false);
+
+    const showAgainBtn = screen.getByRole('button', { name: 'הצגת זוויות ושלד' });
+    expect(showAgainBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(showAgainBtn);
+    expect(coach.setVisuals).toHaveBeenCalledWith({ showAngles: true });
+    expect(readFormCheckPrefs().showAngles).toBe(true);
+  });
+
+  it('flips camera mid-session via flipCamera, saves rear pref, and keeps set rep count intact', async () => {
+    await openCamera();
+
+    emit(rep(1, 0), rep(2, 2000));
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'מעבר למצלמה אחורית' }));
+    });
+    expect(coach.flipCamera).toHaveBeenCalledWith(true);
+    expect(readFormCheckPrefs().rear).toBe(true);
+    // In-progress reps stay intact across the camera flip.
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'מעבר למצלמה קדמית' })).toBeTruthy();
+  });
+
+  it('records a local clip, opens SetReplaySheet with AI coach handoff, and disposes on replace & unmount', async () => {
+    recorderMock.supported = true;
+    const clip1 = makeClip('blob:https://sparkos.local/clip-1');
+    const clip2 = makeClip('blob:https://sparkos.local/clip-2');
+    recorderMock.nextClip = clip1;
+
+    const onAskCoach = vi.fn();
+    const { unmount } = render(
+      <LiveCameraPanel
+        exerciseName="סקוואט"
+        kind="squat"
+        canLog
+        onCount={vi.fn()}
+        onCompleteSet={vi.fn()}
+        onClose={vi.fn()}
+        onAskCoach={onAskCoach}
+      />
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+    });
+
+    // Start recording and perform reps.
+    fireEvent.click(screen.getByRole('button', { name: 'הקלטת הסט' }));
+    expect(recorderMock.instances).toHaveLength(1);
+    expect(recorderMock.instances[0]?.start).toHaveBeenCalledTimes(1);
+
+    emit(rep(1, 0), rep(2, 2000));
+
+    // Stop recording -> Replay button appears in the control strip.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'עצירת הקלטת הסט' }));
+    });
+    expect(screen.getByRole('button', { name: /צפייה ב־Replay/ })).toBeTruthy();
+    expect(recorderMock.instances[0]?.dispose).not.toHaveBeenCalled();
+
+    // Recording a second clip and finishing the set stops recording and disposes the first clip.
+    recorderMock.nextClip = clip2;
+    fireEvent.click(screen.getByRole('button', { name: 'הקלטת הסט' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
+    });
+    expect(recorderMock.instances[1]?.stop).toHaveBeenCalledTimes(1);
+    expect(recorderMock.instances[0]?.dispose).toHaveBeenCalledTimes(1);
+
+    // Opening Replay displays SetReplaySheet and forwards Ask Coach cleanly.
+    const replayBtn = screen.getByRole('button', { name: /צפייה ב־Replay/ });
+    fireEvent.click(replayBtn);
+    expect(screen.getByRole('dialog', { name: 'צפייה חוזרת בסט: סקוואט' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'שאל את המאמן' }));
+    expect(onAskCoach).toHaveBeenCalledWith(expect.stringContaining('ניתוח סט — סקוואט'));
+
+    // Unmounting always disposes every recorder cleanly.
+    unmount();
+    expect(recorderMock.instances[1]?.dispose).toHaveBeenCalledTimes(1);
   });
 });

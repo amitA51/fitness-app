@@ -60,7 +60,7 @@ describe('RepTimeline', () => {
   });
 });
 
-function renderOverlay(canLog = true) {
+function renderOverlay(canLog = true, initialTab?: 'live' | 'video') {
   const onCount = vi.fn();
   const onCompleteSet = vi.fn();
   const onClose = vi.fn();
@@ -74,6 +74,7 @@ function renderOverlay(canLog = true) {
         canLog={canLog}
         onCount={onCount}
         onCompleteSet={onCompleteSet}
+        initialTab={initialTab}
       />
     </MemoryRouter>
   );
@@ -81,9 +82,10 @@ function renderOverlay(canLog = true) {
 }
 
 describe('FormCheckOverlay', () => {
-  it('opens on the live camera with the phone-placement tip and voice choices', () => {
+  it('opens on the live camera with animated ExerciseFormGuide, phone-placement tip, and voice choices', () => {
     renderOverlay();
     expect(screen.getByRole('dialog', { name: /בדיקת תנועה במצלמה: סקוואט/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeTruthy();
     expect(screen.getByText(/בודק עומק ונטייה/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'ספירה והערות' }).getAttribute('aria-pressed')).toBe(
       'true'
@@ -189,6 +191,52 @@ describe('FormCheckOverlay', () => {
     fireEvent.click(screen.getByRole('button', { name: 'הפחתת משקל' }));
     expect(onUp).toHaveBeenCalledTimes(1);
     expect(onDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens directly on the gallery-video tab when initialTab="video"', () => {
+    renderOverlay(true, 'video');
+    expect(screen.getByRole('button', { name: 'סרטון מהגלריה' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(screen.getByText('סרטון של סט אחד')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /בחירת סרטון/ })).toBeTruthy();
+  });
+
+  it('honors initialTab when reopening the overlay for a new exercise', () => {
+    const baseProps = {
+      onClose: vi.fn(),
+      canLog: true,
+      onCount: vi.fn(),
+      onCompleteSet: vi.fn(),
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <FormCheckOverlay
+          {...baseProps}
+          isOpen={false}
+          exerciseId="ex-1"
+          exerciseName="סקוואט"
+          kind="squat"
+          initialTab="live"
+        />
+      </MemoryRouter>
+    );
+    rerender(
+      <MemoryRouter>
+        <FormCheckOverlay
+          {...baseProps}
+          isOpen
+          exerciseId="ex-2"
+          exerciseName="דדליפט"
+          kind="deadlift"
+          initialTab="video"
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: 'סרטון מהגלריה' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(screen.getByText('סרטון של סט אחד')).toBeTruthy();
   });
 
   it('closes from the header', () => {

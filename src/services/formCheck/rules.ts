@@ -783,3 +783,241 @@ export function holdSummary(seconds: number, counts: Partial<Record<RuleId, numb
     .map(([id, n]) => `${RULE[id as RuleId].short}: ${n === 1 ? 'פעם אחת' : `${n} פעמים`}`);
   return `${seconds} שניות${bad.length ? `. ${bad.join(', ')}` : ' בתנוחה טובה'}`;
 }
+
+export type BonePair = readonly [number, number];
+
+const LEG_JOINTS = [23, 24, 25, 26, 27, 28] as const;
+const LEG_BONES: readonly BonePair[] = [
+  [23, 25],
+  [25, 27],
+  [24, 26],
+  [26, 28],
+];
+const TORSO_JOINTS = [11, 12, 23, 24] as const;
+const TORSO_BONES: readonly BonePair[] = [
+  [11, 23],
+  [12, 24],
+];
+const ARM_JOINTS = [11, 12, 13, 14, 15, 16] as const;
+const ARM_BONES: readonly BonePair[] = [
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+];
+const UPPER_ARM_JOINTS = [11, 12, 13, 14] as const;
+const UPPER_ARM_BONES: readonly BonePair[] = [
+  [11, 13],
+  [12, 14],
+];
+const FOOT_JOINTS = [27, 28, 29, 30, 31, 32] as const;
+const FOOT_BONES: readonly BonePair[] = [
+  [27, 29],
+  [29, 31],
+  [28, 30],
+  [30, 32],
+];
+const LINE_JOINTS = [11, 12, 23, 24, 27, 28] as const;
+const LINE_BONES: readonly BonePair[] = [
+  [11, 23],
+  [23, 25],
+  [25, 27],
+  [12, 24],
+  [24, 26],
+  [26, 28],
+];
+const HIP_HINGE_JOINTS = [11, 12, 23, 24, 25, 26] as const;
+const HIP_HINGE_BONES: readonly BonePair[] = [
+  [11, 23],
+  [23, 25],
+  [12, 24],
+  [24, 26],
+];
+
+/** MediaPipe landmark indices involved in each fault, for live skeleton highlighting. */
+export const FAULT_JOINTS: Readonly<Record<RuleId, readonly number[]>> = {
+  valgus: LEG_JOINTS,
+  depth: [23, 24, 25, 26],
+  lean: TORSO_JOINTS,
+  heel: FOOT_JOINTS,
+  sag: LINE_JOINTS,
+  pike: LINE_JOINTS,
+  shallowPush: ARM_JOINTS,
+  bar: [15, 16, 23, 24, 25, 26, 27, 28],
+  squatty: LEG_JOINTS,
+  splitDepth: LEG_JOINTS,
+  splitLean: TORSO_JOINTS,
+  bridgeTop: HIP_HINGE_JOINTS,
+  lockout: ARM_JOINTS,
+  arch: TORSO_JOINTS,
+  shrug: [7, 8, 11, 12],
+  hipDrop: LINE_JOINTS,
+  shrugLow: [7, 8, 11, 12],
+  swing: TORSO_JOINTS,
+  elbowDrift: UPPER_ARM_JOINTS,
+  dipDeep: UPPER_ARM_JOINTS,
+  armFwd: UPPER_ARM_JOINTS,
+  chinUp: [9, 10, 15, 16],
+  hangLow: ARM_JOINTS,
+  rowTop: ARM_JOINTS,
+  feetOut: LEG_JOINTS,
+  armsUp: ARM_JOINTS,
+  calfLow: FOOT_JOINTS,
+  sideKnee: LEG_JOINTS,
+  sideLean: TORSO_JOINTS,
+  legLow: LINE_JOINTS,
+  legBend: LEG_JOINTS,
+  dropFast: ARM_JOINTS,
+  hipUp: TORSO_JOINTS,
+  torsoRise: TORSO_JOINTS,
+  rowShort: ARM_JOINTS,
+  kbArms: HIP_HINGE_JOINTS,
+  hipOpen: [23, 24],
+  seesaw: LINE_JOINTS,
+  hangHalf: HIP_HINGE_JOINTS,
+  hangSwing: TORSO_JOINTS,
+  elbowHigh: UPPER_ARM_JOINTS,
+  flyLow: ARM_JOINTS,
+  armSwing: UPPER_ARM_JOINTS,
+  kickShort: ARM_JOINTS,
+};
+
+/** Skeleton segments highlighted in real time when a fault triggers. */
+export const FAULT_BONES: Readonly<Record<RuleId, readonly BonePair[]>> = {
+  valgus: LEG_BONES,
+  depth: [
+    [23, 25],
+    [24, 26],
+  ],
+  lean: TORSO_BONES,
+  heel: FOOT_BONES,
+  sag: LINE_BONES,
+  pike: LINE_BONES,
+  shallowPush: ARM_BONES,
+  bar: [[13, 15], [14, 16], ...LEG_BONES],
+  squatty: LEG_BONES,
+  splitDepth: LEG_BONES,
+  splitLean: TORSO_BONES,
+  bridgeTop: HIP_HINGE_BONES,
+  lockout: ARM_BONES,
+  arch: TORSO_BONES,
+  shrug: [
+    [11, 12],
+    [11, 13],
+    [12, 14],
+  ],
+  hipDrop: LINE_BONES,
+  shrugLow: [[11, 12]],
+  swing: TORSO_BONES,
+  elbowDrift: UPPER_ARM_BONES,
+  dipDeep: UPPER_ARM_BONES,
+  armFwd: UPPER_ARM_BONES,
+  chinUp: [
+    [13, 15],
+    [14, 16],
+  ],
+  hangLow: ARM_BONES,
+  rowTop: ARM_BONES,
+  feetOut: LEG_BONES,
+  armsUp: ARM_BONES,
+  calfLow: FOOT_BONES,
+  sideKnee: LEG_BONES,
+  sideLean: TORSO_BONES,
+  legLow: LINE_BONES,
+  legBend: LEG_BONES,
+  dropFast: ARM_BONES,
+  hipUp: [...TORSO_BONES, [23, 24]],
+  torsoRise: TORSO_BONES,
+  rowShort: ARM_BONES,
+  kbArms: HIP_HINGE_BONES,
+  hipOpen: [[23, 24], ...TORSO_BONES],
+  seesaw: LINE_BONES,
+  hangHalf: HIP_HINGE_BONES,
+  hangSwing: TORSO_BONES,
+  elbowHigh: UPPER_ARM_BONES,
+  flyLow: ARM_BONES,
+  armSwing: UPPER_ARM_BONES,
+  kickShort: ARM_BONES,
+};
+
+export interface PrimaryAngleJoints {
+  readonly nameHe: string;
+  /** [a, vertex, c] MediaPipe indices on the left side. */
+  readonly left: readonly [number, number, number];
+  /** [a, vertex, c] MediaPipe indices on the right side. */
+  readonly right: readonly [number, number, number];
+}
+
+const KNEE_ANGLE: PrimaryAngleJoints = {
+  nameHe: 'ברך',
+  left: [23, 25, 27],
+  right: [24, 26, 28],
+};
+const ELBOW_ANGLE: PrimaryAngleJoints = {
+  nameHe: 'מרפק',
+  left: [11, 13, 15],
+  right: [12, 14, 16],
+};
+const HIP_ANGLE: PrimaryAngleJoints = {
+  nameHe: 'ירך',
+  left: [11, 23, 25],
+  right: [12, 24, 26],
+};
+const SHOULDER_ANGLE: PrimaryAngleJoints = {
+  nameHe: 'כתף',
+  left: [23, 11, 13],
+  right: [24, 12, 14],
+};
+const BODY_LINE_ANGLE: PrimaryAngleJoints = {
+  nameHe: 'קו גוף',
+  left: [11, 23, 27],
+  right: [12, 24, 28],
+};
+
+/** Primary joint angle triple per movement family for the live protractor arc. */
+export const PRIMARY_ANGLE_JOINTS: Readonly<Record<MoveKind, PrimaryAngleJoints>> = {
+  squat: KNEE_ANGLE,
+  jumpsquat: KNEE_ANGLE,
+  pushup: ELBOW_ANGLE,
+  kneepush: ELBOW_ANGLE,
+  rdl: HIP_ANGLE,
+  deadlift: HIP_ANGLE,
+  goodmorning: HIP_ANGLE,
+  split: KNEE_ANGLE,
+  bridge: HIP_ANGLE,
+  plank: BODY_LINE_ANGLE,
+  sideplank: BODY_LINE_ANGLE,
+  press: ELBOW_ANGLE,
+  raise: SHOULDER_ANGLE,
+  shrugs: {
+    nameHe: 'כתף',
+    left: [7, 11, 12],
+    right: [8, 12, 11],
+  },
+  curl: ELBOW_ANGLE,
+  dip: ELBOW_ANGLE,
+  overhead: ELBOW_ANGLE,
+  pullup: ELBOW_ANGLE,
+  row: ELBOW_ANGLE,
+  jacks: SHOULDER_ANGLE,
+  calf: {
+    nameHe: 'קרסול',
+    left: [25, 27, 31],
+    right: [26, 28, 32],
+  },
+  lateral: KNEE_ANGLE,
+  legraise: {
+    nameHe: 'ירך',
+    left: [11, 23, 27],
+    right: [12, 24, 28],
+  },
+  bench: ELBOW_ANGLE,
+  bentrow: ELBOW_ANGLE,
+  kb: HIP_ANGLE,
+  slrdl: HIP_ANGLE,
+  hangraise: HIP_ANGLE,
+  upright: ELBOW_ANGLE,
+  fly: SHOULDER_ANGLE,
+  kickback: ELBOW_ANGLE,
+  skull: ELBOW_ANGLE,
+};

@@ -1,6 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { DEPTH_MAX, type FormEvent, SET_IDLE_MS, createAnalyser } from '../analyser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ACTIVE_FAULT_TTL_MS,
+  DEPTH_MAX,
+  type FormEvent,
+  SET_IDLE_MS,
+  createAnalyser,
+} from '../analyser';
 import type { Landmark } from '../geometry';
+
+const liveModel = vi.hoisted(() => ({
+  pose: null as Landmark[] | null,
+}));
+
+vi.mock('../../../utils/audio', () => ({
+  playBeep: () => undefined,
+  unlockAudio: () => undefined,
+}));
+vi.mock('../poseModel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../poseModel')>()),
+  loadPoseModel: async () => ({
+    onCpu: false,
+    world: null,
+    detect: () => liveModel.pose,
+  }),
+}));
+
+import { type LiveTelemetry, createPainter, startLiveCoach } from '../session';
 import {
   type FrontPose,
   STAND,
@@ -416,5 +441,329 @@ describe('form-check analyser — live depth gauge', () => {
       t += FRAME_MS;
     }
     expect(front.depth).toBeNull();
+  });
+});
+
+describe('form-check analyser — live biomechanical telemetry', () => {
+  it('exposes framingReady and live view before and after the start position is held', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    expect(a.framingReady).toBe(false);
+    expect(a.view).toBeNull();
+    expect(a.activeFaults).toEqual([]);
+    expect(a.peakDepth).toBeNull();
+    expect(a.primaryAngleDeg).toBeNull();
+
+    // First frame detects side view immediately while framing is not ready yet.
+    a.step(sidePose(STAND), 0);
+    expect(a.view).toBe('side');
+    expect(a.framingReady).toBe(false);
+    expect(a.primaryAngleDeg).toBeGreaterThan(170);
+
+    // Holding standing start makes framingReady true.
+    run(a, standFrames(19), FRAME_MS);
+    expect(a.framingReady).toBe(true);
+    expect(a.view).toBe('side');
+
+    // Resetting / ending the set clears telemetry cleanly.
+    a.reset();
+    expect(a.framingReady).toBe(false);
+    expect(a.view).toBeNull();
+    expect(a.primaryAngleDeg).toBeNull();
+  });
+
+  it('tracks peakDepth across current and previous reps and resets on endSet()', () => {
+    const a = createAnalyser({ width: 1280, height: 720, kind: 'squat' });
+    const warm = run(a, standFrames(20), 0);
+    expect(a.peakDepth).toBeNull();
+
+    // Deep rep: peakDepth reaches >= 1 and persists while standing between reps.
+    const afterDeep = run(a, squatRep(DEEP), warm.t);
+    expect(a.peakDepth).not.toBeNull();
+    expect(a.peakDepth ?? 0).toBeGreaterThanOrEqual(1);
+    expect(a.peakDepth ?? 0).toBeLessThanOrEqual(DEPTH_MAX);
+    const afterRest = run(a, standFrames(5), afterDeep.t);
+    expect(a.peakDepth ?? 0).toBeGreaterThanOrEqual(1);
+
+    // Shallow second rep replaces peakDepth with the second rep's shallower peak (< 1).
+    const afterShallow = run(a, squatRep(SHALLOW), afterRest.t);
+    expect(a.peakDepth).not.toBeNull();
+    expect(a.peakDepth ?? 0).toBeGreaterThan(0.3);
+    expect(a.peakDepth ?? 0).toBeLessThan(1);
+
+    // Ending the set resets peakDepth for the next set.
+    a.endSet();
+    expect(a.peakDepth).toBeNull();
+    expect(afterShallow.t).toBeGreaterThan(afterRest.t);
+  });
+
+  it('tracks activeFaults for 1.8 s after a faulty rep and decays back to empty', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    const warm = run(a, standFrames(20), 0);
+    const shallow = run(a, squatRep(SHALLOW), warm.t);
+    expect(a.activeFaults).toContain('depth');
+
+    // Still active 1 s after the fault.
+    a.step(sidePose(STAND), shallow.t + 1000);
+    expect(a.activeFaults).toContain('depth');
+
+    // Cleared cleanly once past ACTIVE_FAULT_TTL_MS (1.8 s).
+    a.step(sidePose(STAND), shallow.t + ACTIVE_FAULT_TTL_MS + 100);
+    expect(a.activeFaults).toEqual([]);
+  });
+
+  it('keeps plank faults active continuously while sagging, then clears once fixed', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'plank' });
+    let t = 0;
+    for (let i = 0; i < 20; i++) {
+      a.step(plankPose(0), t);
+      t += FRAME_MS;
+    }
+    expect(a.framingReady).toBe(true);
+    expect(a.activeFaults).toEqual([]);
+
+    // Hold a sag for > 2.2 s: activeFaults must remain active the whole time.
+    for (let i = 0; i < 70; i++) {
+      a.step(plankPose(0.12), t);
+      t += FRAME_MS;
+    }
+    expect(a.activeFaults).toContain('sag');
+
+    // Return to clean straight line for > 1.8 s: clears.
+    for (let i = 0; i < 70; i++) {
+      a.step(plankPose(0), t);
+      t += FRAME_MS;
+    }
+    expect(a.activeFaults).toEqual([]);
+  });
+
+  it('reads primaryAngleDeg on the better-seen side and returns null when occluded', () => {
+    const a = createAnalyser({ width: 1000, height: 1000, kind: 'squat' });
+    a.step(sidePose(DEEP), 0);
+    // DEEP has shin=40, thigh=100 -> knee angle ~40°.
+    expect(a.primaryAngleDeg).toBeGreaterThanOrEqual(35);
+    expect(a.primaryAngleDeg).toBeLessThanOrEqual(45);
+
+    // Hide left knee, keep right side visible -> still reads angle from right side.
+    const leftHidden = sidePose(STAND).map((p, i) => (i === 25 ? { ...p, visibility: 0.1 } : p));
+    a.step(leftHidden, FRAME_MS);
+    expect(a.primaryAngleDeg).toBeGreaterThan(170);
+
+    // Hide both knees -> returns null.
+    const bothHidden = sidePose(STAND).map((p, i) =>
+      i === 25 || i === 26 ? { ...p, visibility: 0.1 } : p
+    );
+    a.step(bothHidden, FRAME_MS * 2);
+    expect(a.primaryAngleDeg).toBeNull();
+
+    // Null frame -> returns null.
+    a.step(null, FRAME_MS * 3);
+    expect(a.primaryAngleDeg).toBeNull();
+  });
+});
+
+describe('createPainter — biomechanical overlay', () => {
+  function makePainterCanvas() {
+    const ops: {
+      strokeStyles: string[];
+      fillTexts: string[];
+      scales: [number, number][];
+      lineMoves: number;
+    } = {
+      strokeStyles: [],
+      fillTexts: [],
+      scales: [],
+      lineMoves: 0,
+    };
+    let strokeStyle = '';
+    const ctx = {
+      fillStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
+      font: '',
+      textAlign: 'start',
+      textBaseline: 'alphabetic',
+      get strokeStyle() {
+        return strokeStyle;
+      },
+      set strokeStyle(v: string) {
+        strokeStyle = v;
+        ops.strokeStyles.push(v);
+      },
+      clearRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(() => {
+        ops.lineMoves += 1;
+      }),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      stroke: vi.fn(),
+      fill: vi.fn(),
+      rect: vi.fn(),
+      roundRect: vi.fn(),
+      arc: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn((sx: number, sy: number) => {
+        ops.scales.push([sx, sy]);
+      }),
+      measureText: vi.fn(() => ({ width: 32 })),
+      fillText: vi.fn((text: string) => {
+        ops.fillTexts.push(text);
+      }),
+    };
+    const canvas = {
+      width: 960,
+      height: 540,
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement;
+    return { canvas, ctx, ops };
+  }
+
+  it('counter-flips primary angle text on mirrored front cameras and highlights faults in warnColor', () => {
+    const { canvas, ops } = makePainterCanvas();
+    const draw = createPainter(canvas, '#43c7a5');
+    draw(sidePose(DEEP), 0.75, {
+      kind: 'squat',
+      activeFaults: ['depth'],
+      peakDepth: 0.75,
+      primaryAngleDeg: 88,
+      framingReady: true,
+      showSkeleton: true,
+      showAngles: true,
+      mirror: true,
+      warnColor: '#e26e3f',
+    });
+    expect(ops.strokeStyles).toContain('#e26e3f');
+    expect(ops.fillTexts).toContain('88°');
+    expect(ops.scales).toContainEqual([-1, 1]);
+  });
+
+  it('draws framing brackets before start and respects showSkeleton=false while keeping depth gauge', () => {
+    const { canvas, ctx, ops } = makePainterCanvas();
+    const draw = createPainter(canvas, '#43c7a5');
+
+    // Framing brackets even when nobody is in frame yet.
+    draw(null, null, { framingReady: false, kind: 'squat' });
+    expect(ops.strokeStyles).toContain('rgba(255,255,255,0.45)');
+
+    // When showSkeleton=false and showAngles=false, depth gauge still renders without bones.
+    ctx.arc.mockClear();
+    ops.strokeStyles.length = 0;
+    draw(sidePose(DEEP), 1.1, {
+      kind: 'squat',
+      peakDepth: 1.1,
+      primaryAngleDeg: 40,
+      framingReady: true,
+      showSkeleton: false,
+      showAngles: false,
+    });
+    // Depth gauge target line + peak marker drawn, but no joint dots (12+) or angle text.
+    expect(ops.fillTexts).toEqual([]);
+    expect(ops.strokeStyles).toContain('#ffffff');
+    expect(ctx.arc).toHaveBeenCalledTimes(1); // only the peak-depth marker pip
+  });
+});
+
+describe('startLiveCoach — telemetry throttling, setVisuals, and mid-session flipCamera', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    liveModel.pose = null;
+  });
+
+  function makeFakeStream() {
+    const track = {
+      readyState: 'live' as 'live' | 'ended',
+      onended: null as (() => void) | null,
+      stop() {
+        this.readyState = 'ended';
+      },
+    };
+    return { track, getTracks: () => [track], getVideoTracks: () => [track] };
+  }
+
+  it('throttles onTelemetry to ~10 Hz, preserves reps across flipCamera, and applies setVisuals', async () => {
+    let onFrame: ((now: number, meta: { mediaTime: number }) => void) | null = null;
+    const video = {
+      readyState: 4,
+      videoWidth: 960,
+      videoHeight: 540,
+      currentTime: 0,
+      paused: false,
+      srcObject: null as ReturnType<typeof makeFakeStream> | null,
+      play: vi.fn(async () => {
+        video.paused = false;
+      }),
+      pause: () => {
+        video.paused = true;
+      },
+      requestVideoFrameCallback: (cb: typeof onFrame) => {
+        onFrame = cb;
+        return 1;
+      },
+      cancelVideoFrameCallback: () => {
+        onFrame = null;
+      },
+    };
+    const canvas = { width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement;
+    const getUserMedia = vi.fn(async () => makeFakeStream());
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+
+    const telemetry: LiveTelemetry[] = [];
+    let t = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
+
+    const coach = await startLiveCoach({
+      video: video as unknown as HTMLVideoElement,
+      canvas,
+      kind: 'squat',
+      color: '#43c7a5',
+      voiceMode: 'mute',
+      rear: false,
+      callbacks: { onTelemetry: (snap) => telemetry.push(snap) },
+    });
+
+    let frame = 0;
+    const stepPoses = (poses: SidePose[]) => {
+      for (const p of poses) {
+        liveModel.pose = sidePose(p);
+        t += FRAME_MS;
+        frame += 1;
+        onFrame?.(t, { mediaTime: frame / 30 });
+      }
+    };
+
+    // Stand + 1 deep squat (61 frames = ~2 s at 30 fps) -> telemetry throttled to ~10 Hz (<= 22 calls).
+    stepPoses([...standFrames(20), ...squatRep(DEEP)]);
+    expect(coach.reps).toBe(1);
+    expect(telemetry.length).toBeGreaterThanOrEqual(15);
+    expect(telemetry.length).toBeLessThanOrEqual(25);
+    expect(telemetry[telemetry.length - 1]?.rear).toBe(false);
+    expect(telemetry[telemetry.length - 1]?.framingReady).toBe(true);
+    expect(telemetry[telemetry.length - 1]?.primaryJointHe).toBe('ברך');
+
+    // Flip to rear camera mid-set (even with a different video resolution): reps stay intact!
+    video.videoWidth = 1280;
+    video.videoHeight = 720;
+    await coach.flipCamera(true);
+    expect(getUserMedia).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        video: expect.objectContaining({ facingMode: 'environment' }),
+      })
+    );
+    expect(coach.reps).toBe(1);
+    expect(telemetry[telemetry.length - 1]?.rear).toBe(true);
+
+    // Toggle visuals live without losing state, then complete a 2nd rep.
+    coach.setVisuals({ showSkeleton: false, showAngles: false });
+    stepPoses([...standFrames(3), ...squatRep(DEEP)]);
+    expect(coach.reps).toBe(2);
+
+    coach.stop();
   });
 });

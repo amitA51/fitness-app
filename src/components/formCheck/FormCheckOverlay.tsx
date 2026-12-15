@@ -9,7 +9,7 @@
 // from KineticAI (github.com/omkute101/KineticAI). Pose detection: Google
 // MediaPipe (Apache-2.0). See NOTICE.md.
 import { X } from 'lucide-react';
-import { memo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MoveKind } from '../../services/formCheck/rules';
 import { ModalOverlay } from '../ui/ModalOverlay';
@@ -45,6 +45,8 @@ interface FormCheckOverlayProps {
   onCompleteSet: () => void;
   /** Go to the next exercise (offered once every set here is done). */
   onNext?: () => void;
+  /** Which tab opens first ('live' camera by default; 'video' for direct gallery analysis). */
+  initialTab?: 'live' | 'video';
 }
 
 type Tab = 'live' | 'video';
@@ -74,16 +76,34 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
     onCount,
     onCompleteSet,
     onNext,
+    initialTab = 'live',
   }) => {
     const navigate = useNavigate();
-    const [tab, setTab] = useState<Tab>('live');
+    const [tab, setTab] = useState<Tab>(initialTab);
+    const [prevOpen, setPrevOpen] = useState(isOpen);
+    const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
     // A clip belongs to the exercise it was checked for: when the workout
     // moves on, go back to the live camera (which follows it).
     const [tabExercise, setTabExercise] = useState(exerciseId);
-    if (tabExercise !== exerciseId) {
+
+    if (isOpen !== prevOpen || initialTab !== prevInitialTab) {
+      setPrevOpen(isOpen);
+      setPrevInitialTab(initialTab);
+      if (isOpen) setTab(initialTab);
+      if (tabExercise !== exerciseId) setTabExercise(exerciseId);
+    } else if (tabExercise !== exerciseId) {
       setTabExercise(exerciseId);
       setTab('live');
     }
+
+    const handleAskCoach = useCallback(
+      (report: string) => {
+        onClose();
+        navigate('/ai-coach', { state: { prefill: `מה דעתך על הסט הזה?\n${report}` } });
+      },
+      [navigate, onClose]
+    );
+
     // The rest timer lives behind this full-screen view: show it here too.
     const rest = useOptionalRestControls();
     const title = hebrewOf(exerciseName);
@@ -99,6 +119,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
       >
         <div
           dir="rtl"
+          className="min-h-screen min-h-[100dvh]"
           style={{
             width: '100%',
             height: '100dvh',
@@ -108,9 +129,10 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
             flexDirection: 'column',
             gap: 12,
             padding:
-              'calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px)',
+              'calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px)',
             background: STAGE_BG,
             color: INK,
+            overflow: 'hidden',
           }}
         >
           <header style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -177,6 +199,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
               onClose={onClose}
               onNext={onNext}
               rest={rest}
+              onAskCoach={handleAskCoach}
             />
           ) : (
             <VideoAnalysisPanel
@@ -185,10 +208,7 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
               kind={kind}
               canLog={canLog}
               onCount={onCount}
-              onAskCoach={(report) => {
-                onClose();
-                navigate('/ai-coach', { state: { prefill: `מה דעתך על הסט הזה?\n${report}` } });
-              }}
+              onAskCoach={handleAskCoach}
             />
           )}
         </div>

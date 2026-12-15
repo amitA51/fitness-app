@@ -32,6 +32,8 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Incline Push-Up': 'pushup',
   'Diamond Push Up': 'pushup',
   'Banded Push-Up': 'pushup',
+  'Plyo Push Up': 'pushup',
+  'TRX Chest Press': 'pushup',
   // Hinges
   'Romanian Deadlift (RDL)': 'rdl',
   'Dumbbell Romanian Deadlift': 'rdl',
@@ -41,6 +43,7 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Kettlebell Deadlift': 'deadlift',
   'Rack Pulls': 'deadlift',
   'Good Mornings': 'goodmorning',
+  'Band Good Morning': 'goodmorning',
   'Single Leg RDL': 'slrdl',
   'Kettlebell Swing': 'kb',
   'Single-Arm Kettlebell Swing': 'kb',
@@ -48,25 +51,33 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Bulgarian Split Squat': 'split',
   'Goblet Bulgarian Split Squat': 'split',
   'Barbell Bulgarian Split Squat': 'split',
+  'Glute-Focused Bulgarian Split Squat': 'split',
   'Split Squat': 'split',
+  Lunges: 'split',
   'Reverse Lunge': 'split',
+  'TRX Suspended Lunge': 'split',
   'Cossack Squat': 'lateral',
   // Bridges & thrusts
   'Glute Bridge': 'bridge',
   'Barbell Glute Bridge': 'bridge',
   'Single Leg Glute Bridge': 'bridge',
   'Banded Glute Bridge': 'bridge',
+  'Frog Pump': 'bridge',
+  'Hip Thrust': 'bridge',
   'Dumbbell Hip Thrust': 'bridge',
   'B-Stance Hip Thrust': 'bridge',
   'Single-Leg Hip Thrust': 'bridge',
   // Holds
   Plank: 'plank',
   'Side Plank': 'sideplank',
+  'Copenhagen Plank': 'sideplank',
   // Overhead press
   'Overhead Press': 'press',
   'Dumbbell Shoulder Press': 'press',
   'Arnold Press': 'press',
   'Kettlebell Overhead Press': 'press',
+  'Behind the Neck Press': 'press',
+  'Push Press': 'press',
   // Raises & shrugs
   'Dumbbell Lateral Raise': 'raise',
   'Band Lateral Raise': 'raise',
@@ -86,8 +97,10 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Reverse Curl': 'curl',
   'Band Bicep Curl': 'curl',
   'Cable Curl': 'curl',
+  'Cable Rope Hammer Curl': 'curl',
   'Overhead Tricep Extension': 'overhead',
   'EZ-Bar Overhead Triceps Extension': 'overhead',
+  'Overhead Cable Triceps Extension': 'overhead',
   'Tricep Kickback': 'kickback',
   Skullcrusher: 'skull',
   // Dips
@@ -105,12 +118,16 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Assisted Pull-Up Machine': 'pullup',
   'Inverted Row': 'row',
   'Table Row': 'row',
+  'TRX Row': 'row',
   'Barbell Row': 'bentrow',
   'Pendlay Row': 'bentrow',
   'T-Bar Row': 'bentrow',
   'Single Arm Dumbbell Row': 'bentrow',
   'Chest-Supported Row': 'bentrow',
   'Kettlebell Row': 'bentrow',
+  'Landmine Row': 'bentrow',
+  'Meadows Row': 'bentrow',
+  'Seal Row': 'bentrow',
   // Bench pressing
   'Bench Press': 'bench',
   'Dumbbell Press': 'bench',
@@ -118,27 +135,160 @@ const MOVE_BY_ENGLISH_NAME: Readonly<Record<string, MoveKind>> = {
   'Incline Barbell Press': 'bench',
   'Decline Bench Press': 'bench',
   'Close Grip Bench Press': 'bench',
+  'Guillotine Press': 'bench',
+  'JM Press': 'bench',
   'Floor Press': 'bench',
   'Dumbbell Floor Press': 'bench',
   // Lower-body accessories & conditioning
   'Calf Raise': 'calf',
   'Standing Dumbbell Calf Raise': 'calf',
+  'Donkey Calf Raise': 'calf',
   'Lying Leg Raise': 'legraise',
   'Hanging Leg Raise': 'hangraise',
   'Hanging Knee Raise': 'hangraise',
+  'Toes-to-Bar': 'hangraise',
   'Jumping Jacks': 'jacks',
 };
 
-/** The English half of "עברית | English", trimmed. */
-function englishOf(name: string): string {
-  const idx = name.lastIndexOf('|');
-  return (idx >= 0 ? name.slice(idx + 1) : name).trim();
-}
+const normEnglish = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const normHebrew = (s: string): string => s.trim().replace(/\s+/g, ' ').replace(/['’׳]/g, '');
+
+const MOVE_BY_ENGLISH_LOWER: Readonly<Record<string, MoveKind>> = Object.fromEntries(
+  Object.entries(MOVE_BY_ENGLISH_NAME).map(([k, v]) => [normEnglish(k), v])
+);
+
+/** Exact Hebrew aliases for custom exercises without a catalog English half. */
+const MOVE_BY_HEBREW_ALIAS: Readonly<Record<string, MoveKind>> = {
+  // Squat
+  סקוואט: 'squat',
+  'סקוואט אחורי': 'squat',
+  'סקוואט קדמי': 'squat',
+  'סקוואט גביע': 'squat',
+  'סקוואט משקל גוף': 'squat',
+  'סקוואט סומו': 'squat',
+  'סקוואט קופסה': 'squat',
+  'סקוואט לספסל': 'squat',
+  'סקוואט קפיצה': 'jumpsquat',
+  'קפיצת סקוואט': 'jumpsquat',
+  // Push-ups
+  'שכיבות סמיכה': 'pushup',
+  'שכיבת סמיכה': 'pushup',
+  'שכיבות סמיכה יהלום': 'pushup',
+  'שכיבות סמיכה בשיפוע': 'pushup',
+  'שכיבות סמיכה בשיפוע חיובי': 'pushup',
+  'שכיבות סמיכה על הברכיים': 'kneepush',
+  'שכיבות סמיכה על ברכיים': 'kneepush',
+  // Hinges
+  'דדליפט רומני': 'rdl',
+  'דדליפט רומני עם משקולות': 'rdl',
+  דדליפט: 'deadlift',
+  'דדליפט קלאסי': 'deadlift',
+  'דדליפט סומו': 'deadlift',
+  'דדליפט במוט משושה': 'deadlift',
+  'דדליפט קטלבל': 'deadlift',
+  'בוקר טוב': 'goodmorning',
+  'גוד מורנינג': 'goodmorning',
+  'דדליפט רומני ברגל אחת': 'slrdl',
+  'דדליפט על רגל אחת': 'slrdl',
+  'סווינג קטלבל': 'kb',
+  'קטלבל סווינג': 'kb',
+  'הנפת קטלבל': 'kb',
+  // Split & lateral
+  מכרעים: 'split',
+  לאנגים: 'split',
+  'מכרע סטטי': 'split',
+  'מכרעים הפוכים': 'split',
+  'בולגריאן ספליט סקוואט': 'split',
+  'סקוואט בולגרי': 'split',
+  'סקוואט קוזאק': 'lateral',
+  'מכרע צידי': 'lateral',
+  'מכרעים לצדדים': 'lateral',
+  // Bridges & holds
+  'גשר ישבן': 'bridge',
+  'היפ תראסט': 'bridge',
+  'דחיקת אגן': 'bridge',
+  פלאנק: 'plank',
+  'פלאנק קדמי': 'plank',
+  'פלאנק צד': 'sideplank',
+  'פלאנק צידי': 'sideplank',
+  'פלאנק קופנהגן': 'sideplank',
+  // Press, raises & shrugs
+  'לחיצת כתפיים': 'press',
+  'לחיצת כתפיים בעמידה': 'press',
+  'לחיצת כתפיים עם משקולות': 'press',
+  'לחיצת ארנולד': 'press',
+  'הרחקה לצדדים': 'raise',
+  'הרחקות לצדדים': 'raise',
+  'הרמה לצדדים': 'raise',
+  'הרמה לפנים': 'raise',
+  שרוגים: 'shrugs',
+  'הרמת כתפיים': 'shrugs',
+  'משיכת כתפיים': 'shrugs',
+  'חתירה אנכית': 'upright',
+  'הרחקה אחורית בהטיה': 'fly',
+  'פרפר אחורי בהטיה': 'fly',
+  // Arms & dips
+  'כפיפות מרפקים': 'curl',
+  'כפיפת מרפקים': 'curl',
+  'כפיפת מוט': 'curl',
+  'כפיפות ידיים': 'curl',
+  'כפיפת פטישים': 'curl',
+  'כפיפות יד קדמית': 'curl',
+  'פשיטת מרפקים מעל הראש': 'overhead',
+  'פשיטה מעל הראש': 'overhead',
+  קיקבק: 'kickback',
+  'קיק-בק': 'kickback',
+  'פשיטת מרפק לאחור': 'kickback',
+  'לחיצה צרפתית': 'skull',
+  מקבילים: 'dip',
+  'מקבילים בין ספסלים': 'dip',
+  'מקבילים לחזה': 'dip',
+  // Pulls & bench
+  מתח: 'pullup',
+  'עליות מתח': 'pullup',
+  'מתח באחיזה הפוכה': 'pullup',
+  'מתח רחב': 'pullup',
+  'חתירה הפוכה': 'row',
+  'חתירה מתחת לשולחן': 'row',
+  'חתירה במוט': 'bentrow',
+  'חתירה בהטיה': 'bentrow',
+  'חתירה ביד אחת': 'bentrow',
+  'חתירה עם משקולת': 'bentrow',
+  'חתירת פנדליי': 'bentrow',
+  'חתירה עם קטלבל': 'bentrow',
+  'לחיצת חזה': 'bench',
+  'לחיצת חזה במוט': 'bench',
+  'לחיצת חזה עם משקולות': 'bench',
+  'לחיצת חזה בשיפוע': 'bench',
+  'לחיצת חזה צרה': 'bench',
+  'לחיצת רצפה': 'bench',
+  // Lower accessories & conditioning
+  'הרמת עקבים': 'calf',
+  'הרמת תאומים': 'calf',
+  'עליות תאומים': 'calf',
+  'הרמת רגליים בשכיבה': 'legraise',
+  'הרמת רגליים': 'legraise',
+  'הרמת רגליים בתלייה': 'hangraise',
+  'הרמת ברכיים בתלייה': 'hangraise',
+  'רגליים למוט': 'hangraise',
+  'קפיצות גק': 'jacks',
+};
 
 /** The movement family the camera can check for this exercise, or null. */
 export function formCheckKindFor(name?: string | null): MoveKind | null {
   if (!name) return null;
-  return MOVE_BY_ENGLISH_NAME[englishOf(name)] ?? null;
+  const idx = name.lastIndexOf('|');
+  if (idx >= 0) {
+    const english = normEnglish(name.slice(idx + 1));
+    if (english) return MOVE_BY_ENGLISH_LOWER[english] ?? null;
+    const hebrew = normHebrew(name.slice(0, idx));
+    return MOVE_BY_HEBREW_ALIAS[hebrew] ?? null;
+  }
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  return (
+    MOVE_BY_ENGLISH_LOWER[normEnglish(trimmed)] ?? MOVE_BY_HEBREW_ALIAS[normHebrew(trimmed)] ?? null
+  );
 }
 
 /** How many of our catalog exercises the camera supports (for copy & tests). */

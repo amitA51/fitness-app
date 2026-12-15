@@ -32,7 +32,15 @@ import {
 } from './geometry';
 import { COUNT_JOINT, type CountedRep, type Point3, createJointCounter } from './jointCounter';
 import { type AnyKind, type Flag, type Joints, RUN_FRAMES, buildKind } from './kinds';
-import { type MoveKind, RULE, type RuleId, byRank, holdSummary, summary } from './rules';
+import {
+  type MoveKind,
+  PRIMARY_ANGLE_JOINTS,
+  RULE,
+  type RuleId,
+  byRank,
+  holdSummary,
+  summary,
+} from './rules';
 import {
   type RepLogEntry,
   type ViewVote,
@@ -104,6 +112,10 @@ const COUNT_ONLY_BACK = 0.15;
 /** "Standing still": moved less than this share of the body unit over the last STILL_FRAMES. */
 const STILL_FRAMES = 10;
 const STILL_TOLERANCE = 0.03;
+/** Keep recently triggered faults highlighted on the live skeleton for this long. */
+export const ACTIVE_FAULT_TTL_MS = 1800;
+/** Minimum landmark visibility to report the live primary joint angle. */
+const PRIMARY_ANGLE_MIN_VIS = 0.45;
 
 /** Tracks one coordinate over the last few frames to tell "still" from "moving". */
 function createStillness() {
@@ -193,6 +205,16 @@ export interface Analyser {
    * (no depth rule, wrong view, count-only).
    */
   readonly depth: number | null;
+  /** Faults active right now or triggered on the most recent rep within 1.8 s. */
+  readonly activeFaults: readonly RuleId[];
+  /** Current detected camera view (locked once started, live vote while framing). */
+  readonly view: ViewVote | null;
+  /** True once the trainee held the start position and the set is underway. */
+  readonly framingReady: boolean;
+  /** Highest depth achieved during the current or previous rep (reset on new set). */
+  readonly peakDepth: number | null;
+  /** Live angle (deg) at the exercise's primary joint on the better-seen side, or null. */
+  readonly primaryAngleDeg: number | null;
 }
 
 /** The gauge stops here: deeper than this reads as "plenty". */
@@ -315,6 +337,10 @@ export function createAnalyser(opts: {
   let lastTick = 0;
   let metric: number | null = null;
   let depth: number | null = null;
+  let currentRepPeakDepth: number | null = null;
+  let lastRepPeakDepth: number | null = null;
+  let primaryAngleDeg: number | null = null;
+  const faultTimestamps = new Map<RuleId, number>();
   let readySince: number | null = null;
   let repLog: RepLogEntry[] = [];
   // Joints lost during the current rep: since when, and for how long in total.
@@ -375,6 +401,11 @@ export function createAnalyser(opts: {
     pikeRun = 0;
     inFault = null;
     lastTick = 0;
+    depth = null;
+    currentRepPeakDepth = null;
+    lastRepPeakDepth = null;
+    primaryAngleDeg = null;
+    faultTimestamps.clear();
   };
   fresh(false);
 
@@ -450,6 +481,44 @@ export function createAnalyser(opts: {
     fresh(true);
   };
 
+  const markFaults = (ids: readonly RuleId[], t: number) => {
+    for (const id of ids) faultTimestamps.set(id, t);
+  };
+
+  const pruneFaults = (t: number) => {
+    for (const [id, atT] of faultTimestamps) {
+      if (t - atT > ACTIVE_FAULT_TTL_MS || t < atT) faultTimestamps.delete(id);
+    }
+  };
+
+  const measurePrimaryAngle = (lm: readonly Landmark[]): number | null => {
+    const spec = PRIMARY_ANGLE_JOINTS[kind];
+    const sideScore = (ids: readonly [number, number, number]): number => {
+      const a = lm[ids[0]];
+      const b = lm[ids[1]];
+      const c = lm[ids[2]];
+      if (!a || !b || !c) return -1;
+      for (const p of [a, b, c]) {
+        if (
+          p.visibility < PRIMARY_ANGLE_MIN_VIS ||
+          p.x <= 0.01 ||
+          p.x >= 0.99 ||
+          p.y <= 0.01 ||
+          p.y >= 1 + BOTTOM_SLACK
+        ) {
+          return -1;
+        }
+      }
+      return (a.visibility + b.visibility + c.visibility) / 3;
+    };
+    const lScore = sideScore(spec.left);
+    const rScore = sideScore(spec.right);
+    if (lScore < 0 && rScore < 0) return null;
+    const ids = lScore >= rScore ? spec.left : spec.right;
+    const deg = ang(at(lm, ids[0]), at(lm, ids[1]), at(lm, ids[2]));
+    return Number.isFinite(deg) ? Math.round(deg) : null;
+  };
+
   const clean = (flags: readonly Flag[]): RuleId[] =>
     flags.filter((f): f is RuleId => typeof f === 'string');
 
@@ -468,12 +537,18 @@ export function createAnalyser(opts: {
     missMs = 0;
     missSince = null;
     // Too quick to be a real rep: a jitter spike crossed both thresholds.
-    if (duration < MIN_REP_MS) return false;
+    if (duration < MIN_REP_MS) {
+      currentRepPeakDepth = null;
+      return false;
+    }
+    if (currentRepPeakDepth != null) lastRepPeakDepth = currentRepPeakDepth;
+    currentRepPeakDepth = null;
     const unclear = unclearSoFar || lostShare > UNCLEAR_SHARE;
     reps += 1;
     lastRepAt = t;
     repLog.push({ start: repStartAt, t, far: far ?? 0 });
     const faults = byRank(clean(unclear ? [] : flags));
+    if (faults.length) markFaults(faults, t);
     faultsByRep.push(faults);
     unclearByRep.push(unclear && judged);
     out.push({
@@ -496,12 +571,14 @@ export function createAnalyser(opts: {
   const cue = (
     out: FormEvent[],
     r: { said: Set<RuleId>; unclear: boolean } | null,
-    flags: readonly Flag[]
+    flags: readonly Flag[],
+    t: number
   ) => {
     if (!r || r.unclear) return;
     const id = byRank(clean(flags).filter((x) => !r.said.has(x)))[0];
     if (!id) return;
     r.said.add(id);
+    markFaults([id], t);
     out.push({ type: 'cue', id });
   };
 
@@ -591,7 +668,9 @@ export function createAnalyser(opts: {
     world: readonly Point3[] | null = null
   ): FormEvent[] {
     const out: FormEvent[] = [];
+    pruneFaults(t);
     depth = null; // set again below by the families that judge depth
+    primaryAngleDeg = null;
     const usable = raw && raw.length >= LANDMARK_COUNT ? raw : null;
     if (!usable) {
       metric = null;
@@ -612,6 +691,7 @@ export function createAnalyser(opts: {
     // No smoothing of our own: MediaPipe already smooths landmarks in video
     // mode, and on the eval clips a second filter only added lag.
     const lm = usable;
+    primaryAngleDeg = measurePrimaryAngle(lm);
     // Fed on every frame, so it knows the start position by the time it's needed.
     const counted = jc ? jc.push(lm, world, t) : null;
     if (anyMode) return anyAngle(counted, t, out);
@@ -774,6 +854,7 @@ export function createAnalyser(opts: {
         if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
         phase = 'down';
         repStartAt = t;
+        currentRepPeakDepth = depth;
         rep = { state: k.start(j, peak), far: v, turned: false, said: new Set(), unclear: false };
         peak = null;
         k.frame(j, rep.state, t);
@@ -782,14 +863,25 @@ export function createAnalyser(opts: {
     }
     const r = rep;
     if (!r) return;
+    if (depth != null) {
+      currentRepPeakDepth =
+        currentRepPeakDepth == null ? depth : Math.max(currentRepPeakDepth, depth);
+    }
     k.frame(j, r.state, t);
     if (!k.fast) {
-      if (k.live) cue(out, r, k.live(r.state));
+      if (k.live) {
+        const liveFlags = k.live(r.state);
+        if (!r.unclear) {
+          const active = clean(liveFlags);
+          if (active.length) markFaults(active, t);
+        }
+        cue(out, r, liveFlags, t);
+      }
       r.far = low ? Math.max(r.far, v) : Math.min(r.far, v);
       const turn = k.turn ?? 10;
       if (!r.turned && (low ? v < r.far - turn : v > r.far + turn)) {
         r.turned = true;
-        cue(out, r, k.judge(r.state));
+        cue(out, r, k.judge(r.state), t);
       }
     }
     r.far = low ? Math.max(r.far, v) : Math.min(r.far, v);
@@ -828,6 +920,7 @@ export function createAnalyser(opts: {
     sagRun = d > RULE[down].limit ? sagRun + 1 : 0;
     pikeRun = up && d < -RULE[up].limit ? pikeRun + 1 : 0;
     const fault: RuleId | null = sagRun >= RUN_FRAMES ? down : pikeRun >= RUN_FRAMES ? up : null;
+    if (fault) markFaults([fault], t);
     if (fault && fault !== inFault) {
       holdCounts = { ...holdCounts, [fault]: (holdCounts[fault] ?? 0) + 1 };
       out.push({ type: 'cue', id: fault });
@@ -922,8 +1015,11 @@ export function createAnalyser(opts: {
       r.top = Math.max(r.top, lift);
       r.min = Math.min(r.min, earNow / baseEar);
       r.shrugRun = earNow < baseEar * RULE.shrug.limit ? r.shrugRun + 1 : 0;
-      if (r.shrugRun >= RUN_FRAMES) r.shrug = true;
-      cue(out, r, [r.shrug && 'shrug']);
+      if (r.shrugRun >= RUN_FRAMES) {
+        r.shrug = true;
+        if (!r.unclear) markFaults(['shrug'], t);
+      }
+      cue(out, r, [r.shrug && 'shrug'], t);
       if (lift < -0.6) {
         // Also a shrug: the shoulders came up clearly more than in this set's
         // first reps (the usual pattern as the set gets hard).
@@ -966,7 +1062,7 @@ export function createAnalyser(opts: {
       r.min = Math.min(r.min, ratio);
       if (!r.turned && ratio > r.min + 0.03) {
         r.turned = true;
-        cue(out, r, [r.min > RULE.shrugLow.limit && 'shrugLow']);
+        cue(out, r, [r.min > RULE.shrugLow.limit && 'shrugLow'], t);
       }
       if (ratio > 0.95) {
         finishRep(
@@ -1182,6 +1278,7 @@ export function createAnalyser(opts: {
       if (knA < 120) {
         phase = 'down';
         repStartAt = t;
+        currentRepPeakDepth = depth;
         squatRep = {
           minKnee: knA,
           deep: false,
@@ -1197,6 +1294,10 @@ export function createAnalyser(opts: {
     }
     const r = squatRep;
     if (!r) return;
+    if (depth != null) {
+      currentRepPeakDepth =
+        currentRepPeakDepth == null ? depth : Math.max(currentRepPeakDepth, depth);
+    }
     if (knA < r.minKnee) {
       r.minKnee = knA;
       r.leanBottom = lk;
@@ -1205,7 +1306,7 @@ export function createAnalyser(opts: {
     if (kind !== 'jumpsquat') {
       if (!r.turned && knA > r.minKnee + 10) {
         r.turned = true;
-        cue(out, r, [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean']);
+        cue(out, r, [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean'], t);
       }
     }
     // Jump squats are only counted: heels leave the floor by design.
@@ -1273,9 +1374,12 @@ export function createAnalyser(opts: {
     r.maxDrop = Math.max(r.maxDrop, drop);
     valgusRun = standStance != null && stance < standStance * RULE.valgus.limit ? valgusRun + 1 : 0;
     // Knees caving can hurt: say it during the rep, even on jump squats.
-    if (valgusRun >= RUN_FRAMES && !r.valgus) {
-      r.valgus = true;
-      out.push({ type: 'cue', id: 'valgus' });
+    if (valgusRun >= RUN_FRAMES) {
+      if (!r.unclear) markFaults(['valgus'], t);
+      if (!r.valgus) {
+        r.valgus = true;
+        out.push({ type: 'cue', id: 'valgus' });
+      }
     }
     if (drop < 0.08) {
       finishRep(
@@ -1308,6 +1412,21 @@ export function createAnalyser(opts: {
     },
     get depth() {
       return depth;
+    },
+    get activeFaults() {
+      return faultTimestamps.size ? byRank([...faultTimestamps.keys()]) : [];
+    },
+    get view() {
+      return view ?? views.top;
+    },
+    get framingReady() {
+      return started;
+    },
+    get peakDepth() {
+      return phase === 'down' ? currentRepPeakDepth : lastRepPeakDepth;
+    },
+    get primaryAngleDeg() {
+      return primaryAngleDeg;
     },
   };
 }
