@@ -1,14 +1,10 @@
 // Race-time estimates from the best recent run (Riegel).
 
-import {
-  type DatedEffort,
-  UNIT_KM,
-  formatClock,
-  formatKm,
-  predictRaceSec,
-} from '../../../../utils/cardio';
+import { UNIT_KM, formatClock, formatKm } from '../../../../utils/cardio/format';
+import { predictRaceSec } from '../../../../utils/cardio/math';
+import type { DatedEffort } from '../../../../utils/cardio/stats';
 import { SectionCard } from '../../components/SectionCard';
-import { mutedStyle, rowStyle, titleStyle } from './styles';
+import './progress-cardio.css';
 
 const RACE_TARGETS = [
   { km: 5, label: '5 ק״מ' },
@@ -19,24 +15,31 @@ const RACE_TARGETS = [
 export function RaceEstimateCard({ best }: { best: DatedEffort }) {
   return (
     <SectionCard>
-      <h3 style={{ ...titleStyle, marginBottom: 6 }}>זמן משוער למרוץ</h3>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <h3 className="pc-title pc-title--spaced">זמן משוער למרוץ</h3>
+      <ul className="pc-list">
         {RACE_TARGETS.map((t) => {
           const sec = predictRaceSec(best.durationSec, best.distanceKm, t.km);
           if (!sec) return null;
           return (
-            <li key={t.km} style={rowStyle}>
+            <li key={t.km} className="pc-row">
               <span>{t.label}</span>
-              <strong className="kinetic-number">{formatClock(sec)}</strong>
+              <strong dir="ltr" className="kinetic-number">
+                {formatClock(sec)}
+              </strong>
             </li>
           );
         })}
       </ul>
-      <p style={{ ...mutedStyle, marginTop: 8 }}>
+      <p className="pc-muted pc-muted--spaced">
         הערכה לפי הריצה הטובה ביותר שלכם ב־90 הימים האחרונים (
-        <span className="kinetic-number">{formatKm(best.distanceKm)}</span> {UNIT_KM} ב־
-        <span className="kinetic-number">{formatClock(best.durationSec)}</span>). בפועל זה תלוי
-        באימון, במסלול ובמזג האוויר.
+        <span dir="ltr" className="kinetic-number">
+          {formatKm(best.distanceKm)}
+        </span>{' '}
+        {UNIT_KM} ב־
+        <span dir="ltr" className="kinetic-number">
+          {formatClock(best.durationSec)}
+        </span>
+        ). בפועל זה תלוי באימון, במסלול ובמזג האוויר.
       </p>
     </SectionCard>
   );

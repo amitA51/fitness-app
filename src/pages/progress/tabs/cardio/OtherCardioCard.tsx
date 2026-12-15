@@ -4,16 +4,13 @@
 
 import { ActivityIcon } from '../../../../components/cardio/ActivityIcon';
 import {
-  type ActivityTotal,
   CARDIO_DISCIPLINE_LABELS,
-  type DisciplineTotal,
-  UNIT_KM,
   cardioActivityConfig,
-  formatClock,
-  formatKm,
-} from '../../../../utils/cardio';
+} from '../../../../utils/cardio/activities';
+import { UNIT_KM, formatClock, formatKm } from '../../../../utils/cardio/format';
+import type { ActivityTotal, DisciplineTotal } from '../../../../utils/cardio/stats';
 import { SectionCard } from '../../components/SectionCard';
-import { rowStyle, titleStyle } from './styles';
+import './progress-cardio.css';
 
 interface Row {
   key: string;
@@ -31,40 +28,44 @@ interface OtherCardioCardProps {
   title?: string;
 }
 
+const EMPTY_ACTIVITIES: readonly ActivityTotal[] = [];
+
 export function OtherCardioCard({
   totals,
-  activities = [],
+  activities = EMPTY_ACTIVITIES,
   title = 'פעילויות נוספות ב־30 הימים האחרונים',
 }: OtherCardioCardProps) {
-  const rows: Row[] = [
-    ...totals
-      .filter((t) => t.discipline !== 'other')
-      .map((t) => ({
-        key: t.discipline,
-        label: CARDIO_DISCIPLINE_LABELS[t.discipline],
-        activity: null,
-        distanceKm: t.distanceKm,
-        durationSec: t.durationSec,
-      })),
-    ...activities.map((a) => ({
+  const rows: Row[] = [];
+  for (const t of totals) {
+    if (t.discipline === 'other') continue;
+    rows.push({
+      key: t.discipline,
+      label: CARDIO_DISCIPLINE_LABELS[t.discipline],
+      activity: null,
+      distanceKm: t.distanceKm,
+      durationSec: t.durationSec,
+    });
+  }
+  for (const a of activities) {
+    rows.push({
       key: a.activity,
       label: cardioActivityConfig(a.activity).label,
       activity: a.activity,
       distanceKm: a.distanceKm,
       durationSec: a.durationSec,
-    })),
-  ];
+    });
+  }
   if (rows.length === 0) return null;
 
   return (
     <SectionCard>
-      <h3 style={{ ...titleStyle, marginBottom: 6 }}>{title}</h3>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <h3 className="pc-title pc-title--spaced">{title}</h3>
+      <ul className="pc-list">
         {rows.map((r) => (
-          <li key={r.key} style={rowStyle}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <li key={r.key} className="pc-row">
+            <span className="pc-activity-name">
               {r.activity && (
-                <span style={{ color: 'var(--fs-accent-2)', display: 'inline-flex' }}>
+                <span className="pc-activity-icon" aria-hidden="true">
                   <ActivityIcon activity={r.activity} size={18} />
                 </span>
               )}
@@ -73,10 +74,15 @@ export function OtherCardioCard({
             <span>
               {r.distanceKm > 0 && (
                 <>
-                  <span className="kinetic-number">{formatKm(r.distanceKm)}</span> {UNIT_KM} ·{' '}
+                  <span dir="ltr" className="kinetic-number">
+                    {formatKm(r.distanceKm)}
+                  </span>{' '}
+                  {UNIT_KM} ·{' '}
                 </>
               )}
-              <span className="kinetic-number">{formatClock(r.durationSec)}</span>
+              <span dir="ltr" className="kinetic-number">
+                {formatClock(r.durationSec)}
+              </span>
             </span>
           </li>
         ))}

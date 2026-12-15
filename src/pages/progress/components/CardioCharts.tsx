@@ -6,20 +6,35 @@
 // value, so the numbers are reachable without hover and by a screen reader.
 
 import { TrendingDown, TrendingUp } from 'lucide-react';
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useHighContrast } from '../../../components/charts/useHighContrast';
-import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { AerobicEfficiencySummary } from '../../../services/running/hrAnalytics';
-import type { RunType } from '../../../types';
-import {
-  type CardioWeekPoint,
-  type PacePoint,
-  RUN_TYPE_LABELS,
-  UNIT_KM,
-  formatKm,
-  formatPace,
-} from '../../../utils/cardio';
+import { RUN_TYPE_LABELS } from '../../../utils/cardio/activities';
+import { UNIT_KM, formatKm, formatPace } from '../../../utils/cardio/format';
+import type { CardioWeekPoint } from '../../../utils/cardio/stats';
 import { formatHebrewDate } from '../../../utils/dateUtils';
+import '../tabs/cardio/progress-cardio.css';
+import {
+  PACE_CHART_H,
+  PACE_CHART_PAD,
+  PACE_DEFAULT_W,
+  PACE_FILTER_OPTIONS,
+  PACE_GUIDE_LEVELS,
+  type PaceFilter,
+  type PaceTrendPoint,
+  WEEKLY_BAR_AREA,
+  WEEKLY_GUIDE_LEVELS,
+  buildSmoothAreaPath,
+  buildSmoothPacePath,
+  computePaceGeometry,
+  dotColorOf,
+  filterPacePoints,
+  formatWeekValue,
+  pointKey,
+  weekValue,
+} from './cardioChartsHelpers';
+
+export type { PaceTrendPoint };
 
 // ---------------------------------------------------------------------------
 // Weekly bars
@@ -34,14 +49,6 @@ interface WeeklyBarsProps {
   title: string;
 }
 
-const BAR_AREA = 120;
-
-const weekValue = (w: CardioWeekPoint, measure: 'km' | 'min') =>
-  measure === 'km' ? w.distanceKm : Math.round(w.durationSec / 60);
-
-const formatValue = (v: number, measure: 'km' | 'min') =>
-  measure === 'km' ? `${formatKm(v)} ${UNIT_KM}` : `${v} דקות`;
-
 export const WeeklyBars = memo(function WeeklyBars({
   weeks,
   measure,
@@ -49,7 +56,6 @@ export const WeeklyBars = memo(function WeeklyBars({
   title,
 }: WeeklyBarsProps) {
   const uid = useId();
-  const reduced = useReducedMotion();
   const highContrast = useHighContrast();
   // Selection is by week, not index: a refresh that adds or trims weeks must not
   // leave the label pointing at a different bar.
@@ -57,36 +63,21 @@ export const WeeklyBars = memo(function WeeklyBars({
   const found = weeks.findIndex((w) => w.weekStart === selectedWeek);
   const selected = found >= 0 ? found : weeks.length - 1;
   const setSelected = (i: number) => setSelectedWeek(weeks[i]?.weekStart ?? null);
-  const max = Math.max(
-    1,
-    ...weeks.map((w) => weekValue(w, measure)),
-    measure === 'km' && goalKm ? goalKm : 0
-  );
+
+  let max = measure === 'km' && goalKm ? Math.max(1, goalKm) : 1;
+  for (const w of weeks) {
+    const val = weekValue(w, measure);
+    if (val > max) max = val;
+  }
   const sel = weeks[selected];
 
   return (
-    <figure style={{ margin: 0, display: 'grid', gap: 10 }} aria-labelledby={`${uid}-t`}>
-      <figcaption
-        id={`${uid}-t`}
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: 16,
-          fontWeight: 600,
-          color: 'var(--fs-heading)',
-        }}
-      >
+    <figure className="pc-figure" aria-labelledby={`${uid}-t`}>
+      <figcaption id={`${uid}-t`} className="pc-title">
         {title}
       </figcaption>
       {sel && (
-        <p
-          aria-live="polite"
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            color: 'var(--fs-ink)',
-          }}
-        >
+        <p aria-live="polite" className="pc-chart-readout">
           {sel.isCurrent ? 'השבוע' : `שבוע של ${formatHebrewDate(sel.weekStart)}`}:{' '}
           {/* Only the number is LTR-isolated; the unit follows it in Hebrew order. */}
           <strong dir="ltr" className="kinetic-number">
@@ -94,7 +85,7 @@ export const WeeklyBars = memo(function WeeklyBars({
           </strong>{' '}
           {measure === 'km' ? UNIT_KM : 'דקות'}
           {sel.count > 0 && (
-            <span style={{ color: 'var(--fs-muted)' }}>
+            <span className="pc-chart-readout-muted">
               {' '}
               ·{' '}
               <span dir="ltr" className="kinetic-number">
@@ -105,89 +96,51 @@ export const WeeklyBars = memo(function WeeklyBars({
           )}
         </p>
       )}
-      <div style={{ position: 'relative', height: BAR_AREA, direction: 'ltr' }}>
-        {/* Subtle dashed horizontal guides */}
-        {[0.33, 0.67].map((lvl) => (
+      <div className="pc-bar-stage">
+        {WEEKLY_GUIDE_LEVELS.map((lvl) => (
           <div
             key={lvl}
             aria-hidden="true"
-            style={{
-              position: 'absolute',
-              insetInline: 0,
-              bottom: lvl * BAR_AREA,
-              borderTop: '1px dashed var(--color-border-strong)',
-              opacity: highContrast ? 0.45 : 0.28,
-              pointerEvents: 'none',
-            }}
+            className="pc-bar-guide"
+            data-hc={highContrast}
+            style={{ bottom: lvl * WEEKLY_BAR_AREA }}
           />
         ))}
         {measure === 'km' && goalKm ? (
           <div
             aria-hidden="true"
-            style={{
-              position: 'absolute',
-              insetInline: 0,
-              bottom: (goalKm / max) * BAR_AREA,
-              borderTop: '2px dashed var(--fs-muted)',
-              opacity: highContrast ? 0.9 : 0.65,
-              pointerEvents: 'none',
-            }}
+            className="pc-bar-goal"
+            data-hc={highContrast}
+            style={{ bottom: (goalKm / max) * WEEKLY_BAR_AREA }}
           />
         ) : null}
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: '100%' }}>
+        <div className="pc-bar-list">
           {weeks.map((w, i) => {
             const v = weekValue(w, measure);
-            const h = v > 0 ? Math.max(5, (v / max) * BAR_AREA) : 2;
+            const h = v > 0 ? Math.max(5, (v / max) * WEEKLY_BAR_AREA) : 2;
             const isSel = i === selected;
             return (
               <button
                 key={w.weekStart}
                 type="button"
-                className="focus-ring"
-                aria-label={`${w.isCurrent ? 'השבוע' : `שבוע של ${formatHebrewDate(w.weekStart)}`}: ${formatValue(v, measure)}`}
+                className="pc-bar-btn focus-ring"
+                aria-label={`${w.isCurrent ? 'השבוע' : `שבוע של ${formatHebrewDate(w.weekStart)}`}: ${formatWeekValue(v, measure)}`}
                 aria-pressed={isSel}
                 onClick={() => setSelected(i)}
-                style={{
-                  flex: 1,
-                  height: '100%',
-                  minWidth: 0,
-                  padding: 0,
-                  border: 0,
-                  background: 'transparent',
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  cursor: 'pointer',
-                }}
               >
                 <span
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    height: h,
-                    borderRadius: '6px 6px 2px 2px',
-                    background: w.isCurrent ? 'var(--fs-accent)' : 'var(--fs-accent-2)',
-                    opacity: isSel ? 1 : v > 0 ? 0.72 : 0.28,
-                    outline: isSel ? '2px solid var(--fs-ink)' : 'none',
-                    outlineOffset: 1,
-                    transition: reduced ? 'none' : 'opacity 140ms var(--ease-out)',
-                  }}
+                  className="pc-bar-fill"
+                  data-current={w.isCurrent}
+                  data-nonzero={v > 0}
+                  data-selected={isSel}
+                  style={{ height: h }}
                 />
               </button>
             );
           })}
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          direction: 'ltr',
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          color: 'var(--fs-muted)',
-        }}
-      >
+      <div aria-hidden="true" className="pc-axis-footer pc-axis-footer--ltr">
         <span dir="rtl">{weeks.length} שבועות</span>
         <span>השבוע</span>
       </div>
@@ -199,65 +152,10 @@ export const WeeklyBars = memo(function WeeklyBars({
 // Pace trend
 // ---------------------------------------------------------------------------
 
-export interface PaceTrendPoint extends PacePoint {
-  sessionId?: string;
-  runType?: RunType | null;
-  avgHr?: number | null;
-}
-
-type PaceFilter = 'all' | 'easy' | 'fast';
-
-const PACE_FILTER_OPTIONS: readonly { key: PaceFilter; label: string }[] = [
-  { key: 'all', label: 'הכל' },
-  { key: 'easy', label: 'קלות' },
-  { key: 'fast', label: 'מהירות' },
-];
-
 interface PaceTrendProps {
   points: readonly PaceTrendPoint[];
   /** Optional 90-day Aerobic Efficiency Factor (EF) summary badge. */
   efficiency?: AerobicEfficiencySummary | null;
-}
-
-const DEFAULT_W = 320;
-const H = 140;
-const PAD = 14;
-
-function isEasyRunType(rt: RunType | null | undefined): boolean {
-  return rt === 'easy' || rt === 'recovery' || rt === 'long';
-}
-
-function isFastRunType(rt: RunType | null | undefined): boolean {
-  return rt === 'tempo' || rt === 'intervals' || rt === 'race';
-}
-
-function dotColorOf(point: PaceTrendPoint, isSelected: boolean): string {
-  if (isSelected) return 'var(--fs-accent)';
-  if (isFastRunType(point.runType)) return 'var(--fs-warn)';
-  return 'var(--fs-accent-2)';
-}
-
-function pointKey(point: PaceTrendPoint, idx: number): string {
-  return `${point.sessionId ?? point.at}-${idx}`;
-}
-
-function buildSmoothPacePath(pts: { x: number; y: number }[]): string {
-  if (pts.length === 0) return '';
-  if (pts.length === 1) return `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
-  const clampY = (y: number) => Math.min(H - PAD, Math.max(PAD, y));
-  let d = `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i === 0 ? 0 : i - 1]!;
-    const p1 = pts[i]!;
-    const p2 = pts[i + 1]!;
-    const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1]!;
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
 }
 
 /** Pace per run, faster = higher, so "up" reads as improvement. */
@@ -265,137 +163,58 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
   const uid = useId();
   const gradId = `pace-area-${uid}`;
   const highContrast = useHighContrast();
-  const plotRef = useRef<HTMLDivElement>(null);
-  const [viewWidth, setViewWidth] = useState<number>(DEFAULT_W);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [viewWidth, setViewWidth] = useState<number>(PACE_DEFAULT_W);
   const [filter, setFilter] = useState<PaceFilter>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  // Match GlowAreaChart's ResizeObserver viewWidth pattern so circles never
-  // distort into wide ovals on desktop cards.
-  useEffect(() => {
-    const el = plotRef.current;
-    if (!el) return;
-    const sync = () => {
-      const w = Math.round(el.clientWidth);
+  // Attach/detach ResizeObserver via callback ref so circles never distort into
+  // ovals on wide desktop cards and re-attachment works across filter toggles.
+  const plotRef = useCallback((el: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const w = Math.round(entry ? entry.contentRect.width : el.clientWidth);
       if (w >= 200) setViewWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
-    };
-    sync();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(sync);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    observerRef.current = ro;
   }, []);
 
   const hasRunTypes = useMemo(() => points.some((p) => Boolean(p.runType)), [points]);
-
-  const filtered = useMemo(() => {
-    if (filter === 'all') return points;
-    if (filter === 'easy') return points.filter((p) => isEasyRunType(p.runType));
-    return points.filter((p) => isFastRunType(p.runType));
-  }, [points, filter]);
+  const filtered = useMemo(() => filterPacePoints(points, filter), [points, filter]);
 
   const foundRun = filtered.findIndex((p, idx) => pointKey(p, idx) === selectedKey);
   const selected = foundRun >= 0 ? foundRun : filtered.length - 1;
 
-  const geo = useMemo(() => {
-    if (filtered.length === 0) return { xy: [], fastest: 0, slowest: 0 };
-    const paces = filtered.map((p) => p.secPerKm);
-    const fastest = Math.min(...paces);
-    const slowest = Math.max(...paces);
-    // Floor the span at 30 s/km so near-identical runs read as flat.
-    const span = Math.max(30, slowest - fastest);
-    const mid = (fastest + slowest) / 2;
-    const top = mid - span / 2;
-    const xy = filtered.map((p, i) => ({
-      x:
-        filtered.length === 1
-          ? viewWidth / 2
-          : PAD + (i * (viewWidth - 2 * PAD)) / (filtered.length - 1),
-      // faster (smaller) pace → smaller y → higher on screen
-      y: PAD + ((p.secPerKm - top) / span) * (H - 2 * PAD),
-    }));
-    return { xy, fastest, slowest };
-  }, [filtered, viewWidth]);
-
+  const geo = useMemo(() => computePaceGeometry(filtered, viewWidth), [filtered, viewWidth]);
   const sel = filtered[selected];
   const smoothLinePath = useMemo(() => buildSmoothPacePath(geo.xy), [geo.xy]);
-  const smoothAreaPath = useMemo(() => {
-    if (geo.xy.length < 2 || !smoothLinePath) return '';
-    const first = geo.xy[0]!;
-    const last = geo.xy[geo.xy.length - 1]!;
-    return `${smoothLinePath} L ${last.x.toFixed(1)} ${H - PAD} L ${first.x.toFixed(1)} ${H - PAD} Z`;
-  }, [geo.xy, smoothLinePath]);
+  const smoothAreaPath = useMemo(
+    () => buildSmoothAreaPath(geo.xy, smoothLinePath),
+    [geo.xy, smoothLinePath]
+  );
   const selectedXY = geo.xy[selected];
 
   return (
-    <figure style={{ margin: 0, display: 'grid', gap: 10 }} aria-labelledby={`${uid}-t`}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        <figcaption
-          id={`${uid}-t`}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 16,
-            fontWeight: 600,
-            color: 'var(--fs-heading)',
-          }}
-        >
+    <figure className="pc-figure" aria-labelledby={`${uid}-t`}>
+      <div className="pc-chart-head">
+        <figcaption id={`${uid}-t`} className="pc-title">
           קצב בריצות
-          <span
-            style={{
-              display: 'block',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 500,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            גבוה יותר = מהיר יותר
-          </span>
+          <span className="pc-chart-subtitle">גבוה יותר = מהיר יותר</span>
         </figcaption>
 
         {/* 90-day Aerobic Efficiency Factor (EF) badge */}
         {efficiency?.latestEf !== null && efficiency?.latestEf !== undefined && (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 10px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--fs-surface-2)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-ink)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span style={{ color: 'var(--fs-muted)' }}>יעילות (EF):</span>
+          <div className="pc-ef-badge">
+            <span className="pc-chart-readout-muted">יעילות (EF):</span>
             <strong className="kinetic-number" dir="ltr">
               {efficiency.latestEf.toFixed(2)}
             </strong>
             {efficiency.trendDeltaPct !== null && efficiency.trend !== 'insufficient' && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  fontWeight: 700,
-                  color:
-                    efficiency.trend === 'improving'
-                      ? 'var(--fs-accent-text)'
-                      : efficiency.trend === 'declining'
-                        ? 'var(--fs-warn)'
-                        : 'var(--fs-muted)',
-                }}
-              >
+              <span className="pc-ef-trend" data-trend={efficiency.trend}>
                 {efficiency.trend === 'improving' && <TrendingUp size={12} aria-hidden="true" />}
                 {efficiency.trend === 'declining' && <TrendingDown size={12} aria-hidden="true" />}
                 <span className="kinetic-number" dir="ltr">
@@ -410,11 +229,8 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
 
       {/* Run-type filter pills */}
       {hasRunTypes && (
-        <div
-          role="group"
-          aria-label="סינון ריצות לפי סוג"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
-        >
+        <fieldset className="pc-filter-group">
+          <legend className="sr-only">סינון ריצות לפי סוג</legend>
           {PACE_FILTER_OPTIONS.map((opt) => {
             const active = filter === opt.key;
             return (
@@ -426,38 +242,18 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
                   setFilter(opt.key);
                   setSelectedKey(null);
                 }}
-                className="focus-ring active:scale-[0.97] motion-reduce:active:scale-100"
-                style={{
-                  minHeight: 44,
-                  paddingInline: 14,
-                  borderRadius: 'var(--radius-full)',
-                  border: active ? 'none' : '1px solid var(--color-border)',
-                  background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
-                  color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="pc-filter-pill focus-ring"
               >
                 {opt.label}
               </button>
             );
           })}
-        </div>
+        </fieldset>
       )}
 
       {filtered.length >= 2 && sel ? (
         <>
-          <p
-            aria-live="polite"
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              color: 'var(--fs-ink)',
-            }}
-          >
+          <p aria-live="polite" className="pc-chart-readout">
             {formatHebrewDate(sel.date)}:{' '}
             <strong dir="ltr" className="kinetic-number">
               {formatPace(sel.secPerKm)}
@@ -468,15 +264,15 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
             </span>{' '}
             {UNIT_KM}
             {sel.runType && (
-              <span style={{ color: 'var(--fs-muted)' }}> · {RUN_TYPE_LABELS[sel.runType]}</span>
+              <span className="pc-chart-readout-muted"> · {RUN_TYPE_LABELS[sel.runType]}</span>
             )}
           </p>
-          <div ref={plotRef} style={{ position: 'relative', height: H }}>
+          <div ref={plotRef} className="pc-pace-plot">
             <svg
-              viewBox={`0 0 ${viewWidth} ${H}`}
+              viewBox={`0 0 ${viewWidth} ${PACE_CHART_H}`}
               width="100%"
-              height={H}
-              style={{ position: 'absolute', inset: 0, direction: 'ltr', overflow: 'visible' }}
+              height={PACE_CHART_H}
+              className="pc-pace-svg"
               aria-hidden="true"
             >
               <defs>
@@ -485,13 +281,13 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
                   <stop offset="100%" stopColor="var(--fs-accent-2)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              {[0.25, 0.5, 0.75].map((lvl) => {
-                const gy = PAD + lvl * (H - 2 * PAD);
+              {PACE_GUIDE_LEVELS.map((lvl) => {
+                const gy = PACE_CHART_PAD + lvl * (PACE_CHART_H - 2 * PACE_CHART_PAD);
                 return (
                   <line
                     key={lvl}
-                    x1={PAD}
-                    x2={viewWidth - PAD}
+                    x1={PACE_CHART_PAD}
+                    x2={viewWidth - PACE_CHART_PAD}
                     y1={gy}
                     y2={gy}
                     stroke={highContrast ? 'var(--color-border)' : 'var(--color-border-strong)'}
@@ -502,10 +298,10 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
                 );
               })}
               <line
-                x1={PAD}
-                x2={viewWidth - PAD}
-                y1={H - PAD}
-                y2={H - PAD}
+                x1={PACE_CHART_PAD}
+                x2={viewWidth - PACE_CHART_PAD}
+                y1={PACE_CHART_H - PACE_CHART_PAD}
+                y2={PACE_CHART_H - PACE_CHART_PAD}
                 stroke="var(--color-border)"
                 strokeWidth={1}
               />
@@ -516,8 +312,8 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
                 <line
                   x1={selectedXY.x}
                   x2={selectedXY.x}
-                  y1={PAD}
-                  y2={H - PAD}
+                  y1={PACE_CHART_PAD}
+                  y2={PACE_CHART_H - PACE_CHART_PAD}
                   stroke="var(--fs-accent)"
                   strokeOpacity={highContrast ? 0.85 : 0.45}
                   strokeDasharray="2 3"
@@ -553,36 +349,20 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
               })}
             </svg>
             {/* Tap targets: one invisible button per run, wider than the dot. */}
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', direction: 'ltr' }}>
+            <div className="pc-pace-hitlayer">
               {filtered.map((p, i) => (
                 <button
                   key={pointKey(p, i)}
                   type="button"
-                  className="focus-ring"
+                  className="pc-pace-hitbtn focus-ring"
                   aria-label={`${formatHebrewDate(p.date)}: קצב ${formatPace(p.secPerKm)} דקות לקילומטר, ${formatKm(p.distanceKm)} ${UNIT_KM}`}
                   aria-pressed={i === selected}
                   onClick={() => setSelectedKey(pointKey(p, i))}
-                  style={{
-                    flex: 1,
-                    border: 0,
-                    padding: 0,
-                    background: 'transparent',
-                    cursor: 'pointer',
-                  }}
                 />
               ))}
             </div>
           </div>
-          <div
-            aria-hidden="true"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-            }}
-          >
+          <div aria-hidden="true" className="pc-axis-footer">
             <span>
               הכי מהיר{' '}
               <span dir="ltr" className="kinetic-number">
@@ -598,17 +378,8 @@ export const PaceTrend = memo(function PaceTrend({ points, efficiency }: PaceTre
           </div>
         </>
       ) : (
-        <p
-          style={{
-            margin: 0,
-            padding: '16px 0',
-            textAlign: 'center',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          אין מספיק ריצות בקטגוריה הזו — בחרו ״הכל״ או סמנו סוג ריצה באימונים.
+        <p className="pc-empty-filter">
+          אין מספיק ריצות בקטגוריה הזו. בחרו ״הכל״ או סמנו סוג ריצה באימונים.
         </p>
       )}
     </figure>

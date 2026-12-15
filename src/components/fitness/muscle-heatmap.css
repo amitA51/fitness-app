@@ -1,0 +1,478 @@
+/* ============================================================================
+   SPARKOS FITNESS — Fitness Visualization Styles
+   Covers MuscleRecoveryHeatmap, MuscleMap, and WorkoutComparison.
+   Fresh Steel Light / Obsidian Dark / High-Contrast / Reduced-Motion parity.
+   ============================================================================ */
+
+/* ── MuscleRecoveryHeatmap Card & Header ───────────────────────────────────── */
+
+.mrh-card {
+  background: var(--fs-surface);
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+  color: var(--fs-ink);
+}
+
+.mrh-card--hc {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.mrh-header-icon {
+  color: var(--fs-accent-text);
+  flex-shrink: 0;
+}
+
+.mrh-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fs-heading);
+  margin: 0;
+}
+
+.mrh-subtitle {
+  font-size: 13px;
+  color: var(--fs-muted);
+  margin: 4px 0 0;
+  line-height: 1.4;
+}
+
+.mrh-overall-badge {
+  color: var(--fs-ink);
+}
+
+.mrh-overall-score {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.mrh-overall-caption {
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin-block-start: 4px;
+}
+
+/* ── Empty State ───────────────────────────────────────────────────────────── */
+
+.mrh-empty-title {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fs-ink);
+  margin: 0;
+}
+
+.mrh-empty-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+.mrh-cta-link {
+  min-block-size: 44px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-size: 14px;
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+}
+
+.mrh-detail-cta {
+  min-block-size: 48px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-size: 14.5px;
+  text-decoration: none;
+  transition: transform 120ms var(--ease-out);
+}
+
+/* ── Mobile Front / Back Segmented Tabs ────────────────────────────────────── */
+
+.mrh-tablist {
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.mrh-tab {
+  min-block-size: 44px;
+  font-size: 13.5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fs-muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), color 160ms var(--ease-out), transform 100ms
+    ease;
+}
+
+.mrh-tab--active {
+  border-color: var(--color-border);
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Legend ────────────────────────────────────────────────────────────────── */
+
+.mrh-swatch {
+  border: 1px solid var(--color-border);
+}
+
+.mrh-swatch--hc {
+  border: 1.5px solid var(--color-border);
+}
+
+.mrh-swatch--hc-fatigued {
+  background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--fs-surface) 2px 3.5px);
+}
+
+.mrh-swatch--hc-recovering {
+  background-image: radial-gradient(var(--fs-surface) 1px, transparent 1.2px);
+  background-size: 4px 4px;
+}
+
+.mrh-legend-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-ink);
+}
+
+.mrh-legend-range {
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+/* ── Interactive Anatomy Figure ────────────────────────────────────────────── */
+
+.mrh-figure-svg {
+  overflow: visible;
+}
+
+.mrh-figure-caption {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.mrh-halo-circle {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.mrh-region-group {
+  transition: opacity 180ms var(--ease-out);
+}
+
+.mrh-region-path {
+  transition: fill 220ms var(--ease-out), stroke 160ms var(--ease-out);
+}
+
+/* ── Inline Detail Panel ───────────────────────────────────────────────────── */
+
+.mrh-detail-panel {
+  background: var(--fs-bg);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  padding: 16px;
+}
+
+.mrh-detail-panel--hc {
+  border-width: 2px;
+}
+
+.mrh-detail-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fs-ink);
+  margin: 0;
+}
+
+.mrh-detail-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-ink);
+}
+
+.mrh-detail-meta {
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin: 4px 0 0;
+}
+
+.mrh-close-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  cursor: pointer;
+}
+
+.mrh-progress-track {
+  background: var(--fs-surface-2);
+}
+
+.mrh-progress-track--hc {
+  border: 1px solid var(--color-border);
+}
+
+.mrh-progress-fill {
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 260ms var(--ease-out);
+}
+
+.mrh-metrics-grid {
+  border-block-start: 1px solid var(--color-border);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.mrh-metric-col--divided {
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.mrh-metric-label {
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin-block-end: 2px;
+}
+
+.mrh-metric-val {
+  font-size: 16px;
+  color: var(--fs-ink);
+}
+
+.mrh-metric-val--sm {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.mrh-ex-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  margin-block-end: 6px;
+}
+
+.mrh-ex-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+}
+
+.mrh-hint {
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+/* ── Quick Muscle Chips ────────────────────────────────────────────────────── */
+
+.mrh-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-muted);
+}
+
+.mrh-toggle-all-btn {
+  min-block-size: 44px;
+  font-size: 12px;
+  background: transparent;
+  border: none;
+  color: var(--fs-link);
+  cursor: pointer;
+}
+
+.mrh-chip-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.mrh-chip {
+  min-block-size: 44px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--fs-bg);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform
+    100ms ease;
+}
+
+.mrh-chip--selected {
+  font-weight: 700;
+  border: 1.5px solid var(--fs-edge);
+}
+
+.mrh-chip-pct {
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+/* ── Ready To Train Today Strip ────────────────────────────────────────────── */
+
+.mrh-ready-strip {
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+  border-radius: var(--radius-xl);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent);
+  padding: 14px;
+}
+
+.mrh-ready-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fs-accent-text);
+}
+
+.mrh-ready-chip {
+  min-block-size: 44px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  cursor: pointer;
+}
+
+.mrh-ready-dot {
+  background: var(--fs-accent);
+}
+
+.mrh-ready-pct {
+  font-size: 12px;
+  color: var(--fs-accent-text);
+  font-weight: 700;
+}
+
+.mrh-ready-empty {
+  font-size: 13px;
+  color: var(--fs-ink);
+  margin: 0;
+  line-height: 1.55;
+}
+
+/* ── MuscleMap ─────────────────────────────────────────────────────────────── */
+
+.muscle-map-root {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin: 0;
+}
+
+.muscle-map-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.muscle-map-caption {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.muscle-map-shape {
+  transition: fill 220ms var(--ease-out);
+}
+
+/* ── WorkoutComparison ─────────────────────────────────────────────────────── */
+
+.wc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wc-row {
+  background: var(--fs-surface-inset);
+  border: 1px solid var(--color-border);
+}
+
+/* ── Reduced Motion & High-Contrast Parity ─────────────────────────────────── */
+
+.mrh-reduced,
+.mrh-reduced * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrh-cta-link,
+  .mrh-detail-cta,
+  .mrh-tab,
+  .mrh-halo-circle,
+  .mrh-region-group,
+  .mrh-region-path,
+  .mrh-progress-fill,
+  .mrh-chip,
+  .muscle-map-shape {
+    transition: none;
+  }
+}
+
+html.reduce-motion .mrh-cta-link,
+html.reduce-motion .mrh-detail-cta,
+html.reduce-motion .mrh-tab,
+html.reduce-motion .mrh-halo-circle,
+html.reduce-motion .mrh-region-group,
+html.reduce-motion .mrh-region-path,
+html.reduce-motion .mrh-progress-fill,
+html.reduce-motion .mrh-chip,
+html.reduce-motion .muscle-map-shape,
+html.a11y-reduce-motion .mrh-cta-link,
+html.a11y-reduce-motion .mrh-detail-cta,
+html.a11y-reduce-motion .mrh-tab,
+html.a11y-reduce-motion .mrh-halo-circle,
+html.a11y-reduce-motion .mrh-region-group,
+html.a11y-reduce-motion .mrh-region-path,
+html.a11y-reduce-motion .mrh-progress-fill,
+html.a11y-reduce-motion .mrh-chip,
+html.a11y-reduce-motion .muscle-map-shape {
+  transition: none;
+}
+
+html.high-contrast .mrh-card,
+html.a11y-contrast-high .mrh-card,
+html.high-contrast .mrh-detail-panel,
+html.a11y-contrast-high .mrh-detail-panel,
+html.high-contrast .mrh-ready-strip,
+html.a11y-contrast-high .mrh-ready-strip,
+html.high-contrast .wc-row,
+html.a11y-contrast-high .wc-row {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .mrh-ready-strip,
+html.a11y-contrast-high .mrh-ready-strip {
+  background: var(--fs-surface);
+}
+
+@media (prefers-contrast: more) {
+  .mrh-card,
+  .mrh-detail-panel,
+  .mrh-ready-strip,
+  .wc-row {
+    border-width: 2px;
+    box-shadow: none;
+  }
+
+  .mrh-ready-strip {
+    background: var(--fs-surface);
+  }
+}

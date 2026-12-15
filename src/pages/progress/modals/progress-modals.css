@@ -1,0 +1,340 @@
+/* ============================================================================
+   Progress entry modals — Weight, Measurements, Recovery.
+   Tokens only (tokens.css); logical properties only (RTL-first); full 4-state
+   parity (Fresh Steel Light, Obsidian Dark, Light HC, Dark HC).
+   ============================================================================ */
+
+.pm-field-label {
+  display: block;
+  margin-block-end: 6px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  text-align: start;
+}
+
+.pm-field-label--center {
+  margin-block-end: 12px;
+  text-align: center;
+}
+
+.pm-section-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.pm-section-legend {
+  display: block;
+  margin-block-end: 12px;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.pm-input {
+  width: 100%;
+  min-height: 44px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast)
+    var(--ease-out), background-color var(--duration-fast) ease;
+}
+
+.pm-input::placeholder {
+  color: var(--fs-muted);
+}
+
+.pm-input:focus:not(:focus-visible) {
+  outline: 2px solid transparent;
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 3px var(--fs-focus-ring);
+}
+
+.pm-input:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 1px;
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 3px var(--fs-focus-ring);
+}
+
+.pm-input--numeric {
+  text-align: center;
+  direction: ltr;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pm-input--error {
+  border-color: var(--color-error);
+}
+
+.pm-input--error:focus:not(:focus-visible),
+.pm-input--error:focus-visible {
+  border-color: var(--color-error);
+  outline-color: var(--color-error);
+  box-shadow: 0 0 0 3px var(--color-error-muted);
+}
+
+.pm-weight-input {
+  width: 148px;
+  text-align: center;
+  background: transparent;
+  color: var(--fs-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 48px;
+  line-height: 1.1;
+  border: 0;
+  border-bottom: 2px solid var(--fs-accent);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  direction: ltr;
+  font-variant-numeric: tabular-nums lining-nums;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.pm-weight-input:focus:not(:focus-visible) {
+  outline: 2px solid transparent;
+}
+
+.pm-weight-input:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+.pm-weight-input--error {
+  border-bottom-color: var(--color-error);
+}
+
+.pm-weight-unit {
+  margin-block-start: 8px;
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--fs-muted);
+}
+
+.pm-ruler-wrap {
+  margin-block-start: 16px;
+}
+
+.pm-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.pm-date-label {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.pm-date-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-accent-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 100ms var(--ease-out), background-color var(--duration-fast) ease;
+}
+
+.pm-date-pill--today {
+  color: var(--fs-ink);
+}
+
+.pm-date-pill-hint {
+  opacity: 0.72;
+}
+
+.pm-date-pill:active {
+  transform: scale(0.97);
+}
+
+.pm-date-reel-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-xl);
+}
+
+.pm-tight-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast)
+    var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform 100ms
+    var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pm-tight-chip:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.pm-tight-chip:active {
+  transform: scale(0.97);
+}
+
+.pm-tight-chip[aria-pressed="true"] {
+  background: var(--nav-pill-bg);
+  border-color: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+}
+
+.pm-error {
+  margin: 8px 0 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-error-fg);
+}
+
+.pm-error--flush {
+  margin: 0;
+}
+
+.pm-hint {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--fs-muted);
+}
+
+.pm-save-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 14px 16px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 100ms var(--ease-out), background-color var(--duration-fast) ease, opacity
+    var(--duration-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pm-save-btn:hover:not(:disabled) {
+    background: var(--btn-primary-bg-hover);
+  }
+}
+
+.pm-save-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pm-save-btn:disabled {
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---- High Contrast parity (light+HC & dark+HC) ----------------------------- */
+
+html.high-contrast .pm-input,
+html.a11y-contrast-high .pm-input {
+  background: var(--color-surface-input);
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .pm-tight-chip,
+html.a11y-contrast-high .pm-tight-chip {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
+}
+
+html.high-contrast .pm-tight-chip[aria-pressed="true"],
+html.a11y-contrast-high .pm-tight-chip[aria-pressed="true"] {
+  background: var(--nav-pill-bg);
+  border: 2px solid var(--fs-accent);
+  color: var(--nav-pill-text);
+}
+
+html.high-contrast .pm-save-btn,
+html.a11y-contrast-high .pm-save-btn {
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .pm-save-btn:disabled,
+html.a11y-contrast-high .pm-save-btn:disabled {
+  opacity: 0.7;
+  border-color: var(--fs-muted);
+}
+
+/* ---- Reduced Motion parity ------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-input,
+  .pm-weight-input,
+  .pm-date-pill,
+  .pm-tight-chip,
+  .pm-save-btn {
+    transition: none;
+  }
+
+  .pm-date-pill:active,
+  .pm-tight-chip:active,
+  .pm-save-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+html.reduce-motion .pm-input,
+html.reduce-motion .pm-weight-input,
+html.reduce-motion .pm-date-pill,
+html.reduce-motion .pm-tight-chip,
+html.reduce-motion .pm-save-btn,
+html.a11y-reduce-motion .pm-input,
+html.a11y-reduce-motion .pm-weight-input,
+html.a11y-reduce-motion .pm-date-pill,
+html.a11y-reduce-motion .pm-tight-chip,
+html.a11y-reduce-motion .pm-save-btn {
+  transition: none;
+}
+
+html.reduce-motion .pm-date-pill:active,
+html.reduce-motion .pm-tight-chip:active,
+html.reduce-motion .pm-save-btn:active:not(:disabled),
+html.a11y-reduce-motion .pm-date-pill:active,
+html.a11y-reduce-motion .pm-tight-chip:active,
+html.a11y-reduce-motion .pm-save-btn:active:not(:disabled) {
+  transform: none;
+}

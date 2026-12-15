@@ -6,7 +6,7 @@
 // definition and lets vitest cover the logic without rendering React.
 
 import type { PersonalRecord, WorkoutSession } from '../../types';
-import { isCardioSession } from '../../utils/cardio';
+import { isCardioSession } from '../../utils/cardio/session';
 import { summarizeTrainingWeek, weekStartAt } from '../../utils/trainingWeek';
 import { completedSetsVolume, oneRepMax, setVolume } from '../../utils/workoutMath';
 import type { Zone } from '../../utils/zoneColor';

@@ -9,9 +9,9 @@
 import { AlertTriangle, Info, ShieldCheck } from 'lucide-react';
 import { memo } from 'react';
 import type { RunningLoad, RunningSafetyZone } from '../../../../services/running/trainingLoad';
-import { UNIT_KM, formatKm } from '../../../../utils/cardio';
+import { UNIT_KM, formatKm } from '../../../../utils/cardio/format';
 import { SectionCard } from '../../components/SectionCard';
-import { mutedStyle, titleStyle } from './styles';
+import './progress-cardio.css';
 
 export interface MileageSafetyCardProps {
   load: RunningLoad;
@@ -19,33 +19,22 @@ export interface MileageSafetyCardProps {
   embedded?: boolean;
 }
 
-const ZONE_META: Record<
-  RunningSafetyZone,
-  { label: string; color: string; bg: string; summary: string }
-> = {
+const ZONE_META: Record<RunningSafetyZone, { label: string; summary: string }> = {
   under: {
     label: 'עומס קל',
-    color: 'var(--fs-muted)',
-    bg: 'var(--fs-surface-2)',
-    summary: 'הנפח ב-7 הימים האחרונים נמוך מהבסיס שלכם — מתאים להתאוששות או חזרה הדרגתית.',
+    summary: 'הנפח ב־7 הימים האחרונים נמוך מהבסיס שלכם. מתאים להתאוששות או חזרה הדרגתית.',
   },
   optimal: {
     label: 'טווח בטוח',
-    color: 'var(--fs-accent-text)',
-    bg: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
     summary: 'קצב העלייה בנפח מאוזן ובטווח הבטוח לבניית סיבולת.',
   },
   caution: {
     label: 'זהירות עומס',
-    color: 'var(--fs-warn)',
-    bg: 'color-mix(in srgb, var(--fs-warn) 16%, var(--fs-surface))',
-    summary: 'הנפח עלה מהר יחסית לבסיס — שמרו על ריצות קלות ואל תאריכו בבת אחת.',
+    summary: 'הנפח עלה מהר יחסית לבסיס. שמרו על ריצות קלות ואל תאריכו בבת אחת.',
   },
   danger: {
     label: 'סיכון לעומס יתר',
-    color: 'var(--color-error-fg)',
-    bg: 'var(--color-error-muted)',
-    summary: 'קפיצה חדה בנפח או בריצה הארוכה — שלבו יום מנוחה או קצרו את הריצות הקרובות.',
+    summary: 'קפיצה חדה בנפח או בריצה הארוכה. שלבו יום מנוחה או קצרו את הריצות הקרובות.',
   },
 };
 
@@ -59,13 +48,13 @@ export const MileageSafetyCard = memo(function MileageSafetyCard({
 
   const content =
     load.acwr === null || load.safetyZone === null ? (
-      <div style={{ display: 'grid', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ShieldCheck size={16} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-          <h3 style={titleStyle}>בטיחות עומס ריצה (ACWR)</h3>
+      <div className="pc-safety-building">
+        <div className="pc-title-row">
+          <ShieldCheck size={16} className="pc-accent-text-icon" aria-hidden="true" />
+          <h3 className="pc-title">בטיחות עומס ריצה (ACWR)</h3>
         </div>
-        <p style={mutedStyle}>
-          בסיס העומס בבנייה — אחרי שבוע ריצה נוסף נציג כאן את יחס העומס (ACWR) ואת התקרה השבועית
+        <p className="pc-muted">
+          בסיס העומס בבנייה. אחרי שבוע ריצה נוסף נציג כאן את יחס העומס (ACWR) ואת התקרה השבועית
           המומלצת לפי כלל 10%.
         </p>
       </div>
@@ -78,197 +67,75 @@ export const MileageSafetyCard = memo(function MileageSafetyCard({
         const lowBaseline = load.activePriorWeeks < 3;
 
         return (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="pc-safety-stack">
             {/* Header + zone badge */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                flexWrap: 'wrap',
-              }}
-            >
-              <h3 style={{ ...titleStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="pc-card-header">
+              <h3 className="pc-title pc-title-row">
                 {zone === 'danger' || zone === 'caution' ? (
-                  <AlertTriangle size={16} style={{ color: meta.color }} aria-hidden="true" />
+                  <AlertTriangle
+                    size={16}
+                    className="pc-zone-icon"
+                    data-zone={zone}
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <ShieldCheck size={16} style={{ color: meta.color }} aria-hidden="true" />
+                  <ShieldCheck
+                    size={16}
+                    className="pc-zone-icon"
+                    data-zone={zone}
+                    aria-hidden="true"
+                  />
                 )}
                 בטיחות עומס ריצה (ACWR)
               </h3>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: meta.color,
-                  background: meta.bg,
-                  padding: '4px 10px',
-                  borderRadius: 'var(--radius-full)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+              <span className="pc-zone-badge" data-zone={zone}>
                 {meta.label}
               </span>
             </div>
 
             {/* 4-zone ACWR gauge track (LTR 0.0 -> 2.0) */}
-            <div style={{ display: 'grid', gap: 6 }}>
-              <div
-                dir="ltr"
-                role="img"
-                aria-label={`יחס עומס ACWR: ${acwr.toFixed(2)}, ${meta.label}`}
-                style={{
-                  position: 'relative',
-                  height: 12,
-                  borderRadius: 'var(--radius-full)',
-                  display: 'flex',
-                  overflow: 'visible',
-                }}
-              >
-                {/* Under (< 0.8 = 40%) */}
+            <figure className="pc-gauge-figure">
+              <figcaption className="sr-only">
+                יחס עומס ACWR: {acwr.toFixed(2)}, {meta.label}
+              </figcaption>
+              <div dir="ltr" className="pc-gauge-track" aria-hidden="true">
+                <div className="pc-gauge-seg pc-gauge-seg--under" />
+                <div className="pc-gauge-seg pc-gauge-seg--optimal" />
+                <div className="pc-gauge-seg pc-gauge-seg--caution" />
+                <div className="pc-gauge-seg pc-gauge-seg--danger" />
                 <div
-                  style={{
-                    width: '40%',
-                    height: '100%',
-                    borderTopLeftRadius: 999,
-                    borderBottomLeftRadius: 999,
-                    background: 'color-mix(in srgb, var(--fs-muted) 28%, var(--fs-surface-2))',
-                  }}
-                />
-                {/* Optimal (0.8–1.25 = 22.5%) */}
-                <div
-                  style={{
-                    width: '22.5%',
-                    height: '100%',
-                    background: 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface-2))',
-                  }}
-                />
-                {/* Caution (1.25–1.5 = 12.5%) */}
-                <div
-                  style={{
-                    width: '12.5%',
-                    height: '100%',
-                    background: 'color-mix(in srgb, var(--fs-warn) 50%, var(--fs-surface-2))',
-                  }}
-                />
-                {/* Danger (1.5–2.0 = 25%) */}
-                <div
-                  style={{
-                    width: '25%',
-                    height: '100%',
-                    borderTopRightRadius: 999,
-                    borderBottomRightRadius: 999,
-                    background: 'color-mix(in srgb, var(--color-error) 50%, var(--fs-surface-2))',
-                  }}
-                />
-                {/* Marker needle */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: `${needleLeftPct}%`,
-                    top: -3,
-                    bottom: -3,
-                    width: 4,
-                    transform: 'translateX(-50%)',
-                    borderRadius: 999,
-                    background: 'var(--fs-heading)',
-                    boxShadow: '0 0 0 2px var(--fs-surface)',
-                  }}
+                  className="pc-gauge-needle"
+                  style={{ insetInlineStart: `${needleLeftPct}%` }}
                 />
               </div>
 
               {/* Scale ticks */}
-              <div
-                dir="ltr"
-                aria-hidden="true"
-                style={{
-                  position: 'relative',
-                  height: 14,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                <span style={{ position: 'absolute', left: '0%' }}>0.0</span>
-                <span style={{ position: 'absolute', left: '40%', transform: 'translateX(-50%)' }}>
-                  0.8
-                </span>
-                <span
-                  style={{ position: 'absolute', left: '62.5%', transform: 'translateX(-50%)' }}
-                >
-                  1.25
-                </span>
-                <span style={{ position: 'absolute', left: '75%', transform: 'translateX(-50%)' }}>
-                  1.5
-                </span>
-                <span style={{ position: 'absolute', right: '0%' }}>2.0+</span>
+              <div dir="ltr" aria-hidden="true" className="pc-gauge-ticks">
+                <span className="pc-gauge-tick pc-gauge-tick--start">0.0</span>
+                <span className="pc-gauge-tick pc-gauge-tick--p40">0.8</span>
+                <span className="pc-gauge-tick pc-gauge-tick--p62">1.25</span>
+                <span className="pc-gauge-tick pc-gauge-tick--p75">1.5</span>
+                <span className="pc-gauge-tick pc-gauge-tick--end">2.0+</span>
               </div>
-            </div>
+            </figure>
 
             {/* Summary KPI tiles */}
-            <div className="grid grid-cols-3 gap-2">
-              <div
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fs-surface-2)',
-                }}
-              >
-                <div
-                  className="kinetic-number"
-                  dir="ltr"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 18,
-                    fontWeight: 700,
-                    color: meta.color,
-                  }}
-                >
+            <div className="pc-kpi-grid">
+              <div className="pc-kpi-tile">
+                <div className="kinetic-number pc-kpi-value" dir="ltr" data-zone={zone}>
                   {acwr.toFixed(2)}
                 </div>
-                <div
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--fs-muted)' }}
-                >
-                  יחס ACWR
-                </div>
+                <div className="pc-kpi-label">יחס ACWR</div>
               </div>
 
-              <div
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fs-surface-2)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-                  <span
-                    className="kinetic-number"
-                    dir="ltr"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: 18,
-                      fontWeight: 700,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
+              <div className="pc-kpi-tile">
+                <div className="pc-kpi-value-row">
+                  <span className="kinetic-number pc-kpi-value" dir="ltr">
                     {formatKm(load.kmLast7Days)}
                   </span>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      color: 'var(--fs-muted)',
-                    }}
-                  >
-                    {UNIT_KM}
-                  </span>
+                  <span className="pc-kpi-unit">{UNIT_KM}</span>
                 </div>
-                <div
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--fs-muted)' }}
-                >
+                <div className="pc-kpi-label">
                   7 ימים (בסיס{' '}
                   <span className="kinetic-number" dir="ltr">
                     {formatKm(load.activePriorAvgKm ?? 0)}
@@ -277,83 +144,44 @@ export const MileageSafetyCard = memo(function MileageSafetyCard({
                 </div>
               </div>
 
-              <div
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--fs-surface-2)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-                  <span
-                    className="kinetic-number"
-                    dir="ltr"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: 18,
-                      fontWeight: 700,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    {load.safeNextWeekCapKm !== null ? formatKm(load.safeNextWeekCapKm) : '—'}
+              <div className="pc-kpi-tile">
+                <div className="pc-kpi-value-row">
+                  <span className="kinetic-number pc-kpi-value" dir="ltr">
+                    {load.safeNextWeekCapKm !== null ? formatKm(load.safeNextWeekCapKm) : '–'}
                   </span>
                   {load.safeNextWeekCapKm !== null && (
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 11,
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      {UNIT_KM}
-                    </span>
+                    <span className="pc-kpi-unit">{UNIT_KM}</span>
                   )}
                 </div>
-                <div
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--fs-muted)' }}
-                >
-                  תקרה בטוחה (+10%)
-                </div>
+                <div className="pc-kpi-label">תקרה בטוחה (+10%)</div>
               </div>
             </div>
 
             {/* Coaching text + optional single-run spike note */}
-            <p style={{ ...mutedStyle, color: 'var(--fs-ink)' }}>{meta.summary}</p>
+            <p className="pc-body-note">{meta.summary}</p>
 
             {load.longestRunJumpPct !== null && load.longestRunJumpPct > 10 && (
               <p
-                style={{
-                  ...mutedStyle,
-                  color: load.longestRunJumpPct > 30 ? 'var(--color-error-fg)' : 'var(--fs-warn)',
-                  fontWeight: 600,
-                }}
+                className="pc-spike-note"
+                data-severity={load.longestRunJumpPct > 30 ? 'danger' : 'caution'}
               >
-                קפיצה בריצה בודדת: +
+                קפיצה בריצה בודדת:{' '}
                 <span className="kinetic-number" dir="ltr">
-                  {load.longestRunJumpPct}%
+                  +{load.longestRunJumpPct}%
                 </span>{' '}
-                מעל הריצה הארוכה ביותר ב-30 הימים שלפניה.
+                מעל הריצה הארוכה ביותר ב־30 הימים שלפניה.
               </p>
             )}
 
             {lowBaseline && (
-              <p
-                style={{
-                  ...mutedStyle,
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 6,
-                  paddingTop: 8,
-                  borderTop: '1px solid var(--fs-surface-2)',
-                }}
-              >
-                <Info size={13} aria-hidden="true" style={{ flexShrink: 0, marginTop: 3 }} />
+              <p className="pc-baseline-note">
+                <Info size={13} aria-hidden="true" className="pc-baseline-icon" />
                 <span>
                   מבוסס על{' '}
                   <span className="kinetic-number" dir="ltr">
                     {load.activePriorWeeks}
                   </span>{' '}
-                  {load.activePriorWeeks === 1 ? 'שבוע פעיל' : 'שבועות פעילים'} בלבד — מדד הבטיחות
+                  {load.activePriorWeeks === 1 ? 'שבוע פעיל' : 'שבועות פעילים'} בלבד. מדד הבטיחות
                   יתייצב לאחר 3 שבועות ריצה רצופים.
                 </span>
               </p>
@@ -364,17 +192,7 @@ export const MileageSafetyCard = memo(function MileageSafetyCard({
     );
 
   if (embedded) {
-    return (
-      <div
-        style={{
-          marginTop: 4,
-          paddingTop: 12,
-          borderTop: '1px solid var(--fs-surface-2)',
-        }}
-      >
-        {content}
-      </div>
-    );
+    return <div className="pc-safety-embedded">{content}</div>;
   }
 
   return <SectionCard>{content}</SectionCard>;

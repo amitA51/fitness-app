@@ -1,10 +1,6 @@
 // ============================================================================
 // ChartSummary — summary-first lead-in above a trend chart.
 // ============================================================================
-// A mono kicker + a one-line Hebrew takeaway so each chart card LEADS with
-// meaning instead of raw axes. The optional number is rendered LTR + tinted by
-// the zone vocabulary (good=accent / neutral=muted / attention=warn) — never
-// lime (--fs-signal is reserved for PR celebration). Pure presentational.
 
 import type { ReactNode } from 'react';
 import type { Zone } from '../../../utils/zoneColor';
@@ -24,22 +20,9 @@ interface ChartSummaryProps {
 
 export function ChartSummary({ kicker, children }: ChartSummaryProps) {
   return (
-    <div style={{ marginBottom: 8 }}>
-      <span
-        style={{
-          display: 'block',
-          fontFamily: 'var(--font-body)',
-          fontSize: 11.5,
-          fontWeight: 700,
-          color: 'var(--fs-muted)',
-          marginBottom: 4,
-        }}
-      >
-        {kicker}
-      </span>
-      <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--fs-ink)' }}>
-        {children}
-      </p>
+    <div className="mb-2">
+      <span className="block text-xs font-bold text-[var(--fs-muted)] mb-1">{kicker}</span>
+      <p className="m-0 text-[13.5px] leading-normal text-[var(--fs-ink)]">{children}</p>
     </div>
   );
 }
@@ -47,11 +30,7 @@ export function ChartSummary({ kicker, children }: ChartSummaryProps) {
 /** The single tinted, LTR number inside a ChartSummary sentence. */
 export function ChartSummaryNumber({ value, zone = 'neutral' }: { value: ReactNode; zone?: Zone }) {
   return (
-    <span
-      className="kinetic-number"
-      dir="ltr"
-      style={{ fontWeight: 700, color: zoneTextColor(zone) }}
-    >
+    <span className="kinetic-number font-bold" dir="ltr" style={{ color: zoneTextColor(zone) }}>
       {value}
     </span>
   );

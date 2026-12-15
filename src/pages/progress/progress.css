@@ -1,0 +1,772 @@
+/* ============================================================================
+   SPARKOS FITNESS — Progress Surface Styles
+   Token-driven, 4-state parity (Fresh Steel Light / Obsidian Dark / Light HC /
+   Dark HC), RTL-native CSS logical properties, >= 12px typography, >= 44px
+   touch targets, zero transition-all.
+   ============================================================================ */
+
+/* Reset native fieldset chrome when replacing div[role="group"] */
+.pg-fieldset-reset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.pg-kicker {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+/* ── Top Tab Bar & Segmented Control ───────────────────────────────────────── */
+
+.pg-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-family: var(--font-body);
+  letter-spacing: -0.01em;
+  font-weight: 500;
+  color: var(--fs-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 150ms ease, transform 100ms ease;
+}
+
+.pg-tab-btn[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.pg-seg-btn {
+  position: relative;
+  flex: 1;
+  min-height: 44px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--fs-muted);
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 500;
+  touch-action: manipulation;
+  transition: color 150ms ease, transform 100ms ease;
+}
+
+.pg-seg-btn[aria-selected="true"] {
+  color: var(--fs-ink);
+  font-weight: 700;
+}
+
+/* ── Load-Failure Card ─────────────────────────────────────────────────────── */
+
+.pg-error-card {
+  background: var(--fs-surface);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border);
+  padding: 16px;
+  margin-block-start: 16px;
+}
+
+/* ── SectionCard & AdvancedSection Expander ────────────────────────────────── */
+
+.pg-section-card {
+  background: var(--fs-surface);
+  border-radius: var(--radius-asymmetric);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.pg-section-rail {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  background: var(--fs-accent);
+  border-radius: 999px;
+}
+
+.pg-adv-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-accent-text);
+  touch-action: manipulation;
+  transition: transform 100ms var(--ease-out, ease-out), border-color 150ms ease, background-color
+    150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pg-adv-trigger:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+/* ── Pill CTAs & Chips ─────────────────────────────────────────────────────── */
+
+.pg-pill-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface));
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-out), background-color 150ms ease;
+}
+
+.pg-pill-cta--warn {
+  border-color: color-mix(in srgb, var(--atmo-strength-accent) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--atmo-strength-accent) 12%, var(--fs-surface));
+  color: var(--atmo-strength-text);
+}
+
+.pg-pill-cta--surface {
+  border-color: var(--color-border);
+  background: var(--fs-surface);
+  color: var(--fs-accent-text);
+}
+
+.pg-pill-cta--calc {
+  gap: 6px;
+  padding-inline: 14px;
+  border-color: var(--color-border);
+  background: var(--fs-surface-2);
+  color: var(--fs-accent-text);
+  font-family: var(--font-hebrew);
+  font-size: 12.5px;
+}
+
+.pg-deload-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(var(--atmo-strength-rgb), 0.45);
+  background: rgba(var(--atmo-strength-rgb), 0.14);
+  color: var(--atmo-strength-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-out), background-color 150ms ease;
+}
+
+.pg-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 100ms
+    ease;
+}
+
+.pg-filter-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.pg-filter-chip-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-muted);
+}
+
+.pg-filter-chip[aria-pressed="true"] .pg-filter-chip-count {
+  color: var(--color-ink-on-accent);
+}
+
+.pg-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.pg-text-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fs-link);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding-inline: 6px;
+  padding-block: 0;
+}
+
+/* ── Search Box ────────────────────────────────────────────────────────────── */
+
+.pg-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.pg-search-box:focus-within {
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 2px var(--fs-focus-ring);
+}
+
+.pg-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding-inline: 10px;
+  font-size: 14px;
+  font-family: var(--font-body);
+  color: var(--fs-ink);
+}
+
+.pg-search-input:focus-visible {
+  outline: 2px solid transparent;
+}
+
+.pg-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-end: -10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fs-muted);
+  cursor: pointer;
+}
+
+/* ── Empty States & Step Badges ────────────────────────────────────────────── */
+
+.pg-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--fs-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border));
+  color: var(--fs-accent-text);
+  display: grid;
+  place-items: center;
+}
+
+.pg-empty-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 300px;
+  display: grid;
+  gap: 10px;
+  text-align: start;
+}
+
+.pg-step-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fs-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border));
+  color: var(--fs-accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pg-volume-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-block: 16px;
+  padding-inline: 14px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  text-align: center;
+}
+
+/* ── Overview PRs & Strength Rows ──────────────────────────────────────────── */
+
+.pg-pr-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+}
+
+.pg-pr-item--fresh {
+  border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+}
+
+.pg-pr-name {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pg-snapshot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: start;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-out), border-color 150ms ease;
+}
+
+.pg-snapshot-name {
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pg-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pg-exercise-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  cursor: pointer;
+  min-height: 48px;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pg-exercise-row:hover,
+  .pg-snapshot-row:hover {
+    border-color: var(--color-border-strong);
+  }
+}
+
+.pg-status-pill {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.pg-detail-status-pill {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.pg-detail-delta-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+}
+
+.pg-detail-context-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.pg-detail-metric-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+/* ── Big Three Card ────────────────────────────────────────────────────────── */
+
+.pg-big3-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-block-end: 12px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.pg-big3-tier-chip {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-ink);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.pg-big3-row-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.pg-big3-calc-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-accent-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 100ms var(--ease-out, ease-out), border-color 150ms ease;
+}
+
+/* ── Level Card ────────────────────────────────────────────────────────────── */
+
+.pg-level-chip {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-ink-on-accent);
+  background: var(--fs-accent);
+  border-radius: 999px;
+  padding: 4px 11px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--fs-accent) 36%, transparent);
+}
+
+.pg-level-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  letter-spacing: -0.01em;
+}
+
+/* ── Readiness & Recovery ──────────────────────────────────────────────────── */
+
+.pg-readiness-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.pg-readiness-val {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--fs-ink);
+}
+
+.pg-readiness-denom {
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pg-readiness-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.pg-partial-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--atmo-control-bg);
+  border: 1px solid var(--atmo-control-border);
+  color: var(--fs-muted);
+}
+
+.pg-tight-pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--atmo-control-bg);
+  color: var(--fs-ink);
+  border: 1px solid var(--atmo-control-border);
+}
+
+/* ── Weight & Measurements ─────────────────────────────────────────────────── */
+
+.pg-bmi-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+}
+
+.pg-bmi-cat-pill {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.pg-diff-chip {
+  margin-block-start: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--fs-surface-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pg-weight-stat-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  padding: 14px 16px;
+}
+
+.pg-hist-toggle {
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pg-meas-diff-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-muted);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+}
+
+.pg-pr-expand-btn {
+  margin-block-start: 10px;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-accent-text);
+  touch-action: manipulation;
+}
+
+/* ── High-Contrast Parity (Light HC & Dark HC) ─────────────────────────────── */
+
+html.high-contrast .pg-section-card,
+html.a11y-contrast-high .pg-section-card,
+html.high-contrast .pg-error-card,
+html.a11y-contrast-high .pg-error-card,
+html.high-contrast .pg-weight-stat-card,
+html.a11y-contrast-high .pg-weight-stat-card,
+html.high-contrast .pg-big3-total,
+html.a11y-contrast-high .pg-big3-total,
+html.high-contrast .pg-pill-cta,
+html.a11y-contrast-high .pg-pill-cta,
+html.high-contrast .pg-adv-trigger,
+html.a11y-contrast-high .pg-adv-trigger,
+html.high-contrast .pg-filter-chip,
+html.a11y-contrast-high .pg-filter-chip,
+html.high-contrast .pg-exercise-row,
+html.a11y-contrast-high .pg-exercise-row,
+html.high-contrast .pg-snapshot-row,
+html.a11y-contrast-high .pg-snapshot-row,
+html.high-contrast .pg-search-box,
+html.a11y-contrast-high .pg-search-box,
+html.high-contrast .pg-big3-calc-btn,
+html.a11y-contrast-high .pg-big3-calc-btn,
+html.high-contrast .pg-pr-expand-btn,
+html.a11y-contrast-high .pg-pr-expand-btn {
+  border-width: 1.5px;
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+/* ── Reduced Motion ────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-tab-btn,
+  .pg-seg-btn,
+  .pg-adv-trigger,
+  .pg-pill-cta,
+  .pg-deload-cta,
+  .pg-filter-chip,
+  .pg-exercise-row,
+  .pg-snapshot-row,
+  .pg-big3-calc-btn,
+  .pg-search-box {
+    transition: none;
+  }
+}
+
+html.reduce-motion .pg-tab-btn,
+html.a11y-reduce-motion .pg-tab-btn,
+html.reduce-motion .pg-seg-btn,
+html.a11y-reduce-motion .pg-seg-btn,
+html.reduce-motion .pg-adv-trigger,
+html.a11y-reduce-motion .pg-adv-trigger,
+html.reduce-motion .pg-pill-cta,
+html.a11y-reduce-motion .pg-pill-cta,
+html.reduce-motion .pg-deload-cta,
+html.a11y-reduce-motion .pg-deload-cta,
+html.reduce-motion .pg-filter-chip,
+html.a11y-reduce-motion .pg-filter-chip,
+html.reduce-motion .pg-exercise-row,
+html.a11y-reduce-motion .pg-exercise-row,
+html.reduce-motion .pg-snapshot-row,
+html.a11y-reduce-motion .pg-snapshot-row,
+html.reduce-motion .pg-big3-calc-btn,
+html.a11y-reduce-motion .pg-big3-calc-btn,
+html.reduce-motion .pg-search-box,
+html.a11y-reduce-motion .pg-search-box {
+  transition: none;
+}

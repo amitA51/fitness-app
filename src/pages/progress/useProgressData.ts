@@ -7,7 +7,7 @@
 // over a uniform window and hands the results down as props, so every tab reads
 // from the same data and the same point in time.
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DataContext from '../../contexts/DataContext';
 import {
   calculateWeightTrend,
@@ -88,7 +88,7 @@ export function useProgressData(): ProgressData {
   // Reuse DataContext.sessions when DataProvider is mounted (single live list
   // shared with Dashboard), falling back to direct IndexedDB fetch when
   // rendered standalone (e.g. isolated unit tests).
-  const dataCtx = useContext(DataContext);
+  const dataCtx = use(DataContext);
   const hasDataContext = dataCtx !== undefined;
 
   const [localSessions, setLocalSessions] = useState<WorkoutSession[]>([]);

@@ -1,6 +1,7 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { DUR, FRAMER_EASE } from '@/lib/motionTokens';
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
+import './charts.css';
 import { useHighContrast } from './useHighContrast';
 
 // Line draw-on duration (seconds). Uses the shared DUR.count token so this
@@ -181,7 +182,8 @@ export const GradientSparkline = memo(function GradientSparkline({
         height={height}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={ariaLabel ?? 'sparkline'}
+        aria-label={ariaLabel ?? 'גרף מגמה'}
+        className="chart-svg"
       />
     );
   }
@@ -193,8 +195,8 @@ export const GradientSparkline = memo(function GradientSparkline({
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={ariaLabel ?? `sparkline of ${data.length} points`}
-      style={{ overflow: 'visible' }}
+      aria-label={ariaLabel ?? `גרף מגמה של ${data.length} נקודות`}
+      className="chart-svg"
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

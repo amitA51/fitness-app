@@ -175,6 +175,9 @@ describe('ReadinessReadingCard', () => {
       const tray = screen.getByRole('group', { name: 'מדדי התאוששות אחרונים' });
       expect(tray).toHaveTextContent('שינה');
       expect(tray).toHaveTextContent('7.5/8 שע׳');
+      const sleepDigits = screen.getByText('7.5');
+      expect(sleepDigits.closest('[dir="ltr"]')).toHaveTextContent('7.5/8');
+      expect(sleepDigits.closest('[dir="rtl"]')).toHaveTextContent('7.5/8 שע׳');
       expect(tray).toHaveTextContent('אנרגיה');
       expect(tray).toHaveTextContent('4');
       expect(tray).toHaveTextContent('רעננות');

@@ -1,15 +1,9 @@
 // ============================================================================
 // ExerciseDetail — the drill-down for a single exercise (opened from the list).
 // ============================================================================
-// Everything that used to be stacked on the screen at once lives here now,
-// revealed on demand: the honest e1RM hero, a plain-language note on HOW the
-// number is derived (the user's core "which set?" question), the converged
-// trend curve, the weekly-volume forecast, and a per-session history that spells
-// out the top set, working-set count and volume behind each point.
 
 import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
-import type React from 'react';
-import { Suspense, lazy, memo, useContext, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, use, useMemo, useState } from 'react';
 import {
   GlowAreaChart,
   type GlowAreaMarker,
@@ -29,10 +23,12 @@ import {
 } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
-import { ProgressAnalysisContext } from '../../Progress';
+import '../progress.css';
+import { ProgressAnalysisContext } from '../progressAnalysisContext';
 import { STRENGTH_STATUS_LABEL, STRENGTH_STATUS_ZONE } from '../progressMetrics';
 import { exerciseLabel, formatDaysAgo } from '../strengthFormat';
-import type { ExerciseProgress, StrengthSessionPoint } from '../types';
+import type { ExerciseProgress } from '../types';
+import { ExerciseHistorySection } from './ExerciseHistorySection';
 import { AdvancedSection, SectionCard } from './SectionCard';
 
 const LazyPlateauActionSheet = lazy(() =>
@@ -41,25 +37,9 @@ const LazyPlateauActionSheet = lazy(() =>
   }))
 );
 
-/** Most-recent history rows to spell out under the chart. */
-const HISTORY_ROWS = 12;
 /** Trailing points to plot (keeps the curve legible on a phone). */
 const CHART_POINTS = 20;
 
-const sectionHeading: React.CSSProperties = {
-  fontFamily: 'var(--font-body)',
-  fontSize: 12,
-  fontWeight: 700,
-  letterSpacing: '-0.01em',
-  color: 'var(--fs-muted)',
-  margin: 0,
-};
-
-/**
- * WCAG AA+ text color for each semantic zone across Fresh Steel (light),
- * Obsidian (dark), and High Contrast. Raw `--fs-accent` / `--fs-warn` are fill
- * tokens (~2.1:1 / ~3.0:1 on light cards); their paired text tokens clear AA.
- */
 function zoneTextColor(zone: Zone): string {
   switch (zone) {
     case 'good':
@@ -69,36 +49,6 @@ function zoneTextColor(zone: Zone): string {
     case 'attention':
       return 'var(--atmo-strength-text)';
   }
-}
-
-interface HistoryRow {
-  point: StrengthSessionPoint;
-  /** e1RM change vs the chronologically previous point, or null for the first. */
-  diff: number | null;
-}
-interface HistoryMonth {
-  label: string;
-  rows: HistoryRow[];
-}
-
-/** Group the most-recent points into month buckets (newest first). */
-function groupByMonth(points: StrengthSessionPoint[], limit: number): HistoryMonth[] {
-  const newestFirst = [...points].reverse().slice(0, limit);
-  const months: HistoryMonth[] = [];
-  for (let i = 0; i < newestFirst.length; i++) {
-    const point = newestFirst[i]!;
-    const olderIdx = points.length - 1 - i - 1;
-    const older = points[olderIdx];
-    const diff = older ? point.e1RM - older.e1RM : null;
-    const d = parseLocalDate(point.date.slice(0, 10));
-    const label = Number.isNaN(d.getTime())
-      ? '—'
-      : d.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
-    const bucket = months[months.length - 1];
-    if (bucket && bucket.label === label) bucket.rows.push({ point, diff });
-    else months.push({ label, rows: [{ point, diff }] });
-  }
-  return months;
 }
 
 export interface ExerciseDetailProps {
@@ -128,10 +78,7 @@ export const ExerciseDetail = memo(function ExerciseDetail({
   const [plateauSheetOpen, setPlateauSheetOpen] = useState(false);
   const plateauSheetMounted = useMountWhileOpen(plateauSheetOpen);
 
-  // Consume ProgressPage's precomputed analysis when rendered inside Progress
-  // (verifying the same sessions reference), while honoring explicit props and
-  // preserving a safe standalone fallback for isolated tests or callers.
-  const analysisCtx = useContext(ProgressAnalysisContext);
+  const analysisCtx = use(ProgressAnalysisContext);
   const matchingCtx = analysisCtx && analysisCtx.sessions === sessions ? analysisCtx : null;
 
   const precomputedLoad = trainingLoadProp ?? matchingCtx?.trainingLoad;
@@ -207,10 +154,6 @@ export const ExerciseDetail = memo(function ExerciseDetail({
     [progress.points]
   );
 
-  // PR markers: every point whose e1RM is a new running maximum (the record
-  // sessions, visible ON the curve — the FitNotes/Strong pattern from the
-  // design research). The final point only gets marked when it IS a record,
-  // so the marker never collides with the chart's own tail pulse.
   const prMarkers = useMemo(() => {
     const pts = progress.points.slice(-CHART_POINTS);
     const markers: GlowAreaMarker[] = [];
@@ -218,8 +161,6 @@ export const ExerciseDetail = memo(function ExerciseDetail({
     for (let i = 0; i < pts.length; i++) {
       const e = pts[i]!.e1RM;
       if (e > runningMax) {
-        // Skip index 0 (the first session isn't an "achievement") and skip
-        // the last index when it's also the chart tail.
         if (i > 0 && i < pts.length - 1) markers.push({ index: i, label: 'PR' });
         runningMax = e;
       }
@@ -227,130 +168,67 @@ export const ExerciseDetail = memo(function ExerciseDetail({
     return markers;
   }, [progress.points]);
 
-  const historyMonths = useMemo(
-    () => groupByMonth(progress.points, HISTORY_ROWS),
-    [progress.points]
-  );
-
   return (
-    <div className="space-y-4">
-      {/* Back to the master list — hidden on desktop split view where the master list stays visible. */}
+    <div className="flex flex-col gap-4">
       {!hideBackButton && (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="חזרה לרשימת התרגילים"
-          className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 44,
-            paddingInline: 8,
-            borderRadius: 'var(--radius-md)',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--fs-accent-text)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 13.5,
-            fontWeight: 700,
-          }}
-        >
-          <ArrowRight size={16} aria-hidden="true" />
-          כל התרגילים
-        </button>
+        <div>
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="חזרה לרשימת התרגילים"
+            className="pg-back-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+          >
+            <ArrowRight size={16} aria-hidden="true" />
+            כל התרגילים
+          </button>
+        </div>
       )}
 
       {/* Hero — the honest current strength number + how it moved */}
       <SectionCard rail={false} style={{ padding: '18px 20px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
-        >
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
           <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 22,
-              lineHeight: 1.2,
-              letterSpacing: '-0.02em',
-              color: 'var(--fs-heading)',
-              margin: 0,
-            }}
+            className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--fs-heading)] m-0"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
             {label}
           </h2>
           <span
+            className="pg-detail-status-pill"
             style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 11.5,
-              fontWeight: 700,
               color: statusText,
               background: `color-mix(in srgb, ${statusAccent} 14%, var(--fs-surface))`,
               border: `1px solid color-mix(in srgb, ${statusAccent} 30%, var(--color-border))`,
-              padding: '3px 10px',
-              borderRadius: 'var(--radius-full)',
-              whiteSpace: 'nowrap',
             }}
           >
             {STRENGTH_STATUS_LABEL[progress.status]}
           </span>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 10,
-            flexWrap: 'wrap',
-            marginTop: 14,
-          }}
-        >
-          <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6 }}>
+        <div className="flex items-baseline gap-2.5 flex-wrap mt-3.5">
+          <div className="inline-flex items-baseline gap-1.5">
             <span
-              className="kinetic-number"
+              className="kinetic-number text-[44px] font-bold leading-[0.92] tracking-[-0.03em] text-[var(--fs-ink)]"
               dir="ltr"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 44,
-                lineHeight: 0.92,
-                letterSpacing: '-0.03em',
-                color: 'var(--fs-ink)',
-              }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               {progress.currentE1RM}
             </span>
             <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11.5,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
+              className="text-xs font-semibold text-[var(--fs-muted)]"
+              style={{ fontFamily: 'var(--font-mono)' }}
             >
               ק״ג · <span dir="ltr">1RM</span>
             </span>
           </div>
           {showDelta && (
             <div
-              className="kinetic-number inline-flex items-center gap-1.5"
+              className="kinetic-number inline-flex items-center gap-1.5 pg-detail-delta-pill"
               dir="ltr"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 12,
-                fontWeight: 700,
                 background: `color-mix(in srgb, ${statusAccent} 15%, var(--fs-surface))`,
                 border: `1px solid color-mix(in srgb, ${statusAccent} 30%, var(--color-border))`,
                 color: statusText,
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-md)',
               }}
             >
               {up ? (
@@ -365,90 +243,33 @@ export const ExerciseDetail = memo(function ExerciseDetail({
           )}
         </div>
 
-        {/* Quiet 3-metric context strip (level-2 inset inside SectionCard) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: 8,
-            marginTop: 14,
-            padding: '10px 12px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
-            >
-              הכי כבד לאחרונה
-            </div>
-            <div style={{ marginTop: 2 }}>
+        {/* Quiet 3-metric context strip */}
+        <div className="pg-detail-context-strip">
+          <div className="min-w-0">
+            <div className="pg-detail-metric-label">הכי כבד לאחרונה</div>
+            <div className="mt-0.5">
               <span
-                className="kinetic-number"
+                className="kinetic-number text-[15px] font-bold text-[var(--fs-ink)]"
                 dir="ltr"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: 'var(--fs-ink)',
-                }}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
                 {progress.latestTopWeight}×{progress.latestTopReps}
               </span>
             </div>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
-            >
-              תורגל לאחרונה
-            </div>
-            <div
-              className="truncate"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: 'var(--fs-ink)',
-                marginTop: 2,
-              }}
-            >
+          <div className="min-w-0">
+            <div className="pg-detail-metric-label">תורגל לאחרונה</div>
+            <div className="truncate text-[13.5px] font-bold text-[var(--fs-ink)] mt-0.5">
               {formatDaysAgo(progress.daysSinceLast)}
             </div>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
-            >
-              אימונים
-            </div>
-            <div style={{ marginTop: 2 }}>
+          <div className="min-w-0">
+            <div className="pg-detail-metric-label">אימונים</div>
+            <div className="mt-0.5">
               <span
-                className="kinetic-number"
+                className="kinetic-number text-[15px] font-bold text-[var(--fs-ink)]"
                 dir="ltr"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: 'var(--fs-ink)',
-                }}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
                 {progress.sessionCount}
               </span>
@@ -456,41 +277,17 @@ export const ExerciseDetail = memo(function ExerciseDetail({
           </div>
         </div>
 
-        {/* The user's core question, answered in plain Hebrew. */}
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12.5,
-            lineHeight: 1.55,
-            color: 'var(--fs-muted)',
-            margin: '12px 0 0',
-            paddingTop: 12,
-            borderTop: '1px solid var(--color-border)',
-          }}
-        >
-          המספר מחושב לפי הסט החזק ביותר בכל אימון — משקל וחזרות יחד (<span dir="ltr">1RM</span>{' '}
+        <p className="text-[12.5px] leading-relaxed text-[var(--fs-muted)] mt-3 mb-0 pt-3 border-t border-[var(--color-border)]">
+          המספר מחושב לפי הסט החזק ביותר בכל אימון: משקל וחזרות יחד (<span dir="ltr">1RM</span>{' '}
           משוער), בלי סטים של חימום.
         </p>
 
         {plateauAlert && (
-          <div style={{ marginTop: 14 }}>
+          <div className="mt-3.5">
             <button
               type="button"
               onClick={() => setPlateauSheetOpen(true)}
-              className="focus-ring inline-flex items-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                minHeight: 44,
-                padding: '8px 16px',
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
-                background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
-                color: 'var(--fs-accent-text)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
+              className="pg-pill-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <Sparkles size={14} aria-hidden="true" />
               איך לשבור את הפלאטו? (AI)
@@ -501,27 +298,12 @@ export const ExerciseDetail = memo(function ExerciseDetail({
 
       {/* Trend curve */}
       <SectionCard rail={false} style={{ padding: '18px 20px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <h3 style={sectionHeading}>
+        <div className="flex items-baseline justify-between gap-2 mb-3">
+          <h3 className="pg-kicker">
             עקומת כוח · <span dir="ltr">1RM</span> משוער
           </h3>
           {curvePoints.length >= 2 && (
-            <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
-            >
+            <span className="text-xs font-semibold text-[var(--fs-muted)]">
               <span className="kinetic-number" dir="ltr">
                 {curvePoints.length}
               </span>{' '}
@@ -541,23 +323,12 @@ export const ExerciseDetail = memo(function ExerciseDetail({
             ariaLabel={`עקומת 1RM משוער ל${label}`}
           />
         ) : (
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              color: 'var(--fs-muted)',
-              textAlign: 'center',
-              padding: '20px 0',
-              margin: 0,
-            }}
-          >
+          <p className="text-[13px] text-[var(--fs-muted)] text-center py-5 m-0">
             צריך לפחות שני אימונים עם התרגיל כדי להציג עקומת התקדמות.
           </p>
         )}
       </SectionCard>
 
-      {/* מתקדם — a one-week linear extrapolation of a noisy weekly series.
-          Auto-expanded on wide desktop monitors; collapsed on mobile. */}
       <AdvancedSection id={`exercise-forecast-${progress.exerciseName}`} defaultOpenOnDesktop>
         <ForecastChart
           sessions={sessions}
@@ -566,161 +337,7 @@ export const ExerciseDetail = memo(function ExerciseDetail({
         />
       </AdvancedSection>
 
-      {/* Per-session history — the full detail, on demand */}
-      <SectionCard rail={false} style={{ padding: '18px 20px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginBottom: 14,
-          }}
-        >
-          <h3 style={sectionHeading}>היסטוריית אימונים</h3>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            אחרונים:{' '}
-            <span className="kinetic-number" dir="ltr">
-              {Math.min(progress.points.length, HISTORY_ROWS)}
-            </span>
-          </span>
-        </div>
-        <div className="space-y-4">
-          {historyMonths.map((month) => (
-            <div key={month.label}>
-              <div
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 8,
-                }}
-              >
-                {month.label}
-              </div>
-              <div style={{ display: 'grid', gap: 6 }}>
-                {month.rows.map(({ point, diff }) => (
-                  <div
-                    key={point.date}
-                    style={{
-                      background: 'var(--fs-surface-2)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '10px 14px',
-                    }}
-                  >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 12.5,
-                          fontWeight: 600,
-                          color: 'var(--fs-muted)',
-                        }}
-                      >
-                        {parseLocalDate(point.date.slice(0, 10)).toLocaleDateString('he-IL', {
-                          day: 'numeric',
-                          month: 'short',
-                        })}
-                      </span>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'baseline',
-                          gap: 6,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {diff !== null && diff !== 0 && (
-                          <span
-                            className="kinetic-number"
-                            dir="ltr"
-                            style={{
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: 11.5,
-                              fontWeight: 700,
-                              color: zoneTextColor(diff > 0 ? 'good' : 'attention'),
-                            }}
-                          >
-                            {diff > 0 ? '+' : '−'}
-                            {Math.abs(diff)}
-                          </span>
-                        )}
-                        <span
-                          className="kinetic-number"
-                          dir="ltr"
-                          style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 700,
-                            fontSize: 19,
-                            color: 'var(--fs-ink)',
-                          }}
-                        >
-                          {point.e1RM}
-                        </span>
-                        <span
-                          dir="ltr"
-                          style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 10,
-                            fontWeight: 700,
-                            color: 'var(--fs-muted)',
-                          }}
-                        >
-                          1RM
-                        </span>
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 12,
-                        color: 'var(--fs-muted)',
-                        marginTop: 5,
-                      }}
-                      dir="rtl"
-                    >
-                      הכי כבד{' '}
-                      <span
-                        className="kinetic-number"
-                        dir="ltr"
-                        style={{ color: 'var(--fs-ink)', fontWeight: 700 }}
-                      >
-                        {point.topWeight}×{point.topReps}
-                      </span>{' '}
-                      ·{' '}
-                      <span
-                        className="kinetic-number"
-                        dir="ltr"
-                        style={{ color: 'var(--fs-ink)', fontWeight: 700 }}
-                      >
-                        {point.workingSets}
-                      </span>{' '}
-                      {point.workingSets === 1 ? 'סט' : 'סטים'} · נפח{' '}
-                      <span
-                        className="kinetic-number"
-                        dir="ltr"
-                        style={{ color: 'var(--fs-ink)', fontWeight: 700 }}
-                      >
-                        {point.volume.toLocaleString('en-US')}
-                      </span>{' '}
-                      ק״ג
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+      <ExerciseHistorySection points={progress.points} />
 
       {plateauSheetMounted && plateauAlert && (
         <Suspense fallback={null}>

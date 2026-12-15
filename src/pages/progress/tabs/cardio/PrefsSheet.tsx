@@ -3,10 +3,51 @@
 import { useId, useState } from 'react';
 import { Sheet } from '../../../../components/ui/Sheet';
 import { type CardioPrefs, writeCardioPrefs } from '../../../../services/running/cardioPrefs';
-import { UNIT_KM, parseDecimal } from '../../../../utils/cardio';
-import { mutedStyle } from './styles';
+import { UNIT_KM, parseDecimal } from '../../../../utils/cardio/format';
+import './progress-cardio.css';
 
 export type PrefsEditing = 'goal' | 'hr' | null;
+
+function PrefsNumberField({
+  id,
+  label,
+  value,
+  unit,
+  hasError,
+  errorId,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  unit: string;
+  hasError: boolean;
+  errorId: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="pc-prefs-field">
+      <label htmlFor={id} className="pc-prefs-label">
+        {label}
+      </label>
+      <div className="pc-prefs-input-wrap">
+        <input
+          id={id}
+          className={`input focus-ring${hasError ? ' input-error' : ''}`}
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasError ? errorId : undefined}
+          onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))}
+        />
+        <span className="pc-prefs-unit" aria-hidden="true">
+          {unit}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export function PrefsSheet({
   editing,
@@ -18,6 +59,7 @@ export function PrefsSheet({
   onClose: () => void;
 }) {
   const uid = useId();
+  const errorId = `${uid}-error`;
   const [goal, setGoal] = useState(prefs.weeklyGoalKm ? String(prefs.weeklyGoalKm) : '');
   const [maxHr, setMaxHr] = useState(prefs.maxHr ? String(prefs.maxHr) : '');
   const [restHr, setRestHr] = useState(prefs.restingHr ? String(prefs.restingHr) : '');
@@ -52,51 +94,7 @@ export function PrefsSheet({
     onClose();
   };
 
-  const field = (
-    id: string,
-    label: string,
-    value: string,
-    set: (v: string) => void,
-    unit: string
-  ) => (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <label
-        htmlFor={id}
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          fontWeight: 600,
-          color: 'var(--fs-ink)',
-        }}
-      >
-        {label}
-      </label>
-      <div style={{ position: 'relative' }} dir="ltr">
-        <input
-          id={id}
-          className={`input${error ? ' input-error' : ''}`}
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ''))}
-          style={{ paddingInlineEnd: 64 }}
-        />
-        <span
-          style={{
-            position: 'absolute',
-            insetInlineEnd: 14,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          {unit}
-        </span>
-      </div>
-    </div>
-  );
+  const hasError = Boolean(error);
 
   return (
     <Sheet
@@ -109,33 +107,57 @@ export function PrefsSheet({
         </button>
       }
     >
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div className="pc-prefs-stack">
         {editing === 'goal' ? (
           <>
-            {field(`${uid}-goal`, 'כמה קילומטרים בשבוע?', goal, setGoal, UNIT_KM)}
-            <p style={mutedStyle}>השאירו ריק כדי לבטל את היעד.</p>
+            <PrefsNumberField
+              id={`${uid}-goal`}
+              label="כמה קילומטרים בשבוע?"
+              value={goal}
+              unit={UNIT_KM}
+              hasError={hasError}
+              errorId={errorId}
+              onChange={(v) => {
+                setGoal(v);
+                if (error) setError(null);
+              }}
+            />
+            <p className="pc-muted">השאירו ריק כדי לבטל את היעד.</p>
           </>
         ) : (
           <>
-            {field(`${uid}-max`, 'דופק מרבי (לא חובה)', maxHr, setMaxHr, 'bpm')}
-            {field(`${uid}-rest`, 'דופק מנוחה (לא חובה)', restHr, setRestHr, 'bpm')}
-            <p style={mutedStyle}>
+            <PrefsNumberField
+              id={`${uid}-max`}
+              label="דופק מרבי (לא חובה)"
+              value={maxHr}
+              unit="bpm"
+              hasError={hasError}
+              errorId={errorId}
+              onChange={(v) => {
+                setMaxHr(v);
+                if (error) setError(null);
+              }}
+            />
+            <PrefsNumberField
+              id={`${uid}-rest`}
+              label="דופק מנוחה (לא חובה)"
+              value={restHr}
+              unit="bpm"
+              hasError={hasError}
+              errorId={errorId}
+              onChange={(v) => {
+                setRestHr(v);
+                if (error) setError(null);
+              }}
+            />
+            <p className="pc-muted">
               בלי דופק מרבי נחשב אותו לפי הגיל. עם דופק מנוחה האזורים מחושבים לפי עתודת הדופק
               (Karvonen), שמתאימה יותר למתאמנים.
             </p>
           </>
         )}
         {error && (
-          <p
-            role="alert"
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 600,
-              color: 'var(--color-error)',
-            }}
-          >
+          <p id={errorId} role="alert" className="pc-error">
             {error}
           </p>
         )}

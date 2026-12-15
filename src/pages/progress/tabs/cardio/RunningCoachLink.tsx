@@ -4,6 +4,7 @@
 import { ChevronLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from '../../../../components/cardio/ActivityIcon';
+import './progress-cardio.css';
 
 export function RunningCoachLink() {
   const navigate = useNavigate();
@@ -16,10 +17,8 @@ export function RunningCoachLink() {
       <span className="choice-row-icon" aria-hidden="true">
         <ActivityIcon activity="run" />
       </span>
-      <span style={{ flex: 1, fontWeight: 600, fontSize: 16, color: 'var(--fs-ink)' }}>
-        מאמן הריצה
-      </span>
-      <ChevronLeft size={20} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+      <span className="pc-coach-link-label">מאמן הריצה</span>
+      <ChevronLeft size={20} aria-hidden="true" className="pc-chevron" />
     </button>
   );
 }

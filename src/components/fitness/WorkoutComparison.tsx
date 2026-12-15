@@ -3,6 +3,8 @@ import type React from 'react';
 import { memo, useMemo } from 'react';
 import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../../types';
 import { setVolume } from '../../utils/workoutMath';
+import { splitExerciseName } from '../workout/core/exerciseDisplayName';
+import './muscle-heatmap.css';
 
 export interface WorkoutComparisonProps {
   current: WorkoutSession;
@@ -13,11 +15,17 @@ export interface WorkoutComparisonProps {
 type DeltaTone = 'positive' | 'negative' | 'neutral';
 type DeltaDir = 'up' | 'down' | 'flat';
 
+interface MetricDisplay {
+  value: string;
+  unit?: string;
+}
+
 interface TileData {
   label: string;
-  currentDisplay: string;
-  prevDisplay: string;
-  deltaLabel: string | null;
+  current: MetricDisplay;
+  prev: MetricDisplay;
+  deltaValue: string | null;
+  deltaUnit?: string | undefined;
   tone: DeltaTone;
   direction: DeltaDir;
 }
@@ -28,13 +36,15 @@ interface BestSet {
   volume: number;
 }
 
-const fmtVol = (v: number): string => `${Math.round(v).toLocaleString('he-IL')} ק״ג`;
+const fmtNumber = (v: number): string => Math.round(v).toLocaleString('he-IL');
 
-const fmtDuration = (sec: number): string => {
-  if (sec < 3600) return `${Math.floor(sec / 60)} דק׳`;
+const fmtDurationParts = (sec: number): MetricDisplay => {
+  if (sec < 3600) {
+    return { value: String(Math.floor(sec / 60)), unit: 'דק׳' };
+  }
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
-  return `${h}ש׳ ${m}ד׳`;
+  return { value: `${h}:${String(m).padStart(2, '0')}`, unit: 'שע׳' };
 };
 
 const pct = (curr: number, prev: number): number | null =>
@@ -100,22 +110,26 @@ const toneClass = (tone: DeltaTone): string =>
       : 'bg-[var(--fs-surface-2)] text-[var(--fs-muted)]';
 
 interface DeltaChipProps {
-  label: string | null;
+  value: string | null;
+  prefix?: string | undefined;
+  unit?: string | undefined;
   tone: DeltaTone;
   direction: DeltaDir;
 }
 
-const DeltaChip: React.FC<DeltaChipProps> = ({ label, tone, direction }) => {
-  if (label === null) return null;
+const DeltaChip: React.FC<DeltaChipProps> = ({ value, prefix, unit, tone, direction }) => {
+  if (value === null) return null;
   const Icon = direction === 'up' ? TrendingUp : direction === 'down' ? TrendingDown : Minus;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${toneClass(tone)}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${toneClass(tone)}`}
     >
       <Icon size={12} aria-hidden="true" />
-      <span dir="auto" className="kinetic-number">
-        {label}
+      {prefix && <span>{prefix}</span>}
+      <span dir="ltr" className="kinetic-number">
+        {value}
       </span>
+      {unit && <span>{unit}</span>}
     </span>
   );
 };
@@ -132,10 +146,11 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
     const prevVol = previous.totalVolume || sessionVolume(previous);
     const volDelta = curVol - prevVol;
     const volPct = pct(curVol, prevVol);
-    const volLabel =
+    const volDeltaValue =
       volPct !== null
         ? `${volPct >= 0 ? '+' : ''}${volPct.toFixed(0)}%`
-        : `${volDelta >= 0 ? '+' : ''}${fmtVol(Math.abs(volDelta))}`;
+        : `${volDelta >= 0 ? '+' : '-'}${fmtNumber(Math.abs(volDelta))}`;
+    const volDeltaUnit = volPct !== null ? undefined : 'ק״ג';
 
     const curDur = current.duration || 0;
     const prevDur = previous.duration || 0;
@@ -151,12 +166,12 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
 
     const curRpe = sessionAvgRpe(current);
     const prevRpe = sessionAvgRpe(previous);
-    let rpeLabel: string | null = null;
+    let rpeDeltaValue: string | null = null;
     let rpeDir: DeltaDir = 'flat';
     if (curRpe !== null && prevRpe !== null) {
       const diff = curRpe - prevRpe;
       rpeDir = diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : 'flat';
-      rpeLabel = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}`;
+      rpeDeltaValue = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}`;
     }
 
     const curEx = current.exercises.length;
@@ -166,33 +181,35 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
     return [
       {
         label: 'נפח כולל',
-        currentDisplay: fmtVol(curVol),
-        prevDisplay: `קודם: ${fmtVol(prevVol)}`,
-        deltaLabel: volLabel,
+        current: { value: fmtNumber(curVol), unit: 'ק״ג' },
+        prev: { value: fmtNumber(prevVol), unit: 'ק״ג' },
+        deltaValue: volDeltaValue,
+        deltaUnit: volDeltaUnit,
         tone: volDelta > 0 ? 'positive' : volDelta < 0 ? 'negative' : 'neutral',
         direction: dirFromDelta(volDelta),
       },
       {
         label: 'משך אימון',
-        currentDisplay: fmtDuration(curDur),
-        prevDisplay: `קודם: ${fmtDuration(prevDur)}`,
-        deltaLabel: durDelta === 0 ? null : `${durDeltaMin >= 0 ? '+' : ''}${durDeltaMin} דק׳`,
+        current: fmtDurationParts(curDur),
+        prev: fmtDurationParts(prevDur),
+        deltaValue: durDelta === 0 ? null : `${durDeltaMin >= 0 ? '+' : ''}${durDeltaMin}`,
+        deltaUnit: durDelta === 0 ? undefined : 'דק׳',
         tone: durTone,
         direction: dirFromDelta(durDelta),
       },
       {
         label: 'ממוצע RPE',
-        currentDisplay: fmtRpe(curRpe),
-        prevDisplay: `קודם: ${fmtRpe(prevRpe)}`,
-        deltaLabel: rpeLabel,
+        current: { value: fmtRpe(curRpe) },
+        prev: { value: fmtRpe(prevRpe) },
+        deltaValue: rpeDeltaValue,
         tone: 'neutral',
         direction: rpeDir,
       },
       {
         label: 'תרגילים',
-        currentDisplay: String(curEx),
-        prevDisplay: `קודם: ${prevEx}`,
-        deltaLabel: exDelta === 0 ? null : `${exDelta >= 0 ? '+' : ''}${exDelta}`,
+        current: { value: String(curEx) },
+        prev: { value: String(prevEx) },
+        deltaValue: exDelta === 0 ? null : `${exDelta >= 0 ? '+' : ''}${exDelta}`,
         tone: 'neutral',
         direction: dirFromDelta(exDelta),
       },
@@ -210,7 +227,14 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
         const curBest = bestSet(curEx);
         const prevBest = bestSet(prevEx);
         if (!curBest && !prevBest) return null;
-        return { id: curEx.id, name: curEx.exerciseName, curBest, prevBest };
+        const split = splitExerciseName(curEx.exerciseName);
+        return {
+          id: curEx.id,
+          namePrimary: split.primary,
+          nameSecondary: split.secondary,
+          curBest,
+          prevBest,
+        };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
   }, [current, previous]);
@@ -229,8 +253,8 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
     return (
       <section dir="rtl" className={containerClass} aria-label="השוואה לאימון הקודם">
         <div className="card p-3">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">השוואה לאימון הקודם</h3>
-          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">אין אימון קודם להשוואה</p>
+          <h3 className="text-sm font-semibold text-[var(--fs-ink)]">השוואה לאימון הקודם</h3>
+          <p className="mt-1 text-xs text-[var(--fs-muted)]">אין אימון קודם להשוואה</p>
         </div>
       </section>
     );
@@ -240,59 +264,73 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
     <section dir="rtl" className={containerClass} aria-label="השוואה לאימון הקודם">
       <div className="card p-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">השוואה לאימון הקודם</h3>
+          <h3 className="text-sm font-semibold text-[var(--fs-ink)]">השוואה לאימון הקודם</h3>
           {dateDeltaLabel && (
-            <span className="text-[11px] text-[var(--color-text-secondary)]">{dateDeltaLabel}</span>
+            <span className="text-xs text-[var(--fs-muted)]">{dateDeltaLabel}</span>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5" role="list">
+      <ul className="wc-list grid grid-cols-2 gap-2.5">
         {tiles.map((t) => (
-          <div key={t.label} role="listitem" className="card p-3.5 flex items-start gap-2 flex-col">
+          <li key={t.label} className="card p-3.5 flex items-start gap-2 flex-col">
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-                {t.label}
+              <span className="text-xs font-medium text-[var(--fs-muted)]">{t.label}</span>
+              <DeltaChip
+                value={t.deltaValue}
+                unit={t.deltaUnit}
+                tone={t.tone}
+                direction={t.direction}
+              />
+            </div>
+            <div className="inline-flex items-baseline gap-1 text-lg font-bold text-[var(--fs-ink)] leading-tight">
+              <span dir="ltr" className="kinetic-number">
+                {t.current.value}
               </span>
-              <DeltaChip label={t.deltaLabel} tone={t.tone} direction={t.direction} />
+              {t.current.unit && <span className="text-xs font-semibold">{t.current.unit}</span>}
             </div>
-            <div
-              dir="auto"
-              className="kinetic-number text-lg font-bold text-[var(--color-text)] leading-tight"
-            >
-              {t.currentDisplay}
+            <div className="text-xs text-[var(--fs-muted)]">
+              קודם:{' '}
+              <span dir="ltr" className="kinetic-number">
+                {t.prev.value}
+              </span>
+              {t.prev.unit ? ` ${t.prev.unit}` : ''}
             </div>
-            <div className="text-[11px] text-[var(--color-text-secondary)]">{t.prevDisplay}</div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
 
       {exerciseComparisons.length > 0 && (
         <div className="card p-4">
-          <h4 className="text-xs font-semibold text-[var(--color-text)] mb-2">השוואה לפי תרגיל</h4>
-          <ul className="space-y-2">
+          <h4 className="text-xs font-semibold text-[var(--fs-ink)] mb-2">השוואה לפי תרגיל</h4>
+          <ul className="wc-list space-y-2">
             {exerciseComparisons.map((row) => {
               const curVol = row.curBest?.volume ?? 0;
               const prevVol = row.prevBest?.volume ?? 0;
               const diff = curVol - prevVol;
               const tone: DeltaTone = diff > 0 ? 'positive' : diff < 0 ? 'negative' : 'neutral';
-              const prevTxt = row.prevBest
-                ? `⁦${row.prevBest.weight} ק״ג × ${row.prevBest.reps}⁩`
-                : '—';
+              const prevSetValue = row.prevBest
+                ? `${row.prevBest.weight} × ${row.prevBest.reps}`
+                : null;
               return (
                 <li
                   key={row.id}
-                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
-                  style={{
-                    background: 'var(--fs-bg)',
-                    border: '1px solid var(--color-border)',
-                  }}
+                  className="wc-row flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
                 >
-                  <span className="text-xs font-semibold text-[var(--color-text)] truncate max-w-[45%]">
-                    {row.name}
-                  </span>
+                  <div className="min-w-0 max-w-[45%]">
+                    <span
+                      className="block text-xs font-semibold text-[var(--fs-ink)] truncate"
+                      title={
+                        row.nameSecondary
+                          ? `${row.namePrimary} (${row.nameSecondary})`
+                          : row.namePrimary
+                      }
+                    >
+                      {row.namePrimary}
+                    </span>
+                  </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-semibold text-[var(--color-text)]">
+                    <span className="text-xs font-semibold text-[var(--fs-ink)]">
                       {row.curBest ? (
                         <>
                           <span dir="ltr" className="kinetic-number">
@@ -304,11 +342,13 @@ const WorkoutComparisonInner: React.FC<WorkoutComparisonProps> = ({
                           </span>
                         </>
                       ) : (
-                        '—'
+                        '–'
                       )}
                     </span>
                     <DeltaChip
-                      label={row.prevBest ? `קודם ${prevTxt}` : null}
+                      prefix={prevSetValue ? 'קודם' : undefined}
+                      value={prevSetValue}
+                      unit={prevSetValue ? 'ק״ג' : undefined}
                       tone={tone}
                       direction={dirFromDelta(diff)}
                     />

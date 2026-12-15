@@ -8,6 +8,7 @@ import { AnimatePresence, m } from 'framer-motion';
 import { memo, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { triggerHapticEffect } from '../../utils/haptics';
+import './charts.css';
 import { useHighContrast } from './useHighContrast';
 
 export interface VoltaSlice {
@@ -76,16 +77,13 @@ export const VoltaRingChart = memo(function VoltaRingChart({
   const cx = size / 2;
   const cy = size / 2;
   const radius = size * 0.37;
+  const valueFontSize = Math.max(22, Math.round(size * 0.2));
+  const labelMaxWidth = Math.round(size * 0.62);
 
   return (
     <div
-      style={{
-        position: 'relative',
-        width: size,
-        height: size,
-        marginInline: 'auto',
-        flexShrink: 0,
-      }}
+      className="volta-ring-root"
+      style={{ width: size, height: size }}
       onMouseLeave={() => onActiveChange(null)}
     >
       <svg
@@ -94,9 +92,8 @@ export const VoltaRingChart = memo(function VoltaRingChart({
         viewBox={`0 0 ${size} ${size}`}
         role="img"
         aria-label={`${totalLabel}: ${total} ${unitLabel}`}
-        style={{ overflow: 'visible', display: 'block' }}
+        className="chart-svg"
       >
-        {/* Subtle base track */}
         <circle
           cx={cx}
           cy={cy}
@@ -107,7 +104,6 @@ export const VoltaRingChart = memo(function VoltaRingChart({
           strokeWidth={13}
         />
 
-        {/* Interactive slices rotated so 0 starts at 12 o'clock */}
         <g transform={`rotate(-90 ${cx} ${cy})`}>
           {geometry.map((slice) => {
             const isSelected = activeId === slice.id;
@@ -133,14 +129,14 @@ export const VoltaRingChart = memo(function VoltaRingChart({
                   translateY: isSelected && !reduced ? slice.pushX : 0,
                 }}
                 transition={reduced ? { duration: 0 } : SLICE_SPRING}
-                className="focus-ring"
-                style={{
-                  cursor: 'pointer',
-                  filter:
-                    isFocused && !highContrast
-                      ? `drop-shadow(0 0 6px color-mix(in srgb, ${slice.color} 55%, transparent))`
-                      : undefined,
-                }}
+                className="focus-ring volta-ring-slice"
+                {...(isFocused && !highContrast
+                  ? {
+                      style: {
+                        filter: `drop-shadow(0 0 6px color-mix(in srgb, ${slice.color} 55%, transparent))`,
+                      },
+                    }
+                  : {})}
                 tabIndex={0}
                 role="button"
                 aria-pressed={isSelected}
@@ -168,21 +164,7 @@ export const VoltaRingChart = memo(function VoltaRingChart({
         </g>
       </svg>
 
-      {/* Center hero kinetic readout — swaps smoothly between total and focused slice */}
-      <div
-        aria-live="polite"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          pointerEvents: 'none',
-          textAlign: 'center',
-          paddingInline: 14,
-        }}
-      >
+      <div aria-live="polite" className="volta-ring-center">
         <AnimatePresence mode="wait" initial={false}>
           <m.div
             key={activeSlice ? activeSlice.id : 'total'}
@@ -190,46 +172,30 @@ export const VoltaRingChart = memo(function VoltaRingChart({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -5, scale: 0.96 }}
             transition={reduced ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
+            className="volta-ring-stack"
           >
             <span
-              className="kinetic-number"
+              className="kinetic-number volta-ring-value"
               dir="ltr"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: Math.max(22, Math.round(size * 0.2)),
-                lineHeight: 1,
-                letterSpacing: '-0.03em',
-                color: 'var(--fs-ink)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
+              style={{ fontSize: valueFontSize }}
             >
               {activeSlice ? activeSlice.value : total}
             </span>
             <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11.5,
-                fontWeight: 700,
-                color: activeSlice ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-                maxWidth: Math.round(size * 0.62),
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
+              className={
+                activeSlice ? 'volta-ring-label volta-ring-label--active' : 'volta-ring-label'
+              }
+              style={{ maxWidth: labelMaxWidth }}
             >
               {activeSlice ? activeSlice.label : totalLabel}
             </span>
             <span
-              className="kinetic-number"
-              dir="ltr"
-              style={{
-                fontFamily: activeSlice ? 'var(--font-mono)' : 'var(--font-body)',
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-              }}
+              className={
+                activeSlice
+                  ? 'kinetic-number volta-ring-sublabel volta-ring-sublabel--mono'
+                  : 'volta-ring-sublabel'
+              }
+              dir={activeSlice ? 'ltr' : 'auto'}
             >
               {activeSlice ? `${activeSlice.pct}%` : unitLabel}
             </span>

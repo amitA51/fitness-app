@@ -1,15 +1,11 @@
 // ============================================================================
 // ExerciseProgressRow — one scannable row in the strength master list.
 // ============================================================================
-// Two lines, thumb-sized, tap-to-drill. Line 1: exercise + current e1RM (the
-// hero number, LTR). Line 2: status pill + last-trained + signed delta +
-// sparkline. The whole row is a button; a leading chevron (points inline-end =
-// "forward" in RTL) signals it opens a detail view. No side-stripe accents
-// (banned) — status lives in a tinted pill, not a rail.
 
 import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react';
 import { memo } from 'react';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
+import '../progress.css';
 import { STRENGTH_STATUS_LABEL, STRENGTH_STATUS_ZONE } from '../progressMetrics';
 import { exerciseLabel, formatDaysAgo } from '../strengthFormat';
 import type { ExerciseProgress } from '../types';
@@ -41,65 +37,26 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
       type="button"
       onClick={onOpen}
       aria-label={`${label}. אחד חזרה מרבי משוער ${currentE1RM} קילוגרם. ${STRENGTH_STATUS_LABEL[status]}. פתיחת פירוט`}
-      className="focus-ring active:scale-[0.99] motion-reduce:active:scale-100"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        width: '100%',
-        textAlign: 'start',
-        background: 'var(--fs-surface-2)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '12px 14px',
-        cursor: 'pointer',
-        minHeight: 48,
-        transition: 'transform 120ms var(--ease-out), border-color 150ms var(--ease-out)',
-      }}
+      className="pg-exercise-row focus-ring active:scale-[0.99] motion-reduce:active:scale-100"
     >
-      <span style={{ flex: 1, minWidth: 0, display: 'block' }}>
+      <span className="flex-1 min-w-0 block">
         {/* Line 1 — exercise + current e1RM */}
-        <span
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <span
-            className="line-clamp-1"
-            style={{
-              fontFamily: 'var(--font-hebrew)',
-              fontSize: 14,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-              minWidth: 0,
-            }}
-          >
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="line-clamp-1 text-sm font-semibold text-[var(--fs-ink)] min-w-0">
             {label}
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 3, flexShrink: 0 }}>
+          <span className="inline-flex items-baseline gap-1 shrink-0">
             <span
-              className="kinetic-number"
+              className="kinetic-number text-[22px] font-semibold leading-none text-[var(--fs-ink)]"
               dir="ltr"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 22,
-                lineHeight: 1,
-                color: 'var(--fs-ink)',
-              }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               {currentE1RM}
             </span>
             <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 9,
-                fontWeight: 700,
-                color: 'var(--fs-muted)',
-              }}
+              dir="ltr"
+              className="text-xs font-bold text-[var(--fs-muted)]"
+              style={{ fontFamily: 'var(--font-mono)' }}
             >
               1RM
             </span>
@@ -107,62 +64,28 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
         </span>
 
         {/* Line 2 — status + recency + delta + sparkline */}
-        <span
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginTop: 6,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <span className="flex items-center justify-between gap-2 mt-1.5">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
             <span
+              className="pg-status-pill"
               style={{
-                fontFamily: 'var(--font-hebrew)',
-                fontSize: 11,
-                fontWeight: 700,
                 color: statusInk,
                 background: `color-mix(in srgb, ${statusColor} 14%, var(--fs-surface))`,
-                padding: '2px 8px',
-                borderRadius: 999,
-                whiteSpace: 'nowrap',
               }}
             >
               {STRENGTH_STATUS_LABEL[status]}
             </span>
-            <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                color: 'var(--fs-muted)',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
+            <span className="text-xs text-[var(--fs-muted)] truncate">
               {formatDaysAgo(daysSinceLast)}
             </span>
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <span className="inline-flex items-center gap-2 shrink-0">
             {showDelta && (
-              <span
-                dir="ltr"
-                className="kinetic-number"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: statusInk,
-                }}
-              >
+              <span dir="ltr" className="kinetic-number pg-delta-chip" style={{ color: statusInk }}>
                 {up ? (
-                  <TrendingUp size={11} aria-hidden="true" />
+                  <TrendingUp size={12} aria-hidden="true" />
                 ) : (
-                  <TrendingDown size={11} aria-hidden="true" />
+                  <TrendingDown size={12} aria-hidden="true" />
                 )}
                 {up ? '+' : '−'}
                 {Math.abs(deltaE1RM)}
@@ -173,11 +96,7 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
         </span>
       </span>
 
-      <ChevronLeft
-        size={18}
-        aria-hidden="true"
-        style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
-      />
+      <ChevronLeft size={18} aria-hidden="true" className="text-[var(--fs-muted)] shrink-0" />
     </button>
   );
 });

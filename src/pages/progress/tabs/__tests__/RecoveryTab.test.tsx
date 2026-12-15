@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { type RecoveryLog, getLegacyRecoveryScore } from '../../../../services/bodyStatsService';
 import { calculateTrainingLoad } from '../../../../services/trainingLoadService';
-import { RecoveryTab, pickLatestRecoveryLog } from '../RecoveryTab';
+import { RecoveryTab } from '../RecoveryTab';
+import { pickLatestRecoveryLog } from '../recoveryHelpers';
 
 const makeLog = (overrides: Partial<RecoveryLog> = {}): RecoveryLog => ({
   id: 'rec-default',

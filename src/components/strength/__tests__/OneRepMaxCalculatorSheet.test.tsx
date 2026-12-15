@@ -122,7 +122,7 @@ describe('OneRepMaxCalculatorSheet', () => {
     // Direct input above 15 reps shows cap notice and caps estimate cleanly
     fireEvent.change(screen.getByLabelText('משקל עבודה (ק״ג)'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('חזרות בסט'), { target: { value: '20' } });
-    expect(screen.getByText('החישוב מדויק עד 15 חזרות — מחושב לפי 15.')).toBeInTheDocument();
+    expect(screen.getByText('החישוב מדויק עד 15 חזרות, מחושב לפי 15.')).toBeInTheDocument();
     expect(screen.getByTestId('estimated-1rm-value')).toHaveTextContent('156.8');
   });
 

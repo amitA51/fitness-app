@@ -1,16 +1,83 @@
 // ============================================================================
 // AddMeasurementModal — body-measurement entry sheet.
 // ============================================================================
-// Refactored onto the foundation <Sheet> (drag handle, header + 44px close,
-// scroll, sticky footer, focus trap, scroll lock, Esc/backdrop dismiss). Only
-// the 6-field measurement grid and the save action remain. The sheet stays
-// mounted and is driven by `isOpen`; form state seeds from `latest` each open.
+// Built on the foundation <Sheet> (drag handle, header + 44px close, scroll,
+// sticky footer, focus trap, scroll lock, Esc/backdrop dismiss). Form state is
+// managed by a single reducer and seeded from `latest` on open.
 
-import { memo, useEffect, useId, useMemo, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useReducer } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import type { BodyMeasurement } from '../../../services/bodyStatsService';
 import { todayStr } from '../../../utils/dateUtils';
 import { SaveButton } from './AddWeightModal';
+import './progress-modals.css';
+
+type MeasurementFieldKey = 'chest' | 'waist' | 'hips' | 'arms' | 'thighs' | 'neck' | 'bodyFat';
+
+interface MeasurementFieldDef {
+  key: MeasurementFieldKey;
+  label: string;
+  unit: string;
+  max: number;
+}
+
+const MEASUREMENT_FIELDS: readonly MeasurementFieldDef[] = [
+  { key: 'chest', label: 'חזה', unit: 'ס״מ', max: 400 },
+  { key: 'waist', label: 'מותניים', unit: 'ס״מ', max: 400 },
+  { key: 'hips', label: 'אגן', unit: 'ס״מ', max: 400 },
+  { key: 'arms', label: 'זרועות', unit: 'ס״מ', max: 400 },
+  { key: 'thighs', label: 'ירכיים', unit: 'ס״מ', max: 400 },
+  { key: 'neck', label: 'צוואר', unit: 'ס״מ', max: 400 },
+  { key: 'bodyFat', label: 'אחוז שומן', unit: '%', max: 75 },
+];
+
+interface MeasurementFormState {
+  values: Record<MeasurementFieldKey, string>;
+  saving: boolean;
+  error: string | null;
+}
+
+type MeasurementAction =
+  | { type: 'reset'; latest: BodyMeasurement | null }
+  | { type: 'setField'; key: MeasurementFieldKey; value: string }
+  | { type: 'setSaving'; saving: boolean }
+  | { type: 'setError'; error: string | null };
+
+function createInitialState(latest: BodyMeasurement | null): MeasurementFormState {
+  return {
+    values: {
+      chest: latest?.chest?.toString() ?? '',
+      waist: latest?.waist?.toString() ?? '',
+      hips: latest?.hips?.toString() ?? '',
+      arms: latest?.arms?.toString() ?? '',
+      thighs: latest?.thighs?.toString() ?? '',
+      neck: latest?.neck?.toString() ?? '',
+      bodyFat: latest?.bodyFat?.toString() ?? '',
+    },
+    saving: false,
+    error: null,
+  };
+}
+
+function measurementReducer(
+  state: MeasurementFormState,
+  action: MeasurementAction
+): MeasurementFormState {
+  switch (action.type) {
+    case 'reset':
+      return createInitialState(action.latest);
+    case 'setField':
+      return {
+        ...state,
+        error: null,
+        values: { ...state.values, [action.key]: action.value },
+      };
+    case 'setSaving':
+      return { ...state, saving: action.saving };
+    case 'setError':
+      return { ...state, error: action.error };
+  }
+}
 
 function parsePositiveMeasurement(
   raw: string,
@@ -39,61 +106,38 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
   onClose: () => void;
   latest: BodyMeasurement | null;
 }) {
-  const [chest, setChest] = useState('');
-  const [waist, setWaist] = useState('');
-  const [hips, setHips] = useState('');
-  const [arms, setArms] = useState('');
-  const [thighs, setThighs] = useState('');
-  const [neck, setNeck] = useState('');
-  const [bodyFat, setBodyFat] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [state, dispatch] = useReducer(measurementReducer, latest, createInitialState);
   const baseId = useId();
+  const errorId = `${baseId}-error`;
 
   // Seed from the latest measurement each time the sheet opens.
   useEffect(() => {
     if (!isOpen) return;
-    setChest(latest?.chest?.toString() || '');
-    setWaist(latest?.waist?.toString() || '');
-    setHips(latest?.hips?.toString() || '');
-    setArms(latest?.arms?.toString() || '');
-    setThighs(latest?.thighs?.toString() || '');
-    setNeck(latest?.neck?.toString() || '');
-    setBodyFat(latest?.bodyFat?.toString() || '');
-    setSaving(false);
+    dispatch({ type: 'reset', latest });
   }, [isOpen, latest]);
 
-  const fields = useMemo(
-    () => [
-      { key: 'chest', label: 'חזה', unit: 'ס״מ', max: 400, value: chest, setter: setChest },
-      { key: 'waist', label: 'מותניים', unit: 'ס״מ', max: 400, value: waist, setter: setWaist },
-      { key: 'hips', label: 'אגן', unit: 'ס״מ', max: 400, value: hips, setter: setHips },
-      { key: 'arms', label: 'זרועות', unit: 'ס״מ', max: 400, value: arms, setter: setArms },
-      { key: 'thighs', label: 'ירכיים', unit: 'ס״מ', max: 400, value: thighs, setter: setThighs },
-      { key: 'neck', label: 'צוואר', unit: 'ס״מ', max: 400, value: neck, setter: setNeck },
-      {
-        key: 'bodyFat',
-        label: 'אחוז שומן',
-        unit: '%',
-        max: 75,
-        value: bodyFat,
-        setter: setBodyFat,
-      },
-    ],
-    [chest, waist, hips, arms, thighs, neck, bodyFat]
-  );
-
   const parsed = useMemo(() => {
-    const chestP = parsePositiveMeasurement(chest, 400);
-    const waistP = parsePositiveMeasurement(waist, 400);
-    const hipsP = parsePositiveMeasurement(hips, 400);
-    const armsP = parsePositiveMeasurement(arms, 400);
-    const thighsP = parsePositiveMeasurement(thighs, 400);
-    const neckP = parsePositiveMeasurement(neck, 400);
-    const bodyFatP = parsePositiveMeasurement(bodyFat, 75);
+    const chestP = parsePositiveMeasurement(state.values.chest, 400);
+    const waistP = parsePositiveMeasurement(state.values.waist, 400);
+    const hipsP = parsePositiveMeasurement(state.values.hips, 400);
+    const armsP = parsePositiveMeasurement(state.values.arms, 400);
+    const thighsP = parsePositiveMeasurement(state.values.thighs, 400);
+    const neckP = parsePositiveMeasurement(state.values.neck, 400);
+    const bodyFatP = parsePositiveMeasurement(state.values.bodyFat, 75);
+    const byKey: Record<MeasurementFieldKey, { value: number | undefined; invalid: boolean }> = {
+      chest: chestP,
+      waist: waistP,
+      hips: hipsP,
+      arms: armsP,
+      thighs: thighsP,
+      neck: neckP,
+      bodyFat: bodyFatP,
+    };
     const all = [chestP, waistP, hipsP, armsP, thighsP, neckP, bodyFatP];
     const hasInvalid = all.some((p) => p.invalid);
     const hasAtLeastOne = all.some((p) => p.value !== undefined);
     return {
+      byKey,
       chest: chestP.value,
       waist: waistP.value,
       hips: hipsP.value,
@@ -104,27 +148,31 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
       hasInvalid,
       hasAtLeastOne,
     };
-  }, [chest, waist, hips, arms, thighs, neck, bodyFat]);
+  }, [state.values]);
 
-  const canSave = parsed.hasAtLeastOne && !parsed.hasInvalid && !saving;
+  const canSave = parsed.hasAtLeastOne && !parsed.hasInvalid && !state.saving;
 
   const handleSave = async () => {
     if (!canSave) return;
-    setSaving(true);
+    dispatch({ type: 'setSaving', saving: true });
+    dispatch({ type: 'setError', error: null });
     try {
-      await onSave({
+      const payload: Omit<BodyMeasurement, 'id' | 'createdAt'> = {
         date: todayStr(),
-        chest: parsed.chest,
-        waist: parsed.waist,
-        hips: parsed.hips,
-        arms: parsed.arms,
-        thighs: parsed.thighs,
-        neck: parsed.neck,
-        bodyFat: parsed.bodyFat,
         notes: '',
-      });
+        ...(parsed.chest !== undefined ? { chest: parsed.chest } : {}),
+        ...(parsed.waist !== undefined ? { waist: parsed.waist } : {}),
+        ...(parsed.hips !== undefined ? { hips: parsed.hips } : {}),
+        ...(parsed.arms !== undefined ? { arms: parsed.arms } : {}),
+        ...(parsed.thighs !== undefined ? { thighs: parsed.thighs } : {}),
+        ...(parsed.neck !== undefined ? { neck: parsed.neck } : {}),
+        ...(parsed.bodyFat !== undefined ? { bodyFat: parsed.bodyFat } : {}),
+      };
+      await onSave(payload);
+    } catch {
+      dispatch({ type: 'setError', error: 'שמירת המידות נכשלה. נסו שוב.' });
     } finally {
-      setSaving(false);
+      dispatch({ type: 'setSaving', saving: false });
     }
   };
 
@@ -134,78 +182,58 @@ export const AddMeasurementModal = memo(function AddMeasurementModal({
       onClose={onClose}
       title="עדכון מידות"
       footer={
-        <SaveButton onClick={handleSave} disabled={!canSave} saving={saving} label="שמירת מידות" />
+        <SaveButton
+          onClick={handleSave}
+          disabled={!canSave}
+          saving={state.saving}
+          label="שמירת מידות"
+        />
       }
     >
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          {fields.map((f) => (
-            <div key={f.key}>
-              <label
-                htmlFor={`${baseId}-${f.key}`}
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 6,
-                  display: 'block',
-                  fontWeight: 500,
-                }}
-              >
-                {f.label} ({f.unit})
-              </label>
-              <input
-                id={`${baseId}-${f.key}`}
-                type="number"
-                min="0.1"
-                max={f.max}
-                value={f.value}
-                onChange={(e) => f.setter(e.target.value)}
-                placeholder="—"
-                style={{
-                  width: '100%',
-                  background: 'var(--fs-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 12,
-                  padding: '12px 16px',
-                  color: 'var(--fs-ink)',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 14,
-                  outline: 'none',
-                  textAlign: 'center',
-                  direction: 'ltr',
-                }}
-                step="0.1"
-                inputMode="decimal"
-                enterKeyHint="next"
-              />
-            </div>
-          ))}
+          {MEASUREMENT_FIELDS.map((f) => {
+            const fieldId = `${baseId}-${f.key}`;
+            const isInvalid = parsed.byKey[f.key].invalid;
+            return (
+              <div key={f.key}>
+                <label htmlFor={fieldId} className="pm-field-label">
+                  {f.label} ({f.unit})
+                </label>
+                <input
+                  id={fieldId}
+                  type="number"
+                  min="0.1"
+                  max={f.max}
+                  value={state.values[f.key]}
+                  onChange={(e) =>
+                    dispatch({ type: 'setField', key: f.key, value: e.target.value })
+                  }
+                  placeholder="0.0"
+                  aria-label={`${f.label} (${f.unit})`}
+                  aria-invalid={isInvalid || undefined}
+                  aria-describedby={isInvalid ? errorId : undefined}
+                  className={`pm-input pm-input--numeric focus-ring${isInvalid ? ' pm-input--error' : ''}`}
+                  step="0.1"
+                  inputMode="decimal"
+                  enterKeyHint="next"
+                />
+              </div>
+            );
+          })}
         </div>
         {parsed.hasInvalid && (
-          <p
-            role="alert"
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: 12.5,
-              color: 'var(--color-error-fg)',
-            }}
-          >
+          <p id={errorId} role="alert" className="pm-error pm-error--flush">
             יש להזין ערכים חיוביים תקינים (אחוז שומן עד 75%).
           </p>
         )}
-        {!parsed.hasAtLeastOne && !parsed.hasInvalid && (
-          <p
-            style={{
-              margin: 0,
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            הזינו לפחות מידה אחת כדי לשמור.
+        {state.error && (
+          <p role="alert" className="pm-error pm-error--flush">
+            {state.error}
           </p>
+        )}
+        {!parsed.hasAtLeastOne && !parsed.hasInvalid && (
+          <p className="pm-hint">הזינו לפחות מידה אחת כדי לשמור.</p>
         )}
       </div>
     </Sheet>

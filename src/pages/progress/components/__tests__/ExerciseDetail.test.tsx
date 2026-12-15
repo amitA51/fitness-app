@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as plateauDetector from '../../../../services/intelligence/plateauDetector';
 import * as trainingLoadService from '../../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../../types';
-import { ProgressAnalysisContext, type ProgressAnalysisContextValue } from '../../../Progress';
+import {
+  ProgressAnalysisContext,
+  type ProgressAnalysisContextValue,
+} from '../../progressAnalysisContext';
 import type { ExerciseProgress } from '../../types';
 import { ExerciseDetail } from '../ExerciseDetail';
 

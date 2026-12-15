@@ -27,7 +27,7 @@ export const RecoveryBar = memo(function RecoveryBar({
         <span className="font-semibold" style={{ color: 'var(--fs-muted)' }}>
           {label}
         </span>
-        <span className="font-semibold" style={{ color }}>
+        <span dir="ltr" className="font-semibold kinetic-number" style={{ color }}>
           {value}/{max}
         </span>
       </div>

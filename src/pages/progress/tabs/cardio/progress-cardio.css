@@ -1,0 +1,1009 @@
+/* ============================================================================
+   Progress Cardio — WeeklyBars, PaceTrend, ACWR gauge, HR zones, goals,
+   records, race estimates, activity totals, and preferences sheet.
+   Tokens only (tokens.css); logical properties only (RTL-first); full 4-state
+   parity (Fresh Steel Light, Obsidian Dark, Light HC, Dark HC).
+   ============================================================================ */
+
+/* ---- Shared card primitives ------------------------------------------------ */
+
+.pc-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fs-heading);
+}
+
+.pc-title--spaced {
+  margin-block-end: 6px;
+}
+
+.pc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pc-card-header--spaced {
+  margin-block-end: 6px;
+}
+
+.pc-muted {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fs-muted);
+}
+
+.pc-muted--spaced {
+  margin-block-start: 8px;
+}
+
+.pc-body-note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fs-ink);
+}
+
+.pc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fs-surface-2);
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--fs-ink);
+}
+
+.pc-row:last-child {
+  border-bottom: 0;
+}
+
+.pc-edit-btn {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+
+.pc-edit-icon {
+  margin-inline-end: 6px;
+}
+
+.pc-accent-icon {
+  color: var(--fs-accent-2);
+  flex-shrink: 0;
+}
+
+.pc-accent-text-icon {
+  color: var(--fs-accent-text);
+  flex-shrink: 0;
+}
+
+.pc-chevron {
+  color: var(--fs-muted);
+  flex-shrink: 0;
+}
+
+.pc-error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-error-fg);
+}
+
+/* ---- CardioSection empty state --------------------------------------------- */
+
+.pc-empty-copy {
+  display: grid;
+  gap: 8px;
+  max-width: 290px;
+}
+
+.pc-empty-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fs-heading);
+}
+
+.pc-empty-desc {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fs-muted);
+}
+
+.pc-empty-cta {
+  width: auto;
+  padding-inline: 24px;
+  min-height: 48px;
+}
+
+/* ---- Charts (WeeklyBars & PaceTrend) --------------------------------------- */
+
+.pc-figure {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pc-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pc-chart-subtitle {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fs-muted);
+}
+
+.pc-chart-readout {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-ink);
+}
+
+.pc-chart-readout-muted {
+  color: var(--fs-muted);
+}
+
+.pc-bar-stage {
+  position: relative;
+  height: 120px;
+  direction: ltr;
+}
+
+.pc-bar-guide {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--color-border-strong);
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.pc-bar-guide[data-hc="true"] {
+  opacity: 0.48;
+}
+
+.pc-bar-goal {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px dashed var(--fs-muted);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.pc-bar-goal[data-hc="true"] {
+  opacity: 0.92;
+}
+
+.pc-bar-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 100%;
+}
+
+.pc-bar-btn {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-bar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--fs-accent-2);
+  opacity: 0.28;
+  transition: opacity 140ms var(--ease-out);
+}
+
+.pc-bar-fill[data-current="true"] {
+  background: var(--fs-accent);
+}
+
+.pc-bar-fill[data-nonzero="true"] {
+  opacity: 0.72;
+}
+
+.pc-bar-fill[data-selected="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--fs-ink);
+}
+
+.pc-axis-footer {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pc-axis-footer--ltr {
+  direction: ltr;
+}
+
+.pc-ef-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: var(--fs-surface-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-ink);
+  white-space: nowrap;
+}
+
+.pc-ef-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+  color: var(--fs-muted);
+}
+
+.pc-ef-trend[data-trend="improving"] {
+  color: var(--fs-accent-text);
+}
+
+.pc-ef-trend[data-trend="declining"] {
+  color: var(--fs-warn);
+}
+
+.pc-filter-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pc-filter-pill {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease, transform 100ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pc-filter-pill:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+    color: var(--fs-ink);
+  }
+}
+
+.pc-filter-pill:active {
+  transform: scale(0.97);
+}
+
+.pc-filter-pill[aria-pressed="true"] {
+  border-color: var(--nav-pill-bg);
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+}
+
+.pc-pace-plot {
+  position: relative;
+  height: 140px;
+}
+
+.pc-pace-svg {
+  position: absolute;
+  inset: 0;
+  direction: ltr;
+  overflow: visible;
+}
+
+.pc-pace-hitlayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  direction: ltr;
+}
+
+.pc-pace-hitbtn {
+  flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-empty-filter {
+  margin: 0;
+  padding: 16px 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--fs-muted);
+}
+
+/* ---- MileageSafetyCard (ACWR gauge) ---------------------------------------- */
+
+.pc-safety-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.pc-safety-building {
+  display: grid;
+  gap: 8px;
+}
+
+.pc-safety-embedded {
+  margin-block-start: 4px;
+  padding-block-start: 12px;
+  border-top: 1px solid var(--fs-surface-2);
+}
+
+.pc-zone-badge {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pc-zone-badge[data-zone="under"] {
+  color: var(--fs-muted);
+  background: var(--fs-surface-2);
+}
+
+.pc-zone-badge[data-zone="optimal"] {
+  color: var(--fs-accent-text);
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+}
+
+.pc-zone-badge[data-zone="caution"] {
+  color: var(--fs-warn);
+  background: color-mix(in srgb, var(--fs-warn) 16%, var(--fs-surface));
+}
+
+.pc-zone-badge[data-zone="danger"] {
+  color: var(--color-error-fg);
+  background: var(--color-error-muted);
+}
+
+.pc-zone-icon[data-zone="under"] {
+  color: var(--fs-muted);
+}
+
+.pc-zone-icon[data-zone="optimal"] {
+  color: var(--fs-accent-text);
+}
+
+.pc-zone-icon[data-zone="caution"] {
+  color: var(--fs-warn);
+}
+
+.pc-zone-icon[data-zone="danger"] {
+  color: var(--color-error-fg);
+}
+
+.pc-gauge-figure {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pc-gauge-track {
+  position: relative;
+  height: 12px;
+  border-radius: var(--radius-full);
+  display: flex;
+  overflow: visible;
+  direction: ltr;
+}
+
+.pc-gauge-seg {
+  height: 100%;
+}
+
+.pc-gauge-seg--under {
+  width: 40%;
+  border-start-start-radius: var(--radius-full);
+  border-end-start-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-muted) 28%, var(--fs-surface-2));
+}
+
+.pc-gauge-seg--optimal {
+  width: 22.5%;
+  background: color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface-2));
+}
+
+.pc-gauge-seg--caution {
+  width: 12.5%;
+  background: color-mix(in srgb, var(--fs-warn) 50%, var(--fs-surface-2));
+}
+
+.pc-gauge-seg--danger {
+  width: 25%;
+  border-start-end-radius: var(--radius-full);
+  border-end-end-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-error) 50%, var(--fs-surface-2));
+}
+
+.pc-gauge-needle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+  background: var(--fs-heading);
+  box-shadow: 0 0 0 2px var(--fs-surface);
+}
+
+.pc-gauge-ticks {
+  position: relative;
+  height: 18px;
+  direction: ltr;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  color: var(--fs-muted);
+}
+
+.pc-gauge-tick {
+  position: absolute;
+  top: 0;
+  line-height: 1.4;
+}
+
+.pc-gauge-tick--start {
+  inset-inline-start: 0%;
+}
+
+.pc-gauge-tick--p40 {
+  inset-inline-start: 40%;
+  transform: translateX(-50%);
+}
+
+.pc-gauge-tick--p62 {
+  inset-inline-start: 62.5%;
+  transform: translateX(-50%);
+}
+
+.pc-gauge-tick--p75 {
+  inset-inline-start: 75%;
+  transform: translateX(-50%);
+}
+
+.pc-gauge-tick--end {
+  inset-inline-end: 0%;
+}
+
+.pc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pc-kpi-tile {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--fs-surface-2);
+}
+
+.pc-kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.pc-kpi-value {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fs-ink);
+}
+
+.pc-kpi-value[data-zone="under"] {
+  color: var(--fs-muted);
+}
+
+.pc-kpi-value[data-zone="optimal"] {
+  color: var(--fs-accent-text);
+}
+
+.pc-kpi-value[data-zone="caution"] {
+  color: var(--fs-warn);
+}
+
+.pc-kpi-value[data-zone="danger"] {
+  color: var(--color-error-fg);
+}
+
+.pc-kpi-unit,
+.pc-kpi-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pc-spike-note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--fs-warn);
+}
+
+.pc-spike-note[data-severity="danger"] {
+  color: var(--color-error-fg);
+}
+
+.pc-baseline-note {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--fs-surface-2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fs-muted);
+}
+
+.pc-baseline-icon {
+  flex-shrink: 0;
+  margin-block-start: 3px;
+}
+
+/* ---- HrZonesCard ----------------------------------------------------------- */
+
+.pc-hr-row {
+  display: grid;
+  gap: 6px;
+  align-items: stretch;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fs-surface-2);
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--fs-ink);
+}
+
+.pc-hr-row:last-child {
+  border-bottom: 0;
+}
+
+.pc-hr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pc-hr-hint {
+  display: block;
+  font-size: 13px;
+  color: var(--fs-muted);
+}
+
+.pc-hr-metrics {
+  text-align: end;
+  flex-shrink: 0;
+}
+
+.pc-hr-range {
+  font-weight: 600;
+}
+
+.pc-hr-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pc-hr-track {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  overflow: hidden;
+}
+
+.pc-hr-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 0.35s var(--ease-out);
+}
+
+.pc-pol-panel {
+  margin-block-start: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  background: var(--fs-surface-2);
+  display: grid;
+  gap: 8px;
+}
+
+.pc-pol-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pc-pol-title {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fs-heading);
+}
+
+.pc-pol-count {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pc-pol-figure {
+  margin: 0;
+}
+
+.pc-pol-bar {
+  display: flex;
+  height: 8px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--fs-surface);
+}
+
+.pc-pol-seg--easy {
+  background: var(--fs-accent);
+}
+
+.pc-pol-seg--grey {
+  background: var(--fs-warn);
+}
+
+.pc-pol-seg--hard {
+  background: var(--color-error);
+}
+
+.pc-pol-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.pc-pol-val--easy {
+  color: var(--fs-accent-text);
+}
+
+.pc-pol-val--grey {
+  color: var(--fs-warn);
+}
+
+.pc-pol-val--hard {
+  color: var(--color-error-fg);
+}
+
+/* ---- WeekGoalCard ---------------------------------------------------------- */
+
+.pc-goal-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.pc-goal-figure {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.pc-goal-value {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fs-ink);
+}
+
+.pc-goal-target {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--fs-muted);
+}
+
+.pc-goal-unit {
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--fs-muted);
+}
+
+.pc-goal-track {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  overflow: hidden;
+}
+
+.pc-goal-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fs-accent);
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 0.35s var(--ease-out);
+}
+
+/* ---- RecordsCard ----------------------------------------------------------- */
+
+.pc-record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--fs-surface-2);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--fs-ink);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) ease, transform 100ms var(--ease-out);
+}
+
+.pc-record-item:last-child .pc-record-row {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pc-record-row:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.pc-record-row:active {
+  transform: scale(0.99);
+}
+
+.pc-record-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pc-record-date {
+  font-size: 13px;
+  color: var(--fs-muted);
+}
+
+/* ---- OtherCardioCard, PrefsSheet, RunningCoachLink ------------------------- */
+
+.pc-activity-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-activity-icon {
+  display: inline-flex;
+  color: var(--fs-accent-2);
+}
+
+.pc-prefs-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.pc-prefs-field {
+  display: grid;
+  gap: 6px;
+}
+
+.pc-prefs-label {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fs-ink);
+}
+
+.pc-prefs-input-wrap {
+  position: relative;
+  direction: ltr;
+}
+
+.pc-prefs-input-wrap .input {
+  padding-inline-end: 64px;
+}
+
+.pc-prefs-unit {
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-muted);
+  pointer-events: none;
+}
+
+.pc-coach-link-label {
+  flex: 1;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--fs-ink);
+  text-align: start;
+}
+
+/* ---- High Contrast parity (light+HC & dark+HC) ----------------------------- */
+
+html.high-contrast .pc-ef-badge,
+html.high-contrast .pc-zone-badge,
+html.high-contrast .pc-kpi-tile,
+html.high-contrast .pc-pol-panel,
+html.a11y-contrast-high .pc-ef-badge,
+html.a11y-contrast-high .pc-zone-badge,
+html.a11y-contrast-high .pc-kpi-tile,
+html.a11y-contrast-high .pc-pol-panel {
+  background: var(--fs-surface);
+  border-color: var(--color-border);
+}
+
+html.high-contrast .pc-filter-pill,
+html.a11y-contrast-high .pc-filter-pill {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
+  color: var(--fs-ink);
+}
+
+html.high-contrast .pc-filter-pill[aria-pressed="true"],
+html.a11y-contrast-high .pc-filter-pill[aria-pressed="true"] {
+  background: var(--nav-pill-bg);
+  border: 2px solid var(--fs-accent);
+  color: var(--nav-pill-text);
+}
+
+html.high-contrast .pc-gauge-track,
+html.a11y-contrast-high .pc-gauge-track {
+  outline: 1.5px solid var(--color-border);
+  outline-offset: 1px;
+}
+
+html.high-contrast .pc-gauge-seg--under,
+html.a11y-contrast-high .pc-gauge-seg--under {
+  background: var(--fs-surface-2);
+}
+
+html.high-contrast .pc-gauge-seg--optimal,
+html.a11y-contrast-high .pc-gauge-seg--optimal {
+  background: var(--fs-accent);
+}
+
+html.high-contrast .pc-gauge-seg--caution,
+html.a11y-contrast-high .pc-gauge-seg--caution {
+  background: var(--fs-warn);
+}
+
+html.high-contrast .pc-gauge-seg--danger,
+html.a11y-contrast-high .pc-gauge-seg--danger {
+  background: var(--color-error);
+}
+
+html.high-contrast .pc-pol-bar,
+html.high-contrast .pc-goal-track,
+html.high-contrast .pc-hr-track,
+html.a11y-contrast-high .pc-pol-bar,
+html.a11y-contrast-high .pc-goal-track,
+html.a11y-contrast-high .pc-hr-track {
+  border: 1px solid var(--color-border);
+}
+
+/* ---- Reduced Motion parity ------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-bar-fill,
+  .pc-filter-pill,
+  .pc-hr-fill,
+  .pc-goal-fill,
+  .pc-record-row {
+    transition: none;
+  }
+
+  .pc-filter-pill:active,
+  .pc-record-row:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .pc-bar-fill,
+html.reduce-motion .pc-filter-pill,
+html.reduce-motion .pc-hr-fill,
+html.reduce-motion .pc-goal-fill,
+html.reduce-motion .pc-record-row,
+html.a11y-reduce-motion .pc-bar-fill,
+html.a11y-reduce-motion .pc-filter-pill,
+html.a11y-reduce-motion .pc-hr-fill,
+html.a11y-reduce-motion .pc-goal-fill,
+html.a11y-reduce-motion .pc-record-row {
+  transition: none;
+}
+
+html.reduce-motion .pc-filter-pill:active,
+html.reduce-motion .pc-record-row:active,
+html.a11y-reduce-motion .pc-filter-pill:active,
+html.a11y-reduce-motion .pc-record-row:active {
+  transform: none;
+}

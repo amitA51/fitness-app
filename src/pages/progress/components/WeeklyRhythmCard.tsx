@@ -1,23 +1,6 @@
 // ============================================================================
 // WeeklyRhythmCard — "am I keeping the rhythm?" over the last 8 weeks.
 // ============================================================================
-// The overview stated ONE week and nothing else, so a trainee could not tell a
-// good week from a normal one. Eight Sunday-based weeks of session counts, drawn
-// as bars against the weekly target, answer that in one glance.
-//
-// Honesty rules, in order of importance:
-//   • Weeks before the first logged session are omitted, not drawn as zeros —
-//     a week you had not started is not a week you skipped.
-//   • The week in progress is drawn muted and excluded from the "ביעד" count:
-//     it is not a finished result yet.
-//   • Below two COMPLETE weeks of history the whole card is hidden. There is no
-//     rhythm to show and a two-bar chart would invent one.
-//   • With no known target there is no reference line and the caption states the
-//     range instead of a hit rate.
-//
-// Time runs OLDEST → NEWEST left-to-right (`dir="ltr"` on the plot), which is the
-// convention `Sparkline` and `GlowAreaChart` already use app-wide; only the
-// Hebrew prose around it is RTL.
 
 import { memo, useMemo } from 'react';
 import { useHighContrast } from '../../../components/charts/useHighContrast';
@@ -34,7 +17,7 @@ const MIN_COMPLETE_WEEKS = 2;
 const PLOT_H = 72;
 
 /** Hebrew week-count with the dual form Israelis actually say. */
-export function weeksLabel(n: number): string {
+function weeksLabel(n: number): string {
   if (n === 1) return 'שבוע';
   if (n === 2) return 'שבועיים';
   return `${n} שבועות`;
@@ -62,7 +45,6 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
   const low = Math.min(...counts);
   const high = Math.max(...counts);
 
-  // Text summary of the whole plot for screen readers — the bars are aria-hidden.
   const spoken = target
     ? `${onTarget} מתוך ${finished.length} השבועות האחרונים ביעד ${target} אימונים בשבוע`
     : `בין ${low} ל־${high} אימונים בשבוע ${finished.length > 2 ? 'ב־' : 'ב'}${weeksLabel(finished.length)} האחרונים`;
@@ -92,31 +74,21 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
         </ChartSummary>
       )}
 
-      {/* The plot. LTR so the oldest week sits at the reading start of the
-          chart, matching every other time axis in the app. */}
-      <div
+      {/* Semantic figure plot: LTR so oldest week sits at the reading start of the chart. */}
+      <figure
         dir="ltr"
-        role="img"
         aria-label={spoken}
-        style={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 6,
-          height: PLOT_H,
-          marginTop: 12,
-        }}
+        className="relative flex items-end gap-1.5 mt-3 mb-0 mx-0"
+        style={{ height: PLOT_H }}
       >
-        {/* Target reference line — a hairline, not a second chart. */}
+        <figcaption className="sr-only">{spoken}</figcaption>
         {target !== null && (
           <div
             aria-hidden="true"
+            className="absolute inset-x-0 border-t border-dashed"
             style={{
-              position: 'absolute',
-              insetInlineStart: 0,
-              insetInlineEnd: 0,
               bottom: `${(target / max) * PLOT_H}px`,
-              borderTop: '1px dashed color-mix(in srgb, var(--fs-accent) 55%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--fs-accent) 55%, transparent)',
             }}
           />
         )}
@@ -127,10 +99,9 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
             <div
               key={w.weekStart}
               aria-hidden="true"
+              className="flex-1 rounded-t-md rounded-b-[2px]"
               style={{
-                flex: 1,
                 height,
-                borderRadius: '6px 6px 2px 2px',
                 background: w.isCurrent
                   ? highContrast
                     ? 'transparent'
@@ -147,21 +118,13 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
             />
           );
         })}
-      </div>
+      </figure>
 
       {/* Axis ends only — eight date labels would be noise at 390px. */}
       <div
         dir="ltr"
         aria-hidden="true"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          marginTop: 8,
-          fontFamily: 'var(--font-body)',
-          fontSize: 11,
-          fontWeight: 500,
-          color: 'var(--fs-muted)',
-        }}
+        className="flex justify-between mt-2 text-xs font-medium text-[var(--fs-muted)]"
       >
         <span dir="rtl">לפני {weeksLabel(series.length)}</span>
         <span dir="rtl">השבוע</span>

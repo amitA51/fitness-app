@@ -1,0 +1,370 @@
+/* ============================================================================
+   SPARKOS FITNESS — OneRepMaxCalculatorSheet Styles
+   Fresh Steel Light / Obsidian Dark / High-Contrast / Reduced-Motion parity.
+   ============================================================================ */
+
+/* ── Hero 1RM Panel ────────────────────────────────────────────────────────── */
+
+.orm-hero {
+  background-color: var(--fs-panel);
+  background-image: radial-gradient(
+    ellipse 90% 80% at 85% 15%,
+    rgba(var(--fs-accent-rgb), 0.16) 0%,
+    transparent 72%
+  );
+  color: var(--color-ink-on-dark);
+  border: 1px solid var(--fs-border-on-dark);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+}
+
+.orm-hero--hc {
+  background-image: none;
+  border: 2px solid var(--color-border);
+}
+
+.orm-hero-title {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-text-on-dark);
+}
+
+.orm-hero-badge {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-accent);
+  background: color-mix(in srgb, var(--fs-accent) 16%, transparent);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.orm-hero-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 52px;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  color: var(--color-ink-on-dark);
+}
+
+.orm-hero-unit {
+  font-family: var(--font-hebrew);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fs-text-on-dark);
+}
+
+.orm-plate-cta {
+  min-block-size: 48px;
+  padding-inline: 18px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-hebrew);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
+}
+
+.orm-plate-cta:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.orm-plate-cta--hc {
+  border: 2px solid var(--color-border);
+}
+
+/* ── Weight & Reps Steppers ────────────────────────────────────────────────── */
+
+.orm-label {
+  display: block;
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  margin-block-end: 6px;
+  text-align: start;
+}
+
+.orm-stepper-grid {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  gap: 6px;
+}
+
+.orm-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--fs-ink);
+  cursor: pointer;
+  transition: transform 100ms var(--ease-out);
+}
+
+.orm-step-btn--primary {
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  border-color: transparent;
+}
+
+.orm-input-shell {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  min-block-size: 44px;
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding-inline: 8px;
+}
+
+.orm-input {
+  inline-size: 68%;
+  text-align: center;
+  background: transparent;
+  border: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--fs-ink);
+  direction: ltr;
+}
+
+.orm-input:focus {
+  outline: 2px solid transparent;
+}
+
+.orm-input-unit {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.orm-error {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  color: var(--color-error-fg);
+  margin: 4px 0 0;
+}
+
+.orm-note {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin: 4px 0 0;
+}
+
+/* ── Training Zones & Rounding Toggle ──────────────────────────────────────── */
+
+.orm-zones-heading {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fs-heading);
+  margin: 0;
+}
+
+.orm-zones-subtitle {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  color: var(--fs-muted);
+  margin: 2px 0 0;
+}
+
+.orm-rounding-group {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-full);
+  padding: 3px;
+}
+
+.orm-rounding-btn {
+  min-block-size: 44px;
+  padding-inline: 14px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  background: transparent;
+  color: var(--fs-ink);
+  font-family: var(--font-hebrew);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 100ms
+    ease;
+}
+
+.orm-rounding-btn--active {
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+}
+
+.orm-rounding-btn--active-hc {
+  border-color: var(--color-border);
+}
+
+.orm-empty {
+  background: var(--fs-surface-2);
+  border-radius: var(--radius-lg);
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.orm-empty-text {
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+.orm-zone-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.orm-zone-title {
+  font-family: var(--font-hebrew);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.orm-zone-meta {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.orm-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 6px;
+  min-block-size: 74px;
+  padding: 10px 12px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  text-align: start;
+  transition: transform 120ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.orm-tile--peak {
+  background: color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2));
+  border-color: color-mix(in srgb, var(--fs-accent) 45%, var(--color-border));
+}
+
+.orm-tile--hc {
+  background: var(--fs-surface-2);
+  border: 2px solid var(--color-border);
+}
+
+.orm-tile-pct {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-accent-text);
+}
+
+.orm-tile-pct--muted {
+  color: var(--fs-muted);
+}
+
+.orm-tile-rm {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.orm-tile-weight {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--fs-ink);
+}
+
+.orm-tile-unit {
+  font-family: var(--font-hebrew);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.orm-tile-icon {
+  color: var(--fs-muted);
+  flex-shrink: 0;
+}
+
+/* ── Reduced Motion & High-Contrast Parity ─────────────────────────────────── */
+
+.orm-reduced,
+.orm-reduced * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orm-plate-cta,
+  .orm-step-btn,
+  .orm-rounding-btn,
+  .orm-tile {
+    transition: none;
+  }
+}
+
+html.reduce-motion .orm-plate-cta,
+html.reduce-motion .orm-step-btn,
+html.reduce-motion .orm-rounding-btn,
+html.reduce-motion .orm-tile,
+html.a11y-reduce-motion .orm-plate-cta,
+html.a11y-reduce-motion .orm-step-btn,
+html.a11y-reduce-motion .orm-rounding-btn,
+html.a11y-reduce-motion .orm-tile {
+  transition: none;
+}
+
+html.high-contrast .orm-hero,
+html.a11y-contrast-high .orm-hero {
+  background-image: none;
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .orm-tile,
+html.a11y-contrast-high .orm-tile,
+html.high-contrast .orm-input-shell,
+html.a11y-contrast-high .orm-input-shell,
+html.high-contrast .orm-step-btn,
+html.a11y-contrast-high .orm-step-btn {
+  border: 2px solid var(--color-border);
+}
+
+@media (prefers-contrast: more) {
+  .orm-hero {
+    background-image: none;
+    border-width: 2px;
+  }
+
+  .orm-tile,
+  .orm-input-shell,
+  .orm-step-btn {
+    border-width: 2px;
+  }
+}

@@ -1,20 +1,83 @@
 // ============================================================================
 // AddRecoveryModal — daily recovery-report sheet.
 // ============================================================================
-// Refactored onto the foundation <Sheet> (drag handle, header + 44px close,
-// scroll, sticky footer, focus trap, scroll lock, Esc/backdrop dismiss). Only
-// the slider inputs, tight-areas picker, notes field, and save action remain.
-// The sheet stays mounted and is driven by `isOpen`; form state resets on open.
+// Built on the foundation <Sheet> (drag handle, header + 44px close, scroll,
+// sticky footer, focus trap, scroll lock, Esc/backdrop dismiss). Form state is
+// managed by a single reducer and reset on each open.
 
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useId, useReducer } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import { TIGHTNESS_AREAS } from '../../../services/bodyStatsService';
 import type { RecoveryLog } from '../../../services/bodyStatsService';
 import { todayStr } from '../../../utils/dateUtils';
 import { SliderInput } from '../components/SliderInput';
 import { SaveButton } from './AddWeightModal';
+import './progress-modals.css';
 
 type Rating = 1 | 2 | 3 | 4 | 5;
+
+interface RecoveryFormState {
+  sleepHours: number;
+  sleepQuality: Rating;
+  sorenessLevel: Rating;
+  energyLevel: Rating;
+  stressLevel: Rating;
+  tightAreas: string[];
+  notes: string;
+  saving: boolean;
+  error: string | null;
+}
+
+type RecoveryAction =
+  | { type: 'reset' }
+  | { type: 'setSleepHours'; value: number }
+  | {
+      type: 'setRating';
+      field: 'sleepQuality' | 'sorenessLevel' | 'energyLevel' | 'stressLevel';
+      value: Rating;
+    }
+  | { type: 'toggleArea'; area: string }
+  | { type: 'setNotes'; value: string }
+  | { type: 'setSaving'; saving: boolean }
+  | { type: 'setError'; error: string | null };
+
+const INITIAL_RECOVERY_STATE: RecoveryFormState = {
+  sleepHours: 7,
+  sleepQuality: 3,
+  sorenessLevel: 3,
+  energyLevel: 3,
+  stressLevel: 3,
+  tightAreas: [],
+  notes: '',
+  saving: false,
+  error: null,
+};
+
+function recoveryReducer(state: RecoveryFormState, action: RecoveryAction): RecoveryFormState {
+  switch (action.type) {
+    case 'reset':
+      return INITIAL_RECOVERY_STATE;
+    case 'setSleepHours':
+      return { ...state, sleepHours: action.value };
+    case 'setRating':
+      return { ...state, [action.field]: action.value };
+    case 'toggleArea': {
+      const exists = state.tightAreas.includes(action.area);
+      return {
+        ...state,
+        tightAreas: exists
+          ? state.tightAreas.filter((a) => a !== action.area)
+          : [...state.tightAreas, action.area],
+      };
+    }
+    case 'setNotes':
+      return { ...state, notes: action.value };
+    case 'setSaving':
+      return { ...state, saving: action.saving };
+    case 'setError':
+      return { ...state, error: action.error };
+  }
+}
 
 export const AddRecoveryModal = memo(function AddRecoveryModal({
   isOpen,
@@ -25,44 +88,34 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
   onSave: (r: Omit<RecoveryLog, 'id' | 'createdAt'>) => Promise<void>;
   onClose: () => void;
 }) {
-  const [sleepHours, setSleepHours] = useState(7);
-  const [sleepQuality, setSleepQuality] = useState<Rating>(3);
-  const [sorenessLevel, setSorenessLevel] = useState<Rating>(3);
-  const [energyLevel, setEnergyLevel] = useState<Rating>(3);
-  const [stressLevel, setStressLevel] = useState<Rating>(3);
-  const [tightAreas, setTightAreas] = useState<string[]>([]);
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [state, dispatch] = useReducer(recoveryReducer, INITIAL_RECOVERY_STATE);
+  const notesId = useId();
 
   // Fresh report on every open.
   useEffect(() => {
     if (!isOpen) return;
-    setSleepHours(7);
-    setSleepQuality(3);
-    setSorenessLevel(3);
-    setEnergyLevel(3);
-    setStressLevel(3);
-    setTightAreas([]);
-    setNotes('');
-    setSaving(false);
+    dispatch({ type: 'reset' });
   }, [isOpen]);
 
   const handleSave = async () => {
-    if (saving) return;
-    setSaving(true);
+    if (state.saving) return;
+    dispatch({ type: 'setSaving', saving: true });
+    dispatch({ type: 'setError', error: null });
     try {
       await onSave({
         date: todayStr(),
-        sleepHours,
-        sleepQuality,
-        sorenessLevel,
-        energyLevel,
-        stressLevel,
-        tightAreas,
-        notes,
+        sleepHours: state.sleepHours,
+        sleepQuality: state.sleepQuality,
+        sorenessLevel: state.sorenessLevel,
+        energyLevel: state.energyLevel,
+        stressLevel: state.stressLevel,
+        tightAreas: state.tightAreas,
+        notes: state.notes,
       });
+    } catch {
+      dispatch({ type: 'setError', error: 'שמירת הדיווח נכשלה. נסו שוב.' });
     } finally {
-      setSaving(false);
+      dispatch({ type: 'setSaving', saving: false });
     }
   };
 
@@ -71,23 +124,32 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
       isOpen={isOpen}
       onClose={onClose}
       title="דיווח התאוששות"
-      footer={<SaveButton onClick={handleSave} disabled={saving} saving={saving} label="שמירה" />}
+      footer={
+        <SaveButton
+          onClick={handleSave}
+          disabled={state.saving}
+          saving={state.saving}
+          label="שמירה"
+        />
+      }
     >
       <div className="space-y-6">
         <SliderInput
           label="שעות שינה"
-          value={sleepHours}
-          onChange={setSleepHours}
+          value={state.sleepHours}
+          onChange={(value) => dispatch({ type: 'setSleepHours', value })}
           min={0}
           max={12}
           step={0.5}
-          unit=" ש'"
+          unit=" שע׳"
           color="var(--fs-accent)"
         />
         <SliderInput
           label="איכות שינה"
-          value={sleepQuality}
-          onChange={(v) => setSleepQuality(v as Rating)}
+          value={state.sleepQuality}
+          onChange={(v) =>
+            dispatch({ type: 'setRating', field: 'sleepQuality', value: v as Rating })
+          }
           min={1}
           max={5}
           step={1}
@@ -97,8 +159,10 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
         />
         <SliderInput
           label="רמת כאב"
-          value={sorenessLevel}
-          onChange={(v) => setSorenessLevel(v as Rating)}
+          value={state.sorenessLevel}
+          onChange={(v) =>
+            dispatch({ type: 'setRating', field: 'sorenessLevel', value: v as Rating })
+          }
           min={1}
           max={5}
           step={1}
@@ -108,8 +172,10 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
         />
         <SliderInput
           label="רמת אנרגיה"
-          value={energyLevel}
-          onChange={(v) => setEnergyLevel(v as Rating)}
+          value={state.energyLevel}
+          onChange={(v) =>
+            dispatch({ type: 'setRating', field: 'energyLevel', value: v as Rating })
+          }
           min={1}
           max={5}
           step={1}
@@ -121,8 +187,10 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
         />
         <SliderInput
           label="רמת לחץ"
-          value={stressLevel}
-          onChange={(v) => setStressLevel(v as Rating)}
+          value={state.stressLevel}
+          onChange={(v) =>
+            dispatch({ type: 'setRating', field: 'stressLevel', value: v as Rating })
+          }
           min={1}
           max={5}
           step={1}
@@ -131,73 +199,46 @@ export const AddRecoveryModal = memo(function AddRecoveryModal({
           labels={['מלחיץ מאוד', 'מלחיץ', 'בסדר', 'רגוע', 'רגוע לחלוטין']}
         />
 
-        <div>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              color: 'var(--fs-muted)',
-              marginBottom: 12,
-              display: 'block',
-              fontWeight: 500,
-            }}
-          >
-            אזורים תפוסים
-          </span>
+        <fieldset className="pm-section-fieldset">
+          <legend className="pm-section-legend">אזורים תפוסים</legend>
           <div className="flex flex-wrap gap-2">
             {TIGHTNESS_AREAS.map((area) => {
-              const active = tightAreas.includes(area);
+              const active = state.tightAreas.includes(area);
               return (
                 <button
                   type="button"
                   key={area}
                   aria-pressed={active}
-                  onClick={() =>
-                    setTightAreas((prev) =>
-                      prev.includes(area) ? prev.filter((a) => a !== area) : [...prev, area]
-                    )
-                  }
-                  style={{
-                    padding: '8px 14px',
-                    minHeight: 44,
-                    borderRadius: 12,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    fontFamily: 'var(--font-display)',
-                    border: 'none',
-                    cursor: 'pointer',
-                    // Selection only changes the chip colors; a bounded transition avoids
-                    // accidental layout work when this form is rerendered.
-                    transition: 'background 0.15s var(--ease-out), color 0.15s var(--ease-out)',
-                    background: active ? 'var(--nav-pill-bg)' : 'var(--fs-surface-2)',
-                    color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-                  }}
+                  onClick={() => dispatch({ type: 'toggleArea', area })}
+                  className="pm-tight-chip focus-ring"
                 >
                   {area}
                 </button>
               );
             })}
           </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor={notesId} className="pm-field-label">
+            הערות (אופציונלי)
+          </label>
+          <input
+            id={notesId}
+            type="text"
+            dir="auto"
+            value={state.notes}
+            onChange={(e) => dispatch({ type: 'setNotes', value: e.target.value })}
+            placeholder="איך הגוף מרגיש היום?"
+            className="pm-input focus-ring"
+          />
         </div>
 
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="הערות (אופציונלי)"
-          aria-label="הערות"
-          style={{
-            width: '100%',
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--fs-surface-2)',
-            borderRadius: 12,
-            padding: '14px 16px',
-            color: 'var(--fs-ink)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            outline: 'none',
-          }}
-        />
+        {state.error && (
+          <p role="alert" className="pm-error pm-error--flush">
+            {state.error}
+          </p>
+        )}
       </div>
     </Sheet>
   );

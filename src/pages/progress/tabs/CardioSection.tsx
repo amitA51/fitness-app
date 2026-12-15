@@ -15,13 +15,14 @@ import { computeAerobicEfficiency } from '../../../services/running/hrAnalytics'
 import { runningLoad } from '../../../services/running/trainingLoad';
 import type { WorkoutSession } from '../../../types';
 import {
+  type DatedEffort,
   bestRecentRun,
   cardioRecords,
   datedEfforts,
   totalsByActivity,
   totalsByDiscipline,
   weeklyCardio,
-} from '../../../utils/cardio';
+} from '../../../utils/cardio/stats';
 import { PaceTrend, type PaceTrendPoint, WeeklyBars } from '../components/CardioCharts';
 import { SectionCard } from '../components/SectionCard';
 import { HrZonesCard } from './cardio/HrZonesCard';
@@ -32,7 +33,7 @@ import { RaceEstimateCard } from './cardio/RaceEstimateCard';
 import { RecordsCard } from './cardio/RecordsCard';
 import { RunningCoachLink } from './cardio/RunningCoachLink';
 import { WeekGoalCard } from './cardio/WeekGoalCard';
-import { mutedStyle, titleStyle } from './cardio/styles';
+import './cardio/progress-cardio.css';
 
 export const CardioSection = memo(function CardioSection({
   sessions,
@@ -57,22 +58,22 @@ export const CardioSection = memo(function CardioSection({
     return first <= 0 ? all : all.slice(Math.min(first, all.length - 4));
   }, [sessions, hasRuns]);
   const thisWeek = weeks[weeks.length - 1];
-  const paces = useMemo<PaceTrendPoint[]>(
-    () =>
-      runs
-        .filter((e) => e.distanceKm >= 1 && e.durationSec > 0)
-        .map((e) => ({
-          sessionId: e.sessionId,
-          at: e.at,
-          date: e.date,
-          secPerKm: e.durationSec / e.distanceKm,
-          distanceKm: e.distanceKm,
-          runType: e.runType,
-          avgHr: e.avgHr,
-        }))
-        .slice(-20),
-    [runs]
-  );
+  const paces = useMemo<PaceTrendPoint[]>(() => {
+    const out: PaceTrendPoint[] = [];
+    for (const e of runs) {
+      if (e.distanceKm < 1 || e.durationSec <= 0) continue;
+      out.push({
+        sessionId: e.sessionId,
+        at: e.at,
+        date: e.date,
+        secPerKm: e.durationSec / e.distanceKm,
+        distanceKm: e.distanceKm,
+        runType: e.runType,
+        avgHr: e.avgHr,
+      });
+    }
+    return out.slice(-20);
+  }, [runs]);
   const hrMax = useMemo(() => effectiveHrMax(prefs, readAthleteProfile().age), [prefs]);
   const runLoad = useMemo(
     () => (hasRuns ? runningLoad(sessions, { bands: null, hrMax: hrMax?.hrMax ?? null }) : null),
@@ -88,10 +89,16 @@ export const CardioSection = memo(function CardioSection({
   // Other disciplines, last 30 days — and the sports inside "other" one by one.
   const { others, otherActivities } = useMemo(() => {
     const from = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const recent = efforts.filter((e) => e.discipline !== 'running' && e.at >= from);
+    const recent: DatedEffort[] = [];
+    const recentOther: DatedEffort[] = [];
+    for (const e of efforts) {
+      if (e.discipline === 'running' || e.at < from) continue;
+      recent.push(e);
+      if (e.discipline === 'other') recentOther.push(e);
+    }
     return {
       others: totalsByDiscipline(recent),
-      otherActivities: totalsByActivity(recent.filter((e) => e.discipline === 'other')),
+      otherActivities: totalsByActivity(recentOther),
     };
   }, [efforts]);
 
@@ -99,17 +106,16 @@ export const CardioSection = memo(function CardioSection({
     return (
       <SectionCard rail={false}>
         <div className="flex flex-col items-center py-10 text-center gap-3">
-          <Footprints size={36} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-          <div style={{ display: 'grid', gap: 8, maxWidth: 290 }}>
-            <p style={{ ...titleStyle, fontSize: 18 }}>עוד אין אירובי או ספורט</p>
-            <p style={{ ...mutedStyle, fontSize: 14 }}>
+          <Footprints size={36} className="pc-accent-text-icon" aria-hidden="true" />
+          <div className="pc-empty-copy">
+            <p className="pc-empty-title">עוד אין אירובי או ספורט</p>
+            <p className="pc-empty-desc">
               ריצות, רכיבות, שחייה, יוגה, משחקי כדור ועוד יופיעו כאן עם זמן, מרחק ושיאים.
             </p>
           </div>
           <button
             type="button"
-            className="start-workout-btn focus-ring"
-            style={{ width: 'auto', paddingInline: 24, minHeight: 48 }}
+            className="start-workout-btn focus-ring pc-empty-cta"
             onClick={() => navigate('/cardio')}
           >
             אירובי וספורט

@@ -1,51 +1,34 @@
 // ============================================================================
 // ProgressSkeleton — initial-load placeholder for the Progress screen.
 // ============================================================================
-// Wired to useProgressData().isLoading (previously returned but unused). Mirrors
-// the editorial layout each tab renders: chapter rule, a hero accent-rail card,
-// and a trend surface — so the transition to real content is seamless. Built on
-// the shared SkeletonBox primitive; no blank screens or stale data.
 
-import type React from 'react';
 import { memo } from 'react';
 import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
+import '../progress.css';
 
-const cardStyle: React.CSSProperties = {
-  background: 'var(--fs-surface)',
-  borderRadius: 'var(--radius-asymmetric)',
-  border: '1px solid var(--color-border)',
-  boxShadow: 'var(--shadow-card)',
-  padding: 16,
-};
+const STAT_SLOTS = ['stat-1', 'stat-2', 'stat-3'] as const;
+const LIST_SLOTS = ['row-1', 'row-2', 'row-3'] as const;
 
 export const ProgressSkeleton = memo(function ProgressSkeleton() {
   return (
     <output
-      className="space-y-4"
+      className="flex flex-col gap-4"
       aria-live="polite"
       aria-busy="true"
       aria-label="טוען נתוני התקדמות"
-      style={{ display: 'block' }}
     >
       {/* Chapter rule */}
-      <div className="flex items-center gap-3" style={{ marginBottom: 4 }}>
+      <div className="flex items-center gap-3 mb-1">
         <SkeletonBox height={1} width="40%" borderRadius="sm" />
         <SkeletonBox height={18} width={80} borderRadius="sm" />
       </div>
 
       {/* Hero stat card */}
-      <div style={cardStyle}>
+      <div className="pg-section-card">
         <SkeletonBox height={12} width={120} borderRadius="sm" />
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 12,
-            marginTop: 16,
-          }}
-        >
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-2">
+        <div className="grid grid-cols-3 gap-3 mt-4">
+          {STAT_SLOTS.map((slot) => (
+            <div key={slot} className="flex flex-col gap-2">
               <SkeletonBox height={28} width="70%" borderRadius="sm" />
               <SkeletonBox height={10} width="90%" borderRadius="sm" />
             </div>
@@ -54,7 +37,7 @@ export const ProgressSkeleton = memo(function ProgressSkeleton() {
       </div>
 
       {/* Trend surface */}
-      <div style={cardStyle}>
+      <div className="pg-section-card">
         <SkeletonBox height={14} width={140} borderRadius="sm" />
         <SkeletonBox
           height={160}
@@ -65,11 +48,11 @@ export const ProgressSkeleton = memo(function ProgressSkeleton() {
       </div>
 
       {/* Secondary list card */}
-      <div style={cardStyle}>
+      <div className="pg-section-card">
         <SkeletonBox height={12} width={100} borderRadius="sm" />
-        <div className="space-y-2" style={{ marginTop: 12 }}>
-          {[0, 1, 2].map((i) => (
-            <SkeletonBox key={i} height={40} width="100%" borderRadius="md" />
+        <div className="flex flex-col gap-2 mt-3">
+          {LIST_SLOTS.map((slot) => (
+            <SkeletonBox key={slot} height={40} width="100%" borderRadius="md" />
           ))}
         </div>
       </div>

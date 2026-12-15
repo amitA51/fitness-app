@@ -1,6 +1,5 @@
-import { Flame, Sparkles, TrendingDown, TrendingUp, Trophy } from 'lucide-react';
+import { Flame, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { Component, type ReactNode, memo, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
 import { WeeklyDebriefCard } from '../../../components/ai/WeeklyDebriefCard';
 import { ConsistencyScore } from '../../../components/insights/ConsistencyScore';
@@ -30,10 +29,10 @@ import { LevelCard } from '../components/LevelCard';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { StrengthSnapshotCard } from '../components/StrengthSnapshotCard';
 import { WeeklyRhythmCard } from '../components/WeeklyRhythmCard';
+import '../progress.css';
 import {
   type ProgressAnswer,
   type StatDelta,
-  isRecentPR,
   progressAnswer,
   recentPRs,
   strengthSnapshot,
@@ -44,6 +43,7 @@ import {
   weeklyVolumeDelta,
 } from '../progressMetrics';
 import { exerciseLabel } from '../strengthFormat';
+import { OverviewEmptyState, OverviewRecentPRsCard } from './OverviewSections';
 
 /**
  * Isolates AI cards that depend on AuthProvider so isolated unit tests rendering
@@ -62,11 +62,6 @@ class SafeAiCardBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-/**
- * Text-safe zone color clearing WCAG AA (>=4.5:1) across Fresh Steel light,
- * Obsidian dark, and High-Contrast. Raw `--fs-accent` / `--fs-warn` are fill
- * tokens and fall below AA as small text on light surfaces.
- */
 function zoneTextColor(zone: Zone): string {
   switch (zone) {
     case 'good':
@@ -78,21 +73,17 @@ function zoneTextColor(zone: Zone): string {
   }
 }
 
-/** Natural Hebrew `ב` preposition attachment (Hebrew word → `ב`, Latin → `ב-`). */
+/** Natural Hebrew `ב` preposition attachment (Hebrew word -> `ב`, Latin -> `ב-`). */
 function withHebrewIn(label: string): string {
   return `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
 }
 
-// The answer Progress opens on: one headline ("אתם מתקדמים" / "נתקעתם ב...")
-// and one line of evidence. Plain text on the page, no card: the strength
-// snapshot directly under it is the detail. The headline stays ink in both
-// cases; only the evidence number carries a text-safe zone colour.
 function ProgressAnswerLine({
   answer,
   onOpenPlateau,
 }: {
   answer: ProgressAnswer;
-  onOpenPlateau?: () => void;
+  onOpenPlateau?: (() => void) | undefined;
 }) {
   const label = exerciseLabel(answer.exerciseName);
   const inLabel = withHebrewIn(label);
@@ -112,31 +103,12 @@ function ProgressAnswerLine({
     ) : null;
 
   return (
-    <section
-      aria-labelledby="progress-answer"
-      style={{ display: 'grid', gap: 6, paddingBlockStart: 4 }}
-    >
-      <span
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          fontWeight: 700,
-          color: 'var(--fs-muted)',
-        }}
-      >
-        כוח · 4 השבועות האחרונים
-      </span>
+    <section aria-labelledby="progress-answer" className="grid gap-1.5 pt-1">
+      <span className="pg-kicker">כוח · 4 השבועות האחרונים</span>
       <h2
         id="progress-answer"
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-display)',
-          fontWeight: 600,
-          fontSize: 26,
-          lineHeight: 1.15,
-          letterSpacing: '-0.022em',
-          color: 'var(--fs-ink)',
-        }}
+        className="m-0 font-semibold text-[26px] leading-[1.15] tracking-[-0.022em] text-[var(--fs-ink)]"
+        style={{ fontFamily: 'var(--font-display)' }}
       >
         {answer.kind === 'progressing' ? (
           'אתם מתקדמים'
@@ -146,23 +118,14 @@ function ProgressAnswerLine({
           </>
         )}
       </h2>
-      <p
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          lineHeight: 1.45,
-          letterSpacing: '-0.01em',
-          color: 'var(--fs-muted)',
-        }}
-      >
+      <p className="m-0 text-sm leading-snug tracking-[-0.01em] text-[var(--fs-muted)]">
         {answer.kind === 'progressing' ? (
           <>
             <bdi>{label}</bdi>{' '}
             <span
-              className="kinetic-number"
+              className="kinetic-number font-bold"
               dir="ltr"
-              style={{ fontWeight: 700, color: zoneTextColor('good') }}
+              style={{ color: zoneTextColor('good') }}
             >
               +{answer.deltaKg}
             </span>{' '}
@@ -172,9 +135,9 @@ function ProgressAnswerLine({
           <>
             ירידה של{' '}
             <span
-              className="kinetic-number"
+              className="kinetic-number font-bold"
               dir="ltr"
-              style={{ fontWeight: 700, color: zoneTextColor('attention') }}
+              style={{ color: zoneTextColor('attention') }}
             >
               {Math.abs(answer.deltaKg)}
             </span>{' '}
@@ -185,25 +148,11 @@ function ProgressAnswerLine({
         )}
       </p>
       {answer.kind === 'stalled' && onOpenPlateau && (
-        <div style={{ paddingBlockStart: 4 }}>
+        <div className="pt-1">
           <button
             type="button"
             onClick={onOpenPlateau}
-            className="focus-ring inline-flex items-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{
-              minHeight: 44,
-              paddingBlock: 8,
-              paddingInline: 16,
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
-              background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
-              color: 'var(--fs-accent-text)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-              cursor: 'pointer',
-            }}
+            className="pg-pill-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Sparkles size={14} aria-hidden="true" />
             איך לשבור את הפלאטו? (AI)
@@ -214,9 +163,6 @@ function ProgressAnswerLine({
   );
 }
 
-// First-reveal count-up tween whose tweened text is written to its own node.
-// Style-less so it inherits the surrounding HeroStat number treatment; the hook
-// snaps to the final value under prefers-reduced-motion. Used as a HeroStat value.
 function CountUpValue({
   value,
   delay = 0,
@@ -235,28 +181,12 @@ function CountUpValue({
   );
 }
 
-// Mono "vs last week" delta chip. Color comes from the text-safe zone vocabulary
-// (up=good/accent-text, down=attention/strength-text) — never lime. The chip owns
-// the sign; `format` receives the absolute magnitude.
-//
-// A FLAT delta renders NOTHING. It used to print a bare muted "0" with no sign,
-// no icon and no baseline under "אימונים", which read as the week's second
-// number rather than as "same as last week".
 function DeltaChip({ delta, format }: { delta: StatDelta; format: (v: number) => string }) {
   if (!delta.hasPrev || delta.diff === 0) return null;
   const color = zoneTextColor(delta.zone);
   const up = delta.diff > 0;
   return (
-    <span
-      className="mt-1 inline-flex items-center gap-1"
-      style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: '-0.01em',
-        color,
-      }}
-    >
+    <span className="mt-1 pg-delta-chip" style={{ color }}>
       {up ? (
         <TrendingUp size={12} aria-hidden="true" />
       ) : (
@@ -281,7 +211,6 @@ export const OverviewTab = memo(function OverviewTab({
   recoveryHistory?: RecoveryLog[];
   trainingLoad?: TrainingLoadResult;
 }) {
-  const navigate = useNavigate();
   const [activeAlert, setActiveAlert] = useState<PlateauAlert | null>(null);
 
   const effectiveLoad = useMemo(
@@ -293,156 +222,27 @@ export const OverviewTab = memo(function OverviewTab({
     () => detectPlateausAndDeload(sessions, effectiveLoad),
     [sessions, effectiveLoad]
   );
-  // ONE definition of "this week", shared with the home screen (utils/trainingWeek):
-  // Sunday-based, completed sessions, volume from completed sets.
+
   const weekly = useMemo(() => summarizeWeeklyVolume(sessions), [sessions]);
 
-  // Same target rule the home screen uses: a running program's stated
-  // sessions/week beats the days/week the user declared in onboarding, which
-  // beats the inferred median; `null` means "unknown" so the card prints a bare
-  // count instead of a made-up denominator. Synchronous localStorage reads,
-  // exactly as Dashboard does them — no fetch.
   const target = useMemo(() => {
     const progress = getProgress();
     const program = progress && progress.status !== 'completed' ? TRAINING_DAYS.length : null;
     return weeklyTarget(sessions, program ?? getDeclaredDaysPerWeek());
   }, [sessions]);
 
-  // Unified streak math — same hook the Dashboard chip uses, so the two surfaces
-  // can never drift apart. Read by the verdict line only: the week card no
-  // longer prints a streak.
-  const streak = useWorkoutStreak(sessions);
-
+  const { current: streakDays } = useWorkoutStreak(sessions);
   const latestPRs = useMemo(() => recentPRs(prs, 2), [prs]);
-  // "Am I progressing?" — from the same snapshot the strength card draws.
   const answer = useMemo(() => progressAnswer(strengthSnapshot(sessions, 3)), [sessions]);
 
-  const verdict = useMemo(() => weekVerdict(weekly, streak.current), [weekly, streak.current]);
+  const verdict = useMemo(() => weekVerdict(weekly, streakDays), [weekly, streakDays]);
   const countDelta = useMemo(() => weeklyCountDelta(weekly), [weekly]);
   const volumeDelta = useMemo(() => weeklyVolumeDelta(weekly), [weekly]);
   const timeDelta = useMemo(() => weeklyTimeDelta(weekly), [weekly]);
-  // The caption is only true if at least one chip actually rendered — a flat
-  // delta now renders nothing at all.
   const hasAnyDelta = [countDelta, volumeDelta, timeDelta].some((d) => d.hasPrev && d.diff !== 0);
 
   if (sessions.length === 0) {
-    return (
-      <div className="page-stack" style={{ paddingBlockStart: 4 }}>
-        <div className="section-heading">
-          <h2 className="section-heading-title">סקירה</h2>
-        </div>
-        <div className="fs-surface-card-soft" style={{ border: '1px solid var(--color-border)' }}>
-          <div className="flex flex-col items-center py-8 text-center gap-5 px-2">
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 9999,
-                background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
-                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
-                color: 'var(--fs-accent-text)',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
-              <Trophy size={26} strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div style={{ display: 'grid', gap: 8, maxWidth: 300 }}>
-              <h3
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: 24,
-                  letterSpacing: '-0.022em',
-                  color: 'var(--fs-ink)',
-                  margin: 0,
-                }}
-              >
-                האימון הראשון פותח את המעקב
-              </h3>
-              <p
-                style={{
-                  fontSize: 15,
-                  color: 'var(--fs-muted)',
-                  margin: 0,
-                  lineHeight: 1.5,
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                אחרי האימון הראשון יופיעו כאן סיכום שבועי, רצף, נפח ושיאים.
-              </p>
-            </div>
-            <ol
-              style={{
-                listStyle: 'none',
-                margin: 0,
-                padding: 0,
-                width: '100%',
-                maxWidth: 300,
-                display: 'grid',
-                gap: 10,
-                textAlign: 'start',
-              }}
-            >
-              {['בחרו תבנית מוכנה', 'השלימו אימון אחד', 'חזרו לכאן לראות התקדמות'].map(
-                (label, i) => (
-                  <li key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span
-                      aria-hidden="true"
-                      dir="ltr"
-                      className="kinetic-number"
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 999,
-                        background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
-                        border:
-                          '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
-                        color: 'var(--fs-accent-text)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 13,
-                        fontWeight: 700,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {i + 1}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 500,
-                        letterSpacing: '-0.01em',
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {label}
-                    </span>
-                  </li>
-                )
-              )}
-            </ol>
-            <button
-              type="button"
-              onClick={() => navigate('/templates')}
-              className="start-workout-btn focus-ring motion-reduce:active:scale-100"
-              style={{ maxWidth: 300, whiteSpace: 'nowrap' }}
-            >
-              בחרו תבנית והתחילו
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/workout')}
-              className="cta-ghost focus-ring motion-reduce:active:scale-100"
-              style={{ whiteSpace: 'nowrap' }}
-            >
-              או אימון ריק
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+    return <OverviewEmptyState />;
   }
 
   const openStalledAnswerAlert = () => {
@@ -486,9 +286,7 @@ export const OverviewTab = memo(function OverviewTab({
   };
 
   return (
-    <div className="space-y-4 lg:space-y-6">
-      {/* Opening editorial answer — full width above the desktop bento so paired
-          cards underneath start on the exact same horizontal baseline. */}
+    <div className="flex flex-col gap-4 lg:gap-6">
       {answer ? (
         <ProgressAnswerLine
           answer={answer}
@@ -498,9 +296,9 @@ export const OverviewTab = memo(function OverviewTab({
         <VerdictLine kicker="סיכום השבוע">
           {verdict.lead}
           <span
-            className="kinetic-number"
+            className="kinetic-number font-bold"
             dir="ltr"
-            style={{ fontWeight: 700, color: zoneTextColor(verdict.zone) }}
+            style={{ color: zoneTextColor(verdict.zone) }}
           >
             {verdict.count}
           </span>
@@ -508,28 +306,12 @@ export const OverviewTab = memo(function OverviewTab({
         </VerdictLine>
       )}
 
-      {/* Contextual deload CTA when systemic fatigue/ACWR triggers a deload alert */}
       {plateauReport.needsDeload && plateauReport.topAlert && answer?.kind !== 'stalled' && (
         <div>
           <button
             type="button"
             onClick={() => setActiveAlert(plateauReport.topAlert)}
-            className="focus-ring inline-flex items-center gap-2 transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{
-              minHeight: 44,
-              paddingBlock: 8,
-              paddingInline: 16,
-              borderRadius: 'var(--radius-full)',
-              border:
-                '1px solid color-mix(in srgb, var(--atmo-strength-accent) 45%, var(--color-border))',
-              background: 'color-mix(in srgb, var(--atmo-strength-accent) 12%, var(--fs-surface))',
-              color: 'var(--atmo-strength-text)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-              cursor: 'pointer',
-            }}
+            className="pg-pill-cta pg-pill-cta--warn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Sparkles size={14} aria-hidden="true" />
             בנו לי שבוע דלואד (AI)
@@ -537,43 +319,25 @@ export const OverviewTab = memo(function OverviewTab({
         </div>
       )}
 
-      {/* Row 1: Primary Weekly KPI card paired with Weekly Rhythm (or Strength
-          Snapshot when backing the opening answer) on desktop. */}
-      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch">
+      {/* Row 1: Primary Weekly KPI card paired with Weekly Rhythm / Strength Snapshot */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch">
         <div className="lg:col-span-5 min-w-0 flex flex-col">
           <SectionCard style={{ border: '1px solid var(--color-border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlockEnd: 14 }}>
+            <div className="flex items-center gap-2 mb-3.5">
               <Flame size={16} style={{ color: zoneTextColor(verdict.zone) }} aria-hidden="true" />
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                השבוע
-              </span>
+              <span className="pg-kicker">השבוע</span>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                gap: 12,
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="min-w-0">
                 <HeroStat
                   value={
-                    // "3 / 4" when a target is known, a bare "3" when it is not —
-                    // an invented denominator is worse than no denominator.
                     target === null ? (
                       <CountUpValue value={weekly.count} />
                     ) : (
-                      <span dir="ltr" className="kinetic-number" style={{ whiteSpace: 'nowrap' }}>
+                      <span dir="ltr" className="kinetic-number whitespace-nowrap">
                         <CountUpValue value={weekly.count} />
-                        <span style={{ color: 'var(--fs-muted)', fontSize: '0.62em' }}>
+                        <span className="text-[var(--fs-muted)] text-[0.62em]">
                           {' / '}
                           {target}
                         </span>
@@ -585,7 +349,7 @@ export const OverviewTab = memo(function OverviewTab({
                 />
                 <DeltaChip delta={countDelta} format={String} />
               </div>
-              <div style={{ minWidth: 0 }}>
+              <div className="min-w-0">
                 <HeroStat
                   value={<CountUpValue value={weekly.volume} delay={0.06} format={formatVolume} />}
                   label="נפח (ק״ג)"
@@ -593,7 +357,7 @@ export const OverviewTab = memo(function OverviewTab({
                 />
                 <DeltaChip delta={volumeDelta} format={formatVolume} />
               </div>
-              <div style={{ minWidth: 0 }}>
+              <div className="min-w-0">
                 <HeroStat
                   value={<CountUpValue value={weekly.timeMin} delay={0.12} />}
                   label="דקות אימון"
@@ -603,20 +367,8 @@ export const OverviewTab = memo(function OverviewTab({
               </div>
             </div>
 
-            {/* One caption for the whole delta row. Three chips with no stated
-                baseline were three numbers nobody could interpret. */}
             {hasAnyDelta && (
-              <p
-                style={{
-                  marginBlockStart: 12,
-                  marginBlockEnd: 0,
-                  marginInline: 0,
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  lineHeight: 1.4,
-                  color: 'var(--fs-muted)',
-                }}
-              >
+              <p className="mt-3 mb-0 mx-0 text-xs leading-snug text-[var(--fs-muted)]">
                 ההפרשים מול השבוע שעבר
               </p>
             )}
@@ -632,7 +384,6 @@ export const OverviewTab = memo(function OverviewTab({
         </div>
       </div>
 
-      {/* Opt-in AI Weekly Performance Debrief — below the weekly KPI row */}
       <SafeAiCardBoundary>
         <WeeklyDebriefCard
           sessions={sessions}
@@ -642,7 +393,7 @@ export const OverviewTab = memo(function OverviewTab({
       </SafeAiCardBoundary>
 
       {/* Row 2: Secondary trend / strength snapshot alongside Recent PRs on desktop */}
-      <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
         <div className={`min-w-0 ${latestPRs.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
           {answer ? (
             <WeeklyRhythmCard sessions={sessions} target={target} />
@@ -651,140 +402,13 @@ export const OverviewTab = memo(function OverviewTab({
           )}
         </div>
 
-        {/* Recent PRs — pulled from the same prService source as the Strength board */}
-        {latestPRs.length > 0 && (
-          <div className="lg:col-span-5 min-w-0">
-            <SectionCard style={{ border: '1px solid var(--color-border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlockEnd: 12 }}>
-                <Trophy size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: 'var(--fs-muted)',
-                  }}
-                >
-                  שיאים אחרונים
-                </span>
-              </div>
-              <ul
-                style={{
-                  listStyle: 'none',
-                  margin: 0,
-                  padding: 0,
-                  display: 'grid',
-                  gap: 8,
-                }}
-              >
-                {latestPRs.map((pr) => {
-                  const fresh = isRecentPR(pr);
-                  const displayExercise = pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName;
-                  return (
-                    <li
-                      key={pr.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        paddingBlock: 10,
-                        paddingInline: 12,
-                        background: 'var(--fs-surface-2)',
-                        borderRadius: 'var(--radius-xl)',
-                        border: fresh
-                          ? '1px solid color-mix(in srgb, var(--fs-accent) 42%, var(--color-border))'
-                          : '1px solid var(--color-border)',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--fs-ink)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          minWidth: 0,
-                        }}
-                      >
-                        <bdi>{displayExercise}</bdi>
-                      </span>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'baseline',
-                          gap: 6,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {/* Lime dot ONLY when the PR was earned recently (celebration). */}
-                        {fresh && (
-                          <>
-                            <span
-                              aria-hidden="true"
-                              title="שיא חדש"
-                              style={{
-                                alignSelf: 'center',
-                                width: 8,
-                                height: 8,
-                                borderRadius: '50%',
-                                background: 'var(--fs-signal)',
-                                border:
-                                  '1px solid color-mix(in srgb, var(--fs-ink) 28%, transparent)',
-                                marginInlineEnd: 2,
-                              }}
-                            />
-                            <span className="sr-only">שיא חדש</span>
-                          </>
-                        )}
-                        {/* Weight is the anchor — hero-like display number, LTR. */}
-                        <span
-                          className="kinetic-number"
-                          dir="ltr"
-                          style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 700,
-                            fontSize: 22,
-                            lineHeight: 1,
-                            letterSpacing: '-0.02em',
-                            color: 'var(--fs-ink)',
-                          }}
-                        >
-                          {pr.weight}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: 'var(--fs-muted)',
-                            letterSpacing: '-0.01em',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          ק״ג ×{' '}
-                          <span dir="ltr" className="kinetic-number">
-                            {pr.reps}
-                          </span>
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </SectionCard>
-          </div>
-        )}
+        <OverviewRecentPRsCard latestPRs={latestPRs} />
       </div>
 
-      {/* מתקדם — expanded automatically on desktop in a 2×2 analytics bento;
-          collapsed on mobile so phone screens stay crisp and glanceable. */}
       <AdvancedSection
         id="overview-advanced"
         defaultOpenOnDesktop
-        contentClassName="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start"
+        contentClassName="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start"
       >
         <div className="lg:col-span-2 min-w-0">
           <MuscleVolumeLandmarks sessions={sessions} />

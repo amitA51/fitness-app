@@ -1,21 +1,12 @@
 // LevelCard — the always-visible home of the XP level ladder.
-//
-// Research basis (You.com, Aug 2026): Apple's rings work because they are
-// ALWAYS on screen — "simple enough to read at a glance, specific enough to
-// feel earned once they close." The app already awards session XP with a
-// legible formula (volume + sets + PRs) and a front-loaded level curve, but
-// both lived only inside WorkoutSummary: between workouts there was zero
-// visible progression. This card makes the ladder ambient — one compact strip
-// on Progress/Overview showing level, XP-to-next, and progress bar.
-//
-// Zero-XP state (no workout finished yet) renders nothing — the empty-state
-// path above it already explains what appears after the first session.
+// Zero-XP state (no workout finished yet) renders nothing.
 
 import { Zap } from 'lucide-react';
 import { memo } from 'react';
 import { HoloSlabCard } from '../../../components/ui/HoloSlabCard';
 import { levelFromXp } from '../../../utils/workoutLevels';
 import { getTotalXp } from '../../../utils/xpStore';
+import '../progress.css';
 
 export const LevelCard = memo(function LevelCard() {
   const xpTotal = getTotalXp();
@@ -37,86 +28,34 @@ export const LevelCard = memo(function LevelCard() {
         borderRadius: 'var(--radius-card)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {/* Level chip — floating acrylic depth badge */}
-        <span
-          className="holo-slab-float"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 700,
-            color: 'var(--color-ink-on-accent)',
-            background: 'var(--fs-accent)',
-            borderRadius: 999,
-            padding: '4px 11px',
-            whiteSpace: 'nowrap',
-            boxShadow: '0 4px 12px color-mix(in srgb, var(--fs-accent) 36%, transparent)',
-          }}
-        >
-          רמה {level}
-        </span>
+      <div className="flex items-center gap-3">
+        <span className="holo-slab-float pg-level-chip">רמה {level}</span>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              gap: 8,
-              marginBottom: 5,
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                fontWeight: 600,
-                color: 'var(--fs-ink)',
-                letterSpacing: '-0.01em',
-              }}
-            >
+        <div className="flex-1 min-w-0">
+          <div className="flex items-baseline justify-between gap-2 mb-1.5">
+            <span className="pg-level-title">
               <Zap
                 size={13}
                 strokeWidth={2.5}
-                style={{ color: 'var(--fs-accent-text)' }}
+                className="text-[var(--fs-accent-text)]"
                 aria-hidden="true"
               />
               התקדמות ברמה
             </span>
-            <span
-              dir="ltr"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 500,
-                color: 'var(--fs-muted)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
+            <span dir="ltr" className="text-xs font-medium text-[var(--fs-muted)] kinetic-number">
               {intoLevel} / {levelSpan} XP
             </span>
           </div>
-          {/* Thin accent progress bar — same geometry as the summary's bar */}
           <div
             aria-hidden="true"
-            style={{
-              height: 6,
-              borderRadius: 999,
-              background: 'var(--fs-surface-2)',
-              overflow: 'hidden',
-            }}
+            className="h-1.5 rounded-full bg-[var(--fs-surface-2)] overflow-hidden"
           >
             <div
+              className="h-full w-full rounded-full"
               style={{
-                height: '100%',
-                width: '100%',
                 transform: `scaleX(${pct / 100})`,
                 transformOrigin: '100% 50%',
-                borderRadius: 999,
-                background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-signal))',
+                background: 'linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2))',
               }}
             />
           </div>

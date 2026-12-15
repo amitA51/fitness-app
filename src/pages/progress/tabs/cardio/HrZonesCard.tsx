@@ -8,9 +8,9 @@ import { readAthleteProfile } from '../../../../services/intelligence/profile';
 import { type CardioPrefs, effectiveHrMax } from '../../../../services/running/cardioPrefs';
 import { computeHrZoneDistribution } from '../../../../services/running/hrAnalytics';
 import type { WorkoutSession } from '../../../../types';
-import { hrZones } from '../../../../utils/cardio';
+import { hrZones } from '../../../../utils/cardio/math';
 import { SectionCard } from '../../components/SectionCard';
-import { mutedStyle, rowStyle, titleStyle } from './styles';
+import './progress-cardio.css';
 
 const ZONES = [
   { name: 'התאוששות', hint: 'הליכה, חימום', color: 'var(--fs-muted)' },
@@ -52,71 +52,44 @@ export function HrZonesCard({
 
   return (
     <SectionCard>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 6,
-        }}
-      >
-        <h3 style={{ ...titleStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <HeartPulse size={16} aria-hidden="true" style={{ color: 'var(--fs-accent-2)' }} />
+      <div className="pc-card-header pc-card-header--spaced">
+        <h3 className="pc-title pc-title-row">
+          <HeartPulse size={16} aria-hidden="true" className="pc-accent-icon" />
           אזורי דופק
         </h3>
         <button
           type="button"
-          className="cta-ghost focus-ring"
-          style={{ minHeight: 44, paddingInline: 8 }}
+          className="cta-ghost focus-ring pc-edit-btn"
+          aria-label="עריכת אזורי דופק"
           onClick={onEdit}
         >
-          <Pencil size={14} aria-hidden="true" style={{ marginInlineEnd: 6 }} />
+          <Pencil size={14} aria-hidden="true" className="pc-edit-icon" />
           עריכה
         </button>
       </div>
       {zones.length > 0 && hrMax ? (
         <>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul className="pc-list">
             {zones.map((z, i) => {
               const bucket = distribution?.zones[i];
               const meta = ZONES[i];
               return (
-                <li
-                  key={z.zone}
-                  style={{
-                    ...rowStyle,
-                    display: 'grid',
-                    gap: 6,
-                    alignItems: 'stretch',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                    }}
-                  >
+                <li key={z.zone} className="pc-hr-row">
+                  <div className="pc-hr-top">
                     <span>
-                      אזור <span className="kinetic-number">{z.zone}</span> · {meta?.name}
-                      <span style={{ display: 'block', fontSize: 13, color: 'var(--fs-muted)' }}>
-                        {meta?.hint}
-                      </span>
+                      אזור{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {z.zone}
+                      </span>{' '}
+                      · {meta?.name}
+                      <span className="pc-hr-hint">{meta?.hint}</span>
                     </span>
-                    <div style={{ textAlign: 'end', flexShrink: 0 }}>
-                      <span className="kinetic-number" dir="ltr" style={{ fontWeight: 600 }}>
+                    <div className="pc-hr-metrics">
+                      <span className="kinetic-number pc-hr-range" dir="ltr">
                         {z.min}–{z.zone < 5 ? z.max - 1 : z.max}
                       </span>
                       {hasEmpirical && bucket && (
-                        <span
-                          style={{
-                            display: 'block',
-                            fontSize: 12,
-                            color: 'var(--fs-muted)',
-                          }}
-                        >
+                        <span className="pc-hr-sub">
                           <span className="kinetic-number" dir="ltr">
                             {bucket.pct}%
                           </span>{' '}
@@ -130,24 +103,12 @@ export function HrZonesCard({
                     </div>
                   </div>
                   {hasEmpirical && bucket && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        height: 6,
-                        borderRadius: 'var(--radius-full)',
-                        background: 'var(--fs-surface-2)',
-                        overflow: 'hidden',
-                      }}
-                    >
+                    <div aria-hidden="true" className="pc-hr-track">
                       <div
+                        className="pc-hr-fill"
                         style={{
-                          height: '100%',
-                          width: '100%',
-                          borderRadius: 'inherit',
                           background: meta?.color ?? 'var(--fs-accent)',
                           transform: `scaleX(${Math.min(1, Math.max(0, bucket.share))})`,
-                          transformOrigin: '100% 50%',
-                          transition: 'transform 0.35s var(--ease-out, ease-out)',
                         }}
                       />
                     </div>
@@ -159,38 +120,10 @@ export function HrZonesCard({
 
           {/* 80/20 polarization breakdown over 28 days */}
           {hasEmpirical && distribution && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '12px 14px',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--fs-surface-2)',
-                display: 'grid',
-                gap: 8,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: 'var(--fs-heading)',
-                  }}
-                >
-                  חלוקת מאמץ 80/20 · 28 ימים
-                </span>
-                <span
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}
-                >
+            <div className="pc-pol-panel">
+              <div className="pc-pol-header">
+                <span className="pc-pol-title">חלוקת מאמץ 80/20 · 28 ימים</span>
+                <span className="pc-pol-count">
                   <span className="kinetic-number" dir="ltr">
                     {distribution.runsWithHr}
                   </span>{' '}
@@ -199,87 +132,59 @@ export function HrZonesCard({
               </div>
 
               {/* Stacked 3-segment polarization bar */}
-              <div
-                role="img"
-                aria-label={`קל ${distribution.easyPct}%, אזור אפור ${distribution.greyZonePct}%, מאומץ ${distribution.hardPct}%`}
-                style={{
-                  display: 'flex',
-                  height: 8,
-                  borderRadius: 'var(--radius-full)',
-                  overflow: 'hidden',
-                  background: 'var(--fs-surface)',
-                }}
-              >
-                {distribution.easyPct > 0 && (
-                  <div
-                    style={{
-                      width: `${distribution.easyPct}%`,
-                      background: 'var(--fs-accent)',
-                    }}
-                  />
-                )}
-                {distribution.greyZonePct > 0 && (
-                  <div
-                    style={{
-                      width: `${distribution.greyZonePct}%`,
-                      background: 'var(--fs-warn)',
-                    }}
-                  />
-                )}
-                {distribution.hardPct > 0 && (
-                  <div
-                    style={{
-                      width: `${distribution.hardPct}%`,
-                      background: 'var(--color-error)',
-                    }}
-                  />
-                )}
-              </div>
+              <figure className="pc-pol-figure">
+                <figcaption className="sr-only">
+                  חלוקת מאמץ: קל {distribution.easyPct}%, אזור אפור {distribution.greyZonePct}%,
+                  מאומץ {distribution.hardPct}%
+                </figcaption>
+                <div className="pc-pol-bar" aria-hidden="true">
+                  {distribution.easyPct > 0 && (
+                    <div
+                      className="pc-pol-seg--easy"
+                      style={{ width: `${distribution.easyPct}%` }}
+                    />
+                  )}
+                  {distribution.greyZonePct > 0 && (
+                    <div
+                      className="pc-pol-seg--grey"
+                      style={{ width: `${distribution.greyZonePct}%` }}
+                    />
+                  )}
+                  {distribution.hardPct > 0 && (
+                    <div
+                      className="pc-pol-seg--hard"
+                      style={{ width: `${distribution.hardPct}%` }}
+                    />
+                  )}
+                </div>
+              </figure>
 
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                }}
-              >
+              <div className="pc-pol-legend">
                 <span>
-                  קל (Z1–2):{' '}
-                  <strong
-                    className="kinetic-number"
-                    dir="ltr"
-                    style={{ color: 'var(--fs-accent-text)' }}
-                  >
+                  קל <span dir="ltr">(Z1–2)</span>:{' '}
+                  <strong className="kinetic-number pc-pol-val--easy" dir="ltr">
                     {distribution.easyPct}%
                   </strong>
                 </span>
                 <span>
-                  בינוני (Z3):{' '}
-                  <strong className="kinetic-number" dir="ltr" style={{ color: 'var(--fs-warn)' }}>
+                  בינוני <span dir="ltr">(Z3)</span>:{' '}
+                  <strong className="kinetic-number pc-pol-val--grey" dir="ltr">
                     {distribution.greyZonePct}%
                   </strong>
                 </span>
                 <span>
-                  מאומץ (Z4–5):{' '}
-                  <strong
-                    className="kinetic-number"
-                    dir="ltr"
-                    style={{ color: 'var(--color-error-fg)' }}
-                  >
+                  מאומץ <span dir="ltr">(Z4–5)</span>:{' '}
+                  <strong className="kinetic-number pc-pol-val--hard" dir="ltr">
                     {distribution.hardPct}%
                   </strong>
                 </span>
               </div>
 
-              <p style={{ ...mutedStyle, color: 'var(--fs-ink)' }}>{distribution.feedbackHe}</p>
+              <p className="pc-body-note">{distribution.feedbackHe}</p>
             </div>
           )}
 
-          <p style={{ ...mutedStyle, marginTop: 8 }}>
+          <p className="pc-muted pc-muted--spaced">
             {hrMax.measured
               ? `לפי דופק מרבי ${hrMax.hrMax} שהזנתם`
               : `לפי דופק מרבי משוער ${hrMax.hrMax} לגיל ${age} (נוסחת Tanaka). אם מדדתם דופק מרבי, הזינו אותו לדיוק.`}
@@ -287,7 +192,7 @@ export function HrZonesCard({
           </p>
         </>
       ) : (
-        <p style={mutedStyle}>הוסיפו גיל בפרופיל או הזינו דופק מרבי, ונציג את חמשת האזורים.</p>
+        <p className="pc-muted">הוסיפו גיל בפרופיל או הזינו דופק מרבי, ונציג את חמשת האזורים.</p>
       )}
     </SectionCard>
   );

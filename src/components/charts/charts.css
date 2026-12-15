@@ -1,0 +1,288 @@
+/* ============================================================================
+   SPARKOS FITNESS — Charts Styles (GlowAreaChart, RingProgress, VoltaRingChart,
+   GradientSparkline)
+   Fresh Steel Light / Obsidian Dark / High-Contrast / Reduced-Motion parity.
+   ============================================================================ */
+
+.chart-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ── GlowAreaChart ─────────────────────────────────────────────────────────── */
+
+.glow-area-root {
+  position: relative;
+  inline-size: 100%;
+  padding: 12px 10px 8px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--fs-surface-2) 28%, transparent);
+  border: 1px solid var(--color-border);
+}
+
+.glow-area-root--interactive {
+  touch-action: pan-y;
+}
+
+.glow-area-root--hc {
+  background: transparent;
+  border-width: 1.5px;
+}
+
+.glow-area-overlay {
+  position: absolute;
+  inset: 12px 10px 8px;
+  pointer-events: none;
+}
+
+.glow-area-x-label {
+  position: absolute;
+  inset-block-end: 1px;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--fs-muted);
+  white-space: nowrap;
+}
+
+.glow-area-dot {
+  position: absolute;
+  inline-size: 11px;
+  block-size: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--fs-surface);
+}
+
+.glow-area-callout {
+  position: absolute;
+  inset-block-start: 2px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-2);
+  padding: 6px 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fs-ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.glow-area-callout--hc {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+.glow-area-callout-date {
+  color: var(--fs-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.glow-area-callout-stack {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 2px;
+}
+
+.glow-area-callout-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glow-area-callout-row--primary {
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.glow-area-callout-row--secondary {
+  font-weight: 500;
+  color: var(--fs-muted);
+}
+
+.glow-area-callout-single {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 2px;
+}
+
+.glow-area-callout-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.glow-area-callout-dot--muted {
+  background: var(--fs-muted);
+}
+
+.glow-area-callout-val {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--fs-ink);
+}
+
+.glow-area-callout-unit {
+  font-size: 12px;
+  color: var(--fs-muted);
+  font-weight: 600;
+}
+
+.glow-area-guide {
+  transition: x1 0.12s var(--ease-out), x2 0.12s var(--ease-out);
+}
+
+.glow-area-guide--reduced {
+  transition: none;
+}
+
+.glow-area-svg-label {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  paint-order: stroke;
+}
+
+.glow-area-marker-label {
+  paint-order: stroke;
+}
+
+/* ── RingProgress ──────────────────────────────────────────────────────────── */
+
+.ring-progress-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-progress-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.ring-progress-value {
+  line-height: 1;
+}
+
+.ring-progress-label {
+  margin-block-start: 4px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+/* ── VoltaRingChart ────────────────────────────────────────────────────────── */
+
+.volta-ring-root {
+  position: relative;
+  margin-inline: auto;
+  flex-shrink: 0;
+}
+
+.volta-ring-slice {
+  cursor: pointer;
+}
+
+.volta-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding-inline: 14px;
+}
+
+.volta-ring-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.volta-ring-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--fs-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.volta-ring-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.volta-ring-label--active {
+  color: var(--fs-accent-text);
+}
+
+.volta-ring-sublabel {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.volta-ring-sublabel--mono {
+  font-family: var(--font-mono);
+}
+
+/* ── High-Contrast & Reduced-Motion Overrides ──────────────────────────────── */
+
+html.high-contrast .glow-area-root,
+html.a11y-contrast-high .glow-area-root {
+  background: transparent;
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .glow-area-callout,
+html.a11y-contrast-high .glow-area-callout {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+@media (prefers-contrast: more) {
+  .glow-area-root {
+    background: transparent;
+    border-width: 1.5px;
+  }
+
+  .glow-area-callout {
+    border: 2px solid var(--color-border);
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-area-guide {
+    transition: none;
+  }
+}
+
+html.reduce-motion .glow-area-guide,
+html.a11y-reduce-motion .glow-area-guide {
+  transition: none;
+}

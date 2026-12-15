@@ -1,18 +1,17 @@
 // ============================================================================
 // MuscleMap — front + back body diagram highlighting the muscles an exercise
 // works. Fresh, dependency-free SVG built from this app's own muscle taxonomy
-// (see muscleMapData.ts). Inspired by the muscle diagrams common to fitness
-// apps; authored from scratch (no third-party code/assets, zero license risk).
+// (see muscleMapData.ts).
 //
-// Fresh Steel / Obsidian: tokenized for light + dark. Primary muscles fill with
-// the mint accent, secondary muscles with a softened accent, the rest of the
-// body reads as a faint --fs-surface-2 silhouette. role="img" + a Hebrew
-// aria-label carries the worked-muscle list for screen readers.
+// Fresh Steel / Obsidian: tokenized for light + dark + high-contrast. Primary
+// muscles fill with the mint accent, secondary muscles with a softened accent,
+// the rest of the body reads as a faint --fs-surface-2 silhouette.
 // ============================================================================
 
 import { translateMuscle } from '../../constants/muscleNames';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useHighContrast } from '../charts/useHighContrast';
+import './muscle-heatmap.css';
 import { type MuscleRegion, regionsForMuscles } from './muscleMapData';
 
 type Ellipse = { t: 'e'; cx: number; cy: number; rx: number; ry: number };
@@ -80,6 +79,7 @@ function BodyView({
   caption,
   reduced,
   highContrast,
+  accessibleLabel,
 }: {
   shapes: Shape[];
   primary: Set<MuscleRegion>;
@@ -87,15 +87,18 @@ function BodyView({
   caption: string;
   reduced: boolean;
   highContrast: boolean;
+  accessibleLabel?: string;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+    <div className={reduced ? 'muscle-map-view mrh-reduced' : 'muscle-map-view'}>
       <svg
         viewBox="0 0 100 250"
-        aria-hidden="true"
+        role={accessibleLabel ? 'img' : undefined}
+        aria-label={accessibleLabel}
+        aria-hidden={accessibleLabel ? undefined : true}
         className="w-[78px] lg:w-[104px] h-auto block max-w-full"
       >
-        <title>{caption}</title>
+        <title>{accessibleLabel ?? caption}</title>
         {shapes.map((s, i) => {
           const isPrimary = Boolean(s.region && primary.has(s.region));
           const isSecondary = Boolean(s.region && secondary.has(s.region));
@@ -110,7 +113,7 @@ function BodyView({
             stroke,
             strokeWidth: isPrimary ? 1.2 : 0.8,
             strokeDasharray: highContrast && isSecondary ? '3 2' : undefined,
-            style: reduced ? undefined : { transition: 'fill 220ms var(--ease-out)' },
+            className: 'muscle-map-shape',
           };
           return s.t === 'e' ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: static, order-stable shape list
@@ -121,16 +124,7 @@ function BodyView({
           );
         })}
       </svg>
-      <span
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 11,
-          fontWeight: 600,
-          color: 'var(--fs-muted)',
-        }}
-      >
-        {caption}
-      </span>
+      <span className="muscle-map-caption">{caption}</span>
     </div>
   );
 }
@@ -158,10 +152,9 @@ export function MuscleMap({
   const reduced = useReducedMotion();
   const highContrast = useHighContrast();
 
-  // Cheap pure derivations (tiny arrays) — recomputed per render, no memo needed.
   const primaryRegions = regionsForMuscles(primary);
   const secondaryRegions = regionsForMuscles(secondary);
-  for (const r of primaryRegions) secondaryRegions.delete(r); // primary wins over secondary
+  for (const r of primaryRegions) secondaryRegions.delete(r);
 
   // Screen-reader label: unique Hebrew muscle names (primary first, secondary after).
   const names = new Set<string>();
@@ -175,14 +168,10 @@ export function MuscleMap({
   }
   const ariaLabel = names.size > 0 ? `שרירים בעבודה: ${[...names].join(', ')}` : 'מפת שרירים';
 
+  const rootClass = className ? `muscle-map-root ${className}` : 'muscle-map-root';
+
   return (
-    <div
-      className={className}
-      role="img"
-      aria-label={ariaLabel}
-      dir="rtl"
-      style={{ display: 'flex', justifyContent: 'center', gap: 20 }}
-    >
+    <figure className={rootClass} dir="rtl">
       <BodyView
         shapes={FRONT}
         primary={primaryRegions}
@@ -190,6 +179,7 @@ export function MuscleMap({
         caption="חזית"
         reduced={reduced}
         highContrast={highContrast}
+        accessibleLabel={ariaLabel}
       />
       <BodyView
         shapes={BACK}
@@ -199,7 +189,7 @@ export function MuscleMap({
         reduced={reduced}
         highContrast={highContrast}
       />
-    </div>
+    </figure>
   );
 }
 

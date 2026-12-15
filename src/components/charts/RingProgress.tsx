@@ -1,6 +1,7 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { CSSProperties, ReactNode } from 'react';
 import { memo } from 'react';
+import './charts.css';
 import { useHighContrast } from './useHighContrast';
 
 export type RingVariant = 'accent' | 'signal' | 'warn';
@@ -65,8 +66,6 @@ export const RingProgress = memo(function RingProgress({
 
   const progressClassName = variant === 'accent' ? 'ring-progress' : `ring-progress ${variant}`;
   const color = colorOverride ?? variantColor(variant);
-  // When an explicit color is given it must override the class stroke too, so the
-  // arc, glow and tip all read in the same graded color.
   const strokeOverrideStyle: CSSProperties | undefined =
     colorOverride || reduced || highContrast
       ? {
@@ -82,41 +81,22 @@ export const RingProgress = memo(function RingProgress({
         }
       : undefined;
 
-  // Leading-edge tip dot: the signature "premium gauge" cue. Sits at the end of
-  // the drawn arc (angle = -90° start + basePct of a full turn) and carries the
-  // ring's color + glow. Hidden at 0%. Reduced-motion-safe (purely positional).
   const tipAngle = -90 + (basePct / 100) * 360;
   const showTip = basePct > 0;
-
-  const wrapperStyle: CSSProperties = {
-    position: 'relative',
-    width: size,
-    height: size,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  };
-
-  const centerStyle: CSSProperties = {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-    textAlign: 'center',
-  };
-
   const defaultCenterFontSize = Math.max(14, Math.round(size * 0.22));
+  const resolvedAriaLabel = ariaLabel ?? label ?? `${Math.round(trueValue)}%`;
 
   return (
-    <div
-      style={wrapperStyle}
-      role="img"
-      aria-label={ariaLabel ?? label ?? `${Math.round(trueValue)}%`}
-    >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+    <div className="ring-progress-wrap" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={resolvedAriaLabel}
+        className="chart-svg"
+      >
+        <title>{resolvedAriaLabel}</title>
         <circle
           className="ring-track"
           cx={cx}
@@ -138,7 +118,6 @@ export const RingProgress = memo(function RingProgress({
           transform={`rotate(-90 ${cx} ${cy})`}
           style={strokeOverrideStyle}
         />
-        {/* Over-achievement remainder, drawn inside the base ring with extra glow. */}
         {overPct > 0 && insetRadius > 0 && (
           <circle
             className={progressClassName}
@@ -170,31 +149,19 @@ export const RingProgress = memo(function RingProgress({
           </g>
         )}
       </svg>
-      <div style={centerStyle}>
+      <div className="ring-progress-center">
         {centerContent !== undefined ? (
           centerContent
         ) : (
           <span
             dir="ltr"
-            className="kinetic-number large"
-            style={{ fontSize: defaultCenterFontSize, lineHeight: 1 }}
+            className="kinetic-number large ring-progress-value"
+            style={{ fontSize: defaultCenterFontSize }}
           >
             {Math.round(trueValue)}%
           </span>
         )}
-        {label && (
-          <span
-            style={{
-              marginTop: 4,
-              fontFamily: 'var(--font-body)',
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            {label}
-          </span>
-        )}
+        {label && <span className="ring-progress-label">{label}</span>}
       </div>
     </div>
   );

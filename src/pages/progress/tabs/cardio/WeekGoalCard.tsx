@@ -1,9 +1,9 @@
 // This week's running distance against the weekly goal.
 
 import { Pencil } from 'lucide-react';
-import { UNIT_KM, formatKm } from '../../../../utils/cardio';
+import { UNIT_KM, formatKm } from '../../../../utils/cardio/format';
 import { SectionCard } from '../../components/SectionCard';
-import { mutedStyle, titleStyle } from './styles';
+import './progress-cardio.css';
 
 export function WeekGoalCard({
   weekKm,
@@ -14,90 +14,55 @@ export function WeekGoalCard({
   goal: number | null;
   onEditGoal: () => void;
 }) {
+  const progressRatio = goal && goal > 0 ? Math.min(1, Math.max(0, weekKm / goal)) : 0;
+
   return (
     <SectionCard>
-      <div style={{ display: 'grid', gap: 10 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <h3 style={titleStyle}>ריצה השבוע</h3>
+      <div className="pc-goal-stack">
+        <div className="pc-card-header">
+          <h3 className="pc-title">ריצה השבוע</h3>
           <button
             type="button"
-            className="cta-ghost focus-ring"
-            style={{ minHeight: 44, paddingInline: 8 }}
+            className="cta-ghost focus-ring pc-edit-btn"
+            aria-label={goal ? 'שינוי יעד ריצה שבועי' : 'הגדרת יעד ריצה שבועי'}
             onClick={onEditGoal}
           >
-            <Pencil size={14} aria-hidden="true" style={{ marginInlineEnd: 6 }} />
+            <Pencil size={14} aria-hidden="true" className="pc-edit-icon" />
             {goal ? 'שינוי יעד' : 'הגדרת יעד'}
           </button>
         </div>
-        <p style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span
-            className="kinetic-number"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 40,
-              fontWeight: 700,
-              lineHeight: 1,
-              color: 'var(--fs-ink)',
-            }}
-          >
+        <p className="pc-goal-figure">
+          <span dir="ltr" className="kinetic-number pc-goal-value">
             {formatKm(weekKm)}
           </span>
           {goal && (
-            <span
-              className="kinetic-number"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 18,
-                color: 'var(--fs-muted)',
-              }}
-            >
+            <span dir="ltr" className="kinetic-number pc-goal-target">
               / {formatKm(goal)}
             </span>
           )}
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--fs-muted)' }}>
-            {UNIT_KM}
-          </span>
+          <span className="pc-goal-unit">{UNIT_KM}</span>
         </p>
         {goal ? (
           <>
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'flex',
-                height: 8,
-                borderRadius: 'var(--radius-full)',
-                background: 'var(--fs-surface-2)',
-                overflow: 'hidden',
-              }}
-            >
-              <span
-                style={{
-                  width: `${Math.min(100, Math.round((weekKm / goal) * 100))}%`,
-                  background: 'var(--fs-accent)',
-                  borderRadius: 'inherit',
-                }}
-              />
+            <span aria-hidden="true" className="pc-goal-track">
+              <span className="pc-goal-fill" style={{ transform: `scaleX(${progressRatio})` }} />
             </span>
-            <p style={mutedStyle}>
+            <p className="pc-muted">
               {weekKm >= goal ? (
                 'עמדתם ביעד השבועי.'
               ) : (
                 <>
-                  נשארו <span className="kinetic-number">{formatKm(goal - weekKm)}</span> {UNIT_KM}{' '}
-                  ליעד.
+                  נשארו{' '}
+                  <span dir="ltr" className="kinetic-number">
+                    {formatKm(goal - weekKm)}
+                  </span>{' '}
+                  {UNIT_KM} ליעד.
                 </>
               )}
             </p>
           </>
         ) : (
-          <p style={mutedStyle}>יעד שבועי עוזר להתמיד. הגדילו אותו בהדרגה.</p>
+          <p className="pc-muted">יעד שבועי עוזר להתמיד. הגדילו אותו בהדרגה.</p>
         )}
       </div>
     </SectionCard>

@@ -1,7 +1,9 @@
-import { InsightBanner, SegmentedArcGauge, SegmentedMiniTicks } from '@/components/atmospheric';
 import { Activity, Info, Sparkles } from 'lucide-react';
 import { type ReactNode, memo, useMemo, useState } from 'react';
 import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
+import { InsightBanner } from '../../../components/atmospheric/InsightBanner';
+import { SegmentedArcGauge } from '../../../components/atmospheric/SegmentedArcGauge';
+import { SegmentedMiniTicks } from '../../../components/atmospheric/SegmentedMiniTicks';
 import type { RecoveryLog } from '../../../services/bodyStatsService';
 import {
   type PlateauAlert,
@@ -9,9 +11,12 @@ import {
 } from '../../../services/intelligence/plateauDetector';
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
+import '../progress.css';
 
 /** The effort the engine assumes for a set with no logged RPE (DEFAULT_RPE_FACTOR 0.7). */
 const ASSUMED_RPE = 7;
+
+const BANNER_ICON = <Activity size={18} strokeWidth={2.2} aria-hidden="true" />;
 
 const READINESS_LABEL: Record<TrainingLoadResult['readinessLabel'], string> = {
   high: 'מוכנות גבוהה',
@@ -32,23 +37,13 @@ const CONSTRAINT_REASON: Record<TrainingLoadResult['primaryConstraint'], string>
   load_spike: 'מה שמגביל אתכם עכשיו זה זינוק בנפח האימון מול השבוע הקודם.',
   high_rpe: 'מה שמגביל אתכם עכשיו זה מאמץ (RPE) ממוצע גבוה באימוני השבוע.',
   low_volume: 'מה שמגביל אתכם עכשיו זה היעדר נפח אימון בשבוע האחרון.',
-  balanced: 'אין גורם מגביל בולט — העומס וההתאוששות מאוזנים.',
+  balanced: 'אין גורם מגביל בולט, העומס וההתאוששות מאוזנים.',
 };
 
 function HedgeNote({ children }: { children: ReactNode }) {
   return (
-    <p
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 8,
-        fontSize: 12,
-        lineHeight: 1.6,
-        color: 'var(--fs-muted)',
-        margin: 0,
-      }}
-    >
-      <Info size={13} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 3 }} />
+    <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--fs-muted)] m-0">
+      <Info size={13} aria-hidden="true" className="shrink-0 mt-[3px]" />
       <span>{children}</span>
     </p>
   );
@@ -62,7 +57,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
 }: {
   load: TrainingLoadResult;
   /** Optional sessions enabling the 1-tap AI deload sheet when recommendation is deload/rest. */
-  sessions?: WorkoutSession[];
+  sessions?: WorkoutSession[] | undefined;
   /** Optional latest recovery log to populate the recessed 2x2 sleep/energy/soreness/stress tray. */
   latestRecovery?: RecoveryLog | null;
   /** Optional external handler override when the parent owns the deload sheet. */
@@ -86,7 +81,42 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
     };
   }, [load, sessions]);
 
-  // No recovery log → withhold score & recommendation honestly.
+  const isCaution = load.recommendation === 'deload' || load.recommendation === 'rest';
+  const readinessLabelText = READINESS_LABEL[load.readinessLabel];
+
+  const gaugeValue = useMemo(
+    () => <span dir="ltr">{load.readinessScore}</span>,
+    [load.readinessScore]
+  );
+
+  const gaugeSublabel = useMemo(
+    () => (
+      <>
+        {readinessLabelText}
+        <span className="sr-only"> מתוך 100</span>
+      </>
+    ),
+    [readinessLabelText]
+  );
+
+  const bannerTrailing = useMemo(() => {
+    if (!isCaution || (!onOpenDeloadSheet && !deloadAlert)) return undefined;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          if (onOpenDeloadSheet) onOpenDeloadSheet();
+          else setSheetOpen(true);
+        }}
+        className="pg-deload-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+      >
+        <Sparkles size={13} aria-hidden="true" />
+        בנו לי שבוע דלואד (AI)
+      </button>
+    );
+  }, [isCaution, onOpenDeloadSheet, deloadAlert]);
+
+  // No recovery log -> withhold score & recommendation honestly.
   if (!load.hasRecoveryData) {
     return (
       <section data-atmo="readiness" className="atmo-hero-card" aria-label="קריאת מוכנות">
@@ -95,24 +125,14 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
             <Activity size={13} aria-hidden="true" />
             מוכנות
           </span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fs-muted)' }}>
-            ממתין לדיווח
-          </span>
+          <span className="text-xs font-semibold text-[var(--fs-muted)]">ממתין לדיווח</span>
         </div>
 
-        <p
-          style={{
-            fontSize: 16,
-            fontWeight: 700,
-            lineHeight: 1.45,
-            color: 'var(--fs-ink)',
-            margin: '0 0 8px',
-          }}
-        >
+        <p className="text-base font-bold leading-snug text-[var(--fs-ink)] mt-0 mb-2">
           אין עדיין קריאת מוכנות
         </p>
-        <p style={{ fontSize: 13, lineHeight: 1.65, color: 'var(--fs-muted)', margin: 0 }}>
-          בלי דיווח התאוששות החישוב מסתמך על ערך ברירת מחדל, ומספר כזה לא מספר עליכם כלום — לכן הוא
+        <p className="text-[13px] leading-relaxed text-[var(--fs-muted)] m-0">
+          בלי דיווח התאוששות החישוב מסתמך על ערך ברירת מחדל, ומספר כזה לא מספר עליכם כלום, לכן הוא
           לא מוצג. מלאו דיווח התאוששות (שינה, כאב שרירים, אנרגיה ולחץ) והקריאה תופיע כאן מיד, יחד עם
           המלצת העומס לאימון הבא.
         </p>
@@ -121,7 +141,6 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   }
 
   const isPartial = !load.hasRpeData || !load.hasChronicBaseline;
-  const isCaution = load.recommendation === 'deload' || load.recommendation === 'rest';
 
   const sleepHours = latestRecovery?.sleepHours ?? null;
   const energyPct = latestRecovery ? Math.round(((latestRecovery.energyLevel - 1) / 4) * 100) : 0;
@@ -132,7 +151,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   const sleepPct = sleepHours !== null ? Math.min(100, Math.round((sleepHours / 8) * 100)) : 0;
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {/* Deep-Teal Brand Atmospheric Readiness Hero Card */}
       <section data-atmo="readiness" className="atmo-hero-card" aria-label="קריאת מוכנות">
         <div className="flex items-center justify-between gap-2 mb-1">
@@ -141,94 +160,44 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               <Activity size={13} aria-hidden="true" />
               מוכנות
             </span>
-            {isPartial && (
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  padding: '4px 10px',
-                  borderRadius: 9999,
-                  background: 'var(--atmo-control-bg)',
-                  border: '1px solid var(--atmo-control-border)',
-                  color: 'var(--fs-muted)',
-                }}
-              >
-                קריאה חלקית
-              </span>
-            )}
+            {isPartial && <span className="pg-partial-badge">קריאה חלקית</span>}
           </div>
 
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: 'var(--atmo-text)',
-            }}
-          >
-            {READINESS_LABEL[load.readinessLabel]}
+          <span className="text-[12.5px] font-semibold text-[var(--atmo-text)]">
+            {readinessLabelText}
           </span>
         </div>
 
         {/* Segmented Radial Readiness Gauge */}
         <SegmentedArcGauge
           progress={load.readinessScore}
-          ariaLabel={`ציון מוכנות ${load.readinessScore} מתוך 100 — ${READINESS_LABEL[load.readinessLabel]}`}
-          value={<span dir="ltr">{load.readinessScore}</span>}
-          sublabel={
-            <>
-              {READINESS_LABEL[load.readinessLabel]}
-              <span className="sr-only"> מתוך 100</span>
-            </>
-          }
+          ariaLabel={`ציון מוכנות ${load.readinessScore} מתוך 100, ${readinessLabelText}`}
+          value={gaugeValue}
+          sublabel={gaugeSublabel}
         />
 
         {/* Recessed 2x2 Recovery Signals Tray (sleep, energy, soreness, stress) */}
         {latestRecovery && (
-          <div
-            className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3"
-            role="group"
+          <fieldset
+            className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3 pg-fieldset-reset"
             aria-label="מדדי התאוששות אחרונים"
           >
-            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                שינה
-              </span>
+            <div className="atmo-kpi-cell px-3.5">
+              <span className="pg-readiness-label">שינה</span>
               {sleepHours !== null ? (
-                <div className="inline-flex items-baseline self-start" style={{ gap: 4 }}>
-                  <span dir="ltr" className="inline-flex items-baseline gap-0.5">
-                    <span
-                      className="kinetic-number"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 16,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {sleepHours}
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/8</span>
+                <div dir="rtl" className="inline-flex items-baseline gap-1 self-start">
+                  <span dir="ltr" className="inline-flex items-baseline">
+                    <span className="kinetic-number pg-readiness-val">{sleepHours}</span>
+                    <span className="pg-readiness-denom">/8</span>
                   </span>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    {' '}
-                    שע׳
-                  </span>
+                  <span className="pg-readiness-unit"> שע׳</span>
                 </div>
               ) : (
-                <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
-                  <span
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 16,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
+                <div dir="ltr" className="inline-flex items-baseline self-start">
+                  <span className="kinetic-number pg-readiness-val">
                     {latestRecovery.sleepQuality}
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
+                  <span className="pg-readiness-denom">/5</span>
                 </div>
               )}
               <div className="pt-0.5">
@@ -244,23 +213,13 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               </div>
             </div>
 
-            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                אנרגיה
-              </span>
-              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
-                <span
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
+            <div className="atmo-kpi-cell px-3.5">
+              <span className="pg-readiness-label">אנרגיה</span>
+              <div dir="ltr" className="inline-flex items-baseline self-start">
+                <span className="kinetic-number pg-readiness-val">
                   {latestRecovery.energyLevel}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
+                <span className="pg-readiness-denom">/5</span>
               </div>
               <div className="pt-0.5">
                 <SegmentedMiniTicks
@@ -271,23 +230,13 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               </div>
             </div>
 
-            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                רעננות
-              </span>
-              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
-                <span
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
+            <div className="atmo-kpi-cell px-3.5">
+              <span className="pg-readiness-label">רעננות</span>
+              <div dir="ltr" className="inline-flex items-baseline self-start">
+                <span className="kinetic-number pg-readiness-val">
                   {latestRecovery.sorenessLevel}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
+                <span className="pg-readiness-denom">/5</span>
               </div>
               <div className="pt-0.5">
                 <SegmentedMiniTicks
@@ -298,21 +247,13 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               </div>
             </div>
 
-            <div className="atmo-kpi-cell" style={{ paddingInline: 14 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>לחץ</span>
-              <div dir="ltr" className="inline-flex items-baseline gap-0.5 self-start">
-                <span
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
+            <div className="atmo-kpi-cell px-3.5">
+              <span className="pg-readiness-label">לחץ</span>
+              <div dir="ltr" className="inline-flex items-baseline self-start">
+                <span className="kinetic-number pg-readiness-val">
                   {latestRecovery.stressLevel}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>/5</span>
+                <span className="pg-readiness-denom">/5</span>
               </div>
               <div className="pt-0.5">
                 <SegmentedMiniTicks
@@ -322,26 +263,14 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 />
               </div>
             </div>
-          </div>
+          </fieldset>
         )}
 
         {/* Load-vs-baseline comparison (suppressed without baseline) */}
         {load.hasChronicBaseline && (
-          <p
-            style={{
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-              marginBlockStart: 12,
-              marginBlockEnd: 0,
-              textAlign: 'center',
-            }}
-          >
+          <p className="text-xs text-[var(--fs-muted)] mt-3 mb-0 text-center">
             עומס השבוע מול הבסיס:{' '}
-            <span
-              dir="ltr"
-              className="kinetic-number"
-              style={{ color: 'var(--fs-ink)', fontWeight: 700 }}
-            >
+            <span dir="ltr" className="kinetic-number font-bold text-[var(--fs-ink)]">
               {load.acuteChronicRatio.toFixed(2)}
             </span>
           </p>
@@ -349,16 +278,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
 
         {/* Hedge caveats for partial inputs */}
         {isPartial && (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              marginBlockStart: 12,
-              paddingBlockStart: 12,
-              borderBlockStart: '1px solid var(--atmo-tray-divider)',
-            }}
-          >
+          <div className="flex flex-col gap-1.5 mt-3 pt-3 border-t border-[var(--atmo-tray-divider)]">
             {!load.hasRpeData && (
               <HedgeNote>
                 לא רשמתם RPE באימוני השבוע, ולכן החישוב הניח מאמץ בינוני של{' '}
@@ -378,36 +298,10 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
       {/* Actionable Coach Insight Banner right below */}
       <InsightBanner
         tone={isCaution ? 'strength' : 'readiness'}
-        icon={<Activity size={18} strokeWidth={2.2} />}
+        icon={BANNER_ICON}
         title={RECOMMENDATION_TEXT[load.recommendation]}
         subtitle={CONSTRAINT_REASON[load.primaryConstraint]}
-        trailing={
-          isCaution && (onOpenDeloadSheet || deloadAlert) ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenDeloadSheet) onOpenDeloadSheet();
-                else setSheetOpen(true);
-              }}
-              className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                minHeight: 44,
-                padding: '8px 14px',
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid rgba(var(--atmo-strength-rgb), 0.45)',
-                background: 'rgba(var(--atmo-strength-rgb), 0.14)',
-                color: 'var(--atmo-strength-text)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <Sparkles size={13} aria-hidden="true" />
-              בנו לי שבוע דלואד (AI)
-            </button>
-          ) : undefined
-        }
+        trailing={bannerTrailing}
       />
 
       {sheetOpen && deloadAlert && sessions && (

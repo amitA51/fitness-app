@@ -1,10 +1,6 @@
 // ============================================================================
 // TrendChartCard — the ONE trend-chart surface for Progress.
 // ============================================================================
-// Progress previously mixed three chart styles: GlowAreaChart (workouts volume),
-// a hand-rolled SVG line chart (strength curve), and a CSS bar chart (weight).
-// We converge on GlowAreaChart everywhere. This card wraps it with the standard
-// titled header (icon + title + optional meta) so every trend reads identically.
 
 import { BarChart3 } from 'lucide-react';
 import type React from 'react';
@@ -49,33 +45,21 @@ export const TrendChartCard = memo(function TrendChartCard({
 }: TrendChartCardProps) {
   return (
     <div
-      className="magnetic-card glass-surface scrim-noise fs-accent-rail"
-      style={{ padding: 16, borderRadius: 'var(--radius-2xl)' }}
+      className="magnetic-card glass-surface scrim-noise fs-accent-rail p-4"
+      style={{ borderRadius: 'var(--radius-2xl)' }}
     >
-      <div className="flex items-center justify-between" style={{ marginBottom: 12, gap: 8 }}>
+      <div className="flex items-center justify-between gap-2 mb-3">
         <div
-          className="flex items-center gap-2 min-w-0"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 15,
-            fontWeight: 700,
-            color: 'var(--fs-heading)',
-          }}
+          className="flex items-center gap-2 min-w-0 text-[15px] font-bold text-[var(--fs-heading)]"
+          style={{ fontFamily: 'var(--font-display)' }}
         >
-          {icon ?? <BarChart3 size={15} style={{ color: 'var(--fs-accent-text)' }} />}
+          {icon ?? (
+            <BarChart3 size={15} className="text-[var(--fs-accent-text)]" aria-hidden="true" />
+          )}
           <span className="truncate">{title}</span>
         </div>
         {meta && (
-          <span
-            className="shrink-0"
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontVariantNumeric: 'tabular-nums',
-              fontSize: 11.5,
-              fontWeight: 500,
-              color: 'var(--fs-muted)',
-            }}
-          >
+          <span className="shrink-0 text-xs font-medium text-[var(--fs-muted)] kinetic-number">
             {meta}
           </span>
         )}
