@@ -111,6 +111,9 @@ const WorkoutHeaderSection: React.FC<WorkoutHeaderSectionProps> = ({
         lastCompletedSetRpe={lastCompletedSetRpe}
         onRateLastSet={onRateLastSet}
         isPaused={isPaused}
+        totalVolume={totalVolume}
+        completedWorkingSets={completedWorkingSets}
+        totalWorkingSets={totalWorkingSets}
       />
     )}
   </div>

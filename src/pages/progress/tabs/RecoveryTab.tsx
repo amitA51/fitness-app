@@ -1,6 +1,6 @@
 import { Activity, Battery, Dumbbell, Heart, Moon, Plus, Wind } from 'lucide-react';
 import { memo, useRef } from 'react';
-import { RingProgress } from '../../../components/charts/RingProgress';
+import { SegmentedArcGauge, SegmentedMiniTicks } from '../../../components/atmospheric';
 import { VerdictLine, VerdictNumber } from '../../../components/insights/VerdictLine';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { parseLocalDate } from '../../../services/analytics/shared';
@@ -10,7 +10,6 @@ import type { TrainingLoadResult } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
 import { type Zone, zoneColor } from '../../../utils/zoneColor';
 import { ReadinessReadingCard } from '../components/ReadinessReadingCard';
-import { RecoveryBar } from '../components/RecoveryBar';
 import { SectionCard } from '../components/SectionCard';
 import type { WeeklyRecoveryAverage } from '../types';
 
@@ -62,7 +61,6 @@ export const RecoveryTab = memo(function RecoveryTab({
   sessions?: WorkoutSession[];
   onAdd: () => void;
 }) {
-  const scoreColor = recoveryScore?.color ?? 'var(--fs-muted)';
   const scorePct = recoveryScore ? recoveryScore.score : 0;
 
   return (
@@ -78,99 +76,111 @@ export const RecoveryTab = memo(function RecoveryTab({
 
       {/* Row 1: Recovery score + Readiness engine side-by-side on desktop */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
-        {/* Recovery score */}
-        <SectionCard style={{ padding: 20 }}>
-          <div className="flex items-center justify-between mb-5">
-            <h2
-              className="section-title"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-              }}
-            >
-              ציון התאוששות
-            </h2>
+        {/* Recovery score — Atmospheric Indigo Segmented Arc Hero Card */}
+        <section data-atmo="readiness" className="atmo-hero-card" aria-label="ציון התאוששות">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="atmo-pill">ציון התאוששות</span>
             <button
               type="button"
               onClick={onAdd}
-              className="chip"
-              // Action chip uses the mint accent (signal lime is reserved for
-              // PR/celebration). ink-on-accent keeps AA contrast in both themes —
-              // the previous lime+heading pair failed contrast in dark mode.
-              style={{ background: 'var(--fs-accent)', color: 'var(--color-ink-on-accent)' }}
+              className="chip focus-ring"
+              style={{
+                background: 'var(--atmo-control-bg)',
+                border: '1px solid var(--atmo-control-border)',
+                color: 'var(--fs-ink)',
+                minHeight: 36,
+              }}
             >
-              <Plus size={12} aria-hidden="true" />
+              <Plus size={13} aria-hidden="true" />
               עדכון
             </button>
           </div>
 
           {recoveryScore ? (
             <div>
-              <div className="flex items-center gap-6 mb-5">
-                {/* Shared RingProgress primitive — inherits the premium gauge (track,
-                  arc, leading tip, reduced-motion-safe dash transition) instead of
-                  the former hand-rolled strokeDasharray math. The score color comes
-                  from the recovery scale, the count-up lives in centerContent. */}
-                <div className="flex-shrink-0">
-                  <RingProgress
-                    value={scorePct}
-                    size={112}
-                    strokeWidth={6}
-                    color={scoreColor}
-                    ariaLabel={`ציון התאוששות: ${scorePct}%`}
-                    centerContent={
-                      <div className="text-center">
-                        <ScoreCountUp value={recoveryScore.score} color={scoreColor} />
-                        <div
-                          className="text-[11px] mt-1 font-mono"
-                          style={{ color: 'var(--fs-muted)' }}
-                        >
-                          {recoveryScore.label}
-                        </div>
-                      </div>
-                    }
+              <SegmentedArcGauge
+                progress={scorePct}
+                ariaLabel={`ציון התאוששות: ${scorePct}%`}
+                value={<ScoreCountUp value={recoveryScore.score} color="var(--fs-ink)" />}
+                sublabel={recoveryScore.label}
+              />
+
+              <div className="atmo-kpi-tray mt-3" role="group" aria-label="פירוט התאוששות">
+                <div className="atmo-kpi-cell">
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    שינה
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {todayRecovery?.sleepHours
+                      ? `${todayRecovery.sleepHours}h`
+                      : `${recoveryScore.sleepScore}%`}
+                  </span>
+                  <SegmentedMiniTicks
+                    percent={recoveryScore.sleepScore}
+                    color="var(--atmo-water-accent)"
+                    delayMs={0}
                   />
                 </div>
-
-                <div className="flex-1 space-y-3">
-                  {/* calculateRecoveryScore returns every sub-score on a TRUE 0-100
-                    scale (bodyStatsService: levelToScore = (level-1)/4*100), so the
-                    bars must read against 100. They previously passed max={25} —
-                    the weight of each component in the overall score, not its range
-                    — which pinned all four bars and printed labels like "75/25". */}
-                  <RecoveryBar
-                    label="שינה"
-                    value={recoveryScore.sleepScore}
-                    max={100}
-                    color="var(--fs-accent)"
+                <div className="atmo-kpi-cell">
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    אנרגיה
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {recoveryScore.energyScore}%
+                  </span>
+                  <SegmentedMiniTicks
+                    percent={recoveryScore.energyScore}
+                    color="var(--atmo-readiness-accent)"
+                    delayMs={70}
                   />
-                  <RecoveryBar
-                    label="כאב"
-                    value={recoveryScore.sorenessScore}
-                    max={100}
-                    color="var(--fs-warn)"
-                  />
-                  <RecoveryBar
-                    label="אנרגיה"
-                    value={recoveryScore.energyScore}
-                    max={100}
-                    // Neutral accent — siblings use accent/warn/neutral and lime
-                    // (--fs-signal) is reserved for PR celebration, not a metric bar.
-                    color="var(--fs-accent)"
-                  />
-                  <RecoveryBar
-                    label="לחץ"
-                    value={recoveryScore.stressScore}
-                    max={100}
-                    color="var(--fs-accent)"
+                </div>
+                <div className="atmo-kpi-cell">
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    כאב שרירים
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {recoveryScore.sorenessScore}%
+                  </span>
+                  <SegmentedMiniTicks
+                    percent={recoveryScore.sorenessScore}
+                    color="var(--atmo-rose-accent)"
+                    delayMs={140}
                   />
                 </div>
               </div>
 
               {todayRecovery?.tightAreas && todayRecovery.tightAreas.length > 0 && (
-                <div className="pt-4" style={{ borderTop: '1px solid var(--fs-surface-2)' }}>
+                <div
+                  className="pt-4 mt-3"
+                  style={{ borderTop: '1px solid var(--atmo-tray-divider)' }}
+                >
                   <p className="text-[11px]" style={{ color: 'var(--fs-muted)', marginBottom: 8 }}>
                     אזורים תפוסים
                   </p>
@@ -183,9 +193,9 @@ export const RecoveryTab = memo(function RecoveryTab({
                           borderRadius: '9999px',
                           fontSize: 11,
                           fontWeight: 600,
-                          background: 'var(--fs-surface-2)',
+                          background: 'var(--atmo-control-bg)',
                           color: 'var(--fs-ink)',
-                          border: '1px solid var(--fs-surface-2)',
+                          border: '1px solid var(--atmo-control-border)',
                         }}
                       >
                         {area}
@@ -196,27 +206,31 @@ export const RecoveryTab = memo(function RecoveryTab({
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center py-10 text-center gap-3">
-              <Heart size={30} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+            <div className="flex flex-col items-center py-8 text-center gap-3">
+              <Heart size={30} style={{ color: 'var(--atmo-text)' }} aria-hidden="true" />
               <p style={{ fontSize: 13, color: 'var(--fs-muted)' }}>
                 עדיין לא דיווחתם על ההתאוששות שלכם
               </p>
               <button
                 type="button"
                 onClick={onAdd}
-                className="btn-primary"
-                style={{ minHeight: 44 }}
+                className="atmo-primary-cta focus-ring"
+                style={{ maxWidth: 220, minHeight: 44, fontSize: 14 }}
               >
                 התחלת דיווח
               </button>
             </div>
           )}
-        </SectionCard>
+        </section>
 
         {/* What the recovery log actually changed — the deterministic engine
           reading (trainingLoadService), rendered directly and hedged by its own
           data-sufficiency flags. Sits right BELOW the log it is derived from. */}
-        <ReadinessReadingCard load={trainingLoad} sessions={sessions} />
+        <ReadinessReadingCard
+          load={trainingLoad}
+          sessions={sessions}
+          latestRecovery={todayRecovery ?? history[0] ?? null}
+        />
       </div>
 
       {/* Row 2: Weekly avg + History side-by-side on desktop */}

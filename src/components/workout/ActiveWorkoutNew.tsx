@@ -1052,6 +1052,8 @@ export const WorkoutContent: React.FC<{
           onCompleteSet={handleCompleteSet}
           onFinishWorkout={handleFinishRequest}
           supersetGroups={state.supersetGroups}
+          isPaused={state.isPaused}
+          onTogglePause={handleTogglePause}
         />
       </div>
 

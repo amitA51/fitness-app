@@ -1,10 +1,10 @@
-import { Check, ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft, Pause, Play } from 'lucide-react';
 import React, { useCallback } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import type { Exercise } from '../../../types';
+import { triggerHaptic } from '../../../utils/haptics';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import ExerciseNav from '../components/ExerciseNav';
-import SlideToComplete from '../components/SlideToComplete';
 import type { SupersetGroup } from '../core/workoutTypes';
 
 interface WorkoutBottomBarProps {
@@ -16,6 +16,8 @@ interface WorkoutBottomBarProps {
   onCompleteSet: () => void;
   onFinishWorkout?: () => void;
   supersetGroups?: SupersetGroup[];
+  isPaused?: boolean;
+  onTogglePause?: () => void;
 }
 
 const isExerciseDone = (ex: Exercise | undefined): boolean => {
@@ -38,6 +40,8 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   onCompleteSet,
   onFinishWorkout,
   supersetGroups,
+  isPaused = false,
+  onTogglePause,
 }) => {
   const isDesktop = useIsDesktop();
   const nextIncompleteAfter = exercises
@@ -82,11 +86,11 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
     desktopCompleteLabel = 'התרגיל הושלם';
   } else if (activeIsWarmup) {
     const pos = Math.min(curWarmupCompleted + 1, Math.max(curWarmupTotal, 1));
-    completeLabel = `החליקו לסיום חימום ${fmtNum(pos)}`;
+    completeLabel = `סיום חימום ${fmtNum(pos)}`;
     desktopCompleteLabel = `סיום חימום ${fmtNum(pos)}`;
   } else {
     const pos = Math.min(curWorkingCompleted + 1, Math.max(curWorkingTotal, 1));
-    completeLabel = `החליקו לסיום סט ${fmtNum(pos)}`;
+    completeLabel = `סיום סט ${fmtNum(pos)}`;
     desktopCompleteLabel = `סיום סט ${fmtNum(pos)}`;
   }
 
@@ -234,62 +238,79 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
         gap: 10,
       }}
     >
-      <div>
-        {isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+      <div className="flex items-center gap-2.5">
+        {onTogglePause && (
           <button
             type="button"
-            onClick={goToNextExercise}
-            className="start-workout-btn focus-ring"
-            style={{ minHeight: 60 }}
-            aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
+            onClick={() => {
+              triggerHaptic('light');
+              onTogglePause();
+            }}
+            aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
+            aria-pressed={isPaused}
+            className="focus-ring inline-flex items-center justify-center rounded-full shrink-0 transition-transform active:scale-92"
+            style={{
+              width: 54,
+              height: 54,
+              minWidth: 54,
+              minHeight: 54,
+              background: isPaused ? 'var(--atmo-strength-accent)' : 'var(--fs-surface-2)',
+              border: isPaused ? 'none' : '1px solid var(--color-border)',
+              color: isPaused ? '#0a0a0c' : 'var(--fs-ink)',
+              cursor: 'pointer',
+            }}
           >
-            <span style={{ display: 'grid', gap: 2, textAlign: 'center' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  opacity: 0.9,
-                }}
-              >
-                התרגיל הבא
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 700,
-                  fontSize: 17,
-                  letterSpacing: '-0.015em',
-                  lineHeight: 1.15,
-                  maxWidth: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {nextIncompleteAny.name}
-              </span>
-            </span>
+            {isPaused ? (
+              <Play size={20} fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Pause size={20} strokeWidth={2.4} aria-hidden="true" />
+            )}
           </button>
-        ) : isExerciseComplete && !nextIncompleteAny ? (
-          <button
-            type="button"
-            onClick={onFinishWorkout}
-            className="start-workout-btn focus-ring"
-            style={{ minHeight: 60 }}
-            aria-label="כל התרגילים הושלמו — סיום ושמירת האימון"
-          >
-            <Check size={20} strokeWidth={3} aria-hidden="true" />
-            <span>כל התרגילים הושלמו · סיום האימון</span>
-          </button>
-        ) : (
-          <SlideToComplete
-            label={completeLabel}
-            onComplete={onCompleteSet}
-            disabled={isExerciseComplete}
-          />
         )}
+
+        <div className="flex-1 min-w-0">
+          {isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                goToNextExercise();
+              }}
+              className="atmo-primary-cta focus-ring"
+              aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
+            >
+              <span className="truncate">לתרגיל הבא · {nextIncompleteAny.name}</span>
+              <ChevronLeft size={18} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+            </button>
+          ) : isExerciseComplete && !nextIncompleteAny ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('success');
+                onFinishWorkout?.();
+              }}
+              className="atmo-primary-cta focus-ring"
+              aria-label="כל התרגילים הושלמו — סיום ושמירת האימון"
+            >
+              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <span>סיום ושמירת האימון</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                onCompleteSet();
+              }}
+              disabled={isExerciseComplete}
+              className="atmo-primary-cta focus-ring"
+              aria-label={completeLabel}
+            >
+              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <span>{completeLabel}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <ExerciseNav
