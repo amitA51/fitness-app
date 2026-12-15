@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { LazyMotion, domAnimation } from 'framer-motion';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../../types';
 
 // Stub the spark burst and haptics so the render is deterministic and free of side effects.
@@ -11,6 +11,16 @@ vi.mock('../../utils/haptics', () => ({
   vibratePattern: vi.fn(),
   triggerHaptic: vi.fn(),
 }));
+const mockShareOrDownload = vi.fn();
+const mockCanNativeShareCard = vi.fn(() => false);
+vi.mock('../../utils/workoutShareCard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/workoutShareCard')>();
+  return {
+    ...actual,
+    canNativeShareCard: () => mockCanNativeShareCard(),
+    shareOrDownloadWorkoutCard: (...args: unknown[]) => mockShareOrDownload(...args),
+  };
+});
 
 import WorkoutSummary from './WorkoutSummary';
 
@@ -198,5 +208,37 @@ describe('WorkoutSummary — header and tiles agree', () => {
     // The volume number (hero or tile, depending on whether PRs were earned).
     expect(screen.getAllByText(/^1,?440$/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/^1,?640$/)).toBeNull();
+  });
+});
+
+describe('WorkoutSummary — share / download card action on desktop & mobile', () => {
+  afterEach(() => {
+    mockShareOrDownload.mockReset();
+    mockCanNativeShareCard.mockReset().mockReturnValue(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('always shows "שתפו כרטיס" even when navigator.share is unavailable and confirms PNG save', async () => {
+    mockShareOrDownload.mockResolvedValueOnce('downloaded');
+    renderSummary(makeSession([makeExercise('bench', 'Bench Press', 'Chest')]));
+
+    const shareBtn = await screen.findByRole('button', { name: /כרטיס אימון/ });
+    expect(shareBtn).toBeInTheDocument();
+    expect(shareBtn).toHaveTextContent('שתפו כרטיס');
+
+    fireEvent.click(shareBtn);
+
+    expect(await screen.findByText('כרטיס האימון נשמר כתמונה')).toBeInTheDocument();
+    expect(mockShareOrDownload).toHaveBeenCalledTimes(1);
+    const passedStats = mockShareOrDownload.mock.calls[0]?.[0] as {
+      totalVolume: number;
+      exerciseCount: number;
+      muscles: string[];
+      topLift: { exerciseName: string; weight: number; reps: number };
+    };
+    expect(passedStats.totalVolume).toBe(960);
+    expect(passedStats.exerciseCount).toBe(1);
+    expect(passedStats.muscles).toContain('Chest');
+    expect(passedStats.topLift).toEqual({ exerciseName: 'Bench Press', weight: 60, reps: 8 });
   });
 });

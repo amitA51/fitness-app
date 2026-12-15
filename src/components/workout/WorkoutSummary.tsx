@@ -9,8 +9,17 @@ import { levelFromXp } from '@/utils/workoutLevels';
 import { computeWorkoutXp } from '@/utils/workoutXp';
 import { awardSessionXp, getTotalXp } from '@/utils/xpStore';
 import { AnimatePresence, m } from 'framer-motion';
-import { CheckCircle as CheckCircleIcon, RotateCcw, Trophy, Zap } from 'lucide-react';
+import {
+  Check,
+  CheckCircle as CheckCircleIcon,
+  Download,
+  RotateCcw,
+  Share2,
+  Trophy,
+  Zap,
+} from 'lucide-react';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { translateMuscle } from '../../constants/muscleNames';
 import { HABIT_HAPTIC_PATTERNS } from '../../hooks/useHaptics';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import { arrowKeyTargetIndex } from '../../pages/progress/components/SegmentedControl';
@@ -29,7 +38,11 @@ import { logger } from '../../utils/logger';
 import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import { formatDuration } from '../../utils/workoutFormatters';
 import { computeSessionStats } from '../../utils/workoutMath';
-import { type WorkoutShareStats, shareWorkoutCard } from '../../utils/workoutShareCard';
+import {
+  type WorkoutShareStats,
+  canNativeShareCard,
+  shareOrDownloadWorkoutCard,
+} from '../../utils/workoutShareCard';
 import { WorkoutDebriefCard } from '../ai/WorkoutDebriefCard';
 import { cardioEffortText } from '../cardio/CardioEffortLine';
 import { MuscleMap } from '../fitness/MuscleMap';
@@ -220,8 +233,20 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
 }) => {
   const [view, setView] = useState<'overview' | 'details'>('overview');
   const [workoutRating, setWorkoutRating] = useState<number | null>(null);
+  const [isSharingCard, setIsSharingCard] = useState(false);
+  const [cardFeedback, setCardFeedback] = useState<string | null>(null);
+  const cardFeedbackTimerRef = useRef<number | null>(null);
   const { comparison, prsCount, prExercises, isFirstSession, streakMilestone } =
     useWorkoutSummaryData(isOpen, session);
+
+  useEffect(
+    () => () => {
+      if (cardFeedbackTimerRef.current !== null) {
+        window.clearTimeout(cardFeedbackTimerRef.current);
+      }
+    },
+    []
+  );
 
   const reduced = useReducedMotion();
   const isRTL = useIsRTL();
@@ -337,26 +362,90 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     }
   }, [stats, prsCount, prExercises, streakMilestone]);
 
-  // Image share (Strava share-card pattern): render the summary as a designed
-  // PNG and hand it to the OS share sheet. Falls back to the text share ONLY
-  // when the browser can't share files — never after a user cancellation.
+  const topLift = useMemo(() => {
+    const candidate =
+      stats.exerciseStats.find((ex) => ex.name && prExercises.has(ex.name) && ex.bestSet) ??
+      stats.exerciseStats
+        .filter((ex) => ex.bestSet && ex.name)
+        .sort((a, b) => (b.bestSet?.weight ?? 0) - (a.bestSet?.weight ?? 0))[0];
+    if (!candidate?.bestSet || !candidate.name) return null;
+    return {
+      exerciseName: candidate.name,
+      weight: candidate.bestSet.weight,
+      reps: candidate.bestSet.reps,
+    };
+  }, [stats.exerciseStats, prExercises]);
+
+  const shareCardTitle = useMemo(() => {
+    const translated = Array.from(
+      new Set(workedMuscles.map((m) => translateMuscle(m)).filter((m) => m && m !== 'אחר'))
+    );
+    if (translated.length > 0) return translated.slice(0, 2).join(' + ');
+    if (stats.cardioHero) return 'אימון אירובי';
+    return 'אימון כוח';
+  }, [workedMuscles, stats.cardioHero]);
+
+  // Image share (Strava/Hevy athletic card): share PNG natively when the OS
+  // supports file sharing, otherwise trigger instant PNG download so desktop
+  // and browsers without navigator.share always get the full share card.
   const handleShareCard = useCallback(async () => {
-    const result = await shareWorkoutCard({
-      totalVolume: stats.totalVolume,
-      totalSets: stats.totalSets,
-      durationSec: stats.durationSec,
-      prsCount,
-      hero: stats.totalVolume > 0 ? undefined : (stats.cardioHero ?? undefined),
-    });
-    if (result === 'unsupported') {
-      await handleShare();
-      return;
+    if (isSharingCard) return;
+    setIsSharingCard(true);
+    try {
+      const shareStats: WorkoutShareStats = {
+        totalVolume: stats.totalVolume,
+        totalSets: stats.totalSets,
+        durationSec: stats.durationSec,
+        prsCount,
+        title: shareCardTitle,
+        exerciseCount: stats.exerciseCount,
+        topLift,
+        muscles: workedMuscles,
+        date: session.endTime || session.startTime,
+        hero: stats.totalVolume > 0 ? undefined : (stats.cardioHero ?? undefined),
+      };
+
+      const result = await shareOrDownloadWorkoutCard(shareStats);
+      if (result === 'shared') {
+        triggerHapticEffect('success');
+        showToast('כרטיס האימון שותף בהצלחה', 'success');
+        return;
+      }
+      if (result === 'downloaded') {
+        triggerHapticEffect('success');
+        const message = 'כרטיס האימון נשמר כתמונה';
+        showToast(message, 'success');
+        setCardFeedback(message);
+        if (cardFeedbackTimerRef.current !== null) {
+          window.clearTimeout(cardFeedbackTimerRef.current);
+        }
+        cardFeedbackTimerRef.current = window.setTimeout(() => {
+          setCardFeedback(null);
+        }, 3500);
+        return;
+      }
+      if (result === 'cancelled') return;
+
+      // Canvas unavailable fallback: try text share if supported, else inform user.
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await handleShare();
+      } else {
+        showToast('לא הצלחנו ליצור כרטיס תמונה כרגע. נסו שוב.', { variant: 'error' });
+      }
+    } finally {
+      setIsSharingCard(false);
     }
-    if (result === 'shared') {
-      // Same canonical success effect the save path uses (Quiet-Luxury).
-      triggerHapticEffect('success');
-    }
-  }, [stats, prsCount, handleShare]);
+  }, [
+    isSharingCard,
+    stats,
+    prsCount,
+    shareCardTitle,
+    topLift,
+    workedMuscles,
+    session.endTime,
+    session.startTime,
+    handleShare,
+  ]);
 
   // Hero count-up: the giant PR number in the masthead rolls up and lands with
   // a settle pop as the screen settles. RAF-driven (no React re-render) and
@@ -1094,6 +1183,23 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             </button>
           )}
 
+          {cardFeedback && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
+              style={{
+                background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                color: 'var(--fs-accent-text)',
+                fontFamily: 'var(--font-body)',
+              }}
+            >
+              <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+              <span>{cardFeedback}</span>
+            </div>
+          )}
+
           {/* Utilities — deliberately the quietest tier. These three are
               "maybe later" actions (share / export / keep as a template); the
               user's actual next step is one of the two buttons above. Rendering
@@ -1102,20 +1208,31 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
               text buttons keep them reachable (44px targets) without competing
               with the primary CTA. */}
           <div className="flex gap-1">
-            {typeof navigator !== 'undefined' && 'share' in navigator && (
-              <button
-                type="button"
-                onClick={handleShareCard}
-                className="focus-ring"
-                style={utilityActionStyle}
-              >
-                שתפו כרטיס
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleShareCard}
+              disabled={isSharingCard}
+              aria-label={canNativeShareCard() ? 'שיתוף כרטיס אימון' : 'שמירת כרטיס אימון כתמונה'}
+              className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
+              style={{
+                ...utilityActionStyle,
+                color: cardFeedback ? 'var(--fs-accent-text)' : utilityActionStyle.color,
+                opacity: isSharingCard ? 0.6 : 1,
+              }}
+            >
+              {cardFeedback ? (
+                <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+              ) : canNativeShareCard() ? (
+                <Share2 size={14} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <Download size={14} strokeWidth={2.2} aria-hidden="true" />
+              )}
+              <span>{isSharingCard ? 'מכין כרטיס...' : 'שתפו כרטיס'}</span>
+            </button>
             <button
               type="button"
               onClick={handleExportCSV}
-              className="focus-ring"
+              className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
               style={utilityActionStyle}
             >
               ייצאו CSV
@@ -1131,7 +1248,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                     showToast('שמירת התבנית נכשלה. בדקו את החיבור ונסו שוב.', { variant: 'error' });
                   });
                 }}
-                className="focus-ring"
+                className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
                 style={utilityActionStyle}
               >
                 שמרו תבנית

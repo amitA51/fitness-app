@@ -17,10 +17,11 @@
 // lighter-for-more, which is the honest answer to "am I getting stronger?".
 
 import { AnimatePresence, m } from 'framer-motion';
-import { ChevronDown, Dumbbell, Search, X } from 'lucide-react';
+import { Calculator, ChevronDown, Dumbbell, Search, X } from 'lucide-react';
 import type React from 'react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { MuscleVolumeLandmarks } from '../../../components/insights/MuscleVolumeLandmarks';
+import { OneRepMaxCalculatorSheet } from '../../../components/strength/OneRepMaxCalculatorSheet';
 import PRHistoryTab from '../../../components/workout/PRHistoryTab';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -78,6 +79,33 @@ function StrengthVerdict({ summary }: { summary: StrengthSummary }) {
     <ChartSummary kicker="כוח · סיכום">
       <ChartSummaryNumber value={tracked} /> תרגילים במעקב. עוד כמה אימונים ותהיה תמונת מגמה ברורה.
     </ChartSummary>
+  );
+}
+
+/** Compact 1-tap trigger for the 1RM & training-zones calculator sheet. */
+function OneRmCalculatorButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="focus-ring inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.97] motion-reduce:active:scale-100"
+      style={{
+        minHeight: 44,
+        paddingInline: 14,
+        borderRadius: 'var(--radius-full)',
+        border: '1px solid var(--color-border)',
+        background: 'var(--fs-surface)',
+        color: 'var(--fs-accent-text)',
+        fontFamily: 'var(--font-hebrew)',
+        fontSize: 13,
+        fontWeight: 700,
+        cursor: 'pointer',
+        transition: 'transform 0.1s var(--ease-out, ease-out)',
+      }}
+    >
+      <Calculator size={15} aria-hidden="true" />
+      מחשבון 1RM
+    </button>
   );
 }
 
@@ -145,6 +173,20 @@ export const StrengthSection = memo(function StrengthSection({
   const [filter, setFilter] = useState<StrengthFilter>('all');
   const [showAllPRs, setShowAllPRs] = useState(false);
   const [isPRBoardOpen, setIsPRBoardOpen] = useState(false);
+  const [isCalcOpen, setIsCalcOpen] = useState(false);
+  const [calcPrefill, setCalcPrefill] = useState<{
+    weight?: number;
+    reps?: number;
+    exerciseName?: string;
+  }>({});
+
+  const openCalculator = useCallback(
+    (prefill?: { weight?: number; reps?: number; exerciseName?: string }) => {
+      setCalcPrefill(prefill ?? {});
+      setIsCalcOpen(true);
+    },
+    []
+  );
 
   const visible = useMemo(() => {
     const base = sortExerciseProgress(filterExerciseProgress(progress, filter), sort);
@@ -172,35 +214,73 @@ export const StrengthSection = memo(function StrengthSection({
   // ── Fully empty: no strength points and no PRs ──────────────────────────────
   if (progress.length === 0 && prBoard.length === 0) {
     return (
-      <SectionCard rail={false} style={{ padding: 20 }}>
-        <div className="flex flex-col items-center py-12 text-center gap-3">
-          <Dumbbell size={36} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-          <p
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 18,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
-            אין נתוני כוח עדיין
-          </p>
-          <p style={{ fontFamily: 'var(--font-hebrew)', fontSize: 13, color: 'var(--fs-muted)' }}>
-            השלימו אימונים עם משקלים כדי לעקוב אחרי ההתקדמות בכל תרגיל.
-          </p>
-        </div>
-      </SectionCard>
+      <>
+        <SectionCard rail={false} style={{ padding: 20 }}>
+          <div className="flex flex-col items-center py-12 text-center gap-3">
+            <Dumbbell size={36} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+            <p
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 18,
+                fontWeight: 600,
+                color: 'var(--fs-ink)',
+              }}
+            >
+              אין נתוני כוח עדיין
+            </p>
+            <p style={{ fontFamily: 'var(--font-hebrew)', fontSize: 13, color: 'var(--fs-muted)' }}>
+              השלימו אימונים עם משקלים כדי לעקוב אחרי ההתקדמות בכל תרגיל.
+            </p>
+            <div className="pt-2">
+              <OneRmCalculatorButton onClick={() => openCalculator()} />
+            </div>
+          </div>
+        </SectionCard>
+
+        <OneRepMaxCalculatorSheet
+          isOpen={isCalcOpen}
+          onClose={() => setIsCalcOpen(false)}
+          initialWeight={calcPrefill.weight}
+          initialReps={calcPrefill.reps}
+          exerciseName={calcPrefill.exerciseName}
+        />
+      </>
     );
   }
 
   const easeOut: [number, number, number, number] = [0.16, 1, 0.3, 1];
   const transition = reduced ? { duration: 0 } : { duration: 0.18, ease: easeOut };
 
+  const activeLiftPrefill = (() => {
+    const target = selectedProgress ?? (isDesktop ? desktopActiveProgress : null) ?? progress[0];
+    if (target) {
+      return {
+        weight: target.latestTopWeight,
+        reps: target.latestTopReps,
+        exerciseName: exerciseLabel(target.exerciseName),
+      };
+    }
+    const topPr = prBoard[0];
+    if (topPr) {
+      return {
+        weight: topPr.weight,
+        reps: topPr.reps,
+        exerciseName: exerciseLabel(topPr.exerciseName),
+      };
+    }
+    return undefined;
+  })();
+
   const masterListContent = (
     <div className="space-y-4">
       {progress.length > 0 ? (
         <>
-          <StrengthVerdict summary={summary} />
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <StrengthVerdict summary={summary} />
+            </div>
+            <OneRmCalculatorButton onClick={() => openCalculator(activeLiftPrefill)} />
+          </div>
 
           {/* Compact weekly MEV/MAV/MRV set volume tracker */}
           <MuscleVolumeLandmarks sessions={sessions} compact />
@@ -334,16 +414,19 @@ export const StrengthSection = memo(function StrengthSection({
         </>
       ) : (
         <SectionCard rail={false} style={{ padding: 20 }}>
-          <p
-            style={{
-              fontFamily: 'var(--font-hebrew)',
-              fontSize: 13,
-              color: 'var(--fs-muted)',
-              textAlign: 'center',
-            }}
-          >
-            עוד לא נצברו מספיק נתונים למגמות כוח — השיאים שלכם למטה.
-          </p>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p
+              style={{
+                fontFamily: 'var(--font-hebrew)',
+                fontSize: 13,
+                color: 'var(--fs-muted)',
+                margin: 0,
+              }}
+            >
+              עוד לא נצברו מספיק נתונים למגמות כוח — השיאים שלכם למטה.
+            </p>
+            <OneRmCalculatorButton onClick={() => openCalculator(activeLiftPrefill)} />
+          </div>
         </SectionCard>
       )}
 
@@ -530,49 +613,81 @@ export const StrengthSection = memo(function StrengthSection({
   // Desktop (>= 1024px): Master-Detail split — exercise list stays visible beside the live curve
   if (isDesktop && desktopActiveProgress) {
     return (
-      <div className="grid grid-cols-12 gap-6 items-start">
-        <div className="col-span-5 min-w-0">{masterListContent}</div>
-        <div className="col-span-7 sticky top-20 min-w-0">
-          <ExerciseDetail
-            key={desktopActiveProgress.exerciseName}
-            progress={desktopActiveProgress}
-            sessions={sessions}
-            onBack={() => setSelected(null)}
-            hideBackButton
-          />
+      <>
+        <div className="grid grid-cols-12 gap-6 items-start">
+          <div className="col-span-5 min-w-0">{masterListContent}</div>
+          <div className="col-span-7 sticky top-20 min-w-0">
+            <ExerciseDetail
+              key={desktopActiveProgress.exerciseName}
+              progress={desktopActiveProgress}
+              sessions={sessions}
+              onBack={() => setSelected(null)}
+              hideBackButton
+            />
+          </div>
         </div>
-      </div>
+
+        <OneRepMaxCalculatorSheet
+          isOpen={isCalcOpen}
+          onClose={() => setIsCalcOpen(false)}
+          initialWeight={calcPrefill.weight}
+          initialReps={calcPrefill.reps}
+          exerciseName={calcPrefill.exerciseName}
+        />
+      </>
     );
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {selectedProgress ? (
-        <m.div
-          key="detail"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={transition}
-        >
-          <ExerciseDetail
-            progress={selectedProgress}
-            sessions={sessions}
-            onBack={() => setSelected(null)}
-          />
-        </m.div>
-      ) : (
-        <m.div
-          key="list"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={transition}
-        >
-          {masterListContent}
-        </m.div>
-      )}
-    </AnimatePresence>
+    <>
+      <AnimatePresence mode="wait" initial={false}>
+        {selectedProgress ? (
+          <m.div
+            key="detail"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={transition}
+            className="space-y-3"
+          >
+            <div className="flex justify-end">
+              <OneRmCalculatorButton
+                onClick={() =>
+                  openCalculator({
+                    weight: selectedProgress.latestTopWeight,
+                    reps: selectedProgress.latestTopReps,
+                    exerciseName: exerciseLabel(selectedProgress.exerciseName),
+                  })
+                }
+              />
+            </div>
+            <ExerciseDetail
+              progress={selectedProgress}
+              sessions={sessions}
+              onBack={() => setSelected(null)}
+            />
+          </m.div>
+        ) : (
+          <m.div
+            key="list"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={transition}
+          >
+            {masterListContent}
+          </m.div>
+        )}
+      </AnimatePresence>
+
+      <OneRepMaxCalculatorSheet
+        isOpen={isCalcOpen}
+        onClose={() => setIsCalcOpen(false)}
+        initialWeight={calcPrefill.weight}
+        initialReps={calcPrefill.reps}
+        exerciseName={calcPrefill.exerciseName}
+      />
+    </>
   );
 });
 
