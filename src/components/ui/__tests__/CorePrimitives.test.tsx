@@ -3,8 +3,9 @@ import { LazyMotion, domMax } from 'framer-motion';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../Button';
 import { Card } from '../Card';
-import { SegmentedControl, resolveSegmentKeyIndex } from '../SegmentedControl';
+import { SegmentedControl } from '../SegmentedControl';
 import { Sheet } from '../Sheet';
+import { resolveSegmentKeyIndex } from '../segmentedControlUtils';
 
 vi.mock('../../../utils/haptics', () => ({
   triggerHaptic: vi.fn(),

@@ -101,25 +101,12 @@ export const StepPathTimeline = memo(function StepPathTimeline({
                   ? { duration: 0 }
                   : { duration: 0.28, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }
               }
-              style={{
-                position: 'relative',
-                zIndex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                gap: 5,
-                minWidth: 0,
-              }}
+              className="relative z-[1] flex flex-col items-center text-center gap-[5px] min-w-0"
             >
               <span
                 aria-hidden="true"
+                className="size-[30px] rounded-full grid place-items-center text-xs font-bold"
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 9999,
-                  display: 'grid',
-                  placeItems: 'center',
                   background: isDone
                     ? 'var(--fs-accent)'
                     : isCurrent
@@ -135,8 +122,6 @@ export const StepPathTimeline = memo(function StepPathTimeline({
                       ? 'var(--fs-accent-text)'
                       : 'var(--fs-muted)',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
                   boxShadow: isCurrent
                     ? '0 0 14px color-mix(in srgb, var(--fs-accent) 36%, transparent)'
                     : 'none',
@@ -158,11 +143,10 @@ export const StepPathTimeline = memo(function StepPathTimeline({
               {item.sublabel && (
                 <span
                   dir="ltr"
+                  className="text-xs tabular-nums"
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 10,
                     color: 'var(--fs-muted)',
-                    fontVariantNumeric: 'tabular-nums',
                   }}
                 >
                   {item.sublabel}
@@ -193,16 +177,7 @@ export const StepPathTimeline = memo(function StepPathTimeline({
           aria-hidden="true"
           viewBox="0 0 12 100"
           preserveAspectRatio="none"
-          style={{
-            position: 'absolute',
-            insetInlineStart: 9,
-            top: 16,
-            bottom: 16,
-            width: 12,
-            height: 'calc(100% - 32px)',
-            pointerEvents: 'none',
-            zIndex: 0,
-          }}
+          className="absolute start-[9px] top-4 bottom-4 w-3 h-[calc(100%-32px)] pointer-events-none z-0"
         >
           <line
             x1="6"
@@ -248,14 +223,8 @@ export const StepPathTimeline = memo(function StepPathTimeline({
         >
           <span
             aria-hidden="true"
+            className="inline-flex items-center justify-center size-[30px] shrink-0 rounded-full text-[12.5px] font-bold"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 30,
-              height: 30,
-              flexShrink: 0,
-              borderRadius: 999,
               background:
                 step.status === 'current'
                   ? 'color-mix(in srgb, var(--fs-accent) 20%, var(--fs-surface))'
@@ -266,8 +235,6 @@ export const StepPathTimeline = memo(function StepPathTimeline({
                   : '1.5px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
               color: 'var(--fs-accent-text)',
               fontFamily: 'var(--font-mono)',
-              fontSize: 12.5,
-              fontWeight: 700,
               boxShadow:
                 step.status === 'current'
                   ? '0 0 12px color-mix(in srgb, var(--fs-accent) 30%, transparent)'

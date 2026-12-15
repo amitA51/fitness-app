@@ -13,7 +13,7 @@ import { type Zone, zoneColor } from '../../utils/zoneColor';
 interface HeroStatProps {
   value: ReactNode;
   label: string;
-  /** Small unit suffix (e.g. ק"ג, %). */
+  /** Small unit suffix (e.g. ק״ג, %). */
   unit?: string;
   zone?: Zone;
   /** Display font-size of the hero number in px. Default 40. */
@@ -52,7 +52,7 @@ export function HeroStat({ value, label, unit, zone, size = 40, align = 'start' 
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: Math.max(10, Math.round(size * 0.28)),
+              fontSize: Math.max(12, Math.round(size * 0.28)),
               fontWeight: 700,
               color: 'var(--fs-muted)',
             }}
@@ -63,9 +63,9 @@ export function HeroStat({ value, label, unit, zone, size = 40, align = 'start' 
       </span>
       <span
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-body)',
+          fontSize: 12,
+          letterSpacing: 'normal',
           color: 'var(--fs-muted)',
         }}
       >

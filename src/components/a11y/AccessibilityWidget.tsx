@@ -94,26 +94,17 @@ function ToggleTile({
       onClick={onClick}
       aria-pressed={cycling ? undefined : active}
       aria-label={accessibleName}
-      className="focus-ring flex flex-col items-center justify-center gap-1.5 text-center transition-ui active:scale-[0.98]"
+      className="focus-ring flex flex-col items-center justify-center gap-1.5 text-center transition-ui active:scale-[0.98] motion-reduce:active:scale-100 min-h-[92px] min-w-[44px] px-2 py-3 rounded-[var(--radius-xl)] cursor-pointer"
       style={{
-        minHeight: 92,
-        minWidth: 44,
-        padding: '12px 8px',
-        borderRadius: 'var(--radius-xl)',
         background: active ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
         color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
         border: active ? '2px solid var(--fs-edge)' : '1px solid var(--color-border)',
-        cursor: 'pointer',
       }}
     >
       <Icon size={20} aria-hidden="true" strokeWidth={2.1} />
       <span
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: '13px',
-          fontWeight: 600,
-          lineHeight: 1.25,
-        }}
+        className="text-[13px] font-semibold leading-tight"
+        style={{ fontFamily: 'var(--font-body)' }}
       >
         {label}
       </span>
@@ -121,12 +112,9 @@ function ToggleTile({
         <span
           aria-hidden="true"
           dir={ltrValue ? 'ltr' : undefined}
-          className={ltrValue ? 'kinetic-number' : undefined}
+          className={`${ltrValue ? 'kinetic-number ' : ''}text-xs font-bold leading-tight`}
           style={{
             fontFamily: 'var(--font-body)',
-            fontSize: '11px',
-            fontWeight: 700,
-            lineHeight: 1.2,
             color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
             opacity: active ? 0.9 : 1,
           }}
@@ -136,11 +124,9 @@ function ToggleTile({
       ) : (
         <span
           aria-hidden="true"
+          className="text-xs font-semibold leading-tight"
           style={{
             fontFamily: 'var(--font-body)',
-            fontSize: '11px',
-            fontWeight: 600,
-            lineHeight: 1.2,
             color: active ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
             opacity: active ? 0.9 : 1,
           }}
@@ -287,9 +273,9 @@ export function AccessibilityWidget({
     <>
       {/* Live region rendered OUTSIDE the modal portal so screen-reader
           announcements survive closing the panel. */}
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      <output aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
-      </div>
+      </output>
 
       {showFloatingTrigger && (
         <button
@@ -300,17 +286,12 @@ export function AccessibilityWidget({
           aria-expanded={open}
           aria-controls="a11y-widget-panel"
           aria-keyshortcuts="Alt+A"
-          className="fixed bottom-6 start-6 z-40 focus-ring flex items-center justify-center rounded-full transition-ui active:scale-[0.96]"
+          className="fixed bottom-6 start-6 z-40 focus-ring flex items-center justify-center size-12 min-w-[44px] min-h-[44px] rounded-full cursor-pointer transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
           style={{
-            width: 48,
-            height: 48,
-            minWidth: 44,
-            minHeight: 44,
             background: 'var(--btn-primary-bg)',
             color: 'var(--btn-primary-text)',
             border: anyActive ? '2px solid var(--fs-accent)' : '1px solid var(--fs-edge)',
             boxShadow: anyActive ? 'var(--shadow-glow-accent)' : 'var(--shadow-elevated)',
-            cursor: 'pointer',
           }}
         >
           <Accessibility size={22} aria-hidden="true" />
@@ -379,34 +360,27 @@ export function AccessibilityWidget({
                 <h2
                   id={titleId}
                   data-sheet-drag-handle
-                  className="cursor-grab lg:cursor-default"
+                  className="cursor-grab lg:cursor-default m-0 text-[19px] font-bold leading-tight tracking-[-0.02em] touch-none"
                   style={{
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: '19px',
-                    letterSpacing: '-0.02em',
                     color: 'var(--fs-heading)',
-                    margin: 0,
-                    lineHeight: 1.2,
-                    touchAction: 'none',
                   }}
                 >
                   העדפות נגישות
                 </h2>
                 <p
+                  className="mt-0.5 mb-0 text-xs"
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: '12px',
                     color: 'var(--fs-muted)',
-                    margin: '2px 0 0',
                   }}
                 >
                   קיצור מקלדת:{' '}
                   <kbd
                     dir="ltr"
+                    className="text-xs"
                     style={{
                       fontFamily: 'var(--font-mono)',
-                      fontSize: '11px',
                       color: 'var(--fs-ink)',
                     }}
                   >
@@ -420,17 +394,11 @@ export function AccessibilityWidget({
               type="button"
               onClick={handleClose}
               aria-label="סגירת תפריט נגישות"
-              className="focus-ring inline-flex items-center justify-center shrink-0 transition-colors"
+              className="focus-ring inline-flex items-center justify-center shrink-0 size-11 min-w-[44px] min-h-[44px] rounded-full cursor-pointer transition-colors"
               style={{
-                width: 44,
-                height: 44,
-                minWidth: 44,
-                minHeight: 44,
-                borderRadius: 'var(--radius-full)',
                 color: 'var(--fs-ink)',
                 background: 'var(--fs-surface-2)',
                 border: '1px solid var(--color-border)',
-                cursor: 'pointer',
               }}
             >
               <X size={18} aria-hidden="true" />
@@ -525,18 +493,12 @@ export function AccessibilityWidget({
             <button
               type="button"
               onClick={handleReset}
-              className="focus-ring inline-flex items-center justify-center gap-2 px-4 transition-ui active:scale-[0.98]"
+              className="focus-ring inline-flex items-center justify-center gap-2 px-4 min-h-[44px] min-w-[44px] rounded-full text-sm font-semibold cursor-pointer transition-ui active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
-                minHeight: 44,
-                minWidth: 44,
-                borderRadius: 'var(--radius-full)',
                 background: 'var(--fs-surface-2)',
                 color: 'var(--fs-ink)',
                 border: '1px solid var(--color-border)',
                 fontFamily: 'var(--font-body)',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
               }}
             >
               <RotateCcw size={15} aria-hidden="true" />

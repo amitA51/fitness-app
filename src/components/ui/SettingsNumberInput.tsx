@@ -23,26 +23,19 @@ export function NumberInput({ value, onChange, min, max, placeholder, unit }: Nu
         value={value}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         placeholder={placeholder}
+        className="w-20 min-h-[44px] py-1.5 px-2.5 text-end text-sm rounded-xl"
         style={{
-          width: '80px',
-          minHeight: '44px',
-          paddingBlock: '6px',
-          paddingInline: '10px',
-          textAlign: 'end',
           fontFamily: 'var(--font-mono)',
-          fontSize: '14px',
           backgroundColor: 'var(--fs-surface)',
           border: '1px solid var(--fs-surface-2)',
-          borderRadius: 12,
           color: 'var(--fs-ink)',
         }}
       />
       {unit && (
         <span
+          className="text-xs tracking-[-0.01em]"
           style={{
             fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
-            letterSpacing: '-0.01em',
             color: 'var(--fs-muted)',
           }}
         >

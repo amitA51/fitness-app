@@ -282,24 +282,12 @@ const Badge = memo(function Badge({ count }: { count: number }) {
   return (
     <span
       dir="ltr"
-      className="js-nav-badge kinetic-number"
+      className="js-nav-badge kinetic-number absolute -top-1.5 -end-2.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full text-xs font-bold leading-[18px] justify-center"
       aria-hidden="true"
       style={{
-        position: 'absolute',
-        top: -6,
-        insetInlineEnd: -10,
-        zIndex: 20,
-        minWidth: 16,
-        height: 16,
-        padding: '0 4px',
-        borderRadius: 999,
         background: 'var(--fs-accent)',
         color: 'var(--color-ink-on-accent)',
         fontFamily: 'var(--font-mono)',
-        fontSize: 9,
-        fontWeight: 700,
-        lineHeight: '16px',
-        justifyContent: 'center',
       }}
     >
       {count > 9 ? '9+' : count}
@@ -308,7 +296,7 @@ const Badge = memo(function Badge({ count }: { count: number }) {
 });
 
 const TAB_CLASS =
-  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-[color,transform] duration-150 ease-out active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-xl';
+  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-[color,transform] duration-150 ease-out active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-xl';
 
 function BottomNav() {
   const { pathname } = useLocation();
@@ -704,7 +692,7 @@ function BottomNav() {
                           e.preventDefault();
                           handleMoreNavigate(path);
                         }}
-                        className="relative flex items-center gap-3.5 w-full min-h-[56px] px-3.5 py-2.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:active:scale-100 hover:bg-[var(--fs-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fs-accent)]"
+                        className="relative flex items-center gap-3.5 w-full min-h-[56px] px-3.5 py-2.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:active:scale-100 hover:bg-[var(--fs-overlay-hover)] focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fs-accent)]"
                         style={{
                           background: isActive
                             ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
@@ -781,20 +769,12 @@ function BottomNav() {
                         {showBadge && (
                           <span
                             dir="ltr"
-                            className="kinetic-number shrink-0"
+                            className="kinetic-number shrink-0 min-w-[22px] h-[22px] px-1.5 rounded-full text-xs font-bold leading-[22px] justify-center"
                             aria-hidden="true"
                             style={{
-                              minWidth: 22,
-                              height: 22,
-                              padding: '0 6px',
-                              borderRadius: 999,
                               background: 'var(--fs-accent)',
                               color: 'var(--color-ink-on-accent)',
                               fontFamily: 'var(--font-mono)',
-                              fontSize: 11,
-                              fontWeight: 700,
-                              lineHeight: '22px',
-                              justifyContent: 'center',
                             }}
                           >
                             {unread > 9 ? '9+' : unread}

@@ -84,7 +84,7 @@ export const AnnualInput = memo(function AnnualInput({
             'w-full h-14 transition-ui duration-200',
             'text-base',
             'placeholder:opacity-60',
-            'focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--fs-focus-ring)]',
+            'focus-ring focus-visible:shadow-[0_0_0_3px_var(--fs-focus-ring)]',
             icon ? 'ps-12 pe-4' : 'px-4',
             suffix ? 'pe-12' : '',
             disabled ? 'opacity-50 cursor-not-allowed' : ''

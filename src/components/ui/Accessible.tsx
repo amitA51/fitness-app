@@ -47,21 +47,19 @@ export const LiveRegion: React.FC<LiveRegionProps> = ({
   politeness = 'polite',
   clearAfter,
 }) => {
-  const [currentMessage, setCurrentMessage] = useState(message);
+  const [clearedMessage, setClearedMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setCurrentMessage(message);
-
-    if (clearAfter && message) {
-      const timer = setTimeout(() => setCurrentMessage(''), clearAfter);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
+    if (!clearAfter || !message) return undefined;
+    const timer = setTimeout(() => setClearedMessage(message), clearAfter);
+    return () => clearTimeout(timer);
   }, [message, clearAfter]);
 
+  const currentMessage = clearAfter && clearedMessage === message ? '' : message;
+
   return (
-    <div role="status" aria-live={politeness} aria-atomic="true" className="sr-only">
+    <output aria-live={politeness} aria-atomic="true" className="sr-only">
       {currentMessage}
-    </div>
+    </output>
   );
 };

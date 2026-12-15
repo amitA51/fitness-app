@@ -30,16 +30,14 @@ export const SegmentedMiniTicks = memo(function SegmentedMiniTicks({
   const [revealed, setRevealed] = useState(reduced);
 
   useEffect(() => {
-    if (reduced) {
-      setRevealed(true);
-      return;
-    }
+    if (reduced) return;
     const id = window.setTimeout(() => setRevealed(true), delayMs + 40);
     return () => window.clearTimeout(id);
   }, [delayMs, reduced]);
 
+  const isRevealed = reduced || revealed;
   const clamped = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
-  const activeCount = revealed ? Math.round((clamped / 100) * count) : 0;
+  const activeCount = isRevealed ? Math.round((clamped / 100) * count) : 0;
 
   return (
     <div
@@ -67,12 +65,8 @@ export const SegmentedMiniTicks = memo(function SegmentedMiniTicks({
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed bar count geometry
             key={i}
             aria-hidden="true"
+            className={`rounded-full min-w-[2px] ${isHead ? 'flex-[0_0_3.5px] max-w-[4px] h-[15px]' : 'flex-1 max-w-[3px] h-[10px]'}`}
             style={{
-              flex: isHead ? '0 0 3.5px' : '1 1 0',
-              maxWidth: isHead ? 4 : 3,
-              minWidth: 2,
-              height: isHead ? 15 : 10,
-              borderRadius: 9999,
               background: isActive ? color : 'var(--atmo-tick-inactive)',
               opacity,
               boxShadow: isHead ? `0 0 8px ${color}` : 'none',

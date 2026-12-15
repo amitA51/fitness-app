@@ -448,7 +448,7 @@ function bandOf(): Band | null {
   gl.attachShader(program, fs)
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.warn('[sweep] the band shader failed to compile', gl.getShaderInfoLog(fs))
+    if (import.meta.env.DEV) console.warn('[sweep] the band shader failed to compile', gl.getShaderInfoLog(fs))
     return null
   }
   gl.useProgram(program)
@@ -1023,7 +1023,13 @@ function veilOf({ zone, along, lag, center, sideways, far }: { zone: number; alo
 let playing = false
 
 /** Whether a sweep can play here and now: not on a hidden page, not under reduced motion, and with view transitions. */
-const canSweep = () => typeof document !== 'undefined' && !document.hidden && typeof document.startViewTransition === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
+const canSweep = () =>
+  typeof document !== 'undefined' &&
+  !document.hidden &&
+  typeof document.startViewTransition === 'function' &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  !document.documentElement.classList.contains('reduce-motion') &&
+  !document.documentElement.classList.contains('a11y-reduce-motion')
 
 /**
  * The page's lean towards a point, around what was pressed. That one is left as it is, live, and

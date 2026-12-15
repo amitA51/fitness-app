@@ -69,7 +69,7 @@ export const InsightBanner = memo(function InsightBanner({
         onClick={onClick}
         data-atmo={tone}
         aria-label={ariaLabel}
-        className={`atmo-insight-banner focus-ring active:scale-[0.985] ${className}`}
+        className={`atmo-insight-banner focus-ring active:scale-[0.985] motion-reduce:active:scale-100 ${className}`}
         style={{ cursor: 'pointer' }}
       >
         {inner}

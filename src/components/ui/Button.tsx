@@ -156,7 +156,7 @@ type EditorialVariant = 'editorial' | 'editorial-secondary' | 'editorial-ghost';
 
 const EDITORIAL_BASE =
   'ui-btn-base h-[52px] px-6 text-[17px] font-semibold tracking-normal whitespace-nowrap ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ' +
+  'focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ' +
   'focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] ' +
   'disabled:opacity-40 disabled:cursor-not-allowed ' +
   'inline-flex items-center justify-center gap-3 cursor-pointer';
@@ -322,7 +322,7 @@ export const Button: React.FC<ButtonProps> = ({
         type={type}
         disabled={disabled || busy}
         aria-busy={busy || undefined}
-        className={`ui-btn-base whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
+        className={`ui-btn-base whitespace-nowrap focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
         style={{
           ...FS_BASE_STYLE,
           cursor: disabled || busy ? 'not-allowed' : 'pointer',
@@ -353,7 +353,7 @@ export const Button: React.FC<ButtonProps> = ({
         relative inline-flex items-center justify-center cursor-pointer
         whitespace-nowrap touch-manipulation
         font-[var(--font-body)] font-semibold tracking-normal
-        focus-visible:outline-none
+        focus-visible:outline-2 focus-visible:outline-transparent
         focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]
         focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]
         disabled:pointer-events-none
@@ -402,7 +402,7 @@ export const Button: React.FC<ButtonProps> = ({
         <>
           {/* Spinner inherits currentColor; sharp edges via border-current */}
           <span
-            className="shrink-0 w-[18px] h-[18px] border-2 border-current border-t-transparent rounded-full animate-spin motion-reduce:animate-none"
+            className="shrink-0 size-[18px] border-2 border-current border-t-transparent rounded-full animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
           {loadingLabel ? <span className="ms-1.5">{loadingLabel}</span> : null}
@@ -417,7 +417,7 @@ export const Button: React.FC<ButtonProps> = ({
           {arrowIcon && (
             <span
               className="
-              shrink-0 ms-1.5 w-7 h-7
+              shrink-0 ms-1.5 size-7
               bg-[var(--fs-accent)] text-[var(--color-ink-on-accent)]
               flex items-center justify-center
             "

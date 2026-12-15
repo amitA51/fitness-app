@@ -57,28 +57,27 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
   const clampedTarget = Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) : 0;
 
   // Start at 0 on initial mount (when motion is allowed) so the arc sweeps in gracefully.
-  const [displayProgress, setDisplayProgress] = useState<number>(() =>
+  const [animatedProgress, setAnimatedProgress] = useState<number>(() =>
     reduced ? clampedTarget : 0
   );
+  const displayProgress = reduced ? clampedTarget : animatedProgress;
   const currentRef = useRef(displayProgress);
   currentRef.current = displayProgress;
 
   useEffect(() => {
-    if (reduced) {
-      setDisplayProgress(clampedTarget);
-      return;
-    }
+    if (reduced) return;
 
     const from = currentRef.current;
     const to = clampedTarget;
+    let rafId = 0;
+
     if (Math.abs(to - from) < 0.05) {
-      setDisplayProgress(to);
-      return;
+      rafId = requestAnimationFrame(() => setAnimatedProgress(to));
+      return () => cancelAnimationFrame(rafId);
     }
 
     const duration = 520;
     const startTime = performance.now();
-    let rafId = 0;
 
     const step = (now: number) => {
       const elapsed = now - startTime;
@@ -86,7 +85,7 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
       // Cubic ease-out for crisp responsive settling
       const eased = 1 - (1 - t) ** 3;
       const next = from + (to - from) * eased;
-      setDisplayProgress(next);
+      setAnimatedProgress(next);
       if (t < 1) {
         rafId = requestAnimationFrame(step);
       }
@@ -215,17 +214,8 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
 
         {/* Center primary readout positioned neatly inside the horseshoe */}
         <div
-          style={{
-            position: 'absolute',
-            insetInline: 46,
-            bottom: compact ? 10 : 12,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            textAlign: 'center',
-            pointerEvents: 'none',
-          }}
+          className="absolute inset-x-[46px] flex flex-col items-center justify-end text-center pointer-events-none"
+          style={{ bottom: compact ? 10 : 12 }}
         >
           <div
             dir="ltr"

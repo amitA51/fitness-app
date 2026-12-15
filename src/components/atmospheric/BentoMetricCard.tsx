@@ -119,14 +119,13 @@ export const BentoMetricCard = memo(function BentoMetricCard({
   }
 
   return (
-    <div
+    <section
       data-atmo={tone}
-      role="region"
       aria-label={ariaLabel ?? label}
       className={`atmo-bento-card ${className}`}
     >
       {content}
-    </div>
+    </section>
   );
 });
 

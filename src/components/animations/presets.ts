@@ -19,9 +19,9 @@ export const ANIMATION_PRESETS = {
     exit: { opacity: 0, y: 20 },
   },
   scale: {
-    initial: { opacity: 0, scale: 0.9 },
+    initial: { opacity: 0, scale: 0.95 },
     animate: { opacity: 1, scale: 1 },
-    exit: { opacity: 0, scale: 0.9 },
+    exit: { opacity: 0, scale: 0.95 },
   },
   bounce: {
     initial: { opacity: 0, y: 50 },

@@ -284,19 +284,24 @@ html.dark .fs-surface-card-soft {
   transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
   box-shadow: inset 0 0.5px 0 var(--fs-surface-shine-strong), inset 0 -1px 0
     color-mix(in srgb, var(--color-border) 55%, transparent), var(--elevation-1);
-  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .holo-slab-card:hover {
+    will-change: transform;
     box-shadow: inset 0 0.5px 0 var(--fs-surface-shine-strong), 0 10px 24px -8px
       rgba(19, 35, 39, 0.18), 0 0 0 1px color-mix(in srgb, var(--fs-accent) 28%, transparent);
   }
 
   html.dark .holo-slab-card:hover {
+    will-change: transform;
     box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.16), 0 12px 28px -10px rgba(0, 0, 0, 0.72), 0
       0 20px -8px color-mix(in srgb, var(--fs-accent) 28%, transparent);
   }
+}
+
+.holo-slab-card:active {
+  will-change: transform;
 }
 
 .holo-slab-foil {
@@ -309,7 +314,7 @@ html.dark .fs-surface-card-soft {
     118deg,
     transparent 12%,
     color-mix(in srgb, var(--fs-accent) 26%, transparent) 34%,
-    color-mix(in srgb, var(--fs-signal) 22%, transparent) 49%,
+    color-mix(in srgb, var(--fs-accent) 20%, #ffffff 14%) 49%,
     color-mix(in srgb, var(--fs-accent-2) 24%, transparent) 66%,
     transparent 86%
   );
@@ -355,7 +360,7 @@ html.dark .fs-surface-card-soft {
   transform: translateZ(14px);
 }
 
-/* ── 8. Glow Ring Orb — orbiting mint-teal-lime ring (Scrolltide Glow Ring) ─ */
+/* ── 8. Glow Ring Orb — orbiting mint-teal specular ring (Scrolltide Glow Ring) ─ */
 @property --glow-ring-angle {
   syntax: "<angle>";
   inherits: false;
@@ -387,7 +392,7 @@ html.dark .fs-surface-card-soft {
     from var(--glow-ring-angle),
     color-mix(in srgb, var(--fs-accent) 20%, transparent) 0deg,
     var(--fs-accent) 85deg,
-    var(--fs-signal) 155deg,
+    color-mix(in srgb, var(--fs-accent) 72%, #ffffff) 155deg,
     var(--fs-accent-2) 225deg,
     color-mix(in srgb, var(--fs-accent) 20%, transparent) 360deg
   );
@@ -409,7 +414,7 @@ html.dark .fs-surface-card-soft {
     from var(--glow-ring-angle),
     transparent 0deg,
     color-mix(in srgb, var(--fs-accent) 45%, transparent) 110deg,
-    color-mix(in srgb, var(--fs-signal) 35%, transparent) 165deg,
+    color-mix(in srgb, var(--fs-accent-2) 35%, transparent) 165deg,
     transparent 240deg
   );
   filter: blur(7px);
@@ -513,8 +518,11 @@ html.dark .nav-liquid-pill {
     animation: none !important;
   }
 
-  .holo-slab-card {
+  .holo-slab-card,
+  .holo-slab-card:hover,
+  .holo-slab-card:active {
     transform: none !important;
+    will-change: auto;
   }
 
   .liquid-glass-pill:active,
@@ -567,16 +575,31 @@ html.a11y-contrast-high .helio-week-trail {
 
 html.high-contrast .liquid-glass-rail,
 html.high-contrast .liquid-glass-pill,
+html.high-contrast .liquid-glass-pill--accent,
 html.high-contrast .liquid-glass-active-pill,
 html.high-contrast .glass-nav,
+html.high-contrast .fs-surface-card,
+html.high-contrast .fs-surface-card-soft,
+html.high-contrast .holo-slab-card,
+html.high-contrast .holo-slab-card:hover,
 html.a11y-contrast-high .liquid-glass-rail,
 html.a11y-contrast-high .liquid-glass-pill,
+html.a11y-contrast-high .liquid-glass-pill--accent,
 html.a11y-contrast-high .liquid-glass-active-pill,
-html.a11y-contrast-high .glass-nav {
+html.a11y-contrast-high .glass-nav,
+html.a11y-contrast-high .fs-surface-card,
+html.a11y-contrast-high .fs-surface-card-soft,
+html.a11y-contrast-high .holo-slab-card,
+html.a11y-contrast-high .holo-slab-card:hover {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   background: var(--fs-surface) !important;
   border: 2px solid var(--fs-edge) !important;
+  box-shadow: none !important;
+}
+
+html.high-contrast .nav-liquid-pill,
+html.a11y-contrast-high .nav-liquid-pill {
   box-shadow: none !important;
 }
 

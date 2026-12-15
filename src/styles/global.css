@@ -369,7 +369,7 @@ body {
 
   .data-strip .lbl {
     font-family: var(--font-body);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     letter-spacing: -0.01em;
     color: var(--fs-muted);
@@ -527,8 +527,8 @@ body {
     display: none;
   }
 
-  .focus-ring {
-    outline: none;
+  .focus-ring:focus:not(:focus-visible) {
+    outline: 2px solid transparent;
   }
 
   .focus-ring:focus-visible {
@@ -682,7 +682,6 @@ body {
    -slide-up / -fade-scale / -scale-in) were dropped: a permanent will-change pins
    every revealed row to its own layer forever after its single animation ends,
    which is dead memory across long lists (§3/§11). */
-.animate-shimmer,
 .animate-spin,
 .animate-float {
   will-change: transform, opacity;

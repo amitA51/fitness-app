@@ -324,7 +324,7 @@ h4,
 }
 
 :focus:not(:focus-visible) {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 ::selection {

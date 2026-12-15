@@ -36,7 +36,8 @@ export const SkeletonBox: React.FC<SkeletonProps> = ({
   shimmer = true,
 }) => (
   <div
-    className={`${shimmer ? 'premium-shimmer' : ''} ${className}`.trim()}
+    aria-hidden="true"
+    className={`${shimmer ? 'premium-shimmer' : 'bg-[var(--fs-surface-2)]'} ${className}`.trim()}
     style={{
       width: typeof width === 'number' ? `${width}px` : width,
       height: typeof height === 'number' ? `${height}px` : height,
@@ -51,7 +52,8 @@ export const SkeletonCircle: React.FC<{ size?: number; className?: string; shimm
   shimmer = true,
 }) => (
   <div
-    className={`${shimmer ? 'premium-shimmer' : ''} ${className}`.trim()}
+    aria-hidden="true"
+    className={`${shimmer ? 'premium-shimmer' : 'bg-[var(--fs-surface-2)]'} ${className}`.trim()}
     style={{
       width: `${size}px`,
       height: `${size}px`,

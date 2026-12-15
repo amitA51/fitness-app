@@ -133,16 +133,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         {errorMessage && (
           <p
             role="alert"
+            className="m-0 px-3 py-2.5 rounded-[var(--radius-md)] font-semibold leading-normal"
             style={{
-              margin: 0,
-              padding: '10px 12px',
               color: 'var(--color-error-fg)',
               background: 'var(--color-error-muted)',
-              borderRadius: 'var(--radius-md)',
               fontFamily: 'var(--font-body)',
               fontSize: 'var(--text-body-sm)',
-              fontWeight: 600,
-              lineHeight: 'var(--leading-normal)',
             }}
           >
             {errorMessage}

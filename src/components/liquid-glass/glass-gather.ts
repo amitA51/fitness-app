@@ -252,7 +252,9 @@ function fieldOf(): Field | null {
   gl.attachShader(program, fs)
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] gather shader failed to compile', gl.getShaderInfoLog(s))
+    if (import.meta.env.DEV) {
+      for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] gather shader failed to compile', gl.getShaderInfoLog(s))
+    }
     return null
   }
   gl.useProgram(program)
@@ -503,7 +505,13 @@ function play(
 /** Whether the page can be gathered here and now: not under reduced motion, not on a hidden page, and with WebGL2. */
 export function canGather() {
   if (typeof window === 'undefined' || document.hidden) return false
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  if (
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.classList.contains('reduce-motion') ||
+    document.documentElement.classList.contains('a11y-reduce-motion')
+  ) {
+    return false
+  }
   return !!getGlassEngine() && !!fieldOf()
 }
 

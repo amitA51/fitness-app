@@ -63,6 +63,7 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
 
   // Continuous position in "step units" (e.g., 75.0 with step 0.1 → 750)
   const [floatSteps, setFloatSteps] = useState<number>(() => safeValue / step);
+  const [prevSafeValue, setPrevSafeValue] = useState<number>(safeValue);
   const [dragging, setDragging] = useState(false);
 
   const floatRef = useRef(floatSteps);
@@ -79,16 +80,16 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
   const minSteps = Math.round(min / step);
   const maxSteps = Math.round(max / step);
 
-  // Sync external edits (e.g., typing directly into the number input)
-  useEffect(() => {
-    if (dragging) return;
+  // Sync external edits during render (e.g., typing directly into the number input)
+  if (!dragging && prevSafeValue !== safeValue) {
+    setPrevSafeValue(safeValue);
     if (Math.abs(safeValue - lastEmittedRef.current) > step * 0.25) {
       const targetSteps = safeValue / step;
       floatRef.current = targetSteps;
       lastEmittedRef.current = safeValue;
       setFloatSteps(targetSteps);
     }
-  }, [safeValue, step, dragging]);
+  }
 
   const stopInertia = useCallback(() => {
     if (rafRef.current !== null) {
@@ -211,6 +212,18 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const majorSteps = Math.max(1, Math.round(majorStep / step));
+      if (e.key === 'Home') {
+        e.preventDefault();
+        stopInertia();
+        commitSteps(minSteps);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        stopInertia();
+        commitSteps(maxSteps);
+        return;
+      }
       let delta = 0;
       if (e.key === 'ArrowRight' || e.key === 'ArrowUp') delta = 1;
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') delta = -1;
@@ -222,7 +235,7 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
       stopInertia();
       commitSteps(Math.round(floatRef.current) + delta);
     },
-    [majorStep, step, stopInertia, commitSteps]
+    [majorStep, step, minSteps, maxSteps, stopInertia, commitSteps]
   );
 
   const applyNudge = useCallback(
@@ -315,40 +328,27 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
             return (
               <div
                 key={t.index}
+                className="absolute left-1/2 inset-y-0 flex flex-col items-center justify-start pt-2.5 pointer-events-none"
                 style={{
-                  position: 'absolute',
-                  left: '50%',
-                  top: 0,
-                  bottom: 0,
                   transform: `translate3d(calc(-50% + ${xOffset}px), 0, 0)`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  paddingTop: 10,
-                  pointerEvents: 'none',
                 }}
               >
                 <span
+                  className="rounded-full"
                   style={{
                     width: t.isMajor ? 2 : 1.25,
                     height: t.isMajor ? 24 : t.isHalf ? 16 : 10,
-                    borderRadius: 999,
                     background: t.isMajor ? 'var(--fs-ink)' : 'var(--fs-muted)',
                     opacity: t.isMajor ? 0.72 * distFade : 0.4 * distFade,
                   }}
                 />
                 {t.label !== undefined && (
                   <span
-                    className="kinetic-number"
+                    className="kinetic-number mt-1.5 text-xs font-semibold tabular-nums"
                     style={{
-                      marginTop: 6,
                       fontFamily: 'var(--font-mono)',
-                      fontSize: 10,
-                      fontWeight: 600,
                       color: 'var(--fs-muted)',
                       opacity: 0.85 * distFade,
-                      fontVariantNumeric: 'tabular-nums',
                     }}
                   >
                     {t.label}
@@ -362,32 +362,17 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
         {/* Fixed mint center needle */}
         <div
           aria-hidden="true"
+          className="absolute left-1/2 inset-y-1 w-[3px] -translate-x-1/2 rounded-full pointer-events-none"
           style={{
-            position: 'absolute',
-            left: '50%',
-            top: 4,
-            bottom: 4,
-            width: 3,
-            transform: 'translateX(-50%)',
-            borderRadius: 999,
             background: 'var(--fs-accent)',
             boxShadow: '0 0 12px color-mix(in srgb, var(--fs-accent) 65%, transparent)',
-            pointerEvents: 'none',
           }}
         />
       </div>
 
       {/* Quick 1-tap delta nudges for sweaty fingers */}
       {nudges.length > 0 && (
-        <div
-          dir="ltr"
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
+        <div dir="ltr" className="flex justify-center gap-2 flex-wrap">
           {nudges.map((delta) => {
             const sign = delta > 0 ? '+' : '';
             return (
@@ -396,18 +381,10 @@ export const TunerRulerPicker = memo(function TunerRulerPicker({
                 type="button"
                 onClick={() => applyNudge(delta)}
                 aria-label={`${delta > 0 ? 'הוספת' : 'הפחתת'} ${Math.abs(delta)} ${unit}`}
-                className="liquid-glass-pill focus-ring"
+                className="liquid-glass-pill focus-ring min-w-[58px] min-h-[44px] px-3 rounded-full text-[12.5px] font-bold cursor-pointer tabular-nums"
                 style={{
-                  minWidth: 58,
-                  minHeight: 40,
-                  paddingInline: 12,
-                  borderRadius: 9999,
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
                   color: delta > 0 ? 'var(--fs-accent-text)' : 'var(--fs-ink)',
-                  cursor: 'pointer',
-                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {sign}

@@ -106,16 +106,10 @@ export const Sheet: React.FC<SheetProps> = ({
           <h2
             id={titleId}
             data-sheet-drag-handle
-            className="min-w-0 cursor-grab lg:cursor-default text-balance"
+            className="min-w-0 cursor-grab lg:cursor-default text-balance m-0 text-[20px] font-semibold tracking-[-0.02em] text-start touch-none"
             style={{
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 20,
-              letterSpacing: '-0.02em',
               color: 'var(--fs-heading)',
-              textAlign: 'start',
-              margin: 0,
-              touchAction: 'none',
             }}
           >
             {title}
@@ -124,7 +118,7 @@ export const Sheet: React.FC<SheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="סגירה"
-            className="sheet-close-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]"
+            className="sheet-close-btn focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]"
           >
             <X size={18} aria-hidden="true" />
           </button>

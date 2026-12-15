@@ -1,5 +1,4 @@
 import type React from 'react';
-import { forwardRef } from 'react';
 
 // ============================================================================
 // Card — the ONE canonical surface primitive for SparkOS.
@@ -28,6 +27,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Remove the default internal padding (24px). */
   noPadding?: boolean;
   className?: string;
+  ref?: React.Ref<HTMLDivElement>;
 }
 
 const variantStyle: Record<CardVariant, React.CSSProperties> = {
@@ -57,51 +57,45 @@ const variantStyle: Record<CardVariant, React.CSSProperties> = {
  * <Card variant="elevated">…</Card>
  * <Card variant="floating" interactive asymmetric onClick={open}>…</Card>
  */
-export const Card = forwardRef<HTMLDivElement, CardProps>(
-  (
-    {
-      children,
-      variant = 'elevated',
-      interactive = false,
-      asymmetric = false,
-      noPadding = false,
-      className = '',
-      style,
-      ...props
-    },
-    ref
-  ) => {
-    const radius = asymmetric ? 'var(--radius-asymmetric)' : 'var(--radius-2xl)';
+export function Card({
+  children,
+  variant = 'elevated',
+  interactive = false,
+  asymmetric = false,
+  noPadding = false,
+  className = '',
+  style,
+  ref,
+  ...props
+}: CardProps) {
+  const radius = asymmetric ? 'var(--radius-asymmetric)' : 'var(--radius-2xl)';
 
-    return (
-      <div
-        ref={ref}
-        className={[
-          'relative overflow-hidden',
-          variant === 'glass' ? 'glass-surface' : '',
-          variant === 'floating' ? 'ui-card-floating' : '',
-          interactive
-            ? 'magnetic-card cursor-pointer active:scale-[0.985] motion-reduce:active:scale-100'
-            : '',
-          'transition-ui duration-200',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        style={{
-          borderRadius: radius,
-          ...variantStyle[variant],
-          padding: noPadding ? undefined : 'var(--space-6)',
-          ...style,
-        }}
-        {...props}
-      >
-        {children}
-      </div>
-    );
-  }
-);
-
-Card.displayName = 'Card';
+  return (
+    <div
+      ref={ref}
+      className={[
+        'relative overflow-hidden',
+        variant === 'glass' ? 'glass-surface' : '',
+        variant === 'floating' ? 'ui-card-floating' : '',
+        interactive
+          ? 'magnetic-card cursor-pointer active:scale-[0.985] motion-reduce:active:scale-100'
+          : '',
+        'transition-ui duration-200',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{
+        borderRadius: radius,
+        ...variantStyle[variant],
+        padding: noPadding ? undefined : 'var(--space-6)',
+        ...style,
+      }}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default Card;

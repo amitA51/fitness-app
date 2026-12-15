@@ -11,7 +11,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface HoloSlabCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
-  /** `prism` uses mint + teal + lime celebration foil (Level/PRs); `glass` is quiet mint/steel glare. */
+  /** `prism` uses mint + teal specular foil; `glass` is quiet mint/steel glare. */
   foil?: 'prism' | 'glass';
   /** Maximum 3D tilt angle in degrees (default 6). */
   maxTilt?: number;

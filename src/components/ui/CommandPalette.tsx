@@ -51,7 +51,7 @@ const OPEN_A11Y_WIDGET_EVENT = 'sparkos:open-a11y-widget';
 
 const KBD_STYLE = {
   fontFamily: 'var(--font-mono)',
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 600,
   lineHeight: 1,
   padding: '3px 6px',
@@ -102,11 +102,20 @@ export const CommandPalette = memo(function CommandPalette({
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const keyboardNavRef = useRef(false);
   const listboxId = useId();
+
+  if (prevOpen !== isOpen) {
+    setPrevOpen(isOpen);
+    if (!isOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+    }
+  }
 
   // Focus trap + Escape + scroll lock (zero animation — Raycast/Linear instant UX).
   useFocusTrap(dialogRef, {
@@ -147,6 +156,9 @@ export const CommandPalette = memo(function CommandPalette({
   }, [isOpen]);
 
   // Global Ctrl+K / Cmd+K shortcut — physical KeyK check works on Hebrew keyboards too.
+  const shortcutRef = useRef({ isOpen, onClose, onOpen });
+  shortcutRef.current = { isOpen, onClose, onOpen };
+
   useEffect(() => {
     if (!listenToShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -155,28 +167,25 @@ export const CommandPalette = memo(function CommandPalette({
         !e.altKey &&
         (e.code === 'KeyK' || e.key.toLowerCase() === 'k')
       ) {
+        const { isOpen: openNow, onClose: closeNow, onOpen: openPaletteNow } = shortcutRef.current;
         // Don't hijack if another unrelated modal dialog is currently open
         const openDialog = document.querySelector('[role="dialog"]');
-        if (openDialog && !isOpen) return;
+        if (openDialog && !openNow) return;
         e.preventDefault();
-        if (isOpen) {
-          onClose();
+        if (openNow) {
+          closeNow();
         } else {
-          onOpen();
+          openPaletteNow();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, listenToShortcut, onClose, onOpen]);
+  }, [listenToShortcut]);
 
   // Load templates when palette opens
   useEffect(() => {
-    if (!isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      return;
-    }
+    if (!isOpen) return;
     let active = true;
     getWorkoutTemplates()
       .then((list) => {
@@ -588,7 +597,7 @@ export const CommandPalette = memo(function CommandPalette({
             }}
             onKeyDown={handleInputKeyDown}
             placeholder="חיפוש מסכים, תבניות אימון ופעולות…"
-            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none min-h-[36px]"
+            className="flex-1 bg-transparent border-0 focus-ring rounded-lg px-1 min-h-[44px]"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 15,
@@ -625,9 +634,9 @@ export const CommandPalette = memo(function CommandPalette({
         </div>
 
         {/* Screen-reader live count announcement for filtered results */}
-        <div className="sr-only" aria-live="polite" aria-atomic="true">
+        <output className="sr-only" aria-live="polite" aria-atomic="true">
           {liveResultSummary}
-        </div>
+        </output>
 
         {/* Results */}
         <div
@@ -649,11 +658,9 @@ export const CommandPalette = memo(function CommandPalette({
             grouped.map(([groupName, entries]) => (
               <div key={groupName} className="flex flex-col gap-0.5">
                 <div
-                  className="px-3 pt-1.5 pb-1"
+                  className="px-3 pt-1.5 pb-1 text-xs font-bold"
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 700,
                     color: 'var(--fs-muted)',
                   }}
                 >

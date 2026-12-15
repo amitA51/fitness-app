@@ -1,5 +1,5 @@
 import { Keyboard, X } from 'lucide-react';
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { ModalOverlay } from './ModalOverlay';
 
 interface ShortcutEntry {
@@ -66,25 +66,29 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
   onOpen,
   listenToShortcut = true,
 }: KeyboardShortcutsModalProps) {
+  const latestRef = useRef({ isOpen, onClose, onOpen });
+  latestRef.current = { isOpen, onClose, onOpen };
+
   useEffect(() => {
     if (!listenToShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditableElement(e.target)) return;
       if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
+        const { isOpen: openNow, onClose: closeNow, onOpen: openModalNow } = latestRef.current;
         const openDialog = document.querySelector('[role="dialog"]');
-        if (openDialog && !isOpen) return;
+        if (openDialog && !openNow) return;
         e.preventDefault();
-        if (isOpen) {
-          onClose();
+        if (openNow) {
+          closeNow();
         } else {
-          onOpen();
+          openModalNow();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, listenToShortcut, onClose, onOpen]);
+  }, [listenToShortcut]);
 
   return (
     <ModalOverlay
@@ -110,7 +114,7 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
         >
           <div className="flex items-center gap-2.5">
             <span
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
+              className="size-9 rounded-xl flex items-center justify-center"
               style={{
                 background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
                 color: 'var(--fs-accent-text)',
@@ -141,7 +145,7 @@ export const KeyboardShortcutsModal = memo(function KeyboardShortcutsModal({
             type="button"
             onClick={onClose}
             aria-label="סגירת קיצורי מקלדת"
-            className="w-11 h-11 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+            className="size-11 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
             style={{
               background: 'transparent',
               border: 'none',

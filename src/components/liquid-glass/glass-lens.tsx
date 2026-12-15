@@ -614,7 +614,8 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       <GlassStyles />
       <canvas
         ref={canvasRef}
-        aria-hidden
+        aria-hidden="true"
+        tabIndex={-1}
         style={{ position: 'absolute', zIndex: 30, maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }}
       />
     </>

@@ -88,7 +88,7 @@ export const CairnDotRing = memo(function CairnDotRing({
 
       {complete ? (
         <m.span
-          initial={reduced ? { opacity: 1 } : { scale: 0.5, opacity: 0 }}
+          initial={reduced ? { opacity: 1 } : { scale: 0.94, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 24 }}
           style={{

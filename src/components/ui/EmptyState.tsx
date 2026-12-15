@@ -31,11 +31,10 @@ interface EmptyStateProps {
   animated?: boolean;
 }
 
-// Fresh Steel color values for SVGs
+// Fresh Steel color values for SVGs (--fs-signal is reserved strictly for PR celebrations)
 const FS = {
   accent: 'var(--fs-accent)',
   primary: 'var(--fs-primary)',
-  signal: 'var(--fs-signal)',
   warn: 'var(--fs-warn)',
   accent2: 'var(--fs-accent-2)',
   bg: 'var(--fs-bg)',
@@ -114,8 +113,8 @@ const FeedIllustration: React.FC<{ idPrefix: string }> = ({ idPrefix }) => (
   <svg viewBox="0 0 200 200" fill="none" className="w-full h-full" aria-hidden="true">
     <defs>
       <linearGradient id={`${idPrefix}-feedGradient`} x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor={FS.signal} />
-        <stop offset="100%" stopColor={FS.warn} />
+        <stop offset="0%" stopColor={FS.accent} />
+        <stop offset="100%" stopColor={FS.accent2} />
       </linearGradient>
     </defs>
     <rect
@@ -286,8 +285,8 @@ const WorkoutIllustration: React.FC<{ idPrefix: string }> = ({ idPrefix }) => (
   <svg viewBox="0 0 200 200" fill="none" className="w-full h-full" aria-hidden="true">
     <defs>
       <linearGradient id={`${idPrefix}-workoutGradient`} x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor={FS.warn} />
-        <stop offset="100%" stopColor={FS.signal} />
+        <stop offset="0%" stopColor={FS.accent} />
+        <stop offset="100%" stopColor={FS.accent2} />
       </linearGradient>
     </defs>
     <rect x="25" y="90" width="30" height="20" rx="0" fill={`url(#${idPrefix}-workoutGradient)`} />
@@ -431,9 +430,9 @@ const ILLUSTRATIONS: Record<
 };
 
 const SIZE_CLASSES = {
-  small: 'w-24 h-24',
-  medium: 'w-32 h-32',
-  large: 'w-40 h-40',
+  small: 'size-24',
+  medium: 'size-32',
+  large: 'size-40',
 };
 
 const EmptyState: React.FC<EmptyStateProps> = ({
@@ -501,7 +500,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           <button
             type="button"
             onClick={action.onClick}
-            className="start-workout-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-focus-ring)] focus-visible:ring-offset-2"
+            className="start-workout-btn focus-ring"
             style={{ width: '100%' }}
           >
             {action.icon}
@@ -513,7 +512,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           <button
             type="button"
             onClick={secondaryAction.onClick}
-            className="cta-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-focus-ring)] focus-visible:ring-offset-2"
+            className="cta-secondary focus-ring"
             style={{ width: '100%' }}
           >
             {secondaryAction.label}
@@ -524,25 +523,27 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       {/* CSS Animations */}
       <style>{`
         @keyframes emptyStateReveal {
-          from { opacity: 0; transform: translateY(16px); }
+          from { opacity: 0; transform: translateY(12px); }
           to { opacity: 1; transform: translateY(0); }
         }
         @keyframes emptyStateIllustration {
-          from { opacity: 0; transform: scale(0.9) translateY(8px); }
+          from { opacity: 0; transform: scale(0.95) translateY(6px); }
           to { opacity: 1; transform: scale(1) translateY(0); }
         }
         .animate-emptyStateReveal {
-          animation: emptyStateReveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: emptyStateReveal 220ms var(--ease-out) forwards;
         }
         .animate-emptyStateIllustration {
-          animation: emptyStateIllustration 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+          animation: emptyStateIllustration 260ms var(--ease-out) 60ms forwards;
           opacity: 0;
         }
         @media (prefers-reduced-motion: reduce){
           .animate-emptyStateReveal,.animate-emptyStateIllustration{animation:none;opacity:1}
         }
         html.reduce-motion .animate-emptyStateReveal,
-        html.reduce-motion .animate-emptyStateIllustration{animation:none;opacity:1}
+        html.reduce-motion .animate-emptyStateIllustration,
+        html.a11y-reduce-motion .animate-emptyStateReveal,
+        html.a11y-reduce-motion .animate-emptyStateIllustration{animation:none;opacity:1}
       `}</style>
     </div>
   );

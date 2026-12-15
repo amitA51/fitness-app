@@ -90,7 +90,7 @@ function useCollapse(enabled: boolean, reduced: boolean): CollapseValues | null 
 function useEdgeScrolled(sticky: boolean): boolean {
   const { mainRef } = useScrollContainer();
   const { scrollY } = useScroll(mainRef ? { container: mainRef } : undefined);
-  const [scrolled, setScrolled] = useState(false);
+  const [scrolled, setScrolled] = useState(() => sticky && scrollY.get() > 8);
 
   useEffect(() => {
     if (!sticky) return;
@@ -98,14 +98,13 @@ function useEdgeScrolled(sticky: boolean): boolean {
       const next = y > 8;
       setScrolled((prev) => (prev === next ? prev : next));
     };
-    sync(scrollY.get());
     const unsubscribe = scrollY.on('change', sync);
     return () => {
       unsubscribe();
     };
   }, [sticky, scrollY]);
 
-  return scrolled;
+  return sticky && scrolled;
 }
 
 const PageHeader = memo<PageHeaderProps>(
@@ -179,7 +178,7 @@ const PageHeader = memo<PageHeaderProps>(
         type="button"
         onClick={onBack}
         aria-label={backLabel}
-        className="inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-[var(--fs-overlay-active)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-bg)]"
+        className="inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-[var(--fs-overlay-active)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-bg)]"
         style={{
           width: 44,
           height: 44,

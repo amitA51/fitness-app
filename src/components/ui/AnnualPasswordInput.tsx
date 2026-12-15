@@ -46,7 +46,7 @@ function scorePassword(value: string): number {
 const STRENGTH_HINTS: Record<number, string> = {
   0: `לפחות ${MIN_PASSWORD_LENGTH} תווים`,
   1: 'הוסיפו אותיות וספרות לחיזוק',
-  2: 'כמעט שם — הוסיפו ספרה',
+  2: 'כמעט שם, הוסיפו ספרה',
   3: 'סיסמה חזקה',
 };
 
@@ -110,7 +110,7 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
             'w-full h-14 transition-ui duration-200 pe-12',
             'text-base',
             'placeholder:opacity-60',
-            'focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--fs-focus-ring)]',
+            'focus-ring focus-visible:shadow-[0_0_0_3px_var(--fs-focus-ring)]',
             disabled ? 'opacity-50 cursor-not-allowed' : ''
           )}
           style={{
@@ -125,7 +125,7 @@ export const AnnualPasswordInput = memo(function AnnualPasswordInput({
         <button
           type="button"
           onClick={() => setShow(!show)}
-          className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[44px] min-h-[44px] transition-colors"
+          className="focus-ring rounded-full absolute end-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[44px] min-h-[44px] transition-colors"
           style={{ color: 'var(--fs-muted)' }}
           aria-label={show ? 'הסתרת סיסמה' : 'הצגת סיסמה'}
         >

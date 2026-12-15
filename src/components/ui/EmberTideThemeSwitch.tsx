@@ -292,11 +292,8 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onKeyDown={handleKeyDown}
-      className="ember-tide-switch focus-ring"
+      className="ember-tide-switch focus-ring relative inline-flex items-center shrink-0 overflow-visible touch-none"
       style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
         width: dim.trackW,
         height: dim.trackH,
         padding: dim.pad,
@@ -304,47 +301,35 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
         background: trackBg,
         border:
           progress > 0.5
-            ? '1px solid rgba(255, 255, 255, 0.14)'
+            ? '1px solid var(--color-border-strong)'
             : '1px solid color-mix(in srgb, var(--color-border-strong) 45%, var(--color-border))',
         boxShadow:
           progress > 0.5
             ? 'inset 0 2px 8px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.08)'
             : 'inset 0 2px 6px rgba(13, 21, 22, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.7)',
         cursor: isDragging ? 'grabbing' : 'pointer',
-        touchAction: 'none',
-        flexShrink: 0,
-        outline: 'none',
-        overflow: 'visible',
       }}
     >
       {/* Subtle ambient glow in the track behind the active knob */}
       <span
         aria-hidden="true"
+        className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none blur-[6px]"
         style={{
-          position: 'absolute',
-          top: '50%',
           left: dim.pad + dim.knob / 2 + knobOffsetX,
           width: dim.knob * 1.15,
           height: dim.knob * 1.15,
-          transform: 'translate(-50%, -50%)',
-          borderRadius: '50%',
           background:
             'radial-gradient(circle, color-mix(in srgb, var(--fs-accent) 42%, transparent) 0%, transparent 70%)',
           opacity: 0.45 + burst * 0.45,
-          pointerEvents: 'none',
-          filter: 'blur(6px)',
         }}
       />
 
       {/* Frosted glass squircle knob with orbiting rim light */}
       <span
         aria-hidden="true"
-        className="ember-tide-knob"
+        className="ember-tide-knob relative grid place-items-center pointer-events-none overflow-hidden"
         data-dark={progress > 0.5 ? 'true' : 'false'}
         style={{
-          position: 'relative',
-          display: 'grid',
-          placeItems: 'center',
           width: dim.knob,
           height: dim.knob,
           borderRadius: dim.knobRadius,
@@ -357,8 +342,6 @@ export const EmberTideThemeSwitch = memo(function EmberTideThemeSwitch({
             progress > 0.5
               ? 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--fs-accent) 32%, transparent)'
               : 'inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 3px 10px rgba(13, 21, 22, 0.16), 0 0 8px color-mix(in srgb, var(--fs-accent) 22%, transparent)',
-          pointerEvents: 'none',
-          overflow: 'hidden',
         }}
       >
         {/* Orbiting rim light ring */}

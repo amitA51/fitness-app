@@ -37,8 +37,9 @@ import {
   cloneElement,
   createContext,
   isValidElement,
-  useContext,
+  use,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -50,8 +51,10 @@ import {
 } from 'react'
 
 import type { GlassTempo } from './engine'
-import { GLASS_REVEAL, GlassLayer, GlassReveal, GlassSwap, followGlass, type GlassMaterial } from './glass-layer'
-import { GlassPopupAnchor, GlassPopupContext } from './glass-popup'
+import { GlassLayer, GlassReveal, GlassSwap, type GlassMaterial } from './glass-layer'
+import { GLASS_REVEAL, followGlass } from './glass-layer-utils'
+import { GlassPopupAnchor } from './glass-popup-anchor'
+import { GlassPopupContext } from './glass-popup-utils'
 
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
 export type GlassButtonGroupOrientation = 'horizontal' | 'vertical'
@@ -100,7 +103,7 @@ type FrameProps = Pick<GlassButtonGroupProps, 'children' | 'orientation' | 'disa
 
 /** The group's element: the toolbar itself, or a group of the toolbar it is nested in. */
 function Frame({ children, orientation, disabled, loop, ...rest }: FrameProps) {
-  const nested = useContext(Bar)
+  const nested = use(Bar)
   if (nested) {
     return (
       <ToolbarGroup disabled={disabled} {...rest}>
@@ -168,8 +171,9 @@ export function GlassButtonGroup({
   ...rest
 }: GlassButtonGroupProps) {
   const vertical = orientation === 'vertical'
+  const groupValue = useMemo(() => ({ size, vertical }), [size, vertical])
   // Under a GlassDropdownMenu the group is the menu's anchor: the list swells out of its body.
-  const popup = useContext(GlassPopupContext)
+  const popup = use(GlassPopupContext)
   // A group of groups is only a row (or a stack) with space between them: each inner group
   // is its own body of glass, so some actions sit together and some apart.
   if (Children.toArray(children).some((child) => isValidElement(child) && child.type === GlassButtonGroup)) {
@@ -195,17 +199,17 @@ export function GlassButtonGroup({
     >
       {/* The glass layer must be the host's first child. */}
       {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} optics={vertical ? STACKED : undefined} />}
-      <GroupContext.Provider value={{ size, vertical }}>{children}</GroupContext.Provider>
+      <GroupContext.Provider value={groupValue}>{children}</GroupContext.Provider>
     </Frame>
   )
 }
 
 /** One action of the group: a plain button that lies in the group's glass. */
 export function GlassButtonGroupItem({ children, asChild = false, reveal, className = '', type = 'button', ...rest }: GlassButtonGroupItemProps) {
-  const { size } = useContext(GroupContext)
-  const bar = useContext(Bar)
+  const { size } = use(GroupContext)
+  const bar = use(Bar)
   // No fill of its own, under the pointer either: the glass answers for the whole group.
-  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full ${items[size]} outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:shrink-0`
+  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full ${items[size]} focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:shrink-0`
   // An icon whose word comes in beside it (`reveal`): square at rest, with its padding once open
   // (or wherever the page keeps the word shown, `--glass-open`).
   // The body grows with it and the bodies beside it are pushed along, so their glass follows.
@@ -266,13 +270,12 @@ export function GlassButtonGroupItem({ children, asChild = false, reveal, classN
 
 /** A hairline between two items. It turns with the group. */
 export function GlassButtonGroupSeparator({ className = '' }: { className?: string }) {
-  const { size, vertical } = useContext(GroupContext)
-  const bar = useContext(Bar)
+  const { size, vertical } = use(GroupContext)
+  const bar = use(Bar)
   const line = (
-    <span
-      role="separator"
+    <hr
       aria-orientation={vertical ? 'horizontal' : 'vertical'}
-      className={`shrink-0 bg-current opacity-20 ${vertical ? 'mx-2.5 my-0.5 h-px' : `mx-0.5 ${rules[size]} w-px`} ${className}`}
+      className={`shrink-0 border-0 bg-current opacity-20 ${vertical ? 'mx-2.5 my-0.5 h-px' : `mx-0.5 ${rules[size]} w-px`} ${className}`}
     />
   )
   return bar ? <ToolbarSeparator render={line} /> : line
@@ -280,7 +283,7 @@ export function GlassButtonGroupSeparator({ className = '' }: { className?: stri
 
 /** Text that is not a button: a unit, a count, a label for the items next to it. */
 export function GlassButtonGroupText({ children, className = '', ...rest }: { children?: ReactNode; className?: string } & Omit<HTMLAttributes<HTMLSpanElement>, 'children' | 'className'>) {
-  const { size } = useContext(GroupContext)
+  const { size } = use(GroupContext)
   return (
     <span className={`inline-flex shrink-0 items-center justify-center ${items[size]} font-medium opacity-70 ${className}`} {...rest}>
       {children}

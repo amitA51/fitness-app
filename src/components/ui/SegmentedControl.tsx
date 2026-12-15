@@ -21,6 +21,7 @@ import { memo, useCallback, useId } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { triggerHapticEffect } from '../../utils/haptics';
+import { resolveSegmentKeyIndex } from './segmentedControlUtils';
 
 export interface SegmentOption<T extends string> {
   key: T;
@@ -41,25 +42,6 @@ export interface SegmentedControlProps<T extends string> {
   fullWidth?: boolean;
   /** Extra classes on the rail container. */
   className?: string;
-}
-
-/**
- * Resolve keyboard arrow / Home / End navigation in visual order:
- * in RTL, ArrowLeft advances and ArrowRight moves back.
- * Returns `null` for non-navigation keys so the browser handles them normally.
- */
-export function resolveSegmentKeyIndex(
-  key: string,
-  isRTL: boolean,
-  currentIndex: number,
-  count: number
-): number | null {
-  if (count <= 0) return null;
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  if (key !== 'ArrowRight' && key !== 'ArrowLeft') return null;
-  const forward = isRTL ? key === 'ArrowLeft' : key === 'ArrowRight';
-  return (currentIndex + (forward ? 1 : -1) + count) % count;
 }
 
 export const SegmentedControl = memo(function SegmentedControl<T extends string>({
@@ -135,7 +117,7 @@ export const SegmentedControl = memo(function SegmentedControl<T extends string>
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={`relative ${
               fullWidth ? 'flex-1 min-w-0' : 'shrink-0'
-            } min-h-[44px] px-3 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer touch-manipulation bg-transparent border-0 ui-btn-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] disabled:opacity-40 disabled:cursor-not-allowed`}
+            } min-h-[44px] px-3 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer touch-manipulation bg-transparent border-0 ui-btn-base focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] disabled:opacity-40 disabled:cursor-not-allowed`}
             style={{
               color: active ? 'var(--fs-ink)' : 'var(--fs-muted)',
               fontFamily: 'var(--font-body)',

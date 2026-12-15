@@ -35,6 +35,7 @@ const OPTION_UNITS = 80
 const OPTICS = (OPTION_UNITS * 1.35) / 120
 const HOVER_SPEED = 3.5
 const HOVER_ACCEL = 1.6
+const MARQUEE_SLOTS = ['slot-0', 'slot-1', 'slot-2', 'slot-3'] as const
 
 export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, className = '' }: GlassBadgeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -246,31 +247,32 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
   return (
     <span
       data-glass-host=""
-      className={`pointer-events-none inline-flex h-[22px] w-16 items-center overflow-visible rounded-full bg-[#3291FF] text-xs leading-none font-semibold tracking-[-0.01em] [:where(&)]:text-white ${className}`}
+      className={`pointer-events-none inline-flex h-[22px] w-16 items-center overflow-visible rounded-full bg-[var(--fs-accent)] text-xs leading-none font-semibold tracking-[-0.01em] [:where(&)]:text-white ${className}`}
     >
       <GlassStyles />
       <canvas
         ref={canvasRef}
-        aria-hidden
+        aria-hidden="true"
+        tabIndex={-1}
         style={{ position: 'absolute', maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }}
       />
       <span className="sr-only">{children}</span>
       {/* CSS fallback until the glass draws (and without WebGL2). */}
       <span
-        aria-hidden
+        aria-hidden="true"
         data-glass-fallback=""
         className="flex w-full overflow-hidden rounded-full [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)] motion-reduce:hidden"
       >
         <span data-glass-marquee="" className="flex w-max shrink-0 items-center">
-          {Array.from({ length: 4 }, (_, i) => (
-            <span key={i} className="flex items-center">
+          {MARQUEE_SLOTS.map((slotKey) => (
+            <span key={slotKey} className="flex items-center">
               <span className="px-1">{children}</span>
               <span className="size-1" style={{ background: dotColor ?? 'currentColor' }} />
             </span>
           ))}
         </span>
       </span>
-      <span aria-hidden data-glass-fallback="" className="hidden w-full text-center motion-reduce:block">
+      <span aria-hidden="true" data-glass-fallback="" className="hidden w-full text-center motion-reduce:block">
         {children}
       </span>
     </span>

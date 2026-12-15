@@ -3,6 +3,7 @@ import type React from 'react';
 interface CustomDumbbellIconProps {
   className?: string;
   style?: React.CSSProperties;
+  'aria-hidden'?: boolean;
 }
 
 /**
@@ -10,7 +11,11 @@ interface CustomDumbbellIconProps {
  * Shared by ExerciseFilter and ExerciseList — previously duplicated inline in
  * both with an inaccurate "avoid circular import" comment.
  */
-export const CustomDumbbellIcon = ({ className, style }: CustomDumbbellIconProps) => (
+export const CustomDumbbellIcon = ({
+  className,
+  style,
+  'aria-hidden': ariaHidden,
+}: CustomDumbbellIconProps) => (
   <svg
     className={className}
     style={style}
@@ -18,8 +23,9 @@ export const CustomDumbbellIcon = ({ className, style }: CustomDumbbellIconProps
     viewBox="0 0 24 24"
     stroke="currentColor"
     strokeWidth={2}
-    role="img"
-    aria-label="משקולת"
+    aria-hidden={ariaHidden}
+    role={ariaHidden ? undefined : 'img'}
+    aria-label={ariaHidden ? undefined : 'משקולת'}
   >
     <path
       strokeLinecap="round"

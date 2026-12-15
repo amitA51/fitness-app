@@ -10,7 +10,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LazyMotion, domMax } from 'framer-motion';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ModalOverlay, projectMomentum } from './ModalOverlay';
+import { ModalOverlay } from './ModalOverlay';
+import { projectMomentum } from './modalMomentum';
 
 // Reduced motion is controllable per-test. The factory only closes over the
 // variable — it is read at render time, never at hoist time.

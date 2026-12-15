@@ -31,20 +31,16 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
   const [isSyncing, setIsSyncing] = useState(false);
 
   const refreshQueueDepth = useCallback(async () => {
-    try {
-      const depth = await getQueueDepth();
-      setQueueDepth(depth);
-    } catch {
-      // ignore - depth stays at last known value
+    const [depthResult, countsResult] = await Promise.allSettled([
+      getQueueDepth(),
+      isGuest ? Promise.resolve({ sessions: 0, others: 0, total: 0 }) : getUnsyncedRecordCounts(),
+    ]);
+    if (depthResult.status === 'fulfilled') {
+      setQueueDepth(depthResult.value);
     }
-    try {
-      const counts = isGuest
-        ? { sessions: 0, others: 0, total: 0 }
-        : await getUnsyncedRecordCounts();
-      setUnsyncedSessions(counts.sessions);
-      setUnsyncedOthers(counts.others);
-    } catch {
-      // ignore — counts stay at last known value
+    if (countsResult.status === 'fulfilled') {
+      setUnsyncedSessions(countsResult.value.sessions);
+      setUnsyncedOthers(countsResult.value.others);
     }
   }, [isGuest]);
 
@@ -105,20 +101,17 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
     let active = true;
 
     const poll = async () => {
-      try {
-        const depth = await getQueueDepth();
-        if (active) setQueueDepth(depth);
-      } catch {
-        // ignore — depth stays at last known value
+      const [depthResult, countsResult] = await Promise.allSettled([
+        getQueueDepth(),
+        getUnsyncedRecordCounts(),
+      ]);
+      if (!active) return;
+      if (depthResult.status === 'fulfilled') {
+        setQueueDepth(depthResult.value);
       }
-      try {
-        const counts = await getUnsyncedRecordCounts();
-        if (active) {
-          setUnsyncedSessions(counts.sessions);
-          setUnsyncedOthers(counts.others);
-        }
-      } catch {
-        // ignore — counts stay at last known value
+      if (countsResult.status === 'fulfilled') {
+        setUnsyncedSessions(countsResult.value.sessions);
+        setUnsyncedOthers(countsResult.value.others);
       }
     };
 
@@ -167,8 +160,7 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
 
   if (!isOffline && (queueDepth > 0 || atRiskTotal > 0)) {
     return (
-      <div
-        role="status"
+      <output
         aria-live="polite"
         aria-label="מצב סנכרון"
         className="glass-surface-dark scale-pop-in sticky top-0 inset-x-0 z-50 text-center text-sm font-mono py-1 flex items-center justify-center gap-2 w-full"
@@ -198,33 +190,20 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
           onClick={handleSyncNow}
           disabled={isSyncing}
           aria-label="סנכרון עכשיו"
-          className="transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
-          style={{
-            fontSize: '13px',
-            letterSpacing: '-0.01em',
-            fontWeight: 600,
-            color: 'var(--fs-accent-text)',
-            background: 'transparent',
-            border: 'none',
-            minHeight: 44,
-            padding: '2px 10px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: isSyncing ? 'not-allowed' : 'pointer',
-            opacity: isSyncing ? 0.5 : 1,
-          }}
+          className={`inline-flex items-center justify-center min-h-[44px] py-0.5 px-2.5 bg-transparent border-0 text-[13px] tracking-[-0.01em] font-semibold transition-opacity focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 ${
+            isSyncing ? 'cursor-not-allowed opacity-50' : 'cursor-pointer opacity-100'
+          }`}
+          style={{ color: 'var(--fs-accent-text)' }}
         >
           {isSyncing ? 'מסנכרן…' : 'סנכרון עכשיו'}
         </button>
-      </div>
+      </output>
     );
   }
 
   // offline
   return (
-    <div
-      role="status"
+    <output
       aria-live="polite"
       aria-label="מצב סנכרון"
       className="glass-surface-dark scale-pop-in sticky top-0 inset-x-0 z-50 text-center text-sm font-mono py-2 flex items-center justify-center gap-2 w-full"
@@ -251,6 +230,6 @@ export function OfflineIndicator({ isGuest = false }: OfflineIndicatorProps) {
       ) : (
         'אין חיבור - האפליקציה פועלת במצב לא מקוון'
       )}
-    </div>
+    </output>
   );
 }

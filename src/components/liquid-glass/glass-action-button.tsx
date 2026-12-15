@@ -142,6 +142,7 @@ const LETTERS_CSS = `
 [data-glass-letter]{animation:glass-letter var(--glass-letter-time,.4s) var(--glass-letter-ease,ease-out) both;animation-delay:calc(var(--glass-c,0) * .01s)}
 @keyframes glass-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){[data-glass-letter]{animation:glass-fade .15s ease-out both}}
+html.reduce-motion [data-glass-letter],html.a11y-reduce-motion [data-glass-letter]{animation:glass-fade .15s ease-out both}
 `
 
 // The label's box fades out at its edges instead of cutting what is in it (a letter's blur).
@@ -236,13 +237,17 @@ export function GlassActionButton({
   // A new `resetKey` returns to idle from wherever the button is. The action that was
   // running is not cancelled, but its result no longer reaches the button.
   const runId = useRef(0)
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  if (!Object.is(prevResetKey, resetKey)) {
+    setPrevResetKey(resetKey)
+    setState('idle')
+    setFailed(false)
+  }
   const lastKey = useRef(resetKey)
   useEffect(() => {
     if (Object.is(lastKey.current, resetKey)) return
     lastKey.current = resetKey
     runId.current++
-    setState('idle')
-    setFailed(false)
   }, [resetKey])
 
   const run = (host: HTMLButtonElement) => {
@@ -306,7 +311,7 @@ export function GlassActionButton({
       disabled={disabled}
       onClick={(event) => run(event.currentTarget)}
       style={{ paddingRight: s.merged }}
-      className={`inline-flex shrink-0 cursor-pointer items-center rounded-full font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default ${s.host} ${fallback[material]} ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center rounded-full font-semibold whitespace-nowrap select-none focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default ${s.host} ${fallback[material]} ${className}`}
       {...rest}
     >
       <GlassLayer material={material} tint={tint} droplet={state === 'idle' ? 'apart' : 'merged'} pulse={landed} pulseHold={swollen} />
@@ -315,15 +320,15 @@ export function GlassActionButton({
       </style>
       {/* The label's box is 16px larger than the text on every side and fades out over its outer
           8px: a letter's blur has room, and is never cut off at a hard edge. */}
-      <span aria-hidden className={`relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${ease}`} style={{ width: labelWidth, ...LABEL_MASK, ...BEND }}>
+      <span aria-hidden="true" className={`relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${ease}`} style={{ width: labelWidth, ...LABEL_MASK, ...BEND }}>
         <span ref={sizer} className="invisible absolute">
           {label}
         </span>
         {spelled ? (
           <span key={state}>
-            {Array.from(label, (char, i) => (
-              <span key={i} {...(touched ? { 'data-glass-letter': '' } : {})} style={{ '--glass-c': i } as CSSProperties}>
-                {char}
+            {Array.from(label, (char, idx) => ({ id: `${state}-${idx}-${char}`, char, idx })).map((glyph) => (
+              <span key={glyph.id} {...(touched ? { 'data-glass-letter': '' } : {})} style={{ '--glass-c': glyph.idx } as CSSProperties}>
+                {glyph.char}
               </span>
             ))}
           </span>
@@ -333,20 +338,20 @@ export function GlassActionButton({
           </span>
         )}
       </span>
-      <span aria-hidden className={`shrink-0 transition-[width] ${ease}`} style={{ width: state === 'idle' ? s.apart - s.merged : 0 }} />
+      <span aria-hidden="true" className={`shrink-0 transition-[width] ${ease}`} style={{ width: state === 'idle' ? s.apart - s.merged : 0 }} />
       {/* Divider for the plain CSS look; hidden once the glass draws the droplet itself. */}
       {state === 'idle' && (
-        <span aria-hidden data-glass-fallback="" className="pointer-events-none absolute inset-y-2 w-px bg-current opacity-20" style={{ right: s.cap }} />
+        <span aria-hidden="true" data-glass-fallback="" className="pointer-events-none absolute inset-y-2 w-px bg-current opacity-20" style={{ right: s.cap }} />
       )}
-      <span aria-hidden data-glass-drop="" className={`pointer-events-none absolute top-0 right-0 flex items-center justify-center transition-[translate] [&_svg]:shrink-0 ${ease} ${s.drop}`} style={{ ...BEND, translate: state === 'idle' ? undefined : `${-MERGED_SHIFT}px` }}>
+      <span aria-hidden="true" data-glass-drop="" className={`pointer-events-none absolute top-0 right-0 flex items-center justify-center transition-[translate] [&_svg]:shrink-0 ${ease} ${s.drop}`} style={{ ...BEND, translate: state === 'idle' ? undefined : `${-MERGED_SHIFT}px` }}>
         <span key={state} className="flex" {...swap}>
           {state === 'pending' ? <Spinner /> : state === 'success' ? <Check /> : (icon ?? <Arrow />)}
         </span>
       </span>
       <span className="sr-only">{children}</span>
-      <span role="status" className="sr-only">
+      <output className="sr-only">
         {state === 'pending' ? (pendingLabel ?? '') : state === 'success' ? (successLabel ?? '') : failed ? (errorLabel ?? '') : ''}
-      </span>
+      </output>
     </button>
   )
 }

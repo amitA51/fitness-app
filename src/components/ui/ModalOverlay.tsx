@@ -12,6 +12,7 @@ import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useDismissible } from '../../platform/useDismissible';
 import { triggerHapticEffect } from '../../utils/haptics';
+import { projectMomentum } from './modalMomentum';
 
 type ZLevel = 'default' | 'high' | 'ultra' | 'extreme';
 type BlurLevel = 'none' | 'sm' | 'md' | 'xl';
@@ -115,21 +116,6 @@ function isRtlDocument(): boolean {
   if (typeof document === 'undefined') return true;
   return (document.documentElement.dir || document.dir || 'rtl') !== 'ltr';
 }
-
-// Apple's exponential-decay momentum projection (Designing Fluid Interfaces):
-// where a flick would come to rest, so a throw dismisses even from a small drag.
-// Module-scope pure function — stable across renders, no hook dependency needed.
-//
-// `decel = 0.998` is Apple's shipped deceleration rate and resolves the formula
-// to EXACTLY `velocity_px_per_second * 0.499`:
-//   (v / 1000) * 0.998 / (1 - 0.998) = (v / 1000) * 499 = v * 0.499
-// It was 0.995 (a 0.199 factor), which under-credited every flick by 2.5x. Note
-// the shape of the formula: the `/ 1000` is cancelled by `d/(1-d)`, so a bare
-// `(v / 1000) * 0.499` would project a 2500 px/s flick to 1.2px — a no-op.
-export const projectMomentum = (velocity: number): number => {
-  const decel = 0.998;
-  return ((velocity / 1000) * decel) / (1 - decel);
-};
 
 // Anything a pointer-down should be read as a TAP rather than the start of a
 // sheet drag. Used to protect controls that live inside handle chrome.
@@ -507,7 +493,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
             initial={contentAnimation.initial}
             animate={contentAnimation.animate}
             exit={contentAnimation.exit}
-            className={`outline-none ${useGlassContent ? 'glass-surface' : ''} ${
+            className={`focus-ring ${useGlassContent ? 'glass-surface' : ''} ${
               isBottomSheet
                 ? `w-full max-w-lg ${DESKTOP_SIZE_CLASS[desktopSize]}${
                     desktopMode === 'drawer' ? ' lg:h-full' : ''

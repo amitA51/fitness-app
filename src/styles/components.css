@@ -144,8 +144,9 @@ html.a11y-reduce-motion .card-interactive:active {
     var(--fs-shimmer-lo) 50%,
     rgba(0, 0, 0, 0.1) 100%
   );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
 }
@@ -177,7 +178,6 @@ html.a11y-reduce-motion .card-interactive:active {
   letter-spacing: normal;
   white-space: nowrap;
   border: none;
-  outline: none;
   cursor: pointer;
   transition: filter var(--duration-fast) var(--ease-out), transform var(--duration-fast)
     var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color
@@ -186,6 +186,11 @@ html.a11y-reduce-motion .card-interactive:active {
   user-select: none;
   position: relative;
   overflow: hidden;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 2px;
 }
 
 /* Button Sizes */
@@ -448,7 +453,7 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
   gap: 4px;
   padding: 4px 10px;
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--font-semibold);
   letter-spacing: normal;
   text-transform: none;
@@ -505,7 +510,13 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
 }
 
 .input:focus {
-  outline: none;
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 3px var(--fs-focus-ring);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 1px;
   border-color: var(--fs-accent);
   box-shadow: 0 0 0 3px var(--fs-focus-ring);
 }
@@ -514,7 +525,10 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
   border-color: var(--color-error);
 }
 
-.input-error:focus {
+.input-error:focus,
+.input-error:focus-visible {
+  border-color: var(--color-error);
+  outline-color: var(--color-error);
   box-shadow: 0 0 0 3px var(--color-error-muted);
 }
 
@@ -553,6 +567,11 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
      the control had no visible state. --btn-primary-bg inverts (navy light,
      mint dark): 15.12:1 light (unchanged) / 11.57:1 dark against the off track. */
   background-color: var(--btn-primary-bg);
+}
+
+.toggle-switch input:focus-visible + .toggle-track {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 2px;
 }
 
 .toggle-thumb {
@@ -1905,6 +1924,11 @@ html.a11y-reduce-motion .icon-btn:active {
   }
 }
 
+html.reduce-motion .breathing-dot,
+html.a11y-reduce-motion .breathing-dot {
+  animation: none;
+}
+
 .breathing-dot.signal {
   background: var(--fs-signal);
 }
@@ -2019,6 +2043,52 @@ html.a11y-reduce-motion .magnetic-card:active {
     animation: none;
     opacity: 0.4;
   }
+  .choice-row:active,
+  .tab-row .tab:active,
+  .day-cell:not(.done):active,
+  .step-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+html.reduce-motion .premium-shimmer::before,
+html.a11y-reduce-motion .premium-shimmer::before {
+  animation: none;
+  opacity: 0.4;
+}
+
+html.reduce-motion .choice-row:active,
+html.reduce-motion .tab-row .tab:active,
+html.reduce-motion .day-cell:not(.done):active,
+html.reduce-motion .step-btn:active:not(:disabled),
+html.a11y-reduce-motion .choice-row:active,
+html.a11y-reduce-motion .tab-row .tab:active,
+html.a11y-reduce-motion .day-cell:not(.done):active,
+html.a11y-reduce-motion .step-btn:active:not(:disabled) {
+  transform: none;
+}
+
+html.high-contrast .choice-row,
+html.high-contrast .template-card,
+html.high-contrast .quick-card,
+html.high-contrast .fs-tip-banner,
+html.high-contrast .stepper-card,
+html.high-contrast .tab-row,
+html.a11y-contrast-high .choice-row,
+html.a11y-contrast-high .template-card,
+html.a11y-contrast-high .quick-card,
+html.a11y-contrast-high .fs-tip-banner,
+html.a11y-contrast-high .stepper-card,
+html.a11y-contrast-high .tab-row {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .choice-row[data-accent="true"],
+html.a11y-contrast-high .choice-row[data-accent="true"] {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
+  box-shadow: none;
 }
 
 /* === Accent glow utility === */
@@ -2062,10 +2132,10 @@ html.a11y-reduce-motion .magnetic-card:active {
   pointer-events: none;
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--fs-accent) 24%, transparent),
-    transparent 70%
+    color-mix(in srgb, var(--fs-accent) 20%, transparent),
+    transparent 76%
   );
-  filter: blur(40px);
+  filter: blur(10px);
   opacity: 0.7;
 }
 
