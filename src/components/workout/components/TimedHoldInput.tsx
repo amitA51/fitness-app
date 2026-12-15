@@ -84,16 +84,12 @@ const TimedHoldInput = memo(function TimedHoldInput({
 
   return (
     <div
+      className="flex flex-col items-center gap-2 px-3.5 pt-4 pb-3.5"
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 8,
         background: 'var(--fs-surface)',
         border: '1px solid color-mix(in srgb, var(--color-border) 85%, transparent)',
         borderRadius: 'var(--radius-2xl)',
         boxShadow: 'var(--elevation-1)',
-        padding: '16px 14px 14px',
       }}
     >
       <span
@@ -133,18 +129,12 @@ const TimedHoldInput = memo(function TimedHoldInput({
             write(ghost);
           }}
           aria-label={`השתמשו בזמן הקודם ${formatHold(ghost)}`}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+          className="min-h-[44px] px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
           style={{
-            minHeight: 44,
-            padding: '6px 14px',
-            borderRadius: 9999,
             fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
             color: 'var(--fs-link)',
             background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
             border: '1px solid color-mix(in srgb, var(--fs-accent) 24%, transparent)',
-            cursor: 'pointer',
           }}
         >
           קודם <bdi dir="ltr">{formatHold(ghost)}</bdi>
@@ -156,15 +146,10 @@ const TimedHoldInput = memo(function TimedHoldInput({
         onClick={toggleStopwatch}
         aria-pressed={running}
         data-testid="hold-stopwatch"
-        className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 ${reduced ? '' : 'active:scale-[0.97] transition-transform'}`}
+        className={`w-full min-h-[52px] gap-2 rounded-[14px] text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 ${reduced ? '' : 'active:scale-[0.97] transition-transform'}`}
         style={{
           ...stepBtn,
-          width: '100%',
-          minHeight: 52,
-          gap: 8,
-          borderRadius: 14,
           fontFamily: 'var(--font-display)',
-          fontSize: 16,
           background: running ? 'var(--fs-surface-2)' : 'var(--fs-accent)',
           color: running ? 'var(--fs-ink)' : 'var(--color-ink-on-accent)',
           border: running ? '1px solid var(--fs-steel)' : 'none',
@@ -172,12 +157,12 @@ const TimedHoldInput = memo(function TimedHoldInput({
       >
         {running ? (
           <>
-            <Square size={16} strokeWidth={2.5} aria-hidden />
+            <Square size={16} strokeWidth={2.5} aria-hidden="true" />
             עצרו ורשמו
           </>
         ) : (
           <>
-            <Play size={16} strokeWidth={2.5} aria-hidden />
+            <Play size={16} strokeWidth={2.5} aria-hidden="true" />
             {value > 0 ? 'מדדו שוב' : 'התחילו למדוד'}
           </>
         )}
@@ -193,7 +178,7 @@ const TimedHoldInput = memo(function TimedHoldInput({
             }}
             disabled={value <= 0}
             aria-label={`הפחיתו ${HOLD_STEP_SEC} שניות`}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] disabled:cursor-not-allowed"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform disabled:cursor-not-allowed"
             style={{
               ...stepBtn,
               background: 'var(--fs-surface-2)',
@@ -210,7 +195,7 @@ const TimedHoldInput = memo(function TimedHoldInput({
               write(value + HOLD_STEP_SEC);
             }}
             aria-label={`הוסיפו ${HOLD_STEP_SEC} שניות`}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
             style={{
               ...stepBtn,
               background: 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))',

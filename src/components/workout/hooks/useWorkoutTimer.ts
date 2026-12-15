@@ -118,7 +118,6 @@ export function useRestTimer(
   const [timeLeft, setTimeLeft] = useState(0);
   const totalTimeRef = useRef<number>(0);
   const endDispatchedRef = useRef<boolean>(false);
-  const speakTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dispatch = useWorkoutDispatch();
   const workoutState = useWorkoutState();
   const workoutSettings = useWorkoutSettingsRaw();
@@ -312,10 +311,6 @@ export function useRestTimer(
       if (typeof window !== 'undefined') {
         window.removeEventListener('pageshow', resync);
         window.removeEventListener('focus', resync);
-      }
-      if (speakTimeoutRef.current) {
-        clearTimeout(speakTimeoutRef.current);
-        speakTimeoutRef.current = null;
       }
     };
   }, [endTime, active, isPaused, dispatch]);

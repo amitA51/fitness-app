@@ -8,7 +8,7 @@ import {
   List,
   Plus,
 } from 'lucide-react';
-import { type CSSProperties, memo, useCallback, useEffect } from 'react';
+import { type CSSProperties, memo, useCallback, useEffect, useRef } from 'react';
 import type { Exercise } from '../../../types';
 import { circuitProgress } from '../core/exerciseModes';
 import type { SupersetGroup } from '../core/workoutTypes';
@@ -45,9 +45,10 @@ const ExerciseNav = memo<ExerciseNavProps>(
     const supersetGroup = currentExercise?.id
       ? supersetGroups?.find((g) => g.exercises.includes(currentExercise.id))
       : undefined;
-    const supersetPosition = supersetGroup
-      ? supersetGroup.exercises.indexOf(currentExercise!.id) + 1
-      : 0;
+    const supersetPosition =
+      supersetGroup && currentExercise?.id
+        ? supersetGroup.exercises.indexOf(currentExercise.id) + 1
+        : 0;
     // In a superset / circuit the set number IS the round, so the pill says
     // "סבב 2 מתוך 3" instead of the current exercise's own set count.
     const circuit = circuitProgress(supersetGroup, exercises, currentExercise?.id);
@@ -74,10 +75,14 @@ const ExerciseNav = memo<ExerciseNavProps>(
       [canGoPrev, canGoNext, currentIndex, onChangeExercise]
     );
 
+    const handleKeyDownRef = useRef(handleKeyDown);
+    handleKeyDownRef.current = handleKeyDown;
+
     useEffect(() => {
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleKeyDown]);
+      const listener = (e: KeyboardEvent) => handleKeyDownRef.current(e);
+      window.addEventListener('keydown', listener);
+      return () => window.removeEventListener('keydown', listener);
+    }, []);
 
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -105,34 +110,19 @@ const ExerciseNav = memo<ExerciseNavProps>(
         </button>
 
         <div
+          className="flex-1 min-w-0 overflow-hidden flex items-center justify-center min-h-[44px] px-2.5 py-2 rounded-full gap-2 whitespace-nowrap"
           style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 44,
-            padding: '8px 10px',
             background: 'var(--fs-surface)',
-            borderRadius: 9999,
-            gap: 8,
-            whiteSpace: 'nowrap',
             boxShadow: 'var(--elevation-1)',
             border: '1px solid color-mix(in srgb, var(--color-border) 80%, transparent)',
           }}
         >
           {supersetGroup && (
             <span
+              className="inline-flex items-center gap-1 text-xs font-semibold tracking-[-0.01em]"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
                 fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                letterSpacing: '-0.01em',
                 color: 'var(--fs-accent-text)',
-                fontWeight: 600,
               }}
               aria-label={`${groupNoun}, תרגיל ${supersetPosition} מתוך ${supersetGroup.exercises.length}`}
             >

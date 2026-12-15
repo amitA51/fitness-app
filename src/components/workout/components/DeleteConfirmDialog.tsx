@@ -7,6 +7,7 @@
 import type React from 'react';
 import type { PersonalExercise } from '../../../types';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 interface DeleteConfirmDialogProps {
   exercise: PersonalExercise | null;
@@ -22,20 +23,24 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
   onCancel,
   isDeleting = false,
   errorMessage,
-}) => (
-  <ConfirmDialog
-    isOpen={!!exercise}
-    onConfirm={onConfirm}
-    onCancel={onCancel}
-    variant="danger"
-    title="למחוק תרגיל?"
-    description={`${exercise?.name ?? ''}. המחיקה תסיר את התרגיל מהספרייה לצמיתות.`}
-    confirmLabel="מחקו תרגיל"
-    cancelLabel="ביטול"
-    isPending={isDeleting}
-    pendingLabel="מוחק…"
-    errorMessage={errorMessage ?? undefined}
-  />
-);
+}) => {
+  const displayName = exercise?.name ? splitExerciseName(exercise.name).primary : '';
+
+  return (
+    <ConfirmDialog
+      isOpen={!!exercise}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      variant="danger"
+      title="למחוק תרגיל?"
+      description={`${displayName}. המחיקה תסיר את התרגיל מהספרייה לצמיתות.`}
+      confirmLabel="מחקו תרגיל"
+      cancelLabel="ביטול"
+      isPending={isDeleting}
+      pendingLabel="מוחק…"
+      errorMessage={errorMessage ?? undefined}
+    />
+  );
+};
 
 export default DeleteConfirmDialog;

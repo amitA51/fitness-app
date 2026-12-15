@@ -67,7 +67,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
     >
       {/* Session summary strip */}
       <div
-        className="px-4 py-4 shrink-0 flex flex-col gap-2.5"
+        className="p-4 shrink-0 flex flex-col gap-2.5"
         style={{ borderBottom: '1px solid var(--color-separator)' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -233,11 +233,9 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                     </span>
                     <span
                       dir="ltr"
-                      className="kinetic-number shrink-0"
+                      className="kinetic-number shrink-0 text-xs font-semibold"
                       style={{
                         fontFamily: 'var(--font-mono)',
-                        fontSize: 11,
-                        fontWeight: 600,
                         color: isDone ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                       }}
                     >
@@ -248,10 +246,9 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                   <div className="flex items-center gap-1.5 mt-1">
                     {muscleLabel && (
                       <span
-                        className="truncate"
+                        className="truncate text-xs"
                         style={{
                           fontFamily: 'var(--font-body)',
-                          fontSize: 11,
                           color: 'var(--fs-muted)',
                         }}
                       >
@@ -260,10 +257,8 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                     )}
                     {supersetNum !== undefined && (
                       <span
-                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full"
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-semibold"
                         style={{
-                          fontSize: 10,
-                          fontWeight: 600,
                           background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
                           color: 'var(--fs-accent-text)',
                         }}
@@ -387,11 +382,9 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
           </span>
           <kbd
             dir="ltr"
+            className="text-xs px-1.5 py-0.5 rounded-md"
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              padding: '2px 6px',
-              borderRadius: 6,
               background: 'var(--fs-surface)',
               border: '1px solid var(--color-border)',
               color: 'var(--fs-muted)',

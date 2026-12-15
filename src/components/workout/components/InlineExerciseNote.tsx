@@ -1,5 +1,5 @@
 import { Check, NotebookPen } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 
 interface InlineExerciseNoteProps {
   note?: string;
@@ -16,13 +16,7 @@ export const InlineExerciseNote = memo(function InlineExerciseNote({
   onSaveNote,
 }: InlineExerciseNoteProps) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(note);
-
-  useEffect(() => {
-    if (!editing) {
-      setDraft(note);
-    }
-  }, [note, editing]);
+  const [draft, setDraft] = useState('');
 
   const openEditor = () => {
     setDraft(note);
@@ -64,13 +58,12 @@ export const InlineExerciseNote = memo(function InlineExerciseNote({
               e.preventDefault();
               commit();
             } else if (e.key === 'Escape') {
-              setDraft(note);
               setEditing(false);
             }
           }}
           placeholder="הוסיפו הערה לסט (לדוגמה: ספסל חור 4, אחיזה רחבה)..."
           aria-label="הערה לסט הנוכחי"
-          className="flex-1 min-w-0 bg-transparent border-0 text-[13px] focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent border-0 rounded-md px-1 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',

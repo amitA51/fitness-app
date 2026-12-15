@@ -11,6 +11,7 @@ import { memo } from 'react';
 import { translateMuscle } from '../../../constants/muscleNames';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { Exercise } from '../../../types';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import { SetEditRow } from './SetEditRow';
 
 export interface ExerciseReorderItemProps {
@@ -64,31 +65,25 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
     const dragControls = useDragControls();
     const reduceMotion = useReducedMotion();
     const isComplete = completedSets === totalSets && totalSets > 0;
-    const inSuperset = !!supersetMembership;
+    const inSuperset = Boolean(supersetMembership);
+    const displayName = splitExerciseName(exercise.name).primary || 'תרגיל ללא שם';
 
     return (
       <Reorder.Item
         value={exercise}
         dragListener={false}
         dragControls={dragControls}
-        style={{
-          position: 'relative',
-          borderRadius: 12,
-          overflow: 'hidden',
-        }}
+        className="relative rounded-xl overflow-hidden"
         whileDrag={{
           scale: 1.02,
-          boxShadow: '0 8px 24px rgba(11,26,43,0.2)',
+          boxShadow: 'var(--shadow-elevated)',
           zIndex: 50,
         }}
         layout
       >
         <div
+          className="flex items-center gap-3 px-4 py-3"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '12px 16px',
             background:
               selectMode && isSelected
                 ? 'color-mix(in srgb, var(--fs-accent) 14%, transparent)'
@@ -116,39 +111,20 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
               }
             }}
             aria-label={`גררו או השתמשו בחצים לשינוי סדר — תרגיל ${index + 1} מתוך ${total}`}
-            style={{
-              cursor: 'grab',
-              minWidth: 44,
-              minHeight: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              // Negative margin on the inline END: it tightens the gap between the
-              // handle and the number badge that follows it. Physical `marginLeft`
-              // resolved to this same edge in the RTL document, so the rendered
-              // spacing is unchanged.
-              marginInlineEnd: -8,
-              borderRadius: 12,
-              background: 'transparent',
-              border: 'none',
-              touchAction: 'none',
-            }}
+            className="focus-ring cursor-grab min-w-11 min-h-11 flex items-center justify-center -me-2 rounded-xl bg-transparent border-0"
+            style={{ touchAction: 'none' }}
           >
             <DragHandleIcon
               aria-hidden="true"
-              style={{ width: 20, height: 20, color: 'var(--fs-muted)', display: 'block' }}
+              className="size-5 block"
+              style={{ color: 'var(--fs-muted)' }}
             />
           </button>
 
           {/* Number */}
           <div
+            className="size-8 rounded-xl flex items-center justify-center shrink-0 font-semibold text-sm"
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 12,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               background: isComplete
                 ? 'color-mix(in srgb, var(--color-success) 16%, transparent)'
                 : isActive
@@ -160,69 +136,37 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
                   ? 'var(--color-ink-on-accent)'
                   : 'var(--fs-muted)',
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 14,
-              flexShrink: 0,
               border: `2px solid ${isComplete ? 'var(--color-success)' : isActive ? 'var(--fs-accent)' : 'var(--fs-surface-2)'}`,
             }}
           >
-            {isComplete ? (
-              <CheckCheckIcon aria-hidden="true" style={{ width: 16, height: 16 }} />
-            ) : (
-              index + 1
-            )}
+            {isComplete ? <CheckCheckIcon aria-hidden="true" className="size-4" /> : index + 1}
           </div>
 
           {/* Exercise Info */}
           <button
             type="button"
+            dir="rtl"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onSelect(index, exercise.id);
             }}
-            style={{
-              flex: 1,
-              textAlign: 'start',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              direction: 'rtl',
-            }}
+            className="focus-ring flex-1 min-w-0 text-start bg-transparent border-0 cursor-pointer rounded-lg py-1"
           >
             <div
+              className="font-semibold text-sm truncate"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 14,
-                // --fs-link, not --fs-primary: primary is the near-black obsidian
-                // used for borders and for ink ON the accent fill (see the badge
-                // above). As a bare text color it is #0a0a0a on #111 in dark =
-                // 1.05:1, invisible; in light it is 15.1:1 vs 16.2:1 for --fs-ink,
-                // so the active state never read at all. --fs-link is the AA-safe
-                // accent-text token (6.6:1 light / 11.0:1 dark).
                 color: isActive ? 'var(--fs-link)' : 'var(--fs-ink)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
               }}
             >
-              {exercise.name || 'תרגיל ללא שם'}
+              {displayName}
             </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                marginTop: 2,
-                flexWrap: 'wrap',
-              }}
-            >
+            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
               <span
+                className="text-xs tracking-[-0.01em]"
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
                   color: isComplete ? 'var(--color-success-fg)' : 'var(--fs-muted)',
                 }}
               >
@@ -234,21 +178,13 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
               {exercise.muscleGroup && (
                 <>
                   <span
-                    style={{
-                      width: 4,
-                      height: 4,
-                      borderRadius: '50%',
-                      background: 'var(--fs-muted)',
-                      display: 'inline-block',
-                    }}
+                    aria-hidden="true"
+                    className="size-1 rounded-full inline-block"
+                    style={{ background: 'var(--fs-muted)' }}
                   />
                   <span
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-muted)',
-                    }}
+                    className="text-xs tracking-[-0.01em]"
+                    style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
                   >
                     {translateMuscle(exercise.muscleGroup)}
                   </span>
@@ -257,24 +193,16 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
               {supersetMembership && (
                 <>
                   <span
-                    style={{
-                      width: 4,
-                      height: 4,
-                      borderRadius: '50%',
-                      background: 'var(--fs-accent)',
-                      display: 'inline-block',
-                    }}
+                    aria-hidden="true"
+                    className="size-1 rounded-full inline-block"
+                    style={{ background: 'var(--fs-accent)' }}
                   />
                   <span
+                    className="text-xs font-bold tracking-[-0.01em] rounded-md px-1.5 py-0.5"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      letterSpacing: '-0.01em',
                       color: 'var(--color-ink-on-accent)',
                       background: 'var(--fs-accent)',
-                      borderRadius: 6,
-                      padding: '1px 6px',
-                      fontWeight: 700,
                     }}
                   >
                     סופרסט{' '}
@@ -291,59 +219,37 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
           <button
             type="button"
             aria-expanded={isExpanded}
-            className="focus-ring"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleExpand(index, e);
-            }}
+            className="focus-ring size-11 shrink-0 flex items-center justify-center rounded-xl cursor-pointer transition-[background-color,transform] duration-150 active:scale-95"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => onToggleExpand(index, e)}
             style={{
-              width: 44,
-              height: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               background: isExpanded ? 'var(--fs-accent)' : 'var(--fs-surface)',
               color: isExpanded ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
               border: `2px solid ${isExpanded ? 'var(--fs-accent)' : 'var(--fs-edge)'}`,
-              borderRadius: 12,
-              cursor: 'pointer',
-              flexShrink: 0,
             }}
             aria-label={isExpanded ? 'כיווץ' : 'הרחבה'}
           >
             {isExpanded ? (
-              <ChevronUpIcon aria-hidden="true" style={{ width: 18, height: 18 }} />
+              <ChevronUpIcon aria-hidden="true" className="size-[18px]" />
             ) : (
-              <ChevronDownIcon aria-hidden="true" style={{ width: 18, height: 18 }} />
+              <ChevronDownIcon aria-hidden="true" className="size-[18px]" />
             )}
           </button>
 
           {/* Delete */}
           <button
             type="button"
-            className="focus-ring"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onDelete(index, e);
-            }}
+            className="focus-ring size-11 shrink-0 flex items-center justify-center rounded-xl cursor-pointer transition-[background-color,transform] duration-150 active:scale-95"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => onDelete(index, e)}
             style={{
-              width: 44,
-              height: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               background: isDeleteConfirm ? 'var(--color-error-muted)' : 'var(--fs-surface)',
               color: isDeleteConfirm ? 'var(--color-error-fg)' : 'var(--fs-muted)',
               border: `2px solid ${isDeleteConfirm ? 'var(--color-error)' : 'var(--fs-edge)'}`,
-              borderRadius: 12,
-              cursor: 'pointer',
-              flexShrink: 0,
             }}
             aria-label="מחיקת תרגיל"
           >
-            <TrashIcon aria-hidden="true" style={{ width: 16, height: 16 }} />
+            <TrashIcon aria-hidden="true" className="size-4" />
           </button>
         </div>
 
@@ -359,19 +265,14 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
                   ? { duration: 0 }
                   : { duration: 0.16, ease: [0.16, 1, 0.3, 1] as const }
               }
-              style={{ overflow: 'hidden' }}
+              className="overflow-hidden"
             >
-              {/* Reordering is a frequent workout interaction. Let surrounding layout
-                  settle immediately, then reveal only detail content on the compositor. */}
               <div
+                className="px-4 pt-2 pb-4 flex flex-col gap-1.5"
                 style={{
-                  padding: '8px 16px 16px',
                   background: 'var(--fs-surface)',
                   border: '2px solid var(--fs-edge)',
                   borderTop: 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
                 }}
               >
                 {exercise.sets && exercise.sets.length > 0 ? (
@@ -382,21 +283,14 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
                       setIndex={setIndex}
                       exerciseIndex={originalIndex}
                       canDelete={(exercise.sets?.length || 0) > 1}
-                      onEditSet={onEditSet}
-                      onDeleteSet={onDeleteSet}
+                      {...(onEditSet ? { onEditSet } : {})}
+                      {...(onDeleteSet ? { onDeleteSet } : {})}
                     />
                   ))
                 ) : (
                   <div
-                    style={{
-                      textAlign: 'center',
-                      paddingTop: 12,
-                      paddingBottom: 12,
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 12,
-                      letterSpacing: '-0.01em',
-                      color: 'var(--fs-muted)',
-                    }}
+                    className="text-center py-3 text-xs tracking-[-0.01em]"
+                    style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
                   >
                     אין סטים בתרגיל זה
                   </div>
@@ -409,27 +303,16 @@ export const ExerciseReorderItem: React.FC<ExerciseReorderItemProps> = memo(
         {/* Delete confirm overlay */}
         {isDeleteConfirm && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'var(--color-error-muted)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
+            className="absolute inset-0 flex items-center justify-center pointer-events-none"
+            style={{ background: 'var(--color-error-muted)' }}
           >
             <span
+              className="text-xs font-semibold tracking-[-0.01em] px-3 py-1 rounded-xl"
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 600,
-                letterSpacing: '-0.01em',
                 color: 'var(--color-error-fg)',
                 background: 'var(--fs-surface)',
-                padding: '4px 12px',
                 border: '1px solid var(--color-error)',
-                borderRadius: 12,
               }}
             >
               לחצו שוב למחיקה

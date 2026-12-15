@@ -3,9 +3,9 @@
 import { Plus, Save, X } from 'lucide-react';
 import type React from 'react';
 import { useId } from 'react';
-import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, WORKOUT } from '../../../constants';
 import { EQUIPMENT_KEYS, translateEquipment } from '../../../constants/equipmentNames';
 import { translateMuscle } from '../../../constants/muscleNames';
+import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, WORKOUT } from '../../../constants/workoutConstants';
 
 interface ExerciseFormData {
   name: string;
@@ -27,13 +27,18 @@ interface ExerciseFormProps {
   isSubmitting?: boolean;
 }
 
-const muscleGroupOptions = Object.entries(MUSCLE_GROUPS)
-  .filter(([key]) => key !== 'ALL')
-  .map(([, value]) => value);
+const muscleGroupOptions = Object.entries(MUSCLE_GROUPS).reduce<string[]>((acc, [key, value]) => {
+  if (key !== 'ALL') acc.push(value);
+  return acc;
+}, []);
 
-const categoryOptions = Object.entries(EXERCISE_CATEGORIES)
-  .filter(([key]) => key !== 'ALL')
-  .map(([, value]) => value);
+const categoryOptions = Object.entries(EXERCISE_CATEGORIES).reduce<string[]>(
+  (acc, [key, value]) => {
+    if (key !== 'ALL') acc.push(value);
+    return acc;
+  },
+  []
+);
 
 const CATEGORY_LABELS: Record<string, string> = {
   strength: 'כוח',
@@ -97,7 +102,6 @@ export const ExerciseForm: React.FC<ExerciseFormProps> = ({
           onChange={(event) => updateField('name', event.target.value)}
           placeholder="לדוגמה: לחיצת חזה"
           autoComplete="off"
-          autoFocus
           required
         />
       </div>

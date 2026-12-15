@@ -97,10 +97,9 @@ const ComparisonBadge: React.FC<ComparisonBadgeProps> = memo(
       >
         <div>
           <div
+            className="text-xs tracking-[-0.01em]"
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '-0.01em',
               color: 'var(--fs-muted)',
             }}
           >
@@ -108,58 +107,37 @@ const ComparisonBadge: React.FC<ComparisonBadgeProps> = memo(
           </div>
           <div
             dir="ltr"
+            className="text-lg font-semibold tracking-[-0.01em] mt-0.5 tabular-nums text-start"
             style={{
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 18,
               color: 'var(--fs-heading)',
-              letterSpacing: '-0.01em',
-              marginTop: 2,
-              fontVariantNumeric: 'tabular-nums',
-              textAlign: 'start',
             }}
           >
             {current.toLocaleString()}
             {unit}
           </div>
         </div>
-        <div
-          aria-label={trendAria}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: 2,
-          }}
-        >
+        <div aria-label={trendAria} className="flex flex-col items-end gap-0.5">
           <div
             aria-hidden="true"
+            className="flex items-center gap-[5px] px-2 py-[3px] rounded-full text-xs font-bold tracking-[-0.01em]"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '3px 8px',
-              borderRadius: 999,
               background: `color-mix(in srgb, ${trendColor} 14%, transparent)`,
               color: trendColor,
               fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '-0.01em',
             }}
           >
             <TrendIcon size={13} strokeWidth={2.75} aria-hidden="true" />
-            <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <span dir="ltr" className="tabular-nums">
               {isSame ? '0%' : `${isImprovement ? '+' : '−'}${pct}%`}
             </span>
           </div>
           <div
             aria-hidden="true"
+            className="text-xs tracking-[-0.01em]"
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: 9,
               color: 'var(--fs-muted)',
-              letterSpacing: '-0.01em',
             }}
           >
             מול הקודם
@@ -213,11 +191,9 @@ const StatCard: React.FC<StatCardProps> = memo(({ label, value, suffix, format =
         <StaticValue value={value} suffix={suffix} format={format} />
       </div>
       <div
+        className="text-xs font-semibold tracking-[-0.01em]"
         style={{
           fontFamily: 'var(--font-body)',
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
         }}
       >
@@ -290,13 +266,8 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
             + accent glyph carry the personality. The accent border earns its
             weight on the protagonist, not as decoration on every card. */}
         <div
-          className="js-hero-cell"
+          className="js-hero-cell flex items-center justify-between gap-3 px-5 py-[18px]"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '18px 20px',
             background: 'var(--fs-surface-2)',
             // --fs-edge, not --fs-panel: the sibling fill above is --fs-surface-2,
             // and dark --fs-panel IS --fs-surface-2 -- it would land at exactly
@@ -314,7 +285,7 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
               </span>
             }
             label={heroIsPr ? 'שיאים חדשים' : 'נפח כולל'}
-            unit={heroIsPr ? undefined : 'ק"ג'}
+            unit={heroIsPr ? undefined : 'ק״ג'}
             zone={heroIsPr ? 'good' : undefined}
             size={56}
           />
@@ -349,7 +320,7 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
             <StatCard
               label="נפח"
               value={totalVolume}
-              suffix={' ק"ג'}
+              suffix=" ק״ג"
               delay={cellDelay(0)}
               format={formatThousandsDecimal}
             />
@@ -379,11 +350,9 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
                 <span dir="ltr">{prCount}</span>
               </div>
               <div
+                className="text-xs font-semibold tracking-[-0.01em]"
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
                 }}
               >
@@ -404,18 +373,18 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
         {comparison && (
           <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>
             <div
+              className="flex items-center gap-2 mb-2 text-xs tracking-[-0.01em]"
               style={{
                 fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                letterSpacing: '-0.01em',
                 color: 'var(--fs-muted)',
-                marginBottom: 8,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
               }}
             >
-              <TrendingUp size={12} strokeWidth={2.5} style={{ color: 'var(--fs-accent)' }} />
+              <TrendingUp
+                size={12}
+                strokeWidth={2.5}
+                aria-hidden="true"
+                style={{ color: 'var(--fs-accent)' }}
+              />
               בהשוואה לאימון הקודם
             </div>
             <div className="flex flex-col gap-2">
@@ -423,7 +392,7 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
                 label="נפח"
                 current={totalVolume}
                 previous={comparison.prevVolume}
-                unit={' ק"ג'}
+                unit=" ק״ג"
                 isPositive={true}
                 delay={0.3}
               />

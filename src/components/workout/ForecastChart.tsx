@@ -12,6 +12,7 @@ import type { WorkoutSession } from '../../types';
 import { logger } from '../../utils/logger';
 import { GlowAreaChart } from '../charts/GlowAreaChart';
 import { SkeletonBox } from '../ui/SkeletonLoader';
+import { splitExerciseName } from './core/exerciseDisplayName';
 import { MIN_SESSIONS_FOR_FORECAST, buildForecastSeries } from './forecastSeries';
 
 interface ForecastChartProps {
@@ -57,7 +58,7 @@ const ForecastChart: React.FC<ForecastChartProps> = ({
 
   if (!exerciseName) return null;
 
-  const label = exerciseLabel || exerciseName;
+  const label = exerciseLabel || splitExerciseName(exerciseName).primary;
 
   // Loading — skeleton matching the chart card shape.
   if (isLoading) {
@@ -139,18 +140,10 @@ const ForecastChart: React.FC<ForecastChartProps> = ({
 
       {/* Forecast read-out */}
       <div
+        className="mt-3 pt-3 flex items-center justify-between flex-wrap gap-2 text-xs tracking-[-0.01em]"
         style={{
-          marginTop: 12,
-          paddingTop: 12,
-          borderTop: '1px solid var(--fs-surface-2)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 8,
+          borderTop: '1px solid var(--color-border)',
           fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          letterSpacing: '-0.01em',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

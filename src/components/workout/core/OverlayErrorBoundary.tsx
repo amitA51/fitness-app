@@ -57,7 +57,7 @@ class OverlayErrorBoundary extends Component<Props, State> {
             }}
           >
             <div
-              className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full"
+              className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full"
               style={{ background: 'var(--color-error-muted)' }}
               aria-hidden="true"
             >
@@ -75,7 +75,7 @@ class OverlayErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={this.handleDismiss}
-              className="w-full min-h-[44px] px-5 py-3 rounded-full font-bold active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+              className="w-full min-h-[44px] px-5 py-3 rounded-full font-bold active:scale-[0.98] transition-transform focus-ring"
               style={{
                 background: 'var(--btn-primary-bg)',
                 color: 'var(--btn-primary-text)',

@@ -1,13 +1,14 @@
-// SetEditBottomSheet — edit completed/pending sets, built on the foundation
-// <Sheet>. Migrated off the bespoke ModalOverlay variant="none" + raw motion.div
-// sheet: drag handle, header, scroll body, and safe-area come from Sheet. The
-// inline edit mode (weight/reps steppers + number inputs) and all save/cancel
-// logic are unchanged — this is a chrome + a11y migration, not a behavior change.
+// SetEditBottomSheet — edit completed/pending sets, built on the foundation <Sheet>.
+// Preserves the exact Fresh Steel / Obsidian row border contract pinned by
+// fsPrimaryEdgePanelConversion.test.tsx (pending: --fs-surface + 2px --fs-edge;
+// completed: --color-check; editing: --fs-accent + 2px --fs-primary).
 
 import { CheckCircle as CheckCircleIcon, Pencil } from 'lucide-react';
-import { memo, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import type React from 'react';
+import { memo, useCallback, useId, useMemo, useState } from 'react';
 import type { WorkoutSet } from '../../../types';
 import { Sheet } from '../../ui/Sheet';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 interface SetEditBottomSheetProps {
   isOpen: boolean;
@@ -15,7 +16,7 @@ interface SetEditBottomSheetProps {
   exerciseName: string;
   onClose: () => void;
   onUpdateSet: (setIndex: number, updates: Partial<WorkoutSet>) => void;
-  /** Optional 0-based set index to open immediately in edit mode (e.g. from SetProgress tap). */
+  /** Optional 0-based set index to open immediately in edit mode. */
   initialEditIndex?: number | null;
 }
 
@@ -24,508 +25,518 @@ const getSetKey = (set: WorkoutSet, index: number): string => {
   return `set-pending-${index}-${set.weight ?? 0}-${set.reps ?? 0}`;
 };
 
-const stepperButtonStyle = (accent: boolean): React.CSSProperties => ({
+const stepperBaseStyle: React.CSSProperties = {
   width: 44,
   height: 44,
   minWidth: 44,
   minHeight: 44,
-  background: accent ? 'var(--fs-panel)' : 'var(--fs-surface)',
-  border: accent ? '2px solid var(--fs-panel)' : '2px solid var(--fs-edge)',
   borderRadius: 12,
   cursor: 'pointer',
   fontFamily: 'var(--font-display)',
   fontWeight: 600,
   fontSize: 18,
-  color: accent ? 'var(--color-ink-on-dark)' : 'var(--fs-heading)',
-});
+};
 
-const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
-  ({ isOpen, sets, exerciseName, onClose, onUpdateSet, initialEditIndex = null }) => {
-    const [editingSetIndex, setEditingSetIndex] = useState<number | null>(null);
-    const [tempWeight, setTempWeight] = useState<number>(0);
-    const [tempReps, setTempReps] = useState<number>(0);
-    // Apply-to-following (the #1 r/Hevy feature request): when saving an edit,
-    // also write the same weight+reps into every LATER set that hasn't been
-    // logged yet — so changing the first of six sets fixes all six at once.
-    const [applyToFollowing, setApplyToFollowing] = useState(false);
-    const weightId = useId();
-    const repsId = useId();
+const stepperAccentStyle: React.CSSProperties = {
+  ...stepperBaseStyle,
+  background: 'var(--fs-panel)',
+  border: '2px solid var(--fs-panel)',
+  color: 'var(--color-ink-on-dark)',
+};
 
-    useEffect(() => {
-      if (!isOpen) {
-        setEditingSetIndex(null);
-        setApplyToFollowing(false);
+const stepperNeutralStyle: React.CSSProperties = {
+  ...stepperBaseStyle,
+  background: 'var(--fs-surface)',
+  border: '2px solid var(--fs-edge)',
+  color: 'var(--fs-heading)',
+};
+
+const editInputStyle: React.CSSProperties = {
+  flex: 1,
+  height: 44,
+  minWidth: 0,
+  background: 'var(--fs-surface)',
+  border: '2px solid var(--fs-edge)',
+  borderRadius: 12,
+  textAlign: 'center',
+  fontFamily: 'var(--font-display)',
+  fontWeight: 600,
+  fontSize: 18,
+  color: 'var(--fs-heading)',
+};
+
+const editLabelStyle: React.CSSProperties = {
+  display: 'block',
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  letterSpacing: '-0.01em',
+  color: 'var(--color-ink-on-accent)',
+  marginBottom: 6,
+  fontWeight: 700,
+};
+
+const cancelBtnStyle: React.CSSProperties = {
+  flex: 1,
+  minHeight: 44,
+  background: 'var(--fs-surface)',
+  border: '2px solid var(--fs-edge)',
+  color: 'var(--fs-heading)',
+  fontFamily: 'var(--font-body)',
+};
+
+const saveBtnStyle: React.CSSProperties = {
+  flex: 1,
+  minHeight: 44,
+  background: 'var(--fs-panel)',
+  border: '2px solid var(--fs-panel)',
+  color: 'var(--color-ink-on-dark)',
+  fontFamily: 'var(--font-body)',
+};
+
+const editIconTileStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: 8,
+  background: 'var(--fs-surface-2)',
+  color: 'var(--fs-muted)',
+};
+
+const unitSuffixStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 500,
+  color: 'var(--fs-muted)',
+  marginInline: 3,
+};
+
+const SetRowEditor = memo<{
+  index: number;
+  weightId: string;
+  repsId: string;
+  tempWeight: number;
+  tempReps: number;
+  followingCount: number;
+  applyToFollowing: boolean;
+  onChangeWeight: (next: number) => void;
+  onChangeReps: (next: number) => void;
+  onToggleFollowing: (checked: boolean) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}>(
+  ({
+    index,
+    weightId,
+    repsId,
+    tempWeight,
+    tempReps,
+    followingCount,
+    applyToFollowing,
+    onChangeWeight,
+    onChangeReps,
+    onToggleFollowing,
+    onCancel,
+    onSave,
+  }) => {
+    const handleWeightInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value.trim();
+      if (raw === '') {
+        onChangeWeight(0);
         return;
       }
-      if (initialEditIndex !== null && initialEditIndex >= 0 && sets[initialEditIndex]) {
-        const target = sets[initialEditIndex];
-        setEditingSetIndex(initialEditIndex);
-        setTempWeight(target.weight || 0);
-        setTempReps(target.reps || 0);
+      const parsed = Number.parseFloat(raw);
+      if (Number.isFinite(parsed)) {
+        onChangeWeight(Math.max(0, parsed));
       }
-    }, [isOpen, initialEditIndex, sets]);
+    };
 
-    const handleStartEdit = useCallback(
-      (index: number) => {
-        const set = sets[index];
-        if (set) {
-          setEditingSetIndex(index);
-          setTempWeight(set.weight || 0);
-          setTempReps(set.reps || 0);
-        }
-      },
-      [sets]
-    );
-
-    const handleSave = useCallback(() => {
-      if (editingSetIndex !== null) {
-        onUpdateSet(editingSetIndex, { weight: tempWeight, reps: tempReps });
-        if (applyToFollowing) {
-          // Later sets only, and never one that was already logged — history
-          // stays untouchable; only untouched/pending rows inherit.
-          for (let i = editingSetIndex + 1; i < sets.length; i++) {
-            if (sets[i]?.completedAt) continue;
-            onUpdateSet(i, { weight: tempWeight, reps: tempReps });
-          }
-        }
-        setEditingSetIndex(null);
-        setApplyToFollowing(false);
+    const handleRepsInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value.trim();
+      if (raw === '') {
+        onChangeReps(0);
+        return;
       }
-    }, [editingSetIndex, tempWeight, tempReps, applyToFollowing, sets, onUpdateSet]);
-
-    /** How many later sets would inherit if the user flips the toggle. */
-    const followingCount = useMemo(() => {
-      if (editingSetIndex === null) return 0;
-      let n = 0;
-      for (let i = editingSetIndex + 1; i < sets.length; i++) {
-        if (!sets[i]?.completedAt) n += 1;
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed)) {
+        onChangeReps(Math.max(0, parsed));
       }
-      return n;
-    }, [editingSetIndex, sets]);
-
-    const handleCancel = useCallback(() => {
-      setEditingSetIndex(null);
-    }, []);
-
-    const setKeys = useMemo(() => sets.map((set, index) => getSetKey(set, index)), [sets]);
+    };
 
     return (
-      <Sheet isOpen={isOpen} onClose={onClose} title="עריכת סטים" ariaLabel="עריכת סטים">
-        {/* Context line */}
-        <p
+      <div className="flex flex-col gap-3">
+        <div
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 12,
-            fontWeight: 500,
             letterSpacing: '-0.01em',
-            color: 'var(--fs-muted)',
-            marginBottom: 12,
-            textAlign: 'start',
+            color: 'var(--color-ink-on-accent)',
+            fontWeight: 700,
+            borderBottom:
+              '1px solid color-mix(in srgb, var(--color-ink-on-accent) 20%, transparent)',
+            paddingBottom: 8,
           }}
         >
-          {exerciseName}
-        </p>
-
-        {/* Sets List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {sets.map((set, index) => {
-            const isEditing = editingSetIndex === index;
-            const isCompleted = !!set.completedAt;
-
-            // One declaration used to serve three row states, so it could not be
-            // swept: the EDITING row's own fill is the bright mint (--fs-accent
-            // below), where near-black --fs-primary ink reads 7.16:1 (light) to
-            // 15.85:1 (dark+HC) -- correct as is. Blanket-swapping it to
-            // --fs-edge would put dark's rgba(255,255,255,0.42) on that mint at
-            // 1.24:1 and destroy a passing edge. Only the PENDING row moves: it
-            // sits on --fs-surface, where --fs-primary measured 1.05:1 (dark)
-            // and 1.06:1 (dark+HC) -- no visible outline at all -- against
-            // --fs-edge's 4.10:1 / 21:1. The completed row keeps --color-check.
-            const rowBorderColor = isEditing
-              ? 'var(--fs-primary)'
-              : isCompleted
-                ? 'var(--color-check)'
-                : 'var(--fs-edge)';
-
-            return (
-              <div
-                key={setKeys[index]}
-                style={{
-                  background: isEditing
-                    ? 'var(--fs-accent)'
-                    : isCompleted
-                      ? 'color-mix(in srgb, var(--color-check) 8%, transparent)'
-                      : 'var(--fs-surface)',
-                  border: `2px solid ${rowBorderColor}`,
-                  borderRadius: 12,
-                  padding: 16,
-                }}
-              >
-                {isEditing ? (
-                  /* Edit Mode */
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 12,
-                        letterSpacing: '-0.01em',
-                        color: 'var(--color-ink-on-accent)',
-                        fontWeight: 700,
-                        borderBottom:
-                          '1px solid color-mix(in srgb, var(--color-ink-on-accent) 20%, transparent)',
-                        paddingBottom: 8,
-                      }}
-                    >
-                      סט{' '}
-                      <span dir="ltr" className="kinetic-number">
-                        {index + 1}
-                      </span>{' '}
-                      — עריכה
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                      {/* Weight */}
-                      <div>
-                        <label
-                          htmlFor={weightId}
-                          style={{
-                            display: 'block',
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 12,
-                            letterSpacing: '-0.01em',
-                            color: 'var(--color-ink-on-accent)',
-                            marginBottom: 6,
-                            fontWeight: 700,
-                          }}
-                        >
-                          ק״ג
-                        </label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <button
-                            type="button"
-                            onClick={() => setTempWeight((w) => Math.max(0, w - 2.5))}
-                            className="transition-transform active:scale-[0.94] focus-ring"
-                            style={stepperButtonStyle(false)}
-                            aria-label="הפחתת משקל"
-                          >
-                            −
-                          </button>
-                          <input
-                            id={weightId}
-                            type="number"
-                            inputMode="decimal"
-                            dir="ltr"
-                            step="0.25"
-                            value={tempWeight}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setTempWeight(Number.isFinite(val) ? Math.max(0, val) : 0);
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label="משקל בקילוגרמים"
-                            className="kinetic-number focus-ring"
-                            style={{
-                              flex: 1,
-                              height: 44,
-                              background: 'var(--fs-surface)',
-                              border: '2px solid var(--fs-edge)',
-                              borderRadius: 12,
-                              textAlign: 'center',
-                              fontFamily: 'var(--font-display)',
-                              fontWeight: 600,
-                              fontSize: 18,
-                              color: 'var(--fs-heading)',
-                              outline: 'none',
-                              minWidth: 0,
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setTempWeight((w) => w + 2.5)}
-                            className="transition-transform active:scale-[0.94] focus-ring"
-                            style={stepperButtonStyle(true)}
-                            aria-label="הגדלת משקל"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Reps */}
-                      <div>
-                        <label
-                          htmlFor={repsId}
-                          style={{
-                            display: 'block',
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 12,
-                            letterSpacing: '-0.01em',
-                            color: 'var(--color-ink-on-accent)',
-                            marginBottom: 6,
-                            fontWeight: 700,
-                          }}
-                        >
-                          חזרות
-                        </label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <button
-                            type="button"
-                            onClick={() => setTempReps((r) => Math.max(0, r - 1))}
-                            className="transition-transform active:scale-[0.94] focus-ring"
-                            style={stepperButtonStyle(false)}
-                            aria-label="הפחתת חזרות"
-                          >
-                            −
-                          </button>
-                          <input
-                            id={repsId}
-                            type="number"
-                            inputMode="numeric"
-                            dir="ltr"
-                            value={tempReps}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setTempReps(Number.isFinite(val) ? Math.max(0, val) : 0);
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label="מספר חזרות"
-                            className="kinetic-number focus-ring"
-                            style={{
-                              flex: 1,
-                              height: 44,
-                              background: 'var(--fs-surface)',
-                              border: '2px solid var(--fs-edge)',
-                              borderRadius: 12,
-                              textAlign: 'center',
-                              fontFamily: 'var(--font-display)',
-                              fontWeight: 600,
-                              fontSize: 18,
-                              color: 'var(--fs-heading)',
-                              outline: 'none',
-                              minWidth: 0,
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setTempReps((r) => r + 1)}
-                            className="transition-transform active:scale-[0.94] focus-ring"
-                            style={stepperButtonStyle(true)}
-                            aria-label="הגדלת חזרות"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Apply to following sets — the r/Hevy #1 ask. Only shown
-                        when there IS something later that would inherit. */}
-                    {followingCount > 0 && (
-                      <label
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          cursor: 'pointer',
-                          minHeight: 44,
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={applyToFollowing}
-                          onChange={(e) => setApplyToFollowing(e.target.checked)}
-                          style={{
-                            width: 18,
-                            height: 18,
-                            accentColor: 'var(--fs-panel)',
-                            margin: 0,
-                          }}
-                        />
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: 'var(--color-ink-on-accent)',
-                          }}
-                        >
-                          החלה על{' '}
-                          <span dir="ltr" className="kinetic-number">
-                            {followingCount}
-                          </span>{' '}
-                          הסטים {followingCount === 1 ? 'הבא' : 'הבאים'}
-                        </span>
-                      </label>
-                    )}
-
-                    {/* Actions */}
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button
-                        type="button"
-                        onClick={handleCancel}
-                        className="focus-ring"
-                        style={{
-                          flex: 1,
-                          minHeight: 44,
-                          padding: '12px 16px',
-                          background: 'var(--fs-surface)',
-                          border: '2px solid var(--fs-edge)',
-                          borderRadius: 12,
-                          cursor: 'pointer',
-                          fontFamily: 'var(--font-body)',
-                          fontWeight: 700,
-                          fontSize: 14,
-                          color: 'var(--fs-heading)',
-                        }}
-                      >
-                        ביטול
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSave}
-                        className="focus-ring"
-                        style={{
-                          flex: 1,
-                          minHeight: 44,
-                          padding: '12px 16px',
-                          background: 'var(--fs-panel)',
-                          border: '2px solid var(--fs-panel)',
-                          borderRadius: 12,
-                          cursor: 'pointer',
-                          fontFamily: 'var(--font-body)',
-                          fontWeight: 700,
-                          fontSize: 14,
-                          color: 'var(--color-ink-on-dark)',
-                        }}
-                      >
-                        שמירה
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  /* View Mode */
-                  <button
-                    type="button"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      direction: 'rtl',
-                    }}
-                    onClick={() => handleStartEdit(index)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {isCompleted && (
-                        <CheckCircleIcon
-                          style={{ width: 20, height: 20, color: 'var(--color-check)' }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 15,
-                          color: 'var(--fs-heading)',
-                        }}
-                      >
-                        סט {index + 1}
-                      </span>
-                      {!isCompleted && (
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 11,
-                            letterSpacing: '-0.01em',
-                            color: 'var(--fs-muted)',
-                          }}
-                        >
-                          (טרם הושלם)
-                        </span>
-                      )}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 18,
-                          color: 'var(--fs-heading)',
-                        }}
-                      >
-                        <span dir="ltr" className="kinetic-number">
-                          {set.weight || 0}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 12,
-                            fontWeight: 500,
-                            color: 'var(--fs-muted)',
-                            marginInlineStart: 3,
-                            marginInlineEnd: 3,
-                          }}
-                        >
-                          ק״ג
-                        </span>
-                      </span>
-                      <span style={{ color: 'var(--fs-muted)' }} aria-hidden="true">
-                        ×
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 600,
-                          fontSize: 18,
-                          color: 'var(--fs-heading)',
-                        }}
-                      >
-                        <span dir="ltr" className="kinetic-number">
-                          {set.reps || 0}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 12,
-                            fontWeight: 500,
-                            color: 'var(--fs-muted)',
-                            marginInlineStart: 3,
-                            marginInlineEnd: 3,
-                          }}
-                        >
-                          חזרות
-                        </span>
-                      </span>
-                      <span
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 8,
-                          background: 'var(--fs-surface-2)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'var(--fs-muted)',
-                        }}
-                      >
-                        <Pencil size={12} aria-hidden="true" />
-                      </span>
-                    </div>
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          סט{' '}
+          <span dir="ltr" className="kinetic-number">
+            {index + 1}
+          </span>{' '}
+          · עריכה
         </div>
-      </Sheet>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor={weightId} style={editLabelStyle}>
+              ק״ג
+            </label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onChangeWeight(Math.max(0, tempWeight - 2.5))}
+                className="transition-transform active:scale-[0.94] focus-ring"
+                style={stepperNeutralStyle}
+                aria-label="הפחתת משקל"
+              >
+                −
+              </button>
+              <input
+                id={weightId}
+                type="number"
+                inputMode="decimal"
+                dir="ltr"
+                step="0.25"
+                value={tempWeight}
+                onChange={handleWeightInput}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="משקל בקילוגרמים"
+                className="kinetic-number focus-ring"
+                style={editInputStyle}
+              />
+              <button
+                type="button"
+                onClick={() => onChangeWeight(tempWeight + 2.5)}
+                className="transition-transform active:scale-[0.94] focus-ring"
+                style={stepperAccentStyle}
+                aria-label="הגדלת משקל"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor={repsId} style={editLabelStyle}>
+              חזרות
+            </label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onChangeReps(Math.max(0, tempReps - 1))}
+                className="transition-transform active:scale-[0.94] focus-ring"
+                style={stepperNeutralStyle}
+                aria-label="הפחתת חזרות"
+              >
+                −
+              </button>
+              <input
+                id={repsId}
+                type="number"
+                inputMode="numeric"
+                dir="ltr"
+                value={tempReps}
+                onChange={handleRepsInput}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="מספר חזרות"
+                className="kinetic-number focus-ring"
+                style={editInputStyle}
+              />
+              <button
+                type="button"
+                onClick={() => onChangeReps(tempReps + 1)}
+                className="transition-transform active:scale-[0.94] focus-ring"
+                style={stepperAccentStyle}
+                aria-label="הגדלת חזרות"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {followingCount > 0 && (
+          <label className="flex items-center gap-2 cursor-pointer" style={{ minHeight: 44 }}>
+            <input
+              type="checkbox"
+              checked={applyToFollowing}
+              onChange={(e) => onToggleFollowing(e.target.checked)}
+              className="focus-ring m-0"
+              style={{ width: 18, height: 18, accentColor: 'var(--fs-panel)' }}
+            />
+            <span
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--color-ink-on-accent)',
+              }}
+            >
+              החלה על{' '}
+              <span dir="ltr" className="kinetic-number">
+                {followingCount}
+              </span>{' '}
+              הסטים {followingCount === 1 ? 'הבא' : 'הבאים'}
+            </span>
+          </label>
+        )}
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="focus-ring py-3 px-4 rounded-xl cursor-pointer font-bold text-sm"
+            style={cancelBtnStyle}
+          >
+            ביטול
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="focus-ring py-3 px-4 rounded-xl cursor-pointer font-bold text-sm"
+            style={saveBtnStyle}
+          >
+            שמירה
+          </button>
+        </div>
+      </div>
     );
   }
+);
+SetRowEditor.displayName = 'SetRowEditor';
+
+const SetRowSummary = memo<{
+  set: WorkoutSet;
+  index: number;
+  isCompleted: boolean;
+  onStartEdit: (index: number) => void;
+}>(({ set, index, isCompleted, onStartEdit }) => (
+  <button
+    type="button"
+    className="focus-ring flex items-center justify-between w-full bg-transparent border-0 px-0.5 py-0 cursor-pointer"
+    style={{ direction: 'rtl' }}
+    onClick={() => onStartEdit(index)}
+  >
+    <div className="flex items-center gap-2">
+      {isCompleted && (
+        <CheckCircleIcon
+          style={{ width: 20, height: 20, color: 'var(--color-check)' }}
+          aria-hidden="true"
+        />
+      )}
+      <span
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontWeight: 600,
+          fontSize: 15,
+          color: 'var(--fs-heading)',
+        }}
+      >
+        סט {index + 1}
+      </span>
+      {!isCompleted && (
+        <span
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            letterSpacing: '-0.01em',
+            color: 'var(--fs-muted)',
+          }}
+        >
+          (טרם הושלם)
+        </span>
+      )}
+    </div>
+
+    <div className="flex items-center gap-2">
+      <span
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontWeight: 600,
+          fontSize: 18,
+          color: 'var(--fs-heading)',
+        }}
+      >
+        <span dir="ltr" className="kinetic-number">
+          {set.weight || 0}
+        </span>
+        <span style={unitSuffixStyle}>ק״ג</span>
+      </span>
+      <span style={{ color: 'var(--fs-muted)' }} aria-hidden="true">
+        ×
+      </span>
+      <span
+        style={{
+          fontFamily: 'var(--font-display)',
+          fontWeight: 600,
+          fontSize: 18,
+          color: 'var(--fs-heading)',
+        }}
+      >
+        <span dir="ltr" className="kinetic-number">
+          {set.reps || 0}
+        </span>
+        <span style={unitSuffixStyle}>חזרות</span>
+      </span>
+      <span className="flex items-center justify-center" style={editIconTileStyle}>
+        <Pencil size={12} aria-hidden="true" />
+      </span>
+    </div>
+  </button>
+));
+SetRowSummary.displayName = 'SetRowSummary';
+
+const SetEditSheetBody = memo<{
+  sets: WorkoutSet[];
+  exerciseName: string;
+  initialEditIndex: number | null;
+  onUpdateSet: (setIndex: number, updates: Partial<WorkoutSet>) => void;
+}>(({ sets, exerciseName, initialEditIndex, onUpdateSet }) => {
+  const initialTarget =
+    initialEditIndex !== null && initialEditIndex >= 0 ? sets[initialEditIndex] : undefined;
+
+  const [editingSetIndex, setEditingSetIndex] = useState<number | null>(() =>
+    initialTarget ? initialEditIndex : null
+  );
+  const [tempWeight, setTempWeight] = useState<number>(() => initialTarget?.weight || 0);
+  const [tempReps, setTempReps] = useState<number>(() => initialTarget?.reps || 0);
+  const [applyToFollowing, setApplyToFollowing] = useState(false);
+  const weightId = useId();
+  const repsId = useId();
+
+  const handleStartEdit = useCallback(
+    (index: number) => {
+      const target = sets[index];
+      if (!target) return;
+      setEditingSetIndex(index);
+      setTempWeight(target.weight || 0);
+      setTempReps(target.reps || 0);
+      setApplyToFollowing(false);
+    },
+    [sets]
+  );
+
+  const handleSave = useCallback(() => {
+    if (editingSetIndex === null) return;
+    onUpdateSet(editingSetIndex, { weight: tempWeight, reps: tempReps });
+    if (applyToFollowing) {
+      for (let i = editingSetIndex + 1; i < sets.length; i += 1) {
+        if (sets[i]?.completedAt) continue;
+        onUpdateSet(i, { weight: tempWeight, reps: tempReps });
+      }
+    }
+    setEditingSetIndex(null);
+    setApplyToFollowing(false);
+  }, [editingSetIndex, tempWeight, tempReps, applyToFollowing, sets, onUpdateSet]);
+
+  const handleCancel = useCallback(() => {
+    setEditingSetIndex(null);
+    setApplyToFollowing(false);
+  }, []);
+
+  const followingCount = useMemo(() => {
+    if (editingSetIndex === null) return 0;
+    let count = 0;
+    for (let i = editingSetIndex + 1; i < sets.length; i += 1) {
+      if (!sets[i]?.completedAt) count += 1;
+    }
+    return count;
+  }, [editingSetIndex, sets]);
+
+  const setKeys = useMemo(() => sets.map((set, index) => getSetKey(set, index)), [sets]);
+  const displayExerciseName = splitExerciseName(exerciseName).primary;
+
+  return (
+    <>
+      <p
+        className="text-start mb-3 text-xs font-medium"
+        style={{
+          fontFamily: 'var(--font-body)',
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+        }}
+      >
+        {displayExerciseName}
+      </p>
+
+      <div className="flex flex-col gap-2">
+        {sets.map((set, index) => {
+          const isEditing = editingSetIndex === index;
+          const isCompleted = !!set.completedAt;
+
+          // Pinned by fsPrimaryEdgePanelConversion.test.tsx:
+          // pending -> --fs-surface + 2px --fs-edge; completed -> --color-check;
+          // editing -> --fs-accent + 2px --fs-primary.
+          const rowBorderColor = isEditing
+            ? 'var(--fs-primary)'
+            : isCompleted
+              ? 'var(--color-check)'
+              : 'var(--fs-edge)';
+
+          return (
+            <div
+              key={setKeys[index]}
+              style={{
+                background: isEditing
+                  ? 'var(--fs-accent)'
+                  : isCompleted
+                    ? 'color-mix(in srgb, var(--color-check) 8%, transparent)'
+                    : 'var(--fs-surface)',
+                border: `2px solid ${rowBorderColor}`,
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              {isEditing ? (
+                <SetRowEditor
+                  index={index}
+                  weightId={weightId}
+                  repsId={repsId}
+                  tempWeight={tempWeight}
+                  tempReps={tempReps}
+                  followingCount={followingCount}
+                  applyToFollowing={applyToFollowing}
+                  onChangeWeight={setTempWeight}
+                  onChangeReps={setTempReps}
+                  onToggleFollowing={setApplyToFollowing}
+                  onCancel={handleCancel}
+                  onSave={handleSave}
+                />
+              ) : (
+                <SetRowSummary
+                  set={set}
+                  index={index}
+                  isCompleted={isCompleted}
+                  onStartEdit={handleStartEdit}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+});
+SetEditSheetBody.displayName = 'SetEditSheetBody';
+
+const SetEditBottomSheet = memo<SetEditBottomSheetProps>(
+  ({ isOpen, sets, exerciseName, onClose, onUpdateSet, initialEditIndex = null }) => (
+    <Sheet isOpen={isOpen} onClose={onClose} title="עריכת סטים" ariaLabel="עריכת סטים">
+      <SetEditSheetBody
+        key={initialEditIndex ?? 'list'}
+        sets={sets}
+        exerciseName={exerciseName}
+        initialEditIndex={initialEditIndex}
+        onUpdateSet={onUpdateSet}
+      />
+    </Sheet>
+  )
 );
 
 SetEditBottomSheet.displayName = 'SetEditBottomSheet';

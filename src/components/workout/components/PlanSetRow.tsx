@@ -8,7 +8,7 @@
 // "pre-filled but not marked done" until the trainee types or steps them.
 
 import { Minus, Plus, X } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { triggerHaptic } from '../../../utils/haptics';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -24,20 +24,19 @@ interface StepperFieldProps {
 
 const StepperField = memo<StepperFieldProps>(
   ({ value, ghost, step, integer, ariaLabel, onChange }) => {
-    // Local text mirror so mid-typing states like "12." aren't clobbered by the
-    // numeric round-trip. Re-syncs whenever the committed value changes from the
-    // outside (stepper taps, fill-from-previous, etc).
-    const [text, setText] = useState(value ? String(value) : '');
-    useEffect(() => {
-      setText(value ? String(value) : '');
-    }, [value]);
+    // Keep only the mid-typing draft while the prop matches what we last committed,
+    // so states like "12." survive typing while external updates (steppers / fill)
+    // take effect immediately during render without an effect.
+    const [draft, setDraft] = useState<{ raw: string; syncedValue: number } | null>(null);
+    const text = draft && draft.syncedValue === value ? draft.raw : value ? String(value) : '';
 
     const commitText = useCallback(
       (raw: string) => {
         const cleaned = raw.replace(integer ? /[^0-9]/g : /[^0-9.]/g, '');
-        setText(cleaned);
         const parsed = cleaned === '' ? 0 : Number.parseFloat(cleaned);
-        onChange(Number.isNaN(parsed) ? 0 : Math.max(0, round2(parsed)));
+        const nextValue = Number.isNaN(parsed) ? 0 : Math.max(0, round2(parsed));
+        setDraft({ raw: cleaned, syncedValue: nextValue });
+        onChange(nextValue);
       },
       [integer, onChange]
     );
@@ -45,6 +44,7 @@ const StepperField = memo<StepperFieldProps>(
     const step10 = useCallback(
       (dir: 1 | -1) => {
         triggerHaptic('light');
+        setDraft(null);
         onChange(Math.max(0, round2(value + dir * step)));
       },
       [value, step, onChange]
@@ -77,7 +77,7 @@ const StepperField = memo<StepperFieldProps>(
             color: 'var(--fs-ink)',
           }}
         >
-          <Minus style={{ width: 15, height: 15 }} />
+          <Minus style={{ width: 15, height: 15 }} aria-hidden="true" />
         </button>
 
         <input
@@ -87,8 +87,9 @@ const StepperField = memo<StepperFieldProps>(
           value={text}
           placeholder={hasGhost ? String(ghost) : '0'}
           onChange={(e) => commitText(e.target.value)}
+          onBlur={() => setDraft(null)}
           aria-label={ariaLabel}
-          className="min-w-0 flex-1 text-center bg-transparent focus:outline-none"
+          className="min-w-0 flex-1 text-center bg-transparent rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
           style={{
             width: 44,
             fontFamily: 'var(--font-display)',
@@ -116,7 +117,7 @@ const StepperField = memo<StepperFieldProps>(
             color: 'var(--color-ink-on-accent)',
           }}
         >
-          <Plus style={{ width: 15, height: 15 }} />
+          <Plus style={{ width: 15, height: 15 }} aria-hidden="true" />
         </button>
       </div>
     );
@@ -149,6 +150,9 @@ const PlanSetRow = memo<PlanSetRowProps>(
     onChange,
     onRemove,
   }) => {
+    const handleWeightChange = useCallback((v: number) => onChange('weight', v), [onChange]);
+    const handleRepsChange = useCallback((v: number) => onChange('reps', v), [onChange]);
+
     return (
       <div
         className="grid items-center"
@@ -160,7 +164,7 @@ const PlanSetRow = memo<PlanSetRowProps>(
       >
         {/* Set number badge */}
         <div
-          className="flex items-center justify-center"
+          className="flex items-center justify-center font-mono text-xs font-bold rounded-[6px]"
           style={{
             width: 28,
             height: 28,
@@ -172,10 +176,6 @@ const PlanSetRow = memo<PlanSetRowProps>(
             // numeral on it stays far clear: 8.84:1 (dark), 10.25:1 (both HC).
             background: 'var(--fs-panel)',
             color: 'var(--fs-accent)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12,
-            fontWeight: 700,
-            borderRadius: 6,
           }}
           aria-hidden="true"
         >
@@ -188,7 +188,7 @@ const PlanSetRow = memo<PlanSetRowProps>(
           step={weightIncrement}
           integer={false}
           ariaLabel={`משקל לסט ${index + 1}`}
-          onChange={(v) => onChange('weight', v)}
+          onChange={handleWeightChange}
         />
 
         <StepperField
@@ -197,7 +197,7 @@ const PlanSetRow = memo<PlanSetRowProps>(
           step={1}
           integer={true}
           ariaLabel={`חזרות לסט ${index + 1}`}
-          onChange={(v) => onChange('reps', v)}
+          onChange={handleRepsChange}
         />
 
         {/* Remove set */}
@@ -217,7 +217,7 @@ const PlanSetRow = memo<PlanSetRowProps>(
             color: 'var(--fs-muted)',
           }}
         >
-          <X style={{ width: 16, height: 16 }} />
+          <X style={{ width: 16, height: 16 }} aria-hidden="true" />
         </button>
       </div>
     );

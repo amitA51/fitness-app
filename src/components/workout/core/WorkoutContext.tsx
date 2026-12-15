@@ -1,6 +1,6 @@
 // Workout Context - Split contexts to prevent unnecessary re-renders
 import type React from 'react';
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, use, useMemo } from 'react';
 import { DEFAULT_WORKOUT_SETTINGS } from '../../../contexts/SettingsContext';
 import { type WorkoutSet, createWorkoutSet } from '../../../types';
 import { resolveActiveSet } from './setHelpers';
@@ -23,9 +23,9 @@ const WorkoutDerivedContext = createContext<WorkoutDerivedValue | null>(null);
 // CONTEXT PROVIDERS
 // ============================================================
 
-export const WorkoutStateProvider = WorkoutStateContext.Provider;
-export const WorkoutDispatchProvider = WorkoutDispatchContext.Provider;
-export const WorkoutDerivedProvider = WorkoutDerivedContext.Provider;
+export const WorkoutStateProvider = WorkoutStateContext;
+export const WorkoutDispatchProvider = WorkoutDispatchContext;
+export const WorkoutDerivedProvider = WorkoutDerivedContext;
 
 // ============================================================
 // HOOKS (Type-safe with descriptive errors)
@@ -36,7 +36,7 @@ export const WorkoutDerivedProvider = WorkoutDerivedContext.Provider;
  * Use sparingly - prefer derived values or specific selectors
  */
 export function useWorkoutState(): WorkoutState {
-  const state = useContext(WorkoutStateContext);
+  const state = use(WorkoutStateContext);
   if (!state) {
     throw new Error('useWorkoutState must be used within WorkoutProvider');
   }
@@ -47,7 +47,7 @@ export function useWorkoutState(): WorkoutState {
  * Access the dispatch function (stable, never triggers re-renders)
  */
 export function useWorkoutDispatch(): React.Dispatch<WorkoutAction> {
-  const dispatch = useContext(WorkoutDispatchContext);
+  const dispatch = use(WorkoutDispatchContext);
   if (!dispatch) {
     throw new Error('useWorkoutDispatch must be used within WorkoutProvider');
   }
@@ -58,7 +58,7 @@ export function useWorkoutDispatch(): React.Dispatch<WorkoutAction> {
  * Access derived/computed values (memoized)
  */
 export function useWorkoutDerived(): WorkoutDerivedValue {
-  const derived = useContext(WorkoutDerivedContext);
+  const derived = use(WorkoutDerivedContext);
   if (!derived) {
     throw new Error('useWorkoutDerived must be used within WorkoutProvider');
   }
@@ -151,8 +151,8 @@ export interface RestControls {
  * camera form check): null instead of throwing when there is no provider.
  */
 export function useOptionalRestControls(): RestControls | null {
-  const state = useContext(WorkoutStateContext);
-  const dispatch = useContext(WorkoutDispatchContext);
+  const state = use(WorkoutStateContext);
+  const dispatch = use(WorkoutDispatchContext);
   const rest = state?.restTimer;
   const isPaused = state?.isPaused ?? false;
   const appSpeaks =

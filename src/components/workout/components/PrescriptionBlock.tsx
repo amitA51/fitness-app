@@ -76,7 +76,11 @@ export function PrescriptionBlock({ extras }: { extras: ProgramExtras }) {
         {restRange && <PrescPill label="מנוחה" value={restRange} />}
         {hasWorkingSets && <PrescPill label="סטים" value={`×${workingSets}`} />}
         {hasWarmup && <PrescPill label="חימום" value={warmupValue} />}
-        {intensityTechnique && <span style={coachPillStrong}>סט אחרון · {intensityTechnique}</span>}
+        {intensityTechnique && (
+          <span style={coachPillStrong}>
+            סט אחרון · <bdi dir="auto">{intensityTechnique}</bdi>
+          </span>
+        )}
       </div>
     </div>
   );

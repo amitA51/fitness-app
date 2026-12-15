@@ -53,14 +53,8 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
         >
           <div
             dir="rtl"
-            className="premium-dark-surface relative"
+            className="premium-dark-surface relative flex items-center gap-3 max-w-[380px] w-full px-4 py-3"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              maxWidth: 380,
-              width: '100%',
-              padding: '12px 16px',
               borderRadius: '20px 14px 20px 14px',
               border: '1.5px solid var(--fs-signal)',
               boxShadow:
@@ -68,45 +62,31 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
             }}
           >
             <span
+              className="size-[38px] rounded-xl grid place-items-center shrink-0"
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 12,
-                display: 'grid',
-                placeItems: 'center',
                 background: 'var(--fs-signal)',
                 color: 'var(--color-on-mustard)',
-                flexShrink: 0,
               }}
             >
-              <Trophy size={18} strokeWidth={2.5} />
+              <Trophy size={18} strokeWidth={2.5} aria-hidden="true" />
             </span>
-            <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
                 <span
                   dir="ltr"
+                  className="inline-flex items-center px-[7px] py-[1px] rounded-full text-xs font-extrabold leading-[1.2] tracking-[0.02em] shrink-0"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '1px 7px',
-                    borderRadius: 9999,
                     background: 'var(--fs-signal)',
                     color: 'var(--color-on-mustard)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    lineHeight: 1.35,
-                    letterSpacing: '0.02em',
-                    flexShrink: 0,
                   }}
                 >
                   PR
                 </span>
                 <span
+                  className="text-xs font-bold"
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11,
-                    fontWeight: 700,
                     color: 'var(--fs-signal)',
                   }}
                 >
@@ -114,27 +94,19 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
                 </span>
               </div>
               <div
+                className="truncate font-bold text-[15.5px] leading-[1.2]"
                 style={{
                   fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 15.5,
-                  lineHeight: 1.2,
                   color: 'var(--color-ink-on-dark)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
                 {splitExerciseName(pr.exerciseName).primary}
               </div>
               <div
+                className="text-xs font-medium tabular-nums mt-0.5"
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: 11.5,
-                  fontWeight: 500,
                   color: 'rgba(var(--text-on-navy-rgb), 0.78)',
-                  fontVariantNumeric: 'tabular-nums',
-                  marginTop: 2,
                 }}
               >
                 {getPRDisplayText(pr)

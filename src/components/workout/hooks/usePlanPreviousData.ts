@@ -57,11 +57,16 @@ export function usePlanPreviousData(exerciseNames: string[]): PlanPreviousData {
         const sessions = await getWorkoutSessions(100);
         const sorted = sortByRecent(sessions);
         const map = new Map<string, WorkoutSet[]>();
-        for (const name of names) {
-          const last = sorted.find((s) => s.exercises?.some((e) => e.exerciseName === name));
-          const exData = last?.exercises?.find((e) => e.exerciseName === name);
-          if (exData?.sets?.length) {
-            map.set(name, exData.sets);
+        const remaining = new Set(names);
+        for (const session of sorted) {
+          if (remaining.size === 0) break;
+          for (const exData of session.exercises ?? []) {
+            if (!exData.exerciseName || !remaining.has(exData.exerciseName)) continue;
+            if (exData.sets?.length) {
+              map.set(exData.exerciseName, exData.sets);
+              remaining.delete(exData.exerciseName);
+              if (remaining.size === 0) break;
+            }
           }
         }
         if (!cancelled) {

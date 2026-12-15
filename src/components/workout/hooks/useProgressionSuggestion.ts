@@ -210,11 +210,7 @@ function useRecentRecoveryLogs(
   const [logs, setLogs] = useState<RecoveryLog[]>(() => override ?? peekRecentRecoveryLogs() ?? []);
 
   useEffect(() => {
-    if (override) {
-      setLogs(override);
-      return;
-    }
-    if (!refreshKey) return;
+    if (override || !refreshKey) return;
     let cancelled = false;
     loadRecentRecoveryLogs()
       .then((list) => {

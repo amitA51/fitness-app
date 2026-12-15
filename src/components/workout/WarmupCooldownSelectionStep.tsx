@@ -49,16 +49,15 @@ const SelectionStep: React.FC<SelectionStepProps> = ({
       <div
         className="premium-dark-surface shrink-0"
         style={{
-          flexShrink: 0,
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          borderBottom: '1px solid var(--fs-border-on-dark)',
         }}
       >
         <div
           className="flex items-center justify-between gap-3 px-5 pt-4 pb-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+          style={{ borderBottom: '1px solid var(--fs-border-on-dark)' }}
         >
           <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold"
             style={{
               background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
               color: 'var(--fs-accent)',
@@ -98,7 +97,7 @@ const SelectionStep: React.FC<SelectionStepProps> = ({
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              color: 'rgba(255,255,255,0.72)',
+              color: 'var(--fs-text-on-dark)',
               marginTop: 6,
             }}
           >
@@ -163,14 +162,11 @@ const SelectionStep: React.FC<SelectionStepProps> = ({
               </div>
               <span
                 dir="ltr"
-                className="px-2.5 py-1 rounded-full shrink-0"
+                className="px-2.5 py-1 rounded-full shrink-0 text-xs font-semibold tabular-nums"
                 style={{
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 11.5,
-                  fontWeight: 600,
                   background: 'var(--fs-surface-2)',
                   color: item.selected ? 'var(--fs-heading)' : 'var(--fs-muted)',
-                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {formatTime(item.duration)}

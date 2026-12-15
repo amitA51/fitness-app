@@ -8,12 +8,34 @@ import {
   TrendingDown,
   Zap,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { Exercise, SetTechnique, WorkoutSet } from '../../../types';
 import { isBarbellExercise } from '../../../utils/plateCalculator';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import AnimatedCheckmark from './AnimatedCheckmark';
 
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
+const EMPTY_SETS: WorkoutSet[] = [];
+const EMPTY_KEY_SET: ReadonlySet<string> = new Set();
+
+interface JustCompletedState {
+  exerciseId: string | undefined;
+  keys: ReadonlySet<string>;
+}
+
+type JustCompletedAction =
+  | { type: 'mark'; exerciseId: string | undefined; keys: string[] }
+  | { type: 'clear' };
+
+function justCompletedReducer(
+  state: JustCompletedState,
+  action: JustCompletedAction
+): JustCompletedState {
+  if (action.type === 'mark') {
+    return { exerciseId: action.exerciseId, keys: new Set(action.keys) };
+  }
+  return state.keys.size === 0 ? state : { exerciseId: state.exerciseId, keys: EMPTY_KEY_SET };
+}
 
 export interface DesktopSetTableProps {
   exercise: Exercise;
@@ -62,11 +84,16 @@ export const DesktopSetTable = memo(function DesktopSetTable({
   onToggleTechnique,
   onAddWarmupRamp,
 }: DesktopSetTableProps) {
-  const sets = exercise.sets ?? [];
+  const sets = exercise.sets ?? EMPTY_SETS;
   const repsRefs = useRef<Array<HTMLInputElement | null>>([]);
   const prevCompletedRef = useRef<Set<string> | null>(null);
   const prevExerciseIdRef = useRef<string | undefined>(exercise.id);
-  const [justCompletedKeys, setJustCompletedKeys] = useState<Set<string>>(() => new Set());
+  const [justCompleted, dispatchJustCompleted] = useReducer(justCompletedReducer, {
+    exerciseId: exercise.id,
+    keys: EMPTY_KEY_SET,
+  });
+  const justCompletedKeys =
+    justCompleted.exerciseId === exercise.id ? justCompleted.keys : EMPTY_KEY_SET;
 
   useEffect(() => {
     const currentCompleted = new Set<string>();
@@ -78,7 +105,6 @@ export const DesktopSetTable = memo(function DesktopSetTable({
     if (prevExerciseIdRef.current !== exercise.id || prevCompletedRef.current === null) {
       prevExerciseIdRef.current = exercise.id;
       prevCompletedRef.current = currentCompleted;
-      setJustCompletedKeys(new Set());
       return undefined;
     }
 
@@ -90,9 +116,9 @@ export const DesktopSetTable = memo(function DesktopSetTable({
 
     if (newlyDone.length === 0) return undefined;
 
-    setJustCompletedKeys(new Set(newlyDone));
+    dispatchJustCompleted({ type: 'mark', exerciseId: exercise.id, keys: newlyDone });
     const timer = window.setTimeout(() => {
-      setJustCompletedKeys(new Set());
+      dispatchJustCompleted({ type: 'clear' });
     }, 320);
     return () => window.clearTimeout(timer);
   }, [exercise.id, sets]);
@@ -184,7 +210,10 @@ export const DesktopSetTable = memo(function DesktopSetTable({
       }}
     >
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse" aria-label={`טבלת סטים עבור ${exercise.name}`}>
+        <table
+          className="w-full border-collapse"
+          aria-label={`טבלת סטים עבור ${splitExerciseName(exercise.name).primary}`}
+        >
           <thead>
             <tr
               style={{
@@ -246,13 +275,10 @@ export const DesktopSetTable = memo(function DesktopSetTable({
               </th>
               <th
                 scope="col"
-                className="py-2.5 px-2 text-center"
+                className="py-2.5 px-2 text-center text-xs font-bold w-24"
                 style={{
                   fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  fontWeight: 700,
                   color: 'var(--fs-muted)',
-                  width: 96,
                 }}
               >
                 RPE
@@ -324,7 +350,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                       onClick={() => cycleSetBadge(idx, s)}
                       title="לחיצה להחלפת סוג הסט (עבודה / חימום / דרופ / כשל)"
                       aria-label={`סט ${idx + 1}${typeBadge ? ` (${typeBadge.label})` : ''} — לחיצה לשינוי סוג הסט`}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-95 motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[38px] min-w-[38px] rounded-lg border-0 cursor-pointer text-xs font-bold transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-95 motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
                       style={{
                         background: isActive ? 'var(--fs-heading)' : 'var(--fs-surface-2)',
                         color: isActive
@@ -332,13 +358,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           : typeBadge
                             ? typeBadge.tone
                             : 'var(--fs-ink)',
-                        border: 'none',
-                        cursor: 'pointer',
                         fontFamily: typeBadge ? 'var(--font-body)' : 'var(--font-mono)',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        minHeight: 38,
-                        minWidth: 38,
                       }}
                     >
                       {typeBadge ? (
@@ -362,24 +382,21 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                         onClick={() => handleCopyPrevious(idx, prev)}
                         title="לחיצה להעתקת הערכים מהאימון הקודם"
                         aria-label={`העתקת אימון קודם לסט ${idx + 1}: ${prev.weight ?? 0} ק״ג כפול ${prev.reps ?? 0}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg bg-transparent cursor-pointer text-xs font-semibold transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
                         style={{
-                          background: 'transparent',
                           border: '1px solid var(--color-border)',
                           color: 'var(--fs-muted)',
-                          cursor: 'pointer',
                           fontFamily: 'var(--font-mono)',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          minHeight: 38,
                         }}
                       >
                         <span dir="ltr" className="kinetic-number">
-                          {prev.weight ? `${prev.weight}` : '—'} × {prev.reps ?? '—'}
+                          {prev.weight ? `${prev.weight}` : '-'} × {prev.reps ?? '-'}
                         </span>
                       </button>
                     ) : (
-                      <span style={{ color: 'var(--fs-muted)', fontSize: 12 }}>—</span>
+                      <span className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+                        -
+                      </span>
                     )}
                   </td>
 
@@ -465,20 +482,15 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                         const val = e.target.value ? Number.parseFloat(e.target.value) : null;
                         onEditSet(idx, { rpe: val });
                       }}
-                      className="rounded-xl px-2 py-1.5 text-center focus-ring"
+                      className="rounded-xl px-2 py-1.5 min-h-[42px] min-w-[64px] text-center text-[12.5px] font-semibold cursor-pointer focus-ring"
                       style={{
-                        minHeight: 42,
-                        minWidth: 64,
                         background: 'var(--fs-surface-2)',
                         border: '1px solid var(--color-border)',
                         color: s.rpe ? 'var(--fs-heading)' : 'var(--fs-muted)',
                         fontFamily: 'var(--font-mono)',
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
                       }}
                     >
-                      <option value="">—</option>
+                      <option value="">-</option>
                       {RPE_OPTIONS.map((r) => (
                         <option key={r} value={String(r)}>
                           {r}
@@ -516,15 +528,11 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           onClick={onCompleteActiveSet}
                           aria-label={`סימון סט ${idx + 1} כהושלם`}
                           title="סיום סט (Enter או Ctrl+Enter)"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 rounded-full font-bold whitespace-nowrap transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 focus-ring"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] rounded-full border-0 cursor-pointer text-[13px] font-bold whitespace-nowrap transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 focus-ring"
                           style={{
-                            minHeight: 40,
                             background: 'var(--fs-accent)',
                             color: 'var(--color-ink-on-accent)',
-                            border: 'none',
-                            cursor: 'pointer',
                             fontFamily: 'var(--font-body)',
-                            fontSize: 13,
                             boxShadow:
                               '0 4px 12px color-mix(in srgb, var(--fs-accent) 26%, transparent)',
                           }}
@@ -534,17 +542,14 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                         </button>
                       ) : (
                         <span
-                          className="inline-flex items-center justify-center rounded-xl"
+                          className="size-10 inline-flex items-center justify-center rounded-xl text-xs"
                           aria-label={`סט ${idx + 1} ממתין`}
                           style={{
-                            width: 40,
-                            height: 40,
                             background: 'var(--fs-surface-2)',
                             color: 'var(--fs-muted)',
-                            fontSize: 11,
                           }}
                         >
-                          —
+                          -
                         </span>
                       )}
 

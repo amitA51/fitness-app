@@ -15,30 +15,6 @@ interface ProgressBarProps {
 }
 
 // ============================================================
-// PROGRESS PARTICLE
-// ============================================================
-
-const ProgressParticle = memo<{ delay: number }>(({ delay }) => (
-  <m.div
-    className="absolute start-0 top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-white"
-    initial={{ opacity: 0, scale: 0, x: 0 }}
-    animate={{
-      opacity: [0, 1, 0],
-      scale: [0, 1.5, 0],
-      x: [0, -20, -40],
-      y: [0, -5, 0],
-    }}
-    transition={{
-      duration: 1,
-      delay,
-      ease: 'easeOut',
-    }}
-  />
-));
-
-ProgressParticle.displayName = 'ProgressParticle';
-
-// ============================================================
 // MAIN COMPONENT
 // ============================================================
 
@@ -98,7 +74,7 @@ const ProgressBar = memo<ProgressBarProps>(({ progress, showMilestones = false }
         {/* Leading edge glow */}
         {!shouldReduce && (
           <m.div
-            className="absolute end-0 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full accent-glow"
+            className="absolute end-0 top-1/2 -translate-y-1/2 size-4 rounded-full accent-glow"
             style={{
               background:
                 'radial-gradient(circle, color-mix(in srgb, var(--fs-accent) 80%, transparent) 0%, transparent 70%)',
@@ -135,13 +111,14 @@ const ProgressBar = memo<ProgressBarProps>(({ progress, showMilestones = false }
             <AnimatePresence>
               {clampedProgress >= milestone && (
                 <m.div
-                  initial={{ scale: 0, opacity: 0 }}
+                  initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
                   // `left-1/2 -translate-x-1/2` is the centering idiom, not a
                   // direction choice: the physical offset and the physical
                   // translate cancel out, so the dot centres on the marker in
                   // both directions. Converting only the inset would break it.
-                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-white shadow-lg shadow-white/50"
+                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 size-2 rounded-full bg-white shadow-lg shadow-white/50"
                 />
               )}
             </AnimatePresence>

@@ -1,5 +1,5 @@
 import { Check, Copy, Disc, Minus, Plus } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import type { Exercise, WorkoutSet } from '../../../types';
 import {
@@ -8,7 +8,30 @@ import {
   formatPlateLoad,
   isBarbellExercise,
 } from '../../../utils/plateCalculator';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import AnimatedCheckmark from './AnimatedCheckmark';
+
+const EMPTY_SETS: WorkoutSet[] = [];
+const EMPTY_KEY_SET: ReadonlySet<string> = new Set();
+
+interface JustCompletedState {
+  exerciseId: string | undefined;
+  keys: ReadonlySet<string>;
+}
+
+type JustCompletedAction =
+  | { type: 'mark'; exerciseId: string | undefined; keys: string[] }
+  | { type: 'clear' };
+
+function justCompletedReducer(
+  state: JustCompletedState,
+  action: JustCompletedAction
+): JustCompletedState {
+  if (action.type === 'mark') {
+    return { exerciseId: action.exerciseId, keys: new Set(action.keys) };
+  }
+  return state.keys.size === 0 ? state : { exerciseId: state.exerciseId, keys: EMPTY_KEY_SET };
+}
 
 export interface ConnectedSetTimelineProps {
   exercise: Exercise;
@@ -95,12 +118,17 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   onOpenPlateCalc,
 }: ConnectedSetTimelineProps) {
   const haptics = useHapticFeedback();
-  const sets = exercise.sets ?? [];
+  const sets = exercise.sets ?? EMPTY_SETS;
 
   // Track newly completed sets so their check circle draws in with a 210ms stroke + mint pulse.
   const prevCompletedKeysRef = useRef<Set<string> | null>(null);
   const prevExerciseIdRef = useRef<string | undefined>(exercise.id);
-  const [justCompletedKeys, setJustCompletedKeys] = useState<Set<string>>(() => new Set());
+  const [justCompleted, dispatchJustCompleted] = useReducer(justCompletedReducer, {
+    exerciseId: exercise.id,
+    keys: EMPTY_KEY_SET,
+  });
+  const justCompletedKeys =
+    justCompleted.exerciseId === exercise.id ? justCompleted.keys : EMPTY_KEY_SET;
 
   useEffect(() => {
     const currentCompleted = new Set<string>();
@@ -114,7 +142,6 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
     if (prevExerciseIdRef.current !== exercise.id || prevCompletedKeysRef.current === null) {
       prevExerciseIdRef.current = exercise.id;
       prevCompletedKeysRef.current = currentCompleted;
-      setJustCompletedKeys(new Set());
       return undefined;
     }
 
@@ -128,9 +155,9 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
 
     if (newlyDone.length === 0) return undefined;
 
-    setJustCompletedKeys(new Set(newlyDone));
+    dispatchJustCompleted({ type: 'mark', exerciseId: exercise.id, keys: newlyDone });
     const timer = window.setTimeout(() => {
-      setJustCompletedKeys(new Set());
+      dispatchJustCompleted({ type: 'clear' });
     }, 320);
     return () => window.clearTimeout(timer);
   }, [exercise.id, sets]);
@@ -194,11 +221,10 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
         : `${prevReps}`;
 
   return (
-    <div
+    <section
       data-atmo="strength"
       className="set-timeline-card"
-      role="region"
-      aria-label={`ציר סטים עבור ${exercise.name}`}
+      aria-label={`ציר סטים עבור ${splitExerciseName(exercise.name).primary}`}
     >
       <div className="flex flex-col">
         {sets.map((s, idx) => {
@@ -220,15 +246,11 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
                         aria-hidden="true"
-                        className="inline-flex items-center justify-center rounded-full shrink-0"
+                        className="size-7 inline-flex items-center justify-center rounded-full shrink-0 font-extrabold text-[13.5px]"
                         style={{
-                          width: 28,
-                          height: 28,
                           background: 'var(--atmo-strength-accent)',
                           color: 'var(--color-ink-on-accent)',
                           fontFamily: 'var(--font-display)',
-                          fontWeight: 800,
-                          fontSize: 13.5,
                           boxShadow: '0 0 14px rgba(var(--atmo-strength-rgb), 0.45)',
                         }}
                       >
@@ -255,13 +277,10 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       {showCoachWeightMark && (
                         <span
                           data-testid="coach-weight-mark"
+                          className="px-2 py-0.5 rounded-full text-xs font-bold"
                           style={{
-                            padding: '2px 8px',
-                            borderRadius: 9999,
                             background: 'rgba(var(--atmo-nutrition-rgb), 0.16)',
                             color: 'var(--atmo-nutrition-text)',
-                            fontSize: 11,
-                            fontWeight: 700,
                           }}
                         >
                           משקל מהמאמן
@@ -306,8 +325,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                             {previousSet?.rpe != null && previousSet.rpe > 0 && (
                               <span
                                 dir="ltr"
-                                className="kinetic-number"
-                                style={{ opacity: 0.8, fontSize: 10.5 }}
+                                className="kinetic-number text-xs"
+                                style={{ opacity: 0.85 }}
                               >
                                 RPE {previousSet.rpe}
                               </span>
@@ -317,15 +336,12 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       ) : (
                         <span
                           data-testid="ghost-previous-applied"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap"
                           style={{
                             background: 'var(--fs-surface-2)',
                             border: '1px solid var(--color-border)',
                             color: 'var(--fs-muted)',
                             fontFamily: 'var(--font-body)',
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap',
                           }}
                         >
                           <Check size={12} strokeWidth={2.5} aria-hidden="true" />
@@ -536,7 +552,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                         }}
                       >
                         <span
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-bold max-w-full"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold max-w-full"
                           style={{
                             background: 'var(--atmo-control-bg)',
                             border: '1px solid var(--atmo-control-border)',
@@ -597,12 +613,10 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                 )}
                 <span
                   aria-hidden="true"
-                  className={`relative z-10 inline-flex items-center justify-center rounded-full${
+                  className={`relative z-10 size-[26px] inline-flex items-center justify-center rounded-full text-xs font-bold${
                     isJustCompleted ? ' workout-check-badge--just-completed' : ''
                   }`}
                   style={{
-                    width: 26,
-                    height: 26,
                     background: isCompleted
                       ? 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))'
                       : 'var(--fs-surface-2)',
@@ -611,8 +625,6 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       : '1px solid var(--color-border)',
                     color: isCompleted ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 12,
-                    fontWeight: 700,
                   }}
                 >
                   {isCompleted ? (
@@ -672,12 +684,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                 {s.rpe != null && s.rpe > 0 && (
                   <span
                     dir="ltr"
-                    className="kinetic-number"
+                    className="kinetic-number text-xs font-semibold px-2 py-0.5 rounded-full"
                     style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      padding: '2px 7px',
-                      borderRadius: 9999,
                       background: 'var(--fs-surface-2)',
                       color: 'var(--fs-ink)',
                     }}
@@ -743,7 +751,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 });
 

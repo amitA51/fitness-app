@@ -142,21 +142,8 @@ export const SetProgress = memo<SetProgressProps>(
             onClick={() => onSelectSet(idx)}
             aria-label={isWarmup ? `עריכת סט חימום ${idx + 1}` : `עריכת סט ${idx + 1}`}
             title={`עריכת סט ${idx + 1}`}
-            className="focus-ring"
-            style={{
-              flex: 1,
-              minWidth: 6,
-              minHeight: 44,
-              marginBlock: -16,
-              paddingBlock: 19,
-              paddingInline: 0,
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              WebkitTapHighlightColor: 'transparent',
-            }}
+            className="focus-ring flex-1 min-w-[6px] min-h-[44px] -my-4 py-[19px] px-0 bg-transparent border-0 cursor-pointer flex items-center"
+            style={{ WebkitTapHighlightColor: 'transparent' }}
           >
             <span
               aria-hidden="true"
@@ -205,25 +192,24 @@ export const SetProgress = memo<SetProgressProps>(
             presentational progressbar. */}
         {interactive ? (
           <>
-            <div
-              role="progressbar"
-              tabIndex={-1}
+            <progress
+              value={completed}
+              max={total}
               aria-valuemin={0}
               aria-valuemax={total}
               aria-valuenow={completed}
               aria-label={`התקדמות סטים, ${ariaText}`}
               className="sr-only"
             />
-            <div
-              role="group"
+            <fieldset
               aria-label="עריכת סטים שהושלמו"
-              style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 1 }}
+              className="border-0 m-0 p-0 min-w-0 flex items-center gap-[3px] flex-1"
             >
               {segments}
-            </div>
+            </fieldset>
           </>
         ) : (
-          /* biome-ignore lint/a11y/useFocusableInteractive: a progressbar is a read-only status indicator (WAI-ARIA APG); a keyboard tab stop here would be non-actionable and harm focus order (WCAG 2.4.3). */
+          /* biome-ignore lint/a11y/useFocusableInteractive: custom segmented visual spine cannot use native <progress> (UA replaces children); read-only status indicator per WAI-ARIA APG. */
           <div
             style={{ display: 'flex', gap: 3, flex: 1 }}
             role="progressbar"
@@ -238,14 +224,10 @@ export const SetProgress = memo<SetProgressProps>(
 
         {/* "הבא · סט X מתוך Y" — numbers dir="ltr" */}
         <span
+          className="shrink-0 text-xs font-semibold tracking-[-0.01em] whitespace-nowrap"
           style={{
-            flexShrink: 0,
             fontFamily: 'var(--font-body)',
-            fontSize: 11.5,
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
             color: 'var(--fs-muted)',
-            whiteSpace: 'nowrap',
           }}
         >
           {label}

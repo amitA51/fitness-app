@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { type PersonalRecord, getAllPRs } from '../../services/prService';
 import { logger } from '../../utils/logger';
+import { splitExerciseName } from './core/exerciseDisplayName';
 
 interface GroupedPRs {
   exerciseName: string;
@@ -39,7 +40,7 @@ const kickerStyle: React.CSSProperties = {
 const cardStyle: React.CSSProperties = {
   background: 'var(--fs-surface)',
   borderRadius: 'var(--radius-asymmetric)',
-  border: '1px solid var(--fs-surface-2)',
+  border: '1px solid var(--color-border)',
   boxShadow: 'var(--shadow-card)',
   padding: 16,
   position: 'relative',
@@ -110,7 +111,7 @@ export default function PRHistoryTab() {
   return (
     <section
       dir="rtl"
-      style={{ ...cardStyle, borderColor: error ? 'var(--color-error)' : 'var(--fs-surface-2)' }}
+      style={{ ...cardStyle, borderColor: error ? 'var(--color-error)' : 'var(--color-border)' }}
     >
       <button
         type="button"
@@ -167,24 +168,20 @@ export default function PRHistoryTab() {
                   {grouped.map((g) => (
                     <li
                       key={g.exerciseName}
+                      className="rounded-xl p-3"
                       style={{
-                        borderRadius: 12,
                         background: 'var(--fs-surface-2)',
-                        border: '1px solid var(--fs-surface-2)',
-                        padding: 12,
+                        border: '1px solid var(--color-border)',
                       }}
                     >
                       <div className="flex items-baseline justify-between gap-3 mb-2">
-                        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fs-ink)' }}>
-                          {g.exerciseName}
+                        <span className="text-[13px] font-semibold text-[var(--fs-ink)]">
+                          {splitExerciseName(g.exerciseName).primary}
                         </span>
                         <span
                           dir="ltr"
-                          style={{
-                            fontSize: 10,
-                            color: 'var(--fs-muted)',
-                            fontFamily: 'var(--font-mono)',
-                          }}
+                          className="text-xs text-[var(--fs-muted)]"
+                          style={{ fontFamily: 'var(--font-mono)' }}
                         >
                           {formatDate(g.latest.date)}
                         </span>
@@ -193,33 +190,25 @@ export default function PRHistoryTab() {
                         {g.records.slice(0, 3).map((pr) => (
                           <div
                             key={pr.id}
-                            className="text-start"
+                            className="text-start rounded-lg p-2"
                             style={{
                               background: 'var(--fs-surface)',
-                              borderRadius: 8,
-                              padding: 8,
-                              borderInlineStart: '2px solid var(--fs-accent)',
+                              border: '1px solid var(--color-border)',
                             }}
                           >
                             <div
+                              className="text-xs font-semibold tracking-[-0.01em] mb-1"
                               style={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                letterSpacing: '-0.01em',
-                                color: 'var(--fs-muted)',
+                                color: 'var(--fs-accent-text)',
                                 fontFamily: 'var(--font-body)',
-                                marginBottom: 4,
                               }}
                             >
                               {TYPE_LABEL[pr.type] || pr.type}
                             </div>
                             <div
                               dir="ltr"
-                              style={{
-                                fontSize: 13,
-                                color: 'var(--fs-ink)',
-                                fontFamily: 'var(--font-mono)',
-                              }}
+                              className="text-[13px] text-[var(--fs-ink)]"
+                              style={{ fontFamily: 'var(--font-mono)' }}
                             >
                               {pr.weight} × {pr.reps}
                             </div>
@@ -229,11 +218,8 @@ export default function PRHistoryTab() {
                               return (
                                 <div
                                   dir="ltr"
-                                  style={{
-                                    fontSize: 10,
-                                    color: 'var(--fs-muted)',
-                                    fontFamily: 'var(--font-mono)',
-                                  }}
+                                  className="text-xs text-[var(--fs-muted)]"
+                                  style={{ fontFamily: 'var(--font-mono)' }}
                                 >
                                   e1RM {Math.round(oneRM)}
                                 </div>

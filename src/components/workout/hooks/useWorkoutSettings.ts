@@ -56,12 +56,14 @@ interface UseWorkoutSettingsReturn {
 // MAIN HOOK
 // ============================================================
 
+const EMPTY_WORKOUT_SETTINGS: Partial<WorkoutSettings> = {};
+
 export function useWorkoutSettings(): UseWorkoutSettingsReturn {
   const state = useWorkoutState();
   const dispatch = useWorkoutDispatch();
 
-  // Get settings from state with fallback to defaults
-  const settings = state.appSettings?.workoutSettings || {};
+  // Get settings from state with stable empty fallback
+  const settings = state.appSettings?.workoutSettings || EMPTY_WORKOUT_SETTINGS;
 
   // Merge with defaults
   const get = useCallback(
@@ -131,7 +133,11 @@ export function useWorkoutSettings(): UseWorkoutSettingsReturn {
     // Return cleanup function
     return () => {
       if (wakeLockRef.current) {
-        wakeLockRef.current.release();
+        try {
+          void wakeLockRef.current.release();
+        } catch {
+          // Sentinel may already be released by the OS
+        }
         wakeLockRef.current = null;
       }
     };

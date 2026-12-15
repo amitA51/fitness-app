@@ -135,7 +135,11 @@ export function useWorkoutSave({
 
       // Discard the persisted draft so it can't be restored. (A `_completed`
       // marker write here would be pointless — the key is removed immediately.)
-      localStorage.removeItem('active_workout_v3_state');
+      try {
+        localStorage.removeItem('active_workout_v3_state');
+      } catch {
+        // Ignore restricted storage environments (Safari private mode, etc.)
+      }
 
       // Stop the provider from re-persisting this (now discarded) workout on
       // unmount / interval / visibility — otherwise it would be restored next time.
@@ -219,9 +223,9 @@ export function useWorkoutSave({
 
       // Mark workout as completed in localStorage to prevent restore loop
       // This is a safety measure in case the summary doesn't close properly
-      const saved = localStorage.getItem('active_workout_v3_state');
-      if (saved) {
-        try {
+      try {
+        const saved = localStorage.getItem('active_workout_v3_state');
+        if (saved) {
           const parsed = safeJsonParse<Record<string, unknown>>(saved);
           if (parsed) {
             // Immutable update — never mutate the parsed object in place.
@@ -230,9 +234,9 @@ export function useWorkoutSave({
               JSON.stringify({ ...parsed, _completed: true })
             );
           }
-        } catch {
-          // If parsing fails, continue anyway
         }
+      } catch {
+        // If storage access or parsing fails, continue anyway
       }
 
       // Don't delete yet! Wait until summary is closed.
@@ -358,7 +362,11 @@ export function useWorkoutSave({
     (record: boolean) => {
       setShortSessionAsk(false);
       if (!record) {
-        localStorage.removeItem('active_workout_v3_state');
+        try {
+          localStorage.removeItem('active_workout_v3_state');
+        } catch {
+          // Ignore restricted storage environments
+        }
         dispatch({ type: 'FINALIZE_WORKOUT' });
         setShowFinishConfirm(false);
         onExit();

@@ -1,0 +1,566 @@
+// MobileExerciseBody — Active set logging surface on mobile (and cardio/timed-hold
+// on all viewports): exercise-done callout, skip-warmup, active set input surface,
+// progression strip, horizontal action chip bar, and inline set note.
+
+import {
+  Check,
+  ChevronLeft,
+  Flame,
+  Plus,
+  Repeat,
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import type { CardioActivity, Exercise, WorkoutSet } from '../../../../types';
+import { formatHold } from '../../core/exerciseModes';
+import type { SetEditUpdates } from '../../core/workoutTypes';
+import type { ProgressionSuggestion } from '../../hooks/useProgressionSuggestion';
+import ActionChip from '../ActionChip';
+import CardioSetInputs from '../CardioSetInputs';
+import { ConnectedSetTimeline } from '../ConnectedSetTimeline';
+import { InlineExerciseNote } from '../InlineExerciseNote';
+import { ProgressionChip } from '../ProgressionChip';
+import SetInputCard from '../SetInputCard';
+import TimedHoldInput from '../TimedHoldInput';
+import { FormCheckChip } from './FormCheckChip';
+
+// Symmetric edge fade mask when the horizontal chip row genuinely overflows so a
+// Hebrew label at the clip edge fades out instead of being sliced mid-letter.
+// CSS mask-image reads alpha only, so var(--fs-ink) is opaque across all themes.
+const ACTION_ROW_EDGE_FADE =
+  'linear-gradient(to right, transparent 0, var(--fs-ink) 14px, var(--fs-ink) calc(100% - 14px), transparent 100%)';
+
+export interface MobileExerciseBodyProps {
+  exercise: Exercise;
+  displaySetIndex: number;
+  currentSet: WorkoutSet;
+  previousSet?: WorkoutSet | undefined;
+  showGhostWeight: boolean;
+  showGhostReps: boolean;
+  cardioActivity: CardioActivity | null;
+  timedHold: boolean;
+  loadOptional: boolean;
+  showLoadCard: boolean;
+  resolvedEquipment?: string | undefined;
+  weightIncrement: number;
+  enableQuickWeightButtons: boolean;
+  enableQuickRepsButtons: boolean;
+  activeIsWarmup: boolean;
+  isExerciseComplete: boolean;
+  workingCompleted: number;
+  workingTotal: number;
+  hasNextExercise: boolean;
+  hasPreviousValue: boolean;
+  canCopyPreviousBoth: boolean;
+  showSuggestion: boolean;
+  suggestion: ProgressionSuggestion | null;
+  suggestionApplied: boolean;
+  suggestionAppliedAll: boolean;
+  remainingWorkingSetsCount: number;
+  effectiveWorkingWeight: number;
+  showFormCheckChip: boolean;
+  showWarmupChip: boolean;
+  showAlternativesChip: boolean;
+  showInlineAddSet: boolean;
+  showAiChip: boolean;
+  hasAnyTools: boolean;
+  showUndoChip: boolean;
+  onAddSet?: (() => void) | undefined;
+  onNextExercise?: (() => void) | undefined;
+  onSkipSet?: (() => void) | undefined;
+  onEditSet?: ((setIndex: number, updates: Partial<WorkoutSet>) => void) | undefined;
+  onTapWeight: () => void;
+  onTapReps: () => void;
+  onIncrementWeight: () => void;
+  onDecrementWeight: () => void;
+  onIncrementReps: () => void;
+  onDecrementReps: () => void;
+  onCommitGhostWeight: (value: number) => void;
+  onCopyPreviousBoth: () => void;
+  onSelectCompletedSet?: ((setIndex: number) => void) | undefined;
+  onOpenPlateCalc?: (() => void) | undefined;
+  onOpenLoadCard: () => void;
+  onApplySuggestion: () => void;
+  onApplySuggestionAll: () => void;
+  onOpenFormCheck: () => void;
+  onAddWarmupRamp?: ((workingWeight: number) => void) | undefined;
+  onOpenAlternatives: () => void;
+  onOpenAICoach?: (() => void) | undefined;
+  onOpenToolsSheet: () => void;
+  onUndo?: (() => void) | undefined;
+  onLightHaptic: () => void;
+  onMediumHaptic: () => void;
+}
+
+export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
+  ({
+    exercise,
+    displaySetIndex,
+    currentSet,
+    previousSet,
+    showGhostWeight,
+    showGhostReps,
+    cardioActivity,
+    timedHold,
+    loadOptional,
+    showLoadCard,
+    resolvedEquipment,
+    weightIncrement,
+    enableQuickWeightButtons,
+    enableQuickRepsButtons,
+    activeIsWarmup,
+    isExerciseComplete,
+    workingCompleted,
+    workingTotal,
+    hasNextExercise,
+    hasPreviousValue,
+    canCopyPreviousBoth,
+    showSuggestion,
+    suggestion,
+    suggestionApplied,
+    suggestionAppliedAll,
+    remainingWorkingSetsCount,
+    effectiveWorkingWeight,
+    showFormCheckChip,
+    showWarmupChip,
+    showAlternativesChip,
+    showInlineAddSet,
+    showAiChip,
+    hasAnyTools,
+    showUndoChip,
+    onAddSet,
+    onNextExercise,
+    onSkipSet,
+    onEditSet,
+    onTapWeight,
+    onTapReps,
+    onIncrementWeight,
+    onDecrementWeight,
+    onIncrementReps,
+    onDecrementReps,
+    onCommitGhostWeight,
+    onCopyPreviousBoth,
+    onSelectCompletedSet,
+    onOpenPlateCalc,
+    onOpenLoadCard,
+    onApplySuggestion,
+    onApplySuggestionAll,
+    onOpenFormCheck,
+    onAddWarmupRamp,
+    onOpenAlternatives,
+    onOpenAICoach,
+    onOpenToolsSheet,
+    onUndo,
+    onLightHaptic,
+    onMediumHaptic,
+  }) => {
+    const actionChipCount =
+      (showFormCheckChip ? 1 : 0) +
+      (showWarmupChip ? 1 : 0) +
+      (showAlternativesChip ? 1 : 0) +
+      (showInlineAddSet ? 1 : 0) +
+      (showAiChip ? 1 : 0) +
+      (hasAnyTools ? 1 : 0) +
+      (showUndoChip ? 1 : 0);
+    const hasActionRow = actionChipCount > 0;
+
+    // Measure whether the action row genuinely overflows before applying edge feathering.
+    const actionRowRef = useRef<HTMLDivElement | null>(null);
+    const [actionRowOverflows, setActionRowOverflows] = useState(false);
+    useLayoutEffect(() => {
+      const row = actionRowRef.current;
+      if (!row || actionChipCount === 0) {
+        setActionRowOverflows(false);
+        return;
+      }
+      const measure = () => {
+        setActionRowOverflows(row.scrollWidth - row.clientWidth > 1);
+      };
+      measure();
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }, [actionChipCount]);
+
+    const handleDirectSetChange = useCallback(
+      (updates: SetEditUpdates) => onEditSet?.(displaySetIndex, updates),
+      [displaySetIndex, onEditSet]
+    );
+
+    const handleSaveNote = useCallback(
+      (nextNote: string) => onEditSet?.(displaySetIndex, { notes: nextNote }),
+      [displaySetIndex, onEditSet]
+    );
+
+    return (
+      <>
+        {isExerciseComplete ? (
+          /* Exercise-done panel — replaces the input cards once every set is completed. */
+          <div
+            className="flex flex-col items-center gap-3.5 px-4 py-[22px] rounded-2xl"
+            style={{
+              background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 25%, var(--fs-steel))',
+            }}
+          >
+            <div
+              className="size-12 flex items-center justify-center rounded-full"
+              style={{
+                background: 'var(--fs-accent)',
+                color: 'var(--color-ink-on-accent)',
+              }}
+            >
+              <Check size={26} strokeWidth={3} aria-hidden="true" />
+            </div>
+            <div
+              className="text-lg font-semibold"
+              style={{
+                fontFamily: 'var(--font-display)',
+                color: 'var(--fs-heading)',
+              }}
+            >
+              התרגיל הושלם
+            </div>
+            <div
+              className="text-[12.5px] font-semibold"
+              style={{
+                fontFamily: 'var(--font-body)',
+                color: 'var(--fs-muted)',
+              }}
+            >
+              <span dir="ltr" className="kinetic-number">
+                {workingCompleted} / {workingTotal}
+              </span>{' '}
+              סטים
+            </div>
+            <div className="flex gap-2.5 w-full mt-0.5">
+              {onAddSet && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLightHaptic();
+                    onAddSet();
+                  }}
+                  className="flex-1 flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl text-sm font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
+                  style={{
+                    background: 'var(--fs-surface)',
+                    border: '1px solid var(--fs-steel)',
+                    color: 'var(--fs-ink)',
+                    fontFamily: 'var(--font-display)',
+                  }}
+                >
+                  <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+                  הוספת סט
+                </button>
+              )}
+              {hasNextExercise && onNextExercise && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMediumHaptic();
+                    onNextExercise();
+                  }}
+                  className="flex-1 flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl border-0 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
+                  style={{
+                    background: 'var(--fs-accent)',
+                    color: 'var(--color-ink-on-accent)',
+                    fontFamily: 'var(--font-display)',
+                  }}
+                >
+                  לתרגיל הבא
+                  <ChevronLeft size={16} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Skip-warmup affordance — only while the active set is a warmup. */}
+            {activeIsWarmup && onSkipSet && (
+              <button
+                type="button"
+                onClick={() => {
+                  onLightHaptic();
+                  onSkipSet();
+                }}
+                className="flex items-center justify-center gap-2 w-full min-h-[44px] rounded-xl text-[13px] font-semibold tracking-[-0.01em] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:active:scale-100"
+                style={{
+                  background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+                  border: '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--fs-steel))',
+                  color: 'var(--fs-accent-text)',
+                  fontFamily: 'var(--font-display)',
+                }}
+                aria-label="דילוג על סט החימום"
+              >
+                <SkipForward size={15} strokeWidth={2.5} aria-hidden="true" />
+                דילוג על סט החימום
+              </button>
+            )}
+
+            {activeIsWarmup && onSkipSet && <div className="h-3 shrink-0" />}
+
+            {/* Input cards — time + distance for cardio, seconds for a hold,
+                or the Connected Vertical Set Timeline for strength/bodyweight */}
+            {cardioActivity ? (
+              <CardioSetInputs
+                key={currentSet.id}
+                activity={cardioActivity}
+                set={currentSet}
+                previousSet={previousSet}
+                target={{
+                  durationSec: exercise.targetDurationSec,
+                  distanceKm: exercise.targetDistanceKm,
+                }}
+                onChange={handleDirectSetChange}
+              />
+            ) : timedHold ? (
+              <div
+                className="grid gap-2.5"
+                style={{ gridTemplateColumns: showLoadCard ? '1fr 1fr' : '1fr' }}
+              >
+                {showLoadCard && (
+                  <SetInputCard
+                    label={loadOptional ? 'משקל נוסף' : 'משקל'}
+                    value={currentSet.weight || 0}
+                    ghostValue={previousSet?.weight}
+                    showGhost={showGhostWeight}
+                    unit="ק״ג"
+                    incrementAmount={weightIncrement}
+                    onTap={onTapWeight}
+                    onIncrement={onIncrementWeight}
+                    onDecrement={onDecrementWeight}
+                    onCommitGhost={onCommitGhostWeight}
+                    showButtons={enableQuickWeightButtons}
+                    isWeight={true}
+                    exercise={{ name: exercise.name, equipment: resolvedEquipment }}
+                    onOpenPlateCalc={onOpenPlateCalc}
+                  />
+                )}
+                <TimedHoldInput
+                  key={currentSet.id}
+                  set={currentSet}
+                  previousSet={previousSet}
+                  onChange={handleDirectSetChange}
+                  showButtons={enableQuickRepsButtons}
+                />
+              </div>
+            ) : (
+              <ConnectedSetTimeline
+                exercise={exercise}
+                activeSetIndex={displaySetIndex}
+                currentSet={currentSet}
+                previousSet={previousSet}
+                showGhostWeight={showGhostWeight}
+                showGhostReps={showGhostReps}
+                showLoadCard={showLoadCard}
+                loadOptional={loadOptional}
+                weightIncrement={weightIncrement}
+                enableQuickWeightButtons={enableQuickWeightButtons}
+                enableQuickRepsButtons={enableQuickRepsButtons}
+                resolvedEquipment={resolvedEquipment}
+                onTapWeight={onTapWeight}
+                onTapReps={onTapReps}
+                onIncrementWeight={onIncrementWeight}
+                onDecrementWeight={onDecrementWeight}
+                onIncrementReps={onIncrementReps}
+                onDecrementReps={onDecrementReps}
+                onCopyPreviousBoth={canCopyPreviousBoth ? onCopyPreviousBoth : undefined}
+                onSelectCompletedSet={onSelectCompletedSet}
+                onOpenPlateCalc={onOpenPlateCalc}
+              />
+            )}
+
+            {!cardioActivity && loadOptional && !showLoadCard && (
+              <button
+                type="button"
+                onClick={onOpenLoadCard}
+                data-testid="add-load"
+                className="self-center mt-1.5 min-h-[44px] px-3.5 inline-flex items-center gap-1.5 bg-transparent border-0 font-semibold text-[13px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] rounded-xl"
+                style={{
+                  color: 'var(--fs-link)',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+                הוספת משקל (חגורה, אפוד)
+              </button>
+            )}
+
+            <div className="h-2 shrink-0" />
+          </>
+        )}
+
+        {/* 5C: Progression target & timed-hold previous-set strip on mobile.
+            ConnectedSetTimeline already owns the inline 1-tap "אימון קודם:" pill,
+            so this banner renders for timed holds or when a progression suggestion is active. */}
+        {!isExerciseComplete && ((timedHold && hasPreviousValue) || showSuggestion) && (
+          <>
+            <div
+              className={`flex flex-col items-center rounded-[14px] ${
+                showSuggestion ? 'px-3.5 pt-1 pb-2.5' : 'px-3.5 py-2'
+              }`}
+              style={{
+                background: 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
+              }}
+            >
+              <div
+                className={`flex items-center justify-center flex-wrap gap-x-2 ${
+                  showSuggestion ? 'min-h-[44px]' : ''
+                }`}
+              >
+                {timedHold && hasPreviousValue && previousSet && (
+                  <>
+                    <span
+                      className="text-xs font-semibold tracking-[-0.01em]"
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        color: 'var(--fs-link)',
+                      }}
+                    >
+                      אימון קודם:
+                    </span>
+                    <span
+                      className="text-[13px] font-semibold tabular-nums"
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        color: 'var(--fs-ink)',
+                      }}
+                    >
+                      {previousSet.duration ? (
+                        <span dir="ltr" className="kinetic-number">
+                          {formatHold(previousSet.duration)}
+                        </span>
+                      ) : null}
+                      {previousSet.duration && previousSet.weight ? ' · ' : ''}
+                      {previousSet.weight ? (
+                        <>
+                          <span dir="ltr" className="kinetic-number">
+                            {previousSet.weight}
+                          </span>{' '}
+                          ק״ג
+                        </>
+                      ) : null}
+                    </span>
+                  </>
+                )}
+                {showSuggestion && suggestion && (
+                  <ProgressionChip
+                    suggestion={suggestion}
+                    applied={suggestionApplied}
+                    onApply={onApplySuggestion}
+                    onApplyAll={onApplySuggestionAll}
+                    remainingWorkingSets={remainingWorkingSetsCount}
+                    appliedAll={suggestionAppliedAll}
+                  />
+                )}
+              </div>
+              {showSuggestion && suggestion && (
+                <span
+                  className="text-xs font-medium leading-[1.35] text-center"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    color: 'var(--fs-muted)',
+                  }}
+                >
+                  {suggestion.reason}
+                </span>
+              )}
+            </div>
+            <div className="h-3 shrink-0" />
+          </>
+        )}
+
+        {/* 5D: Per-set horizontal scrolling action chip row */}
+        {hasActionRow && (
+          <div
+            ref={actionRowRef}
+            className="flex items-center gap-1.5 mt-2 shrink-0 overflow-x-auto"
+            style={{
+              scrollbarWidth: 'none',
+              touchAction: 'pan-x',
+              overscrollBehaviorInline: 'contain',
+              scrollSnapType: 'inline proximity',
+              scrollPaddingInline: 2,
+              maskImage: actionRowOverflows ? ACTION_ROW_EDGE_FADE : undefined,
+              WebkitMaskImage: actionRowOverflows ? ACTION_ROW_EDGE_FADE : undefined,
+            }}
+          >
+            {showFormCheckChip && <FormCheckChip onClick={onOpenFormCheck} />}
+            {showWarmupChip && onAddWarmupRamp && (
+              <ActionChip
+                icon={<Flame size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="חימום אוטומטי"
+                onClick={() => {
+                  onLightHaptic();
+                  onAddWarmupRamp(effectiveWorkingWeight);
+                }}
+                ariaLabel={`הוספת סטי חימום אוטומטיים מתוך ${effectiveWorkingWeight} ק״ג`}
+              />
+            )}
+            {showAlternativesChip && (
+              <ActionChip
+                icon={<Repeat size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="תרגיל חלופי"
+                onClick={() => {
+                  onLightHaptic();
+                  onOpenAlternatives();
+                }}
+                ariaLabel="החלפת התרגיל בתרגיל חלופי"
+              />
+            )}
+            {showInlineAddSet && onAddSet && (
+              <ActionChip
+                icon={<Plus size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="הוספת סט"
+                onClick={() => {
+                  onLightHaptic();
+                  onAddSet();
+                }}
+                ariaLabel="הוספת סט לתרגיל"
+              />
+            )}
+            {showAiChip && onOpenAICoach && (
+              <ActionChip
+                icon={<Sparkles size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="מאמן AI"
+                onClick={() => {
+                  onLightHaptic();
+                  onOpenAICoach();
+                }}
+                ariaLabel="מאמן AI, מדריך תרגיל ופתק לסט"
+              />
+            )}
+            {hasAnyTools && (
+              <ActionChip
+                icon={<Wrench size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="כלים"
+                onClick={onOpenToolsSheet}
+                ariaLabel="כלים נוספים לתרגיל"
+              />
+            )}
+            <div className="flex-1" />
+            {showUndoChip && onUndo && (
+              <ActionChip
+                icon={<RotateCcw size={14} strokeWidth={2.5} aria-hidden="true" />}
+                onClick={onUndo}
+                ariaLabel="ביטול סט אחרון"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Inline quick set note on mobile too — lets lifters jot cues like bench notch */}
+        {!isExerciseComplete && onEditSet && (
+          <div className="mt-2.5">
+            <InlineExerciseNote note={currentSet.notes ?? ''} onSaveNote={handleSaveNote} />
+          </div>
+        )}
+      </>
+    );
+  }
+);
+
+MobileExerciseBody.displayName = 'MobileExerciseBody';

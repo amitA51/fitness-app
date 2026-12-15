@@ -28,23 +28,27 @@ export function useExerciseSuggestions(): UseExerciseSuggestionsReturn {
   const [personalExerciseLibrary, setPersonalExerciseLibrary] = useState<PersonalExercise[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
     const loadNames = async () => {
       try {
-        const personalExercises = await getPersonalExercises().catch(() => []);
-        const libraryNames = Array.from(
-          new Set(
-            (personalExercises as PersonalExercise[])
-              .map((ex) => ex.name)
-              .filter((n): n is string => !!n)
-          )
-        );
-        setPersonalExerciseLibrary(personalExercises as PersonalExercise[]);
-        setNameSuggestions(libraryNames.sort());
+        const personalExercises = (await getPersonalExercises().catch(
+          () => []
+        )) as PersonalExercise[];
+        if (cancelled) return;
+        const nameSet = new Set<string>();
+        for (const ex of personalExercises) {
+          if (ex.name) nameSet.add(ex.name);
+        }
+        setPersonalExerciseLibrary(personalExercises);
+        setNameSuggestions(Array.from(nameSet).sort());
       } catch {
         // Silently handle name suggestion loading errors
       }
     };
-    loadNames();
+    void loadNames();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return { nameSuggestions, personalExerciseLibrary };

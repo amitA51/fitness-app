@@ -17,26 +17,27 @@ const GOALS: Array<{ id: WorkoutGoal; label: string; description: string }> = [
 ];
 
 export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSelectorProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDialogElement>(null);
   // Trap Tab focus within the dialog, close on Escape, lock background scroll —
   // previously Tab could walk out to the page behind this modal.
   useFocusTrap(panelRef, { isOpen: true, onClose, closeOnEscape: true, lockScroll: true });
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: modal backdrop dismiss; keyboard users use Close button or Escape
-    <div
-      className="glass-bar fixed inset-0 z-overlay flex items-center justify-center p-4"
-      style={{ background: 'var(--color-scrim)' }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="goal-selector-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
+    <div className="fixed inset-0 z-overlay flex items-center justify-center p-4">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="סגירת בחירת מטרה"
+        onClick={onClose}
+        className="glass-bar fixed inset-0 border-0 p-0 m-0 cursor-default"
+        style={{ background: 'var(--color-scrim)' }}
+      />
+      <dialog
+        open
         ref={panelRef}
-        className="w-full max-w-md overflow-hidden"
+        aria-modal="true"
+        aria-labelledby="goal-selector-title"
+        className="relative z-10 w-full max-w-md overflow-hidden m-0 p-0 text-inherit"
         style={{
           background: 'var(--fs-surface)',
           border: '2px solid var(--fs-edge)',
@@ -75,20 +76,10 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                 type="button"
                 onClick={() => onSelect(goal.id)}
                 aria-label={`${goal.label}: ${goal.description}`}
-                className="w-full group text-start transition-ui duration-150 ease-out"
+                className="w-full group text-start focus-ring min-h-14 px-5 py-4 cursor-pointer bg-[var(--fs-surface)] hover:bg-[var(--fs-surface-2)] active:scale-[0.985] transition-[background-color,transform] duration-150 ease-out"
                 style={{
-                  background: 'var(--fs-surface)',
                   border: '2px solid var(--fs-edge)',
                   borderRadius: 'var(--radius-lg)',
-                  padding: '16px 20px',
-                  minHeight: 56,
-                  cursor: 'pointer',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--fs-surface-2)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'var(--fs-surface)';
                 }}
               >
                 <div className="flex items-center gap-4">
@@ -126,7 +117,7 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
                   </div>
                   {/* Arrow */}
                   <span
-                    className="opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
                     style={{ color: 'var(--fs-heading)' }}
                   >
                     <ChevronLeft
@@ -145,24 +136,16 @@ export default function WorkoutGoalSelector({ onSelect, onClose }: WorkoutGoalSe
           <button
             type="button"
             onClick={onClose}
-            className="mt-5 w-full text-center transition-colors duration-150 focus-ring"
+            className="mt-5 w-full min-h-11 p-3 text-center text-[13px] font-semibold tracking-[-0.01em] bg-transparent border-0 cursor-pointer transition-colors duration-150 focus-ring rounded-xl hover:bg-[var(--fs-overlay-hover)]"
             style={{
-              background: 'transparent',
-              border: 'none',
-              minHeight: 44,
-              padding: '12px',
-              cursor: 'pointer',
               fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              fontWeight: 600,
-              letterSpacing: '-0.01em',
               color: 'var(--fs-muted)',
             }}
           >
             סגירה
           </button>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }

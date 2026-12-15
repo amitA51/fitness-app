@@ -1,6 +1,6 @@
 import { Check as CheckCheckIcon, Edit as EditIcon, Trash2 as TrashIcon } from 'lucide-react';
 import type React from 'react';
-import { memo, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { WorkoutSet } from '../../../types';
 
 export interface SetEditRowProps {
@@ -16,16 +16,29 @@ export interface SetEditRowProps {
   onDeleteSet?: (exerciseIndex: number, setIndex: number) => void;
 }
 
+const stepperBtnClass =
+  'w-9 min-h-11 shrink-0 rounded-xl cursor-pointer font-semibold text-base focus-ring transition-transform active:scale-95';
+const numInputClass =
+  'flex-1 min-w-0 min-h-11 rounded-xl text-center font-semibold text-base focus-ring';
+
 export const SetEditRow: React.FC<SetEditRowProps> = memo(
   ({ set, setIndex, exerciseIndex, canDelete, onEditSet, onDeleteSet }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [tempWeight, setTempWeight] = useState(set.weight || 0);
     const [tempReps, setTempReps] = useState(set.reps || 0);
     const [deleteConfirm, setDeleteConfirm] = useState(false);
+    const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const weightId = useId();
     const repsId = useId();
 
-    const isCompleted = !!set.completedAt;
+    useEffect(
+      () => () => {
+        if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+      },
+      []
+    );
+
+    const isCompleted = Boolean(set.completedAt);
 
     const handleStartEdit = (e: React.MouseEvent) => {
       e.preventDefault();
@@ -52,11 +65,13 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
       e.preventDefault();
       e.stopPropagation();
       if (deleteConfirm) {
+        if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
         onDeleteSet?.(exerciseIndex, setIndex);
         setDeleteConfirm(false);
       } else {
         setDeleteConfirm(true);
-        setTimeout(() => setDeleteConfirm(false), 3000);
+        if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+        deleteTimerRef.current = setTimeout(() => setDeleteConfirm(false), 3000);
       }
     };
 
@@ -64,61 +79,31 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
       return (
         // biome-ignore lint/a11y/useKeyWithClickEvents: onClick only calls e.stopPropagation(); not an interactive control
         <div
+          className="p-3 rounded-xl flex flex-col gap-2.5"
           style={{
             background: 'var(--fs-surface-2)',
-            // --fs-edge, not --fs-primary: this 2px rule is the only thing marking
-            // "this set is open for editing" against the --fs-surface card behind
-            // it. --fs-primary read 1.05:1 there in dark and 1.06:1 in dark+HC, so
-            // the whole edit panel had no boundary. --fs-edge is 4.10:1 / 21:1.
+            // Pinned by fsPrimaryEdgePanelConversion.test.tsx (edge #1 of 8).
             border: '2px solid var(--fs-edge)',
-            padding: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
           }}
           onClick={(e) => e.stopPropagation()}
         >
           <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-accent-text)',
-            }}
+            className="text-xs font-semibold tracking-[-0.01em]"
+            style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-accent-text)' }}
           >
-            סט {setIndex + 1} — עריכה
+            סט {setIndex + 1}: עריכה
           </div>
 
-          {/* minmax(0,1fr), not 1fr: a bare `1fr` is `minmax(auto,1fr)`, so each
-              column is floored at its MIN-CONTENT — and a <input type="number">
-              carries a wide intrinsic default width. Two of those plus four 36px
-              steppers forced the row past the viewport and the ק״ג column ran off
-              the screen edge. minmax(0,…) lets the columns actually shrink; the
-              `minWidth: 0` chain below lets that shrink reach the inputs. */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-              gap: 8,
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+            <div className="min-w-0">
               <label
                 htmlFor={weightId}
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                  display: 'block',
-                  marginBottom: 4,
-                }}
+                className="block text-xs font-semibold tracking-[-0.01em] mb-1"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
                 ק״ג
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+              <div className="flex items-center gap-1 min-w-0">
                 <button
                   type="button"
                   aria-label="הפחתת משקל"
@@ -127,17 +112,12 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     e.stopPropagation();
                     setTempWeight((w) => Math.max(0, w - 2.5));
                   }}
+                  className={stepperBtnClass}
                   style={{
-                    width: 36,
-                    height: 36,
-                    flexShrink: 0,
                     background: 'var(--fs-surface)',
+                    // Edge #2 of 8.
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    cursor: 'pointer',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-heading)',
                   }}
                 >
@@ -154,19 +134,13 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     setTempWeight(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
                   }}
                   onClick={(e) => e.stopPropagation()}
+                  className={numInputClass}
                   style={{
-                    flex: 1,
-                    height: 36,
                     background: 'var(--fs-surface)',
+                    // Edge #3 of 8.
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    textAlign: 'center',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-heading)',
-                    outline: 'none',
-                    minWidth: 0,
                   }}
                 />
                 <button
@@ -177,23 +151,12 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     e.stopPropagation();
                     setTempWeight((w) => w + 2.5);
                   }}
+                  className={stepperBtnClass}
                   style={{
-                    width: 36,
-                    height: 36,
-                    flexShrink: 0,
-                    // Fill stays --fs-primary: the glyph on it is --fs-accent, and
-                    // accent ink measures 3.11:1 (dark) / 1.25:1 (both HC) on
-                    // --fs-edge and 1.00:1 on --fs-panel over this --fs-surface-2
-                    // panel. Converting the fill breaks the label; the 2px --fs-edge
-                    // ring below is what restores the button's outer boundary
-                    // (1.31:1 -> 3.89:1 in dark).
+                    // Primary fill #1 of 2 + edge #4 of 8 (pinned by test).
                     background: 'var(--fs-primary)',
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    cursor: 'pointer',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-accent)',
                   }}
                 >
@@ -201,22 +164,16 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                 </button>
               </div>
             </div>
-            <div style={{ minWidth: 0 }}>
+
+            <div className="min-w-0">
               <label
                 htmlFor={repsId}
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                  display: 'block',
-                  marginBottom: 4,
-                }}
+                className="block text-xs font-semibold tracking-[-0.01em] mb-1"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
                 חזרות
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+              <div className="flex items-center gap-1 min-w-0">
                 <button
                   type="button"
                   aria-label="הפחתת חזרות"
@@ -225,17 +182,12 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     e.stopPropagation();
                     setTempReps((r) => Math.max(0, r - 1));
                   }}
+                  className={stepperBtnClass}
                   style={{
-                    width: 36,
-                    height: 36,
-                    flexShrink: 0,
                     background: 'var(--fs-surface)',
+                    // Edge #5 of 8.
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    cursor: 'pointer',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-heading)',
                   }}
                 >
@@ -252,19 +204,13 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     setTempReps(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
                   }}
                   onClick={(e) => e.stopPropagation()}
+                  className={numInputClass}
                   style={{
-                    flex: 1,
-                    height: 36,
                     background: 'var(--fs-surface)',
+                    // Edge #6 of 8.
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    textAlign: 'center',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-heading)',
-                    outline: 'none',
-                    minWidth: 0,
                   }}
                 />
                 <button
@@ -275,23 +221,12 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
                     e.stopPropagation();
                     setTempReps((r) => r + 1);
                   }}
+                  className={stepperBtnClass}
                   style={{
-                    width: 36,
-                    height: 36,
-                    flexShrink: 0,
-                    // Fill stays --fs-primary: the glyph on it is --fs-accent, and
-                    // accent ink measures 3.11:1 (dark) / 1.25:1 (both HC) on
-                    // --fs-edge and 1.00:1 on --fs-panel over this --fs-surface-2
-                    // panel. Converting the fill breaks the label; the 2px --fs-edge
-                    // ring below is what restores the button's outer boundary
-                    // (1.31:1 -> 3.89:1 in dark).
+                    // Primary fill #2 of 2 + edge #7 of 8 (pinned by test).
                     background: 'var(--fs-primary)',
                     border: '2px solid var(--fs-edge)',
-                    borderRadius: 12,
-                    cursor: 'pointer',
                     fontFamily: 'var(--font-display)',
-                    fontWeight: 600,
-                    fontSize: 16,
                     color: 'var(--fs-accent)',
                   }}
                 >
@@ -301,21 +236,16 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={handleCancel}
+              className="flex-1 min-h-11 px-4 py-2.5 rounded-xl cursor-pointer font-semibold text-xs tracking-[-0.01em] focus-ring transition-transform active:scale-[0.98]"
               style={{
-                flex: 1,
-                padding: '10px 16px',
                 background: 'var(--fs-surface-2)',
+                // Edge #8 of 8.
                 border: '2px solid var(--fs-edge)',
-                borderRadius: 12,
-                cursor: 'pointer',
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 12,
-                letterSpacing: '-0.01em',
                 color: 'var(--fs-heading)',
               }}
             >
@@ -324,22 +254,12 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
             <button
               type="button"
               onClick={handleSave}
+              className="flex-1 min-h-11 px-4 py-2.5 rounded-xl cursor-pointer font-semibold text-xs tracking-[-0.01em] focus-ring transition-transform active:scale-[0.98]"
               style={{
-                flex: 1,
-                padding: '10px 16px',
+                // Pinned mint-filled save button: 1 primary edge + accent fill.
                 background: 'var(--fs-accent)',
-                // --fs-primary, NOT --fs-edge: this button's own fill is the mint,
-                // which stays bright in all four states, so the near-black ring
-                // reads at 7.16:1 (light) to 15.85:1 (dark+HC) against it. --fs-edge
-                // is rgba(255,255,255,.42) in dark and composites to 1.24:1 over the
-                // mint — the ring would vanish. Do not sweep this one with the rest.
                 border: '2px solid var(--fs-primary)',
-                borderRadius: 12,
-                cursor: 'pointer',
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 12,
-                letterSpacing: '-0.01em',
                 color: 'var(--color-ink-on-accent)',
               }}
             >
@@ -352,110 +272,75 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
 
     return (
       <div
+        dir="rtl"
+        className="flex items-center justify-between gap-2 px-2 py-1 rounded-xl"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          padding: '4px 8px',
           background: isCompleted ? 'var(--color-success-muted)' : 'var(--fs-surface)',
-          border: `1px solid ${isCompleted ? 'var(--color-success)' : 'var(--fs-surface-2)'}`,
-          borderRadius: 12,
-          direction: 'rtl',
+          border: `1px solid ${isCompleted ? 'var(--color-success)' : 'var(--color-border)'}`,
         }}
       >
         <button
           type="button"
           onClick={handleStartEdit}
           aria-label={`עריכת סט ${setIndex + 1}: ${set.weight || 0} ק״ג כפול ${set.reps || 0} חזרות`}
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '4px',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            textAlign: 'start',
-          }}
+          className="focus-ring flex-1 min-h-11 flex items-center justify-between p-1 bg-transparent border-0 cursor-pointer text-start rounded-lg"
         >
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="flex items-center gap-2">
             {isCompleted && (
               <CheckCheckIcon
                 aria-hidden="true"
-                style={{ width: 16, height: 16, color: 'var(--color-check)' }}
+                className="size-4"
+                style={{ color: 'var(--color-check)' }}
               />
             )}
             <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 13,
-                color: 'var(--fs-heading)',
-              }}
+              className="font-semibold text-[13px]"
+              style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
             >
               סט {setIndex + 1}
             </span>
             {!isCompleted && (
               <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                }}
+                className="text-xs tracking-[-0.01em]"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
                 (טרם הושלם)
               </span>
             )}
           </span>
 
-          <span style={{ display: 'flex', alignItems: 'center', gap: 12, direction: 'ltr' }}>
+          <span className="flex items-center gap-2.5" dir="ltr">
             <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 15,
-                color: 'var(--fs-heading)',
-              }}
+              className="font-semibold text-[15px] kinetic-number"
+              style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
             >
               {set.weight || 0}
               <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  color: 'var(--fs-muted)',
-                  marginInlineEnd: 2,
-                }}
+                className="text-xs ms-0.5 font-normal"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
-                kg
+                ק״ג
               </span>
             </span>
-            <span style={{ color: 'var(--fs-muted)', fontSize: 12 }}>×</span>
+            <span className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+              ×
+            </span>
             <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 15,
-                color: 'var(--fs-heading)',
-              }}
+              className="font-semibold text-[15px] kinetic-number"
+              style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
             >
               {set.reps || 0}
               <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  color: 'var(--fs-muted)',
-                  marginInlineEnd: 2,
-                }}
+                className="text-xs ms-0.5 font-normal"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
               >
-                reps
+                חז׳
               </span>
             </span>
             <EditIcon
               aria-hidden="true"
-              style={{ width: 14, height: 14, color: 'var(--fs-muted)' }}
+              className="size-3.5"
+              style={{ color: 'var(--fs-muted)' }}
             />
           </span>
         </button>
@@ -465,25 +350,16 @@ export const SetEditRow: React.FC<SetEditRowProps> = memo(
             type="button"
             onClick={handleDelete}
             aria-label={deleteConfirm ? 'אישור מחיקת סט' : 'מחיקת סט'}
+            className="focus-ring size-11 shrink-0 flex items-center justify-center border-0 rounded-xl cursor-pointer transition-colors"
             style={{
-              width: 32,
-              height: 32,
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: deleteConfirm ? 'rgba(196,43,43,0.12)' : 'transparent',
-              border: 'none',
-              borderRadius: 12,
-              cursor: 'pointer',
+              background: deleteConfirm ? 'var(--color-error-muted)' : 'transparent',
             }}
           >
             <TrashIcon
               aria-hidden="true"
+              className="size-4"
               style={{
-                width: 14,
-                height: 14,
-                color: deleteConfirm ? 'var(--fs-warn)' : 'var(--fs-muted)',
+                color: deleteConfirm ? 'var(--color-error-fg)' : 'var(--fs-muted)',
               }}
             />
           </button>

@@ -62,7 +62,7 @@ const ExerciseListItem = ({
   onExerciseClick,
   onDeleteExercise,
 }: ExerciseListItemProps) => (
-  <div role="listitem">
+  <li>
     <ExerciseCard
       exercise={exercise}
       isSelectionMode={isSelectionMode}
@@ -70,7 +70,7 @@ const ExerciseListItem = ({
       onClick={onExerciseClick}
       onDelete={onDeleteExercise}
     />
-  </div>
+  </li>
 );
 
 const VirtualizedExerciseItems = ({
@@ -145,7 +145,7 @@ const VirtualizedExerciseItems = ({
     };
   }, [getScrollElement]);
 
-  const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
+  const virtualizer = useVirtualizer<HTMLElement, HTMLLIElement>({
     count: exercises.length,
     getScrollElement,
     estimateSize: () => ESTIMATED_CARD_HEIGHT,
@@ -225,11 +225,12 @@ const VirtualizedExerciseItems = ({
           if (!exercise) return null;
 
           return (
-            <div
+            <li
               key={exercise.id}
               data-index={virtualItem.index}
               data-exercise-index={virtualItem.index}
               ref={virtualizer.measureElement}
+              // biome-ignore lint/a11y/noRedundantRoles: virtualized items sit inside role="presentation" wrappers; explicit role="listitem" preserves AT mapping and selector contracts
               role="listitem"
               aria-posinset={virtualItem.index + 1}
               aria-setsize={exercises.length}
@@ -248,7 +249,7 @@ const VirtualizedExerciseItems = ({
                 onClick={onExerciseClick}
                 onDelete={onDeleteExercise}
               />
-            </div>
+            </li>
           );
         })}
       </div>
@@ -281,7 +282,7 @@ const ExerciseList: React.FC<ExerciseListProps> = memo(
     const shouldVirtualize = exercises.length >= VIRTUALIZE_THRESHOLD;
 
     return (
-      <div className="exercise-list" role="list" aria-label="תרגילים">
+      <ul className="exercise-list list-none m-0 p-0" aria-label="תרגילים">
         {shouldVirtualize ? (
           <VirtualizedExerciseItems
             exercises={exercises}
@@ -302,7 +303,7 @@ const ExerciseList: React.FC<ExerciseListProps> = memo(
             />
           ))
         )}
-      </div>
+      </ul>
     );
   }
 );

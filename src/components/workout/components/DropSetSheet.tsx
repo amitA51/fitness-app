@@ -1,13 +1,14 @@
-// DropSetSheet — log each weight×reps leg within a SINGLE set. For drop sets or
-// any set where the load changes mid-set (e.g. 60×8 → 50×6 → 40×4 as one set).
-// Built on the foundation <Sheet>. Editing is fully local; the legs are only
-// committed to the reducer (UPDATE_SET_SEGMENTS) on "שמור".
+// DropSetSheet — log each weight×reps leg within a SINGLE set.
+// Built on the foundation <Sheet>. Editing is local inside DropSetSheetBody
+// (mounted fresh on open) and committed on form submit.
 
 import { Plus, Trash2 } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import type React from 'react';
+import { memo, useCallback, useId, useState } from 'react';
 import type { SetSegment, WorkoutSet } from '../../../types';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 interface DropSetSheetProps {
   isOpen: boolean;
@@ -19,27 +20,38 @@ interface DropSetSheetProps {
   onClose: () => void;
 }
 
-const stepBtn: React.CSSProperties = {
-  width: 40,
-  height: 40,
-  minWidth: 40,
-  minHeight: 40,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+interface EditableSegment extends SetSegment {
+  id: string;
+}
+
+let segmentUidCounter = 0;
+function nextSegmentId(): string {
+  segmentUidCounter += 1;
+  return `drop-leg-${segmentUidCounter}`;
+}
+
+function seedEditableSegments(set: WorkoutSet): EditableSegment[] {
+  if (set.segments && set.segments.length > 0) {
+    return set.segments.map((s) => ({ id: nextSegmentId(), weight: s.weight, reps: s.reps }));
+  }
+  return [{ id: nextSegmentId(), weight: set.weight || 0, reps: set.reps || 0 }];
+}
+
+const stepBtnStyle: React.CSSProperties = {
+  width: 44,
+  height: 44,
+  minWidth: 44,
+  minHeight: 44,
   background: 'var(--fs-surface)',
   border: '1px solid var(--fs-steel)',
   borderRadius: 10,
-  cursor: 'pointer',
   fontFamily: 'var(--font-display)',
-  fontWeight: 600,
-  fontSize: 18,
   color: 'var(--fs-ink)',
 };
 
-const numberInput: React.CSSProperties = {
+const numberInputStyle: React.CSSProperties = {
   flex: 1,
-  height: 40,
+  height: 44,
   minWidth: 0,
   background: 'var(--fs-surface)',
   border: '1px solid var(--fs-steel)',
@@ -49,73 +61,280 @@ const numberInput: React.CSSProperties = {
   fontWeight: 600,
   fontSize: 17,
   color: 'var(--fs-heading)',
-  outline: 'none',
 };
 
-const fieldLabel: React.CSSProperties = {
+const fieldLabelStyle: React.CSSProperties = {
   display: 'block',
-  fontFamily: 'var(--font-mono)',
-  fontSize: 9,
-  letterSpacing: '-0.01em',
+  fontFamily: 'var(--font-body)',
+  fontSize: 12,
+  fontWeight: 600,
   color: 'var(--fs-muted)',
   marginBottom: 4,
 };
 
-const DropSetSheet = memo<DropSetSheetProps>(
-  ({ isOpen, set, setIndex, exerciseName, weightIncrement, onSave, onClose }) => {
-    const [segments, setSegments] = useState<SetSegment[]>([]);
+const legRowStyle: React.CSSProperties = {
+  background: 'var(--fs-surface)',
+  border: '1px solid var(--fs-steel)',
+  borderRadius: 14,
+};
 
-    // Seed on open: use existing legs, else derive a first leg from the set's
-    // current weight/reps so the user starts from what they already entered.
-    useEffect(() => {
-      if (!isOpen) return;
-      if (set.segments && set.segments.length > 0) {
-        setSegments(set.segments.map((s) => ({ ...s })));
-      } else {
-        setSegments([{ weight: set.weight || 0, reps: set.reps || 0 }]);
-      }
-    }, [isOpen, set.segments, set.weight, set.reps]);
+const legIndexBadgeStyle: React.CSSProperties = {
+  width: 24,
+  height: 24,
+  borderRadius: '50%',
+  background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+  color: 'var(--fs-accent-2)',
+  fontFamily: 'var(--font-mono)',
+};
 
-    const updateLeg = useCallback((index: number, field: keyof SetSegment, value: number) => {
-      setSegments((prev) =>
-        prev.map((leg, i) => (i === index ? { ...leg, [field]: Math.max(0, value) } : leg))
+const addLegBtnStyle: React.CSSProperties = {
+  minHeight: 44,
+  borderRadius: 12,
+  background: 'transparent',
+  border: '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--fs-steel))',
+  color: 'var(--fs-accent-2)',
+  fontFamily: 'var(--font-display)',
+};
+
+const totalVolumeBarStyle: React.CSSProperties = {
+  padding: '10px 14px',
+  background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
+  border: '1px solid color-mix(in srgb, var(--fs-accent) 20%, transparent)',
+  borderRadius: 12,
+};
+
+const DropSetSheetBody = memo<{
+  formId: string;
+  set: WorkoutSet;
+  setIndex: number;
+  displayExerciseName: string;
+  weightIncrement: number;
+  onSave: (segments: SetSegment[]) => void;
+  onClose: () => void;
+}>(({ formId, set, setIndex, displayExerciseName, weightIncrement, onSave, onClose }) => {
+  const [segments, setSegments] = useState<EditableSegment[]>(() => seedEditableSegments(set));
+
+  const updateLeg = useCallback((id: string, field: keyof SetSegment, value: number) => {
+    setSegments((prev) =>
+      prev.map((leg) => (leg.id === id ? { ...leg, [field]: Math.max(0, value) } : leg))
+    );
+  }, []);
+
+  const addLeg = useCallback(() => {
+    setSegments((prev) => {
+      const last = prev[prev.length - 1];
+      const nextWeight = last
+        ? Math.max(0, Math.round((last.weight - weightIncrement * 2) * 100) / 100)
+        : 0;
+      return [...prev, { id: nextSegmentId(), weight: nextWeight, reps: last?.reps ?? 0 }];
+    });
+  }, [weightIncrement]);
+
+  const removeLeg = useCallback((id: string) => {
+    setSegments((prev) => prev.filter((leg) => leg.id !== id));
+  }, []);
+
+  const handleSubmit = useCallback(
+    (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      const meaningful = segments.flatMap(({ weight, reps }) =>
+        weight > 0 || reps > 0 ? [{ weight, reps }] : []
       );
-    }, []);
-
-    const addLeg = useCallback(() => {
-      setSegments((prev) => {
-        const last = prev[prev.length - 1];
-        // New legs of a drop set usually drop the weight — seed lighter.
-        const nextWeight = last
-          ? Math.max(0, Math.round((last.weight - weightIncrement * 2) * 100) / 100)
-          : 0;
-        return [...prev, { weight: nextWeight, reps: last?.reps ?? 0 }];
-      });
-    }, [weightIncrement]);
-
-    const removeLeg = useCallback((index: number) => {
-      setSegments((prev) => prev.filter((_, i) => i !== index));
-    }, []);
-
-    const handleSave = useCallback(() => {
-      // A single leg (or none) is just a plain set — clear segments so we don't
-      // store a redundant one-leg array.
-      const meaningful = segments.filter((s) => s.weight > 0 || s.reps > 0);
       onSave(meaningful.length > 1 ? meaningful : []);
       onClose();
-    }, [segments, onSave, onClose]);
+    },
+    [segments, onSave, onClose]
+  );
 
-    const totalVolume = segments.reduce(
-      (sum, s) => sum + (s.weight > 0 && s.reps > 0 ? s.weight * s.reps : 0),
-      0
-    );
+  const totalVolume = segments.reduce(
+    (sum, s) => sum + (s.weight > 0 && s.reps > 0 ? s.weight * s.reps : 0),
+    0
+  );
+
+  return (
+    <form id={formId} onSubmit={handleSubmit}>
+      <p
+        className="text-start mb-3 text-xs font-medium"
+        style={{
+          fontFamily: 'var(--font-body)',
+          letterSpacing: '-0.01em',
+          color: 'var(--fs-muted)',
+        }}
+      >
+        {displayExerciseName} · סט {setIndex + 1}
+      </p>
+
+      <div className="flex flex-col gap-2.5">
+        {segments.map((leg, index) => (
+          <div key={leg.id} className="flex items-end gap-2 p-3" style={legRowStyle}>
+            <span
+              aria-hidden="true"
+              className="self-center shrink-0 flex items-center justify-center text-xs font-semibold"
+              style={legIndexBadgeStyle}
+            >
+              {index + 1}
+            </span>
+
+            <div className="flex-1 min-w-0">
+              <span style={fieldLabelStyle}>ק״ג</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="focus-ring flex items-center justify-center cursor-pointer font-semibold text-lg transition-transform active:scale-[0.94]"
+                  style={stepBtnStyle}
+                  aria-label="הפחתת משקל"
+                  onClick={() =>
+                    updateLeg(
+                      leg.id,
+                      'weight',
+                      Math.round((leg.weight - weightIncrement) * 100) / 100
+                    )
+                  }
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  dir="ltr"
+                  step="0.5"
+                  value={leg.weight || 0}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    if (raw === '') {
+                      updateLeg(leg.id, 'weight', 0);
+                      return;
+                    }
+                    const parsed = Number.parseFloat(raw);
+                    if (Number.isFinite(parsed)) {
+                      updateLeg(leg.id, 'weight', Math.max(0, parsed));
+                    }
+                  }}
+                  className="focus-ring kinetic-number"
+                  style={numberInputStyle}
+                  aria-label={`משקל מקטע ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  className="focus-ring flex items-center justify-center cursor-pointer font-semibold text-lg transition-transform active:scale-[0.94]"
+                  style={stepBtnStyle}
+                  aria-label="הגדלת משקל"
+                  onClick={() =>
+                    updateLeg(
+                      leg.id,
+                      'weight',
+                      Math.round((leg.weight + weightIncrement) * 100) / 100
+                    )
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <span style={fieldLabelStyle}>חזרות</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="focus-ring flex items-center justify-center cursor-pointer font-semibold text-lg transition-transform active:scale-[0.94]"
+                  style={stepBtnStyle}
+                  aria-label="הפחתת חזרות"
+                  onClick={() => updateLeg(leg.id, 'reps', leg.reps - 1)}
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={leg.reps || 0}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    if (raw === '') {
+                      updateLeg(leg.id, 'reps', 0);
+                      return;
+                    }
+                    const parsed = Number.parseInt(raw, 10);
+                    if (Number.isFinite(parsed)) {
+                      updateLeg(leg.id, 'reps', Math.max(0, parsed));
+                    }
+                  }}
+                  className="focus-ring kinetic-number"
+                  style={numberInputStyle}
+                  aria-label={`חזרות מקטע ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  className="focus-ring flex items-center justify-center cursor-pointer font-semibold text-lg transition-transform active:scale-[0.94]"
+                  style={stepBtnStyle}
+                  aria-label="הגדלת חזרות"
+                  onClick={() => updateLeg(leg.id, 'reps', leg.reps + 1)}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {segments.length > 1 && (
+              <button
+                type="button"
+                onClick={() => removeLeg(leg.id)}
+                aria-label={`מחיקת מקטע ${index + 1}`}
+                className="focus-ring self-end flex items-center justify-center cursor-pointer"
+                style={{
+                  ...stepBtnStyle,
+                  color: 'var(--color-error)',
+                }}
+              >
+                <Trash2 size={16} strokeWidth={2.25} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={addLeg}
+        className="focus-ring mt-3 w-full flex items-center justify-center gap-1.5 text-sm font-semibold cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100"
+        style={addLegBtnStyle}
+      >
+        <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+        הוספת מקטע
+      </button>
+
+      <div className="mt-3.5 flex justify-between items-center" style={totalVolumeBarStyle}>
+        <span
+          className="text-xs font-bold"
+          style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
+        >
+          נפח כולל
+        </span>
+        <span
+          dir="ltr"
+          className="kinetic-number text-base font-semibold"
+          style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-ink)' }}
+        >
+          {totalVolume.toLocaleString()} ק״ג
+        </span>
+      </div>
+    </form>
+  );
+});
+DropSetSheetBody.displayName = 'DropSetSheetBody';
+
+const DropSetSheet = memo<DropSetSheetProps>(
+  ({ isOpen, set, setIndex, exerciseName, weightIncrement, onSave, onClose }) => {
+    const formId = useId();
+    const displayExerciseName = splitExerciseName(exerciseName).primary;
 
     const footer = (
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Button variant="ghost" onClick={onClose} style={{ flex: 1 }}>
+      <div className="flex gap-2">
+        <Button type="button" variant="ghost" onClick={onClose} style={{ flex: 1 }}>
           ביטול
         </Button>
-        <Button variant="primary" onClick={handleSave} style={{ flex: 1 }}>
+        <Button type="submit" form={formId} variant="primary" style={{ flex: 1 }}>
           שמירה
         </Button>
       </div>
@@ -126,221 +345,18 @@ const DropSetSheet = memo<DropSetSheetProps>(
         isOpen={isOpen}
         onClose={onClose}
         title="מקטעי דרופ-סט"
-        ariaLabel={`מקטעי דרופ-סט — סט ${setIndex + 1} ${exerciseName}`}
+        ariaLabel={`מקטעי דרופ-סט · סט ${setIndex + 1} ${displayExerciseName}`}
         footer={footer}
       >
-        <p
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
-            color: 'var(--fs-muted)',
-            marginBottom: 12,
-            textAlign: 'start',
-          }}
-        >
-          {exerciseName} · סט {setIndex + 1}
-        </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {segments.map((leg, index) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: legs are an ordered editable list, index is the identity
-              key={index}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: 8,
-                padding: 12,
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-steel)',
-                borderRadius: 14,
-              }}
-            >
-              <span
-                aria-hidden
-                style={{
-                  alignSelf: 'center',
-                  width: 24,
-                  height: 24,
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '50%',
-                  background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
-                  color: 'var(--fs-accent-2)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                }}
-              >
-                {index + 1}
-              </span>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={fieldLabel}>ק״ג</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <button
-                    type="button"
-                    className="transition-transform active:scale-[0.94]"
-                    style={stepBtn}
-                    aria-label="הפחתת משקל"
-                    onClick={() =>
-                      updateLeg(
-                        index,
-                        'weight',
-                        Math.round((leg.weight - weightIncrement) * 100) / 100
-                      )
-                    }
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.5"
-                    value={leg.weight || 0}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      updateLeg(index, 'weight', Number.isFinite(val) ? Math.max(0, val) : 0);
-                    }}
-                    style={numberInput}
-                    aria-label={`משקל מקטע ${index + 1}`}
-                  />
-                  <button
-                    type="button"
-                    className="transition-transform active:scale-[0.94]"
-                    style={stepBtn}
-                    aria-label="הגדלת משקל"
-                    onClick={() =>
-                      updateLeg(
-                        index,
-                        'weight',
-                        Math.round((leg.weight + weightIncrement) * 100) / 100
-                      )
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={fieldLabel}>חזרות</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <button
-                    type="button"
-                    className="transition-transform active:scale-[0.94]"
-                    style={stepBtn}
-                    aria-label="הפחתת חזרות"
-                    onClick={() => updateLeg(index, 'reps', leg.reps - 1)}
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={leg.reps || 0}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      updateLeg(index, 'reps', Number.isFinite(val) ? Math.max(0, val) : 0);
-                    }}
-                    style={numberInput}
-                    aria-label={`חזרות מקטע ${index + 1}`}
-                  />
-                  <button
-                    type="button"
-                    className="transition-transform active:scale-[0.94]"
-                    style={stepBtn}
-                    aria-label="הגדלת חזרות"
-                    onClick={() => updateLeg(index, 'reps', leg.reps + 1)}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              {segments.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeLeg(index)}
-                  aria-label={`מחיקת מקטע ${index + 1}`}
-                  style={{
-                    ...stepBtn,
-                    alignSelf: 'flex-end',
-                    color: 'var(--color-error, #d9534f)',
-                    borderColor: 'var(--fs-steel)',
-                  }}
-                >
-                  <Trash2 size={16} strokeWidth={2.25} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={addLeg}
-          className="active:scale-[0.98]"
-          style={{
-            marginTop: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            width: '100%',
-            minHeight: 44,
-            borderRadius: 12,
-            background: 'transparent',
-            border: '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--fs-steel))',
-            color: 'var(--fs-accent-2)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 13,
-            cursor: 'pointer',
-          }}
-        >
-          <Plus size={16} strokeWidth={2.5} />
-          הוספת מקטע
-        </button>
-
-        <div
-          style={{
-            marginTop: 14,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '10px 14px',
-            background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
-            border: '1px solid color-mix(in srgb, var(--fs-accent) 20%, transparent)',
-            borderRadius: 12,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-muted)',
-            }}
-          >
-            נפח כולל
-          </span>
-          <span
-            dir="ltr"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 16,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
-            {totalVolume.toLocaleString()} ק״ג
-          </span>
-        </div>
+        <DropSetSheetBody
+          formId={formId}
+          set={set}
+          setIndex={setIndex}
+          displayExerciseName={displayExerciseName}
+          weightIncrement={weightIncrement}
+          onSave={onSave}
+          onClose={onClose}
+        />
       </Sheet>
     );
   }

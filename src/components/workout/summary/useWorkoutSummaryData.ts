@@ -59,13 +59,22 @@ export function useWorkoutSummaryData(
             })
           : allSessions;
 
-        // 1. Comparison against most recent prior session
+        // 1. Comparison against most recent prior session (O(n) single pass)
         let nextComparison: ComparisonData | null = null;
         if (allSessions.length >= 2 && historyBefore.length > 0) {
-          const sortedPrior = [...historyBefore].sort(
-            (a, b) => new Date(b.startTime || 0).getTime() - new Date(a.startTime || 0).getTime()
-          );
-          const prevSession = sortedPrior[0];
+          let prevSession = historyBefore[0];
+          let prevTime = prevSession
+            ? new Date(prevSession.startTime || 0).getTime()
+            : Number.NEGATIVE_INFINITY;
+          for (let i = 1; i < historyBefore.length; i++) {
+            const candidate = historyBefore[i];
+            if (!candidate) continue;
+            const t = new Date(candidate.startTime || 0).getTime();
+            if (t > prevTime) {
+              prevTime = t;
+              prevSession = candidate;
+            }
+          }
           if (prevSession) {
             const prevStats = computeSessionStats(prevSession, { excludeWarmup: true });
             const prevDuration =
@@ -105,7 +114,7 @@ export function useWorkoutSummaryData(
           }
           return true;
         });
-        const firstSession = others.filter((s) => s.status === 'completed').length === 0;
+        const firstSession = !others.some((s) => s.status === 'completed');
         const withCurrent: WorkoutSession[] = [
           ...others,
           { ...(session as WorkoutSession), status: 'completed' },

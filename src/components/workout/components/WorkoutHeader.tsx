@@ -58,20 +58,15 @@ const MonoTimer = memo<{
 
   return (
     <div
+      dir="ltr"
+      className="inline-flex items-center gap-[7px] py-1 ps-2.5 pe-3 rounded-full leading-[1.15]"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 7,
         background: isPaused
           ? 'color-mix(in srgb, var(--fs-warn) 14%, var(--fs-surface))'
           : 'color-mix(in srgb, var(--fs-accent) 11%, var(--fs-surface))',
-        padding: '4px 12px 4px 10px',
-        borderRadius: 9999,
         border: isPaused
           ? '1px solid color-mix(in srgb, var(--fs-warn) 34%, transparent)'
           : '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
-        direction: 'ltr',
-        lineHeight: 1.15,
       }}
     >
       <span
@@ -144,17 +139,12 @@ const OverflowMenu = memo<{
         setOpen(false);
       }}
       role="menuitem"
-      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[var(--fs-surface-2)] active:bg-[var(--fs-surface-2)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-inset"
+      className="w-full min-h-[44px] flex items-center gap-3 px-4 py-3 text-sm font-semibold tracking-[-0.01em] cursor-pointer hover:bg-[var(--fs-surface-2)] active:bg-[var(--fs-surface-2)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-inset"
       style={{
-        minHeight: 44,
         background: 'var(--fs-surface)',
         color: destructive ? 'var(--color-error)' : 'var(--fs-ink)',
         fontFamily: 'var(--font-body)',
-        fontSize: 14,
-        fontWeight: 600,
-        letterSpacing: '-0.01em',
         borderBottom: destructive ? 'none' : '0.5px solid var(--color-separator)',
-        cursor: 'pointer',
       }}
     >
       <span style={{ color: destructive ? 'var(--color-error)' : 'var(--fs-accent-text)' }}>
@@ -175,20 +165,11 @@ const OverflowMenu = memo<{
         aria-label="עוד פעולות"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
+        className="size-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
         style={{
-          width: 44,
-          height: 44,
-          minWidth: 44,
-          minHeight: 44,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 9999,
           background: 'var(--fs-surface-2)',
           border: '1px solid var(--color-border)',
           color: 'var(--fs-ink)',
-          cursor: 'pointer',
         }}
       >
         <MoreHorizontal size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -197,16 +178,13 @@ const OverflowMenu = memo<{
         <div
           role="menu"
           aria-label="פעולות אימון"
-          className="absolute z-50"
+          className="absolute z-50 end-0 min-w-[184px] overflow-hidden"
           style={{
             top: 'calc(100% + 8px)',
-            insetInlineEnd: 0,
-            minWidth: 184,
             background: 'var(--fs-surface)',
             border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius-2xl)',
             boxShadow: 'var(--elevation-3, 0 12px 32px rgba(0,0,0,0.18))',
-            overflow: 'hidden',
           }}
         >
           {item(
@@ -339,20 +317,11 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 }}
                 aria-label="הפעלת טיימר מנוחה"
                 title="הפעלת טיימר מנוחה"
-                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
+                className="size-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
                 style={{
-                  width: 44,
-                  height: 44,
-                  minWidth: 44,
-                  minHeight: 44,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 9999,
                   background: 'var(--fs-surface-2)',
                   border: '1px solid var(--color-border)',
                   color: 'var(--fs-ink)',
-                  cursor: 'pointer',
                 }}
               >
                 <Timer size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -368,20 +337,11 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 }}
                 aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
                 aria-pressed={isPaused}
-                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
+                className="size-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
                 style={{
-                  width: 44,
-                  height: 44,
-                  minWidth: 44,
-                  minHeight: 44,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 9999,
                   background: isPaused ? 'var(--fs-warn)' : 'var(--fs-surface-2)',
                   border: isPaused ? 'none' : '1px solid var(--color-border)',
                   color: isPaused ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                  cursor: 'pointer',
                 }}
               >
                 {isPaused ? (
@@ -407,21 +367,11 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
               disabled={isSaving}
               aria-label={isSaving ? 'שומר את האימון' : 'סיום אימון'}
               aria-busy={isSaving}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,filter,opacity] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 whitespace-nowrap lg:w-auto lg:px-4 lg:gap-2"
+              className="min-w-[44px] h-11 min-h-[44px] flex items-center justify-center rounded-full border-0 text-[13.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,filter,opacity] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 whitespace-nowrap lg:w-auto lg:px-4 lg:gap-2"
               style={{
-                minWidth: 44,
-                height: 44,
-                minHeight: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 9999,
                 background: 'var(--fs-accent)',
-                border: 'none',
                 color: 'var(--color-ink-on-accent)',
                 fontFamily: 'var(--font-body)',
-                fontSize: 13.5,
-                fontWeight: 700,
                 cursor: isSaving ? 'wait' : 'pointer',
                 opacity: isSaving ? 0.6 : 1,
                 boxShadow: '0 4px 14px color-mix(in srgb, var(--fs-accent) 30%, transparent)',

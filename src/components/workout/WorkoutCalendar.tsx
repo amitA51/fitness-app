@@ -13,114 +13,119 @@ interface WorkoutCalendarProps {
   sessions: WorkoutSession[];
 }
 
-const HEBREW_DAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+interface CalendarDay {
+  key: string;
+  day: number;
+  date: string;
+  isCurrentMonth: boolean;
+}
+
+const HEBREW_DAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'] as const;
+
+function buildSessionLookup(sessions: WorkoutSession[]) {
+  const counts: Record<string, number> = {};
+  const earliest: Record<string, { id: string; startTime: string }> = {};
+
+  for (const session of sessions) {
+    const date = session.date;
+    if (!date) continue;
+    counts[date] = (counts[date] || 0) + 1;
+    const startTime = session.startTime || '';
+    const existing = earliest[date];
+    if (!existing || startTime.localeCompare(existing.startTime) < 0) {
+      earliest[date] = { id: session.id, startTime };
+    }
+  }
+
+  const firstSessionIdByDay: Record<string, string> = {};
+  for (const [date, entry] of Object.entries(earliest)) {
+    firstSessionIdByDay[date] = entry.id;
+  }
+
+  const maxWorkouts = Math.max(1, ...Object.values(counts));
+  return { workoutCountByDay: counts, firstSessionIdByDay, maxWorkouts };
+}
+
+function buildCalendarWeeks(year: number, month: number): CalendarDay[][] {
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startPadding = firstDay.getDay();
+  const days: CalendarDay[] = [];
+
+  const prevMonthLastDay = new Date(year, month, 0).getDate();
+  for (let i = startPadding - 1; i >= 0; i--) {
+    const d = prevMonthLastDay - i;
+    days.push({
+      key: `prev-${year}-${month}-${d}`,
+      day: d,
+      date: '',
+      isCurrentMonth: false,
+    });
+  }
+
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    days.push({
+      key: dateStr,
+      day: d,
+      date: dateStr,
+      isCurrentMonth: true,
+    });
+  }
+
+  const remaining = 42 - days.length;
+  for (let i = 1; i <= remaining; i++) {
+    days.push({
+      key: `next-${year}-${month}-${i}`,
+      day: i,
+      date: '',
+      isCurrentMonth: false,
+    });
+  }
+
+  const weeks: CalendarDay[][] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    weeks.push(days.slice(i, i + 7));
+  }
+  return weeks;
+}
+
+function intensityBackground(count: number, maxWorkouts: number): string {
+  if (count === 0) return 'var(--fs-surface-2)';
+  const intensity = Math.min(count / maxWorkouts, 1);
+  return intensity >= 0.75
+    ? 'var(--fs-accent)'
+    : 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))';
+}
+
+const navBtnClass =
+  'size-11 rounded-full bg-transparent flex items-center justify-center cursor-pointer text-[var(--fs-ink)] focus-ring hover:bg-[var(--fs-surface-2)] active:scale-95 transition-[background-color,transform] duration-150';
 
 /**
  * WorkoutCalendar - Fresh Steel / Obsidian calendar heatmap
  */
 const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const navigate = useNavigate();
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
-  const workoutCountByDay = useMemo(() => {
-    const counts: Record<string, number> = {};
-    sessions.forEach((session) => {
-      const date = session.date;
-      counts[date] = (counts[date] || 0) + 1;
-    });
-    return counts;
-  }, [sessions]);
+  const { workoutCountByDay, firstSessionIdByDay, maxWorkouts } = useMemo(
+    () => buildSessionLookup(sessions),
+    [sessions]
+  );
 
-  // First-session-by-date lookup for click-through navigation
-  const firstSessionIdByDay = useMemo(() => {
-    const map: Record<string, string> = {};
-    // Sort by startTime so "first" is the earliest one of the day
-    const sorted = [...sessions].sort((a, b) =>
-      (a.startTime || '').localeCompare(b.startTime || '')
-    );
-    for (const s of sorted) {
-      if (s.date && !map[s.date]) map[s.date] = s.id;
-    }
-    return map;
-  }, [sessions]);
+  const weeks = useMemo(() => buildCalendarWeeks(year, month), [year, month]);
 
-  const navigate = useNavigate();
-
-  const maxWorkouts = useMemo(() => {
-    return Math.max(1, ...Object.values(workoutCountByDay));
-  }, [workoutCountByDay]);
-
-  const calendarDays = useMemo(() => {
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-    const startPadding = firstDay.getDay();
-
-    const days: Array<{ day: number; date: string; isCurrentMonth: boolean }> = [];
-
-    const prevMonthLastDay = new Date(year, month, 0).getDate();
-    for (let i = startPadding - 1; i >= 0; i--) {
-      days.push({
-        day: prevMonthLastDay - i,
-        date: '',
-        isCurrentMonth: false,
-      });
-    }
-
-    for (let d = 1; d <= lastDay.getDate(); d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      days.push({
-        day: d,
-        date: dateStr,
-        isCurrentMonth: true,
-      });
-    }
-
-    const remaining = 42 - days.length;
-    for (let i = 1; i <= remaining; i++) {
-      days.push({
-        day: i,
-        date: '',
-        isCurrentMonth: false,
-      });
-    }
-
-    return days;
-  }, [year, month]);
-
-  const goToPrevMonth = () => {
-    setCurrentDate(new Date(year, month - 1, 1));
-  };
-
-  const goToNextMonth = () => {
-    setCurrentDate(new Date(year, month + 1, 1));
-  };
-
-  // Intensity colors — graduated brand mint accent (lime --fs-signal is reserved for PRs only).
-  const getIntensityStyle = (count: number): React.CSSProperties => {
-    if (count === 0) {
-      return { backgroundColor: 'var(--fs-surface-2)' };
-    }
-
-    const intensity = Math.min(count / maxWorkouts, 1);
-
-    return {
-      backgroundColor:
-        intensity >= 0.75
-          ? 'var(--fs-accent)'
-          : 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))',
-    };
-  };
+  const goToPrevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
+  const goToNextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
 
   // Local date (not a UTC ISO slice) so the "today" highlight matches how
-  // sessions store their `date` (todayStr) — otherwise it is off-by-one for
-  // users ahead of UTC (e.g. Israel) around midnight.
+  // sessions store their `date` (todayStr).
   const today = todayStr();
   const currentMonthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
-
-  // Monthly workout count
-  const monthlyWorkoutDays = Object.entries(workoutCountByDay).filter(([date]) =>
+  const monthlyWorkoutDays = Object.keys(workoutCountByDay).filter((date) =>
     date.startsWith(currentMonthStr)
   ).length;
 
@@ -129,61 +134,34 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.35 }}
-      className="magnetic-card glass-surface scrim-noise fs-accent-rail"
+      className="magnetic-card glass-surface scrim-noise fs-accent-rail p-5"
       style={{
-        border: '1px solid var(--fs-surface-2)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-card)',
-        padding: 20,
       }}
     >
       {/* Header with navigation */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
           <span
-            style={{
-              width: 10,
-              height: 10,
-              background: 'var(--fs-accent)',
-              display: 'block',
-            }}
+            aria-hidden="true"
+            className="block size-2.5 rounded-sm"
+            style={{ background: 'var(--fs-accent)' }}
           />
           <h3
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 14,
-              letterSpacing: '-0.01em',
-              color: 'var(--fs-heading)',
-            }}
+            className="font-semibold text-sm tracking-[-0.01em]"
+            style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
           >
             לוח אימונים
           </h3>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={goToPrevMonth}
-            className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-95 transition-colors transition-transform"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 'var(--radius-full)',
-              background: 'transparent',
-              border: '1px solid var(--color-border-strong)',
-              color: 'var(--fs-ink)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
+            className={navBtnClass}
+            style={{ border: '1px solid var(--color-border-strong)' }}
             aria-label="חודש קודם"
           >
             {/* RTL: previous month points inline-start (right). */}
@@ -191,15 +169,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
           </button>
 
           <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 15,
-              color: 'var(--fs-heading)',
-              letterSpacing: '-0.01em',
-              minWidth: 132,
-              textAlign: 'center',
-            }}
+            className="font-semibold text-[15px] tracking-[-0.01em] min-w-[132px] text-center"
+            style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
           >
             {HEBREW_MONTHS[month]} {year}
           </span>
@@ -208,19 +179,8 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
             type="button"
             onClick={goToNextMonth}
             aria-label="החודש הבא"
-            className="focus-ring hover:bg-[var(--fs-surface-2)] active:scale-95 transition-colors transition-transform"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 'var(--radius-full)',
-              background: 'transparent',
-              border: '1px solid var(--color-border-strong)',
-              color: 'var(--fs-ink)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
+            className={navBtnClass}
+            style={{ border: '1px solid var(--color-border-strong)' }}
           >
             {/* RTL: next month points inline-end (left). */}
             <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -228,160 +188,129 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
         </div>
       </div>
 
-      {/* Day headers */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, 1fr)',
-          gap: 4,
-          marginBottom: 8,
-        }}
-      >
-        {HEBREW_DAYS.map((day) => (
-          <div
-            key={day}
-            style={{
-              textAlign: 'center',
-              fontFamily: 'var(--font-body)',
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--fs-muted)',
-              letterSpacing: '-0.01em',
-              padding: '4px 0',
-            }}
-          >
-            {day}
-          </div>
-        ))}
-      </div>
-
       {/* Calendar grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, 1fr)',
-          gap: 4,
-        }}
-      >
-        {calendarDays.map((dayData, index) => {
-          const count = dayData.date ? workoutCountByDay[dayData.date] || 0 : 0;
-          const intensity = count > 0 ? Math.min(count / maxWorkouts, 1) : 0;
-          const onAccentFill = count > 0 && intensity >= 0.75;
-          const isToday = dayData.date === today;
-          const isCurrentMonth = dayData.isCurrentMonth;
-
-          const sessionId =
-            dayData.date && count > 0 ? firstSessionIdByDay[dayData.date] : undefined;
-          const navigable = !!sessionId;
-
-          return (
+      <div className="w-full" aria-label={`לוח אימונים — ${HEBREW_MONTHS[month]} ${year}`}>
+        <div className="grid grid-cols-7 gap-1 mb-2">
+          {HEBREW_DAYS.map((day) => (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed 42-cell month grid, padding cells have no date, never reordered
-              key={index}
-              role="gridcell"
-              tabIndex={navigable ? 0 : -1}
-              aria-label={
-                dayData.date
-                  ? `${dayData.day} ${HEBREW_MONTHS[month]} ${year}${count > 0 ? `, ${count} אימונים` : ''}`
-                  : undefined
-              }
-              aria-current={isToday ? 'date' : undefined}
-              onClick={() => {
-                if (sessionId) navigate(`/detail/${sessionId}`);
-              }}
-              onKeyDown={(e) => {
-                if (sessionId && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  navigate(`/detail/${sessionId}`);
-                }
-              }}
-              style={{
-                aspectRatio: '1',
-                minHeight: 32,
-                position: 'relative',
-                opacity: isCurrentMonth ? 1 : 0.3,
-                cursor: navigable ? 'pointer' : 'default',
-                border: isToday ? '2px solid var(--fs-accent)' : '2px solid var(--fs-surface-2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'background 150ms ease',
-                ...getIntensityStyle(count),
-              }}
+              key={day}
+              className="text-center text-xs font-semibold tracking-[-0.01em] py-1"
+              style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
             >
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  fontWeight: count > 0 ? 700 : 400,
-                  color: onAccentFill
-                    ? 'var(--color-ink-on-accent)'
-                    : count > 0
-                      ? 'var(--fs-ink)'
-                      : 'var(--fs-muted)',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                {dayData.day}
-              </span>
-
-              {/* Workout indicator */}
-              {count > 0 && (
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    bottom: 2,
-                    width: 6,
-                    height: 6,
-                    background: onAccentFill ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                  }}
-                />
-              )}
+              {day}
             </div>
-          );
-        })}
+          ))}
+        </div>
+        <div className="flex flex-col gap-1">
+          {weeks.map((week) => (
+            <div key={week[0]?.key ?? 'week'} className="grid grid-cols-7 gap-1">
+              {week.map((dayData) => {
+                const count = dayData.date ? workoutCountByDay[dayData.date] || 0 : 0;
+                const intensity = count > 0 ? Math.min(count / maxWorkouts, 1) : 0;
+                const onAccentFill = count > 0 && intensity >= 0.75;
+                const isToday = dayData.date === today;
+                const sessionId =
+                  dayData.date && count > 0 ? firstSessionIdByDay[dayData.date] : undefined;
+                const cellLabel = dayData.date
+                  ? `${dayData.day} ${HEBREW_MONTHS[month]} ${year}${count > 0 ? `, ${count} אימונים` : ''}`
+                  : undefined;
+
+                const cellStyle: React.CSSProperties = {
+                  border: isToday ? '2px solid var(--fs-accent)' : '2px solid var(--fs-surface-2)',
+                  backgroundColor: intensityBackground(count, maxWorkouts),
+                };
+
+                const numberColor = onAccentFill
+                  ? 'var(--color-ink-on-accent)'
+                  : count > 0
+                    ? 'var(--fs-ink)'
+                    : 'var(--fs-muted)';
+
+                const content = (
+                  <>
+                    <span
+                      className="text-xs tracking-[0.02em]"
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: count > 0 ? 700 : 400,
+                        color: numberColor,
+                      }}
+                    >
+                      {dayData.day}
+                    </span>
+                    {count > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0.5 size-1.5 rounded-full"
+                        style={{
+                          background: onAccentFill ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                        }}
+                      />
+                    )}
+                  </>
+                );
+
+                return (
+                  <div
+                    key={dayData.key}
+                    role="gridcell"
+                    tabIndex={-1}
+                    aria-label={cellLabel}
+                    aria-current={isToday ? 'date' : undefined}
+                  >
+                    {sessionId ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/detail/${sessionId}`)}
+                        aria-label={cellLabel}
+                        className="relative w-full aspect-square min-h-9 flex items-center justify-center rounded-md cursor-pointer focus-ring transition-colors duration-150"
+                        style={{
+                          ...cellStyle,
+                          opacity: dayData.isCurrentMonth ? 1 : 0.3,
+                        }}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div
+                        className="relative w-full aspect-square min-h-9 flex items-center justify-center rounded-md transition-colors duration-150"
+                        style={{
+                          ...cellStyle,
+                          opacity: dayData.isCurrentMonth ? 1 : 0.3,
+                        }}
+                      >
+                        {content}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Legend */}
       <div
-        style={{
-          marginTop: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 12,
-          fontFamily: 'var(--font-body)',
-          fontSize: 11,
-          color: 'var(--fs-muted)',
-          letterSpacing: '-0.01em',
-        }}
+        className="mt-4 flex items-center justify-center gap-3 text-xs tracking-[-0.01em]"
+        style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
       >
         <span>פחות</span>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className="flex gap-1" aria-hidden="true">
           <div
-            style={{
-              width: 16,
-              height: 16,
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--fs-edge)',
-            }}
+            className="size-4 rounded-sm"
+            style={{ background: 'var(--fs-surface-2)', border: '1px solid var(--fs-edge)' }}
           />
           <div
+            className="size-4 rounded-sm"
             style={{
-              width: 16,
-              height: 16,
               background: 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))',
               border: '1px solid var(--fs-edge)',
             }}
           />
           <div
-            style={{
-              width: 16,
-              height: 16,
-              background: 'var(--fs-accent)',
-              border: '1px solid var(--fs-edge)',
-            }}
+            className="size-4 rounded-sm"
+            style={{ background: 'var(--fs-accent)', border: '1px solid var(--fs-edge)' }}
           />
         </div>
         <span>יותר</span>
@@ -389,33 +318,18 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
 
       {/* Monthly stats */}
       <div
-        style={{
-          marginTop: 16,
-          paddingTop: 12,
-          borderTop: '2px solid var(--fs-edge)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
+        className="mt-4 pt-3 flex items-center justify-between"
+        style={{ borderTop: '2px solid var(--fs-edge)' }}
       >
         <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
-          }}
+          className="text-xs tracking-[-0.01em]"
+          style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
         >
           אימונים החודש
         </span>
         <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 14,
-            color: 'var(--fs-heading)',
-            letterSpacing: '-0.01em',
-          }}
+          className="font-semibold text-sm tracking-[-0.01em]"
+          style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
         >
           {monthlyWorkoutDays} ימים
         </span>

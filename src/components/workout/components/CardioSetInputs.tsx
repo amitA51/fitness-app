@@ -7,15 +7,15 @@
 
 import { memo, useId, useState } from 'react';
 import type { CardioActivity, WorkoutSet } from '../../../types';
+import { cardioActivityConfig } from '../../../utils/cardio/activities';
 import {
   UNIT_KM,
   UNIT_M,
-  cardioActivityConfig,
   cardioDistance,
   cardioPace,
   formatClock,
   parseDecimal,
-} from '../../../utils/cardio';
+} from '../../../utils/cardio/format';
 import type { SetEditUpdates } from '../core/workoutTypes';
 
 interface CardioSetInputsProps {
@@ -110,28 +110,30 @@ export const CardioSetInputs = memo(function CardioSetInputs({
     <div style={{ display: 'grid', gap: 10 }}>
       {(targetMin || targetDist) && (
         <p
+          className="m-0 px-3 py-2 rounded-[10px] text-sm font-semibold"
           style={{
-            margin: 0,
-            padding: '8px 12px',
-            borderRadius: 10,
             background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
             border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
             fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            fontWeight: 600,
             color: 'var(--fs-accent-2)',
           }}
         >
           היעד:{' '}
           {targetMin && (
             <>
-              <span className="kinetic-number">{targetMin}</span> דקות
+              <span dir="ltr" className="kinetic-number">
+                {targetMin}
+              </span>{' '}
+              דקות
             </>
           )}
           {targetMin && targetDist && ' · '}
           {targetDist && (
             <>
-              <span className="kinetic-number">{targetDist.value}</span> {targetDist.unit}
+              <span dir="ltr" className="kinetic-number">
+                {targetDist.value}
+              </span>{' '}
+              {targetDist.unit}
             </>
           )}
         </p>
@@ -143,18 +145,24 @@ export const CardioSetInputs = memo(function CardioSetInputs({
           gap: 10,
         }}
       >
-        <div role="group" aria-labelledby={`${uid}-time`} style={cardStyle}>
+        <fieldset
+          aria-labelledby={`${uid}-time`}
+          className="border-0 m-0 min-w-0"
+          style={cardStyle}
+        >
           <span id={`${uid}-time`} style={labelStyle}>
             זמן
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, direction: 'ltr' }}>
             <label style={{ flex: 1, display: 'grid', gap: 2 }}>
               <input
+                className="focus-ring"
                 style={bigInput}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder="0"
                 autoComplete="off"
+                aria-label="דקות"
                 value={min}
                 onChange={(e) => {
                   const v = digits(e.target.value, 3);
@@ -169,11 +177,13 @@ export const CardioSetInputs = memo(function CardioSetInputs({
             </span>
             <label style={{ flex: 1, display: 'grid', gap: 2 }}>
               <input
+                className="focus-ring"
                 style={bigInput}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder="00"
                 autoComplete="off"
+                aria-label="שניות"
                 value={sec}
                 onChange={(e) => {
                   const v = digits(e.target.value, 2);
@@ -184,7 +194,7 @@ export const CardioSetInputs = memo(function CardioSetInputs({
               <span style={unitStyle}>שניות</span>
             </label>
           </div>
-        </div>
+        </fieldset>
 
         {config.distance !== 'none' && (
           <div style={cardStyle}>
@@ -193,11 +203,13 @@ export const CardioSetInputs = memo(function CardioSetInputs({
             </label>
             <input
               id={`${uid}-dist`}
+              className="focus-ring"
               style={bigInput}
               dir="ltr"
               inputMode="decimal"
               placeholder={metres ? '500' : '0.0'}
               autoComplete="off"
+              aria-label={config.distance === 'main' ? 'מרחק' : 'מרחק (לא חובה)'}
               value={dist}
               onChange={(e) => {
                 const v = e.target.value.replace(/[^\d.,]/g, '');
@@ -218,10 +230,12 @@ export const CardioSetInputs = memo(function CardioSetInputs({
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}>
             <input
               id={`${uid}-inc`}
+              className="focus-ring"
               style={{ ...bigInput, width: 84, fontSize: 20, minHeight: 44 }}
               inputMode="decimal"
               placeholder="0"
               autoComplete="off"
+              aria-label="שיפוע (לא חובה)"
               value={incline}
               onChange={(e) => {
                 const v = e.target.value.replace(/[^\d.,]/g, '');
@@ -237,24 +251,18 @@ export const CardioSetInputs = memo(function CardioSetInputs({
 
       {(pace || prevDist || prevTime) && (
         <div
+          className="flex flex-wrap justify-center gap-x-3.5 gap-y-1 px-3 py-2 rounded-[10px] text-[13px]"
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: '4px 14px',
-            padding: '8px 12px',
-            borderRadius: 10,
             background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
             border: '1px solid color-mix(in srgb, var(--fs-accent) 20%, transparent)',
             fontFamily: 'var(--font-body)',
-            fontSize: 13,
             color: 'var(--fs-ink)',
           }}
         >
           {pace && (
             <span>
               {config.paceStyle === 'speed' ? 'מהירות' : 'קצב'}{' '}
-              <span className="kinetic-number" style={{ fontWeight: 700 }}>
+              <span dir="ltr" className="kinetic-number font-bold">
                 {pace.value}
               </span>{' '}
               {pace.unit}
@@ -265,11 +273,18 @@ export const CardioSetInputs = memo(function CardioSetInputs({
               פעם קודמת:{' '}
               {prevDist && (
                 <>
-                  <span className="kinetic-number">{prevDist.value}</span> {prevDist.unit}
+                  <span dir="ltr" className="kinetic-number">
+                    {prevDist.value}
+                  </span>{' '}
+                  {prevDist.unit}
                 </>
               )}
               {prevDist && prevTime && ' · '}
-              {prevTime && <span className="kinetic-number">{prevTime}</span>}
+              {prevTime && (
+                <span dir="ltr" className="kinetic-number">
+                  {prevTime}
+                </span>
+              )}
             </span>
           )}
         </div>

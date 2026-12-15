@@ -2,7 +2,7 @@
 // Contains exercise suggestions and personal exercise library loading logic
 
 import { useEffect, useState } from 'react';
-import { getPersonalExercises, getWorkoutSessions } from '../../../services/dataService';
+import { getPersonalExercises } from '../../../services/dataService';
 import type { PersonalExercise } from '../../../types';
 
 export interface ExerciseSuggestionData {
@@ -15,37 +15,41 @@ export interface UseExerciseSuggestionsReturn {
   personalExerciseLibrary: PersonalExercise[];
 }
 
+const EMPTY_SUGGESTIONS: UseExerciseSuggestionsReturn = {
+  nameSuggestions: [],
+  personalExerciseLibrary: [],
+};
+
 export const useExerciseSuggestions = (): UseExerciseSuggestionsReturn => {
-  const [nameSuggestions, setNameSuggestions] = useState<string[]>([]);
-  const [personalExerciseLibrary, setPersonalExerciseLibrary] = useState<PersonalExercise[]>([]);
+  const [data, setData] = useState<UseExerciseSuggestionsReturn | undefined>(undefined);
 
   useEffect(() => {
+    let cancelled = false;
     const loadNames = async () => {
       try {
-        const [_sessions, personalExercises] = await Promise.all([
-          getWorkoutSessions(100),
-          getPersonalExercises().catch(() => []),
-        ]);
-        const libraryNames = Array.from(
-          new Set(
-            (personalExercises as PersonalExercise[])
-              .map((ex) => ex.name)
-              .filter((n): n is string => !!n)
-          )
-        );
-        setPersonalExerciseLibrary(personalExercises as PersonalExercise[]);
-        setNameSuggestions(libraryNames.sort());
+        const personalExercises = (await getPersonalExercises().catch(
+          () => []
+        )) as PersonalExercise[];
+        if (cancelled) return;
+        const nameSet = new Set<string>();
+        for (const ex of personalExercises) {
+          if (ex.name) nameSet.add(ex.name);
+        }
+        setData({
+          personalExerciseLibrary: personalExercises,
+          nameSuggestions: Array.from(nameSet).sort(),
+        });
       } catch {
         // Silently handle name suggestion loading errors
       }
     };
-    loadNames();
+    void loadNames();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  return {
-    nameSuggestions,
-    personalExerciseLibrary,
-  };
+  return data ?? EMPTY_SUGGESTIONS;
 };
 
 export default useExerciseSuggestions;

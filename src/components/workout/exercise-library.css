@@ -29,9 +29,9 @@
   inset-block-start: 0;
   z-index: 2;
   padding: var(--space-2) var(--space-4);
-  background: color-mix(in srgb, var(--fs-surface) 72%, transparent);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: color-mix(in srgb, var(--fs-surface) 80%, transparent);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
 }
 
 /* Scroll edge effect instead of a 1px rule: content dissolves into the material
@@ -223,10 +223,13 @@
   color: var(--fs-ink);
   background: transparent;
   border: 0;
-  outline: 0;
   font: 600 16px / 1.35 var(--font-body);
   text-align: start;
   unicode-bidi: plaintext;
+}
+
+.exercise-search__input:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .exercise-search__input::placeholder {
@@ -368,7 +371,7 @@
 .exercise-filter-hint {
   margin: 6px 0 0;
   color: var(--fs-muted);
-  font: 400 var(--text-caption) / 1.4 var(--font-body);
+  font: 400 0.75rem / 1.4 var(--font-body);
   text-align: start;
   text-wrap: pretty;
 }
@@ -562,7 +565,7 @@
   color: var(--fs-muted);
   font-family: var(--font-body);
   /* One size down from the title: the meta line is a scan aid, not content. */
-  font-size: var(--text-caption);
+  font-size: 0.75rem;
   font-weight: var(--font-normal);
   line-height: 1.25;
 }
@@ -809,11 +812,14 @@
   background: var(--fs-surface-2);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  outline: 0;
   font: 600 16px / 1.35 var(--font-body);
   text-align: start;
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease,
     box-shadow var(--duration-fast) ease;
+}
+
+.exercise-form__control:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .exercise-form__control::placeholder {
@@ -1024,4 +1030,33 @@ html.reduce-motion .exercise-card[data-interactive="true"]:active {
   .exercise-library__toolbar::after {
     content: none;
   }
+}
+
+/* In-app High Contrast parity (html.high-contrast / html.a11y-contrast-high). */
+html.high-contrast .exercise-search,
+html.high-contrast .exercise-card,
+html.high-contrast .exercise-form,
+html.high-contrast .exercise-form__control,
+html.high-contrast .exercise-filter-chip,
+html.high-contrast .exercise-quick-pick,
+html.a11y-contrast-high .exercise-search,
+html.a11y-contrast-high .exercise-card,
+html.a11y-contrast-high .exercise-form,
+html.a11y-contrast-high .exercise-form__control,
+html.a11y-contrast-high .exercise-filter-chip,
+html.a11y-contrast-high .exercise-quick-pick {
+  border-color: var(--fs-edge);
+}
+
+html.high-contrast .exercise-library__toolbar,
+html.a11y-contrast-high .exercise-library__toolbar {
+  background: var(--fs-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-block-end: 1px solid var(--fs-edge);
+}
+
+html.high-contrast .exercise-library__toolbar::after,
+html.a11y-contrast-high .exercise-library__toolbar::after {
+  content: none;
 }

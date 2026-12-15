@@ -59,8 +59,7 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
       <div
         className="premium-dark-surface shrink-0 flex items-center justify-between px-4 py-2.5"
         style={{
-          flexShrink: 0,
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          borderBottom: '1px solid var(--fs-border-on-dark)',
         }}
       >
         <span
@@ -87,14 +86,12 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
         <button
           type="button"
           onClick={onSkipAll}
-          className="focus-ring px-3 rounded-full text-xs font-semibold transition-colors hover:bg-white/15 active:scale-95"
+          className="focus-ring min-h-11 px-3.5 rounded-full text-xs font-semibold transition-colors hover:bg-white/15 active:scale-95 cursor-pointer"
           style={{
             background: 'rgba(255,255,255,0.08)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            color: 'rgba(255,255,255,0.85)',
-            cursor: 'pointer',
+            border: '1px solid var(--fs-border-on-dark)',
+            color: 'var(--fs-text-on-dark)',
             fontFamily: 'var(--font-body)',
-            minHeight: 38,
           }}
         >
           דלגו על הכל
@@ -135,37 +132,24 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
       </div>
 
       {/* Timer — tactile circular progress ring */}
-      <div
-        className="flex-1 flex items-center justify-center cursor-pointer"
-        style={{ background: 'var(--fs-surface)', minHeight: 0 }}
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
+        className="focus-ring flex-1 min-h-0 flex items-center justify-center cursor-pointer border-0 p-0 w-full"
+        style={{ background: 'var(--fs-surface)' }}
         aria-label={isPaused ? 'המשך' : 'השהיה'}
         aria-pressed={isPaused}
         onClick={onTogglePause}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onTogglePause();
-          }
-        }}
       >
-        <div
+        <span
+          className="relative block"
           style={{
-            position: 'relative',
             width: 'min(256px, 64vw)',
             height: 'min(256px, 64vw)',
           }}
         >
           <svg
             aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              transform: 'rotate(-90deg)',
-            }}
+            className="absolute inset-0 size-full -rotate-90"
             viewBox="0 0 240 240"
           >
             <circle
@@ -190,31 +174,18 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
             />
           </svg>
 
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+          <span className="absolute inset-0 flex flex-col items-center justify-center">
             <m.span
               key={timeLeft}
               initial={{ scale: 1.05 }}
               animate={{ scale: 1 }}
               transition={{ duration: 0.16 }}
               dir="ltr"
-              className="kinetic-number"
+              className="kinetic-number tabular-nums font-bold leading-none tracking-[-0.03em]"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 700,
                 fontSize: 'clamp(48px, 14vw, 72px)',
                 color: isWarning ? 'var(--fs-warn)' : 'var(--fs-heading)',
-                letterSpacing: '-0.03em',
-                lineHeight: 1,
-                fontVariantNumeric: 'tabular-nums',
               }}
             >
               {formatTime(timeLeft)}
@@ -240,9 +211,9 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
                 </>
               )}
             </span>
-          </div>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
 
       {/* Navigation Footer */}
       <div
@@ -274,7 +245,9 @@ const ActiveStep: React.FC<ActiveStepProps> = ({
           </button>
 
           <button type="button" onClick={onNext} className="start-workout-btn focus-ring flex-1">
-            <span>{isLast ? 'סיום והתחלת האימון' : 'הבא'}</span>
+            <span>
+              {isLast ? (type === 'warmup' ? 'סיום והתחלת האימון' : 'סיום הצינון') : 'הבא'}
+            </span>
             {!isLast && <ChevronLeft size={18} strokeWidth={2.5} aria-hidden="true" />}
           </button>
         </div>

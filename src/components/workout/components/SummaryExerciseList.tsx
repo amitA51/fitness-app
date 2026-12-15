@@ -48,12 +48,8 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
         initial={reduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduced ? { duration: 0 } : { delay, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        className="relative flex items-center justify-between gap-3 px-4 py-3.5"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '14px 16px',
           background: isPR
             ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
             : 'var(--fs-surface)',
@@ -62,7 +58,6 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
             : '1px solid color-mix(in srgb, var(--color-border) 90%, transparent)',
           borderRadius: 'var(--radius-2xl)',
           boxShadow: 'var(--elevation-1)',
-          position: 'relative',
         }}
       >
         {isPR && (
@@ -74,20 +69,10 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
                 ? { duration: 0 }
                 : { delay: delay + 0.16, duration: 0.22, ease: [0.16, 1, 0.3, 1] }
             }
+            className="absolute -top-[9px] end-3 inline-flex items-center gap-1 px-2.5 py-[3px] rounded-full text-xs font-bold tracking-[-0.01em]"
             style={{
-              position: 'absolute',
-              top: -9,
-              insetInlineEnd: 12,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              padding: '3px 10px',
               background: 'var(--fs-signal)',
-              borderRadius: 9999,
               fontFamily: 'var(--font-body)',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '-0.01em',
               color: 'var(--color-on-mustard)',
               boxShadow: '0 2px 10px color-mix(in srgb, var(--fs-signal) 34%, transparent)',
             }}
@@ -102,19 +87,15 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
             <CheckCircleIcon
               size={16}
               strokeWidth={2.5}
+              aria-hidden="true"
               style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
             />
           )}
           <span
+            className="truncate text-base font-semibold tracking-[-0.015em]"
             style={{
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 16,
               color: 'var(--fs-ink)',
-              letterSpacing: '-0.015em',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
             }}
           >
             {splitExerciseName(name).primary}

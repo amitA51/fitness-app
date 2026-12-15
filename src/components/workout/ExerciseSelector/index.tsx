@@ -1,13 +1,7 @@
 // ExerciseSelector - Fresh Steel / Obsidian
-// Dark masthead · surface body · sharp corners · oversized display numerals.
+// Dark masthead · surface body · continuous radii · 1:1 drag sheet via ModalOverlay.
 
-import { AnimatePresence, m } from 'framer-motion';
-import {
-  ClipboardList as ClipboardIcon,
-  X as CloseIcon,
-  Dumbbell as DumbbellIcon,
-  Plus,
-} from 'lucide-react';
+import { X as CloseIcon } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -19,13 +13,13 @@ import {
   type WorkoutTemplate,
   createWorkoutSet,
 } from '../../../types';
-import { cardioSnapshot, isCardioExercise } from '../../../utils/cardio';
+import { cardioSnapshot, isCardioExercise } from '../../../utils/cardio/session';
 import { triggerHaptic } from '../../../utils/haptics';
-import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import { EmbeddedTemplatePicker } from '../../templates/EmbeddedTemplatePicker';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 import ExerciseLibraryTab from '../ExerciseLibraryTab';
 import { loadLibraryModes, materializeTemplateExercises } from '../active/useWorkoutEffects';
+import { ExerciseSelectorFooter } from './ExerciseSelectorFooter';
 
 const makeExerciseId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -34,12 +28,7 @@ const makeExerciseId = () =>
 
 /**
  * Map a picked library exercise into a fresh live-workout exercise, preserving
- * the catalog metadata the live screens consume: muscle map (target + secondary
- * muscles), the equipment badge, and the per-exercise tutorial steps. The prior
- * mapping copied only name/muscleGroup, so the muscle map showed primary-only
- * and the tutorial had no equipment or instructions to display. The session
- * builder reads a fixed subset of fields, so carrying these extras enriches the
- * live UI without changing the saved session shape.
+ * catalog metadata consumed by live screens (muscle map, equipment, tutorial).
  */
 const fromLibraryExercise = (pe: PersonalExercise, sets: Exercise['sets']): Exercise => ({
   id: makeExerciseId(),
@@ -51,19 +40,11 @@ const fromLibraryExercise = (pe: PersonalExercise, sets: Exercise['sets']): Exer
   tutorialText: pe.tutorialText,
   instructions: pe.instructions,
   tempo: pe.tempo,
-  // Classification, for the same reason as the fields above: without it the live
-  // tutorial cannot say what the movement is, and the muscle map falls back to
-  // the coarse group instead of the actual prime mover.
   primaryMuscle: pe.primaryMuscle,
   mechanic: pe.mechanic,
   force: pe.force,
   level: pe.level,
-  // Carries, sled work and rope intervals are logged in seconds. Their force /
-  // tempo do not say "hold", so the catalog's `isTimed` flag is the only signal
-  // the live set surface has; dropping it here logged them as reps.
   isTimed: pe.isTimed,
-  // Steady cardio carries 0 rest on purpose (no countdown after a treadmill
-  // block); `|| 90` would turn that 0 into a 90-second timer.
   targetRestTime: isCardioExercise(pe) ? (pe.defaultRestTime ?? 0) : pe.defaultRestTime || 90,
   ...cardioSnapshot(pe),
   sets,
@@ -78,7 +59,7 @@ interface ExerciseSelectorProps {
   onClose: () => void;
   onCreateNew: () => void;
   goal?: WorkoutGoal;
-  /** Label for the primary confirm CTA (defaults to "התחל"). */
+  /** Label for the primary confirm CTA (defaults to "הוסיפו לאימון"). */
   confirmLabel?: string;
   /**
    * When provided, shows a secondary "plan ahead" CTA that hands the picked
@@ -98,7 +79,7 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
   onPlanRequested,
 }) => {
   const [activeTab, setActiveTab] = useState<'exercises' | 'templates'>('exercises');
-  const [selectedExercises, setSelectedExercises] = useState<Set<string>>(new Set());
+  const [selectedExercises, setSelectedExercises] = useState<Set<string>>(() => new Set());
   const [pendingExercises, setPendingExercises] = useState<PersonalExercise[]>([]);
   const shouldReduceMotion = useReducedMotion();
 
@@ -127,9 +108,6 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
     if (pendingExercises.length === 0) return;
     triggerHaptic('success');
 
-    // Start every picked exercise with a single set; the trainee adds more
-    // during the workout via "הוסף סט". The library no longer prescribes a
-    // default set count.
     const exercises = pendingExercises.map((personalExercise) => {
       dataService.incrementExerciseUse(personalExercise.id).catch(() => {});
       return fromLibraryExercise(personalExercise, [createWorkoutSet({ reps: 0, weight: 0 })]);
@@ -142,9 +120,6 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
     onClose();
   }, [pendingExercises, onSelect, onSelectMany, onClose]);
 
-  // Hand the current selection to the pre-workout planning table. Sets are left
-  // empty here on purpose — the planning screen seeds each exercise with the
-  // user's defaultSets count.
   const handlePlanSelection = useCallback(() => {
     if (pendingExercises.length === 0 || !onPlanRequested) return;
     triggerHaptic('success');
@@ -166,9 +141,6 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
       if (!template.exercises || template.exercises.length === 0) return;
       triggerHaptic('success');
 
-      // Share the exact same materializer as initial template launch so
-      // targetSets, targetReps, equipment, timed holds, cardioSnapshot, warmups,
-      // notes, and programExtras are honored identically (WS-CRIT-09).
       const libraryModes = await loadLibraryModes();
       const exercises = materializeTemplateExercises(template.exercises, libraryModes);
       if (onSelectMany) onSelectMany(exercises);
@@ -199,48 +171,37 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
     >
       {/* Slide-in and drag-to-dismiss are ModalOverlay's now. */}
       <div
-        className="w-full flex flex-col rounded-t-[28px] lg:rounded-[28px] h-[92dvh] max-h-[94dvh] lg:h-[82dvh] lg:max-h-[86dvh]"
+        className="w-full flex flex-col overflow-hidden rounded-t-[28px] lg:rounded-[28px] h-[92dvh] max-h-[94dvh] lg:h-[82dvh] lg:max-h-[86dvh]"
         style={{
-          overflow: 'hidden',
           border: '1px solid var(--color-border)',
           boxShadow: 'var(--shadow-deep, var(--elevation-3))',
         }}
       >
-        {/* ── ATHLETIC DARK MASTHEAD ── */}
+        {/* Athletic Dark Masthead */}
         <div
           className="premium-dark-surface shrink-0"
-          style={{
-            flexShrink: 0,
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-          }}
+          style={{ borderBottom: '1px solid var(--fs-border-on-dark)' }}
         >
           <div
             data-sheet-drag-handle
-            className="flex items-center justify-center pt-2.5 pb-1 lg:hidden"
-            style={{ touchAction: 'none', cursor: 'grab' }}
+            className="flex items-center justify-center pt-2.5 pb-1 lg:hidden cursor-grab"
+            style={{ touchAction: 'none' }}
           >
             <div
               aria-hidden="true"
-              className="w-10 h-1"
-              style={{
-                background: 'var(--color-ink-on-dark)',
-                opacity: 0.3,
-                borderRadius: 999,
-              }}
+              className="w-10 h-1 rounded-full opacity-35"
+              style={{ background: 'var(--color-ink-on-dark)' }}
             />
           </div>
 
           {/* Tabs and close share one row — Apple Segmented + a 44px dismiss. */}
           <div className="flex items-center gap-2.5 px-4 pt-2 lg:pt-3.5 pb-3">
-            <div
-              className="flex-1 grid grid-cols-2 gap-1"
-              role="group"
+            <fieldset
               aria-label="סוג בחירה"
+              className="flex-1 min-w-0 grid grid-cols-2 gap-1 border-0 m-0 p-[3px] rounded-full"
               style={{
                 background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: 999,
-                padding: 3,
+                border: '1px solid var(--fs-border-on-dark)',
               }}
             >
               <button
@@ -250,16 +211,14 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('exercises');
                 }}
                 aria-pressed={activeTab === 'exercises'}
-                className="min-h-11 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
+                className="min-h-11 rounded-full text-sm font-bold text-center tracking-normal transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-ring"
                 style={{
                   background: activeTab === 'exercises' ? 'var(--fs-accent)' : 'transparent',
                   color:
                     activeTab === 'exercises'
                       ? 'var(--color-ink-on-accent)'
-                      : 'rgba(255,255,255,0.78)',
+                      : 'var(--fs-text-on-dark)',
                   fontFamily: 'var(--font-body)',
-                  letterSpacing: 'normal',
-                  borderRadius: 999,
                 }}
               >
                 תרגילים
@@ -271,42 +230,40 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
                   setActiveTab('templates');
                 }}
                 aria-pressed={activeTab === 'templates'}
-                className="min-h-11 text-sm font-bold text-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--fs-accent)] focus-visible:outline-offset-[-2px]"
+                className="min-h-11 rounded-full text-sm font-bold text-center tracking-normal transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-ring"
                 style={{
                   background: activeTab === 'templates' ? 'var(--fs-accent)' : 'transparent',
                   color:
                     activeTab === 'templates'
                       ? 'var(--color-ink-on-accent)'
-                      : 'rgba(255,255,255,0.78)',
+                      : 'var(--fs-text-on-dark)',
                   fontFamily: 'var(--font-body)',
-                  letterSpacing: 'normal',
-                  borderRadius: 999,
                 }}
               >
                 תבניות
               </button>
-            </div>
+            </fieldset>
 
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center justify-center transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95 cursor-pointer focus-ring"
+              className="size-11 shrink-0 rounded-full flex items-center justify-center transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95 cursor-pointer focus-ring"
               style={{
-                inlineSize: 44,
-                blockSize: 44,
-                flex: '0 0 auto',
                 background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 999,
+                border: '1px solid var(--fs-border-on-dark)',
               }}
               aria-label="סגירה"
             >
-              <CloseIcon className="w-5 h-5" style={{ color: 'var(--color-ink-on-dark)' }} />
+              <CloseIcon
+                aria-hidden="true"
+                className="size-5"
+                style={{ color: 'var(--color-ink-on-dark)' }}
+              />
             </button>
           </div>
         </div>
 
-        {/* ── BONE BODY ── */}
+        {/* Surface Body */}
         <div
           className="flex-1 min-h-0 relative flex flex-col overflow-hidden"
           style={{ background: 'var(--fs-surface)' }}
@@ -326,132 +283,16 @@ const ExerciseSelector: React.FC<ExerciseSelectorProps> = ({
           )}
         </div>
 
-        {/* ── FOOTER CTA ── */}
-        <AnimatePresence>
-          {pendingExercises.length > 0 ? (
-            <m.div
-              initial={shouldReduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.28 }}
-              className="px-4 py-2.5 flex items-center gap-2"
-              style={{
-                background: 'color-mix(in srgb, var(--fs-surface) 92%, transparent)',
-                borderTop: '1px solid var(--color-border)',
-                backdropFilter: 'blur(20px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-              }}
-            >
-              {/* One row, not two stacked full-width pills. The stacked version
-                  cost ~148px of a 844px screen — a third of the list — for two
-                  taps that are each reachable in a 48px row. */}
-              <button
-                type="button"
-                onClick={handleConfirmSelection}
-                className="flex-1 flex items-center justify-center gap-2 cursor-pointer"
-                style={{
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  borderRadius: 999,
-                  padding: '12px 16px',
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 700,
-                  fontSize: 15,
-                  letterSpacing: 'normal',
-                  minInlineSize: 0,
-                  minHeight: 48,
-                }}
-                aria-label={`${confirmLabel} עם ${pluralizeHe(pendingExercises.length, HE_NOUNS.exercise)}`}
-              >
-                <DumbbellIcon style={{ width: 18, height: 18, flexShrink: 0 }} />
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  {confirmLabel} ({pendingExercises.length})
-                </span>
-              </button>
-
-              {onPlanRequested && (
-                <button
-                  type="button"
-                  onClick={handlePlanSelection}
-                  className="flex items-center justify-center gap-1.5 cursor-pointer"
-                  style={{
-                    background: 'transparent',
-                    color: 'var(--fs-ink)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 999,
-                    padding: '12px 14px',
-                    fontFamily: 'var(--font-body)',
-                    fontWeight: 700,
-                    fontSize: 14,
-                    letterSpacing: 'normal',
-                    flex: '0 0 auto',
-                    minHeight: 48,
-                  }}
-                  aria-label={`תכננו מראש ${pluralizeHe(pendingExercises.length, HE_NOUNS.exercise)}. סטים, משקל וחזרות`}
-                >
-                  <ClipboardIcon style={{ width: 16, height: 16, flexShrink: 0 }} />
-                  <span style={{ whiteSpace: 'nowrap' }}>תכננו מראש</span>
-                </button>
-              )}
-            </m.div>
-          ) : (
-            <m.div
-              initial={{ opacity: 1 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="px-4 py-1.5 flex items-center justify-between"
-              style={{
-                background: 'var(--fs-surface)',
-                borderTop: '1px solid var(--fs-surface-2)',
-              }}
-            >
-              {/* Compact utility row instead of two stacked full-width buttons:
-                  creating an exercise is the rare path, so it earns a quiet
-                  inline link — not ~130px of permanent footer that pushes the
-                  list up on every visit to this sheet. */}
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onCreateNew();
-                }}
-                className="flex items-center gap-1.5 cursor-pointer"
-                style={{
-                  background: 'transparent',
-                  color: 'var(--fs-link)',
-                  border: 'none',
-                  padding: '8px 6px',
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  letterSpacing: 'normal',
-                  minHeight: 44,
-                }}
-              >
-                <Plus style={{ width: 16, height: 16, flexShrink: 0 }} />
-                תרגיל חדש
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="cursor-pointer"
-                style={{
-                  background: 'transparent',
-                  color: 'var(--fs-muted)',
-                  border: 'none',
-                  padding: '8px 6px',
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  letterSpacing: 'normal',
-                  minHeight: 44,
-                }}
-              >
-                ביטול
-              </button>
-            </m.div>
-          )}
-        </AnimatePresence>
+        <ExerciseSelectorFooter
+          pendingCount={pendingExercises.length}
+          confirmLabel={confirmLabel}
+          shouldReduceMotion={shouldReduceMotion}
+          hasPlanAction={Boolean(onPlanRequested)}
+          onConfirm={handleConfirmSelection}
+          onPlan={handlePlanSelection}
+          onCreateNew={onCreateNew}
+          onClose={onClose}
+        />
 
         {/* Safe area bottom */}
         <div

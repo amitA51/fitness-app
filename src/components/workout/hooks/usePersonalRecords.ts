@@ -80,19 +80,27 @@ export function usePersonalRecords(
 
   // Load PRs from history on mount
   useEffect(() => {
+    let cancelled = false;
     const loadPRs = async () => {
       try {
         const sessions = await getAllWorkoutSessions();
-        setPRMap(calculatePRsFromHistory(sessions));
+        if (!cancelled) {
+          setPRMap(calculatePRsFromHistory(sessions));
+        }
       } catch {
         // Silently handle PR loading errors
       } finally {
         // Unblock detection even when history failed to load — for a brand-new
         // user an empty baseline is correct (their first sets ARE first PRs).
-        setHistoryLoaded(true);
+        if (!cancelled) {
+          setHistoryLoaded(true);
+        }
       }
     };
-    loadPRs();
+    void loadPRs();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Get PR for specific exercise — callers pass exerciseName for display;

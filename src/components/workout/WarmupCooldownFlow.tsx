@@ -112,16 +112,13 @@ const WarmupCooldownFlow: React.FC<WarmupCooldownFlowProps> = ({ type, onComplet
   }, [activeItems.length, onSkip]);
 
   const nextExercise = useCallback(() => {
-    dispatch({ type: 'NEXT_EXERCISE' });
-  }, []);
-
-  // Handle routine completion as a side effect (not inside reducer)
-  useEffect(() => {
-    if (state.step === 'selection' && state.currentIndex === -1) {
-      if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+    if (state.currentIndex >= activeItems.length - 1) {
+      if ('vibrate' in navigator && !shouldReduceMotion) navigator.vibrate([200, 100, 200]);
       onComplete();
+      return;
     }
-  }, [state.step, state.currentIndex, onComplete]);
+    dispatch({ type: 'NEXT_EXERCISE' });
+  }, [state.currentIndex, activeItems.length, shouldReduceMotion, onComplete]);
 
   const prevExercise = useCallback(() => {
     dispatch({ type: 'PREV_EXERCISE' });

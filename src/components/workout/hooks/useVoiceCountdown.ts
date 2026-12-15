@@ -114,7 +114,9 @@ export function useVoiceCountdown(options: UseVoiceCountdownOptions = {}): UseVo
   });
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [isSupported, setIsSupported] = useState(false);
+  const [isSupported] = useState(
+    () => typeof window !== 'undefined' && 'speechSynthesis' in window
+  );
 
   // Refs
   const synthRef = useRef<SpeechSynthesis | null>(null);
@@ -123,25 +125,22 @@ export function useVoiceCountdown(options: UseVoiceCountdownOptions = {}): UseVo
 
   // Initialize speech synthesis
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      synthRef.current = window.speechSynthesis;
-      setIsSupported(true);
+    if (!isSupported || typeof window === 'undefined') return undefined;
+    synthRef.current = window.speechSynthesis;
 
-      // Load voices
-      const loadVoices = () => {
-        const voices = synthRef.current?.getVoices() || [];
-        setAvailableVoices(voices);
-      };
+    // Load voices
+    const loadVoices = () => {
+      const voices = synthRef.current?.getVoices() || [];
+      setAvailableVoices(voices);
+    };
 
-      loadVoices();
-      synthRef.current.addEventListener('voiceschanged', loadVoices);
+    loadVoices();
+    synthRef.current.addEventListener('voiceschanged', loadVoices);
 
-      return () => {
-        synthRef.current?.removeEventListener('voiceschanged', loadVoices);
-      };
-    }
-    return undefined;
-  }, []);
+    return () => {
+      synthRef.current?.removeEventListener('voiceschanged', loadVoices);
+    };
+  }, [isSupported]);
 
   // Get preferred voice
   const getVoice = useCallback((): SpeechSynthesisVoice | null => {
@@ -306,6 +305,7 @@ interface UseAudioBeepOptions {
 export function useAudioBeep(options: UseAudioBeepOptions = {}) {
   const { enabled = true, volume = 0.5 } = options;
   const audioContextRef = useRef<AudioContext | null>(null);
+  const readyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -314,7 +314,11 @@ export function useAudioBeep(options: UseAudioBeepOptions = {}) {
     }
 
     return () => {
-      audioContextRef.current?.close();
+      if (readyTimeoutRef.current) {
+        clearTimeout(readyTimeoutRef.current);
+        readyTimeoutRef.current = null;
+      }
+      void audioContextRef.current?.close();
       audioContextRef.current = null;
     };
   }, [enabled]);
@@ -358,7 +362,13 @@ export function useAudioBeep(options: UseAudioBeepOptions = {}) {
   const playReady = useCallback(() => {
     // Double beep for ready
     playBeep(1200, 100);
-    setTimeout(() => playBeep(1400, 150), 150);
+    if (readyTimeoutRef.current) {
+      clearTimeout(readyTimeoutRef.current);
+    }
+    readyTimeoutRef.current = setTimeout(() => {
+      readyTimeoutRef.current = null;
+      playBeep(1400, 150);
+    }, 150);
   }, [playBeep]);
 
   return {

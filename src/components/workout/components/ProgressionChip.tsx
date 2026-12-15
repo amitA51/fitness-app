@@ -86,35 +86,16 @@ export function ProgressionChip({
         }
         data-testid="progression-chip"
         data-kind={suggestion.kind}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 44,
-          minWidth: 44,
-          padding: '0 2px',
-          background: 'transparent',
-          border: 'none',
-          borderRadius: 999,
-          cursor: 'pointer',
-          WebkitTapHighlightColor: 'transparent',
-        }}
+        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-0.5 bg-transparent border-0 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
+        style={{ WebkitTapHighlightColor: 'transparent' }}
       >
         <span
+          className="inline-flex items-center gap-[5px] px-[11px] py-[5px] rounded-full text-[12.5px] font-bold whitespace-nowrap"
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            padding: '5px 11px',
-            borderRadius: 999,
             background: tone.background,
             border: tone.border,
             fontFamily: 'var(--font-body)',
-            fontSize: 12.5,
-            fontWeight: 700,
             color: 'var(--fs-ink)',
-            whiteSpace: 'nowrap',
           }}
         >
           {applied ? (
@@ -129,12 +110,8 @@ export function ProgressionChip({
           )}
           <span style={{ color: 'var(--fs-accent-text)', fontWeight: 700 }}>יעד היום:</span>
           <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 13,
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
-            }}
+            className="text-[13px] font-bold tabular-nums"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
             {suggestion.value}
             {showCombinedTarget && (
@@ -150,15 +127,11 @@ export function ProgressionChip({
           {deltaText && (
             <span
               dir="ltr"
-              className="kinetic-number"
+              className="kinetic-number px-1.5 py-[1px] rounded-full text-xs font-bold"
               style={{
-                padding: '1px 6px',
-                borderRadius: 999,
                 background: 'var(--fs-surface)',
                 color: tone.iconColor,
                 fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 700,
               }}
             >
               {deltaText}
@@ -173,36 +146,18 @@ export function ProgressionChip({
           onClick={onApplyAll}
           data-testid="progression-apply-all"
           aria-label={`החלת יעד היום (${suggestion.value}) על כל ${remainingWorkingSets} הסטים הנותרים`}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 44,
-            padding: '0 2px',
-            background: 'transparent',
-            border: 'none',
-            borderRadius: 999,
-            cursor: 'pointer',
-            WebkitTapHighlightColor: 'transparent',
-          }}
+          className="inline-flex items-center justify-center min-h-[44px] px-0.5 bg-transparent border-0 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
+          style={{ WebkitTapHighlightColor: 'transparent' }}
         >
           <span
+            className="inline-flex items-center gap-1 px-2.5 py-[5px] rounded-full text-xs font-bold whitespace-nowrap"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              padding: '5px 10px',
-              borderRadius: 999,
               background: appliedAll
                 ? 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))'
                 : 'var(--fs-surface)',
               border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
               fontFamily: 'var(--font-body)',
-              fontSize: 11.5,
-              fontWeight: 700,
               color: 'var(--fs-accent-text)',
-              whiteSpace: 'nowrap',
             }}
           >
             {appliedAll ? (

@@ -1,17 +1,12 @@
 // DraftConflictDialog — Fresh Steel / Obsidian
 // Shown when the user asked to start a specific program (initialTemplateId)
 // but a restored, unfinished draft already owns the active-workout slot.
-// Without this, the stale draft silently hijacked the requested template.
 // Backdrop/Escape resolve to "resume" — the safe, non-destructive choice.
-//
-// The copy must NAME THE COST: "התחל חדש" dispatches RESET_ACTIVE_WORKOUT, which
-// empties draft.exercises — every set the user already logged is gone — and
-// restarts the workout clock. The body text says so in both directions so the
-// safe answer is obvious without a second confirmation step.
 
 import { m } from 'framer-motion';
 import { Dumbbell as DumbbellIcon } from 'lucide-react';
 import { memo, useCallback } from 'react';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
 import { ModalOverlay } from '../../ui/ModalOverlay';
 
@@ -27,6 +22,8 @@ interface DraftConflictDialogProps {
 }
 
 const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, onStartNew }) => {
+  const reduced = useReducedMotion();
+
   const handleResume = useCallback(() => {
     triggerHaptic();
     onResume();
@@ -53,10 +50,10 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
       ariaLabel="אימון פעיל קיים"
     >
       <m.div
-        initial={{ scale: 0.96, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.96, opacity: 0 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+        initial={reduced ? { opacity: 1 } : { transform: 'scale(0.96)', opacity: 0 }}
+        animate={{ transform: 'scale(1)', opacity: 1 }}
+        exit={reduced ? { opacity: 0 } : { transform: 'scale(0.96)', opacity: 0 }}
+        transition={reduced ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
         className="w-full max-w-sm overflow-hidden glass-surface accent-glow"
         style={{
           backgroundColor: 'var(--fs-surface)',
@@ -72,7 +69,7 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
           style={{ backgroundColor: 'var(--fs-panel)' }}
         >
           <div
-            className="flex items-center justify-center"
+            className="flex items-center justify-center shrink-0"
             style={{
               width: 48,
               height: 48,
@@ -81,7 +78,7 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
               borderRadius: 12,
             }}
           >
-            <DumbbellIcon className="w-6 h-6" aria-hidden="true" />
+            <DumbbellIcon className="size-6" aria-hidden="true" />
           </div>
           <div className="flex-1 text-start">
             <div
@@ -121,37 +118,35 @@ const DraftConflictDialog = memo<DraftConflictDialogProps>(({ isOpen, onResume, 
               color: 'var(--fs-muted)',
             }}
           >
-            יש אימון פעיל שלא הסתיים. המשך אימון — כל הסטים שרשמתם נשמרים. התחלה חדשה — הסטים שרשמתם
+            יש אימון פעיל שלא הסתיים. המשך אימון: כל הסטים שרשמתם נשמרים. התחלה חדשה: הסטים שרשמתם
             יימחקו וזמן האימון יתחיל מחדש.
           </p>
 
           <div className="flex flex-col gap-2">
-            <m.button
+            <button
+              type="button"
               data-safe-action
-              whileHover={{ scale: 1.005 }}
-              whileTap={{ scale: 0.98 }}
               onClick={(e) => {
                 e.stopPropagation();
                 handleResume();
               }}
-              className="btn-primary focus-ring"
+              className="btn-primary focus-ring transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{ minHeight: 44 }}
             >
               המשך אימון
-            </m.button>
+            </button>
 
-            <m.button
-              whileHover={{ scale: 1.005 }}
-              whileTap={{ scale: 0.98 }}
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 handleStartNew();
               }}
-              className="btn-secondary focus-ring"
+              className="btn-secondary focus-ring transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{ minHeight: 44 }}
             >
               התחלה חדשה
-            </m.button>
+            </button>
           </div>
         </div>
       </m.div>

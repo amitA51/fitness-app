@@ -156,11 +156,15 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
     [prefersReducedMotion, stopSnap, writeOffset]
   );
 
+  const recalcMaxRef = useRef(recalcMax);
+  recalcMaxRef.current = recalcMax;
+
   useEffect(() => {
-    recalcMax();
-    window.addEventListener('resize', recalcMax);
-    return () => window.removeEventListener('resize', recalcMax);
-  }, [recalcMax]);
+    const handleResize = () => recalcMaxRef.current();
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const finish = useCallback(() => {
     // Re-entrancy guard: a single commit must call onComplete exactly once. The
@@ -186,15 +190,16 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       finishedRef.current = false;
       return;
     }
-    // Hand the thumb transform off to GSAP: remember where the drag ended, flag
-    // flinging (so React stops writing translateX), and trigger the timeline.
-    // The hand-off point is the LIVE on-screen offset, so a commit that
-    // interrupts a snap-home starts from where the thumb actually is.
+    // Hand the thumb transform off to WAAPI: remember where the drag ended, flag
+    // flinging (so React stops writing translateX), and trigger the cosmetic tail.
+    // Call onComplete directly at the lock-in instant (in this event/rAF handler,
+    // never inside a React effect) so the next set is never gated on the animation.
     flingFromRef.current = offsetRef.current;
     setIsComplete(true);
     setIsFlinging(true);
     finishTickRef.current += 1;
     setFinishTick(finishTickRef.current);
+    onComplete();
   }, [onComplete, prefersReducedMotion, stopSnap, writeOffset]);
 
   // Cancel an in-progress hold fill (early release or drag). Resets the thumb
@@ -326,7 +331,6 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       sizeMax: 8,
       duration: 0.7,
     });
-    onComplete();
 
     if (checkRef.current && typeof checkRef.current.animate === 'function') {
       anims.push(
@@ -375,7 +379,7 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       for (const a of anims) a.cancel();
       burst?.kill();
     };
-  }, [finishTick, isRTL, onComplete, prefersReducedMotion, sign, writeOffset]);
+  }, [finishTick, isRTL, prefersReducedMotion, sign, writeOffset]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || isComplete) return;
@@ -509,6 +513,16 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
   // accurate position by 200ms.
   const liveMotion = isDragging || isFlinging || offset > 0;
 
+  // Apply GPU layer hint only during active drag/snap/fling, and release when idle.
+  useEffect(() => {
+    const fill = fillRef.current;
+    if (!fill) return;
+    fill.style.willChange = liveMotion ? 'transform' : '';
+    return () => {
+      fill.style.willChange = '';
+    };
+  }, [liveMotion]);
+
   // Pattern fill for track background
   const patternFill =
     'repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 14px)';
@@ -525,7 +539,7 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
-      className="relative w-full select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 disabled:cursor-not-allowed"
+      className="relative w-full rounded-full select-none overflow-hidden touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 disabled:cursor-not-allowed"
       style={{
         height: TRACK_HEIGHT,
         // --fs-panel: this track is deliberate dark chrome on the PAGE backdrop.
@@ -538,10 +552,8 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
         // --color-ink-on-dark label on it stays 13.27:1 (dark), 12.80:1
         // (light+HC) and 11.23:1 (dark+HC).
         background: `${patternFill}, var(--fs-panel)`,
-        borderRadius: 999,
         opacity: disabled ? 0.48 : 1,
         cursor: disabled ? 'not-allowed' : isDragging ? 'grabbing' : 'grab',
-        touchAction: 'none',
         border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
         boxShadow: isDragging
           ? '0 0 0 3px color-mix(in srgb, var(--fs-accent) 16%, transparent)'
@@ -559,26 +571,20 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
       {/* Accent fill — GPU scaleX trails behind the thumb with zero layout thrash */}
       <div
         ref={fillRef}
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-0 rounded-full pointer-events-none transition-none"
         style={{
           background: 'var(--fs-accent)',
           opacity: 0.12 + progress * 0.2,
-          borderRadius: 999,
           transform: `scaleX(${fillScaleX})`,
           transformOrigin: 'var(--progress-fill-origin-inline-start)',
-          transition: 'none',
-          willChange: liveMotion ? 'transform' : undefined,
         }}
       />
 
       {/* Center label — fades as progress grows */}
       <div
-        className="absolute inset-0 flex items-center justify-center pointer-events-none"
+        className="absolute inset-0 flex items-center justify-center pointer-events-none text-[15px] font-semibold tracking-[-0.01em]"
         style={{
           fontFamily: 'var(--font-body)',
-          fontWeight: 600,
-          fontSize: 15,
-          letterSpacing: '-0.01em',
           color: 'var(--color-ink-on-dark)',
           opacity: 1 - progress * 0.85,
           transition: liveMotion ? 'none' : 'opacity 200ms ease',
@@ -608,11 +614,11 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
         )}
       </div>
 
-      {/* Thumb (pointer events handled on parent). While flinging, GSAP owns the
+      {/* Thumb (pointer events handled on parent). While flinging, WAAPI owns the
           transform — React must not write translateX or the two will fight. */}
       <div
         ref={thumbRef}
-        className="absolute flex items-center justify-center"
+        className="absolute flex items-center justify-center rounded-full pointer-events-none transition-none shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
         style={{
           top: TRACK_PAD,
           width: THUMB_SIZE,
@@ -621,10 +627,6 @@ const SlideToComplete = memo<SlideToCompleteProps>(({ label, onComplete, disable
           ...(isFlinging ? {} : { transform: `translateX(${offset * sign}px)` }),
           background: 'var(--fs-accent)',
           color: 'var(--color-ink-on-accent)',
-          borderRadius: 999,
-          transition: 'none',
-          pointerEvents: 'none',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
         }}
         aria-hidden
       >

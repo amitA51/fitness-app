@@ -13,6 +13,7 @@ import {
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { PersonalExercise } from '../../../types';
 import { CustomDumbbellIcon as DumbbellIcon } from '../../icons/CustomDumbbellIcon';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 const hasHebrew = (text: string) => /[\u0590-\u05FF]/.test(text);
 
@@ -69,6 +70,7 @@ const ExerciseCard: React.FC<ExerciseCardProps> = memo(
   ({ exercise, isSelectionMode = false, isSelected = false, onClick, onDelete }) => {
     const shouldReduceMotion = useReducedMotion();
     const name = exercise.name?.trim() || 'תרגיל ללא שם';
+    const primaryName = splitExerciseName(name).primary;
     // The precise prime mover, not the filing category: "גב רחב" tells you what
     // the exercise trains, "גב" only tells you which tab it lives in.
     const muscleText = preciseMuscleLabel(exercise);
@@ -94,13 +96,13 @@ const ExerciseCard: React.FC<ExerciseCardProps> = memo(
 
     return (
       <m.div
-        className="exercise-card"
+        className={`exercise-card${isInteractive ? ' focus-ring' : ''}`}
         data-selected={isSelected}
         data-interactive={isInteractive}
         role={isInteractive ? 'button' : undefined}
         tabIndex={isInteractive ? 0 : undefined}
         aria-pressed={isSelectionMode && isInteractive ? isSelected : undefined}
-        aria-label={isInteractive ? `${name}, ${accessibleMeta}` : undefined}
+        aria-label={isInteractive ? `${primaryName}, ${accessibleMeta}` : undefined}
         onClick={isInteractive ? () => onClick?.(exercise) : undefined}
         onKeyDown={
           isInteractive
@@ -169,12 +171,12 @@ const ExerciseCard: React.FC<ExerciseCardProps> = memo(
             onDelete && (
               <button
                 type="button"
-                className="exercise-card__action exercise-card__delete"
+                className="exercise-card__action exercise-card__delete focus-ring"
                 onClick={(event) => {
                   event.stopPropagation();
                   onDelete(exercise, event);
                 }}
-                aria-label={`מחקו את ${name}`}
+                aria-label={`מחקו את ${primaryName}`}
               >
                 <Trash2 aria-hidden="true" />
               </button>

@@ -23,7 +23,7 @@ export const DEFAULT_SUPERSET_ROUND_REST = 60;
 // ============================================================
 
 /**
- * Parse rest time strings from program data (e.g. "2-3 min", "90 sec", "3 דק'")
+ * Parse rest time strings from program data (e.g. "2-3 min", "90 sec", "3 דק׳")
  * Returns seconds. For ranges, uses the average.
  */
 const parseRestTimeString = (str: string): number => {
@@ -124,7 +124,7 @@ export const createNextSet = (
   isTimed = false
 ): WorkoutSet => {
   const base: WorkoutSet = {
-    id: `set-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    id: `set-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
     setNumber: nextSetNumber,
     reps: isTimed ? 0 : currentSet.reps, // reps don't apply to timed sets
     weight: currentSet.weight, // weight still applies (e.g., loaded carry, weighted plank)
@@ -145,7 +145,7 @@ export const createNextSet = (
  */
 export const createEmptySet = (setNumber: number, isTimed = false): WorkoutSet => {
   const base: WorkoutSet = {
-    id: `set-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    id: `set-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
     setNumber,
     reps: 0,
     weight: 0,

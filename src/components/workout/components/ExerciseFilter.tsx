@@ -1,6 +1,6 @@
 // ExerciseFilter - direct search, progressive filters, and quick picks.
 
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, type TargetAndTransition, type Transition, m } from 'framer-motion';
 import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,11 +18,13 @@ import { MUSCLE_FILTER_KEYS, translateMuscle } from '../../../constants/muscleNa
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { PersonalExercise } from '../../../types';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 // Chip labels come from translateMuscle, not a local table. The local copy used to
 // say "ליבה" for Core while the exercise cards said "בטן" for the same exercise,
 // so the two surfaces disagreed about what the muscle is called.
 const ALL_LABEL = 'הכל';
+const EMPTY_EXERCISES: PersonalExercise[] = [];
 
 interface ExerciseFilterProps {
   searchQuery: string;
@@ -52,6 +54,190 @@ interface ExerciseFilterProps {
   onClearFilters?: () => void;
 }
 
+interface AdvancedFilterPanelProps {
+  selectedEquipment: string;
+  onEquipmentChange?: ((equipment: string) => void) | undefined;
+  selectedMechanic: string;
+  onMechanicChange?: ((mechanic: string) => void) | undefined;
+  selectedForce: string;
+  onForceChange?: ((force: string) => void) | undefined;
+  selectedLevel: string;
+  onLevelChange?: ((level: string) => void) | undefined;
+  sortMode?: string | undefined;
+  sortLabels?: Record<string, string> | undefined;
+  onSortChange?: ((mode: string) => void) | undefined;
+  panelMotion: {
+    hidden: TargetAndTransition;
+    visible: TargetAndTransition;
+    transition: Transition;
+  };
+}
+
+const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
+  selectedEquipment,
+  onEquipmentChange,
+  selectedMechanic,
+  onMechanicChange,
+  selectedForce,
+  onForceChange,
+  selectedLevel,
+  onLevelChange,
+  sortMode,
+  sortLabels,
+  onSortChange,
+  panelMotion,
+}) => (
+  <m.div
+    className="exercise-equipment-panel"
+    id="exercise-advanced-filters"
+    initial={panelMotion.hidden}
+    animate={panelMotion.visible}
+    exit={panelMotion.hidden}
+    transition={panelMotion.transition}
+  >
+    {onEquipmentChange && (
+      <>
+        <div className="exercise-filter-row__label">סוג ציוד</div>
+        <fieldset
+          className="exercise-filter-chips border-0 m-0 min-w-0"
+          aria-label="סינון לפי ציוד"
+        >
+          {['all', ...EQUIPMENT_KEYS].map((equipment) => (
+            <button
+              type="button"
+              className="exercise-filter-chip"
+              key={equipment}
+              aria-pressed={selectedEquipment === equipment}
+              onClick={() => onEquipmentChange(equipment)}
+            >
+              {equipment === 'all' ? 'כל הציוד' : translateEquipment(equipment)}
+            </button>
+          ))}
+        </fieldset>
+      </>
+    )}
+
+    {onMechanicChange && (
+      <>
+        <div className="exercise-filter-row__label">סוג תרגיל</div>
+        <fieldset
+          className="exercise-filter-chips border-0 m-0 min-w-0"
+          aria-label="סינון לפי סוג תרגיל"
+        >
+          <button
+            type="button"
+            className="exercise-filter-chip"
+            aria-pressed={selectedMechanic === 'all'}
+            onClick={() => onMechanicChange('all')}
+          >
+            {ALL_LABEL}
+          </button>
+          {MECHANIC_KEYS.map((mechanic) => (
+            <button
+              type="button"
+              className="exercise-filter-chip"
+              key={mechanic}
+              aria-pressed={selectedMechanic === mechanic}
+              onClick={() => onMechanicChange(mechanic)}
+            >
+              {translateMechanic(mechanic)}
+            </button>
+          ))}
+        </fieldset>
+        {/* Visible instead of a `title` tooltip: this is a touch-first PWA
+            where a hover tooltip is unreachable, and screen readers treat
+            `title` inconsistently. The term teaches itself in place. */}
+        <p className="exercise-filter-hint">
+          {selectedMechanic === 'all'
+            ? `${translateMechanic('compound')}: ${mechanicHint('compound')}`
+            : mechanicHint(selectedMechanic)}
+        </p>
+      </>
+    )}
+
+    {onForceChange && (
+      <>
+        <div className="exercise-filter-row__label">כיוון התנגדות</div>
+        <fieldset
+          className="exercise-filter-chips border-0 m-0 min-w-0"
+          aria-label="סינון לפי כיוון התנגדות"
+        >
+          <button
+            type="button"
+            className="exercise-filter-chip"
+            aria-pressed={selectedForce === 'all'}
+            onClick={() => onForceChange('all')}
+          >
+            {ALL_LABEL}
+          </button>
+          {FORCE_KEYS.map((force) => (
+            <button
+              type="button"
+              className="exercise-filter-chip"
+              key={force}
+              aria-pressed={selectedForce === force}
+              onClick={() => onForceChange(force)}
+            >
+              {translateForce(force)}
+            </button>
+          ))}
+        </fieldset>
+      </>
+    )}
+
+    {onLevelChange && (
+      <>
+        <div className="exercise-filter-row__label">רמת קושי</div>
+        <fieldset
+          className="exercise-filter-chips border-0 m-0 min-w-0"
+          aria-label="סינון לפי רמת קושי"
+        >
+          <button
+            type="button"
+            className="exercise-filter-chip"
+            aria-pressed={selectedLevel === 'all'}
+            onClick={() => onLevelChange('all')}
+          >
+            {ALL_LABEL}
+          </button>
+          {LEVEL_KEYS.map((level) => (
+            <button
+              type="button"
+              className="exercise-filter-chip"
+              key={level}
+              aria-pressed={selectedLevel === level}
+              onClick={() => onLevelChange(level)}
+            >
+              {translateLevel(level)}
+            </button>
+          ))}
+        </fieldset>
+      </>
+    )}
+
+    {sortMode && sortLabels && onSortChange && (
+      <>
+        {/* Sort lives in the drawer, not in permanent chrome: it is a
+            view preference touched once in a session, and the bar it
+            used to own cost the list a row on every visit. */}
+        <div className="exercise-filter-row__label">מיון</div>
+        <select
+          className="exercise-library__sort-select"
+          aria-label="מיון"
+          value={sortMode}
+          onChange={(event) => onSortChange(event.target.value)}
+        >
+          {Object.entries(sortLabels).map(([mode, label]) => (
+            <option key={mode} value={mode}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </>
+    )}
+  </m.div>
+);
+
 const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
   searchQuery,
   onSearchChange,
@@ -65,7 +251,7 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
   onForceChange,
   selectedLevel = 'all',
   onLevelChange,
-  exercises = [],
+  exercises = EMPTY_EXERCISES,
   onSuggestionSelect,
   resultCount = null,
   sortMode,
@@ -195,17 +381,20 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
         <div className="exercise-quick-picks">
           <span className="exercise-quick-picks__label">בחירה מהירה</span>
           <div className="exercise-quick-picks__scroller">
-            {quickExercises.map((exercise) => (
-              <button
-                type="button"
-                className="exercise-quick-pick"
-                key={exercise.id}
-                onClick={() => handleQuickPick(exercise)}
-                aria-label={`${onSuggestionSelect ? 'בחרו' : 'חפשו'} ${exercise.name ?? 'תרגיל'}`}
-              >
-                <bdi dir="auto">{exercise.name}</bdi>
-              </button>
-            ))}
+            {quickExercises.map((exercise) => {
+              const displayName = splitExerciseName(exercise.name).primary;
+              return (
+                <button
+                  type="button"
+                  className="exercise-quick-pick"
+                  key={exercise.id}
+                  onClick={() => handleQuickPick(exercise)}
+                  aria-label={`${onSuggestionSelect ? 'בחרו' : 'חפשו'} ${displayName}`}
+                >
+                  <bdi dir="auto">{displayName}</bdi>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -230,7 +419,10 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
             סינון{activeAdvancedCount > 0 ? ` · ${activeAdvancedCount}` : ''}
           </button>
         )}
-        <div className="exercise-filter-chips" role="group" aria-label="סינון לפי קבוצת שריר">
+        <fieldset
+          className="exercise-filter-chips border-0 m-0 min-w-0"
+          aria-label="סינון לפי קבוצת שריר"
+        >
           {(['all', ...MUSCLE_FILTER_KEYS] as const).map((group) => {
             const isSelected = selectedMuscleGroup === group;
             const label = group === 'all' ? ALL_LABEL : translateMuscle(group);
@@ -245,12 +437,12 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
               >
                 <span>{label}</span>
                 <AnimatePresence initial={false}>
-                  {showPourCount && (
+                  {showPourCount ? (
                     <m.span
                       key={resultCount}
                       aria-hidden="true"
                       dir="ltr"
-                      className="kinetic-number inline-flex items-center justify-center rounded-full px-1.5"
+                      className="kinetic-number inline-flex items-center justify-center rounded-full px-1.5 text-xs font-bold leading-4 min-w-[18px]"
                       initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.65 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65 }}
@@ -261,21 +453,17 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
                       }
                       style={{
                         fontFamily: 'var(--font-mono)',
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        lineHeight: '16px',
-                        minWidth: 18,
                         background: 'color-mix(in srgb, currentColor 18%, transparent)',
                       }}
                     >
                       {resultCount}
                     </m.span>
-                  )}
+                  ) : null}
                 </AnimatePresence>
               </button>
             );
           })}
-        </div>
+        </fieldset>
         {resultCount !== null && (
           <p className="exercise-filter-row__count" role="status" aria-live="polite">
             <bdi dir="ltr">{resultCount}</bdi> {resultCount === 1 ? 'תרגיל' : 'תרגילים'}
@@ -294,156 +482,22 @@ const ExerciseFilter: React.FC<ExerciseFilterProps> = ({
       </div>
 
       <AnimatePresence initial={false}>
-        {hasAdvancedFilters && showAdvanced && (
-          <m.div
-            className="exercise-equipment-panel"
-            id="exercise-advanced-filters"
-            // Enter and exit trace the same path, anchored under the toggle that
-            // opened it. Previously the panel animated in via a CSS keyframe and
-            // then vanished on close, which read as two unrelated events. A spring
-            // also stays grabbable mid-flight, which a keyframe never is.
-            initial={panelMotion.hidden}
-            animate={panelMotion.visible}
-            exit={panelMotion.hidden}
-            transition={panelMotion.transition}
-          >
-            {onEquipmentChange && (
-              <>
-                <div className="exercise-filter-row__label">סוג ציוד</div>
-                <div className="exercise-filter-chips" role="group" aria-label="סינון לפי ציוד">
-                  {['all', ...EQUIPMENT_KEYS].map((equipment) => (
-                    <button
-                      type="button"
-                      className="exercise-filter-chip"
-                      key={equipment}
-                      aria-pressed={selectedEquipment === equipment}
-                      onClick={() => onEquipmentChange(equipment)}
-                    >
-                      {equipment === 'all' ? 'כל הציוד' : translateEquipment(equipment)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {onMechanicChange && (
-              <>
-                <div className="exercise-filter-row__label">סוג תרגיל</div>
-                <div
-                  className="exercise-filter-chips"
-                  role="group"
-                  aria-label="סינון לפי סוג תרגיל"
-                >
-                  <button
-                    type="button"
-                    className="exercise-filter-chip"
-                    aria-pressed={selectedMechanic === 'all'}
-                    onClick={() => onMechanicChange('all')}
-                  >
-                    {ALL_LABEL}
-                  </button>
-                  {MECHANIC_KEYS.map((mechanic) => (
-                    <button
-                      type="button"
-                      className="exercise-filter-chip"
-                      key={mechanic}
-                      aria-pressed={selectedMechanic === mechanic}
-                      onClick={() => onMechanicChange(mechanic)}
-                    >
-                      {translateMechanic(mechanic)}
-                    </button>
-                  ))}
-                </div>
-                {/* Visible instead of a `title` tooltip: this is a touch-first PWA
-                    where a hover tooltip is unreachable, and screen readers treat
-                    `title` inconsistently. The term teaches itself in place. */}
-                <p className="exercise-filter-hint">
-                  {selectedMechanic === 'all'
-                    ? `${translateMechanic('compound')} — ${mechanicHint('compound')}`
-                    : mechanicHint(selectedMechanic)}
-                </p>
-              </>
-            )}
-
-            {onForceChange && (
-              <>
-                <div className="exercise-filter-row__label">כיוון התנגדות</div>
-                <div
-                  className="exercise-filter-chips"
-                  role="group"
-                  aria-label="סינון לפי כיוון התנגדות"
-                >
-                  <button
-                    type="button"
-                    className="exercise-filter-chip"
-                    aria-pressed={selectedForce === 'all'}
-                    onClick={() => onForceChange('all')}
-                  >
-                    {ALL_LABEL}
-                  </button>
-                  {FORCE_KEYS.map((force) => (
-                    <button
-                      type="button"
-                      className="exercise-filter-chip"
-                      key={force}
-                      aria-pressed={selectedForce === force}
-                      onClick={() => onForceChange(force)}
-                    >
-                      {translateForce(force)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {onLevelChange && (
-              <>
-                <div className="exercise-filter-row__label">רמת קושי</div>
-                <div className="exercise-filter-chips" role="group" aria-label="סינון לפי רמת קושי">
-                  <button
-                    type="button"
-                    className="exercise-filter-chip"
-                    aria-pressed={selectedLevel === 'all'}
-                    onClick={() => onLevelChange('all')}
-                  >
-                    {ALL_LABEL}
-                  </button>
-                  {LEVEL_KEYS.map((level) => (
-                    <button
-                      type="button"
-                      className="exercise-filter-chip"
-                      key={level}
-                      aria-pressed={selectedLevel === level}
-                      onClick={() => onLevelChange(level)}
-                    >
-                      {translateLevel(level)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {sortMode && sortLabels && onSortChange && (
-              <>
-                {/* Sort lives in the drawer, not in permanent chrome: it is a
-                    view preference touched once in a session, and the bar it
-                    used to own cost the list a row on every visit. */}
-                <div className="exercise-filter-row__label">מיון</div>
-                <select
-                  className="exercise-library__sort-select"
-                  aria-label="מיון"
-                  value={sortMode}
-                  onChange={(event) => onSortChange(event.target.value)}
-                >
-                  {Object.entries(sortLabels).map(([mode, label]) => (
-                    <option key={mode} value={mode}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-          </m.div>
-        )}
+        {hasAdvancedFilters && showAdvanced ? (
+          <AdvancedFilterPanel
+            selectedEquipment={selectedEquipment}
+            onEquipmentChange={onEquipmentChange}
+            selectedMechanic={selectedMechanic}
+            onMechanicChange={onMechanicChange}
+            selectedForce={selectedForce}
+            onForceChange={onForceChange}
+            selectedLevel={selectedLevel}
+            onLevelChange={onLevelChange}
+            sortMode={sortMode}
+            sortLabels={sortLabels}
+            onSortChange={onSortChange}
+            panelMotion={panelMotion}
+          />
+        ) : null}
       </AnimatePresence>
     </section>
   );

@@ -133,19 +133,11 @@ const SetInputCard = memo<SetInputCardProps>(
         type="button"
         onClick={handleDecrement}
         disabled={value <= 0}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
+        className="h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
         style={{
-          height: 48,
-          minHeight: 48,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 9999,
           background: 'var(--fs-surface-2)',
           border: '1px solid var(--color-border)',
           fontFamily: 'var(--font-body)',
-          fontWeight: 700,
-          fontSize: 22,
           color: 'var(--fs-ink)',
           cursor: value <= 0 ? 'not-allowed' : 'pointer',
           opacity: value <= 0 ? 0.42 : 1,
@@ -160,21 +152,11 @@ const SetInputCard = memo<SetInputCardProps>(
       <button
         type="button"
         onClick={handleIncrement}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
+        className="h-12 min-h-[48px] flex items-center justify-center rounded-full border-0 font-bold text-[22px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
         style={{
-          height: 48,
-          minHeight: 48,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 9999,
           background: 'var(--fs-accent)',
-          border: 'none',
           fontFamily: 'var(--font-body)',
-          fontWeight: 700,
-          fontSize: 22,
           color: 'var(--color-ink-on-accent)',
-          cursor: 'pointer',
           boxShadow: '0 4px 16px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
         }}
         aria-label={`הגדלת ${label}`}
@@ -200,18 +182,12 @@ const SetInputCard = memo<SetInputCardProps>(
 
     return (
       <div
+        className="relative flex flex-col items-center overflow-hidden gap-1.5 px-3.5 pt-[18px] pb-3.5"
         style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border)',
           borderRadius: '22px 16px 22px 16px',
           boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
-          padding: '18px 14px 14px',
-          overflow: 'hidden',
-          gap: 6,
         }}
       >
         {/* Tap target — opens the numpad for this field. Real <button> so it's
@@ -221,18 +197,7 @@ const SetInputCard = memo<SetInputCardProps>(
           type="button"
           onClick={handleTap}
           aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקישו לעריכה`}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 4,
-            width: '100%',
-            background: 'transparent',
-            border: 'none',
-            padding: '2px 0',
-            cursor: 'pointer',
-          }}
+          className="flex flex-col items-center gap-1 w-full bg-transparent border-0 py-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
         >
           {/* 1. Label (top) */}
           <span
@@ -296,32 +261,15 @@ const SetInputCard = memo<SetInputCardProps>(
             type="button"
             onClick={handleCommitGhost}
             aria-label={`שימוש בערך הקודם ${ghostValue}`}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 44,
-              padding: '4px 0',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-            }}
+            className="inline-flex items-center justify-center min-h-[44px] py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100"
           >
             <span
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold tracking-[-0.01em]"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '6px 12px',
                 fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: '-0.01em',
                 color: 'var(--fs-accent-text)',
                 background: 'color-mix(in srgb, var(--fs-accent) 12%, transparent)',
                 border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-                borderRadius: 9999,
               }}
             >
               <ChevronUp size={12} strokeWidth={2.5} aria-hidden="true" />
@@ -342,32 +290,14 @@ const SetInputCard = memo<SetInputCardProps>(
             onClick={handleOpenPlateCalc}
             data-testid="inline-plate-pill"
             aria-label={`פתיחת מחשבון פלטות: ${plateLoadText}`}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100 max-w-full"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 44,
-              marginBlock: -6,
-              padding: '4px 0',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-            }}
+            className="inline-flex items-center justify-center min-h-[44px] -my-1.5 py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100 max-w-full"
           >
             <span
-              className="truncate max-w-full"
+              className="truncate max-w-full inline-flex items-center gap-[5px] px-2.5 py-1 rounded-full text-xs font-bold"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '4px 10px',
-                borderRadius: 9999,
                 background: 'var(--fs-surface-2)',
                 border: '1px solid var(--color-border)',
                 fontFamily: 'var(--font-body)',
-                fontSize: 11,
-                fontWeight: 700,
                 color: 'var(--fs-accent-text)',
               }}
             >
@@ -404,7 +334,10 @@ const SetInputCard = memo<SetInputCardProps>(
               fontWeight: 500,
             }}
           >
-            קפיצה {incrementAmount}
+            קפיצה{' '}
+            <bdi dir="ltr" className="kinetic-number">
+              {incrementAmount}
+            </bdi>
           </span>
         )}
 

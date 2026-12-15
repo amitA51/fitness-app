@@ -17,6 +17,16 @@ interface QuickExerciseFormProps {
   onClose: () => void;
 }
 
+const MUSCLE_GROUP_OPTIONS: ReadonlyArray<{ value: string; label: string }> =
+  MUSCLE_FILTER_KEYS.map((value) => ({
+    value,
+    label: translateMuscle(value),
+  }));
+
+const labelClass = 'block text-xs font-semibold tracking-[-0.01em] text-[var(--fs-muted)] mb-1.5';
+const inputClass =
+  'w-full rounded-xl px-3.5 py-3 text-[15px] text-[var(--fs-ink)] bg-[var(--fs-surface)] focus-ring text-start';
+
 const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClose }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -31,10 +41,14 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
   const muscleGroupId = useId();
   const restTimeId = useId();
   const setsId = useId();
-  // Real focus trap + Esc-to-close + scroll lock (the backdrop comment used to
-  // promise Escape, but nothing implemented it; this makes it true and traps Tab).
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef, { isOpen: true, onClose, closeOnEscape: true, lockScroll: true });
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useFocusTrap(dialogRef, {
+    isOpen: true,
+    onClose,
+    closeOnEscape: true,
+    lockScroll: true,
+    initialFocus: '[data-initial-focus="true"]',
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,85 +98,41 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
     }
   };
 
-  // Stored values stay English (unchanged data shape); only the visible label is
-  // Hebrew so the dropdown isn't stray English in the otherwise-RTL form.
-  // Options are DERIVED from the SSOT filter map — same coarse set as the
-  // library filter, same Hebrew labels as every other surface, and a new
-  // catalog group can never be missed here again. "Core" reads בטן like
-  // everywhere else (was ליבה).
-  const muscleGroups: { value: string; label: string }[] = MUSCLE_FILTER_KEYS.map((value) => ({
-    value,
-    label: translateMuscle(value),
-  }));
-
-  const labelStyle: React.CSSProperties = {
-    display: 'block',
-    fontFamily: 'var(--font-body)',
-    fontSize: 12,
-    letterSpacing: '-0.01em',
-    color: 'var(--fs-muted)',
-    marginBottom: 6,
-    fontWeight: 600,
-  };
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    background: 'var(--fs-surface)',
-    border: '2px solid var(--fs-edge)',
-    borderRadius: 12,
-    padding: '12px 14px',
-    fontFamily: 'var(--font-body)',
-    fontSize: 15,
-    color: 'var(--fs-ink)',
-    outline: 'none',
-    direction: 'rtl',
-    textAlign: 'start',
-  };
+  const hasName = Boolean(formData.name.trim());
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: modal backdrop dismiss; keyboard users use Close button or Escape
     <div
-      className="scrim-blur fixed inset-0 flex items-end lg:items-center justify-center lg:p-6"
-      style={{
-        background: 'var(--color-scrim)',
-        zIndex: Z_INDEX.splash,
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className="fixed inset-0 flex items-end lg:items-center justify-center lg:p-6"
+      style={{ zIndex: Z_INDEX.splash }}
     >
-      <div
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="סגירת טופס תרגיל חדש"
+        onClick={onClose}
+        className="scrim-blur fixed inset-0 border-0 p-0 m-0 cursor-default"
+        style={{ background: 'var(--color-scrim)' }}
+      />
+      <dialog
+        open
         ref={dialogRef}
-        role="dialog"
         aria-modal="true"
         aria-label="תרגיל חדש"
-        className="w-full max-w-lg rounded-t-2xl lg:rounded-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-lg rounded-t-2xl lg:rounded-2xl overflow-hidden m-0 text-inherit pt-5 px-5 pb-0"
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border)',
           boxShadow: 'var(--elevation-3)',
-          padding: '20px 20px 0',
         }}
       >
         {/* Header */}
         <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 20,
-            paddingBottom: 16,
-            borderBottom: '2px solid var(--fs-edge)',
-          }}
+          className="flex justify-between items-center mb-5 pb-4"
+          style={{ borderBottom: '2px solid var(--fs-edge)' }}
         >
           <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 22,
-              color: 'var(--fs-heading)',
-              letterSpacing: '-0.01em',
-            }}
+            className="font-semibold text-[22px] tracking-[-0.01em]"
+            style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
           >
             תרגיל חדש
           </h2>
@@ -170,36 +140,36 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
             type="button"
             onClick={onClose}
             aria-label="סגירה"
-            className="focus-ring"
+            className="focus-ring size-11 flex items-center justify-center rounded-xl cursor-pointer transition-transform active:scale-95"
             style={{
-              width: 44,
-              height: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               background: 'var(--fs-surface-2)',
               border: '2px solid var(--fs-edge)',
-              borderRadius: 12,
-              cursor: 'pointer',
             }}
           >
             <CloseIcon
               aria-hidden="true"
-              style={{ width: 18, height: 18, color: 'var(--fs-heading)' }}
+              className="size-[18px]"
+              style={{ color: 'var(--fs-heading)' }}
             />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           {/* Name */}
           <div>
-            <label htmlFor={nameId} style={labelStyle}>
+            <label
+              htmlFor={nameId}
+              className={labelClass}
+              style={{ fontFamily: 'var(--font-body)' }}
+            >
               שם התרגיל *
             </label>
             <input
               id={nameId}
+              data-initial-focus="true"
               type="text"
+              dir="rtl"
               value={formData.name}
               onChange={(e) => {
                 setFormData({ ...formData, name: e.target.value });
@@ -208,24 +178,19 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
               placeholder="לדוגמה: לחיצת חזה"
               aria-invalid={Boolean(nameError)}
               aria-describedby={nameError ? nameErrorId : undefined}
+              className={inputClass}
               style={{
-                ...inputStyle,
-                borderColor: nameError ? 'var(--color-error)' : 'var(--fs-edge)',
+                border: `2px solid ${nameError ? 'var(--color-error)' : 'var(--fs-edge)'}`,
+                fontFamily: 'var(--font-body)',
               }}
-              autoFocus
               required
             />
             {nameError && (
               <p
                 id={nameErrorId}
                 role="alert"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'var(--color-error-fg)',
-                  marginTop: 4,
-                }}
+                className="text-xs font-semibold mt-1"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--color-error-fg)' }}
               >
                 {nameError}
               </p>
@@ -234,17 +199,26 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
 
           {/* Muscle Group */}
           <div>
-            <label htmlFor={muscleGroupId} style={labelStyle}>
+            <label
+              htmlFor={muscleGroupId}
+              className={labelClass}
+              style={{ fontFamily: 'var(--font-body)' }}
+            >
               קבוצת שרירים
             </label>
             <select
               id={muscleGroupId}
+              dir="rtl"
               value={formData.muscleGroup}
               onChange={(e) => setFormData({ ...formData, muscleGroup: e.target.value })}
-              style={{ ...inputStyle, appearance: 'none' }}
+              className={`${inputClass} appearance-none`}
+              style={{
+                border: '2px solid var(--fs-edge)',
+                fontFamily: 'var(--font-body)',
+              }}
             >
               <option value="">בחרו (אופציונלי)</option>
-              {muscleGroups.map((group) => (
+              {MUSCLE_GROUP_OPTIONS.map((group) => (
                 <option key={group.value} value={group.value}>
                   {group.label}
                 </option>
@@ -253,9 +227,13 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
           </div>
 
           {/* Sets + Rest */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={restTimeId} style={labelStyle}>
+              <label
+                htmlFor={restTimeId}
+                className={labelClass}
+                style={{ fontFamily: 'var(--font-body)' }}
+              >
                 מנוחה (שניות)
               </label>
               <input
@@ -268,14 +246,22 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    targetRestTime: Number.parseInt(e.target.value) || 90,
+                    targetRestTime: Number.parseInt(e.target.value, 10) || 90,
                   })
                 }
-                style={{ ...inputStyle, direction: 'ltr', textAlign: 'center' }}
+                className={`${inputClass} text-center`}
+                style={{
+                  border: '2px solid var(--fs-edge)',
+                  fontFamily: 'var(--font-body)',
+                }}
               />
             </div>
             <div>
-              <label htmlFor={setsId} style={labelStyle}>
+              <label
+                htmlFor={setsId}
+                className={labelClass}
+                style={{ fontFamily: 'var(--font-body)' }}
+              >
                 מספר סטים
               </label>
               <input
@@ -286,65 +272,52 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
                 pattern="[0-9]*"
                 value={formData.defaultSets}
                 onChange={(e) =>
-                  setFormData({ ...formData, defaultSets: Number.parseInt(e.target.value) || 4 })
+                  setFormData({
+                    ...formData,
+                    defaultSets: Number.parseInt(e.target.value, 10) || 4,
+                  })
                 }
-                style={{ ...inputStyle, direction: 'ltr', textAlign: 'center' }}
+                className={`${inputClass} text-center`}
+                style={{
+                  border: '2px solid var(--fs-edge)',
+                  fontFamily: 'var(--font-body)',
+                }}
               />
             </div>
           </div>
 
           {/* Save to Library */}
           <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '12px 14px',
-              background: 'var(--fs-surface-2)',
-              borderRadius: 12,
-              cursor: 'pointer',
-              direction: 'rtl',
-            }}
+            dir="rtl"
+            className="flex items-center gap-3 px-3.5 py-3 rounded-xl cursor-pointer min-h-12"
+            style={{ background: 'var(--fs-surface-2)' }}
           >
             <input
               type="checkbox"
               checked={formData.saveToLibrary}
               onChange={(e) => setFormData({ ...formData, saveToLibrary: e.target.checked })}
-              style={{
-                width: 20,
-                height: 20,
-                accentColor: 'var(--fs-accent)',
-              }}
+              className="size-5 focus-ring"
+              style={{ accentColor: 'var(--fs-accent)' }}
             />
             <span
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 14,
-                color: 'var(--fs-ink)',
-              }}
+              className="text-sm text-[var(--fs-ink)]"
+              style={{ fontFamily: 'var(--font-body)' }}
             >
               שמירה לרשימה שלי
             </span>
           </label>
 
           {/* Buttons */}
-          <div style={{ display: 'flex', gap: 8, paddingTop: 8, paddingBottom: 20 }}>
+          <div className="flex gap-2 pt-2 pb-5">
             <button
               type="submit"
-              disabled={!formData.name.trim()}
+              disabled={!hasName}
+              className="flex-1 min-h-12 px-5 py-3.5 rounded-xl text-[13px] font-semibold tracking-[-0.01em] focus-ring transition-transform active:scale-[0.98] disabled:cursor-not-allowed cursor-pointer"
               style={{
-                flex: 1,
-                padding: '14px 20px',
-                background: formData.name.trim() ? 'var(--btn-primary-bg)' : 'var(--fs-surface-2)',
-                color: formData.name.trim() ? 'var(--btn-primary-text)' : 'var(--fs-muted)',
-                border: formData.name.trim() ? '2px solid transparent' : '2px solid var(--fs-edge)',
-                borderRadius: 12,
-                cursor: formData.name.trim() ? 'pointer' : 'not-allowed',
+                background: hasName ? 'var(--btn-primary-bg)' : 'var(--fs-surface-2)',
+                color: hasName ? 'var(--btn-primary-text)' : 'var(--fs-muted)',
+                border: hasName ? '2px solid transparent' : '2px solid var(--fs-edge)',
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 13,
-                letterSpacing: '-0.01em',
-                minHeight: 48,
               }}
             >
               הוספת תרגיל
@@ -352,18 +325,11 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
             <button
               type="button"
               onClick={onClose}
+              className="min-h-12 px-5 py-3.5 rounded-xl text-[13px] font-semibold tracking-[-0.01em] bg-transparent cursor-pointer focus-ring transition-colors hover:bg-[var(--fs-overlay-hover)]"
               style={{
-                padding: '14px 20px',
-                background: 'transparent',
                 color: 'var(--fs-muted)',
                 border: '2px solid var(--fs-surface-2)',
-                borderRadius: 12,
-                cursor: 'pointer',
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 13,
-                letterSpacing: '-0.01em',
-                minHeight: 48,
               }}
             >
               ביטול
@@ -374,7 +340,7 @@ const QuickExerciseForm: React.FC<QuickExerciseFormProps> = memo(({ onAdd, onClo
         <div
           style={{ height: 'env(safe-area-inset-bottom, 8px)', background: 'var(--fs-surface)' }}
         />
-      </div>
+      </dialog>
     </div>
   );
 });
