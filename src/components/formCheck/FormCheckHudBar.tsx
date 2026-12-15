@@ -1,9 +1,7 @@
 // FormCheckHudBar — floating glass HUD bar for the live camera stage.
-// Sits at top-end opposite BigCount (and clear of CueBubble at the bottom):
-// live view/framing + 3-bar signal strength pill, front-view symmetry badge,
-// joint angle readout, live form score, non-intrusive lighting warning pill,
-// and 44x44 quick toggles (demo PiP, target ghost, angles/skeleton, camera
-// flip, local clip recording).
+// Sits at top-end opposite BigCount: live view/framing + 3-bar signal strength,
+// front-view symmetry badge, joint angle readout, live form score, lighting
+// warning pill, and 44x44 quick toggles.
 import {
   Check,
   DraftingCompass,
@@ -14,20 +12,19 @@ import {
   Target,
   Video,
 } from 'lucide-react';
-import { type CSSProperties, type ReactNode, memo, useMemo } from 'react';
+import { type ReactNode, memo, useMemo } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ViewVote } from '../../services/formCheck/analyser';
-import {
-  type FormGrade,
-  type SetFormRepInput,
-  computeSetFormScore,
-} from '../../services/formCheck/formScore';
+import { type SetFormRepInput, computeSetFormScore } from '../../services/formCheck/formScore';
 import type { LightingReading, SignalBars } from '../../services/formCheck/lighting';
 import { type MoveKind, PRIMARY_ANGLE_JOINTS } from '../../services/formCheck/rules';
 import type { LiveTelemetry } from '../../services/formCheck/session';
-import { INK } from './formCheckUi';
+import { gradeFromScore } from './cameraReviewUtils';
+import { INK } from './formCheckHelpers';
+import './formCheck.css';
 
 const SYMMETRY_WARN_BELOW = 82;
+const SIGNAL_HEIGHTS = [5, 8, 11] as const;
 
 export interface FormCheckHudBarProps {
   /** Optional LiveTelemetry object from startLiveCoach (individual props override it). */
@@ -77,29 +74,6 @@ export interface FormCheckHudBarProps {
   className?: string;
 }
 
-const GLASS_PILL: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 5,
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 'var(--radius-full)',
-  background: 'rgba(10, 14, 15, 0.68)',
-  backdropFilter: 'saturate(180%) blur(10px)',
-  WebkitBackdropFilter: 'saturate(180%) blur(10px)',
-  border: '1px solid rgba(255, 255, 255, 0.16)',
-  color: INK,
-  fontSize: 12,
-  fontWeight: 600,
-  whiteSpace: 'nowrap',
-  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
-};
-
-const ICON_BTN_CLASS =
-  'active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]';
-
-const SIGNAL_HEIGHTS = [5, 8, 11] as const;
-
 function SignalBarsGlyph({ bars }: { bars: SignalBars }) {
   const activeColor =
     bars >= 2 ? 'var(--fs-accent)' : bars === 1 ? 'var(--fs-warn)' : 'rgba(255, 255, 255, 0.28)';
@@ -107,14 +81,7 @@ function SignalBarsGlyph({ bars }: { bars: SignalBars }) {
     <span
       data-signal-bars={bars}
       aria-label={`איכות זיהוי תנועה: ${bars} מתוך 3`}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'flex-end',
-        gap: 2,
-        height: 11,
-        marginInlineStart: 2,
-        flexShrink: 0,
-      }}
+      className="fc-signal-bars"
     >
       {SIGNAL_HEIGHTS.map((h, idx) => {
         const lit = idx < bars;
@@ -122,12 +89,8 @@ function SignalBarsGlyph({ bars }: { bars: SignalBars }) {
           <span
             key={h}
             aria-hidden
-            style={{
-              width: 2.5,
-              height: h,
-              borderRadius: 1.5,
-              background: lit ? activeColor : 'rgba(255, 255, 255, 0.24)',
-            }}
+            className="fc-signal-bar"
+            style={{ height: h, background: lit ? activeColor : undefined }}
           />
         );
       })}
@@ -148,19 +111,12 @@ function HudIconButton({
   onClick: () => void;
   children: ReactNode;
 }) {
-  const isAccentOn = pressed && activeTone === 'accent';
-  const isRecordOn = pressed && activeTone === 'record';
-  const bg = isAccentOn
-    ? 'var(--fs-accent)'
-    : isRecordOn
-      ? 'color-mix(in srgb, var(--fs-warn) 26%, rgba(10, 14, 15, 0.82))'
-      : 'rgba(10, 14, 15, 0.64)';
-  const border = isAccentOn
-    ? '1px solid var(--fs-accent)'
-    : isRecordOn
-      ? '1px solid var(--fs-warn)'
-      : '1px solid rgba(255, 255, 255, 0.18)';
-  const color = isAccentOn ? 'var(--color-ink-on-accent)' : INK;
+  const toneCls =
+    pressed && activeTone === 'accent'
+      ? 'fc-hud-icon-btn--accent'
+      : pressed && activeTone === 'record'
+        ? 'fc-hud-icon-btn--record'
+        : '';
 
   return (
     <button
@@ -168,33 +124,11 @@ function HudIconButton({
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
-      className={ICON_BTN_CLASS}
-      style={{
-        position: 'relative',
-        width: 44,
-        height: 44,
-        flexShrink: 0,
-        borderRadius: 'var(--radius-full)',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: bg,
-        backdropFilter: 'saturate(180%) blur(10px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(10px)',
-        border,
-        color,
-        boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
-      }}
+      className={`fc-btn-press fc-hud-icon-btn ${toneCls}`.trim()}
     >
       {children}
     </button>
   );
-}
-
-function gradeFromScore(score: number): FormGrade {
-  if (score >= 90) return 'elite';
-  if (score >= 70) return 'solid';
-  return 'work';
 }
 
 export const FormCheckHudBar = memo<FormCheckHudBarProps>(
@@ -283,12 +217,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     const showAnglePill = resolvedAngleDeg != null && Number.isFinite(resolvedAngleDeg);
     const roundedAngle = showAnglePill ? Math.round(resolvedAngleDeg) : null;
 
-    const scoreColor = computed.grade === 'work' ? 'var(--fs-warn)' : 'var(--fs-accent)';
-    const scoreBorder =
-      computed.grade === 'work'
-        ? 'color-mix(in srgb, var(--fs-warn) 50%, transparent)'
-        : 'color-mix(in srgb, var(--fs-accent) 45%, transparent)';
-
+    const isWorkScore = computed.grade === 'work';
     const showSymmetryPill =
       resolvedSymmetry != null &&
       Number.isFinite(resolvedSymmetry) &&
@@ -301,60 +230,19 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       (resolvedLighting.quality === 'dark' || resolvedLighting.quality === 'overexposed') &&
       Boolean(resolvedLighting.hintHe);
 
-    const containerStyle: CSSProperties =
-      layout === 'overlay'
-        ? {
-            position: 'absolute',
-            top: 12,
-            insetInline: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'stretch',
-            gap: 8,
-            pointerEvents: 'none',
-            zIndex: 3,
-          }
-        : {
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: 8,
-          };
+    const rootCls = [layout === 'overlay' ? 'fc-hud-overlay' : 'fc-hud-inline', className ?? '']
+      .filter(Boolean)
+      .join(' ');
 
     return (
-      <div
-        role="toolbar"
-        aria-label="בקרת מצלמת טכניקה"
-        className={className}
-        style={containerStyle}
-      >
-        {/* Row 1: Telemetry pills opposite BigCount (padded from inline-start so BigCount stays clear) */}
+      <div role="toolbar" aria-label="בקרת מצלמת טכניקה" className={rootCls}>
         <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end',
-            alignContent: 'flex-start',
-            alignItems: 'center',
-            gap: 6,
-            ...(layout === 'overlay' ? { paddingInlineStart: 122, minHeight: 56 } : undefined),
-            pointerEvents: 'none',
-          }}
+          className={`fc-hud-telemetry-row ${layout === 'overlay' ? 'fc-hud-telemetry-row--overlay' : ''}`.trim()}
         >
-          {/* View & framing status pill */}
-          <span aria-label={viewAriaLabel} style={{ ...GLASS_PILL, pointerEvents: 'auto' }}>
+          <span aria-label={viewAriaLabel} className="fc-hud-pill">
             <span
               aria-hidden
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 'var(--radius-full)',
-                flexShrink: 0,
-                background: resolvedFraming ? 'var(--fs-accent)' : 'rgba(255, 255, 255, 0.38)',
-                boxShadow: resolvedFraming
-                  ? '0 0 8px color-mix(in srgb, var(--fs-accent) 85%, transparent)'
-                  : 'none',
-              }}
+              className={`fc-hud-dot ${resolvedFraming ? 'fc-hud-dot--ready' : ''}`.trim()}
             />
             {is3d ? (
               <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
@@ -376,19 +264,10 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             {resolvedSignalBars != null && <SignalBarsGlyph bars={resolvedSignalBars} />}
           </span>
 
-          {/* Front-view bilateral symmetry badge */}
           {roundedSymmetry !== null && (
             <span
               aria-label={`סימטריה דו-צדדית: ${roundedSymmetry} אחוז`}
-              style={{
-                ...GLASS_PILL,
-                pointerEvents: 'auto',
-                border: `1px solid ${
-                  isSymmetryWarn
-                    ? 'color-mix(in srgb, var(--fs-warn) 56%, transparent)'
-                    : 'color-mix(in srgb, var(--fs-accent) 42%, transparent)'
-                }`,
-              }}
+              className={`fc-hud-pill ${isSymmetryWarn ? 'fc-hud-pill--warn-border' : 'fc-hud-pill--accent-border'}`}
             >
               <span style={{ opacity: 0.84 }}>סימטריה</span>
               <span
@@ -404,7 +283,6 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </span>
           )}
 
-          {/* Live primary joint angle pill */}
           {roundedAngle !== null && (
             <span
               aria-label={
@@ -412,7 +290,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
                   ? `זווית ${jointName}: ${roundedAngle} מעלות`
                   : `זווית מפרק: ${roundedAngle} מעלות`
               }
-              style={{ ...GLASS_PILL, pointerEvents: 'auto' }}
+              className="fc-hud-pill"
             >
               {jointName && <span style={{ opacity: 0.78 }}>{jointName}</span>}
               <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700, color: INK }}>
@@ -421,15 +299,12 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </span>
           )}
 
-          {/* Live Form Score badge (>= 1 judged rep) */}
           {computed.score !== null && (
             <span
               aria-label={`ציון טכניקה חי: ${computed.score} אחוז`}
+              className={`fc-hud-pill ${isWorkScore ? 'fc-hud-pill--warn-border' : 'fc-hud-pill--accent-border'}`}
               style={{
-                ...GLASS_PILL,
-                pointerEvents: 'auto',
-                border: `1px solid ${scoreBorder}`,
-                color: scoreColor,
+                color: isWorkScore ? 'var(--fs-warn)' : 'var(--fs-accent)',
                 fontWeight: 700,
               }}
             >
@@ -440,18 +315,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
           )}
         </div>
 
-        {/* Row 2: Single full-width row of 44x44 circular quick toggles (never wraps an orphan at 390px) */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'nowrap',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            gap: 6,
-            alignSelf: 'flex-end',
-            pointerEvents: 'auto',
-          }}
-        >
+        <div className="fc-hud-actions-row" style={{ flexWrap: 'nowrap' }}>
           <HudIconButton
             label={showDemoPip ? 'הסתרת הדגמת התרגיל' : 'הצגת הדגמת התרגיל'}
             pressed={showDemoPip}
@@ -497,40 +361,15 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
               {recording && (
                 <span
                   aria-hidden
-                  className={reducedMotion ? undefined : 'breathing-dot warn'}
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    insetInlineEnd: 6,
-                    width: 8,
-                    height: 8,
-                    borderRadius: 'var(--radius-full)',
-                    background: 'var(--fs-warn)',
-                  }}
+                  className={`fc-hud-rec-dot ${reducedMotion ? '' : 'breathing-dot warn'}`.trim()}
                 />
               )}
             </HudIconButton>
           )}
         </div>
 
-        {/* Row 3 (conditional): non-intrusive lighting warning pill */}
         {showLightingWarning && resolvedLighting?.hintHe && (
-          <div
-            role="status"
-            aria-live="polite"
-            style={{
-              ...GLASS_PILL,
-              alignSelf: 'flex-end',
-              height: 'auto',
-              minHeight: 28,
-              padding: '4px 10px',
-              background: 'color-mix(in srgb, var(--fs-warn) 18%, rgba(10, 14, 15, 0.8))',
-              border: '1px solid color-mix(in srgb, var(--fs-warn) 56%, transparent)',
-              color: INK,
-              fontSize: 11.5,
-              pointerEvents: 'auto',
-            }}
-          >
+          <output aria-live="polite" className="fc-hud-pill fc-hud-lighting">
             {resolvedLighting.quality === 'dark' ? (
               <SunDim
                 size={14}
@@ -547,7 +386,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
               />
             )}
             <span>{resolvedLighting.hintHe}</span>
-          </div>
+          </output>
         )}
       </div>
     );

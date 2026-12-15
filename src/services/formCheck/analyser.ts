@@ -121,6 +121,11 @@ const SYMMETRY_MIN_VIS = 0.6;
 /** EMA smoothing factor for front-view bilateral symmetry index. */
 const SYMMETRY_ALPHA = 0.25;
 
+const EMPTY_FAULTS: readonly RuleId[] = [];
+const LEFT_BODY_POINTS: readonly number[] = BODY_POINTS.filter((_, k) => k % 2 === 0);
+const RIGHT_BODY_POINTS: readonly number[] = BODY_POINTS.filter((_, k) => k % 2 === 1);
+const RAISE_NEED = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24] as const;
+
 /** Tracks one coordinate over the last few frames to tell "still" from "moving". */
 function createStillness() {
   const recent: number[] = [];
@@ -129,8 +134,13 @@ function createStillness() {
       recent.push(v);
       if (recent.length > STILL_FRAMES) recent.shift();
       if (recent.length < STILL_FRAMES || !(unit > 0)) return false;
-      const lo = Math.min(...recent);
-      const hi = Math.max(...recent);
+      let lo = recent[0] ?? v;
+      let hi = lo;
+      for (let i = 1; i < recent.length; i++) {
+        const x = recent[i] ?? lo;
+        if (x < lo) lo = x;
+        if (x > hi) hi = x;
+      }
       return (hi - lo) / unit < STILL_TOLERANCE;
     },
     reset() {
@@ -506,24 +516,21 @@ export function createAnalyser(opts: {
     }
   };
 
+  const anglePointOk = (p: Landmark | undefined): p is Landmark =>
+    !!p &&
+    p.visibility >= PRIMARY_ANGLE_MIN_VIS &&
+    p.x > 0.01 &&
+    p.x < 0.99 &&
+    p.y > 0.01 &&
+    p.y < 1 + BOTTOM_SLACK;
+
   const measurePrimaryAngle = (lm: readonly Landmark[]): number | null => {
     const spec = PRIMARY_ANGLE_JOINTS[kind];
     const sideScore = (ids: readonly [number, number, number]): number => {
       const a = lm[ids[0]];
       const b = lm[ids[1]];
       const c = lm[ids[2]];
-      if (!a || !b || !c) return -1;
-      for (const p of [a, b, c]) {
-        if (
-          p.visibility < PRIMARY_ANGLE_MIN_VIS ||
-          p.x <= 0.01 ||
-          p.x >= 0.99 ||
-          p.y <= 0.01 ||
-          p.y >= 1 + BOTTOM_SLACK
-        ) {
-          return -1;
-        }
-      }
+      if (!anglePointOk(a) || !anglePointOk(b) || !anglePointOk(c)) return -1;
       return (a.visibility + b.visibility + c.visibility) / 3;
     };
     const lScore = sideScore(spec.left);
@@ -693,12 +700,14 @@ export function createAnalyser(opts: {
       if (!both.every((k) => ok(o[k], 0.4))) return null;
       [front, back] = j.a.y >= o.a.y ? [j, o] : [o, j];
     }
+    const l = near === 'l' ? j : o;
+    const r = near === 'l' ? o : j;
     return {
       ...j,
       nose: at(lm, NOSE),
       mouth: mouthOf(lm),
-      l: take(lm, 'l'),
-      r: take(lm, 'r'),
+      l,
+      r,
       front,
       back,
     };
@@ -759,13 +768,16 @@ export function createAnalyser(opts: {
       return anyAngle(counted, t, out);
     }
     // Front or side: shoulder width against torso length (works lying down too).
-    const shW = dist(at(lm, P.ls), at(lm, P.rs));
-    const mid = (a: Landmark, b: Landmark) => ({
-      x: (a.x + b.x) / 2,
-      y: (a.y + b.y) / 2,
-      visibility: 1,
-    });
-    const torso = dist(mid(at(lm, P.ls), at(lm, P.rs)), mid(at(lm, P.lh), at(lm, P.rh))) || 1;
+    const ls = at(lm, P.ls);
+    const rs = at(lm, P.rs);
+    const lh = at(lm, P.lh);
+    const rh = at(lm, P.rh);
+    const shW = dist(ls, rs);
+    const midShX = (ls.x + rs.x) / 2;
+    const midShY = (ls.y + rs.y) / 2;
+    const midHipX = (lh.x + rh.x) / 2;
+    const midHipY = (lh.y + rh.y) / 2;
+    const torso = Math.hypot((midShX - midHipX) * g.W, (midShY - midHipY) * H) || 1;
     const vote = classifyView(shW, torso);
     views.push(vote, t);
     updateSymmetry(lm, (view ?? views.top) === 'front');
@@ -1021,8 +1033,7 @@ export function createAnalyser(opts: {
   // counted when the wrists come up near shoulder height and back down; a
   // shrug is judged against the relaxed ear–shoulder distance taken at the start.
   function raise(lm: readonly Landmark[], t: number, out: FormEvent[]): FormEvent[] {
-    const need = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
-    const seen = need.every((i) => ok(lm[i]));
+    const seen = RAISE_NEED.every((i) => ok(lm[i]));
     account(t, seen);
     if (!seen) {
       missed(t);
@@ -1184,8 +1195,8 @@ export function createAnalyser(opts: {
     // merged two reps into one on live video. Placed a little past the edge,
     // an ankle is still good for the knee angle (depth is hip against knee).
     const seen = (i: number) => ok(lm[i]) || ((i === P.la || i === P.ra) && justBelow(lm[i]));
-    const evenSide = BODY_POINTS.filter((_, k) => k % 2 === 0).every(seen);
-    const oddSide = BODY_POINTS.filter((_, k) => k % 2 === 1).every(seen);
+    const evenSide = LEFT_BODY_POINTS.every(seen);
+    const oddSide = RIGHT_BODY_POINTS.every(seen);
     if (countOnly && !legsBack(evenSide || oddSide, t, out)) return squatCountOnly(lm, t, out);
     account(t, evenSide || oddSide);
     if (!evenSide && !oddSide) {
@@ -1290,11 +1301,18 @@ export function createAnalyser(opts: {
       if (reps && lastSeen && t - lastRepAt > SET_IDLE_MS) endSet(out);
       return out;
     }
-    const pts = (a: number, b: number) =>
-      [at(lm, a), at(lm, b)].filter((p) => ok(p)).map((p) => p.y);
-    const avgY = (ys: number[]) => ys.reduce((x, y) => x + y, 0) / (ys.length || 1);
-    const shY = avgY(pts(P.ls, P.rs));
-    const hipY = avgY(pts(P.lh, P.rh));
+    const avgPairY = (aIdx: number, bIdx: number): number => {
+      const a = at(lm, aIdx);
+      const b = at(lm, bIdx);
+      const aOk = ok(a);
+      const bOk = ok(b);
+      if (aOk && bOk) return (a.y + b.y) / 2;
+      if (aOk) return a.y;
+      if (bOk) return b.y;
+      return 0;
+    };
+    const shY = avgPairY(P.ls, P.rs);
+    const hipY = avgPairY(P.lh, P.rh);
     // Standing reference: the highest shoulder position seen at rest. When
     // the trainee stands STILL somewhere new (walked closer to the phone after
     // unracking) it settles there; while they move — a descent, however slow —
@@ -1523,7 +1541,7 @@ export function createAnalyser(opts: {
       return depth;
     },
     get activeFaults() {
-      return faultTimestamps.size ? byRank([...faultTimestamps.keys()]) : [];
+      return faultTimestamps.size ? byRank([...faultTimestamps.keys()]) : EMPTY_FAULTS;
     },
     get view() {
       return view ?? views.top;

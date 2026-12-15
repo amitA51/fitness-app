@@ -143,7 +143,11 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   const [left, right] = TRIPLES[spec.joint];
   const worldSmoother = createWorldSmoother();
   let side: 0 | 1 | null = null;
-  let recent: number[] = [];
+  // Last 3 values for zero-allocation 3-frame median (exact match with sorted[len >> 1]).
+  let r0 = 0;
+  let r1 = 0;
+  let r2 = 0;
+  let rCount = 0;
   let inRep = false;
   let peak: number | null = null;
   let far = 0;
@@ -152,8 +156,12 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   let seen = false;
   let value: number | null = null;
 
-  const minVis = (image: readonly Landmark[], ids: readonly number[]) =>
-    Math.min(...ids.map((i) => image[i]?.visibility ?? 0));
+  const minVis = (image: readonly Landmark[], ids: readonly number[]): number => {
+    const v0 = image[ids[0] ?? -1]?.visibility ?? 0;
+    const v1 = image[ids[1] ?? -1]?.visibility ?? 0;
+    const v2 = image[ids[2] ?? -1]?.visibility ?? 0;
+    return v0 < v1 ? (v0 < v2 ? v0 : v2) : v1 < v2 ? v1 : v2;
+  };
 
   /** The 3D angle on the better-seen side, or null when neither is clear. */
   function read(
@@ -163,11 +171,17 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   ): number | null {
     if (!world || world.length < 33) return null;
     const smoothWorld = worldSmoother.smooth(world, t, image);
-    const vis = [minVis(image, left), minVis(image, right)] as const;
-    const best: 0 | 1 = vis[0] >= vis[1] ? 0 : 1;
-    if (side == null || vis[best] > vis[side] + SIDE_MARGIN) side = best;
-    if (vis[side] < MIN_VIS) return null;
-    const [a, b, c] = (side === 0 ? left : right).map((i) => smoothWorld[i]);
+    const lVis = minVis(image, left);
+    const rVis = minVis(image, right);
+    const best: 0 | 1 = lVis >= rVis ? 0 : 1;
+    const bestVis = best === 0 ? lVis : rVis;
+    const sideVis = side === 0 ? lVis : rVis;
+    if (side == null || bestVis > sideVis + SIDE_MARGIN) side = best;
+    if ((side === 0 ? lVis : rVis) < MIN_VIS) return null;
+    const triple = side === 0 ? left : right;
+    const a = smoothWorld[triple[0] ?? -1];
+    const b = smoothWorld[triple[1] ?? -1];
+    const c = smoothWorld[triple[2] ?? -1];
     return a && b && c ? angle3(a, b, c) : null;
   }
 
@@ -178,8 +192,27 @@ export function createJointCounter(spec: CountJoint): JointCounter {
       value = v;
       if (v == null) return null;
       // Median of the last three frames: one wild frame can't start or end a rep.
-      recent = [...recent, v].slice(-3);
-      const x = sign * ([...recent].sort((p, q) => p - q)[recent.length >> 1] ?? v);
+      let med: number;
+      if (rCount === 0) {
+        r0 = v;
+        rCount = 1;
+        med = v;
+      } else if (rCount === 1) {
+        r1 = v;
+        rCount = 2;
+        med = r0 > r1 ? r0 : r1;
+      } else {
+        if (rCount === 2) {
+          r2 = v;
+          rCount = 3;
+        } else {
+          r0 = r1;
+          r1 = r2;
+          r2 = v;
+        }
+        med = r0 > r1 ? (r1 > r2 ? r1 : r0 < r2 ? r0 : r2) : r0 > r2 ? r0 : r1 < r2 ? r1 : r2;
+      }
+      const x = sign * med;
       if (!inRep) {
         peak = peak == null ? x : Math.max(peak, x);
         if (x < peak - ENTER) {
@@ -216,7 +249,7 @@ export function createJointCounter(spec: CountJoint): JointCounter {
     reset() {
       worldSmoother.reset();
       side = null;
-      recent = [];
+      rCount = 0;
       inRep = false;
       peak = null;
       far = 0;

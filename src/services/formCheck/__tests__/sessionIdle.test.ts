@@ -245,4 +245,74 @@ describe('live camera loop — back from the background', () => {
     expect(onStatus).toHaveBeenLastCalledWith(expect.stringMatching(/המצלמה נעצרה/));
     coach.stop();
   });
+
+  it('releases MediaStream tracks cleanly if cancelled while video.play() is pending', async () => {
+    let cancelled = false;
+    let resolvePlay!: () => void;
+    const stream = fakeStream();
+    const video = {
+      readyState: 4,
+      videoWidth: 960,
+      videoHeight: 540,
+      currentTime: 0,
+      paused: true,
+      srcObject: null as ReturnType<typeof fakeStream> | null,
+      play: vi.fn(
+        () =>
+          new Promise<void>((res) => {
+            resolvePlay = res;
+          })
+      ),
+      pause: vi.fn(),
+      requestVideoFrameCallback: vi.fn(() => 1),
+      cancelVideoFrameCallback: vi.fn(),
+    };
+    const canvas = { width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => stream) },
+    });
+
+    const startPromise = startLiveCoach({
+      video: video as unknown as HTMLVideoElement,
+      canvas,
+      kind: 'squat',
+      color: '#000',
+      voiceMode: 'mute',
+      isCancelled: () => cancelled,
+    });
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    cancelled = true;
+    resolvePlay();
+
+    await expect(startPromise).rejects.toThrow(/נסגרה/);
+    expect(stream.track.readyState).toBe('ended');
+    expect(video.srcObject).toBeNull();
+  });
+
+  it('queues rapid flipCamera calls and stops every superseded stream cleanly', async () => {
+    const { coach, getUserMedia } = await openLoop();
+    const s1 = fakeStream();
+    const s2 = fakeStream();
+    let resolveFirst!: (s: ReturnType<typeof fakeStream>) => void;
+    getUserMedia
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReturnType<typeof fakeStream>>((res) => {
+            resolveFirst = res;
+          })
+      )
+      .mockResolvedValueOnce(s2);
+
+    const firstFlip = coach.flipCamera(true);
+    const secondFlip = coach.flipCamera(false);
+    resolveFirst(s1);
+    await Promise.all([firstFlip, secondFlip]);
+
+    expect(getUserMedia).toHaveBeenCalledTimes(3);
+    expect(s1.track.readyState).toBe('ended');
+    expect(s2.track.readyState).toBe('live');
+    coach.stop();
+    expect(s2.track.readyState).toBe('ended');
+  });
 });

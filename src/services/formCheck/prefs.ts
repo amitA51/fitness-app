@@ -37,10 +37,13 @@ const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
 export function readFormCheckPrefs(): FormCheckPrefs {
   if (typeof localStorage === 'undefined') return DEFAULTS;
-  const raw = safeJsonParseOr<Partial<FormCheckPrefs>>(
-    localStorage.getItem(FORM_CHECK_PREFS_KEY),
-    {}
-  );
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(FORM_CHECK_PREFS_KEY);
+  } catch {
+    return DEFAULTS;
+  }
+  const raw = safeJsonParseOr<Partial<FormCheckPrefs>>(stored, {});
   return {
     voice: raw.voice && VOICES.includes(raw.voice) ? raw.voice : DEFAULTS.voice,
     rear: typeof raw.rear === 'boolean' ? raw.rear : DEFAULTS.rear,

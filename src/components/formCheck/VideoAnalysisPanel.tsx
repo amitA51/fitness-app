@@ -1,8 +1,5 @@
 // VideoAnalysisPanel — pick a clip of one set from the gallery; the same rules
-// as the live camera walk it frame by frame on the device. The result: a rep
-// timeline you can tap to jump to each rep, a movement trace, the tempo
-// read-out, and a report you can hand to the AI coach. IronM's video check
-// (Apache-2.0) for the flow; KineticAI's per-rep replay for the timeline idea.
+// as the live camera walk it frame by frame on the device.
 import { Bot, Film, ListChecks, RotateCcw, Square } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { faultsOf, saveFormCheck } from '../../services/formCheck/history';
@@ -18,7 +15,9 @@ import {
   analyseVideo,
 } from '../../services/formCheck/session';
 import { RepTimeline } from './RepTimeline';
-import { BigCount, INK, PillButton, Stage, accentColor } from './formCheckUi';
+import { INK, accentColor } from './formCheckHelpers';
+import { BigCount, PillButton, Stage } from './formCheckUi';
+import './formCheck.css';
 
 interface VideoAnalysisPanelProps {
   exerciseName: string;
@@ -84,12 +83,12 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
             isCancelled: () => generation.current !== gen,
           });
           if (generation.current !== gen) {
-            run.release(); // the screen was closed while the model loaded
+            run.release();
             return;
           }
           runRef.current = run;
           const r = await run.done;
-          if (runRef.current !== run || generation.current !== gen) return;
+          if (!r || runRef.current !== run || generation.current !== gen) return;
           setResult(r);
           if (!r.started) {
             setStatus(
@@ -156,19 +155,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
         <Stage videoRef={videoRef} canvasRef={canvasRef} mirror={false} controls={phase === 'done'}>
           {phase === 'running' && <BigCount value={count} unit={hold ? 'שניות' : 'חזרות'} />}
           {phase === 'pick' && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                gap: 10,
-                padding: 20,
-                color: INK,
-                textAlign: 'center',
-              }}
-            >
+            <div className="fc-video-pick">
               <Film
                 size={40}
                 strokeWidth={1.6}
@@ -188,7 +175,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>
                 {KIND_SETUP[kind].tip} עד <span dir="ltr">{VIDEO_MAX_S / 60}</span> דקות.
               </p>
-              <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>
+              <p style={{ margin: 0, fontSize: 13, opacity: 0.74 }}>
                 הסרטון נבדק בטלפון ולא עולה לשום מקום.
               </p>
             </div>
@@ -203,21 +190,10 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
               max={100}
               value={Math.round(progress * 100)}
             />
-            <div
-              aria-hidden
-              style={{
-                height: 6,
-                borderRadius: 3,
-                background: 'rgba(255,255,255,0.12)',
-                overflow: 'hidden',
-              }}
-            >
+            <div aria-hidden className="fc-rest-bar-track">
               <div
-                style={{
-                  width: `${progress * 100}%`,
-                  height: '100%',
-                  background: 'var(--fs-accent)',
-                }}
+                className="fc-rest-bar-fill"
+                style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
               />
             </div>
             <p

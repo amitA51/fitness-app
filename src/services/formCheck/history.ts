@@ -71,7 +71,13 @@ const isEntry = (x: unknown): x is FormCheckEntry => {
 
 export function readFormCheckHistory(): FormCheckEntry[] {
   if (typeof localStorage === 'undefined') return [];
-  const parsed = safeJsonParseOr<unknown>(localStorage.getItem(FORM_CHECK_HISTORY_KEY), []);
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(FORM_CHECK_HISTORY_KEY);
+  } catch {
+    return [];
+  }
+  const parsed = safeJsonParseOr<unknown>(stored, []);
   if (!Array.isArray(parsed)) return [];
   const known = (id: unknown): id is RuleId => typeof id === 'string' && id in RULE;
   return parsed.filter(isEntry).map((e) => ({

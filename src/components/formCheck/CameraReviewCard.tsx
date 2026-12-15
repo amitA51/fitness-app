@@ -1,16 +1,9 @@
 // CameraReviewCard — on the workout summary: what the camera saw, per exercise.
 // Sets and reps it counted, Form Accuracy Score % with an RTL-aware visual bar,
-// how many reps had no remark, the faults that kept coming back, and the pace
-// of the last set. Renders nothing when the camera wasn't used.
-// Data: formCheck/workoutReview + formCheck/formScore (device-local history).
+// how many reps had no remark, recurring faults, and last-set tempo.
+// Pure scoring helpers live in `cameraReviewUtils.ts` for clean Fast Refresh.
 import { Camera, Check, CircleAlert, Timer } from 'lucide-react';
 import { type ReactNode, memo, useMemo } from 'react';
-import {
-  type FormGrade,
-  type SetFormRepInput,
-  computeExerciseFormTrend,
-  computeSetFormScore,
-} from '../../services/formCheck/formScore';
 import type { FormCheckEntry } from '../../services/formCheck/history';
 import {
   type ExerciseReview,
@@ -21,83 +14,13 @@ import {
   reviewChecks,
   tempoText,
 } from '../../services/formCheck/workoutReview';
+import { GRADE_LABEL_HE, exerciseAccuracyScore } from './cameraReviewUtils';
+import { hebrewOf } from './formCheckHelpers';
+import './formCheck.css';
 
 interface CameraReviewCardProps {
   startTime?: string;
   endTime?: string | null;
-}
-
-/** Catalog names are "עברית | English": show the Hebrew half. */
-const hebrewOf = (name: string): string => name.split('|')[0]?.trim() || name;
-
-function gradeFromScore(score: number): FormGrade {
-  if (score >= 90) return 'elite';
-  if (score >= 70) return 'solid';
-  return 'work';
-}
-
-const GRADE_LABEL_HE: Record<FormGrade, string> = {
-  elite: 'נקייה',
-  solid: 'יציבה',
-  work: 'לשיפור',
-};
-
-/**
- * Compute deterministic 0–100 Form Accuracy Score for one filmed exercise's
- * working sets in this workout. Returns null when technique was not judged
- * (e.g., count-only angle or all reps unclear).
- */
-export function exerciseAccuracyScore(
-  review: ExerciseReview,
-  entries: readonly FormCheckEntry[]
-): { readonly score: number; readonly grade: FormGrade } | null {
-  const working = entries.filter((e) => !e.warmup && e.judged !== false);
-  if (working.length === 0) return null;
-
-  if (!review.hold) {
-    const repInputs: SetFormRepInput[] = [];
-    for (const e of working) {
-      if (e.repFaults && e.repFaults.length > 0) {
-        let remainingUnclear = Math.max(0, e.unclear ?? 0);
-        const unclearFlags = new Array<boolean>(e.repFaults.length).fill(false);
-        for (let i = e.repFaults.length - 1; i >= 0 && remainingUnclear > 0; i--) {
-          if ((e.repFaults[i]?.length ?? 0) === 0) {
-            unclearFlags[i] = true;
-            remainingUnclear -= 1;
-          }
-        }
-        let sIdx = 0;
-        e.repFaults.forEach((faults, i) => {
-          const isUnclear = unclearFlags[i] === true;
-          const durationS =
-            !isUnclear && e.repS && sIdx < e.repS.length ? (e.repS[sIdx++] ?? 0) : 0;
-          repInputs.push({ faults, durationS, unclear: isUnclear, judged: true });
-        });
-      } else if (e.reps > 0 && e.faults.length === 0) {
-        for (let i = 0; i < e.reps; i++) {
-          repInputs.push({ faults: [], durationS: 0, unclear: false, judged: true });
-        }
-      }
-    }
-    if (repInputs.length > 0) {
-      const res = computeSetFormScore(repInputs);
-      if (res.score !== null && res.grade !== null) {
-        return { score: res.score, grade: res.grade };
-      }
-    }
-  }
-
-  const trend = computeExerciseFormTrend(working);
-  if (trend.averageScore !== null) {
-    return { score: trend.averageScore, grade: gradeFromScore(trend.averageScore) };
-  }
-
-  if (!review.hold && review.judgedReps > 0) {
-    const pct = Math.round((review.cleanReps / review.judgedReps) * 100);
-    return { score: pct, grade: gradeFromScore(pct) };
-  }
-
-  return null;
 }
 
 function Line({ icon, tone, children }: { icon: ReactNode; tone: string; children: ReactNode }) {
@@ -129,29 +52,10 @@ function ExerciseBlock({
   const countOnly = countOnlyText(review);
   const accuracy = useMemo(() => exerciseAccuracyScore(review, entries), [review, entries]);
   const title = hebrewOf(review.exercise);
-
   const isWork = accuracy?.grade === 'work';
-  const badgeTextColor = isWork ? 'var(--atmo-strength-text)' : 'var(--fs-accent-text)';
-  const badgeBg = isWork
-    ? 'color-mix(in srgb, var(--fs-warn) 14%, transparent)'
-    : 'color-mix(in srgb, var(--fs-accent) 14%, transparent)';
-  const badgeBorder = isWork
-    ? 'color-mix(in srgb, var(--fs-warn) 34%, transparent)'
-    : 'color-mix(in srgb, var(--fs-accent) 34%, transparent)';
-  const barFillColor = isWork ? 'var(--fs-warn)' : 'var(--fs-accent)';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        ...(separated
-          ? { paddingTop: 14, borderTop: '1px solid var(--color-separator)' }
-          : undefined),
-      }}
-    >
-      {/* Title + Form Accuracy Score badge */}
+    <div className={`fc-review-block ${separated ? 'fc-review-block--separated' : ''}`.trim()}>
       <div
         style={{
           display: 'flex',
@@ -185,18 +89,7 @@ function ExerciseBlock({
         {accuracy && (
           <div
             aria-label={`דיוק טכניקה ל${title}: ${accuracy.score} אחוז`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'baseline',
-              gap: 6,
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-full)',
-              background: badgeBg,
-              border: `1px solid ${badgeBorder}`,
-              color: badgeTextColor,
-              flexShrink: 0,
-              whiteSpace: 'nowrap',
-            }}
+            className={`fc-review-badge ${isWork ? 'fc-review-badge--work' : ''}`.trim()}
           >
             <span
               dir="ltr"
@@ -210,14 +103,11 @@ function ExerciseBlock({
             >
               {accuracy.score}%
             </span>
-            <span style={{ fontSize: 11.5, fontWeight: 700 }}>
-              {GRADE_LABEL_HE[accuracy.grade]}
-            </span>
+            <span className="fc-review-grade">{GRADE_LABEL_HE[accuracy.grade]}</span>
           </div>
         )}
       </div>
 
-      {/* RTL-aware Form Accuracy progress bar */}
       {accuracy && (
         <div>
           <progress
@@ -226,23 +116,10 @@ function ExerciseBlock({
             max={100}
             value={accuracy.score}
           />
-          <div
-            aria-hidden
-            data-testid={`score-bar-${title}`}
-            style={{
-              width: '100%',
-              height: 6,
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--fs-surface-2)',
-              overflow: 'hidden',
-            }}
-          >
+          <div aria-hidden data-testid={`score-bar-${title}`} className="fc-score-track">
             <div
+              className={`fc-score-fill ${isWork ? 'fc-score-fill--work' : ''}`.trim()}
               style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: 'inherit',
-                background: barFillColor,
                 transform: `scaleX(${Math.min(1, Math.max(0, accuracy.score / 100))})`,
                 transformOrigin: 'var(--progress-fill-origin-inline-start)',
               }}
@@ -251,18 +128,7 @@ function ExerciseBlock({
         </div>
       )}
 
-      <ul
-        style={{
-          margin: 0,
-          padding: 0,
-          listStyle: 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 5,
-          fontSize: 13.5,
-          lineHeight: 1.5,
-        }}
-      >
+      <ul className="fc-review-list">
         {clean && (
           <Line icon={<Check size={15} strokeWidth={2.6} />} tone="var(--fs-accent-text)">
             {clean}
@@ -294,7 +160,9 @@ export const CameraReviewCard = memo<CameraReviewCardProps>(({ startTime, endTim
     const map = new Map<string, FormCheckEntry[]>();
     for (const e of checks) {
       if (e.warmup) continue;
-      map.set(e.exercise, [...(map.get(e.exercise) ?? []), e]);
+      const list = map.get(e.exercise);
+      if (list) list.push(e);
+      else map.set(e.exercise, [e]);
     }
     return { reviews: reviewChecks(checks), byExercise: map };
   }, [startTime, endTime]);
@@ -302,34 +170,8 @@ export const CameraReviewCard = memo<CameraReviewCardProps>(({ startTime, endTim
   if (!reviews.length) return null;
 
   return (
-    <section
-      dir="rtl"
-      aria-labelledby="camera-review-title"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-        padding: 16,
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-card)',
-        boxShadow: 'var(--elevation-1)',
-        textAlign: 'start',
-      }}
-    >
-      <h3
-        id="camera-review-title"
-        style={{
-          margin: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontFamily: 'var(--font-body)',
-          fontSize: 12.5,
-          fontWeight: 700,
-          color: 'var(--fs-muted)',
-        }}
-      >
+    <section dir="rtl" aria-labelledby="camera-review-title" className="fc-review-card">
+      <h3 id="camera-review-title" className="fc-review-title">
         <Camera size={15} aria-hidden style={{ color: 'var(--fs-accent-text)' }} />
         מה המצלמה ראתה
       </h3>

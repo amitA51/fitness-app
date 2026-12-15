@@ -6,8 +6,10 @@ import { readFormCheckPrefs } from '../../../services/formCheck/prefs';
 import type { RecordedClip } from '../../../services/formCheck/recorder';
 import type { CoachCallbacks, LiveTelemetry } from '../../../services/formCheck/session';
 import type { RestControls } from '../../workout/core/WorkoutContext';
-import { CameraRest, formatRest, restSecondsLeft } from '../CameraRest';
-import { AUTO_SAVE_MS, LiveCameraPanel, RESUME_MS, nextExerciseLine } from '../LiveCameraPanel';
+import { CameraRest } from '../CameraRest';
+import { LiveCameraPanel } from '../LiveCameraPanel';
+import { formatRest, restSecondsLeft } from '../cameraRestUtils';
+import { AUTO_SAVE_MS, RESUME_MS, nextExerciseLine } from '../liveCameraUtils';
 
 // A fake camera: the test plays the analyser's events through the callbacks.
 const coach = vi.hoisted(() => ({
@@ -568,7 +570,7 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     // Compact ExerciseFormGuide renders with animated SVG before camera starts.
     expect(screen.getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeTruthy();
     expect(screen.getByText('מהצד או מלפנים')).toBeTruthy();
-    expect(screen.getByText(/הווידאו נשאר בטלפון — לא נשמר ולא נשלח/)).toBeTruthy();
+    expect(screen.getByText(/הווידאו נשאר בטלפון.*לא נשמר ולא נשלח/)).toBeTruthy();
     expect(screen.queryByText('איך לבצע נכון')).toBeNull();
 
     // Expanding shows the 3-step checklist and common faults checked by the camera.

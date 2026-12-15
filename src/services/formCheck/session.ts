@@ -330,7 +330,13 @@ function resolveWarnColor(explicit?: string): string {
   return v || DEFAULT_WARN_COLOR;
 }
 
-const boneKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+const boneKey = (a: number, b: number): number => (a < b ? (a << 6) | b : (b << 6) | a);
+const FRAMING_CORNERS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 0, 1, 1],
+  [1, 0, -1, 1],
+  [0, 1, 1, -1],
+  [1, 1, -1, -1],
+];
 
 export type FormCheckErrorCode =
   | 'insecure'
@@ -465,13 +471,9 @@ function drawFramingBrackets(
   ctx.lineWidth = Math.max(2.5, Math.min(W, H) / 160);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  const corners: readonly [number, number, number, number][] = [
-    [padX, padY, 1, 1],
-    [W - padX, padY, -1, 1],
-    [padX, H - padY, 1, -1],
-    [W - padX, H - padY, -1, -1],
-  ];
-  for (const [cx, cy, dx, dy] of corners) {
+  for (const [rx, ry, dx, dy] of FRAMING_CORNERS) {
+    const cx = rx === 0 ? padX : W - padX;
+    const cy = ry === 0 ? padY : H - padY;
     ctx.beginPath();
     ctx.moveTo(cx + dx * arm, cy);
     ctx.lineTo(cx, cy);
@@ -645,9 +647,27 @@ export type PainterFn = (
  */
 export function createPainter(canvas: HTMLCanvasElement, color: string): PainterFn {
   const ctx = canvas.getContext('2d');
-  let smoothGhostAnchor: Point2D | null = null;
+  let smoothGhostAnchor: { x: number; y: number } | null = null;
   let smoothGhostScale: number | null = null;
   let lastGhostKind: MoveKind | null = null;
+  // Reusable per-painter sets and ghost buffer eliminate per-frame heap churn at 60 fps.
+  const faultBones = new Set<number>();
+  const faultJoints = new Set<number>();
+  const smoothedGhostJoints = {} as Record<StickJointKey, { x: number; y: number }>;
+  for (const key of STICK_JOINT_KEYS) {
+    smoothedGhostJoints[key] = { x: 0, y: 0 };
+  }
+  const smoothedGhostObj: {
+    joints: Record<StickJointKey, { x: number; y: number }>;
+    focusJoint: StickJointKey | null;
+    anchor: { x: number; y: number };
+    scale: number;
+  } = {
+    joints: smoothedGhostJoints,
+    focusJoint: null,
+    anchor: { x: 0, y: 0 },
+    scale: 1,
+  };
 
   return (lm, depth, state) => {
     if (!ctx) return;
@@ -680,29 +700,21 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
           const ay = smoothGhostAnchor.y + (rawGhost.anchor.y - smoothGhostAnchor.y) * a;
           const sc = smoothGhostScale + (rawGhost.scale - smoothGhostScale) * a;
           const ratio = rawGhost.scale > 0 ? sc / rawGhost.scale : 1;
-          const smoothedJoints = {} as Record<StickJointKey, Point2D>;
           for (const key of STICK_JOINT_KEYS) {
             const pt = rawGhost.joints[key];
-            smoothedJoints[key] = {
-              x: ax + (pt.x - rawGhost.anchor.x) * ratio,
-              y: ay + (pt.y - rawGhost.anchor.y) * ratio,
-            };
+            const dst = smoothedGhostJoints[key];
+            dst.x = ax + (pt.x - rawGhost.anchor.x) * ratio;
+            dst.y = ay + (pt.y - rawGhost.anchor.y) * ratio;
           }
-          smoothGhostAnchor = { x: ax, y: ay };
+          smoothGhostAnchor.x = ax;
+          smoothGhostAnchor.y = ay;
           smoothGhostScale = sc;
-          drawTargetGhost(
-            ctx,
-            W,
-            {
-              joints: smoothedJoints,
-              focusJoint: rawGhost.focusJoint,
-              anchor: smoothGhostAnchor,
-              scale: sc,
-            },
-            color
-          );
+          smoothedGhostObj.focusJoint = rawGhost.focusJoint;
+          smoothedGhostObj.anchor = smoothGhostAnchor;
+          smoothedGhostObj.scale = sc;
+          drawTargetGhost(ctx, W, smoothedGhostObj, color);
         } else {
-          smoothGhostAnchor = rawGhost.anchor;
+          smoothGhostAnchor = { x: rawGhost.anchor.x, y: rawGhost.anchor.y };
           smoothGhostScale = rawGhost.scale;
           drawTargetGhost(ctx, W, rawGhost, color);
         }
@@ -716,8 +728,8 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
       drawDepth(ctx, W, H, depth, color, state?.peakDepth ?? null, warnColor);
     }
 
-    const faultBones = new Set<string>();
-    const faultJoints = new Set<number>();
+    if (faultBones.size > 0) faultBones.clear();
+    if (faultJoints.size > 0) faultJoints.clear();
     if (state?.activeFaults?.length) {
       for (const id of state.activeFaults) {
         for (const [a, b] of FAULT_BONES[id]) faultBones.add(boneKey(a, b));
@@ -957,6 +969,11 @@ export async function startLiveCoach(opts: {
     releaseStream();
     throw new FormCheckError('camera-busy', 'המצלמה לא נפתחה. אפשר לנסות שוב.');
   }
+  if (opts.isCancelled?.()) {
+    video.pause();
+    releaseStream();
+    throw new FormCheckError('camera-busy', 'המצלמה נסגרה.');
+  }
   // The first detection compiles the GPU shaders — seconds on a phone. Do it
   // now, while "loading" is on screen, not on the first frame of the set: in
   // a live run it cost the first rep and a half.
@@ -971,6 +988,11 @@ export async function startLiveCoach(opts: {
   // Keep the screen on during the set; the lock drops when the app goes to
   // the background, so take it again when it comes back.
   let wake: WakeLockSentinel | null = null;
+  const releaseWake = () => {
+    const sentinel = wake;
+    wake = null;
+    sentinel?.release().catch(() => undefined);
+  };
   const lockScreen = async () => {
     try {
       wake = (await navigator.wakeLock?.request('screen')) ?? null;
@@ -979,7 +1001,19 @@ export async function startLiveCoach(opts: {
     }
   };
   await lockScreen();
+  if (opts.isCancelled?.()) {
+    releaseWake();
+    video.pause();
+    releaseStream();
+    throw new FormCheckError('camera-busy', 'המצלמה נסגרה.');
+  }
   const onVisible = () => {
+    if (document.visibilityState === 'hidden') {
+      cancelAnimationFrame(raf);
+      if (hasRvfc) video.cancelVideoFrameCallback(vfc);
+      wake = null;
+      return;
+    }
     if (document.visibilityState !== 'visible') return;
     void lockScreen();
     void resume();
@@ -1005,7 +1039,32 @@ export async function startLiveCoach(opts: {
   let watching: MoveKind | null = kind;
   let running = true;
   let flipping = false;
+  let pendingFlipRear: boolean | null = null;
   let lastTime = -1;
+  // Reusable mutable frame state avoids allocating a fresh options object on every rAF tick.
+  const painterState: {
+    kind: MoveKind | null;
+    activeFaults: readonly RuleId[] | undefined;
+    peakDepth: number | null;
+    primaryAngleDeg: number | null;
+    framingReady: boolean;
+    showSkeleton: boolean;
+    showAngles: boolean;
+    showGhost: boolean;
+    mirror: boolean;
+    warnColor: string;
+  } = {
+    kind: kind,
+    activeFaults: undefined,
+    peakDepth: null,
+    primaryAngleDeg: null,
+    framingReady: false,
+    showSkeleton: visuals.showSkeleton,
+    showAngles: visuals.showAngles,
+    showGhost: visuals.showGhost,
+    mirror: visuals.mirror,
+    warnColor,
+  };
   let frames = 0;
   let fpsAt = performance.now();
   let raf = 0;
@@ -1065,11 +1124,16 @@ export async function startLiveCoach(opts: {
           stopTracks(next);
           return;
         }
+        stopTracks(stream);
         stream = next;
         video.srcObject = next;
         watchTrack();
       }
       if (video.paused) await video.play();
+      if (!running) {
+        video.pause();
+        return;
+      }
       // A frame callback asked for while the video was stopped may never come.
       if (hasRvfc) video.cancelVideoFrameCallback(vfc);
       cancelAnimationFrame(raf);
@@ -1147,18 +1211,16 @@ export async function startLiveCoach(opts: {
         angleSmoother.reset();
       }
       const depth = analyser?.depth ?? null;
-      draw(visualLm, depth, {
-        kind: current,
-        activeFaults: analyser?.activeFaults,
-        peakDepth: analyser?.peakDepth ?? null,
-        primaryAngleDeg: smoothAngleDeg,
-        framingReady: analyser?.framingReady ?? false,
-        showSkeleton: visuals.showSkeleton,
-        showAngles: visuals.showAngles,
-        showGhost: visuals.showGhost,
-        mirror: visuals.mirror,
-        warnColor,
-      });
+      painterState.kind = current;
+      painterState.activeFaults = analyser?.activeFaults;
+      painterState.peakDepth = analyser?.peakDepth ?? null;
+      painterState.primaryAngleDeg = smoothAngleDeg;
+      painterState.framingReady = analyser?.framingReady ?? false;
+      painterState.showSkeleton = visuals.showSkeleton;
+      painterState.showAngles = visuals.showAngles;
+      painterState.showGhost = visuals.showGhost;
+      painterState.mirror = visuals.mirror;
+      draw(visualLm, depth, painterState);
       depthBeep(depth);
       emit(events);
       emitTelemetry(now, smoothAngleDeg);
@@ -1197,61 +1259,90 @@ export async function startLiveCoach(opts: {
       emitTelemetry(performance.now(), null, true);
     },
     async flipCamera(nextRear) {
-      if (!running || flipping) return;
+      if (!running) return;
+      if (flipping) {
+        pendingFlipRear = nextRear;
+        return;
+      }
       flipping = true;
-      let stoppedOld = false;
+      let targetRear = nextRear;
       try {
-        let nextStream: MediaStream;
-        try {
-          nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(nextRear));
-        } catch {
-          // Many phones allow only one active camera at a time: release current tracks and retry once.
-          stopTracks(stream);
-          stoppedOld = true;
+        while (running) {
+          pendingFlipRear = null;
+          let stoppedOld = false;
+          let nextStream: MediaStream;
           try {
-            nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(nextRear));
+            nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(targetRear));
           } catch {
-            // Best-effort recovery back to the previous camera so the session stays alive.
+            // Many phones allow only one active camera at a time: release current tracks and retry once.
+            stopTracks(stream);
+            stoppedOld = true;
             try {
-              const recovered = await navigator.mediaDevices.getUserMedia(buildConstraints(isRear));
-              if (running) {
-                stream = recovered;
-                video.srcObject = recovered;
-                watchTrack();
-                await video.play().catch(() => undefined);
-              } else {
-                stopTracks(recovered);
-              }
+              nextStream = await navigator.mediaDevices.getUserMedia(buildConstraints(targetRear));
             } catch {
-              // Ignore recovery failure and surface camera-busy error below.
+              // Best-effort recovery back to the previous camera so the session stays alive.
+              try {
+                const recovered = await navigator.mediaDevices.getUserMedia(
+                  buildConstraints(isRear)
+                );
+                if (running) {
+                  stream = recovered;
+                  video.srcObject = recovered;
+                  watchTrack();
+                  await video.play().catch(() => undefined);
+                } else {
+                  stopTracks(recovered);
+                }
+              } catch {
+                // Ignore recovery failure and surface camera-busy error below.
+              }
+              throw new FormCheckError('camera-busy', 'לא הצלחנו להחליף מצלמה — אפשר לנסות שוב.');
             }
-            throw new FormCheckError('camera-busy', 'לא הצלחנו להחליף מצלמה — אפשר לנסות שוב.');
           }
+          if (!running) {
+            stopTracks(nextStream);
+            return;
+          }
+          if (!stoppedOld) stopTracks(stream);
+          stream = nextStream;
+          isRear = targetRear;
+          visuals = { ...visuals, mirror: !targetRear };
+          video.srcObject = nextStream;
+          watchTrack();
+          try {
+            await video.play();
+          } catch {
+            if (!running) {
+              stopTracks(nextStream);
+              return;
+            }
+            throw new FormCheckError('camera-busy', 'לא הצלחנו להפעיל את המצלמה — אפשר לנסות שוב.');
+          }
+          if (!running) {
+            video.pause();
+            releaseStream();
+            return;
+          }
+          lastTime = -1;
+          landmarkSmoother.reset();
+          angleSmoother.reset();
+          lightingSampler.reset();
+          lastLighting = null;
+          lastTelemetryAt = 0;
+          lastActive = performance.now();
+          if (hasRvfc) video.cancelVideoFrameCallback(vfc);
+          cancelAnimationFrame(raf);
+          schedule();
+          emitTelemetry(performance.now(), null, true);
+          if (pendingFlipRear !== null && pendingFlipRear !== isRear) {
+            targetRear = pendingFlipRear;
+            continue;
+          }
+          break;
         }
-        if (!running) {
-          stopTracks(nextStream);
-          return;
-        }
-        if (!stoppedOld) stopTracks(stream);
-        stream = nextStream;
-        isRear = nextRear;
-        visuals = { ...visuals, mirror: !nextRear };
-        video.srcObject = nextStream;
-        watchTrack();
-        await video.play();
-        lastTime = -1;
-        landmarkSmoother.reset();
-        angleSmoother.reset();
-        lightingSampler.reset();
-        lastLighting = null;
-        lastTelemetryAt = 0;
-        lastActive = performance.now();
-        if (hasRvfc) video.cancelVideoFrameCallback(vfc);
-        cancelAnimationFrame(raf);
-        schedule();
-        emitTelemetry(performance.now(), null, true);
       } finally {
         flipping = false;
+        pendingFlipRear = null;
       }
     },
     setVisuals(next) {
@@ -1264,6 +1355,8 @@ export async function startLiveCoach(opts: {
     },
     stop() {
       running = false;
+      pendingFlipRear = null;
+      lastTime = -1;
       lightingSampler.reset();
       cancelAnimationFrame(raf);
       if (hasRvfc) video.cancelVideoFrameCallback(vfc);
@@ -1271,7 +1364,7 @@ export async function startLiveCoach(opts: {
       video.pause();
       releaseStream();
       draw(null);
-      wake?.release().catch(() => undefined);
+      releaseWake();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     },
   };
@@ -1456,26 +1549,35 @@ export async function analyseVideo(opts: {
   const t0 = performance.now();
   let finished = false;
   let last = -1;
+  let rafId = 0;
+  let vfcId = 0;
   let resolveDone: (r: VideoResult) => void = () => undefined;
   const done = new Promise<VideoResult>((resolve) => {
     resolveDone = resolve;
   });
 
+  const hasRvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
   const finish = () => {
     if (finished) return;
     finished = true;
+    cancelAnimationFrame(rafId);
+    if (hasRvfc && typeof video.cancelVideoFrameCallback === 'function') {
+      video.cancelVideoFrameCallback(vfcId);
+    }
     video.pause();
     video.onended = null;
+    video.onloadedmetadata = null;
+    video.onerror = null;
     rec.add(analyser.endSet(), Math.max(last, 0));
     // Clear the last skeleton: the clip is replayed rep by rep afterwards.
     draw(null);
     resolveDone(rec.result());
   };
 
-  const hasRvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
   const next = () => {
-    if (hasRvfc) video.requestVideoFrameCallback((_now, meta) => step(meta.mediaTime));
-    else requestAnimationFrame(() => step(video.currentTime));
+    if (finished) return;
+    if (hasRvfc) vfcId = video.requestVideoFrameCallback((_now, meta) => step(meta.mediaTime));
+    else rafId = requestAnimationFrame(() => step(video.currentTime));
   };
   function step(mediaTime: number) {
     if (finished) return;
@@ -1521,9 +1623,21 @@ export async function analyseVideo(opts: {
   try {
     await video.play();
   } catch {
+    video.onended = null;
+    video.onloadedmetadata = null;
+    video.onerror = null;
     video.removeAttribute('src');
     URL.revokeObjectURL(url);
     throw new FormCheckError('bad-video', 'אי אפשר לנגן את הסרטון הזה. כדאי לנסות קובץ MP4.');
+  }
+  if (opts.isCancelled?.()) {
+    video.pause();
+    video.onended = null;
+    video.onloadedmetadata = null;
+    video.onerror = null;
+    video.removeAttribute('src');
+    URL.revokeObjectURL(url);
+    throw cancelled();
   }
   next();
   return {

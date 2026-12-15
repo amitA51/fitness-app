@@ -64,15 +64,29 @@ export function createViewVote(windowMs = 1000) {
     },
     /** The share of recent frames that voted `v` (0–1). */
     share(v: ViewVote): number {
-      if (!recent.length) return 0;
-      return recent.filter((x) => x.v === v).length / recent.length;
+      const len = recent.length;
+      if (!len) return 0;
+      let count = 0;
+      for (let i = 0; i < len; i++) {
+        if (recent[i]?.v === v) count += 1;
+      }
+      return count / len;
     },
     /** The most common recent vote. */
     get top(): ViewVote | null {
-      const n = { side: 0, front: 0, slant: 0 };
-      for (const x of recent) n[x.v] += 1;
-      const best = (Object.keys(n) as ViewVote[]).sort((a, b) => n[b] - n[a])[0];
-      return best && n[best] ? best : null;
+      let side = 0;
+      let front = 0;
+      let slant = 0;
+      for (let i = 0; i < recent.length; i++) {
+        const v = recent[i]?.v;
+        if (v === 'side') side += 1;
+        else if (v === 'front') front += 1;
+        else if (v === 'slant') slant += 1;
+      }
+      if (side === 0 && front === 0 && slant === 0) return null;
+      if (side >= front && side >= slant) return 'side';
+      if (front >= slant) return 'front';
+      return 'slant';
     },
     reset() {
       recent.length = 0;

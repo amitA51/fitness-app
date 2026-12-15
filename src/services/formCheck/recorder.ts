@@ -18,6 +18,8 @@ const DEFAULT_VIDEO_BPS = 2_500_000;
 const FALLBACK_WIDTH = 640;
 const FALLBACK_HEIGHT = 360;
 const TIMESLICE_MS = 250;
+/** Safety fallback if a mobile WebView drops MediaRecorder's onstop event. */
+const STOP_FALLBACK_MS = 2500;
 
 const MP4_CANDIDATES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4'] as const;
 const WEBM_CANDIDATES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'] as const;
@@ -137,6 +139,7 @@ export function createSetRecorder(opts: SetRecorderOptions): SetRecorder {
   let recording = false;
   let disposed = false;
   let pendingStop: Promise<RecordedClip | null> | null = null;
+  let cancelPendingStop: (() => void) | null = null;
 
   const clearTimer = () => {
     if (timer != null) {
@@ -165,10 +168,18 @@ export function createSetRecorder(opts: SetRecorderOptions): SetRecorder {
       ctx.scale(-1, 1);
     }
     if (video.readyState >= 2) {
-      ctx.drawImage(video, 0, 0, W, H);
+      try {
+        ctx.drawImage(video, 0, 0, W, H);
+      } catch {
+        // Ignore transient decode errors during camera switches or stream restarts.
+      }
     }
     if (overlayCanvas && overlayCanvas.width > 0 && overlayCanvas.height > 0) {
-      ctx.drawImage(overlayCanvas, 0, 0, W, H);
+      try {
+        ctx.drawImage(overlayCanvas, 0, 0, W, H);
+      } catch {
+        // Ignore transient canvas errors.
+      }
     }
     ctx.restore();
   };
@@ -233,6 +244,14 @@ export function createSetRecorder(opts: SetRecorderOptions): SetRecorder {
       rec.ondataavailable = (ev: BlobEvent) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
+      // Handle mid-recording encoder failures so timer and capture tracks never leak.
+      rec.onerror = () => {
+        recording = false;
+        clearTimer();
+        stopCaptureStream();
+        if (mediaRecorder === rec) mediaRecorder = null;
+        chunks = [];
+      };
 
       try {
         rec.start(TIMESLICE_MS);
@@ -284,18 +303,26 @@ export function createSetRecorder(opts: SetRecorderOptions): SetRecorder {
 
       pendingStop = new Promise<RecordedClip | null>((resolve) => {
         let settled = false;
+        let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
         const finish = (clip: RecordedClip | null) => {
           if (settled) return;
           settled = true;
+          if (fallbackTimer != null) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+          }
+          cancelPendingStop = null;
           pendingStop = null;
           resolve(clip);
         };
+        cancelPendingStop = () => finish(null);
 
         if (rec.state === 'inactive') {
           finish(buildClip());
           return;
         }
 
+        fallbackTimer = setTimeout(() => finish(buildClip()), STOP_FALLBACK_MS);
         rec.onstop = () => finish(buildClip());
         rec.onerror = () => {
           stopCaptureStream();
@@ -318,6 +345,7 @@ export function createSetRecorder(opts: SetRecorderOptions): SetRecorder {
       disposed = true;
       recording = false;
       clearTimer();
+      cancelPendingStop?.();
       if (mediaRecorder) {
         mediaRecorder.onstop = null;
         mediaRecorder.onerror = null;

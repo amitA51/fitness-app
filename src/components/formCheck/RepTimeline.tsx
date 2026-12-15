@@ -1,13 +1,11 @@
-// RepTimeline — one chip per counted rep (number, how long it took, the fault
-// if any), an optional movement trace for analysed clips, and a one-line tempo
-// read-out. Tapping a chip seeks the clip to that rep. The per-rep replay and
-// timing idea comes from KineticAI (github.com/omkute101/KineticAI) — the idea
-// only; the code is ours.
+// RepTimeline — one chip per counted rep (number, duration/tempo split, fault),
+// an optional movement trace for analysed clips, and a concise RIR/tempo readout.
 import { AlertTriangle, Check } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { tempoInsight } from '../../services/formCheck/report';
 import { RULE } from '../../services/formCheck/rules';
 import type { RecordedRep } from '../../services/formCheck/session';
+import './formCheck.css';
 
 interface RepTimelineProps {
   reps: readonly RecordedRep[];
@@ -40,8 +38,8 @@ function Trace({
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
     for (const p of pts) {
-      lo = Math.min(lo, p.v);
-      hi = Math.max(hi, p.v);
+      if (p.v < lo) lo = p.v;
+      if (p.v > hi) hi = p.v;
     }
     const span = hi - lo || 1;
     return pts
@@ -52,8 +50,8 @@ function Trace({
       })
       .join(' ');
   }, [trace, duration]);
+
   if (!path) return null;
-  // Time runs left → right even in RTL, like every chart in the app.
   return (
     <div dir="ltr">
       <svg
@@ -95,25 +93,20 @@ export const RepTimeline = memo<RepTimelineProps>(
   ({ reps, selected, onSelect, trace, duration }) => {
     const tempo = useMemo(() => tempoInsight(reps), [reps]);
     if (!reps.length) return null;
+
+    const rirZoneCls =
+      tempo?.rirZone === 'near-failure'
+        ? 'fc-rir-pill--near-failure'
+        : tempo?.rirZone === 'reserve'
+          ? 'fc-rir-pill--reserve'
+          : '';
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {trace && duration ? (
           <Trace trace={trace} duration={duration} reps={reps} selected={selected} />
         ) : null}
-        <ol
-          aria-label="החזרות בסט"
-          className="scroll-fade-end"
-          style={{
-            display: 'flex',
-            gap: 6,
-            overflowX: 'auto',
-            margin: 0,
-            padding: '2px 0 4px',
-            paddingInlineEnd: 24,
-            listStyle: 'none',
-            scrollbarWidth: 'none',
-          }}
-        >
+        <ol aria-label="החזרות בסט" className="fc-rep-list scroll-fade-end">
           {reps.map((r) => {
             const fault = r.faults[0];
             const label = fault
@@ -125,12 +118,13 @@ export const RepTimeline = memo<RepTimelineProps>(
                   : 'טובה';
             const isSel = selected === r.n;
             const slowest = tempo && tempo.slowest.n === r.n && reps.length >= 3;
+            const eccMs = r.eccentricMs;
+            const conMs = r.concentricMs;
             const hasSplit =
-              typeof r.eccentricMs === 'number' &&
-              typeof r.concentricMs === 'number' &&
-              (r.eccentricMs > 0 || r.concentricMs > 0);
-            const eccS = hasSplit ? (r.eccentricMs! / 1000).toFixed(1) : null;
-            const conS = hasSplit ? (r.concentricMs! / 1000).toFixed(1) : null;
+              typeof eccMs === 'number' && typeof conMs === 'number' && (eccMs > 0 || conMs > 0);
+            const eccS = hasSplit ? (eccMs / 1000).toFixed(1) : null;
+            const conS = hasSplit ? (conMs / 1000).toFixed(1) : null;
+
             const content = (
               <>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -158,48 +152,27 @@ export const RepTimeline = memo<RepTimelineProps>(
                   </span>
                 </span>
                 {hasSplit ? (
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 600,
-                      lineHeight: 1.15,
-                      color: 'var(--fs-accent)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                  <span dir="ltr" className="kinetic-number fc-rep-split">
                     {eccS}↓ · {conS}↑
                   </span>
                 ) : (
-                  <span dir="ltr" className="kinetic-number" style={{ fontSize: 11, opacity: 0.8 }}>
+                  <span dir="ltr" className="kinetic-number fc-rep-duration">
                     {r.durationS.toFixed(1)}″
                   </span>
                 )}
-                <span style={{ fontSize: 11, whiteSpace: 'nowrap', opacity: 0.92 }}>
-                  {slowest && !fault ? 'הכי איטית' : label}
-                </span>
+                <span className="fc-rep-label">{slowest && !fault ? 'הכי איטית' : label}</span>
               </>
             );
-            const style = {
-              display: 'flex',
-              flexDirection: 'column' as const,
-              alignItems: 'center',
-              gap: 2,
-              minWidth: hasSplit ? 80 : 64,
-              minHeight: 44,
-              padding: '6px 9px',
-              borderRadius: 'var(--radius-lg)',
-              color: 'var(--color-ink-on-dark)',
-              background: isSel ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)',
-              border: `1px solid ${
-                isSel
-                  ? 'var(--fs-accent)'
-                  : fault
-                    ? 'color-mix(in srgb, var(--fs-warn) 55%, transparent)'
-                    : 'rgba(255,255,255,0.12)'
-              }`,
-            };
+
+            const chipCls = [
+              'fc-rep-chip',
+              hasSplit ? 'fc-rep-chip--split' : '',
+              fault ? 'fc-rep-chip--fault' : '',
+              isSel ? 'fc-rep-chip--selected' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+
             return (
               <li key={r.n}>
                 {onSelect ? (
@@ -212,59 +185,22 @@ export const RepTimeline = memo<RepTimelineProps>(
                         ? `חזרה ${r.n}, ירידה ${eccS} שניות ועלייה ${conS} שניות, ${label}`
                         : `חזרה ${r.n}, ${r.durationS.toFixed(1)} שניות, ${label}`
                     }
-                    className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                    style={style}
+                    className={`fc-btn-press ${chipCls}`}
                   >
                     {content}
                   </button>
                 ) : (
-                  <div style={style}>{content}</div>
+                  <div className={chipCls}>{content}</div>
                 )}
               </li>
             );
           })}
         </ol>
+
         {tempo && (
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             {tempo.rirEstimateHe && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '3px 10px',
-                  borderRadius: 'var(--radius-full)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  whiteSpace: 'nowrap',
-                  color:
-                    tempo.rirZone === 'near-failure'
-                      ? 'var(--fs-warn)'
-                      : tempo.rirZone === 'reserve'
-                        ? 'var(--fs-accent)'
-                        : 'var(--color-ink-on-dark)',
-                  background:
-                    tempo.rirZone === 'near-failure'
-                      ? 'color-mix(in srgb, var(--fs-warn) 16%, rgba(255,255,255,0.06))'
-                      : tempo.rirZone === 'reserve'
-                        ? 'color-mix(in srgb, var(--fs-accent) 16%, rgba(255,255,255,0.06))'
-                        : 'rgba(255,255,255,0.1)',
-                  border: `1px solid ${
-                    tempo.rirZone === 'near-failure'
-                      ? 'color-mix(in srgb, var(--fs-warn) 44%, transparent)'
-                      : tempo.rirZone === 'reserve'
-                        ? 'color-mix(in srgb, var(--fs-accent) 40%, transparent)'
-                        : 'rgba(255,255,255,0.16)'
-                  }`,
-                }}
-              >
+              <span className={`fc-rir-pill ${rirZoneCls}`.trim()}>
                 <span>{tempo.rirEstimateHe}</span>
                 {tempo.velocityLossPct != null && tempo.velocityLossPct > 0 && (
                   <span dir="ltr" className="kinetic-number" style={{ opacity: 0.88 }}>
@@ -274,7 +210,12 @@ export const RepTimeline = memo<RepTimelineProps>(
               </span>
             )}
             <p
-              style={{ margin: 0, fontSize: 13, color: 'var(--color-ink-on-dark)', opacity: 0.86 }}
+              style={{
+                margin: 0,
+                fontSize: 13,
+                color: 'var(--color-ink-on-dark)',
+                opacity: 0.86,
+              }}
             >
               {tempo.note}
             </p>

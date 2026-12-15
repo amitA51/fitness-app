@@ -141,9 +141,11 @@ export function createSpeaker(
       synth.cancel();
       urgentBusy = urgent;
       const id = ++current;
-      u.onend = () => {
+      const done = () => {
         if (id === current) urgentBusy = false;
       };
+      u.onend = done;
+      u.onerror = done;
     }
     synth.speak(u);
   };

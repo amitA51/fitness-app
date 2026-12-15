@@ -1,13 +1,6 @@
 // FormCheckOverlay — full-screen camera form check for the exercise on screen.
-// Two ways in: the live camera during the set, or a clip from the gallery.
-// Opened from the active-workout exercise card; it writes the counted reps
-// (or hold seconds) into the current set and can finish the set. It follows
-// the workout: when the workout moves on, the open camera moves on with it.
-//
-// Credits: the movement rules, thresholds and flow are ported from IronM
-// (github.com/thetahealth/ironm, Apache-2.0); per-rep replay/timing is an idea
-// from KineticAI (github.com/omkute101/KineticAI). Pose detection: Google
-// MediaPipe (Apache-2.0). See NOTICE.md.
+// Two ways in: live camera during the set, or a clip from the gallery.
+// Follows the active workout when the exercise moves on.
 import { X } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,7 +10,9 @@ import { useOptionalRestControls } from '../workout/core/WorkoutContext';
 import { CameraWeight, type CameraWeightControl } from './CameraWeight';
 import { LiveCameraPanel } from './LiveCameraPanel';
 import { VideoAnalysisPanel } from './VideoAnalysisPanel';
-import { INK, STAGE_BG, Segmented } from './formCheckUi';
+import { hebrewOf } from './formCheckHelpers';
+import { Segmented } from './formCheckUi';
+import './formCheck.css';
 
 interface FormCheckOverlayProps {
   isOpen: boolean;
@@ -55,16 +50,15 @@ const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'video', label: 'סרטון מהגלריה' },
 ];
 
-const hebrewOf = (name: string) => {
-  const idx = name.indexOf('|');
-  return (idx >= 0 ? name.slice(0, idx) : name).trim();
+type OverlayBodyProps = Omit<FormCheckOverlayProps, 'isOpen'> & {
+  title: string;
+  initialTab: Tab;
 };
 
-export const FormCheckOverlay = memo<FormCheckOverlayProps>(
+const FormCheckOverlayBody = memo<OverlayBodyProps>(
   ({
-    isOpen,
     onClose,
-    exerciseName,
+    title,
     exerciseId,
     setIndex,
     setNumber,
@@ -76,25 +70,25 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
     onCount,
     onCompleteSet,
     onNext,
-    initialTab = 'live',
+    initialTab,
   }) => {
     const navigate = useNavigate();
-    const [tab, setTab] = useState<Tab>(initialTab);
-    const [prevOpen, setPrevOpen] = useState(isOpen);
-    const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
-    // A clip belongs to the exercise it was checked for: when the workout
-    // moves on, go back to the live camera (which follows it).
-    const [tabExercise, setTabExercise] = useState(exerciseId);
+    // User's manual tab override scoped to the active exerciseId; automatically
+    // reverts to initialTab / 'live' when the workout moves on to a new exercise.
+    const [selection, setSelection] = useState<{
+      exerciseId: string | undefined;
+      tab: Tab;
+    } | null>(null);
 
-    if (isOpen !== prevOpen || initialTab !== prevInitialTab) {
-      setPrevOpen(isOpen);
-      setPrevInitialTab(initialTab);
-      if (isOpen) setTab(initialTab);
-      if (tabExercise !== exerciseId) setTabExercise(exerciseId);
-    } else if (tabExercise !== exerciseId) {
-      setTabExercise(exerciseId);
-      setTab('live');
-    }
+    const activeTab: Tab =
+      selection && selection.exerciseId === exerciseId ? selection.tab : initialTab;
+
+    const handleSelectTab = useCallback(
+      (next: Tab) => {
+        setSelection({ exerciseId, tab: next });
+      },
+      [exerciseId]
+    );
 
     const handleAskCoach = useCallback(
       (report: string) => {
@@ -104,114 +98,94 @@ export const FormCheckOverlay = memo<FormCheckOverlayProps>(
       [navigate, onClose]
     );
 
-    // The rest timer lives behind this full-screen view: show it here too.
     const rest = useOptionalRestControls();
-    const title = hebrewOf(exerciseName);
 
+    return (
+      <div dir="rtl" className="min-h-screen min-h-[100dvh] fc-overlay-shell">
+        <header className="fc-overlay-header">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="סגירת בדיקת התנועה"
+            className="fc-btn-press fc-icon-circle-btn"
+          >
+            <X size={20} aria-hidden />
+          </button>
+          <div className="fc-overlay-title-col">
+            {setLabel ? (
+              <span className="fc-overlay-set-label">{setLabel}</span>
+            ) : (
+              <span className="fc-overlay-subtitle">בדיקת תנועה</span>
+            )}
+            <h2 className="fc-overlay-heading">{title}</h2>
+          </div>
+          {weight && <CameraWeight {...weight} />}
+        </header>
+
+        {kind && (
+          <Segmented
+            label="מקור הווידאו"
+            value={activeTab}
+            options={TABS}
+            onChange={handleSelectTab}
+          />
+        )}
+
+        {activeTab === 'live' || !kind ? (
+          <LiveCameraPanel
+            key="live"
+            exerciseId={exerciseId}
+            setIndex={setIndex}
+            setNumber={setNumber}
+            warmup={warmup}
+            exerciseName={title}
+            kind={kind}
+            canLog={canLog}
+            onCount={onCount}
+            onCompleteSet={onCompleteSet}
+            onClose={onClose}
+            onNext={onNext}
+            rest={rest}
+            onAskCoach={handleAskCoach}
+          />
+        ) : (
+          <VideoAnalysisPanel
+            key={`video-${exerciseId ?? ''}`}
+            exerciseName={title}
+            kind={kind}
+            canLog={canLog}
+            onCount={onCount}
+            onAskCoach={handleAskCoach}
+          />
+        )}
+      </div>
+    );
+  }
+);
+
+FormCheckOverlayBody.displayName = 'FormCheckOverlayBody';
+
+export const FormCheckOverlay = memo<FormCheckOverlayProps>(
+  ({ isOpen, initialTab = 'live', exerciseName, ...rest }) => {
+    const title = hebrewOf(exerciseName);
     return (
       <ModalOverlay
         isOpen={isOpen}
-        onClose={onClose}
+        onClose={rest.onClose}
         variant="fullscreen"
         zLevel="extreme"
         closeOnBackdropClick={false}
         ariaLabel={`בדיקת תנועה במצלמה: ${title}`}
       >
-        <div
-          dir="rtl"
-          className="min-h-screen min-h-[100dvh]"
-          style={{
-            width: '100%',
-            height: '100dvh',
-            maxWidth: 720,
-            marginInline: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            padding:
-              'calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px)',
-            background: STAGE_BG,
-            color: INK,
-            overflow: 'hidden',
-          }}
-        >
-          <header style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="סגירת בדיקת התנועה"
-              className="active:scale-[0.98] transition-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 'var(--radius-full)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'rgba(255,255,255,0.1)',
-                color: INK,
-              }}
-            >
-              <X size={20} aria-hidden />
-            </button>
-            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              {setLabel ? (
-                <span
-                  style={{ fontSize: 14, fontWeight: 600, opacity: 0.85, whiteSpace: 'nowrap' }}
-                >
-                  {setLabel}
-                </span>
-              ) : (
-                <span style={{ fontSize: 12, opacity: 0.7 }}>בדיקת תנועה</span>
-              )}
-              <h2
-                style={{
-                  margin: 0,
-                  color: INK,
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 18,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {title}
-              </h2>
-            </div>
-            {weight && <CameraWeight {...weight} />}
-          </header>
-
-          {kind && <Segmented label="מקור הווידאו" value={tab} options={TABS} onChange={setTab} />}
-
-          {tab === 'live' || !kind ? (
-            <LiveCameraPanel
-              key="live"
-              exerciseId={exerciseId}
-              setIndex={setIndex}
-              setNumber={setNumber}
-              warmup={warmup}
-              exerciseName={title}
-              kind={kind}
-              canLog={canLog}
-              onCount={onCount}
-              onCompleteSet={onCompleteSet}
-              onClose={onClose}
-              onNext={onNext}
-              rest={rest}
-              onAskCoach={handleAskCoach}
-            />
-          ) : (
-            <VideoAnalysisPanel
-              key={`video-${exerciseId ?? ''}`}
-              exerciseName={title}
-              kind={kind}
-              canLog={canLog}
-              onCount={onCount}
-              onAskCoach={handleAskCoach}
-            />
-          )}
-        </div>
+        {isOpen && (
+          <FormCheckOverlayBody
+            key={`open-${initialTab}`}
+            {...rest}
+            exerciseName={exerciseName}
+            title={title}
+            initialTab={initialTab}
+          />
+        )}
       </ModalOverlay>
     );
   }

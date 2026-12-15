@@ -282,4 +282,41 @@ describe('createSetRecorder', () => {
     expect(stopTrack).toHaveBeenCalledTimes(1);
     expect(revokeObjectUrlSpy).not.toHaveBeenCalled();
   });
+
+  it('cleans up timer and capture stream immediately if MediaRecorder emits an error mid-recording', () => {
+    const video = {
+      readyState: 4,
+      videoWidth: 960,
+      videoHeight: 540,
+    } as unknown as HTMLVideoElement;
+    const recorder = createSetRecorder({ video });
+    expect(recorder.start()).toBe(true);
+    const active = FakeMediaRecorder.instances[0];
+    expect(active?.onerror).toBeTypeOf('function');
+    active?.onerror?.(new Event('error'));
+    expect(recorder.isRecording).toBe(false);
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    const drawsAfterError = fakeCtx.drawImage.mock.calls.length;
+    vi.advanceTimersByTime(300);
+    expect(fakeCtx.drawImage.mock.calls.length).toBe(drawsAfterError);
+    recorder.dispose();
+  });
+
+  it('resolves pending stop() with null if dispose() is called before onstop fires', async () => {
+    const video = {
+      readyState: 4,
+      videoWidth: 960,
+      videoHeight: 540,
+    } as unknown as HTMLVideoElement;
+    const recorder = createSetRecorder({ video });
+    expect(recorder.start()).toBe(true);
+    const active = FakeMediaRecorder.instances[0]!;
+    // Simulate a WebView where stop() delays onstop asynchronously.
+    active.stop = () => {
+      active.state = 'inactive';
+    };
+    const pending = recorder.stop();
+    recorder.dispose();
+    expect(await pending).toBeNull();
+  });
 });

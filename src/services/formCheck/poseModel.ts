@@ -92,10 +92,32 @@ export function loadPoseModel(): Promise<PoseModel> {
             const res = lm.detectForVideo(frame, stamp(timestampMs));
             const first = res.landmarks?.[0];
             if (!first) return null;
-            world = res.worldLandmarks?.[0]?.map((p) => ({ x: p.x, y: p.y, z: p.z })) ?? null;
-            return first.map((p) => ({ x: p.x, y: p.y, visibility: p.visibility ?? 1 }));
+            const rawWorld = res.worldLandmarks?.[0];
+            if (rawWorld) {
+              const wLen = rawWorld.length;
+              const nextWorld = new Array<Point3>(wLen);
+              for (let i = 0; i < wLen; i++) {
+                const p = rawWorld[i];
+                if (p) nextWorld[i] = { x: p.x, y: p.y, z: p.z };
+              }
+              world = nextWorld;
+            } else {
+              world = null;
+            }
+            const len = first.length;
+            const out = new Array<Landmark>(len);
+            for (let i = 0; i < len; i++) {
+              const p = first[i];
+              if (p) out[i] = { x: p.x, y: p.y, visibility: p.visibility ?? 1 };
+            }
+            return out;
           } catch (err) {
             if (onCpu) {
+              try {
+                lm.close();
+              } catch {
+                // Ignore close error on already-failed detector.
+              }
               loading = null; // next open starts a fresh detector
               throw err;
             }
