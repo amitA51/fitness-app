@@ -152,6 +152,7 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
             </span>
             {bestSet && (
               <span
+                dir="rtl"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
@@ -159,10 +160,16 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
                   color: 'var(--fs-ink)',
                   fontWeight: 600,
                   fontVariantNumeric: 'tabular-nums',
-                  direction: 'ltr',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {bestSet.weight} ק״ג × {bestSet.reps}
+                <bdi dir="ltr" className="kinetic-number">
+                  {bestSet.weight}
+                </bdi>{' '}
+                ק״ג ×{' '}
+                <bdi dir="ltr" className="kinetic-number">
+                  {bestSet.reps}
+                </bdi>
               </span>
             )}
             {!bestSet && modeLine && (

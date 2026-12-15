@@ -85,8 +85,8 @@ const GLASS_PILL: CSSProperties = {
   padding: '0 10px',
   borderRadius: 'var(--radius-full)',
   background: 'rgba(10, 14, 15, 0.68)',
-  backdropFilter: 'saturate(180%) blur(16px)',
-  WebkitBackdropFilter: 'saturate(180%) blur(16px)',
+  backdropFilter: 'saturate(180%) blur(10px)',
+  WebkitBackdropFilter: 'saturate(180%) blur(10px)',
   border: '1px solid rgba(255, 255, 255, 0.16)',
   color: INK,
   fontSize: 12,
@@ -179,8 +179,8 @@ function HudIconButton({
         alignItems: 'center',
         justifyContent: 'center',
         background: bg,
-        backdropFilter: 'saturate(180%) blur(16px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(16px)',
+        backdropFilter: 'saturate(180%) blur(10px)',
+        WebkitBackdropFilter: 'saturate(180%) blur(10px)',
         border,
         color,
         boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
@@ -306,12 +306,11 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
         ? {
             position: 'absolute',
             top: 12,
-            insetInlineEnd: 12,
-            maxWidth: 'calc(100% - 144px)',
+            insetInline: 12,
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: 6,
+            alignItems: 'stretch',
+            gap: 8,
             pointerEvents: 'none',
             zIndex: 3,
           }
@@ -319,7 +318,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-end',
-            gap: 6,
+            gap: 8,
           };
 
     return (
@@ -329,18 +328,21 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
         className={className}
         style={containerStyle}
       >
-        {/* Row 1: Telemetry pills (view/tracking, live angle, live form score) */}
+        {/* Row 1: Telemetry pills opposite BigCount (padded from inline-start so BigCount stays clear) */}
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'flex-end',
+            alignContent: 'flex-start',
+            alignItems: 'center',
             gap: 6,
-            pointerEvents: 'auto',
+            ...(layout === 'overlay' ? { paddingInlineStart: 122, minHeight: 56 } : undefined),
+            pointerEvents: 'none',
           }}
         >
           {/* View & framing status pill */}
-          <span aria-label={viewAriaLabel} style={GLASS_PILL}>
+          <span aria-label={viewAriaLabel} style={{ ...GLASS_PILL, pointerEvents: 'auto' }}>
             <span
               aria-hidden
               style={{
@@ -380,6 +382,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
               aria-label={`סימטריה דו-צדדית: ${roundedSymmetry} אחוז`}
               style={{
                 ...GLASS_PILL,
+                pointerEvents: 'auto',
                 border: `1px solid ${
                   isSymmetryWarn
                     ? 'color-mix(in srgb, var(--fs-warn) 56%, transparent)'
@@ -409,7 +412,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
                   ? `זווית ${jointName}: ${roundedAngle} מעלות`
                   : `זווית מפרק: ${roundedAngle} מעלות`
               }
-              style={GLASS_PILL}
+              style={{ ...GLASS_PILL, pointerEvents: 'auto' }}
             >
               {jointName && <span style={{ opacity: 0.78 }}>{jointName}</span>}
               <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700, color: INK }}>
@@ -424,6 +427,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
               aria-label={`ציון טכניקה חי: ${computed.score} אחוז`}
               style={{
                 ...GLASS_PILL,
+                pointerEvents: 'auto',
                 border: `1px solid ${scoreBorder}`,
                 color: scoreColor,
                 fontWeight: 700,
@@ -436,13 +440,15 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
           )}
         </div>
 
-        {/* Row 2: 44x44 translucent circular quick toggles */}
+        {/* Row 2: Single full-width row of 44x44 circular quick toggles (never wraps an orphan at 390px) */}
         <div
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
+            flexWrap: 'nowrap',
             justifyContent: 'flex-end',
+            alignItems: 'center',
             gap: 6,
+            alignSelf: 'flex-end',
             pointerEvents: 'auto',
           }}
         >
@@ -514,6 +520,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             aria-live="polite"
             style={{
               ...GLASS_PILL,
+              alignSelf: 'flex-end',
               height: 'auto',
               minHeight: 28,
               padding: '4px 10px',

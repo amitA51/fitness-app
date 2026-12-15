@@ -482,9 +482,10 @@ export function FormLabPage() {
     let judgedReps = 0;
     let cleanReps = 0;
     for (const g of historyGroups) {
-      if (g.trend.judgedReps > 0 && g.trend.cleanRepRate !== null) {
-        judgedReps += g.trend.judgedReps;
-        cleanReps += Math.round(g.trend.cleanRepRate * g.trend.judgedReps);
+      const { judgedReps: groupJudged, cleanRepRate } = g.trend;
+      if (groupJudged > 0 && cleanRepRate !== null) {
+        judgedReps += groupJudged;
+        cleanReps += Math.round(cleanRepRate * groupJudged);
       }
     }
 
@@ -974,13 +975,8 @@ export function FormLabPage() {
                 <div
                   role="group"
                   aria-label="סינון תרגילים לפי קבוצת שרירים"
-                  className="flex gap-2 overflow-x-auto pb-1 pe-5"
-                  style={{
-                    scrollbarWidth: 'none',
-                    maskImage: 'linear-gradient(to right, transparent 0px, black 22px, black 100%)',
-                    WebkitMaskImage:
-                      'linear-gradient(to right, transparent 0px, black 22px, black 100%)',
-                  }}
+                  className="scroll-fade-end flex gap-2 overflow-x-auto pb-1 pe-7"
+                  style={{ scrollbarWidth: 'none' }}
                 >
                   {FILTER_CATEGORIES.map((cat) => {
                     const isActive = activeCategory === cat.id;

@@ -584,6 +584,44 @@ export const WorkoutContent: React.FC<{
     [handleUpdateSetting]
   );
 
+  // Seed PlateCalculatorOverlay from the active set's visible display weight:
+  // explicit weight > visible ghost weight from last session > last completed set > 60 kg.
+  const plateCalcInitialWeight = useMemo(() => {
+    const curSet = derived.currentSet;
+    if (curSet && (curSet.weight ?? 0) > 0) {
+      return curSet.weight;
+    }
+    const curEx = derived.currentExercise;
+    if (
+      showGhostValues &&
+      curEx &&
+      curSet &&
+      !curSet.isWarmup &&
+      currentPreviousSets &&
+      currentPreviousSets.length > 0
+    ) {
+      const workingIdx = getWorkingSetIndex(curEx.sets ?? [], derived.activeSetIndex);
+      const prevMatch =
+        workingIdx >= 0
+          ? (currentPreviousSets[workingIdx] ?? currentPreviousSets[currentPreviousSets.length - 1])
+          : undefined;
+      if (prevMatch && (prevMatch.weight ?? 0) > 0) {
+        return prevMatch.weight;
+      }
+    }
+    const lastLoaded = curEx?.sets
+      ?.slice()
+      .reverse()
+      .find((s) => (s.weight ?? 0) > 0);
+    return lastLoaded?.weight || 60;
+  }, [
+    derived.currentSet,
+    derived.currentExercise,
+    derived.activeSetIndex,
+    showGhostValues,
+    currentPreviousSets,
+  ]);
+
   // "התחל סט הבא" from the rest timer: skip rest AND open the weight entry for
   // the next set in one tap, removing the skip-then-find-input step.
   const handleStartNextSet = useCallback(() => {
@@ -1136,7 +1174,7 @@ export const WorkoutContent: React.FC<{
         onOpenPlateCalcFromNumpad={handleOpenPlateCalcFromNumpad}
         showPlateCalc={state.showPlateCalc}
         onClosePlateCalc={handleClosePlateCalc}
-        currentSetWeight={derived.currentSet?.weight || 60}
+        currentSetWeight={plateCalcInitialWeight}
         onApplyPlateWeight={handleApplyPlateWeight}
         showFinishConfirm={showFinishConfirm}
         finishIntent={finishIntent}

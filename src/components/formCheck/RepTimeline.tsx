@@ -102,17 +102,16 @@ export const RepTimeline = memo<RepTimelineProps>(
         ) : null}
         <ol
           aria-label="החזרות בסט"
+          className="scroll-fade-end"
           style={{
             display: 'flex',
             gap: 6,
             overflowX: 'auto',
             margin: 0,
             padding: '2px 0 4px',
-            paddingInlineEnd: 18,
+            paddingInlineEnd: 24,
             listStyle: 'none',
             scrollbarWidth: 'none',
-            maskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
           }}
         >
           {reps.map((r) => {

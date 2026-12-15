@@ -277,9 +277,9 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
       <header
         className="w-full"
         style={{
-          background: 'color-mix(in srgb, var(--fs-bg) 86%, transparent)',
-          backdropFilter: 'saturate(180%) blur(20px)',
-          WebkitBackdropFilter: 'saturate(180%) blur(20px)',
+          background: 'color-mix(in srgb, var(--fs-bg) 88%, transparent)',
+          backdropFilter: 'saturate(160%) blur(10px)',
+          WebkitBackdropFilter: 'saturate(160%) blur(10px)',
           padding: '10px 16px',
           borderBottom: '1px solid var(--color-separator)',
           // backdrop-filter makes this header its own stacking context, so the

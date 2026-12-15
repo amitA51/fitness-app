@@ -351,7 +351,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           .filter((ex) => ex.bestSet)
           .sort((a, b) => (b.bestSet?.weight ?? 0) - (a.bestSet?.weight ?? 0))[0];
       if (top?.bestSet && top.name) {
-        headline = `${top.name} · ${top.bestSet.weight} ק״ג × ${top.bestSet.reps}`;
+        headline = `${splitExerciseName(top.name).primary} · ${top.bestSet.weight} ק״ג × ${top.bestSet.reps}`;
       }
     }
 
@@ -372,7 +372,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         .sort((a, b) => (b.bestSet?.weight ?? 0) - (a.bestSet?.weight ?? 0))[0];
     if (!candidate?.bestSet || !candidate.name) return null;
     return {
-      exerciseName: candidate.name,
+      exerciseName: splitExerciseName(candidate.name).primary,
       weight: candidate.bestSet.weight,
       reps: candidate.bestSet.reps,
     };
@@ -576,621 +576,688 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           maxHeight: '90dvh',
         }}
       >
-        {/* ── PREMIUM DARK MASTHEAD ── */}
+        {/* ── UNIFIED SCROLLABLE BODY (Hero + Tabs + Content + Secondary/Utility Actions) ──
+            Keeping only the primary "סיום" dock pinned at the bottom gives ~680px of
+            unobstructed viewport on 390×844 so the 4:5 Share Card Preview renders in full
+            without squeezing or peeking under a fixed tab bar. */}
         <div
-          ref={mastheadRef}
-          className="premium-dark-surface scrim-noise"
-          style={{
-            flexShrink: 0,
-            position: 'relative',
-            overflow: 'visible',
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-            backgroundImage: isPrCelebration
-              ? 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-signal) 16%, transparent) 0%, transparent 72%)'
-              : 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-accent) 16%, transparent) 0%, transparent 72%)',
-          }}
-        >
-          {/* Clean pill header row (replaces jarring dark-mode .chapter-break box) */}
-          <div
-            className="flex items-center justify-between gap-3 px-5 pt-4 pb-3"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                style={{
-                  background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-                  color: 'var(--fs-accent)',
-                  border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
-                  fontFamily: 'var(--font-body)',
-                }}
-              >
-                סיכום אימון
-              </span>
-              {isPrCelebration && (
-                <span
-                  data-testid="summary-pr-badge"
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                  style={{
-                    background: 'var(--fs-signal)',
-                    color: 'var(--color-on-mustard)',
-                    fontFamily: 'var(--font-body)',
-                    boxShadow: '0 2px 12px color-mix(in srgb, var(--fs-signal) 34%, transparent)',
-                  }}
-                >
-                  <Trophy size={12} strokeWidth={2.5} aria-hidden="true" />
-                  <span>{prsCount === 1 ? 'שיא אישי חדש' : `${prsCount} שיאים חדשים`}</span>
-                </span>
-              )}
-            </div>
-            <span
-              className="text-xs font-medium"
-              style={{ color: 'rgba(255,255,255,0.68)', fontFamily: 'var(--font-body)' }}
-            >
-              {dateLabel}
-            </span>
-          </div>
-
-          {/* Title area */}
-          <div className="px-5 pt-5 pb-5">
-            <h2
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 44,
-                color: 'var(--color-ink-on-dark)',
-                lineHeight: 0.96,
-                letterSpacing: '-0.03em',
-                // RTL: the screen title starts at the reading start — the RIGHT
-                // edge. The PR number keeps its own dir="ltr" on the inner span,
-                // so digits stay LTR without dragging the heading.
-                textAlign: 'start',
-              }}
-            >
-              {prsCount > 0 ? (
-                <>
-                  <span
-                    ref={headlineRef}
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      color: 'var(--fs-signal)',
-                      fontVariantNumeric: 'tabular-nums',
-                      fontSize: 56,
-                      fontWeight: 700,
-                      letterSpacing: '-0.023em',
-                      display: 'inline-block',
-                    }}
-                  >
-                    {prsCount}
-                  </span>
-                  <br />
-                  <span style={{ fontSize: 22, color: 'rgba(var(--text-on-navy-rgb), 0.78)' }}>
-                    {prsCount === 1 ? 'שיא חדש' : 'שיאים חדשים'}
-                  </span>
-                </>
-              ) : (
-                'אימון הושלם'
-              )}
-            </h2>
-
-            {/* Subtitle */}
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 500,
-                letterSpacing: '-0.01em',
-                color: 'rgba(255,255,255,0.8)',
-                marginTop: 8,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {pluralizeHe(stats.exerciseCount, HE_NOUNS.exercise)} ·{' '}
-              {pluralizeHe(stats.totalSets, HE_NOUNS.set)} ·{' '}
-              {stats.totalVolume > 0 ? (
-                <>
-                  <span dir="ltr" className="kinetic-number">
-                    {stats.totalVolume.toLocaleString()}
-                  </span>{' '}
-                  ק״ג
-                </>
-              ) : stats.totalReps > 0 ? (
-                pluralizeHe(stats.totalReps, HE_NOUNS.rep)
-              ) : (
-                '—'
-              )}{' '}
-              · {stats.durationSec > 0 ? formatDuration(stats.durationSec) : '—'}
-            </p>
-          </div>
-        </div>
-
-        {/* ── VIEW TABS (WAI-ARIA tablist with roving tabindex & RTL arrow keys) ── */}
-        <div
-          className="tab-row"
-          style={{ margin: '12px 20px 0', flexShrink: 0 }}
-          role="tablist"
-          aria-label="תצוגת סיכום אימון"
-        >
-          {(['overview', 'details'] as const).map((v, idx) => {
-            const isSelected = view === v;
-            return (
-              <button
-                key={v}
-                ref={(el) => {
-                  tabRefs.current[idx] = el;
-                }}
-                id={`${tabIdPrefix}-tab-${v}`}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-controls={`${tabIdPrefix}-panel-${v}`}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => setView(v)}
-                onKeyDown={(e) => {
-                  const nextIdx = arrowKeyTargetIndex(e.key, isRTL, idx, 2);
-                  if (nextIdx === null) return;
-                  e.preventDefault();
-                  const nextView = nextIdx === 0 ? 'overview' : 'details';
-                  setView(nextView);
-                  tabRefs.current[nextIdx]?.focus();
-                }}
-                className={`tab focus-ring${isSelected ? ' active' : ''}`}
-                style={{
-                  minHeight: 44,
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                {v === 'overview' ? 'סקירה' : 'פרטים'}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── CONTENT ── */}
-        <div
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col"
           style={{ background: 'var(--fs-bg)' }}
         >
-          <AnimatePresence mode="wait">
-            {view === 'overview' ? (
-              <m.div
-                key="overview"
-                id={`${tabIdPrefix}-panel-overview`}
-                role="tabpanel"
-                aria-labelledby={`${tabIdPrefix}-tab-overview`}
-                tabIndex={0}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.14 }}
-                className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
-              >
-                <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
-                  {/* Stats Grid */}
-                  <StatsGrid
-                    totalVolume={stats.totalVolume}
-                    duration={stats.duration}
-                    totalSets={stats.totalSets}
-                    prsCount={prsCount}
-                    caloriesBurned={session.caloriesBurned}
-                    comparison={comparison}
-                    startDelay={STATS_START}
-                  />
-
-                  {/* Session XP */}
-                  {xp > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                        padding: '14px 18px',
-                        background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
-                        border: '1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent)',
-                        borderRadius: 'var(--radius-card)',
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 10,
-                        }}
-                      >
-                        <span
-                          style={{ color: 'var(--fs-accent-text)', display: 'inline-flex' }}
-                          aria-hidden="true"
-                        >
-                          <Zap size={16} strokeWidth={2.5} />
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 700,
-                            fontSize: 18,
-                            color: 'var(--fs-ink)',
-                            letterSpacing: '-0.02em',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                          dir="ltr"
-                        >
-                          +{xp}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: 'var(--fs-muted)',
-                            letterSpacing: '-0.01em',
-                          }}
-                        >
-                          XP נצברו
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: 'var(--color-ink-on-accent)',
-                            background: 'var(--fs-accent)',
-                            borderRadius: 999,
-                            padding: '1px 9px',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          דרגה {level}
-                        </span>
-                        <div
-                          role="progressbar"
-                          tabIndex={-1}
-                          aria-valuenow={Math.round((intoLevel / levelSpan) * 100)}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={`התקדמות לדרגה ${level + 1}`}
-                          style={{
-                            flex: 1,
-                            height: 5,
-                            borderRadius: 999,
-                            background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: '100%',
-                              height: '100%',
-                              borderRadius: 999,
-                              background: 'var(--fs-accent)',
-                              transform: `scaleX(${Math.min(1, Math.max(0, intoLevel / levelSpan))})`,
-                              transformOrigin: 'var(--progress-fill-origin-inline-start)',
-                              transition: reduced
-                                ? 'none'
-                                : 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Workout Rating */}
-                  <div
+          {/* ── PREMIUM DARK MASTHEAD ── */}
+          <div
+            ref={mastheadRef}
+            className="premium-dark-surface scrim-noise"
+            style={{
+              flexShrink: 0,
+              position: 'relative',
+              overflow: 'hidden',
+              borderBottom: '1px solid rgba(255,255,255,0.08)',
+              backgroundImage: isPrCelebration
+                ? 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-signal) 16%, transparent) 0%, transparent 72%)'
+                : 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-accent) 16%, transparent) 0%, transparent 72%)',
+            }}
+          >
+            {/* Clean pill header row (replaces jarring dark-mode .chapter-break box) */}
+            <div
+              className="flex items-center justify-between gap-3 px-5 pt-4 pb-3"
+              style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                  style={{
+                    background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                    color: 'var(--fs-accent)',
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                    fontFamily: 'var(--font-body)',
+                  }}
+                >
+                  סיכום אימון
+                </span>
+                {isPrCelebration && (
+                  <span
+                    data-testid="summary-pr-badge"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
                     style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '16px',
-                      background: 'var(--fs-surface)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: '20px 14px 20px 14px',
-                      boxShadow: 'var(--elevation-1)',
+                      background: 'var(--fs-signal)',
+                      color: 'var(--color-on-mustard)',
+                      fontFamily: 'var(--font-body)',
+                      boxShadow: '0 2px 12px color-mix(in srgb, var(--fs-signal) 34%, transparent)',
                     }}
                   >
+                    <Trophy size={12} strokeWidth={2.5} aria-hidden="true" />
+                    <span>{prsCount === 1 ? 'שיא אישי חדש' : `${prsCount} שיאים חדשים`}</span>
+                  </span>
+                )}
+              </div>
+              <span
+                className="text-xs font-medium"
+                style={{ color: 'rgba(255,255,255,0.68)', fontFamily: 'var(--font-body)' }}
+              >
+                {dateLabel}
+              </span>
+            </div>
+
+            {/* Title area */}
+            <div className="px-5 pt-5 pb-5">
+              <h2
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 44,
+                  color: 'var(--color-ink-on-dark)',
+                  lineHeight: 0.96,
+                  letterSpacing: '-0.03em',
+                  // RTL: the screen title starts at the reading start — the RIGHT
+                  // edge. The PR number keeps its own dir="ltr" on the inner span,
+                  // so digits stay LTR without dragging the heading.
+                  textAlign: 'start',
+                }}
+              >
+                {prsCount > 0 ? (
+                  <>
                     <span
+                      ref={headlineRef}
+                      dir="ltr"
+                      className="kinetic-number"
                       style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 12.5,
+                        color: 'var(--fs-signal)',
+                        fontVariantNumeric: 'tabular-nums',
+                        fontSize: 56,
                         fontWeight: 700,
-                        letterSpacing: '-0.01em',
-                        color: 'var(--fs-muted)',
-                        alignSelf: 'stretch',
-                        textAlign: 'start',
+                        letterSpacing: '-0.023em',
+                        display: 'inline-block',
                       }}
                     >
-                      איך היה האימון?
+                      {prsCount}
                     </span>
-                    <div className="flex items-center justify-center gap-2 w-full">
-                      {[
-                        { label: 'קשה מאוד', value: 1 },
-                        { label: 'קשה', value: 2 },
-                        { label: 'טוב', value: 3 },
-                        { label: 'מעולה', value: 4 },
-                        { label: 'אגדי', value: 5 },
-                      ].map((r) => {
-                        const selected = workoutRating === r.value;
-                        return (
-                          <button
-                            key={r.value}
-                            type="button"
-                            onClick={() => setWorkoutRating(r.value)}
-                            aria-label={r.label}
-                            aria-pressed={selected}
-                            title={r.label}
-                            className="focus-ring flex-1 max-w-[56px] transition-[background-color,border-color,transform,color,box-shadow] duration-150 active:scale-95"
-                            style={{
-                              height: 48,
-                              display: 'grid',
-                              placeItems: 'center',
-                              fontFamily: 'var(--font-display)',
-                              fontSize: 19,
-                              fontWeight: 700,
-                              color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
-                              background: selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                              border: selected
-                                ? '1.5px solid var(--fs-accent)'
-                                : '1px solid var(--color-border)',
-                              borderRadius: 14,
-                              boxShadow: selected
-                                ? '0 4px 14px color-mix(in srgb, var(--fs-accent) 32%, transparent)'
-                                : 'none',
-                              cursor: 'pointer',
-                              transform: selected ? 'scale(1.06)' : 'scale(1)',
-                            }}
-                          >
-                            {r.value}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {workoutRating && (
-                      <span
-                        className="px-3 py-1 rounded-full text-xs font-bold"
+                    <br />
+                    <span style={{ fontSize: 22, color: 'rgba(var(--text-on-navy-rgb), 0.78)' }}>
+                      {prsCount === 1 ? 'שיא חדש' : 'שיאים חדשים'}
+                    </span>
+                  </>
+                ) : (
+                  'אימון הושלם'
+                )}
+              </h2>
+
+              {/* Subtitle */}
+              <p
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  letterSpacing: '-0.01em',
+                  color: 'rgba(255,255,255,0.8)',
+                  marginTop: 8,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {pluralizeHe(stats.exerciseCount, HE_NOUNS.exercise)} ·{' '}
+                {pluralizeHe(stats.totalSets, HE_NOUNS.set)} ·{' '}
+                {stats.totalVolume > 0 ? (
+                  <>
+                    <span dir="ltr" className="kinetic-number">
+                      {stats.totalVolume.toLocaleString()}
+                    </span>{' '}
+                    ק״ג
+                  </>
+                ) : stats.totalReps > 0 ? (
+                  pluralizeHe(stats.totalReps, HE_NOUNS.rep)
+                ) : (
+                  '—'
+                )}{' '}
+                · {stats.durationSec > 0 ? formatDuration(stats.durationSec) : '—'}
+              </p>
+            </div>
+          </div>
+
+          {/* ── VIEW TABS (WAI-ARIA tablist with roving tabindex & RTL arrow keys) ── */}
+          <div
+            className="tab-row"
+            style={{ margin: '12px 20px 0', flexShrink: 0 }}
+            role="tablist"
+            aria-label="תצוגת סיכום אימון"
+          >
+            {(['overview', 'details'] as const).map((v, idx) => {
+              const isSelected = view === v;
+              return (
+                <button
+                  key={v}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`${tabIdPrefix}-tab-${v}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-controls={`${tabIdPrefix}-panel-${v}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setView(v)}
+                  onKeyDown={(e) => {
+                    const nextIdx = arrowKeyTargetIndex(e.key, isRTL, idx, 2);
+                    if (nextIdx === null) return;
+                    e.preventDefault();
+                    const nextView = nextIdx === 0 ? 'overview' : 'details';
+                    setView(nextView);
+                    tabRefs.current[nextIdx]?.focus();
+                  }}
+                  className={`tab focus-ring${isSelected ? ' active' : ''}`}
+                  style={{
+                    minHeight: 44,
+                    letterSpacing: '-0.01em',
+                  }}
+                >
+                  {v === 'overview' ? 'סקירה' : 'פרטים'}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── CONTENT ── */}
+          <div className="px-5 pt-5 pb-4" style={{ background: 'var(--fs-bg)' }}>
+            <AnimatePresence mode="wait">
+              {view === 'overview' ? (
+                <m.div
+                  key="overview"
+                  id={`${tabIdPrefix}-panel-overview`}
+                  role="tabpanel"
+                  aria-labelledby={`${tabIdPrefix}-tab-overview`}
+                  tabIndex={0}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reduced ? 0 : 0.14 }}
+                  className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
+                >
+                  <div className="flex flex-col gap-5 lg:col-span-7 min-w-0">
+                    {/* Stats Grid */}
+                    <StatsGrid
+                      totalVolume={stats.totalVolume}
+                      duration={stats.duration}
+                      totalSets={stats.totalSets}
+                      prsCount={prsCount}
+                      caloriesBurned={session.caloriesBurned}
+                      comparison={comparison}
+                      startDelay={STATS_START}
+                    />
+
+                    {/* Session XP */}
+                    {xp > 0 && (
+                      <div
                         style={{
-                          fontFamily: 'var(--font-body)',
-                          background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
-                          color: 'var(--fs-accent-text)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                          padding: '14px 18px',
+                          background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+                          border: '1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent)',
+                          borderRadius: 'var(--radius-card)',
                         }}
                       >
-                        {
-                          ['', 'קשה מאוד', 'קשה', 'אימון טוב!', 'אימון מעולה!', 'אימון אגדי!'][
-                            workoutRating
-                          ]
-                        }
-                      </span>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 10,
+                          }}
+                        >
+                          <span
+                            style={{ color: 'var(--fs-accent-text)', display: 'inline-flex' }}
+                            aria-hidden="true"
+                          >
+                            <Zap size={16} strokeWidth={2.5} />
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-display)',
+                              fontWeight: 700,
+                              fontSize: 18,
+                              color: 'var(--fs-ink)',
+                              letterSpacing: '-0.02em',
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                            dir="ltr"
+                          >
+                            +{xp}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 13,
+                              fontWeight: 600,
+                              color: 'var(--fs-muted)',
+                              letterSpacing: '-0.01em',
+                            }}
+                          >
+                            XP נצברו
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: 'var(--color-ink-on-accent)',
+                              background: 'var(--fs-accent)',
+                              borderRadius: 999,
+                              padding: '1px 9px',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            דרגה {level}
+                          </span>
+                          <div
+                            role="progressbar"
+                            tabIndex={-1}
+                            aria-valuenow={Math.round((intoLevel / levelSpan) * 100)}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`התקדמות לדרגה ${level + 1}`}
+                            style={{
+                              flex: 1,
+                              height: 5,
+                              borderRadius: 999,
+                              background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                borderRadius: 999,
+                                background: 'var(--fs-accent)',
+                                transform: `scaleX(${Math.min(1, Math.max(0, intoLevel / levelSpan))})`,
+                                transformOrigin: 'var(--progress-fill-origin-inline-start)',
+                                transition: reduced
+                                  ? 'none'
+                                  : 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
                     )}
-                  </div>
-                  {/* What the camera saw (only when the workout was filmed) */}
-                  <CameraReviewCard startTime={session.startTime} endTime={session.endTime} />
-                  {/* AI Post-Workout Debrief Card (opt-in, isolated by boundary) */}
-                  {session.id && session.exercises && session.exercises.length > 0 && (
-                    <DebriefErrorBoundary>
-                      <WorkoutDebriefCard
-                        session={session as WorkoutSession}
-                        prNames={Array.from(prExercises)}
-                      />
-                    </DebriefErrorBoundary>
-                  )}
-                </div>
 
-                {/* Desktop inline-end summary column (5/12): Muscle map, exercise highlights & live share card preview */}
-                <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
-                  {workedMuscles.length > 0 && (
+                    {/* Workout Rating */}
                     <div
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 10,
-                        padding: '14px 16px',
-                        background: 'var(--fs-surface)',
-                        border: '1px solid var(--fs-surface-2)',
-                        borderRadius: 'var(--radius-inset)',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-body)',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          letterSpacing: '-0.01em',
-                          color: 'var(--fs-muted)',
-                          textAlign: 'start',
-                        }}
-                      >
-                        שרירים שעבדו
-                      </span>
-                      <MuscleMap primary={workedMuscles} />
-                    </div>
-                  )}
-
-                  {stats.exerciseStats.length > 0 && (
-                    <SummaryExerciseList
-                      exercises={stats.exerciseStats}
-                      prExercises={prExercises}
-                      maxItems={4}
-                      startDelay={EXERCISES_START}
-                    />
-                  )}
-
-                  {/* Optional expandable 4:5 Obsidian Share-Card Live Preview */}
-                  <WorkoutSharePreview
-                    shareStats={shareStats}
-                    isSharing={isSharingCard}
-                    onShareOrDownload={handleShareCard}
-                    onDownloaded={showDownloadedFeedback}
-                  />
-                </div>
-              </m.div>
-            ) : (
-              <m.div
-                key="details"
-                id={`${tabIdPrefix}-panel-details`}
-                role="tabpanel"
-                aria-labelledby={`${tabIdPrefix}-tab-details`}
-                tabIndex={0}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.14 }}
-                className="flex flex-col gap-2"
-              >
-                {stats.exerciseStats.map((ex, i) => {
-                  const isPrRow = prExercises.has(ex.name ?? '');
-                  return (
-                    <m.div
-                      key={ex.name ?? ''}
-                      initial={reduced ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={reduced ? { duration: 0 } : { delay: i * 0.04 }}
-                      style={{
-                        display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        padding: '14px 16px',
-                        background: isPrRow
-                          ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
-                          : 'var(--fs-surface)',
-                        border: isPrRow
-                          ? '1px solid color-mix(in srgb, var(--fs-accent) 44%, transparent)'
-                          : '1px solid var(--color-border)',
+                        gap: 10,
+                        padding: '16px',
+                        background: 'var(--fs-surface)',
+                        border: '1px solid var(--color-border)',
                         borderRadius: '20px 14px 20px 14px',
                         boxShadow: 'var(--elevation-1)',
                       }}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {isPrRow && (
-                          <CheckCircleIcon
-                            size={16}
-                            strokeWidth={2.5}
-                            aria-hidden="true"
-                            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-                          />
-                        )}
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          letterSpacing: '-0.01em',
+                          color: 'var(--fs-muted)',
+                          alignSelf: 'stretch',
+                          textAlign: 'start',
+                        }}
+                      >
+                        איך היה האימון?
+                      </span>
+                      <div className="flex items-center justify-center gap-2 w-full">
+                        {[
+                          { label: 'קשה מאוד', value: 1 },
+                          { label: 'קשה', value: 2 },
+                          { label: 'טוב', value: 3 },
+                          { label: 'מעולה', value: 4 },
+                          { label: 'אגדי', value: 5 },
+                        ].map((r) => {
+                          const selected = workoutRating === r.value;
+                          return (
+                            <button
+                              key={r.value}
+                              type="button"
+                              onClick={() => setWorkoutRating(r.value)}
+                              aria-label={r.label}
+                              aria-pressed={selected}
+                              title={r.label}
+                              className="focus-ring flex-1 max-w-[56px] transition-[background-color,border-color,transform,color,box-shadow] duration-150 active:scale-95"
+                              style={{
+                                height: 48,
+                                display: 'grid',
+                                placeItems: 'center',
+                                fontFamily: 'var(--font-display)',
+                                fontSize: 19,
+                                fontWeight: 700,
+                                color: selected
+                                  ? 'var(--color-ink-on-accent)'
+                                  : 'var(--fs-heading)',
+                                background: selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+                                border: selected
+                                  ? '1.5px solid var(--fs-accent)'
+                                  : '1px solid var(--color-border)',
+                                borderRadius: 14,
+                                boxShadow: selected
+                                  ? '0 4px 14px color-mix(in srgb, var(--fs-accent) 32%, transparent)'
+                                  : 'none',
+                                cursor: 'pointer',
+                                transform: selected ? 'scale(1.06)' : 'scale(1)',
+                              }}
+                            >
+                              {r.value}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {workoutRating && (
                         <span
-                          className="truncate"
+                          className="px-3 py-1 rounded-full text-xs font-bold"
                           style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 600,
-                            fontSize: 15,
-                            color: 'var(--fs-heading)',
-                            letterSpacing: '-0.01em',
+                            fontFamily: 'var(--font-body)',
+                            background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                            color: 'var(--fs-accent-text)',
                           }}
                         >
-                          {splitExerciseName(ex.name).primary}
+                          {
+                            ['', 'קשה מאוד', 'קשה', 'אימון טוב!', 'אימון מעולה!', 'אימון אגדי!'][
+                              workoutRating
+                            ]
+                          }
                         </span>
-                        {isPrRow && (
-                          <span
-                            className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                            style={{
-                              background: 'var(--fs-signal)',
-                              color: 'var(--color-on-mustard)',
-                              fontFamily: 'var(--font-body)',
-                            }}
-                          >
-                            <Trophy size={10} strokeWidth={2.5} aria-hidden="true" />
-                            שיא
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      )}
+                    </div>
+                    {/* What the camera saw (only when the workout was filmed) */}
+                    <CameraReviewCard startTime={session.startTime} endTime={session.endTime} />
+                    {/* AI Post-Workout Debrief Card (opt-in, isolated by boundary) */}
+                    {session.id && session.exercises && session.exercises.length > 0 && (
+                      <DebriefErrorBoundary>
+                        <WorkoutDebriefCard
+                          session={session as WorkoutSession}
+                          prNames={Array.from(prExercises)}
+                        />
+                      </DebriefErrorBoundary>
+                    )}
+                  </div>
+
+                  {/* Desktop inline-end summary column (5/12): Muscle map, exercise highlights & live share card preview */}
+                  <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
+                    {workedMuscles.length > 0 && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                          padding: '14px 16px',
+                          background: 'var(--fs-surface)',
+                          border: '1px solid var(--fs-surface-2)',
+                          borderRadius: 'var(--radius-inset)',
+                        }}
+                      >
                         <span
                           style={{
                             fontFamily: 'var(--font-body)',
-                            fontSize: 12.5,
-                            fontWeight: 500,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            letterSpacing: '-0.01em',
                             color: 'var(--fs-muted)',
+                            textAlign: 'start',
                           }}
                         >
-                          {pluralizeHe(ex.setsCompleted, HE_NOUNS.set)}
+                          שרירים שעבדו
                         </span>
-                        {ex.bestSet && (
-                          <span
-                            style={{
-                              fontFamily: 'var(--font-body)',
-                              fontSize: 13,
-                              fontWeight: 700,
-                              color: 'var(--fs-heading)',
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            <span dir="ltr" className="kinetic-number">
-                              {ex.bestSet.weight}
-                            </span>{' '}
-                            ק״ג ×{' '}
-                            <span dir="ltr" className="kinetic-number">
-                              {ex.bestSet.reps}
-                            </span>
-                          </span>
-                        )}
-                        {!ex.bestSet && ex.modeLine && (
-                          <span
-                            style={{
-                              fontFamily: 'var(--font-body)',
-                              fontSize: 13,
-                              fontWeight: 700,
-                              color: 'var(--fs-heading)',
-                              fontVariantNumeric: 'tabular-nums',
-                              unicodeBidi: 'isolate',
-                            }}
-                          >
-                            {ex.modeLine}
-                          </span>
-                        )}
+                        <MuscleMap primary={workedMuscles} />
                       </div>
-                    </m.div>
-                  );
-                })}
-              </m.div>
+                    )}
+
+                    {stats.exerciseStats.length > 0 && (
+                      <SummaryExerciseList
+                        exercises={stats.exerciseStats}
+                        prExercises={prExercises}
+                        maxItems={4}
+                        startDelay={EXERCISES_START}
+                      />
+                    )}
+
+                    {/* Optional expandable 4:5 Obsidian Share-Card Live Preview */}
+                    <WorkoutSharePreview
+                      shareStats={shareStats}
+                      isSharing={isSharingCard}
+                      onShareOrDownload={handleShareCard}
+                      onDownloaded={showDownloadedFeedback}
+                    />
+                  </div>
+                </m.div>
+              ) : (
+                <m.div
+                  key="details"
+                  id={`${tabIdPrefix}-panel-details`}
+                  role="tabpanel"
+                  aria-labelledby={`${tabIdPrefix}-tab-details`}
+                  tabIndex={0}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reduced ? 0 : 0.14 }}
+                  className="flex flex-col gap-2"
+                >
+                  {stats.exerciseStats.map((ex, i) => {
+                    const isPrRow = prExercises.has(ex.name ?? '');
+                    return (
+                      <m.div
+                        key={ex.name ?? ''}
+                        initial={reduced ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={reduced ? { duration: 0 } : { delay: i * 0.04 }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          padding: '14px 16px',
+                          background: isPrRow
+                            ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
+                            : 'var(--fs-surface)',
+                          border: isPrRow
+                            ? '1px solid color-mix(in srgb, var(--fs-accent) 44%, transparent)'
+                            : '1px solid var(--color-border)',
+                          borderRadius: '20px 14px 20px 14px',
+                          boxShadow: 'var(--elevation-1)',
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {isPrRow && (
+                            <CheckCircleIcon
+                              size={16}
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                              style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                            />
+                          )}
+                          <span
+                            className="truncate"
+                            style={{
+                              fontFamily: 'var(--font-display)',
+                              fontWeight: 600,
+                              fontSize: 15,
+                              color: 'var(--fs-heading)',
+                              letterSpacing: '-0.01em',
+                            }}
+                          >
+                            {splitExerciseName(ex.name).primary}
+                          </span>
+                          {isPrRow && (
+                            <span
+                              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                              style={{
+                                background: 'var(--fs-signal)',
+                                color: 'var(--color-on-mustard)',
+                                fontFamily: 'var(--font-body)',
+                              }}
+                            >
+                              <Trophy size={10} strokeWidth={2.5} aria-hidden="true" />
+                              שיא
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 12.5,
+                              fontWeight: 500,
+                              color: 'var(--fs-muted)',
+                            }}
+                          >
+                            {pluralizeHe(ex.setsCompleted, HE_NOUNS.set)}
+                          </span>
+                          {ex.bestSet && (
+                            <span
+                              style={{
+                                fontFamily: 'var(--font-body)',
+                                fontSize: 13,
+                                fontWeight: 700,
+                                color: 'var(--fs-heading)',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              <span dir="ltr" className="kinetic-number">
+                                {ex.bestSet.weight}
+                              </span>{' '}
+                              ק״ג ×{' '}
+                              <span dir="ltr" className="kinetic-number">
+                                {ex.bestSet.reps}
+                              </span>
+                            </span>
+                          )}
+                          {!ex.bestSet && ex.modeLine && (
+                            <span
+                              style={{
+                                fontFamily: 'var(--font-body)',
+                                fontSize: 13,
+                                fontWeight: 700,
+                                color: 'var(--fs-heading)',
+                                fontVariantNumeric: 'tabular-nums',
+                                unicodeBidi: 'isolate',
+                              }}
+                            >
+                              {ex.modeLine}
+                            </span>
+                          )}
+                        </div>
+                      </m.div>
+                    );
+                  })}
+                </m.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Secondary & utility actions scroll smoothly below content so the primary CTA stays compact */}
+          <div
+            className="flex flex-col gap-2 px-5 pt-2 pb-5"
+            style={{ background: 'var(--fs-bg)' }}
+          >
+            {onViewProgress && (
+              <button
+                type="button"
+                onClick={onViewProgress}
+                className="cta-ghost focus-ring w-full"
+              >
+                צפו בהתקדמות
+              </button>
             )}
-          </AnimatePresence>
+
+            {onRepeatWorkout && (
+              <button
+                type="button"
+                onClick={handleRepeat}
+                className="cta-secondary focus-ring w-full"
+              >
+                <RotateCcw size={15} strokeWidth={2.5} aria-hidden="true" />
+                חזרו על האימון
+              </button>
+            )}
+
+            {/* Utilities — deliberately the quietest tier. These three are
+                "maybe later" actions (share / export / keep as a template); the
+                user's actual next step is one of the buttons above/below. Quiet
+                text buttons keep them reachable (44px targets) without competing
+                with the primary CTA. */}
+            <div className="flex gap-1 pt-1">
+              <button
+                type="button"
+                onClick={handleShareCard}
+                disabled={isSharingCard}
+                aria-label={canNativeShareCard() ? 'שיתוף כרטיס אימון' : 'שמירת כרטיס אימון כתמונה'}
+                className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform whitespace-nowrap"
+                style={{
+                  ...utilityActionStyle,
+                  color: cardFeedback ? 'var(--fs-accent-text)' : utilityActionStyle.color,
+                  opacity: isSharingCard ? 0.6 : 1,
+                }}
+              >
+                {cardFeedback ? (
+                  <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+                ) : canNativeShareCard() ? (
+                  <Share2 size={14} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <Download size={14} strokeWidth={2.2} aria-hidden="true" />
+                )}
+                <span>{isSharingCard ? 'מכין כרטיס...' : 'שתפו כרטיס'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform whitespace-nowrap"
+                style={utilityActionStyle}
+              >
+                ייצאו CSV
+              </button>
+              {onSaveAsTemplate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // The handler may be async; a rejected promise must not become
+                    // an unhandled rejection — surface it as the save-failure toast.
+                    const result = onSaveAsTemplate();
+                    Promise.resolve(result).catch(() => {
+                      showToast('שמירת התבנית נכשלה. בדקו את החיבור ונסו שוב.', {
+                        variant: 'error',
+                      });
+                    });
+                  }}
+                  className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-transform whitespace-nowrap"
+                  style={utilityActionStyle}
+                >
+                  שמרו תבנית
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* ── FOOTER ACTIONS ── */}
+        {/* ── COMPACT PINNED PRIMARY FOOTER ("סיום" always 1 tap away) ── */}
         <div
-          className="flex flex-col gap-2 px-5 py-4"
+          className="flex flex-col gap-2 px-5 py-3.5"
           style={{
-            // The summary sheet already establishes the elevation context. A solid
-            // footer preserves its action boundary without sampling the backdrop again.
             background: 'var(--fs-bg)',
             borderTop: '0.5px solid var(--color-separator)',
             flexShrink: 0,
-            paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
           }}
         >
-          {/* Tier 1 — "סיום" owns the mint fill unconditionally. At the end of a
-              workout the default intent is "I'm done"; the forward detour to
-              Progress is tier 2 below, and self-hides when not wired. */}
-          <PrimaryAction label="סיום" onClick={onClose} />
-
-          {onViewProgress && (
-            <button type="button" onClick={onViewProgress} className="cta-ghost focus-ring w-full">
-              צפו בהתקדמות
-            </button>
-          )}
-
-          {onRepeatWorkout && (
-            <button
-              type="button"
-              onClick={handleRepeat}
-              className="cta-secondary focus-ring w-full"
-            >
-              <RotateCcw size={15} strokeWidth={2.5} aria-hidden="true" />
-              חזרו על האימון
-            </button>
-          )}
-
           {cardFeedback && (
             <div
               role="status"
@@ -1208,61 +1275,8 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             </div>
           )}
 
-          {/* Utilities — deliberately the quietest tier. These three are
-              "maybe later" actions (share / export / keep as a template); the
-              user's actual next step is one of the two buttons above. Rendering
-              them as filled/outlined `cta-secondary` pills put SIX actions at
-              near-equal weight in one footer, which is not a hierarchy. Quiet
-              text buttons keep them reachable (44px targets) without competing
-              with the primary CTA. */}
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={handleShareCard}
-              disabled={isSharingCard}
-              aria-label={canNativeShareCard() ? 'שיתוף כרטיס אימון' : 'שמירת כרטיס אימון כתמונה'}
-              className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
-              style={{
-                ...utilityActionStyle,
-                color: cardFeedback ? 'var(--fs-accent-text)' : utilityActionStyle.color,
-                opacity: isSharingCard ? 0.6 : 1,
-              }}
-            >
-              {cardFeedback ? (
-                <Check size={14} strokeWidth={2.4} aria-hidden="true" />
-              ) : canNativeShareCard() ? (
-                <Share2 size={14} strokeWidth={2.2} aria-hidden="true" />
-              ) : (
-                <Download size={14} strokeWidth={2.2} aria-hidden="true" />
-              )}
-              <span>{isSharingCard ? 'מכין כרטיס...' : 'שתפו כרטיס'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
-              style={utilityActionStyle}
-            >
-              ייצאו CSV
-            </button>
-            {onSaveAsTemplate && (
-              <button
-                type="button"
-                onClick={() => {
-                  // The handler may be async; a rejected promise must not become
-                  // an unhandled rejection — surface it as the save-failure toast.
-                  const result = onSaveAsTemplate();
-                  Promise.resolve(result).catch(() => {
-                    showToast('שמירת התבנית נכשלה. בדקו את החיבור ונסו שוב.', { variant: 'error' });
-                  });
-                }}
-                className="focus-ring active:scale-[0.98] transition-transform whitespace-nowrap"
-                style={utilityActionStyle}
-              >
-                שמרו תבנית
-              </button>
-            )}
-          </div>
+          {/* Tier 1 — "סיום" owns the mint fill unconditionally. */}
+          <PrimaryAction label="סיום" onClick={onClose} />
         </div>
       </m.div>
     </ModalOverlay>

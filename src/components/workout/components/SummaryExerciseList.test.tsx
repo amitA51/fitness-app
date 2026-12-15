@@ -65,4 +65,14 @@ describe('SummaryExerciseList — Hebrew count agreement', () => {
 
     expect(screen.getByText('+ 2 תרגילים נוספים')).toBeInTheDocument();
   });
+
+  it('splits bilingual pipe exercise names and renders weight×reps in RTL reading order', () => {
+    const { container } = renderList([exercise('סקוואט | Back Squat', 1)]);
+
+    expect(screen.getByText('סקוואט')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('|');
+    const metric = screen.getByText(/ק״ג ×/);
+    expect(metric).toHaveAttribute('dir', 'rtl');
+    expect(metric.textContent?.replace(/\s+/g, ' ').trim()).toBe('60 ק״ג × 8');
+  });
 });

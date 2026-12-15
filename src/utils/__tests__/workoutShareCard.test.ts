@@ -136,6 +136,17 @@ describe('workoutShareCard', () => {
     expect(tracker.fillStyles).toContain('#e2fb70');
   });
 
+  it('strips bilingual pipe suffix from topLift exerciseName on rendered card', async () => {
+    const canvas = await renderWorkoutShareCard({
+      ...SAMPLE_STATS,
+      topLift: { exerciseName: 'סקוואט | Back Squat', weight: 120, reps: 10 },
+    });
+    expect(canvas).not.toBeNull();
+    expect(tracker.texts).toContain('סקוואט');
+    expect(tracker.texts.some((t) => t.includes('|'))).toBe(false);
+    expect(tracker.texts).toContain('120 ק״ג × 10');
+  });
+
   it('exposes renderWorkoutShareCardDataUrl for live preview on any device', async () => {
     const dataUrl = await renderWorkoutShareCardDataUrl(SAMPLE_STATS);
     expect(dataUrl).toBe('data:image/png;base64,MOCK_PNG_DATA');

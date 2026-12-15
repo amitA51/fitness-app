@@ -14,6 +14,7 @@ import {
 } from '../../../utils/plateCalculator';
 import { LiveRegion } from '../../ui/Accessible';
 import { ModalOverlay } from '../../ui/ModalOverlay';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 // ============================================================
 // TYPES
@@ -275,7 +276,7 @@ const PresetButton = memo<{
         triggerHaptic();
         onSelect(value);
       }}
-      className="relative transition-ui"
+      className="focus-ring relative transition-ui"
       style={{
         minWidth: 44,
         minHeight: 44,
@@ -779,7 +780,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 initial={shouldReduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
               >
-                {exerciseName}
+                {splitExerciseName(exerciseName).primary}
               </m.div>
             )}
             <div
@@ -949,9 +950,16 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
             </div>
           </div>
 
-          {/* Quick Presets */}
+          {/* Quick Presets — 3×2 balanced grid when 6 presets (zero 5+1 orphan wrap on 390px) */}
           <div className="px-6 mb-4">
-            <div className="flex gap-2 justify-center flex-wrap" dir="ltr">
+            <div
+              className={
+                presets.length === 6
+                  ? 'grid grid-cols-3 gap-2 max-w-[276px] mx-auto'
+                  : 'flex gap-2 justify-center flex-wrap'
+              }
+              dir="ltr"
+            >
               {presets.map((preset) => (
                 <PresetButton
                   key={preset}

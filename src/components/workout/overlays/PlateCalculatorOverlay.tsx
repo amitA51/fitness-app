@@ -225,7 +225,7 @@ const BarbellSleeveSvg = memo<{
   }, [platesPerSide, unit]);
 
   const hasPlates = layout.positioned.length > 0;
-  const barUnit = unit === 'kg' ? 'kg' : 'lb';
+  const barUnit = unit === 'kg' ? 'ק״ג' : 'ליברות';
 
   return (
     <div
@@ -325,9 +325,11 @@ const BarbellSleeveSvg = memo<{
           x="36"
           y={BAR_CY + 24}
           textAnchor="middle"
+          direction="rtl"
+          unicodeBidi="isolate"
           fill="var(--fs-muted)"
           style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-body)',
             fontSize: 9.5,
             fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
@@ -805,11 +807,12 @@ const PlateCalculatorOverlay = memo<PlateCalculatorOverlayProps>(
               </button>
 
               <div
+                className="transition-colors focus-within:border-[var(--fs-accent)]"
                 style={{
                   display: 'flex',
                   alignItems: 'baseline',
                   justifyContent: 'center',
-                  gap: 5,
+                  gap: 6,
                   minHeight: 50,
                   background: 'var(--fs-bg)',
                   border: '1.5px solid var(--fs-edge)',
@@ -826,13 +829,13 @@ const PlateCalculatorOverlay = memo<PlateCalculatorOverlayProps>(
                   step={0.5}
                   min={0}
                   aria-label={`משקל יעד (${unitLabel})`}
-                  className="kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{
-                    width: '68%',
+                    width: `${Math.min(7, Math.max(3, String(target).length + 0.8))}ch`,
+                    maxWidth: '72%',
                     textAlign: 'center',
                     background: 'transparent',
                     border: 'none',
-                    outline: 'none',
                     fontFamily: 'var(--font-display)',
                     fontWeight: 700,
                     fontSize: 28,
@@ -1077,6 +1080,7 @@ const PlateCalculatorOverlay = memo<PlateCalculatorOverlayProps>(
                   −
                 </button>
                 <div
+                  className="transition-colors focus-within:border-[var(--fs-accent)]"
                   style={{
                     display: 'flex',
                     alignItems: 'baseline',
@@ -1098,13 +1102,13 @@ const PlateCalculatorOverlay = memo<PlateCalculatorOverlayProps>(
                     step={0.5}
                     min={0}
                     aria-label={`משקל מוט (${unitLabel})`}
-                    className="kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     style={{
-                      width: '62%',
+                      width: `${Math.min(6, Math.max(3, String(bar).length + 0.8))}ch`,
+                      maxWidth: '68%',
                       textAlign: 'center',
                       background: 'transparent',
                       border: 'none',
-                      outline: 'none',
                       fontFamily: 'var(--font-display)',
                       fontWeight: 700,
                       fontSize: 19,

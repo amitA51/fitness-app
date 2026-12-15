@@ -217,6 +217,7 @@ describe('FormCheckHudBar', () => {
 
     const ghostBtn = screen.getByRole('button', { name: 'הצגת קווי יעד לתנוחה' });
     expect(ghostBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(ghostBtn.parentElement?.style.flexWrap).toBe('nowrap');
     fireEvent.click(ghostBtn);
     expect(onToggleGhost).toHaveBeenCalledTimes(1);
   });

@@ -789,6 +789,10 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     }, [actionChipCount]);
 
     const parsedName = useMemo(() => splitExerciseName(exercise.name), [exercise.name]);
+    const handleOpenFormCheck = useCallback(() => {
+      haptics.impact('light');
+      setShowFormCheck(true);
+    }, [haptics]);
 
     return (
       <div
@@ -929,14 +933,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
             {/* Desktop direct tool strip — surfaces plate calc, AI coach, swap, superset & timer inline */}
             {isDesktop && (
               <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
-                {showFormCheckChip && (
-                  <FormCheckChip
-                    onClick={() => {
-                      haptics.impact('light');
-                      setShowFormCheck(true);
-                    }}
-                  />
-                )}
+                {showFormCheckChip && <FormCheckChip onClick={handleOpenFormCheck} />}
                 {showAiChip && (
                   <ActionChip
                     icon={<Sparkles size={14} strokeWidth={2.5} />}
@@ -1648,14 +1645,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     WebkitMaskImage: actionRowOverflows ? ACTION_ROW_EDGE_FADE : undefined,
                   }}
                 >
-                  {showFormCheckChip && (
-                    <FormCheckChip
-                      onClick={() => {
-                        haptics.impact('light');
-                        setShowFormCheck(true);
-                      }}
-                    />
-                  )}
+                  {showFormCheckChip && <FormCheckChip onClick={handleOpenFormCheck} />}
                   {showWarmupChip && onAddWarmupRamp && (
                     <ActionChip
                       icon={<Flame size={14} strokeWidth={2.5} aria-hidden="true" />}

@@ -428,10 +428,10 @@ export async function renderWorkoutShareCard(
       roundRect(ctx, trayX + trayW - 10, cursorY + 20, 5, stripH - 40, 3);
       ctx.fill();
 
-      // Left side (LTR numeric value): "100 ק״ג × 8"
+      // Left side (anchored left, RTL Hebrew bidi so "100 ק״ג × 8" reads cleanly right-to-left)
       const liftMetric = `${stats.topLift.weight} ק״ג × ${stats.topLift.reps}`;
       ctx.save();
-      ctx.direction = 'ltr';
+      ctx.direction = 'rtl';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = accent;
@@ -440,7 +440,9 @@ export async function renderWorkoutShareCard(
       ctx.fillText(liftMetric, trayX + 34, cursorY + stripH / 2 + 2);
       ctx.restore();
 
-      // Right side (RTL): kicker + exercise name
+      // Right side (RTL): kicker + exercise name (strip catalog bilingual pipe if present)
+      const topLiftDisplayName =
+        stats.topLift.exerciseName.split('|')[0]?.trim() || stats.topLift.exerciseName;
       const nameMaxW = Math.max(240, trayW - metricWidth - 110);
       ctx.save();
       ctx.direction = 'rtl';
@@ -452,11 +454,7 @@ export async function renderWorkoutShareCard(
 
       ctx.fillStyle = ink;
       ctx.font = '700 32px Assistant, system-ui, sans-serif';
-      ctx.fillText(
-        fitText(ctx, stats.topLift.exerciseName, nameMaxW),
-        trayX + trayW - 34,
-        cursorY + 84
-      );
+      ctx.fillText(fitText(ctx, topLiftDisplayName, nameMaxW), trayX + trayW - 34, cursorY + 84);
       ctx.restore();
 
       cursorY += stripH + 28;

@@ -905,8 +905,8 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
             padding: '10px 8px 8px',
             borderRadius: 'var(--radius-xl)',
             background: 'rgba(10, 14, 15, 0.72)',
-            backdropFilter: 'saturate(180%) blur(18px)',
-            WebkitBackdropFilter: 'saturate(180%) blur(18px)',
+            backdropFilter: 'saturate(180%) blur(10px)',
+            WebkitBackdropFilter: 'saturate(180%) blur(10px)',
             border: '1px solid rgba(255, 255, 255, 0.16)',
             boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
             display: 'flex',
@@ -1132,7 +1132,7 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
           className={
             compact
               ? 'flex flex-col gap-2'
-              : 'grid grid-cols-1 lg:grid-cols-[minmax(300px,360px)_1fr] lg:items-start gap-3.5 lg:gap-5'
+              : 'grid grid-cols-1 lg:grid-cols-[minmax(340px,420px)_1fr] lg:items-start gap-3.5 lg:gap-5'
           }
         >
           <div
@@ -1313,20 +1313,18 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
               </div>
             </div>
 
-            {/* Interactive phase step pills (>= 44px touch target) with soft inline-end fade mask */}
+            {/* Interactive phase step pills (>= 44px touch target) with HC-safe RTL trailing fade */}
             <div
               role="group"
               aria-label="שלבי התנועה"
+              className="scroll-fade-end"
               style={{
                 display: 'flex',
-                gap: 6,
+                gap: 5,
                 overflowX: 'auto',
                 scrollbarWidth: 'none',
                 paddingBlock: 1,
-                paddingInlineEnd: 18,
-                maskImage: 'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, transparent 0px, black 20px, black 100%)',
+                paddingInlineEnd: 28,
               }}
             >
               {guide.phases.map((phase, idx) => {
@@ -1339,17 +1337,17 @@ export const ExerciseFormGuide = memo<ExerciseFormGuideProps>(
                     aria-pressed={active}
                     className="active:scale-[0.97] motion-reduce:active:scale-100 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
                     style={{
-                      flex: '1 0 auto',
+                      flex: '0 0 auto',
                       minHeight: 44,
-                      padding: '0 12px',
+                      padding: '0 9px',
                       borderRadius: 'var(--radius-full)',
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       fontWeight: active ? 700 : 500,
                       whiteSpace: 'nowrap',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                       color: active ? 'var(--color-ink-on-accent)' : inkPrimary,
                       background: active ? 'var(--fs-accent)' : chipBg,
                       border: active ? '1px solid var(--fs-accent)' : `1px solid ${cardBorder}`,

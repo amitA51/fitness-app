@@ -5,7 +5,7 @@
 
 import { AnimatePresence, m } from 'framer-motion';
 import { ChevronDown, Download, Image as ImageIcon, RefreshCw, Share2 } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import {
   type WorkoutShareStats,
@@ -29,6 +29,15 @@ export const WorkoutSharePreview = memo<WorkoutSharePreviewProps>(
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [isDownloading, setIsDownloading] = useState(false);
+    const cardContainerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      if (!expanded || status !== 'ready') return;
+      cardContainerRef.current?.scrollIntoView?.({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+    }, [expanded, status, reduced]);
 
     useEffect(() => {
       if (!expanded) return undefined;
@@ -75,6 +84,7 @@ export const WorkoutSharePreview = memo<WorkoutSharePreviewProps>(
 
     return (
       <div
+        ref={cardContainerRef}
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border)',
@@ -192,7 +202,7 @@ export const WorkoutSharePreview = memo<WorkoutSharePreviewProps>(
                   initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: reduced ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-full max-w-[264px] aspect-[4/5] rounded-2xl overflow-hidden"
+                  className="w-full max-w-[288px] aspect-[4/5] rounded-2xl overflow-hidden"
                   style={{
                     border: '1px solid var(--fs-edge)',
                     boxShadow: 'var(--shadow-deep)',
@@ -243,7 +253,7 @@ export const WorkoutSharePreview = memo<WorkoutSharePreviewProps>(
 
               {/* Direct Share & Save Actions right under the preview */}
               {status === 'ready' && (
-                <div className="flex items-center gap-2 w-full max-w-[264px]">
+                <div className="flex items-center gap-2 w-full max-w-[288px]">
                   <button
                     type="button"
                     onClick={onShareOrDownload}

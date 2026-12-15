@@ -50,6 +50,9 @@ describe('PlateCalculatorOverlay — visual barbell sleeve & interactive control
 
     // Lime --fs-signal must never be used on non-PR barbell plates
     expect(svg.innerHTML).not.toContain('--fs-signal');
+    // Localized Hebrew bar weight tag on sleeve (never English "20 kg")
+    expect(svg.textContent).toContain('20 ק״ג');
+    expect(svg.textContent).not.toContain('20 kg');
   });
 
   it('supports 20 / 15 / 10 kg barbell selector and updates per-side load live', () => {

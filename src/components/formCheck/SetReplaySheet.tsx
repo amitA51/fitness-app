@@ -290,6 +290,7 @@ export const SetReplaySheet = memo<SetReplaySheetProps>(
                   src={clip.url}
                   controls
                   playsInline
+                  aria-label={`הקלטת הסט: ${title}`}
                   style={{
                     display: 'block',
                     width: '100%',

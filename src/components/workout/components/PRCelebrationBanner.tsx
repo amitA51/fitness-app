@@ -13,7 +13,7 @@ import { Trophy } from 'lucide-react';
 import React, { useEffect } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { type PersonalRecord, getPRDisplayText } from '../../../services/prService';
-import { GlassBadge } from '../../liquid-glass/glass-badge';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 const AUTO_HIDE_MS = 2500;
 
@@ -52,72 +52,94 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
           className="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none px-4"
         >
           <div
+            dir="rtl"
             className="premium-dark-surface relative"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 12,
               maxWidth: 380,
-              padding: '10px 16px',
+              width: '100%',
+              padding: '12px 16px',
               borderRadius: '20px 14px 20px 14px',
               border: '1.5px solid var(--fs-signal)',
               boxShadow:
                 'var(--shadow-deep), 0 0 24px color-mix(in srgb, var(--fs-signal) 26%, transparent)',
             }}
           >
-            <GlassBadge className="absolute -top-2.5 start-3 bg-[var(--fs-signal)] text-[var(--fs-primary)]">
-              PR
-            </GlassBadge>
             <span
               style={{
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 borderRadius: 12,
                 display: 'grid',
                 placeItems: 'center',
                 background: 'var(--fs-signal)',
-                color: 'var(--fs-primary)',
+                color: 'var(--color-on-mustard)',
                 flexShrink: 0,
               }}
             >
               <Trophy size={18} strokeWidth={2.5} />
             </span>
-            <div style={{ minWidth: 0 }}>
-              <div
-                className=""
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
-                  fontWeight: 700,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-signal)',
-                }}
-              >
-                {PR_TYPE_LABEL[pr.type] ?? 'שיא אישי'}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span
+                  dir="ltr"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '1px 7px',
+                    borderRadius: 9999,
+                    background: 'var(--fs-signal)',
+                    color: 'var(--color-on-mustard)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    lineHeight: 1.35,
+                    letterSpacing: '0.02em',
+                    flexShrink: 0,
+                  }}
+                >
+                  PR
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: 'var(--fs-signal)',
+                  }}
+                >
+                  {PR_TYPE_LABEL[pr.type] ?? 'שיא אישי'}
+                </span>
               </div>
               <div
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 700,
-                  fontSize: 15,
-                  lineHeight: 1.15,
+                  fontSize: 15.5,
+                  lineHeight: 1.2,
                   color: 'var(--color-ink-on-dark)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                 }}
               >
-                {pr.exerciseName}
+                {splitExerciseName(pr.exerciseName).primary}
               </div>
               <div
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  color: 'rgba(var(--text-on-navy-rgb), 0.75)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11.5,
+                  fontWeight: 500,
+                  color: 'rgba(var(--text-on-navy-rgb), 0.78)',
                   fontVariantNumeric: 'tabular-nums',
+                  marginTop: 2,
                 }}
               >
-                {getPRDisplayText(pr)}
+                {getPRDisplayText(pr)
+                  .replace(/ק"ג/g, 'ק״ג')
+                  .replace(/\s*\|\s*/g, ' · ')}
               </div>
             </div>
           </div>

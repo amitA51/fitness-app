@@ -126,10 +126,10 @@ describe('SettingsPrimitives Toggle uses the shared SettingsToggle', () => {
     expect(knob).not.toContain('var(--fs-surface)');
   });
 
-  it('uses the canonical ON knob --fs-surface on the mint fill', () => {
+  it('uses the canonical ON knob --toggle-knob-on on the mint fill', () => {
     const { container } = renderToggle(true);
 
-    expect(fillOf(partsOf(container).knob)).toContain('var(--fs-surface)');
+    expect(fillOf(partsOf(container).knob)).toContain('var(--toggle-knob-on');
   });
 
   it('takes its track fill from the shared module\u2019s trackBackground', () => {

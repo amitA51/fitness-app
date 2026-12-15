@@ -356,7 +356,11 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
 
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [selectedTemplateIdx, setSelectedTemplateIdx] = useState(0);
-  const [restSec, setRestSec] = useState<number>(resolvedDefaultRest);
+  const [restOverride, setRestOverride] = useState<{ base: number; value: number } | null>(null);
+  const restSec =
+    restOverride && restOverride.base === resolvedDefaultRest
+      ? restOverride.value
+      : resolvedDefaultRest;
   const [distanceGoals, setDistanceGoals] =
     useState<Record<CardioLaunchMode, number>>(loadSavedDistanceGoals);
 
@@ -373,10 +377,6 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
   const [bodyWeightKg, setBodyWeightKg] = useState<number | null>(
     () => readAthleteProfile().weightKg
   );
-
-  useEffect(() => {
-    setRestSec(resolvedDefaultRest);
-  }, [resolvedDefaultRest]);
 
   useEffect(() => {
     let cancelled = false;
@@ -429,14 +429,14 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
 
   const commitRestTime = useCallback(
     (nextSeconds: number) => {
-      setRestSec(nextSeconds);
+      setRestOverride({ base: resolvedDefaultRest, value: nextSeconds });
       if (onChangeDefaultRestTime) {
         onChangeDefaultRestTime(nextSeconds);
       } else {
         optionalSettings?.updateWorkoutSettings({ defaultRestTime: nextSeconds });
       }
     },
-    [onChangeDefaultRestTime, optionalSettings]
+    [resolvedDefaultRest, onChangeDefaultRestTime, optionalSettings]
   );
 
   const handleCycleRestPreset = useCallback(() => {
