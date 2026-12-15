@@ -7,6 +7,8 @@ interface DateNavigatorProps {
   selectedDate: string;
   goBack: () => void;
   goForward: () => void;
+  /** Optional quick button on the inline-start to jump directly back to today when viewing a past date. */
+  onGoToToday?: () => void;
   /** Optional quick button on the inline-end to edit nutrition goals. */
   onEditGoals?: () => void;
 }
@@ -16,8 +18,11 @@ export const DateNavigator = memo(function DateNavigator({
   selectedDate,
   goBack,
   goForward,
+  onGoToToday,
   onEditGoals,
 }: DateNavigatorProps) {
+  // parseLocalDate: new Date('YYYY-MM-DD') is UTC midnight and shifts
+  // the displayed weekday/date for users ahead of UTC (Israel).
   const dateLabel = isToday
     ? 'היום'
     : parseLocalDate(selectedDate).toLocaleDateString('he-IL', {
@@ -27,77 +32,107 @@ export const DateNavigator = memo(function DateNavigator({
       });
 
   return (
-    <div className="flex items-center justify-between gap-2 pt-2 pb-1">
-      {/* Decorative date indicator circle matching the reference top bar */}
-      <span
-        aria-hidden="true"
-        className="inline-flex items-center justify-center rounded-full shrink-0"
-        style={{
-          width: 42,
-          height: 42,
-          background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--fs-muted)',
-        }}
-      >
-        <Calendar size={17} strokeWidth={2} />
-      </span>
+    <div dir="rtl" className="flex items-center justify-between gap-2 pt-2 pb-1">
+      {/* Inline-start slot: interactive "back to today" button when viewing a past day (if wired),
+          otherwise a symmetric decorative calendar badge. */}
+      {onGoToToday && !isToday ? (
+        <button
+          type="button"
+          onClick={onGoToToday}
+          aria-label="חזרה להיום"
+          title="חזרה להיום"
+          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
+          style={{
+            width: 44,
+            height: 44,
+            minWidth: 44,
+            minHeight: 44,
+            background: 'var(--fs-surface)',
+            border: '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-card)',
+            color: 'var(--fs-accent-text)',
+            cursor: 'pointer',
+          }}
+        >
+          <Calendar size={17} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center justify-center rounded-full shrink-0"
+          style={{
+            width: 44,
+            height: 44,
+            background: 'var(--fs-surface)',
+            border: '1px solid var(--color-border)',
+            color: 'var(--fs-muted)',
+          }}
+        >
+          <Calendar size={17} strokeWidth={2} />
+        </span>
+      )}
 
-      {/* Centered floating date capsule: < Today > */}
+      {/* Centered floating date capsule — RTL order: inline-start (right) = previous/older day,
+          inline-end (left) = next/newer day. */}
       <div className="atmo-date-capsule" role="group" aria-label="ניווט בין ימים">
         <button
           type="button"
           onClick={goBack}
           aria-label="יום קודם"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
+          title="יום קודם"
+          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
           style={{
-            width: 38,
-            height: 38,
-            minWidth: 38,
-            minHeight: 38,
+            width: 44,
+            height: 44,
+            minWidth: 44,
+            minHeight: 44,
             background: 'transparent',
             border: 'none',
-            color: 'var(--fs-muted)',
+            color: 'var(--fs-ink)',
             cursor: 'pointer',
           }}
         >
-          <ChevronRight size={17} strokeWidth={2.2} aria-hidden="true" />
+          <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
 
-        <span
+        <time
+          dateTime={selectedDate}
+          aria-live="polite"
+          aria-atomic="true"
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 14.5,
             fontWeight: 700,
             color: 'var(--fs-ink)',
-            paddingInline: 10,
-            minWidth: 74,
+            paddingInline: 8,
+            minWidth: 72,
             textAlign: 'center',
             whiteSpace: 'nowrap',
           }}
         >
           {dateLabel}
-        </span>
+        </time>
 
         <button
           type="button"
           onClick={goForward}
           disabled={isToday}
           aria-label="יום הבא"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
+          title={isToday ? 'מוצג היום הנוכחי' : 'יום הבא'}
+          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
           style={{
-            width: 38,
-            height: 38,
-            minWidth: 38,
-            minHeight: 38,
+            width: 44,
+            height: 44,
+            minWidth: 44,
+            minHeight: 44,
             background: 'transparent',
             border: 'none',
-            color: 'var(--fs-muted)',
+            color: 'var(--fs-ink)',
             cursor: isToday ? 'not-allowed' : 'pointer',
-            opacity: isToday ? 0.32 : 1,
+            opacity: isToday ? 0.35 : 1,
           }}
         >
-          <ChevronLeft size={17} strokeWidth={2.2} aria-hidden="true" />
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
       </div>
 
@@ -107,7 +142,8 @@ export const DateNavigator = memo(function DateNavigator({
           type="button"
           onClick={onEditGoals}
           aria-label="עריכת יעדי תזונה"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-92 shrink-0"
+          title="עריכת יעדי תזונה"
+          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
           style={{
             width: 44,
             height: 44,
@@ -115,6 +151,7 @@ export const DateNavigator = memo(function DateNavigator({
             minHeight: 44,
             background: 'var(--fs-surface)',
             border: '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-card)',
             color: 'var(--fs-ink)',
             cursor: 'pointer',
           }}
@@ -122,7 +159,7 @@ export const DateNavigator = memo(function DateNavigator({
           <SlidersHorizontal size={17} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : (
-        <span style={{ width: 42, flexShrink: 0 }} aria-hidden="true" />
+        <span style={{ width: 44, flexShrink: 0 }} aria-hidden="true" />
       )}
     </div>
   );

@@ -82,8 +82,8 @@ export const WeekHero = memo(function WeekHero({
           <button
             type="button"
             onClick={historyAction.onClick}
-            className="section-heading-action focus-ring"
-            style={{ flexShrink: 0, color: 'var(--atmo-text)' }}
+            className="section-heading-action focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{ flexShrink: 0, minHeight: 44, color: 'var(--atmo-text)' }}
           >
             {historyAction.label}
             <ChevronLeft size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -96,7 +96,10 @@ export const WeekHero = memo(function WeekHero({
         progress={pct}
         compact
         ariaLabel={
-          target !== null ? `${sessions} אימונים מתוך ${target} השבוע` : `${sessions} אימונים השבוע`
+          (target !== null
+            ? `${sessions} אימונים מתוך ${target} השבוע`
+            : `${sessions} אימונים השבוע`) +
+          (distanceKm > 0 ? `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי` : '')
         }
         value={
           <span className="inline-flex items-baseline gap-1">

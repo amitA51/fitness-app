@@ -162,6 +162,26 @@ describe('ReadinessReadingCard', () => {
       render(<ReadinessReadingCard load={load} />);
       expect(screen.getByText(load.acuteChronicRatio.toFixed(2))).toBeInTheDocument();
     });
+
+    it('renders all four recovery indicators including stress when latestRecovery is provided', () => {
+      const latest = recoveryLog({
+        sleepHours: 7.5,
+        energyLevel: 4,
+        sorenessLevel: 3,
+        stressLevel: 2,
+      });
+      render(<ReadinessReadingCard load={load} latestRecovery={latest} />);
+
+      const tray = screen.getByRole('group', { name: 'מדדי התאוששות אחרונים' });
+      expect(tray).toHaveTextContent('שינה');
+      expect(tray).toHaveTextContent('7.5h');
+      expect(tray).toHaveTextContent('אנרגיה');
+      expect(tray).toHaveTextContent('4');
+      expect(tray).toHaveTextContent('רעננות');
+      expect(tray).toHaveTextContent('3');
+      expect(tray).toHaveTextContent('לחץ');
+      expect(tray).toHaveTextContent('2');
+    });
   });
 
   describe('partial data — recovery log but no RPE', () => {

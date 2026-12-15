@@ -1,5 +1,5 @@
-import { Check, Disc, Minus, Plus } from 'lucide-react';
-import { memo, useMemo } from 'react';
+import { Check, Copy, Disc, Minus, Plus } from 'lucide-react';
+import { memo, useCallback, useMemo } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import type { Exercise, WorkoutSet } from '../../../types';
 import {
@@ -30,17 +30,42 @@ export interface ConnectedSetTimelineProps {
   onIncrementReps: () => void;
   onDecrementReps: () => void;
   onCopyPreviousBoth?: () => void;
+  onCommitGhostWeight?: (value: number) => void;
+  onCommitGhostReps?: (value: number) => void;
   onSelectCompletedSet?: (setIndex: number) => void;
   onOpenPlateCalc?: () => void;
 }
 
+function buildPreviousAriaLabel(weight: number, reps: number): string {
+  if (weight > 0 && reps > 0) {
+    return `מילוי הסט מהפעם הקודמת: ${weight} ק״ג כפול ${reps} חזרות`;
+  }
+  if (weight > 0) {
+    return `מילוי הסט מהפעם הקודמת: ${weight} ק״ג`;
+  }
+  return `מילוי הסט מהפעם הקודמת: ${reps} חזרות`;
+}
+
+function buildCompletedRowAriaLabel(setNum: number, weight: number, reps: number): string {
+  if (weight > 0 && reps > 0) {
+    return `עריכת סט ${setNum}: ${weight} ק״ג כפול ${reps} חזרות`;
+  }
+  if (weight > 0) {
+    return `עריכת סט ${setNum}: ${weight} ק״ג`;
+  }
+  if (reps > 0) {
+    return `עריכת סט ${setNum}: ${reps} חזרות`;
+  }
+  return `עריכת סט ${setNum}`;
+}
+
 /**
  * Connected Vertical Set-Timeline Card (Active Workout — Mobile).
- * Mirrors the video's stacked Bench Press timeline:
- *  - Completed sets: check circle + vertical stem + `60 kg × 10` + set volume
- *  - Current set: glowing warm-copper highlighted card with side-by-side
- *    `[ − 62.5 kg + ]` & `[ − 8 reps + ]` stepper pills (center taps open Numpad)
- *  - Upcoming sets: subtle dimmed circle + target preview
+ * - Completed sets: check circle + vertical stem + `60 ק״ג × 10 חזרות` + set volume
+ * - Current set: glowing warm-copper highlighted card with one-tap ghost "previous"
+ *   commit pill (Hevy/Strong style) and >=44px tactile stepper pills for weight & reps
+ * - Upcoming sets: neutral circle + target preview (full WCAG AA contrast across
+ *   Fresh Steel light, Obsidian dark, and High-Contrast)
  */
 export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   exercise,
@@ -63,6 +88,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   onIncrementReps,
   onDecrementReps,
   onCopyPreviousBoth,
+  onCommitGhostWeight,
+  onCommitGhostReps,
   onSelectCompletedSet,
   onOpenPlateCalc,
 }: ConnectedSetTimelineProps) {
@@ -75,6 +102,37 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   const displayReps = currentSet.reps || (showGhostReps ? previousSet?.reps : 0) || 0;
   const isGhostR = !currentSet.reps && showGhostReps && !!previousSet?.reps;
 
+  const prevWeight = previousSet?.weight ?? 0;
+  const prevReps = previousSet?.reps ?? 0;
+  const hasPrevious = Boolean(previousSet && (prevWeight > 0 || prevReps > 0));
+  const canCommitPrevious = Boolean(
+    hasPrevious &&
+      (onCopyPreviousBoth ||
+        (prevWeight > 0 && !currentSet.weight && onCommitGhostWeight) ||
+        (prevReps > 0 && !currentSet.reps && onCommitGhostReps))
+  );
+
+  const handleCommitPrevious = useCallback(() => {
+    if (!previousSet) return;
+    if (onCopyPreviousBoth) {
+      onCopyPreviousBoth();
+      return;
+    }
+    if (prevWeight > 0 && onCommitGhostWeight) {
+      onCommitGhostWeight(prevWeight);
+    }
+    if (prevReps > 0 && onCommitGhostReps) {
+      onCommitGhostReps(prevReps);
+    }
+  }, [
+    previousSet,
+    onCopyPreviousBoth,
+    prevWeight,
+    onCommitGhostWeight,
+    prevReps,
+    onCommitGhostReps,
+  ]);
+
   const plateLoadText = useMemo(() => {
     if (!showLoadCard || !onOpenPlateCalc) return null;
     const effectiveWeight =
@@ -85,6 +143,13 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   }, [showLoadCard, onOpenPlateCalc, currentSet.weight, exercise.name, resolvedEquipment]);
 
   if (sets.length === 0) return null;
+
+  const prevCompactValue =
+    prevWeight > 0 && prevReps > 0
+      ? `${prevWeight} × ${prevReps}`
+      : prevWeight > 0
+        ? `${prevWeight} ק״ג`
+        : `${prevReps}`;
 
   return (
     <div
@@ -108,8 +173,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
             return (
               <div key={s.id || idx} className="relative my-1.5">
                 <div className="set-timeline-active-box">
-                  {/* Active set top meta row */}
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                  {/* Active set top meta row + one-tap ghost previous commit pill */}
+                  <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
                         aria-hidden="true"
@@ -118,14 +183,20 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           width: 28,
                           height: 28,
                           background: 'var(--atmo-strength-accent)',
-                          color: '#0a0a0c',
+                          color: 'var(--color-ink-on-accent)',
                           fontFamily: 'var(--font-display)',
                           fontWeight: 800,
                           fontSize: 13.5,
-                          boxShadow: '0 0 14px rgba(var(--atmo-strength-rgb), 0.5)',
+                          boxShadow: '0 0 14px rgba(var(--atmo-strength-rgb), 0.45)',
                         }}
                       >
-                        {s.isWarmup ? 'ח' : idx + 1}
+                        {s.isWarmup ? (
+                          'ח'
+                        ) : (
+                          <span dir="ltr" className="kinetic-number">
+                            {idx + 1}
+                          </span>
+                        )}
                       </span>
 
                       <span
@@ -156,83 +227,114 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       )}
                     </div>
 
-                    {previousSet &&
-                      ((previousSet.weight ?? 0) > 0 || (previousSet.reps ?? 0) > 0) && (
+                    {hasPrevious &&
+                      (canCommitPrevious ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            haptics.tap();
-                            onCopyPreviousBoth?.();
-                          }}
-                          disabled={!onCopyPreviousBoth}
-                          aria-label={`שכפול מהפעם הקודמת: ${previousSet.weight ?? 0} ק״ג כפול ${previousSet.reps ?? 0}`}
-                          className="focus-ring rounded-full transition-opacity active:opacity-70"
+                          onClick={handleCommitPrevious}
+                          data-testid="ghost-previous-commit"
+                          aria-label={buildPreviousAriaLabel(prevWeight, prevReps)}
+                          className="focus-ring inline-flex items-center justify-center transition-transform active:scale-95 motion-reduce:active:scale-100"
                           style={{
-                            background: 'transparent',
-                            border: 'none',
-                            padding: '4px 6px',
-                            color: 'var(--fs-muted)',
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            cursor: onCopyPreviousBoth ? 'pointer' : 'default',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          פעם קודמת{' '}
-                          <span dir="ltr" className="kinetic-number">
-                            {previousSet.weight ? `${previousSet.weight} × ` : ''}
-                            {previousSet.reps ?? 0}
-                          </span>
-                        </button>
-                      )}
-                  </div>
-
-                  {/* Side-by-side tactile stepper pills: [ − 62.5 kg + ]  [ − 8 reps + ] */}
-                  <div
-                    className="grid gap-2.5"
-                    style={{
-                      gridTemplateColumns: showLoadCard ? '1fr 1fr' : '1fr',
-                    }}
-                  >
-                    {showLoadCard && (
-                      <div className="set-stepper-pill" dir="ltr">
-                        {enableQuickWeightButtons && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              haptics.tap();
-                              onDecrementWeight();
-                            }}
-                            disabled={(currentSet.weight || 0) <= 0}
-                            aria-label={`הפחתת ${loadOptional ? 'משקל נוסף' : 'משקל'} ב-${weightIncrement} ק״ג`}
-                            className="set-stepper-btn focus-ring"
-                          >
-                            <Minus size={16} strokeWidth={2.4} aria-hidden="true" />
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          dir="rtl"
-                          onClick={() => {
-                            haptics.impact('medium');
-                            onTapWeight();
-                          }}
-                          aria-label={`משקל: ${displayWeight} ק״ג — הקישו לעריכה`}
-                          className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1 py-1.5 rounded-lg"
-                          style={{
+                            minHeight: 44,
+                            minWidth: 44,
+                            padding: '4px 0',
                             background: 'transparent',
                             border: 'none',
                             cursor: 'pointer',
                           }}
                         >
                           <span
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+                            style={{
+                              background: 'rgba(var(--atmo-strength-rgb), 0.14)',
+                              border: '1px solid rgba(var(--atmo-strength-rgb), 0.48)',
+                              color: 'var(--atmo-strength-text)',
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <Copy size={12} strokeWidth={2.4} aria-hidden="true" />
+                            <span>פעם קודמת</span>
+                            <span dir="ltr" className="kinetic-number">
+                              {prevCompactValue}
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <span
+                          data-testid="ghost-previous-applied"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                          style={{
+                            background: 'var(--fs-surface-2)',
+                            border: '1px solid var(--color-border)',
+                            color: 'var(--fs-muted)',
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <Check size={12} strokeWidth={2.5} aria-hidden="true" />
+                          <span>פעם קודמת</span>
+                          <span dir="ltr" className="kinetic-number">
+                            {prevCompactValue}
+                          </span>
+                        </span>
+                      ))}
+                  </div>
+
+                  {/* Tactile stepper pills (>= 44x44 targets, full-width stacked on compact mobile) */}
+                  <div
+                    className={`grid gap-2 ${showLoadCard ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}
+                  >
+                    {showLoadCard && (
+                      <div className="set-stepper-pill" dir="ltr">
+                        {enableQuickWeightButtons && (
+                          <button
+                            type="button"
+                            onClick={onDecrementWeight}
+                            disabled={(currentSet.weight || 0) <= 0}
+                            aria-label={`הפחתת ${loadOptional ? 'משקל נוסף' : 'משקל'} ב-${weightIncrement} ק״ג`}
+                            className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                            style={{
+                              width: 44,
+                              height: 44,
+                              minWidth: 44,
+                              minHeight: 44,
+                              color: 'var(--fs-ink)',
+                            }}
+                          >
+                            <Minus size={17} strokeWidth={2.4} aria-hidden="true" />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          dir="rtl"
+                          onClick={onTapWeight}
+                          aria-label={
+                            isGhostW
+                              ? `משקל מוצע מהפעם הקודמת: ${displayWeight} ק״ג — הקישו לעריכה`
+                              : `משקל: ${displayWeight} ק״ג — הקישו לעריכה`
+                          }
+                          className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg"
+                          style={{
+                            minHeight: 44,
+                            background: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span
+                            dir="ltr"
                             className="kinetic-number"
                             style={{
                               fontFamily: 'var(--font-display)',
                               fontWeight: 700,
-                              fontSize: 20,
+                              fontSize: 21,
                               lineHeight: 1,
                               color: isGhostW ? 'var(--fs-muted)' : 'var(--fs-ink)',
                             }}
@@ -242,7 +344,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           <span
                             style={{
                               fontFamily: 'var(--font-body)',
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: 600,
                               color: 'var(--fs-muted)',
                             }}
@@ -254,14 +356,18 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                         {enableQuickWeightButtons && (
                           <button
                             type="button"
-                            onClick={() => {
-                              haptics.tap();
-                              onIncrementWeight();
-                            }}
+                            onClick={onIncrementWeight}
                             aria-label={`הגדלת ${loadOptional ? 'משקל נוסף' : 'משקל'} ב-${weightIncrement} ק״ג`}
-                            className="set-stepper-btn focus-ring"
+                            className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                            style={{
+                              width: 44,
+                              height: 44,
+                              minWidth: 44,
+                              minHeight: 44,
+                              color: 'var(--fs-ink)',
+                            }}
                           >
-                            <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                            <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -271,39 +377,46 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       {enableQuickRepsButtons && (
                         <button
                           type="button"
-                          onClick={() => {
-                            haptics.tap();
-                            onDecrementReps();
-                          }}
+                          onClick={onDecrementReps}
                           disabled={(currentSet.reps || 0) <= 0}
                           aria-label="הפחתת חזרות"
-                          className="set-stepper-btn focus-ring"
+                          className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                          style={{
+                            width: 44,
+                            height: 44,
+                            minWidth: 44,
+                            minHeight: 44,
+                            color: 'var(--fs-ink)',
+                          }}
                         >
-                          <Minus size={16} strokeWidth={2.4} aria-hidden="true" />
+                          <Minus size={17} strokeWidth={2.4} aria-hidden="true" />
                         </button>
                       )}
 
                       <button
                         type="button"
                         dir="rtl"
-                        onClick={() => {
-                          haptics.impact('medium');
-                          onTapReps();
-                        }}
-                        aria-label={`חזרות: ${displayReps} — הקישו לעריכה`}
-                        className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1 py-1.5 rounded-lg"
+                        onClick={onTapReps}
+                        aria-label={
+                          isGhostR
+                            ? `חזרות מוצעות מהפעם הקודמת: ${displayReps} — הקישו לעריכה`
+                            : `חזרות: ${displayReps} — הקישו לעריכה`
+                        }
+                        className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg"
                         style={{
+                          minHeight: 44,
                           background: 'transparent',
                           border: 'none',
                           cursor: 'pointer',
                         }}
                       >
                         <span
+                          dir="ltr"
                           className="kinetic-number"
                           style={{
                             fontFamily: 'var(--font-display)',
                             fontWeight: 700,
-                            fontSize: 20,
+                            fontSize: 21,
                             lineHeight: 1,
                             color: isGhostR ? 'var(--fs-muted)' : 'var(--fs-ink)',
                           }}
@@ -313,7 +426,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                         <span
                           style={{
                             fontFamily: 'var(--font-body)',
-                            fontSize: 11.5,
+                            fontSize: 12,
                             fontWeight: 600,
                             color: 'var(--fs-muted)',
                           }}
@@ -325,22 +438,26 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       {enableQuickRepsButtons && (
                         <button
                           type="button"
-                          onClick={() => {
-                            haptics.tap();
-                            onIncrementReps();
-                          }}
+                          onClick={onIncrementReps}
                           aria-label="הגדלת חזרות"
-                          className="set-stepper-btn focus-ring"
+                          className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                          style={{
+                            width: 44,
+                            height: 44,
+                            minWidth: 44,
+                            minHeight: 44,
+                            color: 'var(--fs-ink)',
+                          }}
                         >
-                          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                          <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Inline barbell plate breakdown pill when applicable */}
+                  {/* Inline barbell plate breakdown pill when applicable (>= 44px hit area) */}
                   {plateLoadText && onOpenPlateCalc && (
-                    <div className="mt-2 flex justify-center">
+                    <div className="mt-1.5 flex justify-center">
                       <button
                         type="button"
                         onClick={() => {
@@ -349,16 +466,27 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                         }}
                         data-testid="inline-plate-pill"
                         aria-label={`פתיחת מחשבון פלטות: ${plateLoadText}`}
-                        className="focus-ring inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-transform active:scale-95"
+                        className="focus-ring inline-flex items-center justify-center transition-transform active:scale-95 motion-reduce:active:scale-100"
                         style={{
-                          background: 'var(--atmo-control-bg)',
-                          border: '1px solid var(--atmo-control-border)',
-                          color: 'var(--atmo-strength-text)',
+                          minHeight: 44,
+                          minWidth: 44,
+                          padding: '4px 0',
+                          background: 'transparent',
+                          border: 'none',
                           cursor: 'pointer',
                         }}
                       >
-                        <Disc size={12} aria-hidden="true" />
-                        <span>{plateLoadText}</span>
+                        <span
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-bold"
+                          style={{
+                            background: 'var(--atmo-control-bg)',
+                            border: '1px solid var(--atmo-control-border)',
+                            color: 'var(--atmo-strength-text)',
+                          }}
+                        >
+                          <Disc size={12} aria-hidden="true" />
+                          <span>{plateLoadText}</span>
+                        </span>
                       </button>
                     </div>
                   )}
@@ -415,17 +543,25 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                     border: isCompleted
                       ? '1.5px solid rgba(var(--atmo-strength-rgb), 0.65)'
                       : '1px solid var(--color-border)',
-                    color: isCompleted ? 'var(--atmo-strength-accent)' : 'var(--fs-muted)',
+                    color: isCompleted ? 'var(--atmo-strength-text)' : 'var(--fs-muted)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 12,
                     fontWeight: 700,
                   }}
                 >
-                  {isCompleted ? <Check size={13} strokeWidth={3} /> : s.isWarmup ? 'ח' : idx + 1}
+                  {isCompleted ? (
+                    <Check size={13} strokeWidth={3} />
+                  ) : s.isWarmup ? (
+                    'ח'
+                  ) : (
+                    <span dir="ltr" className="kinetic-number">
+                      {idx + 1}
+                    </span>
+                  )}
                 </span>
               </div>
 
-              {/* Center set values */}
+              {/* Center set values — full opacity=1 so --fs-muted always clears WCAG AA */}
               <div className="flex-1 min-w-0 flex items-center gap-2 text-start">
                 <span
                   style={{
@@ -433,7 +569,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                     fontSize: 14.5,
                     fontWeight: isCompleted ? 600 : 500,
                     color: isCompleted ? 'var(--fs-ink)' : 'var(--fs-muted)',
-                    opacity: isSkipped ? 0.5 : isCompleted ? 1 : 0.72,
+                    textDecoration: isSkipped ? 'line-through' : undefined,
                   }}
                 >
                   {isSkipped ? (
@@ -472,7 +608,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       padding: '2px 7px',
                       borderRadius: 9999,
                       background: 'var(--fs-surface-2)',
-                      color: 'var(--fs-muted)',
+                      color: 'var(--fs-ink)',
                     }}
                   >
                     RPE {s.rpe}
@@ -480,14 +616,13 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                 )}
               </div>
 
-              {/* Trailing volume or target label */}
+              {/* Trailing volume or target label (opacity=1 for WCAG AA contrast) */}
               <span
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
                   fontWeight: 600,
                   color: 'var(--fs-muted)',
-                  opacity: isCompleted ? 0.85 : 0.58,
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -510,12 +645,9 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
               <button
                 key={s.id || idx}
                 type="button"
-                onClick={() => {
-                  haptics.tap();
-                  onSelectCompletedSet(idx);
-                }}
-                aria-label={`עריכת סט ${idx + 1}: ${s.weight ?? 0} ק״ג × ${s.reps ?? 0} חזרות`}
-                className="focus-ring flex items-center gap-3 px-2 py-2.5 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99]"
+                onClick={() => onSelectCompletedSet(idx)}
+                aria-label={buildCompletedRowAriaLabel(idx + 1, s.weight ?? 0, s.reps ?? 0)}
+                className="focus-ring flex items-center gap-3 px-2 py-2.5 rounded-xl transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] motion-reduce:active:scale-100"
                 style={{
                   minHeight: 44,
                   background: 'transparent',

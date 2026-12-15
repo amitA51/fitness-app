@@ -114,15 +114,15 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
     <div
       data-atmo={tone}
       className="relative flex flex-col items-center justify-center select-none"
-      role="img"
-      aria-label={ariaLabel}
       style={{ width: '100%', paddingBlock: compact ? 2 : 4 }}
     >
       <div
         className="relative flex items-center justify-center w-full"
         style={{ maxWidth: 320, minHeight: compact ? 136 : 152 }}
       >
-        {/* Flanking side controls sit cleanly at visual left & right regardless of RTL */}
+        {/* Flanking interactive controls stay siblings OUTSIDE role="img" so screen
+            readers and keyboard users can reach every button cleanly. Visual left/right
+            matches the universal clockwise dial sweep regardless of RTL. */}
         {leftControl && (
           <div
             style={{
@@ -136,60 +136,69 @@ export const SegmentedArcGauge = memo(function SegmentedArcGauge({
           </div>
         )}
 
-        <svg
-          width="100%"
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          aria-hidden="true"
-          style={{ maxWidth: width, overflow: 'visible', display: 'block' }}
+        {/* Non-interactive visual gauge container carries the accessible label while
+            the raw SVG stays strictly decorative. */}
+        <div
+          role="img"
+          aria-label={ariaLabel}
+          style={{ width: '100%', maxWidth: width, display: 'block' }}
         >
-          <defs>
-            <filter id={filterId} x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="5.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
+          <svg
+            width="100%"
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            aria-hidden="true"
+            focusable="false"
+            style={{ maxWidth: width, overflow: 'visible', display: 'block' }}
+          >
+            <defs>
+              <filter id={filterId} x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="5.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
 
-          {Array.from({ length: tickCount }, (_, i) => {
-            const frac = tickCount > 1 ? i / (tickCount - 1) : 0;
-            const deg = START_DEG + frac * SWEEP_DEG;
-            const rad = degToRad(deg);
-            const x1 = cx + Math.cos(rad) * innerR;
-            const y1 = cy + Math.sin(rad) * innerR;
-            const x2 = cx + Math.cos(rad) * outerR;
-            const y2 = cy + Math.sin(rad) * outerR;
+            {Array.from({ length: tickCount }, (_, i) => {
+              const frac = tickCount > 1 ? i / (tickCount - 1) : 0;
+              const deg = START_DEG + frac * SWEEP_DEG;
+              const rad = degToRad(deg);
+              const x1 = cx + Math.cos(rad) * innerR;
+              const y1 = cy + Math.sin(rad) * innerR;
+              const x2 = cx + Math.cos(rad) * outerR;
+              const y2 = cy + Math.sin(rad) * outerR;
 
-            const isLit = i + 0.35 <= exactLit;
-            // Leading ticks brighten smoothly toward the glowing orb
-            const litPos = exactLit > 0 ? Math.min(1, i / Math.max(1, exactLit)) : 0;
-            const litOpacity = 0.42 + litPos * 0.58;
+              const isLit = i + 0.35 <= exactLit;
+              // Leading ticks brighten smoothly toward the glowing orb
+              const litPos = exactLit > 0 ? Math.min(1, i / Math.max(1, exactLit)) : 0;
+              const litOpacity = 0.42 + litPos * 0.58;
 
-            return (
-              <line
-                // biome-ignore lint/suspicious/noArrayIndexKey: fixed angular geometry index
-                key={i}
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={isLit ? 'var(--atmo-accent)' : 'var(--atmo-tick-inactive)'}
-                strokeWidth={compact ? 3.5 : 3.9}
-                strokeLinecap="round"
-                opacity={isLit ? litOpacity : 1}
-              />
-            );
-          })}
+              return (
+                <line
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed angular geometry index
+                  key={i}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={isLit ? 'var(--atmo-accent)' : 'var(--atmo-tick-inactive)'}
+                  strokeWidth={compact ? 3.5 : 3.9}
+                  strokeLinecap="round"
+                  opacity={isLit ? litOpacity : 1}
+                />
+              );
+            })}
 
-          {showOrb && displayProgress > 1 && (
-            <g filter={`url(#${filterId})`}>
-              <circle cx={orbX} cy={orbY} r={11} fill="var(--atmo-accent)" opacity={0.42} />
-              <circle cx={orbX} cy={orbY} r={5.8} fill="var(--atmo-orb-core)" />
-            </g>
-          )}
-        </svg>
+            {showOrb && displayProgress > 1 && (
+              <g filter={`url(#${filterId})`}>
+                <circle cx={orbX} cy={orbY} r={11} fill="var(--atmo-accent)" opacity={0.42} />
+                <circle cx={orbX} cy={orbY} r={5.8} fill="var(--atmo-orb-core)" />
+              </g>
+            )}
+          </svg>
+        </div>
 
         {rightControl && (
           <div

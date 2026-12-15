@@ -133,7 +133,7 @@ export default function CardioPage() {
                 className="start-workout-btn focus-ring"
                 onClick={() => navigate(`/cardio/live?activity=${activity}`)}
               >
-                <Play size={20} style={{ transform: 'scaleX(-1)' }} aria-hidden="true" />
+                <Play size={20} aria-hidden="true" />
                 התחילו עכשיו
               </button>
               <button
@@ -154,15 +154,15 @@ export default function CardioPage() {
               className="atmo-hero-card space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="atmo-pill">
+                <h2 className="atmo-pill m-0">
                   <Activity size={13} aria-hidden="true" />
                   השבוע באירובי
-                </span>
+                </h2>
                 <button
                   type="button"
-                  className="cta-ghost focus-ring"
+                  className="cta-ghost focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                   style={{
-                    minHeight: 36,
+                    minHeight: 44,
                     paddingInline: 8,
                     fontSize: 12.5,
                     color: 'var(--atmo-text)',
@@ -184,7 +184,7 @@ export default function CardioPage() {
                 sublabel={week.distanceKm > 0 ? `${UNIT_KM} השבוע` : 'דקות השבוע'}
               />
 
-              <div className="atmo-kpi-tray">
+              <div className="atmo-kpi-tray" role="group" aria-label="נתוני אירובי השבוע">
                 <div className="atmo-kpi-cell">
                   <div
                     className="flex items-center gap-1 text-[11.5px] font-semibold"

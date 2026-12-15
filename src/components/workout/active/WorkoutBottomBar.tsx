@@ -1,11 +1,18 @@
 import { Check, ChevronLeft, Pause, Play } from 'lucide-react';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import type { Exercise } from '../../../types';
 import { triggerHaptic } from '../../../utils/haptics';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import ExerciseNav from '../components/ExerciseNav';
 import type { SupersetGroup } from '../core/workoutTypes';
+
+/**
+ * Cooldown lock after logging a set: instant 0ms commit on first tap, while
+ * absorbing accidental double-taps within 650ms (including across auto-advance
+ * or last-set -> finish transitions).
+ */
+export const SET_COMMIT_COOLDOWN_MS = 650;
 
 interface WorkoutBottomBarProps {
   exercises: Exercise[];
@@ -27,8 +34,8 @@ const isExerciseDone = (ex: Exercise | undefined): boolean => {
 };
 
 // Bidi-isolate a number embedded in Hebrew copy (U+2066 LRI … U+2069 PDI) so it
-// never reorders against the surrounding RTL run. The slide label is a plain
-// string (it doubles as the aria-label), so it cannot use a <span dir="ltr">.
+// never reorders against the surrounding RTL run. The label is a plain string
+// (it doubles as the aria-label), so it cannot use a <span dir="ltr">.
 const fmtNum = (n: number) => `\u2066${n}\u2069`;
 
 const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
@@ -44,6 +51,19 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   onTogglePause,
 }) => {
   const isDesktop = useIsDesktop();
+  const commitLockRef = useRef(false);
+  const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isCommitLocked, setIsCommitLocked] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (lockTimerRef.current !== null) {
+        clearTimeout(lockTimerRef.current);
+        lockTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const nextIncompleteAfter = exercises
     .slice(currentExerciseIndex + 1)
     .find((ex) => !isExerciseDone(ex));
@@ -74,11 +94,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   const curCompletedSets = curSets.filter((s) => s.completedAt).length;
   const isExerciseComplete = curTotalSets > 0 && curCompletedSets >= curTotalSets;
   const activeIsWarmup = curSets.find((s) => !s.completedAt)?.isWarmup ?? false;
-  // The slide label names the ACTION and the set it COMPLETES, so the verb
-  // carries the direction ("החליקו לסיום סט 2" = this gesture finishes set 2).
-  // The X-of-Y total lives on the SetProgress spine above; repeating it here
-  // would put the same pair of numbers on screen twice and lengthen a label
-  // that must stay on one line inside the track.
+
   let completeLabel: string;
   let desktopCompleteLabel: string;
   if (isExerciseComplete) {
@@ -94,9 +110,41 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
     desktopCompleteLabel = `סיום סט ${fmtNum(pos)}`;
   }
 
+  // Haptics for set complete / pause / finish are owned at their causal sites
+  // (WorkoutProvider pendingHaptic for COMPLETE_SET, useWorkoutHandlers for
+  // pause & finish) — never fire a duplicate haptic here.
+  const handleCompleteSetGuarded = useCallback(() => {
+    if (isExerciseComplete || commitLockRef.current) return;
+    commitLockRef.current = true;
+    setIsCommitLocked(true);
+    onCompleteSet();
+    if (lockTimerRef.current !== null) {
+      clearTimeout(lockTimerRef.current);
+    }
+    lockTimerRef.current = setTimeout(() => {
+      lockTimerRef.current = null;
+      commitLockRef.current = false;
+      setIsCommitLocked(false);
+    }, SET_COMMIT_COOLDOWN_MS);
+  }, [isExerciseComplete, onCompleteSet]);
+
   const goToNextExercise = useCallback(() => {
-    if (nextExIndex >= 0) onChangeExercise(nextExIndex);
+    if (commitLockRef.current || nextExIndex < 0) return;
+    triggerHaptic('light');
+    onChangeExercise(nextExIndex);
   }, [nextExIndex, onChangeExercise]);
+
+  const handleFinishGuarded = useCallback(() => {
+    if (commitLockRef.current) return;
+    onFinishWorkout?.();
+  }, [onFinishWorkout]);
+
+  const confirmedPillStyle: React.CSSProperties = {
+    background: 'var(--fs-accent)',
+    color: 'var(--color-ink-on-accent)',
+    opacity: 1,
+    cursor: 'default',
+  };
 
   if (isDesktop) {
     const kbdStyle: React.CSSProperties = {
@@ -115,19 +163,30 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
         className="w-full flex-shrink-0"
         style={{
           background: 'color-mix(in srgb, var(--fs-surface) 92%, transparent)',
-          backdropFilter: 'saturate(180%) blur(18px)',
-          WebkitBackdropFilter: 'saturate(180%) blur(18px)',
+          backdropFilter: 'saturate(180%) blur(10px)',
+          WebkitBackdropFilter: 'saturate(180%) blur(10px)',
           borderTop: '1px solid var(--color-separator)',
           padding: '12px 20px',
         }}
       >
         <div className="max-w-[1360px] mx-auto w-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            {isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+            {isCommitLocked ? (
+              <button
+                type="button"
+                disabled
+                aria-live="polite"
+                className="btn-primary focus-ring inline-flex items-center gap-2"
+                style={{ minHeight: 46, paddingInline: 24, ...confirmedPillStyle }}
+              >
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+                <span>הסט נרשם</span>
+              </button>
+            ) : isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98]"
+                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 22 }}
                 aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
               >
@@ -137,8 +196,8 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
             ) : isExerciseComplete && !nextIncompleteAny ? (
               <button
                 type="button"
-                onClick={onFinishWorkout}
-                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98]"
+                onClick={handleFinishGuarded}
+                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 22 }}
               >
                 <Check size={18} strokeWidth={3} aria-hidden="true" />
@@ -147,8 +206,8 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={onCompleteSet}
-                className="btn-primary focus-ring inline-flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.98]"
+                onClick={handleCompleteSetGuarded}
+                className="btn-primary focus-ring inline-flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 24 }}
                 aria-label={desktopCompleteLabel}
               >
@@ -176,7 +235,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="inline-flex items-center gap-2 px-3.5 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] focus-ring"
+                className="inline-flex items-center gap-2 px-3.5 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
                 style={{
                   minHeight: 44,
                   background: 'transparent',
@@ -242,13 +301,10 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
         {onTogglePause && (
           <button
             type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onTogglePause();
-            }}
+            onClick={onTogglePause}
             aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
             aria-pressed={isPaused}
-            className="focus-ring inline-flex items-center justify-center rounded-full shrink-0 transition-transform active:scale-92"
+            className="focus-ring inline-flex items-center justify-center rounded-full shrink-0 transition-transform active:scale-95 motion-reduce:active:scale-100"
             style={{
               width: 54,
               height: 54,
@@ -256,7 +312,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               minHeight: 54,
               background: isPaused ? 'var(--atmo-strength-accent)' : 'var(--fs-surface-2)',
               border: isPaused ? 'none' : '1px solid var(--color-border)',
-              color: isPaused ? '#0a0a0c' : 'var(--fs-ink)',
+              color: isPaused ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
               cursor: 'pointer',
             }}
           >
@@ -269,13 +325,22 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
         )}
 
         <div className="flex-1 min-w-0">
-          {isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+          {isCommitLocked ? (
             <button
               type="button"
-              onClick={() => {
-                triggerHaptic('medium');
-                goToNextExercise();
-              }}
+              disabled
+              data-testid="set-commit-confirmed"
+              className="atmo-primary-cta focus-ring"
+              style={confirmedPillStyle}
+              aria-label="הסט נרשם"
+            >
+              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <span>הסט נרשם</span>
+            </button>
+          ) : isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
+            <button
+              type="button"
+              onClick={goToNextExercise}
               className="atmo-primary-cta focus-ring"
               aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
             >
@@ -285,10 +350,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
           ) : isExerciseComplete && !nextIncompleteAny ? (
             <button
               type="button"
-              onClick={() => {
-                triggerHaptic('success');
-                onFinishWorkout?.();
-              }}
+              onClick={handleFinishGuarded}
               className="atmo-primary-cta focus-ring"
               aria-label="כל התרגילים הושלמו — סיום ושמירת האימון"
             >
@@ -298,10 +360,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => {
-                triggerHaptic('medium');
-                onCompleteSet();
-              }}
+              onClick={handleCompleteSetGuarded}
               disabled={isExerciseComplete}
               className="atmo-primary-cta focus-ring"
               aria-label={completeLabel}

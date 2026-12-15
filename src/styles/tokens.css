@@ -247,30 +247,33 @@
 
   /* ── Contextual Atmospheric Glow Palette (Light — Fresh Steel) ──
      Each domain carries a semantic ambient glow, high-contrast ink label,
-     soft card surface wash, and hairline border. Mirrors Obsidian Dark & HC. */
+     soft card surface wash, and hairline border. Mirrors Obsidian Dark & HC.
+     Brand rules: readiness uses deep teal (--fs-accent-2 family, never purple);
+     cardio uses brand action mint (--fs-accent family — lime --fs-signal stays
+     strictly reserved for PR celebrations per DESIGN.md). */
   --atmo-nutrition-accent: #239f81;
   --atmo-nutrition-rgb: 35, 159, 129;
   --atmo-nutrition-text: #186b56;
 
-  --atmo-readiness-accent: #5b4ce6;
-  --atmo-readiness-rgb: 91, 76, 230;
-  --atmo-readiness-text: #4334bf;
+  --atmo-readiness-accent: #2c7f91;
+  --atmo-readiness-rgb: 44, 127, 145;
+  --atmo-readiness-text: #1b5a68;
 
   --atmo-strength-accent: #d4622a;
   --atmo-strength-rgb: 212, 98, 42;
-  --atmo-strength-text: #9e4216;
+  --atmo-strength-text: #9c3f14;
 
-  --atmo-cardio-accent: #658d1b;
-  --atmo-cardio-rgb: 101, 141, 27;
-  --atmo-cardio-text: #45630e;
+  --atmo-cardio-accent: #1f9d80;
+  --atmo-cardio-rgb: 31, 157, 128;
+  --atmo-cardio-text: #166653;
 
   --atmo-water-accent: #2563eb;
   --atmo-water-rgb: 37, 99, 235;
-  --atmo-water-text: #1d4ed8;
+  --atmo-water-text: #1a45bf;
 
   --atmo-amber-accent: #c27e14;
   --atmo-amber-rgb: 194, 126, 20;
-  --atmo-amber-text: #8c5809;
+  --atmo-amber-text: #855308;
 
   --atmo-rose-accent: #d13864;
   --atmo-rose-rgb: 209, 56, 100;
@@ -693,22 +696,24 @@ html.dark {
   --shadow-glow-accent: 0 0 0 1px rgba(77, 220, 187, 0.18), 0 0 24px rgba(77, 220, 187, 0.1);
   --shadow-glow-signal: 0 0 0 1px rgba(226, 251, 112, 0.18), 0 0 24px rgba(226, 251, 112, 0.1);
 
-  /* ── Contextual Atmospheric Glow Palette (Dark — Obsidian) ── */
+  /* ── Contextual Atmospheric Glow Palette (Dark — Obsidian) ──
+     Glow alpha is capped at 0.22 so --fs-muted (#a3a3a3) clears WCAG AA
+     (>=4.9:1) even over the brightest center of every radial spotlight. */
   --atmo-nutrition-accent: #4ddcbb;
   --atmo-nutrition-rgb: 54, 206, 158;
   --atmo-nutrition-text: #7be8cb;
 
-  --atmo-readiness-accent: #8e7bff;
-  --atmo-readiness-rgb: 122, 98, 250;
-  --atmo-readiness-text: #b7abff;
+  --atmo-readiness-accent: #38b5c9;
+  --atmo-readiness-rgb: 56, 181, 201;
+  --atmo-readiness-text: #78d8e7;
 
   --atmo-strength-accent: #f08a54;
   --atmo-strength-rgb: 230, 118, 60;
   --atmo-strength-text: #f7b188;
 
-  --atmo-cardio-accent: #b5e550;
-  --atmo-cardio-rgb: 162, 214, 58;
-  --atmo-cardio-text: #ccf07a;
+  --atmo-cardio-accent: #4ddcbb;
+  --atmo-cardio-rgb: 67, 199, 165;
+  --atmo-cardio-text: #7de9cc;
 
   --atmo-water-accent: #4a90ff;
   --atmo-water-rgb: 62, 134, 255;
@@ -724,15 +729,15 @@ html.dark {
 
   /* Atmospheric card architecture (Dark — deep OLED spotlight) */
   --atmo-card-base: #0d0e10;
-  --atmo-card-glow-alpha: 0.34;
-  --atmo-card-glow-mid: 0.13;
+  --atmo-card-glow-alpha: 0.22;
+  --atmo-card-glow-mid: 0.09;
   --atmo-card-border-alpha: 0.26;
   --atmo-tray-bg: rgba(6, 7, 9, 0.56);
   --atmo-tray-border: rgba(255, 255, 255, 0.07);
   --atmo-tray-divider: rgba(255, 255, 255, 0.08);
   --atmo-tick-inactive: rgba(255, 255, 255, 0.14);
   --atmo-orb-core: #ffffff;
-  --atmo-pill-bg-alpha: 0.18;
+  --atmo-pill-bg-alpha: 0.16;
   --atmo-control-bg: rgba(255, 255, 255, 0.08);
   --atmo-control-border: rgba(255, 255, 255, 0.12);
   --atmo-cta-bg: #f5f5f7;
@@ -915,17 +920,17 @@ html.a11y-contrast-high {
   --atmo-nutrition-rgb: 142, 250, 216;
   --atmo-nutrition-text: #8efad8;
 
-  --atmo-readiness-accent: #c8beff;
-  --atmo-readiness-rgb: 200, 190, 255;
-  --atmo-readiness-text: #c8beff;
+  --atmo-readiness-accent: #7ce8f7;
+  --atmo-readiness-rgb: 124, 232, 247;
+  --atmo-readiness-text: #7ce8f7;
 
   --atmo-strength-accent: #ffc06b;
   --atmo-strength-rgb: 255, 192, 107;
   --atmo-strength-text: #ffc06b;
 
-  --atmo-cardio-accent: #e2fb70;
-  --atmo-cardio-rgb: 226, 251, 112;
-  --atmo-cardio-text: #e2fb70;
+  --atmo-cardio-accent: #8efad8;
+  --atmo-cardio-rgb: 142, 250, 216;
+  --atmo-cardio-text: #8efad8;
 
   --atmo-water-accent: #8cc4ff;
   --atmo-water-rgb: 140, 196, 255;
@@ -948,7 +953,7 @@ html.a11y-contrast-high {
   --atmo-tray-divider: #ffffff;
   --atmo-tick-inactive: rgba(255, 255, 255, 0.36);
   --atmo-orb-core: #ffffff;
-  --atmo-pill-bg-alpha: 0.25;
+  --atmo-pill-bg-alpha: 0.16;
   --atmo-control-bg: #111111;
   --atmo-control-border: #ffffff;
   --atmo-cta-bg: #ffffff;

@@ -19,6 +19,9 @@ interface WaterTrackerProps {
   isToday?: boolean;
 }
 
+/** One-tap quick-add volumes always surfaced in the water card. */
+const QUICK_ADD_AMOUNTS_ML = [250, 500] as const;
+
 /** Format millilitres cleanly as liters (`1.25`) or ml when below 1L (`500`). */
 function formatWaterAmount(ml: number): { num: string; unit: string } {
   if (ml >= 1000) {
@@ -30,8 +33,8 @@ function formatWaterAmount(ml: number): { num: string; unit: string } {
 
 /**
  * Cobalt Atmospheric Liquid-Wave Water Bento Card.
- * Features a layered rising wave background, glowing crest orb with drop stem,
- * quick `+` corner button, and subtle `-` undo button.
+ * Features a layered rising wave background, glowing crest orb, fast +250 / +500 ml
+ * quick-add pills (>=44px touch targets), and a >=44px undo button.
  */
 export const WaterTracker = memo(function WaterTracker({
   selectedDate,
@@ -44,9 +47,12 @@ export const WaterTracker = memo(function WaterTracker({
   const reduced = useReducedMotion();
   const glowId = useId();
   const goalCelebratedRef = useRef(false);
+  const loadSeqRef = useRef(0);
 
   const loadTotal = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     const t = await getWaterTotalForDate(dateToShow);
+    if (seq !== loadSeqRef.current) return;
     setTotalMl(Math.max(0, t));
     if (goalMl > 0 && t >= goalMl) goalCelebratedRef.current = true;
   }, [dateToShow, goalMl]);
@@ -82,20 +88,29 @@ export const WaterTracker = memo(function WaterTracker({
   const glasses = glassMl > 0 ? Math.max(0, Math.round(totalMl / glassMl)) : 0;
   const goalGlasses = glassMl > 0 ? Math.max(1, Math.round(goalMl / glassMl)) : 8;
   const { num, unit } = formatWaterAmount(totalMl);
+  const hasCustomGlassSize = !QUICK_ADD_AMOUNTS_ML.includes(
+    glassMl as (typeof QUICK_ADD_AMOUNTS_ML)[number]
+  );
 
-  const handleAdd = useCallback(async () => {
-    triggerHapticEffect('tap', 'light');
-    setTotalMl((prev) => prev + glassMl);
-    celebrateIfGoalReached(totalMl + glassMl);
-    try {
-      await addWaterEntry(glassMl, dateToShow);
-    } catch {
-      setTotalMl((prev) => Math.max(0, prev - glassMl));
-    }
-  }, [glassMl, totalMl, dateToShow, celebrateIfGoalReached]);
+  const handleQuickAdd = useCallback(
+    async (amountMl: number) => {
+      loadSeqRef.current += 1;
+      triggerHapticEffect('tap', 'light');
+      const nextTotal = totalMl + amountMl;
+      setTotalMl(nextTotal);
+      celebrateIfGoalReached(nextTotal);
+      try {
+        await addWaterEntry(amountMl, dateToShow);
+      } catch {
+        setTotalMl((prev) => Math.max(0, prev - amountMl));
+      }
+    },
+    [totalMl, dateToShow, celebrateIfGoalReached]
+  );
 
   const handleRemove = useCallback(async () => {
     if (totalMl <= 0) return;
+    loadSeqRef.current += 1;
     triggerHapticEffect('tap', 'light');
     const delta = Math.min(glassMl, totalMl);
     setTotalMl((prev) => Math.max(0, prev - delta));
@@ -117,11 +132,12 @@ export const WaterTracker = memo(function WaterTracker({
       role="region"
       aria-label="מעקב שתייה"
       className="atmo-bento-card"
-      style={{ padding: 15, minHeight: 162 }}
+      style={{ padding: 14, minHeight: 176 }}
     >
-      {/* Rising layered liquid wave artwork */}
+      {/* Rising layered liquid wave artwork (subtle alpha preserves AA text contrast; hidden in HC) */}
       <div
         aria-hidden="true"
+        className="atmo-water-wave-layer"
         style={{
           position: 'absolute',
           insetInline: 0,
@@ -136,6 +152,7 @@ export const WaterTracker = memo(function WaterTracker({
         {/* Back wave layer */}
         <svg
           aria-hidden="true"
+          focusable="false"
           viewBox="0 0 320 120"
           preserveAspectRatio="none"
           className="atmo-water-wave"
@@ -145,7 +162,7 @@ export const WaterTracker = memo(function WaterTracker({
             left: 0,
             width: '200%',
             height: '100%',
-            opacity: 0.34,
+            opacity: 0.14,
           }}
         >
           <path
@@ -157,6 +174,7 @@ export const WaterTracker = memo(function WaterTracker({
         {/* Front wave layer */}
         <svg
           aria-hidden="true"
+          focusable="false"
           viewBox="0 0 320 120"
           preserveAspectRatio="none"
           style={{
@@ -165,7 +183,7 @@ export const WaterTracker = memo(function WaterTracker({
             left: 0,
             width: '100%',
             height: '100%',
-            opacity: 0.5,
+            opacity: 0.2,
           }}
         >
           <path
@@ -177,6 +195,7 @@ export const WaterTracker = memo(function WaterTracker({
         {/* Glowing crest orb + delicate hairline vertical stem */}
         <svg
           aria-hidden="true"
+          focusable="false"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           style={{
@@ -201,7 +220,7 @@ export const WaterTracker = memo(function WaterTracker({
             y1={16}
             x2={orbXPct}
             y2={100}
-            stroke="rgba(255, 255, 255, 0.35)"
+            stroke="rgba(var(--atmo-water-rgb), 0.3)"
             strokeWidth={0.8}
           />
         </svg>
@@ -210,88 +229,125 @@ export const WaterTracker = memo(function WaterTracker({
             position: 'absolute',
             left: `${orbXPct}%`,
             top: 10,
-            width: 11,
-            height: 11,
+            width: 10,
+            height: 10,
             borderRadius: '50%',
             transform: 'translate(-50%, -50%)',
             background: 'var(--atmo-orb-core)',
-            boxShadow: '0 0 0 4px rgba(var(--atmo-water-rgb), 0.36), 0 0 14px var(--atmo-accent)',
+            boxShadow: '0 0 0 4px rgba(var(--atmo-water-rgb), 0.32), 0 0 12px var(--atmo-accent)',
             transition: reduced ? 'none' : 'left 520ms var(--ease-out)',
           }}
         />
       </div>
 
-      {/* Header: label + circular quick-add (+) button */}
-      <div className="relative z-10 flex items-center justify-between gap-2">
+      {/* Screen-reader progress indicator (kept non-interactive, never wrapping buttons) */}
+      <div
+        role="progressbar"
+        tabIndex={-1}
+        aria-label="התקדמות שתיית מים"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="sr-only"
+      />
+
+      {/* Header: title + undo (-) and optional custom-glass (+) buttons (>=44px touch targets) */}
+      <div className="relative z-10 flex items-center justify-between gap-1.5">
         <span
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 13,
             fontWeight: 600,
             color: 'var(--atmo-text)',
+            whiteSpace: 'nowrap',
           }}
         >
-          מים
+          {isToday ? 'מים היום' : 'מים'}
         </span>
-        <button
-          type="button"
-          onClick={() => void handleAdd()}
-          aria-label={`הוספת כוס (${glassMl} מ״ל)`}
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
-          style={{
-            width: 36,
-            height: 36,
-            minWidth: 36,
-            minHeight: 36,
-            background: 'var(--atmo-control-bg)',
-            border: '1px solid var(--atmo-control-border)',
-            color: 'var(--fs-ink)',
-            cursor: 'pointer',
-          }}
-        >
-          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {hasCustomGlassSize && (
+            <button
+              type="button"
+              onClick={() => void handleQuickAdd(glassMl)}
+              aria-label={`הוספת כוס (${glassMl} מ״ל)`}
+              className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                width: 44,
+                height: 44,
+                minWidth: 44,
+                minHeight: 44,
+                background: 'var(--fs-surface)',
+                border: '1px solid rgba(var(--atmo-water-rgb), 0.42)',
+                color: 'var(--atmo-text)',
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void handleRemove()}
+            disabled={totalMl <= 0}
+            aria-label="הסרת כוס מים"
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
+            style={{
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
+              background: 'var(--fs-surface)',
+              border: '1px solid var(--color-border)',
+              color: 'var(--fs-ink)',
+              cursor: totalMl <= 0 ? 'not-allowed' : 'pointer',
+              opacity: totalMl <= 0 ? 0.42 : 1,
+            }}
+          >
+            <Minus size={15} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {/* Big water figure */}
-      <div className="relative z-10 mt-1 flex items-baseline gap-1.5">
-        <span
-          dir="ltr"
-          className="kinetic-number"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 30,
-            lineHeight: 1,
-            letterSpacing: '-0.03em',
-            color: 'var(--fs-ink)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {num}
-        </span>
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'var(--atmo-text)',
-          }}
-        >
-          {unit}
-        </span>
-      </div>
+      {/* Big water figure + glasses summary */}
+      <div className="relative z-10 mt-1">
+        <div className="flex items-baseline gap-1.5">
+          <span
+            dir="ltr"
+            className="kinetic-number"
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: 30,
+              lineHeight: 1,
+              letterSpacing: '-0.03em',
+              color: 'var(--fs-ink)',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {num}
+          </span>
+          <span
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--atmo-text)',
+            }}
+          >
+            {unit}
+          </span>
+        </div>
 
-      {/* Footer: glasses count + subtle remove button */}
-      <div className="relative z-10 mt-auto pt-6 flex items-center justify-between gap-1.5">
-        <span
+        <p
           aria-label={`${glasses} מתוך ${goalGlasses} כוסות`}
           style={{
+            margin: '5px 0 0',
             fontFamily: 'var(--font-body)',
             fontSize: 12,
             fontWeight: 600,
             color: 'var(--fs-ink)',
-            opacity: 0.92,
           }}
         >
           <span dir="ltr" className="kinetic-number">
@@ -302,27 +358,25 @@ export const WaterTracker = memo(function WaterTracker({
             {goalGlasses}
           </span>{' '}
           כוסות
-        </span>
+        </p>
+      </div>
 
-        {totalMl > 0 && (
+      {/* Fast +250 ml and +500 ml quick-add buttons (>=44px targets, single-line Hebrew labels) */}
+      <div className="relative z-10 mt-auto pt-3 grid grid-cols-2 gap-1.5">
+        {QUICK_ADD_AMOUNTS_ML.map((amount) => (
           <button
+            key={amount}
             type="button"
-            onClick={() => void handleRemove()}
-            aria-label="הסרת כוס מים"
-            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-90"
-            style={{
-              width: 28,
-              height: 28,
-              background: 'rgba(0, 0, 0, 0.22)',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
-              color: '#ffffff',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            onClick={() => void handleQuickAdd(amount)}
+            aria-label={`הוספת ${amount} מ״ל`}
+            className="atmo-water-quick-btn focus-ring"
           >
-            <Minus size={13} strokeWidth={2.5} aria-hidden="true" />
+            <span dir="ltr" className="kinetic-number">
+              +{amount}
+            </span>
+            <span>מ״ל</span>
           </button>
-        )}
+        ))}
       </div>
     </div>
   );

@@ -73,6 +73,7 @@ html.dark .atmo-hero-card {
 
 html.high-contrast .atmo-hero-card,
 html.a11y-contrast-high .atmo-hero-card {
+  background-color: var(--atmo-card-base);
   background-image: none;
   border: 2px solid var(--color-border);
   box-shadow: none;
@@ -103,12 +104,13 @@ html.a11y-contrast-high .atmo-hero-card {
 
 html.high-contrast .atmo-bento-card,
 html.a11y-contrast-high .atmo-bento-card {
+  background-color: var(--atmo-card-base);
   background-image: none;
   border: 2px solid var(--color-border);
   box-shadow: none;
 }
 
-/* ── Nested Recessed 3-Column KPI Tray inside Hero Card ── */
+/* ── Nested Recessed KPI Tray inside Hero Card (3-col default, 2x2 for 4 metrics) ── */
 .atmo-kpi-tray {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -116,6 +118,10 @@ html.a11y-contrast-high .atmo-bento-card {
   background: var(--atmo-tray-bg);
   border: 1px solid var(--atmo-tray-border);
   overflow: hidden;
+}
+
+.atmo-kpi-tray--2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .atmo-kpi-cell {
@@ -130,12 +136,30 @@ html.a11y-contrast-high .atmo-bento-card {
   border-inline-start: 1px solid var(--atmo-tray-divider);
 }
 
+.atmo-kpi-tray--2x2 .atmo-kpi-cell + .atmo-kpi-cell {
+  border-inline-start: none;
+}
+
+.atmo-kpi-tray--2x2 .atmo-kpi-cell:nth-child(2n) {
+  border-inline-start: 1px solid var(--atmo-tray-divider);
+}
+
+.atmo-kpi-tray--2x2 .atmo-kpi-cell:nth-child(n + 3) {
+  border-block-start: 1px solid var(--atmo-tray-divider);
+}
+
+html.high-contrast .atmo-kpi-tray,
+html.a11y-contrast-high .atmo-kpi-tray {
+  border: 2px solid var(--atmo-tray-border);
+}
+
 /* ── Top Pill Badge inside Hero Card ("Calories left", "Readiness", "Rest") ── */
 .atmo-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
+  margin: 0;
   border-radius: 9999px;
   background: rgba(var(--atmo-rgb), var(--atmo-pill-bg-alpha));
   border: 1px solid rgba(var(--atmo-rgb), 0.24);
@@ -145,6 +169,12 @@ html.a11y-contrast-high .atmo-bento-card {
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+html.high-contrast .atmo-pill,
+html.a11y-contrast-high .atmo-pill {
+  background: #000000;
+  border: 1.5px solid var(--atmo-accent);
 }
 
 /* ── Circular Flanking Dial Button (- / + / -15 / +15) ── */
@@ -168,12 +198,17 @@ html.a11y-contrast-high .atmo-bento-card {
 }
 
 .atmo-dial-btn:active:not(:disabled) {
-  transform: scale(0.93);
+  transform: scale(0.98);
 }
 
 .atmo-dial-btn:disabled {
   opacity: 0.38;
   cursor: not-allowed;
+}
+
+html.high-contrast .atmo-dial-btn,
+html.a11y-contrast-high .atmo-dial-btn {
+  border: 2px solid var(--atmo-control-border);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -204,6 +239,13 @@ html.dark .atmo-insight-banner {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
+html.high-contrast .atmo-insight-banner,
+html.a11y-contrast-high .atmo-insight-banner {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
 .atmo-insight-ring {
   width: 40px;
   height: 40px;
@@ -216,6 +258,12 @@ html.dark .atmo-insight-banner {
   border: 1.5px solid rgba(var(--atmo-rgb), 0.34);
   color: var(--atmo-text);
   flex-shrink: 0;
+}
+
+html.high-contrast .atmo-insight-ring,
+html.a11y-contrast-high .atmo-insight-ring {
+  background: #000000;
+  border: 2px solid var(--atmo-accent);
 }
 
 /* ── High-Contrast Primary Pill CTA (Video Signature White/Obsidian Pill) ── */
@@ -241,12 +289,17 @@ html.dark .atmo-insight-banner {
 }
 
 .atmo-primary-cta:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .atmo-primary-cta:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+html.high-contrast .atmo-primary-cta,
+html.a11y-contrast-high .atmo-primary-cta {
+  border: 2px solid var(--color-border);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -269,6 +322,13 @@ html.dark .set-timeline-card {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
+html.high-contrast .set-timeline-card,
+html.a11y-contrast-high .set-timeline-card {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
 .set-timeline-active-box {
   position: relative;
   border-radius: 18px;
@@ -287,6 +347,13 @@ html.dark .set-timeline-active-box {
   border-color: rgba(var(--atmo-strength-rgb), 0.36);
 }
 
+html.high-contrast .set-timeline-active-box,
+html.a11y-contrast-high .set-timeline-active-box {
+  background: var(--fs-surface);
+  border: 2px solid var(--atmo-strength-accent);
+  box-shadow: none;
+}
+
 .set-stepper-pill {
   display: flex;
   align-items: center;
@@ -303,11 +370,17 @@ html.dark .set-stepper-pill {
   border-color: rgba(255, 255, 255, 0.09);
 }
 
+html.high-contrast .set-stepper-pill,
+html.a11y-contrast-high .set-stepper-pill {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
 .set-stepper-btn {
-  width: 38px;
-  height: 40px;
-  min-width: 38px;
-  min-height: 40px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 10px;
   border: none;
   background: transparent;
@@ -322,7 +395,7 @@ html.dark .set-stepper-pill {
 }
 
 .set-stepper-btn:active:not(:disabled) {
-  transform: scale(0.88);
+  transform: scale(0.98);
   background: rgba(var(--atmo-strength-rgb), 0.16);
   color: var(--fs-ink);
 }
@@ -347,6 +420,13 @@ html.dark .set-stepper-pill {
 html.dark .atmo-date-capsule {
   background: #141518;
   border-color: rgba(255, 255, 255, 0.09);
+}
+
+html.high-contrast .atmo-date-capsule,
+html.a11y-contrast-high .atmo-date-capsule {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
 }
 
 /* ── Workout Mode Selector Tiles (Run / Ride / Strength / Walk) ── */
@@ -376,8 +456,15 @@ html.dark .atmo-mode-tile {
   border-color: rgba(255, 255, 255, 0.07);
 }
 
+html.high-contrast .atmo-mode-tile,
+html.a11y-contrast-high .atmo-mode-tile {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  color: var(--fs-ink);
+}
+
 .atmo-mode-tile:active {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 
 .atmo-mode-tile[data-active="true"] {
@@ -385,6 +472,58 @@ html.dark .atmo-mode-tile {
   border-color: rgba(var(--atmo-rgb), 0.5);
   color: var(--atmo-text);
   box-shadow: 0 0 24px -8px rgba(var(--atmo-rgb), 0.42);
+}
+
+html.high-contrast .atmo-mode-tile[data-active="true"],
+html.a11y-contrast-high .atmo-mode-tile[data-active="true"] {
+  background: var(--fs-surface);
+  border: 2px solid var(--atmo-accent);
+  color: var(--atmo-text);
+  box-shadow: none;
+}
+
+/* ── Water Tracker quick-add pill controls (>=44px touch targets, 4-state AA) ── */
+.atmo-water-quick-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--fs-surface);
+  border: 1px solid rgba(var(--atmo-water-rgb), 0.42);
+  color: var(--atmo-water-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+}
+
+.atmo-water-quick-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .atmo-water-quick-btn:hover:not(:disabled) {
+    border-color: var(--atmo-water-accent);
+  }
+}
+
+html.high-contrast .atmo-water-quick-btn,
+html.a11y-contrast-high .atmo-water-quick-btn {
+  background: #000000;
+  border: 2px solid var(--color-border);
+  color: var(--atmo-water-text);
+}
+
+html.high-contrast .atmo-water-wave-layer,
+html.a11y-contrast-high .atmo-water-wave-layer {
+  display: none;
 }
 
 /* ── Expanding Radial Ripple Morph Overlay (Pre-Workout Mode Switch) ── */
@@ -441,4 +580,43 @@ html.dark .atmo-mode-tile {
   .atmo-water-wave {
     animation: none;
   }
+  .atmo-bento-card,
+  .atmo-dial-btn,
+  .atmo-primary-cta,
+  .set-stepper-btn,
+  .atmo-mode-tile,
+  .atmo-water-quick-btn {
+    transition: none;
+  }
+  .atmo-dial-btn:active:not(:disabled),
+  .atmo-primary-cta:active:not(:disabled),
+  .set-stepper-btn:active:not(:disabled),
+  .atmo-mode-tile:active,
+  .atmo-water-quick-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+html.reduce-motion .atmo-ripple-wave,
+html.a11y-reduce-motion .atmo-ripple-wave {
+  animation: none;
+  display: none;
+}
+
+html.reduce-motion .atmo-water-wave,
+html.a11y-reduce-motion .atmo-water-wave {
+  animation: none;
+}
+
+html.reduce-motion .atmo-dial-btn:active:not(:disabled),
+html.reduce-motion .atmo-primary-cta:active:not(:disabled),
+html.reduce-motion .set-stepper-btn:active:not(:disabled),
+html.reduce-motion .atmo-mode-tile:active,
+html.reduce-motion .atmo-water-quick-btn:active:not(:disabled),
+html.a11y-reduce-motion .atmo-dial-btn:active:not(:disabled),
+html.a11y-reduce-motion .atmo-primary-cta:active:not(:disabled),
+html.a11y-reduce-motion .set-stepper-btn:active:not(:disabled),
+html.a11y-reduce-motion .atmo-mode-tile:active,
+html.a11y-reduce-motion .atmo-water-quick-btn:active:not(:disabled) {
+  transform: none;
 }

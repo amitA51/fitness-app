@@ -43,7 +43,7 @@ export const CalorieHero = memo(function CalorieHero({
 
   const consumed = Math.round(calories || 0);
   const truePct = goal > 0 ? Math.round((consumed / goal) * 100) : 0;
-  const isOver = consumed > goal;
+  const isOver = goal > 0 && consumed > goal;
   const remaining = goal - consumed;
   const heroDisplayNum = isOver ? Math.abs(remaining) : Math.max(0, remaining);
 
@@ -55,6 +55,13 @@ export const CalorieHero = memo(function CalorieHero({
 
   const isTrainingDay = dayType === 'training';
   const tone = isOver ? 'strength' : 'nutrition';
+
+  const gaugeAriaLabel =
+    goal <= 0
+      ? `נצרכו ${formatThousands(consumed)} קלוריות`
+      : isOver
+        ? `חריגה של ${formatThousands(Math.abs(remaining))} קלוריות מתוך יעד ${formatThousands(goal)}, נצרכו ${formatThousands(consumed)} קלוריות`
+        : `נותרו ${formatThousands(Math.max(0, remaining))} קלוריות מתוך ${formatThousands(goal)}, נצרכו ${formatThousands(consumed)} קלוריות (${truePct}%)`;
 
   const macros =
     todayMacros && macroGoals
@@ -88,6 +95,7 @@ export const CalorieHero = memo(function CalorieHero({
 
   return (
     <section
+      dir="rtl"
       data-atmo={tone}
       className="atmo-hero-card fade-rise-in"
       aria-label="סיכום קלוריות ומאקרו"
@@ -102,9 +110,10 @@ export const CalorieHero = memo(function CalorieHero({
           <span
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 12.5,
-              fontWeight: 600,
+              fontSize: 13,
+              fontWeight: 700,
               color: 'var(--atmo-text)',
+              whiteSpace: 'nowrap',
             }}
           >
             <span dir="ltr" className="kinetic-number">
@@ -116,44 +125,53 @@ export const CalorieHero = memo(function CalorieHero({
           <button
             type="button"
             onClick={onEditGoals}
-            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-92"
-            aria-label="עריכת יעדים"
-            title="עריכת יעדים"
+            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
+            aria-label="עריכת יעדי תזונה"
+            title="עריכת יעדי תזונה"
             style={{
-              width: 34,
-              height: 34,
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
               background: 'var(--atmo-control-bg)',
               border: '1px solid var(--atmo-control-border)',
               color: 'var(--fs-ink)',
               cursor: 'pointer',
             }}
           >
-            <SlidersHorizontal size={14} aria-hidden="true" />
+            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Segmented Radial Arc Gauge */}
+      {/* Segmented Radial Arc Gauge — non-interactive visual gauge, zero buttons inside role="img" */}
       <SegmentedArcGauge
         progress={Math.min(100, truePct)}
-        ariaLabel={
-          isOver
-            ? `חריגה של ${Math.abs(remaining)} קלוריות מתוך יעד ${goal}`
-            : `נותרו ${Math.max(0, remaining)} קלוריות מתוך ${goal}, ${truePct}% נצרכו`
-        }
+        ariaLabel={gaugeAriaLabel}
         value={
-          <span ref={numberRef}>
-            {isOver ? `+${formatThousands(heroDisplayNum)}` : formatThousands(heroDisplayNum)}
+          <span style={{ color: isOver ? 'var(--atmo-text)' : 'var(--fs-ink)' }}>
+            {isOver && '+'}
+            <span ref={numberRef}>{formatThousands(heroDisplayNum)}</span>
           </span>
         }
         sublabel={
-          <>
-            מתוך{' '}
-            <span dir="ltr" className="kinetic-number">
-              {formatThousands(goal)}
-            </span>{' '}
-            קק״ל
-          </>
+          goal > 0 ? (
+            <>
+              נצרכו{' '}
+              <span dir="ltr" className="kinetic-number">
+                {formatThousands(consumed)}/{formatThousands(goal)}
+              </span>{' '}
+              קק״ל
+            </>
+          ) : (
+            <>
+              נצרכו{' '}
+              <span dir="ltr" className="kinetic-number">
+                {formatThousands(consumed)}
+              </span>{' '}
+              קק״ל
+            </>
+          )
         }
       />
 
@@ -167,7 +185,7 @@ export const CalorieHero = memo(function CalorieHero({
                 <span
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: 'var(--fs-muted)',
                     lineHeight: 1.2,
@@ -177,49 +195,47 @@ export const CalorieHero = memo(function CalorieHero({
                 </span>
 
                 <div className="flex items-baseline gap-1 flex-wrap">
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 17,
-                      lineHeight: 1.1,
-                      color: overMacro ? 'var(--fs-warn)' : 'var(--fs-ink)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {m.cur}
+                  <span dir="ltr" className="kinetic-number inline-flex items-baseline">
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 17,
+                        lineHeight: 1.1,
+                        color: overMacro ? 'var(--atmo-strength-text)' : 'var(--fs-ink)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {m.cur}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: 'var(--fs-muted)',
+                      }}
+                    >
+                      /{m.goal}
+                    </span>
                   </span>
                   <span
                     style={{
                       fontFamily: 'var(--font-body)',
                       fontSize: 11.5,
                       fontWeight: 600,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    ג׳
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 11,
-                      fontWeight: 500,
                       color: 'var(--fs-muted)',
                     }}
                   >
-                    /{m.goal}
+                    ג׳
                   </span>
                 </div>
 
                 <SegmentedMiniTicks
                   percent={m.pct}
-                  color={overMacro ? 'var(--fs-warn)' : m.color}
+                  color={overMacro ? 'var(--atmo-strength-accent)' : m.color}
                   delayMs={idx * 70}
-                  ariaLabel={`${m.label} ${m.cur} מתוך ${m.goal} גרם`}
+                  ariaLabel={`${m.label}: ${m.cur} מתוך ${m.goal} גרם`}
                 />
               </div>
             );
@@ -235,13 +251,15 @@ export const CalorieHero = memo(function CalorieHero({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                padding: '5px 12px',
+                paddingBlock: 6,
+                paddingInline: 12,
                 borderRadius: 'var(--radius-full)',
                 background: 'var(--fs-accent)',
                 color: 'var(--color-ink-on-accent)',
                 fontFamily: 'var(--font-body)',
                 fontSize: 12,
                 fontWeight: 700,
+                whiteSpace: 'nowrap',
               }}
             >
               יעד מהמאמן
@@ -261,15 +279,16 @@ export const CalorieHero = memo(function CalorieHero({
                     ? 'יום אימון פעיל — הקישו למעבר ליום מנוחה'
                     : 'יום מנוחה פעיל — הקישו למעבר ליום אימון'
               }
-              className="focus-ring inline-flex items-center gap-1"
+              className="focus-ring inline-flex items-center gap-1 transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
               style={{
-                minHeight: 40,
-                padding: 3,
+                minHeight: 44,
+                minWidth: 44,
+                padding: 4,
                 borderRadius: 'var(--radius-full)',
                 background: 'var(--atmo-tray-bg)',
                 border: '1px solid var(--atmo-tray-border)',
                 cursor: coachTarget || !onToggleDayType ? 'not-allowed' : 'pointer',
-                opacity: coachTarget ? 0.55 : 1,
+                opacity: coachTarget ? 0.6 : 1,
                 fontFamily: 'var(--font-body)',
                 fontSize: 12,
                 fontWeight: 600,
@@ -278,10 +297,12 @@ export const CalorieHero = memo(function CalorieHero({
               <span
                 className="inline-flex items-center gap-1"
                 style={{
-                  padding: '5px 10px',
+                  paddingBlock: 6,
+                  paddingInline: 12,
                   borderRadius: 'var(--radius-full)',
                   background: isTrainingDay ? 'var(--nav-pill-bg)' : 'transparent',
                   color: isTrainingDay ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                  whiteSpace: 'nowrap',
                   transition: 'background-color 150ms ease, color 150ms ease',
                 }}
               >
@@ -291,10 +312,12 @@ export const CalorieHero = memo(function CalorieHero({
               <span
                 className="inline-flex items-center gap-1"
                 style={{
-                  padding: '5px 10px',
+                  paddingBlock: 6,
+                  paddingInline: 12,
                   borderRadius: 'var(--radius-full)',
                   background: !isTrainingDay ? 'var(--nav-pill-bg)' : 'transparent',
                   color: !isTrainingDay ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
+                  whiteSpace: 'nowrap',
                   transition: 'background-color 150ms ease, color 150ms ease',
                 }}
               >

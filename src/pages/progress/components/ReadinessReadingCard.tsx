@@ -63,7 +63,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   load: TrainingLoadResult;
   /** Optional sessions enabling the 1-tap AI deload sheet when recommendation is deload/rest. */
   sessions?: WorkoutSession[];
-  /** Optional latest recovery log to populate the recessed 3-col sleep/energy/soreness tray. */
+  /** Optional latest recovery log to populate the recessed 2x2 sleep/energy/soreness/stress tray. */
   latestRecovery?: RecoveryLog | null;
   /** Optional external handler override when the parent owns the deload sheet. */
   onOpenDeloadSheet?: () => void;
@@ -128,11 +128,12 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
   const sorenessPct = latestRecovery
     ? Math.round(((latestRecovery.sorenessLevel - 1) / 4) * 100)
     : 0;
+  const stressPct = latestRecovery ? Math.round(((latestRecovery.stressLevel - 1) / 4) * 100) : 0;
   const sleepPct = sleepHours !== null ? Math.min(100, Math.round((sleepHours / 8) * 100)) : 0;
 
   return (
     <div className="space-y-3">
-      {/* Indigo Atmospheric Readiness Hero Card */}
+      {/* Deep-Teal Brand Atmospheric Readiness Hero Card */}
       <section data-atmo="readiness" className="atmo-hero-card" aria-label="קריאת מוכנות">
         <div className="flex items-center justify-between gap-2 mb-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -182,9 +183,13 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
           }
         />
 
-        {/* Recessed 3-Column Recovery Signals Tray (when real log exists) */}
+        {/* Recessed 2x2 Recovery Signals Tray (sleep, energy, soreness, stress) */}
         {latestRecovery && (
-          <div className="atmo-kpi-tray mt-3" role="group" aria-label="מדדי התאוששות אחרונים">
+          <div
+            className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3"
+            role="group"
+            aria-label="מדדי התאוששות אחרונים"
+          >
             <div className="atmo-kpi-cell">
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                 שינה
@@ -242,7 +247,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               </div>
               <SegmentedMiniTicks
                 percent={energyPct}
-                color="var(--atmo-readiness-accent)"
+                color="var(--atmo-nutrition-accent)"
                 delayMs={70}
               />
             </div>
@@ -270,8 +275,34 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
               </div>
               <SegmentedMiniTicks
                 percent={sorenessPct}
-                color="var(--atmo-rose-accent)"
+                color="var(--atmo-strength-accent)"
                 delayMs={140}
+              />
+            </div>
+
+            <div className="atmo-kpi-cell">
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>לחץ</span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: 'var(--fs-ink)',
+                  }}
+                >
+                  {latestRecovery.stressLevel}
+                </span>
+                <span dir="ltr" style={{ fontSize: 11, color: 'var(--fs-muted)' }}>
+                  /5
+                </span>
+              </div>
+              <SegmentedMiniTicks
+                percent={stressPct}
+                color="var(--atmo-readiness-accent)"
+                delayMs={210}
               />
             </div>
           </div>
@@ -341,10 +372,10 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 if (onOpenDeloadSheet) onOpenDeloadSheet();
                 else setSheetOpen(true);
               }}
-              className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.97]"
+              className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
-                minHeight: 38,
-                padding: '6px 12px',
+                minHeight: 44,
+                padding: '8px 14px',
                 borderRadius: 'var(--radius-full)',
                 border: '1px solid rgba(var(--atmo-strength-rgb), 0.45)',
                 background: 'rgba(var(--atmo-strength-rgb), 0.14)',

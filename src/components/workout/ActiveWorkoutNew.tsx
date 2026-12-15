@@ -526,6 +526,24 @@ export const WorkoutContent: React.FC<{
     pendingTimeouts,
   });
 
+  // Guard against accidental rapid double-tap / shortcut-plus-click double logging
+  // while keeping single-tap set logging instantaneous (0ms delay).
+  const COMPLETE_SET_COOLDOWN_MS = 650;
+  const lastCompleteSetAtRef = useRef(0);
+  const handleGuardedCompleteSet = useCallback(() => {
+    const now = Date.now();
+    if (now - lastCompleteSetAtRef.current < COMPLETE_SET_COOLDOWN_MS) return;
+    lastCompleteSetAtRef.current = now;
+    handleCompleteSet();
+  }, [handleCompleteSet]);
+
+  const handleChangeDefaultRestTime = useCallback(
+    (seconds: number) => {
+      handleUpdateSetting('defaultRestTime', seconds);
+    },
+    [handleUpdateSetting]
+  );
+
   // "התחל סט הבא" from the rest timer: skip rest AND open the weight entry for
   // the next set in one tap, removing the skip-then-find-input step.
   const handleStartNextSet = useCallback(() => {
@@ -732,7 +750,7 @@ export const WorkoutContent: React.FC<{
     enabled: isDesktop && hasLiveSession && !hasBlockingWorkoutOverlay,
     currentExerciseIndex: state.currentExerciseIndex,
     exercisesLength: state.exercises.length,
-    onCompleteSet: handleCompleteSet,
+    onCompleteSet: handleGuardedCompleteSet,
     onChangeExercise: handleChangeExercise,
     onOpenSelector: handleOpenSelector,
   });
@@ -848,6 +866,8 @@ export const WorkoutContent: React.FC<{
             reliably on top the moment its chunk is ready. */}
         <PreWorkoutScreen
           oledMode={!!workoutSettings.oledMode}
+          defaultRestTime={workoutSettings.defaultRestTime ?? 90}
+          onChangeDefaultRestTime={handleChangeDefaultRestTime}
           coachProgramTitle={coachProgram?.title ?? null}
           hasCoachProgram={!!coachProgram}
           isStartingCoachProgram={startingCoachProgram}
@@ -1010,7 +1030,7 @@ export const WorkoutContent: React.FC<{
             currentSet={derived.currentSet}
             prInfo={prInfo}
             onUpdateSet={handleUpdateSet}
-            onCompleteSet={handleCompleteSet}
+            onCompleteSet={handleGuardedCompleteSet}
             onAddSet={handleAddSet}
             onNextExercise={handleNextExercise}
             hasNextExercise={state.currentExerciseIndex < state.exercises.length - 1}
@@ -1049,7 +1069,7 @@ export const WorkoutContent: React.FC<{
           onChangeExercise={handleChangeExercise}
           onOpenDrawer={handleOpenDrawer}
           onAddExercise={handleOpenSelector}
-          onCompleteSet={handleCompleteSet}
+          onCompleteSet={handleGuardedCompleteSet}
           onFinishWorkout={handleFinishRequest}
           supersetGroups={state.supersetGroups}
           isPaused={state.isPaused}

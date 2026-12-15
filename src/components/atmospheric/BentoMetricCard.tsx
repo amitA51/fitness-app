@@ -1,5 +1,6 @@
 import { memo, useId } from 'react';
 import type { ReactNode } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { AtmoTone } from './types';
 
 export interface BentoMetricCardProps {
@@ -76,7 +77,6 @@ export const BentoMetricCard = memo(function BentoMetricCard({
               fontSize: 13,
               fontWeight: 600,
               color: 'var(--atmo-text)',
-              opacity: 0.88,
             }}
           >
             {unit}
@@ -94,7 +94,6 @@ export const BentoMetricCard = memo(function BentoMetricCard({
             fontSize: 12,
             fontWeight: 600,
             color: 'var(--atmo-text)',
-            opacity: 0.92,
             lineHeight: 1.3,
           }}
         >
@@ -111,8 +110,8 @@ export const BentoMetricCard = memo(function BentoMetricCard({
         onClick={onClick}
         data-atmo={tone}
         aria-label={ariaLabel ?? label}
-        className={`atmo-bento-card focus-ring active:scale-[0.98] text-start w-full ${className}`}
-        style={{ cursor: 'pointer' }}
+        className={`atmo-bento-card focus-ring active:scale-[0.98] motion-reduce:active:scale-100 text-start w-full ${className}`}
+        style={{ cursor: 'pointer', minHeight: 44 }}
       >
         {content}
       </button>
@@ -138,6 +137,7 @@ export const BentoCurveVisual = memo(function BentoCurveVisual({
   percent: number;
 }) {
   const glowId = useId();
+  const reduced = useReducedMotion();
   const clamped = Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0));
   const t = clamped / 100;
 
@@ -158,6 +158,7 @@ export const BentoCurveVisual = memo(function BentoCurveVisual({
       width="100%"
       height={44}
       aria-hidden="true"
+      focusable="false"
       style={{ overflow: 'visible', display: 'block' }}
     >
       <defs>
@@ -185,7 +186,7 @@ export const BentoCurveVisual = memo(function BentoCurveVisual({
           strokeLinecap="round"
           strokeDasharray={approxLen}
           strokeDashoffset={dashOffset}
-          style={{ transition: 'stroke-dashoffset 480ms var(--ease-out)' }}
+          style={{ transition: reduced ? 'none' : 'stroke-dashoffset 480ms var(--ease-out)' }}
         />
       )}
       {clamped > 1 && (
@@ -243,6 +244,7 @@ export const BentoSparklineVisual = memo(function BentoSparklineVisual({
       width="100%"
       height={52}
       aria-hidden="true"
+      focusable="false"
       style={{ overflow: 'visible', display: 'block', marginInline: -4 }}
     >
       <defs>
@@ -292,6 +294,7 @@ export const BentoEqualizerVisual = memo(function BentoEqualizerVisual({
       width="100%"
       height={52}
       aria-hidden="true"
+      focusable="false"
       style={{ overflow: 'visible', display: 'block' }}
     >
       <defs>

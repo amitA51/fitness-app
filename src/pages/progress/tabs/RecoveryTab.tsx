@@ -1,6 +1,7 @@
 import { Activity, Battery, Dumbbell, Heart, Moon, Plus, Wind } from 'lucide-react';
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { SegmentedArcGauge, SegmentedMiniTicks } from '../../../components/atmospheric';
+import { MuscleRecoveryHeatmap } from '../../../components/fitness/MuscleRecoveryHeatmap';
 import { VerdictLine, VerdictNumber } from '../../../components/insights/VerdictLine';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { parseLocalDate } from '../../../services/analytics/shared';
@@ -40,6 +41,27 @@ const recoveryTakeaway = (score: number): string => {
   return ' — שווה לתת לגוף עוד יום מנוחה לפני אימון כבד.';
 };
 
+/** Newest recovery log first: by calendar date, then by most recent write timestamp. */
+export function compareRecoveryNewestFirst(a: RecoveryLog, b: RecoveryLog): number {
+  return (
+    b.date.slice(0, 10).localeCompare(a.date.slice(0, 10)) ||
+    (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+  );
+}
+
+/** Pick the single newest log regardless of input sort order (`history` arrives ascending). */
+export function pickLatestRecoveryLog(history: readonly RecoveryLog[]): RecoveryLog | null {
+  if (history.length === 0) return null;
+  let newest = history[0]!;
+  for (let i = 1; i < history.length; i++) {
+    const candidate = history[i]!;
+    if (compareRecoveryNewestFirst(candidate, newest) < 0) {
+      newest = candidate;
+    }
+  }
+  return newest;
+}
+
 export const RecoveryTab = memo(function RecoveryTab({
   todayRecovery,
   recoveryScore,
@@ -62,6 +84,8 @@ export const RecoveryTab = memo(function RecoveryTab({
   onAdd: () => void;
 }) {
   const scorePct = recoveryScore ? recoveryScore.score : 0;
+  const sortedHistory = useMemo(() => [...history].sort(compareRecoveryNewestFirst), [history]);
+  const latestRecovery = todayRecovery ?? pickLatestRecoveryLog(history);
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -76,19 +100,19 @@ export const RecoveryTab = memo(function RecoveryTab({
 
       {/* Row 1: Recovery score + Readiness engine side-by-side on desktop */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
-        {/* Recovery score — Atmospheric Indigo Segmented Arc Hero Card */}
+        {/* Recovery score — Atmospheric Deep-Teal Segmented Arc Hero Card */}
         <section data-atmo="readiness" className="atmo-hero-card" aria-label="ציון התאוששות">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="atmo-pill">ציון התאוששות</span>
             <button
               type="button"
               onClick={onAdd}
-              className="chip focus-ring"
+              className="chip focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
               style={{
                 background: 'var(--atmo-control-bg)',
                 border: '1px solid var(--atmo-control-border)',
                 color: 'var(--fs-ink)',
-                minHeight: 36,
+                minHeight: 44,
               }}
             >
               <Plus size={13} aria-hidden="true" />
@@ -105,7 +129,11 @@ export const RecoveryTab = memo(function RecoveryTab({
                 sublabel={recoveryScore.label}
               />
 
-              <div className="atmo-kpi-tray mt-3" role="group" aria-label="פירוט התאוששות">
+              <div
+                className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3"
+                role="group"
+                aria-label="פירוט התאוששות"
+              >
                 <div className="atmo-kpi-cell">
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
                     שינה
@@ -148,7 +176,7 @@ export const RecoveryTab = memo(function RecoveryTab({
                   </span>
                   <SegmentedMiniTicks
                     percent={recoveryScore.energyScore}
-                    color="var(--atmo-readiness-accent)"
+                    color="var(--atmo-nutrition-accent)"
                     delayMs={70}
                   />
                 </div>
@@ -170,8 +198,30 @@ export const RecoveryTab = memo(function RecoveryTab({
                   </span>
                   <SegmentedMiniTicks
                     percent={recoveryScore.sorenessScore}
-                    color="var(--atmo-rose-accent)"
+                    color="var(--atmo-strength-accent)"
                     delayMs={140}
+                  />
+                </div>
+                <div className="atmo-kpi-cell">
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                    לחץ
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="kinetic-number"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: 'var(--fs-ink)',
+                    }}
+                  >
+                    {recoveryScore.stressScore}%
+                  </span>
+                  <SegmentedMiniTicks
+                    percent={recoveryScore.stressScore}
+                    color="var(--atmo-readiness-accent)"
+                    delayMs={210}
                   />
                 </div>
               </div>
@@ -229,9 +279,12 @@ export const RecoveryTab = memo(function RecoveryTab({
         <ReadinessReadingCard
           load={trainingLoad}
           sessions={sessions}
-          latestRecovery={todayRecovery ?? history[0] ?? null}
+          latestRecovery={latestRecovery}
         />
       </div>
+
+      {/* Per-muscle anatomical recovery & fatigue heatmap */}
+      <MuscleRecoveryHeatmap sessions={sessions} />
 
       {/* Row 2: Weekly avg + History side-by-side on desktop */}
       <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
@@ -247,7 +300,7 @@ export const RecoveryTab = memo(function RecoveryTab({
                 color: 'var(--fs-muted)',
               }}
             >
-              <Activity size={14} />
+              <Activity size={14} aria-hidden="true" />
               ממוצע שבועי
             </h3>
             {/* 2×2 strip (CSS .data-strip), value-as-anchor. Icon colors are
@@ -321,42 +374,38 @@ export const RecoveryTab = memo(function RecoveryTab({
               היסטוריית התאוששות
             </h3>
             <div className="space-y-1">
-              {history
-                .slice()
-                .reverse()
-                .slice(0, 7)
-                .map((log) => {
-                  const score = getLegacyRecoveryScore(log);
-                  return (
-                    <div
-                      key={log.id}
-                      className="flex items-center justify-between py-2.5"
-                      style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
-                    >
-                      <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>
-                        {parseLocalDate(log.date.slice(0, 10)).toLocaleDateString('he-IL', {
-                          day: 'numeric',
-                          month: 'short',
-                        })}
+              {sortedHistory.slice(0, 7).map((log) => {
+                const score = getLegacyRecoveryScore(log);
+                return (
+                  <div
+                    key={log.id}
+                    className="flex items-center justify-between py-2.5"
+                    style={{ borderBottom: '1px solid var(--fs-surface-2)' }}
+                  >
+                    <span style={{ color: 'var(--fs-muted)', fontSize: 13 }}>
+                      {parseLocalDate(log.date.slice(0, 10)).toLocaleDateString('he-IL', {
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span style={{ fontSize: 11, fontWeight: 500, color: score.color }}>
+                        {score.label}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <span style={{ fontSize: 11, fontWeight: 500, color: score.color }}>
-                          {score.label}
-                        </span>
-                        <div
-                          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] kinetic-number"
-                          dir="ltr"
-                          style={{
-                            backgroundColor: `color-mix(in srgb, ${score.color} 12%, transparent)`,
-                            color: score.color,
-                          }}
-                        >
-                          {score.score}
-                        </div>
+                      <div
+                        className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] kinetic-number"
+                        dir="ltr"
+                        style={{
+                          backgroundColor: `color-mix(in srgb, ${score.color} 12%, transparent)`,
+                          color: score.color,
+                        }}
+                      >
+                        {score.score}
                       </div>
                     </div>
-                  );
-                })}
+                  </div>
+                );
+              })}
             </div>
           </SectionCard>
         )}
