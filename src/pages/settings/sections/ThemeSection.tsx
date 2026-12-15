@@ -5,7 +5,6 @@ import { SettingsRow } from '../../../components/ui/SettingsRow';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
 import { useSettings } from '../../../contexts/SettingsContext';
-import { IconBox } from '../components/IconBox';
 import { SavedIndicator } from '../components/SavedIndicator';
 import { useSavedFlash } from '../hooks/useAutosave';
 
@@ -51,9 +50,12 @@ export function ThemeSection({ showLabel = true }: { showLabel?: boolean }) {
       <SettingsCard>
         <SettingsRow
           icon={
-            <IconBox>
-              <Moon size={16} strokeWidth={2.5} />
-            </IconBox>
+            <Moon
+              size={15}
+              strokeWidth={2.2}
+              aria-hidden="true"
+              style={{ color: 'var(--fs-accent-text)' }}
+            />
           }
           label="מצב כהה"
           divider={true}
@@ -67,7 +69,7 @@ export function ThemeSection({ showLabel = true }: { showLabel?: boolean }) {
         </SettingsRow>
 
         <SettingsRow
-          icon={<IconBox>{<Eye size={15} />}</IconBox>}
+          icon={<Eye size={15} aria-hidden="true" />}
           label="הפחתת אנימציות"
           divider={true}
         >
@@ -78,16 +80,12 @@ export function ThemeSection({ showLabel = true }: { showLabel?: boolean }) {
           />
         </SettingsRow>
 
-        <SettingsRow
-          icon={<IconBox>{<Type size={15} />}</IconBox>}
-          label="טקסט גדול"
-          divider={true}
-        >
+        <SettingsRow icon={<Type size={15} aria-hidden="true" />} label="טקסט גדול" divider={true}>
           <SettingsToggle checked={largeText} onChange={toggleLargeText} label="טקסט גדול" />
         </SettingsRow>
 
         <SettingsRow
-          icon={<IconBox>{<Contrast size={15} />}</IconBox>}
+          icon={<Contrast size={15} aria-hidden="true" />}
           label="ניגודיות גבוהה"
           divider={false}
         >

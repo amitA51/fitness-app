@@ -1,6 +1,7 @@
 import {
   Bell,
   Camera,
+  Check,
   CheckCircle2,
   Dumbbell,
   SwitchCamera,
@@ -95,7 +96,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
               </span>
             </div>
             <div
-              className="flex flex-wrap gap-2 ps-11"
+              className="flex flex-wrap gap-2 sm:ps-11"
               role="group"
               aria-label="זמן מנוחה ברירת מחדל"
             >
@@ -107,9 +108,12 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                     key={opt.value}
                     aria-pressed={active}
                     onClick={() => commitWorkout({ ...workoutPrefs, defaultRestTime: opt.value })}
-                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    className={`focus-ring active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150 ${
+                      active ? '' : 'hover:bg-[var(--fs-overlay-hover)]'
+                    }`}
                     style={{
                       minHeight: '44px',
+                      minWidth: '58px',
                       padding: '8px 14px',
                       fontFamily: 'var(--font-body)',
                       fontSize: '13.5px',
@@ -120,6 +124,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                       border: active
                         ? '1px solid var(--fs-edge)'
                         : '1px solid var(--color-border-strong)',
+                      boxShadow: active ? 'var(--nav-pill-shadow)' : undefined,
                       ...(active
                         ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
                         : { background: 'transparent', color: 'var(--fs-ink)' }),
@@ -215,10 +220,16 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
           בדיקת טכניקה במצלמה
         </SectionLabel>
         <SettingsCard>
-          {/* Intro strip */}
-          <div className="flex items-start gap-3 px-4 pt-4 pb-3">
+          {/* Intro strip — subtle brand-mint atmospheric header wash */}
+          <div
+            className="flex items-start gap-3 px-4 py-4"
+            style={{
+              background: 'color-mix(in srgb, var(--fs-accent) 7%, transparent)',
+              borderBottom: '1px solid var(--color-border)',
+            }}
+          >
             <IconBox tone="accent">
-              <Camera size={15} aria-hidden="true" />
+              <Camera size={16} aria-hidden="true" />
             </IconBox>
             <div className="min-w-0 flex-1">
               <p
@@ -226,15 +237,16 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                   margin: 0,
                   fontFamily: 'var(--font-body)',
                   fontSize: '15px',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   color: 'var(--fs-ink)',
+                  lineHeight: 1.3,
                 }}
               >
                 העדפות מצלמה ומשוב קולי
               </p>
               <p
                 style={{
-                  margin: '2px 0 0',
+                  margin: '4px 0 0',
                   fontFamily: 'var(--font-body)',
                   fontSize: '13px',
                   lineHeight: 1.5,
@@ -246,9 +258,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
             </div>
           </div>
 
-          <Divider />
-
-          {/* Voice mode selector */}
+          {/* Voice mode segmented control */}
           <div className="px-4 py-4">
             <div className="flex items-center gap-3 mb-3">
               <IconBox>
@@ -266,9 +276,14 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
               </span>
             </div>
             <div
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-3 gap-1 p-1"
               role="group"
               aria-label="משוב קולי בבדיקת טכניקה"
+              style={{
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 14,
+              }}
             >
               {VOICE_MODE_OPTIONS.map((opt) => {
                 const active = formCheckPrefs.voice === opt.value;
@@ -278,18 +293,19 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                     type="button"
                     aria-pressed={active}
                     onClick={() => updateFormCheck({ voice: opt.value })}
-                    className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    className={`focus-ring whitespace-nowrap active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,color,box-shadow,transform] duration-150 ${
+                      active ? '' : 'hover:bg-[var(--fs-overlay-hover)]'
+                    }`}
                     style={{
                       minHeight: '44px',
-                      padding: '8px 10px',
+                      padding: '8px 8px',
                       fontFamily: 'var(--font-body)',
                       fontSize: '13px',
-                      fontWeight: 600,
-                      borderRadius: 12,
+                      fontWeight: active ? 700 : 600,
+                      borderRadius: 10,
                       cursor: 'pointer',
-                      border: active
-                        ? '1px solid var(--fs-edge)'
-                        : '1px solid var(--color-border-strong)',
+                      border: active ? '1px solid var(--fs-edge)' : '1px solid transparent',
+                      boxShadow: active ? 'var(--nav-pill-shadow)' : undefined,
                       ...(active
                         ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
                         : { background: 'transparent', color: 'var(--fs-ink)' }),
@@ -304,7 +320,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
 
           <Divider />
 
-          {/* Preferred camera selector */}
+          {/* Preferred camera tactile choice cards */}
           <div className="px-4 py-4">
             <div className="flex items-center gap-3 mb-3">
               <IconBox>
@@ -325,7 +341,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                 מצלמה מועדפת
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="מצלמה מועדפת">
+            <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="מצלמה מועדפת">
               {CAMERA_FACING_OPTIONS.map((opt) => {
                 const active = formCheckPrefs.rear === opt.rear;
                 return (
@@ -334,26 +350,57 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                     type="button"
                     aria-pressed={active}
                     onClick={() => updateFormCheck({ rear: opt.rear })}
-                    className="focus-ring flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
+                    className={`relative focus-ring flex flex-col items-start justify-center gap-0.5 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,box-shadow,transform] duration-150 ${
+                      active ? '' : 'hover:bg-[var(--fs-overlay-hover)]'
+                    }`}
                     style={{
-                      minHeight: '52px',
-                      padding: '8px 12px',
+                      minHeight: '62px',
+                      padding: '10px 14px',
                       fontFamily: 'var(--font-body)',
-                      borderRadius: 12,
+                      borderRadius: 14,
                       cursor: 'pointer',
                       border: active
-                        ? '1px solid var(--fs-edge)'
+                        ? '1.5px solid var(--fs-edge)'
                         : '1px solid var(--color-border-strong)',
+                      boxShadow: active ? 'var(--nav-pill-shadow)' : undefined,
                       ...(active
                         ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
-                        : { background: 'transparent', color: 'var(--fs-ink)' }),
+                        : {
+                            background:
+                              'color-mix(in srgb, var(--fs-surface-2) 50%, var(--fs-surface))',
+                            color: 'var(--fs-ink)',
+                          }),
                     }}
                   >
-                    <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{opt.label}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center justify-center rounded-full"
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          insetInlineEnd: 8,
+                          width: 18,
+                          height: 18,
+                          background: 'color-mix(in srgb, var(--nav-pill-text) 16%, transparent)',
+                          color: 'var(--nav-pill-text)',
+                        }}
+                      >
+                        <Check size={11} strokeWidth={3} />
+                      </span>
+                    )}
+                    <span
+                      className="pe-5"
+                      style={{ fontSize: '14px', fontWeight: 700, lineHeight: 1.25 }}
+                    >
+                      {opt.label}
+                    </span>
                     <span
                       style={{
-                        fontSize: '11.5px',
-                        opacity: active ? 0.85 : 0.72,
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        lineHeight: 1.35,
+                        opacity: active ? 0.9 : 1,
                         color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
                       }}
                     >
@@ -385,13 +432,13 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
               label="סיום סט אוטומטי"
             />
           </SettingsRow>
-          <div className="px-4 pb-4">
+          <div className="px-4 pb-4 -mt-1">
             <p
               style={{
                 margin: 0,
                 fontFamily: 'var(--font-body)',
                 fontSize: '13px',
-                lineHeight: 1.5,
+                lineHeight: 1.55,
                 color: 'var(--fs-muted)',
               }}
             >

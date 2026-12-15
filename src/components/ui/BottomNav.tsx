@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   Camera,
+  ChevronLeft,
   ClipboardList,
   Dumbbell,
   LayoutDashboard,
@@ -49,7 +50,7 @@ import { Sheet } from './Sheet';
 // Unread badge: trainee on "עוד"; coach directly on the הודעות tab.
 //
 // Motion (Framer Motion layoutId): a single shared active pill transitions via
-// a critically-damped spring (bounce: 0, duration: 0.32) using compositor
+// a critically-damped spring (bounce: 0, duration: 0.3) using compositor
 // transforms with zero width/height CSS transitions; the unread badge pops only
 // when the count increases. All guarded for reduced motion.
 // ============================================================================
@@ -76,6 +77,7 @@ const CARDIO_SUBTITLE = 'ריצה, רכיבה ומאמן ריצה';
 const PROGRAM_SUBTITLE = 'תוכנית מובנית · 12 שבועות';
 const TEMPLATES_SUBTITLE = 'אימונים שיצרתם לשימוש חוזר';
 const COMMUNITY_SUBTITLE = 'שיתוף ומעקב עם מתאמנים';
+const SETTINGS_SUBTITLE = 'פרופיל, תצוגה, העדפות אימון וגיבוי';
 
 const TRAINEE_MAIN_TABS: readonly NavDestination[] = [
   { path: '/', label: 'בית', icon: LayoutDashboard },
@@ -217,21 +219,22 @@ const TabVisual = memo(function TabVisual({
     <span
       data-nav-slot
       data-active={isActive ? 'true' : undefined}
-      className="relative z-10 inline-flex flex-col items-center justify-center gap-0.5"
-      style={{ padding: '6px 14px', borderRadius: 999 }}
+      className="relative z-10 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap"
+      style={{ padding: '6px 12px', minWidth: 56, borderRadius: 999 }}
     >
       {isActive && (
         <m.span
           layoutId="bottom-nav-active-pill"
           aria-hidden="true"
           className="nav-liquid-pill"
-          transition={reduced ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.32 }}
+          transition={reduced ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.3 }}
           style={{
             position: 'absolute',
             inset: 0,
             zIndex: 0,
             borderRadius: 999,
             background: 'var(--nav-pill-bg)',
+            boxShadow: 'var(--nav-pill-shadow), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
             pointerEvents: 'none',
           }}
         />
@@ -240,20 +243,20 @@ const TabVisual = memo(function TabVisual({
         <Icon
           data-nav-icon
           size={20}
-          strokeWidth={isActive ? 2.2 : 1.6}
-          className="transition-colors"
+          strokeWidth={isActive ? 2.25 : 1.7}
+          className="transition-colors duration-150"
           style={{ color: isActive ? 'var(--nav-pill-text)' : 'var(--nav-icon-inactive)' }}
           aria-hidden="true"
         />
         {badgeCount > 0 && <Badge count={badgeCount} />}
       </span>
       <span
-        className="relative z-10 text-[10px] leading-none transition-colors inline-flex items-center gap-1"
+        className="relative z-10 text-[11px] leading-none transition-colors duration-150 inline-flex items-center gap-1"
         style={{
           fontFamily: 'var(--font-body)',
           color: isActive ? 'var(--nav-pill-text)' : 'var(--nav-label-inactive)',
-          fontWeight: isActive ? 600 : 500,
-          letterSpacing: '-0.01em',
+          fontWeight: isActive ? 700 : 500,
+          letterSpacing: 'normal',
         }}
       >
         {isActive && (
@@ -261,8 +264,8 @@ const TabVisual = memo(function TabVisual({
             aria-hidden="true"
             style={{
               display: 'inline-block',
-              width: 5,
-              height: 5,
+              width: 4,
+              height: 4,
               borderRadius: '50%',
               background: 'var(--nav-pill-text)',
             }}
@@ -305,7 +308,7 @@ const Badge = memo(function Badge({ count }: { count: number }) {
 });
 
 const TAB_CLASS =
-  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-colors transition-transform duration-75 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-sm';
+  'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-[color,transform] duration-150 ease-out active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-xl';
 
 function BottomNav() {
   const { pathname } = useLocation();
@@ -380,11 +383,17 @@ function BottomNav() {
     if (reduced || !increased) return;
     const badge = ulRef.current?.querySelector<HTMLElement>('.js-nav-badge');
     if (badge && typeof badge.animate === 'function') {
-      const anim = badge.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1)' }], {
-        duration: DUR.base * 1000,
-        easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
-        fill: 'none',
-      });
+      const anim = badge.animate(
+        [
+          { transform: 'scale(0.85)', opacity: 0.7 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        {
+          duration: DUR.base * 1000,
+          easing: `cubic-bezier(${FRAMER_EASE.popHard.join(', ')})`,
+          fill: 'none',
+        }
+      );
       return () => {
         anim.cancel();
       };
@@ -457,7 +466,17 @@ function BottomNav() {
                 },
               ],
             },
-            { kicker: 'חשבון', items: [{ path: '/settings', label: 'הגדרות', icon: Settings }] },
+            {
+              kicker: 'חשבון',
+              items: [
+                {
+                  path: '/settings',
+                  label: 'הגדרות',
+                  icon: Settings,
+                  subtitle: SETTINGS_SUBTITLE,
+                },
+              ],
+            },
           ]
         : [
             {
@@ -531,7 +550,17 @@ function BottomNav() {
                 },
               ],
             },
-            { kicker: 'חשבון', items: [{ path: '/settings', label: 'הגדרות', icon: Settings }] },
+            {
+              kicker: 'חשבון',
+              items: [
+                {
+                  path: '/settings',
+                  label: 'הגדרות',
+                  icon: Settings,
+                  subtitle: SETTINGS_SUBTITLE,
+                },
+              ],
+            },
           ],
     [isCoach, traineeChatTarget]
   );
@@ -553,7 +582,7 @@ function BottomNav() {
           borderTop: '1px solid var(--nav-border)',
           borderInline: 'none',
           borderBottom: 'none',
-          boxShadow: 'var(--nav-shadow)',
+          boxShadow: 'var(--nav-shadow), inset 0 1px 0 var(--fs-surface-shine-strong)',
         }}
       >
         <LayoutGroup id="bottom-nav">
@@ -630,28 +659,41 @@ function BottomNav() {
       </nav>
 
       <Sheet isOpen={moreOpen} onClose={() => setMoreOpen(false)} title="עוד">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 pb-2">
           {moreGroups.map((group) => (
-            <div key={group.kicker} className="flex flex-col gap-2">
+            <section key={group.kicker} aria-label={group.kicker} className="flex flex-col gap-2">
               <span
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
-                  paddingInlineStart: 4,
+                  paddingInlineStart: 6,
                 }}
               >
                 {group.kicker}
               </span>
-              <ul className="flex flex-col gap-2">
-                {group.items.map(({ path, label, icon: Icon, subtitle }) => {
+              <ul
+                className="flex flex-col m-0 p-0 list-none overflow-hidden"
+                style={{
+                  background: 'color-mix(in srgb, var(--fs-surface-2) 45%, var(--fs-surface))',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-xl)',
+                }}
+              >
+                {group.items.map(({ path, label, icon: Icon, subtitle }, idx) => {
                   const isActive = matchesPath(pathname, path);
+                  const isLast = idx === group.items.length - 1;
                   // The unread badge rides the dedicated הודעות entry (its
                   // deep-link path varies, so key off the label, not a fixed path).
                   const showBadge = label === 'הודעות' && unread > 0;
                   return (
-                    <li key={path}>
+                    <li
+                      key={path}
+                      style={{
+                        borderBottom: isLast ? 'none' : '1px solid var(--color-separator)',
+                      }}
+                    >
                       <Link
                         to={path}
                         aria-current={isActive ? 'page' : undefined}
@@ -662,29 +704,47 @@ function BottomNav() {
                           e.preventDefault();
                           handleMoreNavigate(path);
                         }}
-                        className="flex items-center gap-3 w-full min-h-[52px] px-4 py-2 transition-colors transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2"
+                        className="relative flex items-center gap-3.5 w-full min-h-[56px] px-3.5 py-2.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:active:scale-100 hover:bg-[var(--fs-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fs-accent)]"
                         style={{
                           background: isActive
-                            ? 'var(--fs-overlay-active)'
-                            : 'var(--fs-overlay-hover)',
-                          border: '1px solid var(--fs-surface-2)',
-                          borderRadius: 'var(--radius-md)',
+                            ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
+                            : 'transparent',
                           color: 'var(--fs-ink)',
+                          textDecoration: 'none',
                         }}
                       >
-                        <span className="relative inline-flex shrink-0">
-                          <Icon
-                            size={22}
-                            strokeWidth={1.8}
+                        {isActive && (
+                          <span
                             aria-hidden="true"
                             style={{
-                              color: isActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                              position: 'absolute',
+                              insetInlineStart: 0,
+                              top: 10,
+                              bottom: 10,
+                              width: 3,
+                              borderRadius: 999,
+                              background: 'var(--fs-accent)',
                             }}
                           />
-                          {showBadge && <Badge count={unread} />}
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className="relative inline-flex shrink-0 items-center justify-center"
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 11,
+                            background: isActive ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+                            border: isActive
+                              ? '1px solid transparent'
+                              : '1px solid var(--color-border)',
+                            color: isActive ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
+                          }}
+                        >
+                          <Icon size={19} strokeWidth={isActive ? 2.1 : 1.8} />
                         </span>
                         <span
-                          className="min-w-0"
+                          className="flex-1 min-w-0"
                           style={{
                             display: 'flex',
                             flexDirection: 'column',
@@ -693,20 +753,23 @@ function BottomNav() {
                           }}
                         >
                           <span
+                            className="truncate"
                             style={{
                               fontFamily: 'var(--font-body)',
-                              fontSize: 'var(--text-body-lg)',
-                              fontWeight: 600,
-                              lineHeight: 1.2,
+                              fontSize: 15,
+                              fontWeight: isActive ? 700 : 600,
+                              lineHeight: 1.25,
+                              color: 'var(--fs-ink)',
                             }}
                           >
                             {label}
                           </span>
                           {subtitle && (
                             <span
+                              className="truncate"
                               style={{
                                 fontFamily: 'var(--font-body)',
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 color: 'var(--fs-muted)',
                                 lineHeight: 1.35,
                               }}
@@ -715,12 +778,44 @@ function BottomNav() {
                             </span>
                           )}
                         </span>
+                        {showBadge && (
+                          <span
+                            dir="ltr"
+                            className="kinetic-number shrink-0"
+                            aria-hidden="true"
+                            style={{
+                              minWidth: 22,
+                              height: 22,
+                              padding: '0 6px',
+                              borderRadius: 999,
+                              background: 'var(--fs-accent)',
+                              color: 'var(--color-ink-on-accent)',
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              lineHeight: '22px',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {unread > 9 ? '9+' : unread}
+                          </span>
+                        )}
+                        <ChevronLeft
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className="shrink-0 ltr:rotate-180"
+                          style={{
+                            color: isActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                            opacity: isActive ? 1 : 0.7,
+                          }}
+                        />
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-            </div>
+            </section>
           ))}
         </div>
       </Sheet>

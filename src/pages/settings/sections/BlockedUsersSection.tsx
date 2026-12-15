@@ -24,7 +24,7 @@ import type { BlockedUser } from '../../../services/community/types';
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
   border: '1px solid var(--color-border)',
-  boxShadow: 'var(--shadow-card)',
+  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   padding: 20,
@@ -181,7 +181,7 @@ export function BlockedUsersSection() {
                 key={user.userId}
                 style={{
                   ...ROW_STYLE,
-                  borderTop: index === 0 ? 'none' : '1px solid var(--fs-surface-2)',
+                  borderTop: index === 0 ? 'none' : '1px solid var(--color-border)',
                 }}
               >
                 <span

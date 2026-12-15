@@ -87,10 +87,11 @@ export function DesktopShowcase() {
             style={{
               fontFamily: '"Bricolage Grotesque", var(--font-display)',
               fontWeight: 700,
-              fontSize: 38,
-              lineHeight: 1.15,
-              letterSpacing: '-0.025em',
+              fontSize: 40,
+              lineHeight: 1.14,
+              letterSpacing: '-0.02em',
               color: 'var(--fs-heading)',
+              textWrap: 'balance',
               margin: 0,
             }}
           >
@@ -195,15 +196,15 @@ export function DesktopShowcase() {
         style={{
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border)',
-          boxShadow: 'var(--shadow-card)',
+          boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-strong)',
         }}
         aria-hidden="true"
       >
-        <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center justify-between gap-3 mb-2.5">
           <span
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: 700,
               color: 'var(--fs-heading)',
             }}
@@ -211,9 +212,10 @@ export function DesktopShowcase() {
             לחיצת חזה במוט · סט 3 מתוך 4
           </span>
           <span
-            className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+            className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0"
             style={{
               background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
               color: 'var(--fs-accent-text)',
             }}
           >
@@ -223,15 +225,37 @@ export function DesktopShowcase() {
             ק״ג מהשבוע שעבר
           </span>
         </div>
+
+        {/* RTL-safe progress bar */}
+        <div
+          className="w-full h-1.5 rounded-full overflow-hidden mb-3.5"
+          style={{ background: 'var(--fs-surface-2)' }}
+        >
+          <div
+            className="h-full w-full rounded-full"
+            style={{
+              background: 'linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2))',
+              transform: 'scaleX(0.75)',
+              transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
+            }}
+          />
+        </div>
+
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-xl px-3 py-2" style={{ background: 'var(--fs-surface-2)' }}>
-            <div style={{ fontSize: 11, color: 'var(--fs-muted)' }}>משקל</div>
+          <div
+            className="rounded-xl px-3 py-2.5"
+            style={{
+              background: 'var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>משקל</div>
             <div
               dir="ltr"
-              className="kinetic-number"
+              className="kinetic-number mt-0.5"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: 700,
                 color: 'var(--fs-heading)',
               }}
@@ -239,14 +263,20 @@ export function DesktopShowcase() {
               90 kg
             </div>
           </div>
-          <div className="rounded-xl px-3 py-2" style={{ background: 'var(--fs-surface-2)' }}>
-            <div style={{ fontSize: 11, color: 'var(--fs-muted)' }}>חזרות</div>
+          <div
+            className="rounded-xl px-3 py-2.5"
+            style={{
+              background: 'var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>חזרות</div>
             <div
               dir="ltr"
-              className="kinetic-number"
+              className="kinetic-number mt-0.5"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: 700,
                 color: 'var(--fs-heading)',
               }}
@@ -254,14 +284,20 @@ export function DesktopShowcase() {
               8
             </div>
           </div>
-          <div className="rounded-xl px-3 py-2" style={{ background: 'var(--fs-surface-2)' }}>
-            <div style={{ fontSize: 11, color: 'var(--fs-muted)' }}>1RM משוער</div>
+          <div
+            className="rounded-xl px-3 py-2.5"
+            style={{
+              background: 'var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>1RM משוער</div>
             <div
               dir="ltr"
-              className="kinetic-number"
+              className="kinetic-number mt-0.5"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: 700,
                 color: 'var(--fs-accent-text)',
               }}

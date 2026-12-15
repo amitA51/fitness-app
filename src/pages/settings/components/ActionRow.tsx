@@ -7,6 +7,7 @@
 //
 // `textAlign: 'start'` keeps the label edge-anchored in both RTL and LTR.
 
+import { ChevronLeft } from 'lucide-react';
 import type React from 'react';
 import { IconBox } from './IconBox';
 
@@ -54,6 +55,12 @@ export function ActionRow({
       >
         {label}
       </span>
+      <ChevronLeft
+        size={16}
+        aria-hidden="true"
+        className="shrink-0 ltr:rotate-180"
+        style={{ color: 'var(--fs-muted)', opacity: 0.7 }}
+      />
     </button>
   );
 }

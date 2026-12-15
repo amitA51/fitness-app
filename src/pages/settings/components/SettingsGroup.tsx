@@ -29,13 +29,12 @@ export function SettingsGroup({
 }) {
   return (
     <section
-      className="scroll-mt-24"
-      style={{ marginBottom: 'var(--space-10, 40px)' }}
+      className="scroll-mt-24 mb-8 lg:mb-10"
       aria-labelledby={`settings-group-${encodeURIComponent(title)}`}
     >
       <div
         className="flex items-center justify-between gap-3"
-        style={{ marginBottom: 'var(--space-4, 16px)', paddingInline: 4 }}
+        style={{ marginBottom: 'var(--space-3, 12px)', paddingInline: 4 }}
       >
         <h2
           id={`settings-group-${encodeURIComponent(title)}`}
@@ -43,8 +42,10 @@ export function SettingsGroup({
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
             fontSize: 20,
+            lineHeight: 1.2,
             letterSpacing: '-0.015em',
             color: 'var(--fs-heading)',
+            textWrap: 'balance',
             margin: 0,
             textAlign: 'start',
           }}

@@ -86,7 +86,7 @@ const SAVED_FLASH_MS = 1800;
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
   border: '1px solid var(--color-border)',
-  boxShadow: 'var(--shadow-card)',
+  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   padding: 20,
@@ -510,7 +510,7 @@ export function ProfileEditSection() {
           style={{
             marginTop: 20,
             paddingTop: 18,
-            borderTop: '1px solid var(--fs-surface-2)',
+            borderTop: '1px solid var(--color-border)',
             display: 'flex',
             flexDirection: 'column',
             gap: 16,

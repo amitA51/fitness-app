@@ -170,10 +170,10 @@ export default function LoginPage() {
         </div>
 
         <div
-          className="flex-1 flex flex-col w-full lg:flex-none lg:col-span-6 lg:rounded-3xl lg:overflow-hidden lg:py-4 lg:shadow-[var(--shadow-elevated)]"
+          className="flex-1 flex flex-col w-full border-t border-[var(--color-border)] lg:flex-none lg:col-span-6 lg:rounded-3xl lg:border lg:overflow-hidden lg:py-4"
           style={{
             background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-elevated), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
           }}
         >
           <AnimatePresence mode="wait">
@@ -218,7 +218,13 @@ export default function LoginPage() {
 
       {/* Footer — deliberate dark band (--fs-panel, NOT --fs-primary) with
           persistent IS 5568 accessibility statement + legal links + Alt+A trigger. */}
-      <footer className="px-5 py-6 text-center" style={{ background: 'var(--fs-panel)' }}>
+      <footer
+        className="px-5 py-4 lg:py-5 text-center"
+        style={{
+          background: 'var(--fs-panel)',
+          paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+        }}
+      >
         <nav
           aria-label="קישורי נגישות ומשפט"
           className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2"

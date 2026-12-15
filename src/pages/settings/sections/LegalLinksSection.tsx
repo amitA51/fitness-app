@@ -15,7 +15,7 @@ import { getTrackingConsent, setTrackingConsent } from '../../../services/tracki
 const CARD_STYLE: React.CSSProperties = {
   background: 'var(--fs-surface)',
   border: '1px solid var(--color-border)',
-  boxShadow: 'var(--shadow-card)',
+  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
   borderRadius: 'var(--radius-asymmetric)',
   overflow: 'hidden',
   marginBottom: 20,
@@ -25,15 +25,20 @@ const ROW_STYLE: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-  minHeight: 44,
+  minHeight: 52,
   padding: '14px 16px',
   fontFamily: 'var(--font-body)',
   fontSize: 15,
+  fontWeight: 500,
   color: 'var(--fs-ink)',
   textDecoration: 'none',
 };
 
-const DIVIDER: React.CSSProperties = { height: 1, background: 'var(--fs-surface-2)' };
+const DIVIDER: React.CSSProperties = {
+  height: 1,
+  background: 'var(--color-border)',
+  marginInline: 16,
+};
 
 const LINKS: Array<{ to: string; label: string }> = [
   { to: '/legal/terms', label: 'תנאי שימוש' },

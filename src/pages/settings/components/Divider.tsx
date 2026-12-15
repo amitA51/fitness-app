@@ -8,7 +8,11 @@ export function Divider() {
   return (
     <div
       aria-hidden="true"
-      style={{ height: '1px', background: 'var(--fs-surface-2)', marginInline: '16px' }}
+      style={{
+        height: '1px',
+        background: 'var(--color-border)',
+        marginInline: '16px',
+      }}
     />
   );
 }

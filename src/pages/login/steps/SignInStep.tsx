@@ -122,28 +122,30 @@ export function SignInStep({
         </GhostLink>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
         <m.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
-          className="flex flex-col gap-6 px-5 py-6 flex-1"
+          className="flex flex-col gap-5 px-5 py-5 flex-1"
         >
           <m.div variants={staggerItem}>
-            {/* Icon-in-colored-box with spring scale — shared confirmation motif */}
+            {/* Icon badge — Emil's rule: never scale(0), settle critically damped */}
             <m.div
-              initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
-              animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
               transition={
-                reducedMotion
-                  ? { duration: 0.1 }
-                  : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+                reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.28 }
               }
-              className="w-14 h-14 flex items-center justify-center mb-4"
-              style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
+              className="w-12 h-12 flex items-center justify-center mb-3.5"
+              style={{
+                background: 'var(--fs-accent)',
+                borderRadius: 14,
+                boxShadow: 'inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
+              }}
             >
               <LogIn
-                size={26}
+                size={23}
                 className="rtl:-scale-x-100"
                 style={{ color: 'var(--color-ink-on-accent)' }}
                 aria-hidden="true"
@@ -152,11 +154,12 @@ export function SignInStep({
             <h2
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: '28px',
+                fontWeight: 700,
+                fontSize: '26px',
                 color: 'var(--fs-ink)',
-                letterSpacing: '-0.02em',
-                lineHeight: 1.1,
+                letterSpacing: '-0.015em',
+                lineHeight: 1.15,
+                margin: 0,
               }}
             >
               התחברות
@@ -164,12 +167,13 @@ export function SignInStep({
             <p
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '13px',
+                fontSize: '14px',
                 color: 'var(--fs-muted)',
-                marginTop: '6px',
+                margin: '6px 0 0',
+                lineHeight: 1.5,
               }}
             >
-              כבר יש חשבון?
+              הזינו דוא״ל וסיסמה כדי להיכנס לחשבון.
             </p>
           </m.div>
 
@@ -232,17 +236,16 @@ export function SignInStep({
             </button>
           </m.div>
 
-          {/* General error — warm surface card with a trailing-edge accent bar */}
+          {/* General error — crisp semantic surface card */}
           {generalError && (
             <m.div
               variants={staggerItem}
               role="alert"
-              className="p-4 flex items-start gap-3"
+              className="p-3.5 flex items-start gap-3"
               style={{
                 background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                borderInlineStartWidth: '4px',
-                borderRadius: 'var(--radius-asymmetric)',
+                borderRadius: 'var(--radius-lg)',
               }}
             >
               <AlertCircle

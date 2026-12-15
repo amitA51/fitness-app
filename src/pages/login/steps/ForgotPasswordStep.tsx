@@ -67,26 +67,32 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         className="flex flex-col items-center justify-center flex-1 px-5 py-8 text-center"
       >
         <m.div
-          initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
-          animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+          animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
           transition={
-            reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 200, damping: 15 }
+            reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.3 }
           }
-          className="w-20 h-20 flex items-center justify-center mb-6"
-          style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
+          className="flex items-center justify-center mb-5"
+          style={{
+            width: 72,
+            height: 72,
+            background: 'var(--fs-accent)',
+            borderRadius: 18,
+            boxShadow: 'var(--shadow-glow-accent)',
+          }}
         >
-          <Check size={36} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+          <Check size={34} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
         </m.div>
 
         <m.h2
-          initial={{ opacity: 0, y: 16 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.06 }}
           style={{
             fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: '28px',
-            letterSpacing: '-0.02em',
+            fontWeight: 700,
+            fontSize: '26px',
+            letterSpacing: '-0.015em',
             color: 'var(--fs-ink)',
             marginBottom: '12px',
           }}
@@ -95,9 +101,9 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         </m.h2>
 
         <m.p
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.1 }}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '15px',
@@ -116,9 +122,9 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         </m.p>
 
         <m.p
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.14 }}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '14px',
@@ -131,10 +137,10 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         </m.p>
 
         <m.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="mt-8"
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.18 }}
+          className="mt-7"
         >
           <Button variant="editorial-secondary" type="button" onClick={onBack} fullWidth={false}>
             חזרה להתחברות
@@ -153,22 +159,23 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         </GhostLink>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
         <m.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
-          className="flex flex-col gap-5 px-5 py-6 flex-1"
+          className="flex flex-col gap-5 px-5 py-5 flex-1"
         >
           <m.div variants={staggerItem}>
             <h2
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: '28px',
+                fontWeight: 700,
+                fontSize: '26px',
                 color: 'var(--fs-ink)',
-                letterSpacing: '-0.02em',
-                lineHeight: 1.1,
+                letterSpacing: '-0.015em',
+                lineHeight: 1.15,
+                margin: 0,
               }}
             >
               שכחתם את הסיסמה?
@@ -208,12 +215,11 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
             <m.div
               variants={staggerItem}
               role="alert"
-              className="p-4 flex items-start gap-3"
+              className="p-3.5 flex items-start gap-3"
               style={{
                 background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                borderInlineStartWidth: '4px',
-                borderRadius: 'var(--radius-asymmetric)',
+                borderRadius: 'var(--radius-lg)',
               }}
             >
               <AlertCircle

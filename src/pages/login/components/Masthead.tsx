@@ -20,10 +20,11 @@ function pendingInvite(): string | null {
 
 const taglineStyle = {
   fontFamily: '"Bricolage Grotesque", var(--font-display)',
-  fontWeight: 600,
-  fontSize: '30px',
+  fontWeight: 700,
+  fontSize: '28px',
   color: 'var(--fs-ink)',
   letterSpacing: '-0.02em',
+  textWrap: 'balance' as const,
 } as const;
 
 const subStyle = {
@@ -41,30 +42,32 @@ export function Masthead() {
   const [inviteCode] = useState(pendingInvite);
   return (
     <m.div
-      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -20 }}
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      transition={reducedMotion ? { duration: 0.1 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full px-5 pt-8 pb-6 text-center"
+      transition={reducedMotion ? { duration: 0.1 } : { duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+      className="w-full px-5 pt-7 pb-5 text-center"
       style={{
         background: 'var(--fs-bg)',
-        borderBottom: '2px solid var(--fs-accent)',
-        boxShadow: 'var(--shadow-glow-accent)',
+        paddingTop: 'max(28px, calc(env(safe-area-inset-top, 0px) + 18px))',
       }}
     >
       {/* FS Brand Mark */}
       <div className="flex items-center justify-center gap-3 mb-3">
         <div
-          className="w-14 h-14 flex items-center justify-center"
+          className="w-13 h-13 flex items-center justify-center"
           style={{
+            width: 52,
+            height: 52,
             background: 'var(--fs-accent)',
-            borderRadius: 12,
+            borderRadius: 14,
+            boxShadow: 'var(--shadow-glow-accent), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
           }}
         >
           <span
             style={{
               fontFamily: '"Bricolage Grotesque", var(--font-display)',
-              fontWeight: 600,
-              fontSize: '28px',
+              fontWeight: 700,
+              fontSize: '25px',
               // ink-on-accent, not fs-heading — fs-heading is near-white in dark
               // mode and vanishes on the bright mint accent block
               color: 'var(--color-ink-on-accent)',
@@ -78,13 +81,13 @@ export function Masthead() {
 
       {/* Tagline — the focal word carries the mint accent */}
       <m.p
-        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.02 }}
+        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
         animate={
           reducedMotion
             ? { opacity: 1 }
-            : { opacity: 1, scale: 1, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } }
+            : { opacity: 1, scale: 1, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } }
         }
-        className="leading-snug"
+        className="leading-snug m-0"
         style={taglineStyle}
       >
         {inviteCode ? (

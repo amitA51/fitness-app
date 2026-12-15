@@ -51,7 +51,7 @@ const eyebrowStyle: CSSProperties = {
   color: 'var(--fs-ink-muted)',
   margin: 0,
   lineHeight: 1.35,
-  letterSpacing: '-0.01em',
+  letterSpacing: 'normal',
 };
 
 /** Scroll distance over which the large title fully compresses. */
@@ -82,10 +82,10 @@ function useCollapse(enabled: boolean, reduced: boolean): CollapseValues | null 
 }
 
 /**
- * Scroll edge effect fallback (Apple materials §12). Browsers with
- * `animation-timeline: scroll()` drive the header's gradient edge purely in
- * CSS; everywhere else this flips `data-scrolled` once `#main-content` passes
- * a small threshold so the edge still appears without per-pixel re-renders.
+ * Tracks whether `#main-content` has scrolled past a tiny threshold (8px).
+ * Flips React state only on boundary crossings — zero per-pixel re-renders — so
+ * the sticky glass header gains a crisp edge separator only while content slides
+ * underneath (Apple materials §12), across every browser.
  */
 function useEdgeScrolled(sticky: boolean): boolean {
   const { mainRef } = useScrollContainer();
@@ -94,9 +94,6 @@ function useEdgeScrolled(sticky: boolean): boolean {
 
   useEffect(() => {
     if (!sticky) return;
-    // Scroll-driven animation handles it natively — skip the JS path.
-    if (typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: scroll()')) return;
-
     const sync = (y: number) => {
       const next = y > 8;
       setScrolled((prev) => (prev === next ? prev : next));
@@ -134,13 +131,14 @@ const PageHeader = memo<PageHeaderProps>(
       fontFamily: 'var(--font-display)',
       fontWeight: 600,
       fontSize: isLarge ? (reduced ? '1.375rem' : '2rem') : '1.75rem',
-      lineHeight: 1.12,
+      lineHeight: 1.14,
       // Optical sizing lets variable display faces adjust stroke contrast to
       // the rendered size instead of scaling a single design.
       fontOpticalSizing: 'auto',
-      letterSpacing: '-0.022em',
+      letterSpacing: '-0.015em',
       color: 'var(--fs-ink)',
-      margin: eyebrow ? '4px 0 0' : 0,
+      textWrap: 'balance',
+      margin: eyebrow ? '3px 0 0' : 0,
     };
 
     const shellStyle: CSSProperties = {
@@ -150,7 +148,13 @@ const PageHeader = memo<PageHeaderProps>(
       // Sticky translucent blur/background is owned by `.glass-bar` so high-contrast
       // mode and `prefers-reduced-transparency` can solidify it cleanly.
       background: sticky ? undefined : 'var(--fs-bg)',
-      borderBottom: undefined,
+      borderBottom:
+        sticky && divider === 'accent'
+          ? edgeScrolled
+            ? '1px solid var(--color-border)'
+            : '1px solid transparent'
+          : undefined,
+      transition: sticky && !reduced ? 'border-color 180ms ease-out' : undefined,
       paddingTop:
         isLarge && reduced
           ? 'max(10px, var(--safe-block-start))'
@@ -161,7 +165,7 @@ const PageHeader = memo<PageHeaderProps>(
       paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
       paddingBottom: isLarge && reduced ? 10 : 14,
       display: 'flex',
-      alignItems: onBack ? 'center' : 'flex-end',
+      alignItems: 'center',
       justifyContent: 'center',
     };
 
@@ -175,19 +179,24 @@ const PageHeader = memo<PageHeaderProps>(
         type="button"
         onClick={onBack}
         aria-label={backLabel}
-        className="inline-flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-bg)]"
+        className="inline-flex items-center justify-center shrink-0 transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-[var(--fs-overlay-active)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-bg)]"
         style={{
           width: 44,
           height: 44,
           borderRadius: 9999,
           color: 'var(--fs-ink)',
           background: 'var(--fs-surface-2)',
-          border: 'none',
+          border: '1px solid var(--color-border)',
           cursor: 'pointer',
         }}
       >
         {/* RTL: "back" points toward the inline-start (right). */}
-        <ChevronRight size={22} aria-hidden="true" className="ltr:rotate-180" />
+        <ChevronRight
+          size={20}
+          strokeWidth={2.2}
+          aria-hidden="true"
+          className="translate-x-[0.5px] ltr:rotate-180 ltr:-translate-x-[0.5px]"
+        />
       </button>
     ) : null;
 
@@ -201,9 +210,17 @@ const PageHeader = memo<PageHeaderProps>(
           style={shellStyle}
         >
           <div className="page-header-inner">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                minWidth: 0,
+                flex: '1 1 auto',
+              }}
+            >
               {backButton}
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, flex: '1 1 auto', textAlign: 'start' }}>
                 {eyebrow != null && (
                   <m.div
                     style={{
@@ -229,7 +246,7 @@ const PageHeader = memo<PageHeaderProps>(
                 </m.h1>
               </div>
             </div>
-            {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
+            {action != null && <div className="shrink-0 flex items-center gap-2">{action}</div>}
           </div>
         </header>
       );
@@ -244,14 +261,22 @@ const PageHeader = memo<PageHeaderProps>(
         style={shellStyle}
       >
         <div className="page-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              minWidth: 0,
+              flex: '1 1 auto',
+            }}
+          >
             {backButton}
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: '1 1 auto', textAlign: 'start' }}>
               {eyebrow != null && <div style={eyebrowStyle}>{eyebrow}</div>}
               <h1 style={titleStyle}>{title}</h1>
             </div>
           </div>
-          {action != null && <div style={{ flexShrink: 0 }}>{action}</div>}
+          {action != null && <div className="shrink-0 flex items-center gap-2">{action}</div>}
         </div>
       </header>
     );

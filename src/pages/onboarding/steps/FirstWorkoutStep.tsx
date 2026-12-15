@@ -61,15 +61,17 @@ export function FirstWorkoutStep({
       <div className="flex-1 px-4 overflow-y-auto pb-4">
         {pick && (
           <m.section
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.26, ease: [0.23, 1, 0.32, 1] }}
             aria-labelledby={titleId}
             className="p-5"
             style={{
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              boxShadow: 'var(--shadow-card)',
-              borderRadius: 'var(--radius-card)',
+              background:
+                'linear-gradient(180deg, color-mix(in srgb, var(--fs-accent) 9%, var(--fs-surface)) 0%, var(--fs-surface) 44%)',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
+              boxShadow: 'var(--elevation-2), inset 0 0.5px 0 var(--fs-surface-shine-strong)',
+              borderRadius: 'var(--radius-2xl)',
             }}
           >
             <p
@@ -149,6 +151,7 @@ export function FirstWorkoutStep({
                         className="px-2.5 py-1 rounded-lg text-xs font-medium"
                         style={{
                           background: 'var(--fs-surface-2)',
+                          border: '1px solid var(--color-border)',
                           color: 'var(--fs-ink)',
                         }}
                       >
@@ -224,9 +227,9 @@ export function FirstWorkoutStep({
               disabled={busy}
               aria-label="חזרה לשלב הקודם"
               className="cta-secondary focus-ring shrink-0 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{ width: 64, minHeight: 56, padding: 0 }}
+              style={{ width: 56, height: 56, minHeight: 56, padding: 0 }}
             >
-              <ChevronRight size={28} className="ltr:rotate-180" aria-hidden="true" />
+              <ChevronRight size={24} className="ltr:rotate-180" aria-hidden="true" />
             </button>
             <button
               type="button"

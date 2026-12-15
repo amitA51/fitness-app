@@ -174,4 +174,38 @@ describe('CommandPalette', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('current-path')).toHaveTextContent(targetPath);
   });
+
+  it('opens and closes synchronously with zero animation delay and navigates via arrow keys', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <SettingsProvider>
+          <CommandPalette isOpen={true} onOpen={vi.fn()} onClose={onClose} />
+          <PathEcho />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'חיפוש מהיר ופעולות' });
+    expect(dialog).toBeInTheDocument();
+
+    const input = screen.getByRole('combobox', { name: /חיפוש/ });
+    expect(input).toHaveFocus();
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/cardio/log');
+
+    // Closing removes the dialog immediately on the very next render (no exit animation wait)
+    rerender(
+      <MemoryRouter initialEntries={['/cardio/log']}>
+        <SettingsProvider>
+          <CommandPalette isOpen={false} onOpen={vi.fn()} onClose={onClose} />
+          <PathEcho />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

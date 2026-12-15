@@ -17,7 +17,11 @@ interface IconBoxProps {
 export function IconBox({ children, tone = 'surface' }: IconBoxProps) {
   const palette =
     tone === 'accent'
-      ? { background: 'var(--fs-accent)', color: 'var(--color-ink-on-accent)' }
+      ? {
+          background: 'var(--fs-accent)',
+          color: 'var(--color-ink-on-accent)',
+          boxShadow: 'inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
+        }
       : {
           background: 'var(--fs-surface-2)',
           color: 'var(--fs-heading)',

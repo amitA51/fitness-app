@@ -26,22 +26,48 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { Z_INDEX } from '../../constants/zIndex';
 import { useCoach } from '../../contexts/CoachContext';
 import { useOptionalSettings } from '../../contexts/SettingsContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
+import { useDismissible } from '../../platform/useDismissible';
 import { getWorkoutTemplates } from '../../services/templateDb';
 import type { WorkoutTemplate } from '../../types';
-import { ModalOverlay } from './ModalOverlay';
 
 const OPEN_A11Y_WIDGET_EVENT = 'sparkos:open-a11y-widget';
+
+const KBD_STYLE = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  fontWeight: 600,
+  lineHeight: 1,
+  padding: '3px 6px',
+  borderRadius: 6,
+  background: 'var(--fs-surface)',
+  border: '1px solid var(--color-border-strong)',
+  boxShadow: '0 1px 0 var(--color-border)',
+  color: 'var(--fs-ink)',
+} as const;
 
 interface CommandItem {
   id: string;
   group: 'פעולות מהירות' | 'תבניות אימון' | 'ניווט';
   label: string;
   subtitle?: string;
+  shortcut?: string;
   keywords: string;
   icon: LucideIcon;
   run: () => void;
@@ -77,8 +103,48 @@ export const CommandPalette = memo(function CommandPalette({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const keyboardNavRef = useRef(false);
   const listboxId = useId();
+
+  // Focus trap + Escape + scroll lock (zero animation — Raycast/Linear instant UX).
+  useFocusTrap(dialogRef, {
+    isOpen,
+    onClose,
+    closeOnEscape: true,
+    closeOnClickOutside: false,
+    lockScroll: true,
+    autoFocus: false,
+    restoreFocus: true,
+  });
+
+  const dismissKey = useDismissible(isOpen, onClose);
+
+  // Isolate `#root` from screen readers while the portaled palette is open.
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const root = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
+    if (!root) return;
+    const wasInert = root.inert || root.hasAttribute('inert');
+    if (!wasInert) {
+      root.inert = true;
+      root.setAttribute('inert', '');
+    }
+    return () => {
+      if (!wasInert) {
+        root.inert = false;
+        root.removeAttribute('inert');
+      }
+    };
+  }, [isOpen]);
+
+  // Synchronous focus on open so rapid Ctrl+K -> typing never drops the first keystroke.
+  useLayoutEffect(() => {
+    if (isOpen) {
+      inputRef.current?.focus();
+    }
+  }, [isOpen]);
 
   // Global Ctrl+K / Cmd+K shortcut — physical KeyK check works on Hebrew keyboards too.
   useEffect(() => {
@@ -119,7 +185,6 @@ export const CommandPalette = memo(function CommandPalette({
       .catch(() => {
         /* non-blocking */
       });
-    requestAnimationFrame(() => inputRef.current?.focus());
     return () => {
       active = false;
     };
@@ -173,7 +238,8 @@ export const CommandPalette = memo(function CommandPalette({
         id: 'open-a11y-widget',
         group: 'פעולות מהירות',
         label: 'הגדרות נגישות',
-        subtitle: 'גודל טקסט, ניגודיות, מרווח שורות והפחתת תנועה (Alt+A)',
+        subtitle: 'גודל טקסט, ניגודיות, מרווח שורות והפחתת תנועה',
+        shortcut: 'Alt+A',
         keywords: 'נגישות גודל טקסט ניגודיות a11y accessibility alt+a',
         icon: Accessibility,
         run: () => {
@@ -187,7 +253,8 @@ export const CommandPalette = memo(function CommandPalette({
               id: 'open-shortcuts',
               group: 'פעולות מהירות' as const,
               label: 'קיצורי מקלדת',
-              subtitle: 'צפייה בכל הקיצורים לעבודה מהירה במחשב (?)',
+              subtitle: 'צפייה בכל הקיצורים לעבודה מהירה במחשב',
+              shortcut: '?',
               keywords: 'קיצורי מקלדת עזרה keyboard shortcuts help ?',
               icon: Keyboard,
               run: () => {
@@ -414,6 +481,17 @@ export const CommandPalette = memo(function CommandPalette({
   }, [allItems, query]);
 
   const safeIndex = filtered.length > 0 ? Math.min(selectedIndex, filtered.length - 1) : 0;
+  const activeOptionId = filtered[safeIndex] ? `cmd-opt-${filtered[safeIndex].id}` : undefined;
+
+  // Keep keyboard-selected row visible without jittering pointer hover.
+  useEffect(() => {
+    if (!isOpen || !keyboardNavRef.current || !activeOptionId) return;
+    keyboardNavRef.current = false;
+    const el = document.getElementById(activeOptionId);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeOptionId, isOpen]);
 
   const grouped = useMemo(() => {
     const map = new Map<CommandItem['group'], { item: CommandItem; flatIndex: number }[]>();
@@ -435,11 +513,16 @@ export const CommandPalette = memo(function CommandPalette({
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (filtered.length > 0) setSelectedIndex((prev) => (prev + 1) % filtered.length);
+      if (filtered.length > 0) {
+        keyboardNavRef.current = true;
+        setSelectedIndex((prev) => (prev + 1) % filtered.length);
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (filtered.length > 0)
+      if (filtered.length > 0) {
+        keyboardNavRef.current = true;
         setSelectedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+      }
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const target = filtered[safeIndex];
@@ -447,40 +530,56 @@ export const CommandPalette = memo(function CommandPalette({
     }
   };
 
-  return (
-    <ModalOverlay
-      isOpen={isOpen}
-      onClose={onClose}
-      variant="modal"
-      ariaLabel="חיפוש מהיר ופעולות"
-      backdropOpacity={60}
-      blur="sm"
+  // Instant open/close — zero enter/exit animation for keyboard-initiated command palette.
+  if (!isOpen) return null;
+
+  const palette = (
+    <div
+      className="fixed inset-0 flex items-start justify-center p-4 pt-[min(14vh,120px)] scrim-blur"
+      style={{
+        zIndex: Z_INDEX.modal,
+        backgroundColor: 'color-mix(in srgb, var(--fs-rubber) 60%, transparent)',
+      }}
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="סגירת חיפוש מהיר"
+        onClick={onClose}
+        className="absolute inset-0 w-full h-full border-0 p-0 bg-transparent cursor-default"
+      />
       <div
-        className="w-[min(92vw,580px)] flex flex-col overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="חיפוש מהיר ופעולות"
+        className="relative z-10 w-[min(92vw,580px)] flex flex-col overflow-hidden"
         style={{
           background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 'var(--radius-xl)',
-          boxShadow: 'var(--shadow-elevated)',
+          boxShadow: 'var(--elevation-3), inset 0 0.5px 0 var(--fs-surface-shine-strong)',
           maxHeight: '72dvh',
         }}
       >
         {/* Search bar */}
         <div
-          className="flex items-center gap-3 px-4 py-3.5 shrink-0"
+          className="flex items-center gap-3 px-4 py-3 shrink-0"
           style={{ borderBottom: '1px solid var(--color-separator)' }}
         >
-          <Search size={18} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+          <Search
+            size={18}
+            className="shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             type="text"
             role="combobox"
             aria-expanded="true"
             aria-controls={listboxId}
-            aria-activedescendant={
-              filtered[safeIndex] ? `cmd-opt-${filtered[safeIndex].id}` : undefined
-            }
+            aria-activedescendant={activeOptionId}
             aria-label="חיפוש מסכים, תבניות ופעולות"
             value={query}
             onChange={(e) => {
@@ -489,7 +588,7 @@ export const CommandPalette = memo(function CommandPalette({
             }}
             onKeyDown={handleInputKeyDown}
             placeholder="חיפוש מסכים, תבניות אימון ופעולות…"
-            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none"
+            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none min-h-[36px]"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 15,
@@ -497,7 +596,7 @@ export const CommandPalette = memo(function CommandPalette({
               boxShadow: 'none',
             }}
           />
-          {query && (
+          {query ? (
             <button
               type="button"
               onClick={() => {
@@ -518,6 +617,10 @@ export const CommandPalette = memo(function CommandPalette({
             >
               <X size={16} aria-hidden="true" />
             </button>
+          ) : (
+            <kbd dir="ltr" style={KBD_STYLE}>
+              Esc
+            </kbd>
           )}
         </div>
 
@@ -532,7 +635,7 @@ export const CommandPalette = memo(function CommandPalette({
           role="listbox"
           tabIndex={-1}
           aria-label="תוצאות חיפוש מהיר"
-          className="overflow-y-auto p-2 flex flex-col gap-3"
+          className="overflow-y-auto custom-scrollbar p-2 flex flex-col gap-3"
           style={{ maxHeight: '54dvh' }}
         >
           {grouped.length === 0 ? (
@@ -544,9 +647,9 @@ export const CommandPalette = memo(function CommandPalette({
             </div>
           ) : (
             grouped.map(([groupName, entries]) => (
-              <div key={groupName} className="flex flex-col gap-1">
+              <div key={groupName} className="flex flex-col gap-0.5">
                 <div
-                  className="px-3 pt-1 pb-0.5"
+                  className="px-3 pt-1.5 pb-1"
                   style={{
                     fontFamily: 'var(--font-body)',
                     fontSize: 11,
@@ -566,21 +669,38 @@ export const CommandPalette = memo(function CommandPalette({
                       type="button"
                       role="option"
                       aria-selected={isSelected}
-                      onMouseEnter={() => setSelectedIndex(flatIndex)}
+                      onMouseEnter={() => {
+                        keyboardNavRef.current = false;
+                        setSelectedIndex(flatIndex);
+                      }}
                       onClick={item.run}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-start transition-colors"
+                      className="relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-start"
                       style={{
                         background: isSelected
-                          ? 'color-mix(in srgb, var(--fs-accent) 14%, transparent)'
+                          ? 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))'
                           : 'transparent',
                         border: isSelected
-                          ? '1px solid color-mix(in srgb, var(--fs-accent) 30%, transparent)'
+                          ? '1px solid color-mix(in srgb, var(--fs-accent) 38%, var(--color-border))'
                           : '1px solid transparent',
                         color: 'var(--fs-ink)',
                         cursor: 'pointer',
-                        minHeight: 44,
+                        minHeight: 48,
                       }}
                     >
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            insetInlineStart: 2,
+                            top: 10,
+                            bottom: 10,
+                            width: 3,
+                            borderRadius: 999,
+                            background: 'var(--fs-accent)',
+                          }}
+                        />
+                      )}
                       <span
                         aria-hidden="true"
                         className="shrink-0 flex items-center justify-center rounded-lg"
@@ -588,18 +708,22 @@ export const CommandPalette = memo(function CommandPalette({
                           width: 34,
                           height: 34,
                           background: isSelected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-                          color: isSelected ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
+                          border: isSelected
+                            ? '1px solid transparent'
+                            : '1px solid var(--color-border)',
+                          color: isSelected ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
                         }}
                       >
                         <Icon size={16} strokeWidth={2} />
                       </span>
-                      <span className="flex-1 min-w-0 flex flex-col">
+                      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                         <span
                           className="truncate"
                           style={{
                             fontFamily: 'var(--font-body)',
                             fontSize: 14,
                             fontWeight: 600,
+                            lineHeight: 1.25,
                             color: 'var(--fs-heading)',
                           }}
                         >
@@ -611,6 +735,7 @@ export const CommandPalette = memo(function CommandPalette({
                             style={{
                               fontFamily: 'var(--font-body)',
                               fontSize: 12,
+                              lineHeight: 1.3,
                               color: 'var(--fs-muted)',
                             }}
                           >
@@ -618,6 +743,15 @@ export const CommandPalette = memo(function CommandPalette({
                           </span>
                         )}
                       </span>
+                      {item.shortcut ? (
+                        <kbd dir="ltr" className="shrink-0" style={KBD_STYLE}>
+                          {item.shortcut}
+                        </kbd>
+                      ) : isSelected ? (
+                        <kbd dir="ltr" className="shrink-0" style={KBD_STYLE}>
+                          ↵
+                        </kbd>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -632,31 +766,37 @@ export const CommandPalette = memo(function CommandPalette({
           style={{
             borderTop: '1px solid var(--color-separator)',
             background: 'var(--fs-surface-2)',
-            color: 'var(--fs-muted)',
+            color: 'var(--fs-ink-muted)',
             fontFamily: 'var(--font-body)',
           }}
         >
-          <span className="inline-flex items-center gap-1.5">
-            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+          <span className="inline-flex items-center gap-2">
+            <kbd dir="ltr" style={KBD_STYLE}>
               ↑↓
             </kbd>
             <span>ניווט</span>
             <span aria-hidden="true">·</span>
-            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+            <kbd dir="ltr" style={KBD_STYLE}>
               Enter
             </kbd>
             <span>פתיחה</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <kbd dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+          <span className="inline-flex items-center gap-2">
+            <kbd dir="ltr" style={KBD_STYLE}>
               Esc
             </kbd>
             <span>סגירה</span>
           </span>
         </div>
+        <span hidden data-dismiss-key={dismissKey} />
       </div>
-    </ModalOverlay>
+    </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(palette, document.body);
+  }
+  return palette;
 });
 
 export default CommandPalette;

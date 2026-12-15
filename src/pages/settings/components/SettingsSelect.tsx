@@ -62,12 +62,21 @@ export function SettingsSelect<T extends string>({
         >
           {label}
         </label>
-        <div className="relative flex items-center gap-1">
+        <div
+          className="relative flex items-center gap-1.5"
+          style={{
+            minHeight: 36,
+            padding: '4px 10px',
+            borderRadius: 10,
+            background: 'var(--fs-surface-2)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
           <span
             aria-hidden="true"
             style={{
               fontFamily: 'var(--font-hebrew)',
-              fontSize: '14px',
+              fontSize: '13.5px',
               color: 'var(--fs-heading)',
               fontWeight: 600,
             }}

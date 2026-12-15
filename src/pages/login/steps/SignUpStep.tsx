@@ -167,29 +167,33 @@ export function SignUpStep({
         className="flex flex-col items-center justify-center flex-1 px-5 py-8 text-center"
       >
         <m.div
-          initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
-          animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+          animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
           transition={
-            reducedMotion
-              ? { duration: 0.1 }
-              : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+            reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.3 }
           }
-          className="w-20 h-20 flex items-center justify-center mb-6"
-          style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
+          className="w-18 h-18 flex items-center justify-center mb-5"
+          style={{
+            width: 72,
+            height: 72,
+            background: 'var(--fs-accent)',
+            borderRadius: 18,
+            boxShadow: 'var(--shadow-glow-accent)',
+          }}
         >
-          <MailOpen size={36} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+          <MailOpen size={34} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
         </m.div>
 
         <m.h2
-          initial={{ opacity: 0, y: 16 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.06 }}
           style={{
             fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: '28px',
+            fontWeight: 700,
+            fontSize: '26px',
             color: 'var(--fs-ink)',
-            letterSpacing: '-0.02em',
+            letterSpacing: '-0.015em',
             marginBottom: '12px',
           }}
         >
@@ -197,9 +201,9 @@ export function SignUpStep({
         </m.h2>
 
         <m.p
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.1 }}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '15px',
@@ -212,15 +216,15 @@ export function SignUpStep({
         </m.p>
 
         <m.p
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.14 }}
           style={{
             fontFamily: 'var(--font-mono)',
             fontSize: '13px',
             color: 'var(--fs-ink)',
             fontWeight: 600,
-            marginBottom: '32px',
+            marginBottom: '28px',
             wordBreak: 'break-all',
           }}
         >
@@ -228,9 +232,9 @@ export function SignUpStep({
         </m.p>
 
         <m.p
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.18 }}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '14px',
@@ -244,10 +248,10 @@ export function SignUpStep({
         {/* Resend recovery — for an email that never arrived. aria-live so the
             screen reader announces the confirmation/error without a visual jump. */}
         <m.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.45 }}
-          className="mt-8 w-full flex flex-col items-center gap-3"
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.22 }}
+          className="mt-7 w-full flex flex-col items-center gap-3"
         >
           <button
             type="button"
@@ -320,28 +324,30 @@ export function SignUpStep({
         </GhostLink>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
         <m.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
-          className="flex flex-col gap-5 px-5 py-6 flex-1"
+          className="flex flex-col gap-5 px-5 py-5 flex-1"
         >
           <m.div variants={staggerItem}>
-            {/* Icon-in-colored-box with spring scale — shared confirmation motif */}
+            {/* Icon badge — critically damped, starts from scale(0.94) */}
             <m.div
-              initial={reducedMotion ? { opacity: 0 } : { scale: 0 }}
-              animate={reducedMotion ? { opacity: 1 } : { scale: 1 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
               transition={
-                reducedMotion
-                  ? { duration: 0.1 }
-                  : { type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }
+                reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.28 }
               }
-              className="w-14 h-14 flex items-center justify-center mb-4"
-              style={{ background: 'var(--fs-accent)', borderRadius: 'var(--radius-card)' }}
+              className="w-12 h-12 flex items-center justify-center mb-3.5"
+              style={{
+                background: 'var(--fs-accent)',
+                borderRadius: 14,
+                boxShadow: 'inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
+              }}
             >
               <UserPlus
-                size={26}
+                size={23}
                 style={{ color: 'var(--color-ink-on-accent)' }}
                 aria-hidden="true"
               />
@@ -349,11 +355,12 @@ export function SignUpStep({
             <h2
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: '28px',
+                fontWeight: 700,
+                fontSize: '26px',
                 color: 'var(--fs-ink)',
-                letterSpacing: '-0.02em',
-                lineHeight: 1.1,
+                letterSpacing: '-0.015em',
+                lineHeight: 1.15,
+                margin: 0,
               }}
             >
               חשבון חדש
@@ -361,9 +368,9 @@ export function SignUpStep({
             <p
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '13px',
+                fontSize: '14px',
                 color: 'var(--fs-muted)',
-                marginTop: '6px',
+                margin: '6px 0 0',
               }}
             >
               כמה פרטים ומתחילים
@@ -375,14 +382,14 @@ export function SignUpStep({
             <span
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '11px',
-                fontWeight: 600,
+                fontSize: '11.5px',
+                fontWeight: 700,
                 color: 'var(--fs-muted)',
               }}
             >
               פרופיל
             </span>
-            <div className="flex-1" style={{ height: '1px', background: 'var(--fs-surface-2)' }} />
+            <div className="flex-1" style={{ height: '1px', background: 'var(--color-border)' }} />
           </m.div>
 
           <m.div variants={staggerItem}>
@@ -428,14 +435,14 @@ export function SignUpStep({
             <span
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '11px',
-                fontWeight: 600,
+                fontSize: '11.5px',
+                fontWeight: 700,
                 color: 'var(--fs-muted)',
               }}
             >
               אבטחה
             </span>
-            <div className="flex-1" style={{ height: '1px', background: 'var(--fs-surface-2)' }} />
+            <div className="flex-1" style={{ height: '1px', background: 'var(--color-border)' }} />
           </m.div>
 
           <m.div variants={staggerItem}>
@@ -502,17 +509,16 @@ export function SignUpStep({
             />
           </m.div>
 
-          {/* General error — warm surface card with a trailing-edge accent bar */}
+          {/* General error — crisp semantic surface card */}
           {generalError && (
             <m.div
               variants={staggerItem}
               role="alert"
-              className="p-4 flex items-start gap-3"
+              className="p-3.5 flex items-start gap-3"
               style={{
                 background: 'var(--color-error-muted)',
                 border: '1px solid var(--color-error)',
-                borderInlineStartWidth: '4px',
-                borderRadius: 'var(--radius-asymmetric)',
+                borderRadius: 'var(--radius-lg)',
               }}
             >
               <AlertCircle

@@ -273,11 +273,7 @@ export function CoachSection() {
 
         {/* Navigate to coach dashboard */}
         <SettingsRow
-          icon={
-            <IconBox>
-              <UserCog size={15} aria-hidden="true" />
-            </IconBox>
-          }
+          icon={<UserCog size={15} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />}
           label="ניהול מתאמנים"
           divider
         >

@@ -31,7 +31,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
         animate="animate"
         className="flex flex-col flex-1"
       >
-        <m.div variants={staggerItem} className="text-center px-5 pt-8 lg:pt-6">
+        <m.div variants={staggerItem} className="text-center px-5 pt-5 lg:pt-6">
           <h2
             className="hidden lg:block mb-2"
             style={{
@@ -40,6 +40,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
               fontSize: 26,
               letterSpacing: '-0.02em',
               color: 'var(--fs-heading)',
+              textWrap: 'balance',
               margin: '0 0 8px',
             }}
           >
@@ -48,8 +49,8 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
           <p
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 16,
-              lineHeight: 1.6,
+              fontSize: 15.5,
+              lineHeight: 1.55,
               color: 'var(--fs-ink)',
               margin: '0 auto',
               maxWidth: 360,
@@ -62,7 +63,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
         {/* Concrete value bullets on mobile (desktop displays the full showcase pane) */}
         <m.ul
           variants={staggerItem}
-          className="lg:hidden mt-6 px-5 space-y-2.5 list-none m-0 max-w-sm mx-auto w-full"
+          className="lg:hidden mt-4 px-5 space-y-2 list-none m-0 max-w-sm mx-auto w-full"
         >
           {PROOF_POINTS.map(({ icon: Icon, text }) => (
             <li
@@ -77,6 +78,7 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
                 className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{
                   background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
                   color: 'var(--fs-accent-text)',
                 }}
                 aria-hidden="true"
@@ -98,9 +100,9 @@ export function WelcomeStep({ onStart, onHaveAccount }: WelcomeStepProps) {
         </m.ul>
 
         {/* Pushes the actions into the thumb zone on mobile; stays compact on desktop. */}
-        <div className="flex-1 min-h-6 lg:flex-none lg:h-8" aria-hidden="true" />
+        <div className="flex-1 min-h-4 lg:flex-none lg:h-6" aria-hidden="true" />
 
-        <PrimaryActionRow className="flex flex-col gap-4">
+        <PrimaryActionRow className="flex flex-col gap-3 pb-5 lg:pb-6">
           <m.button
             variants={staggerItem}
             type="button"

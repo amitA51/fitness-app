@@ -44,10 +44,11 @@ export function ProgressDots({ currentStep, totalSteps }: ProgressDotsProps) {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: positional step dots derived from a count, never reordered
               key={i}
-              className="h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none"
+              className="h-1.5 rounded-full transition-[background-color,opacity,transform] duration-200 motion-reduce:transition-none"
               style={{
-                width: i === currentStep ? 18 : 6,
+                width: i === currentStep ? 16 : 6,
                 backgroundColor: i <= currentStep ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
+                border: i <= currentStep ? 'none' : '1px solid var(--color-border)',
               }}
             />
           ))}
@@ -64,9 +65,10 @@ export function ProgressDots({ currentStep, totalSteps }: ProgressDotsProps) {
         }}
       >
         <div
-          className="h-full w-full rounded-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+          className="h-full w-full rounded-full transition-transform duration-300 motion-reduce:transition-none"
           style={{
-            background: 'var(--fs-accent)',
+            background: 'linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2))',
+            transitionTimingFunction: 'var(--ease-spring-snappy)',
             transform: `scaleX(${progress})`,
             transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
           }}
@@ -86,21 +88,24 @@ export interface StepHeaderProps {
 export function StepHeader({ title, subtitle, icon }: StepHeaderProps) {
   return (
     <m.div
-      initial={{ opacity: 0, y: -20 }}
+      initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 20 }}
-      className="text-center mb-6 px-2"
+      exit={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+      className="text-center mb-4 lg:mb-6 px-2"
     >
       {icon && (
         <m.div
-          initial={{ scale: 0.8 }}
-          animate={{ scale: 1 }}
-          className="w-14 h-14 flex items-center justify-center mx-auto mb-4"
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+          className="w-12 h-12 lg:w-14 lg:h-14 flex items-center justify-center mx-auto mb-3 lg:mb-4"
           style={{
             background: 'var(--fs-panel)',
             color: 'var(--fs-accent)',
             border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-card)',
+            borderRadius: 16,
+            boxShadow: 'inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
           }}
         >
           {icon}
@@ -112,20 +117,31 @@ export function StepHeader({ title, subtitle, icon }: StepHeaderProps) {
         className="focus:outline-none"
         style={{
           fontFamily: 'var(--font-display)',
-          fontWeight: 600,
-          fontSize: '26px',
+          fontWeight: 700,
+          fontSize: '25px',
+          lineHeight: 1.15,
           color: 'var(--fs-ink)',
           // No textTransform:uppercase — a no-op on Hebrew glyphs and a Latin-
           // display leftover; it would only ever uppercase an interpolated Latin
           // name, which is more correct left as typed.
-          letterSpacing: '-0.02em',
-          marginBottom: '8px',
+          letterSpacing: '-0.015em',
+          textWrap: 'balance',
+          margin: 0,
+          marginBottom: subtitle ? '6px' : 0,
         }}
       >
         {title}
       </h2>
       {subtitle && (
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: '15px', color: 'var(--fs-muted)' }}>
+        <p
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: '14.5px',
+            lineHeight: 1.5,
+            color: 'var(--fs-muted)',
+            margin: 0,
+          }}
+        >
           {subtitle}
         </p>
       )}

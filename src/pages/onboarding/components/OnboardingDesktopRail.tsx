@@ -59,7 +59,7 @@ export function OnboardingDesktopRail({
       style={{
         background: 'var(--fs-surface)',
         border: '1px solid var(--color-border)',
-        boxShadow: 'var(--shadow-card)',
+        boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
       }}
     >
       <div className="space-y-6">
@@ -99,9 +99,10 @@ export function OnboardingDesktopRail({
           }}
         >
           <div
-            className="h-full w-full rounded-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+            className="h-full w-full rounded-full transition-transform duration-300 motion-reduce:transition-none"
             style={{
-              background: 'var(--fs-accent)',
+              background: 'linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2))',
+              transitionTimingFunction: 'var(--ease-spring-snappy)',
               transform: `scaleX(${progressRatio})`,
               transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
             }}
@@ -109,20 +110,37 @@ export function OnboardingDesktopRail({
         </div>
 
         {/* Stepper outline */}
-        <ol className="space-y-2 list-none p-0 m-0">
+        <ol className="space-y-1.5 list-none p-0 m-0">
           {activeSteps.map((step, idx) => {
             const done = idx < currentStep;
             const current = idx === currentStep;
             return (
               <li
                 key={step.id}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"
+                className="relative flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"
                 style={{
                   background: current
-                    ? 'color-mix(in srgb, var(--fs-accent) 13%, transparent)'
+                    ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
                     : 'transparent',
+                  border: current
+                    ? '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)'
+                    : '1px solid transparent',
                 }}
               >
+                {current && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      insetInlineStart: 2,
+                      top: 8,
+                      bottom: 8,
+                      width: 3,
+                      borderRadius: 999,
+                      background: 'var(--fs-accent)',
+                    }}
+                  />
+                )}
                 <span
                   className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
                   style={{

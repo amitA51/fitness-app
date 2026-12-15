@@ -99,7 +99,7 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
   }, []);
 
   return (
-    <m.div key="choice" {...slideFromRight} className="flex flex-col gap-6 px-5 py-8">
+    <m.div key="choice" {...slideFromRight} className="flex flex-col gap-4 px-5 py-6 lg:py-7">
       {/* Guest data-safety conversion nudge */}
       {hasLocalData && (
         <m.button
@@ -108,13 +108,13 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           animate="animate"
           type="button"
           onClick={onSignUp}
-          className="focus-ring flex items-center gap-3 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-transform"
+          className="focus-ring flex items-center gap-3 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
           style={{
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--fs-accent)',
-            borderInlineStartWidth: '4px',
-            borderRadius: 'var(--radius-card)',
+            background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface))',
+            border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
+            borderRadius: 'var(--radius-xl)',
             padding: '12px 14px',
+            minHeight: 48,
             cursor: 'pointer',
           }}
         >
@@ -126,9 +126,10 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
           <span
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: '13px',
+              fontSize: '13.5px',
+              fontWeight: 500,
               color: 'var(--fs-ink)',
-              lineHeight: 1.4,
+              lineHeight: 1.45,
             }}
           >
             אתם מתאמנים כאורח. צרו חשבון כדי לשמור את הנתונים שלכם.
@@ -141,40 +142,43 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onSignIn}
-        className="focus-ring text-start group glass-surface scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+        className="focus-ring text-start group glass-surface transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100"
         style={{
           cursor: 'pointer',
           background: 'var(--fs-surface)',
           border: '1px solid var(--color-border-strong)',
-          borderRadius: 'var(--radius-card)',
-          padding: '20px',
+          borderRadius: 'var(--radius-xl)',
+          boxShadow: 'var(--elevation-1), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
+          padding: '18px 20px',
           minHeight: '72px',
         }}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
             <div
-              className="w-12 h-12 flex items-center justify-center"
+              className="w-11 h-11 flex items-center justify-center shrink-0"
               style={{ background: 'var(--btn-primary-bg)', borderRadius: 12 }}
             >
-              <Lock size={20} style={{ color: 'var(--btn-primary-text)' }} aria-hidden="true" />
+              <Lock size={19} style={{ color: 'var(--btn-primary-text)' }} aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3
-                className="mb-0.5"
+                className="mb-0.5 m-0"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontWeight: 700,
-                  fontSize: '18px',
+                  fontSize: '17px',
+                  lineHeight: 1.25,
                   color: 'var(--fs-ink)',
                 }}
               >
                 כניסה עם חשבון
               </h3>
               <p
+                className="m-0"
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: '12px',
+                  fontSize: '13px',
                   color: 'var(--fs-muted)',
                 }}
               >
@@ -183,8 +187,12 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
             </div>
           </div>
           <div
-            className="w-10 h-10 flex items-center justify-center transition-transform rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0"
-            style={{ background: 'var(--fs-surface-2)', borderRadius: 12 }}
+            className="w-9 h-9 flex items-center justify-center shrink-0 transition-transform duration-150 rtl:group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
+            style={{
+              background: 'var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 10,
+            }}
           >
             <ChevronLeft
               size={18}
@@ -202,43 +210,46 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
         initial="initial"
         animate="animate"
         onClick={onSignUp}
-        className="focus-ring text-start group scale-pop-in transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+        className="focus-ring text-start group transition-[filter,transform] duration-150 hover:brightness-[1.03] active:scale-[0.98] motion-reduce:active:scale-100"
         style={{
           cursor: 'pointer',
           background: 'var(--fs-accent)',
           border: '1px solid var(--fs-accent)',
-          borderRadius: 'var(--radius-card)',
-          padding: '20px',
+          borderRadius: 'var(--radius-xl)',
+          padding: '18px 20px',
           minHeight: '72px',
-          boxShadow: 'var(--shadow-glow-accent)',
+          boxShadow: 'var(--shadow-glow-accent), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
         }}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
             <div
-              className="w-12 h-12 flex items-center justify-center"
+              className="w-11 h-11 flex items-center justify-center shrink-0"
               style={{ background: 'var(--fs-panel)', borderRadius: 12 }}
             >
-              <User size={20} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+              <User size={19} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3
-                className="mb-0.5"
+                className="mb-0.5 m-0"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontWeight: 700,
-                  fontSize: '18px',
+                  fontSize: '17px',
+                  lineHeight: 1.25,
                   color: 'var(--color-ink-on-accent)',
                 }}
               >
                 הרשמה
               </h3>
               <p
+                className="m-0"
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: '12px',
+                  fontSize: '13px',
+                  fontWeight: 500,
                   color: 'var(--color-ink-on-accent)',
-                  opacity: 0.8,
+                  opacity: 0.88,
                 }}
               >
                 יצירת חשבון חדש
@@ -246,8 +257,8 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
             </div>
           </div>
           <div
-            className="w-10 h-10 flex items-center justify-center transition-transform rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0"
-            style={{ background: 'var(--fs-panel)', borderRadius: 12 }}
+            className="w-9 h-9 flex items-center justify-center shrink-0 transition-transform duration-150 rtl:group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
+            style={{ background: 'var(--fs-panel)', borderRadius: 10 }}
           >
             <ChevronLeft
               size={18}
@@ -260,18 +271,19 @@ export function ChoiceStep({ onSignIn, onSignUp, onGuest }: ChoiceStepProps) {
       </m.button>
 
       {/* Divider */}
-      <div className="flex items-center gap-4">
-        <div className="flex-1" style={{ height: '1px', background: 'var(--fs-surface-2)' }} />
+      <div className="flex items-center gap-4 my-1">
+        <div className="flex-1" style={{ height: '1px', background: 'var(--color-border)' }} />
         <span
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: '12px',
+            fontWeight: 600,
             color: 'var(--fs-muted)',
           }}
         >
           או
         </span>
-        <div className="flex-1" style={{ height: '1px', background: 'var(--fs-surface-2)' }} />
+        <div className="flex-1" style={{ height: '1px', background: 'var(--color-border)' }} />
       </div>
 
       {/* Guest Button — quieter than the accent Sign-Up card so the data-safe

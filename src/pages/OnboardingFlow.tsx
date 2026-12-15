@@ -219,39 +219,40 @@ export default function OnboardingFlow({
             "אחר כך"), and for a trainee who joined a coach, the line that says
             so, on every screen. */}
         {(!isEndScreen || joinedCoach) && (
-          <div className="absolute top-0 inset-x-0 p-4 z-10 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center gap-3">
-            {!isEndScreen && (
-              <button
-                type="button"
-                onClick={() => setShowSkipConfirm(true)}
-                className="focus-ring shrink-0 rounded-xl hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  color: 'var(--fs-muted)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  minHeight: '44px',
-                  minWidth: '44px',
-                  paddingInline: 10,
-                }}
-              >
-                דלגו
-              </button>
-            )}
-            {joinedCoach && (
-              <div className="ms-auto min-w-0">
-                <JoinedCoachLine name={joinedCoach.name} />
-              </div>
-            )}
+          <div className="absolute top-0 inset-x-0 z-10 pt-[calc(0.75rem+env(safe-area-inset-top))] px-4 lg:px-8">
+            <div className="w-full lg:max-w-5xl mx-auto flex items-center gap-3">
+              {!isEndScreen && (
+                <button
+                  type="button"
+                  onClick={() => setShowSkipConfirm(true)}
+                  className="focus-ring shrink-0 rounded-xl hover:bg-[var(--fs-overlay-hover)] hover:text-[var(--fs-ink)] active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,color,transform] duration-150"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--fs-muted)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    minHeight: '44px',
+                    minWidth: '44px',
+                    paddingInline: 12,
+                  }}
+                >
+                  דלגו
+                </button>
+              )}
+              {joinedCoach && (
+                <div className="ms-auto min-w-0">
+                  <JoinedCoachLine name={joinedCoach.name} />
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         {/* Content + desktop live-preview side rail */}
-        <div className="flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-20 lg:pb-8 lg:px-8 w-full lg:max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:items-stretch">
+        <div className="flex-1 overflow-hidden pt-[calc(3.75rem+env(safe-area-inset-top))] lg:pt-20 lg:pb-8 lg:px-8 w-full lg:max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:items-stretch">
           <div className="hidden lg:flex lg:col-span-4 lg:flex-col">
             <OnboardingDesktopRail
               activeSteps={activeSteps}
@@ -263,13 +264,15 @@ export default function OnboardingFlow({
 
           <div
             ref={stepPanelRef}
-            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6 lg:bg-[var(--fs-surface)] lg:border lg:border-[var(--color-border)] lg:shadow-[var(--shadow-card)]"
+            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6 lg:bg-[var(--fs-surface)] lg:border lg:border-[var(--color-border)] lg:shadow-[var(--shadow-elevated)]"
           >
             {/* RTL-safe step progress bar filling from inline-start */}
             {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
 
             <div className="flex-1 overflow-hidden">
-              <AnimatePresence mode="sync">{renderStep()}</AnimatePresence>
+              <AnimatePresence mode="sync" initial={false}>
+                {renderStep()}
+              </AnimatePresence>
             </div>
 
             {/* Navigation - thumb zone optimized. The end screen renders its own. */}
@@ -286,10 +289,10 @@ export default function OnboardingFlow({
                       id={hintId}
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                       style={{
                         fontFamily: 'var(--font-body)',
                         fontSize: 13,
-                        letterSpacing: '-0.01em',
                         color: 'var(--fs-muted)',
                         textAlign: 'center',
                         margin: 0,
@@ -299,7 +302,7 @@ export default function OnboardingFlow({
                     </m.p>
                   )}
                 </div>
-                <div className="flex gap-3">
+                <div className="flex items-center gap-3">
                   {currentStep > 0 && (
                     <Button
                       variant="secondary"
@@ -307,13 +310,13 @@ export default function OnboardingFlow({
                       aria-label="חזרה לשלב הקודם"
                       className="shrink-0 !px-0"
                       style={{
-                        width: 64,
-                        height: 64,
-                        minHeight: 64,
-                        borderRadius: 'var(--radius-asymmetric)',
+                        width: 56,
+                        height: 56,
+                        minHeight: 56,
+                        borderRadius: 'var(--radius-full)',
                       }}
                     >
-                      <ChevronRight size={28} className="ltr:rotate-180" aria-hidden="true" />
+                      <ChevronRight size={24} className="ltr:rotate-180" aria-hidden="true" />
                     </Button>
                   )}
                   <Button
@@ -323,10 +326,10 @@ export default function OnboardingFlow({
                     aria-describedby={hint ? hintId : undefined}
                     fullWidth
                     className="flex-1"
-                    style={{ minHeight: '56px' }}
+                    style={{ minHeight: '56px', height: '56px' }}
                   >
                     {isLastStep ? 'סיום' : 'הבא'}
-                    <ChevronLeft size={24} className="ltr:rotate-180" aria-hidden="true" />
+                    <ChevronLeft size={22} className="ltr:rotate-180" aria-hidden="true" />
                   </Button>
                 </div>
               </div>

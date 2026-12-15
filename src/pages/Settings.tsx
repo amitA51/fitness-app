@@ -69,6 +69,33 @@ export default function Settings() {
   const cloudSync = useCloudSync();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [backupOpenSignal, setBackupOpenSignal] = useState(0);
+  const [activeCategory, setActiveCategory] = useState<string>(SETTINGS_NAV_GROUPS[0].title);
+
+  // Track which top-level SettingsGroup is closest to the top of the viewport on desktop.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements: Array<{ title: string; el: HTMLElement }> = [];
+    for (const { title } of SETTINGS_NAV_GROUPS) {
+      const el = document.getElementById(`settings-group-${encodeURIComponent(title)}`);
+      if (el) elements.push({ title, el });
+    }
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const first = visible[0];
+        if (!first) return;
+        const match = elements.find((item) => item.el === first.target);
+        if (match) setActiveCategory(match.title);
+      },
+      { rootMargin: '-12% 0px -68% 0px', threshold: 0 }
+    );
+    for (const { el } of elements) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const {
     signingOut,
@@ -141,36 +168,65 @@ export default function Settings() {
               style={{
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--color-border)',
-                boxShadow: 'var(--shadow-card)',
+                boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
               }}
             >
               <p
-                className="px-3 pt-1 pb-2 text-xs font-semibold"
+                className="px-3 pt-1 pb-2 text-xs font-bold"
                 style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-hebrew)' }}
               >
                 קטגוריות
               </p>
-              <nav className="flex flex-col gap-1">
-                {SETTINGS_NAV_GROUPS.map(({ title, icon: Icon }) => (
-                  <a
-                    key={title}
-                    href={`#settings-group-${encodeURIComponent(title)}`}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                    style={{
-                      color: 'var(--fs-ink)',
-                      fontFamily: 'var(--font-hebrew)',
-                      minHeight: 44,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <Icon
-                      size={16}
-                      aria-hidden="true"
-                      style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-                    />
-                    <span>{title}</span>
-                  </a>
-                ))}
+              <nav className="flex flex-col gap-0.5">
+                {SETTINGS_NAV_GROUPS.map(({ title, icon: Icon }) => {
+                  const isActive = activeCategory === title;
+                  return (
+                    <a
+                      key={title}
+                      href={`#settings-group-${encodeURIComponent(title)}`}
+                      onClick={() => setActiveCategory(title)}
+                      aria-current={isActive ? 'location' : undefined}
+                      className="relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
+                      style={{
+                        background: isActive
+                          ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
+                          : 'transparent',
+                        border: isActive
+                          ? '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)'
+                          : '1px solid transparent',
+                        color: isActive ? 'var(--fs-heading)' : 'var(--fs-ink-muted)',
+                        fontWeight: isActive ? 600 : 500,
+                        fontFamily: 'var(--font-hebrew)',
+                        minHeight: 44,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            insetInlineStart: 2,
+                            top: 9,
+                            bottom: 9,
+                            width: 3,
+                            borderRadius: 999,
+                            background: 'var(--fs-accent)',
+                          }}
+                        />
+                      )}
+                      <Icon
+                        size={16}
+                        aria-hidden="true"
+                        style={{
+                          color: isActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{title}</span>
+                    </a>
+                  );
+                })}
               </nav>
             </div>
 
@@ -179,7 +235,7 @@ export default function Settings() {
               style={{
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--color-border)',
-                boxShadow: 'var(--shadow-card)',
+                boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
               }}
             >
               <div className="flex items-center gap-2">
@@ -252,10 +308,11 @@ export default function Settings() {
                     marginBottom: 20,
                     padding: '14px 16px',
                     minHeight: 44,
-                    background: 'var(--fs-surface)',
-                    border: '1px solid var(--fs-accent)',
+                    background: 'color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface))',
+                    border:
+                      '1px solid color-mix(in srgb, var(--fs-accent) 55%, var(--color-border))',
                     borderRadius: 'var(--radius-asymmetric)',
-                    boxShadow: 'var(--shadow-card)',
+                    boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
                     textDecoration: 'none',
                   }}
                 >
@@ -348,16 +405,17 @@ export default function Settings() {
                   background: 'var(--fs-surface)',
                   border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-asymmetric)',
-                  boxShadow: 'var(--shadow-card)',
+                  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
                   textDecoration: 'none',
                 }}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <span
                     aria-hidden="true"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
                     style={{
                       background: 'var(--fs-surface-2)',
+                      border: '1px solid var(--color-border)',
                       color: 'var(--fs-accent-text)',
                     }}
                   >
@@ -456,7 +514,7 @@ export default function Settings() {
                   aria-hidden="true"
                   style={{
                     height: 1,
-                    background: 'var(--fs-surface-2)',
+                    background: 'var(--color-border)',
                     margin: '8px 0',
                   }}
                 />
