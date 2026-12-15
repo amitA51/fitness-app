@@ -172,6 +172,7 @@ export async function setBirthDate(dobISO: string, country = 'XX'): Promise<SetB
 /** Client-side age estimate for instant UX feedback (not authoritative). */
 export function computeAge(dobISO: string): number {
   const dob = new Date(dobISO);
+  if (Number.isNaN(dob.getTime())) return 0;
   const now = new Date();
   let age = now.getFullYear() - dob.getFullYear();
   const monthDiff = now.getMonth() - dob.getMonth();

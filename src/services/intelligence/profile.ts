@@ -109,16 +109,20 @@ export function normalizeProfile(
   };
 }
 
-/** Read + normalize the profile from localStorage. Safe in non-browser/test envs. */
+/** Read + normalize the profile from localStorage. Safe in non-browser/private/test envs. */
 export function readAthleteProfile(): AthleteProfile {
   if (typeof localStorage === 'undefined') {
     return normalizeProfile(null, null);
   }
-  const userProfile = safeJsonParse<Partial<UserProfile>>(localStorage.getItem('user_profile'));
-  const onboarding = safeJsonParse<Partial<OnboardingData> & LegacyOnboardingKeys>(
-    localStorage.getItem('onboarding_data')
-  );
-  return normalizeProfile(userProfile ?? null, onboarding ?? null);
+  try {
+    const userProfile = safeJsonParse<Partial<UserProfile>>(localStorage.getItem('user_profile'));
+    const onboarding = safeJsonParse<Partial<OnboardingData> & LegacyOnboardingKeys>(
+      localStorage.getItem('onboarding_data')
+    );
+    return normalizeProfile(userProfile ?? null, onboarding ?? null);
+  } catch {
+    return normalizeProfile(null, null);
+  }
 }
 
 /** Hebrew one-liners for prompts/UI, omitting unknown fields. */

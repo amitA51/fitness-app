@@ -104,8 +104,12 @@ export const calculateWeeklyVolumes = (
     let totalVolume = 0;
     let totalSets = 0;
     let totalReps = 0;
+    let weekStart = '';
+    let weekEnd = '';
 
     for (const session of weekSessions) {
+      if (!weekStart || session.date < weekStart) weekStart = session.date;
+      if (!weekEnd || session.date > weekEnd) weekEnd = session.date;
       const stats = computeSessionStats(session);
       totalVolume += stats.volume;
       totalSets += stats.sets;
@@ -139,11 +143,6 @@ export const calculateWeeklyVolumes = (
         changeFromPrevious = Math.round(((totalVolume - prevVolume) / prevVolume) * 100);
       }
     }
-
-    // Compute week start and end dates from the sessions in the group
-    const dates = weekSessions.map((s) => s.date).sort();
-    const weekStart = dates[0] ?? '';
-    const weekEnd = dates[dates.length - 1] ?? '';
 
     result.push({
       weekLabel: weekKey,
@@ -261,13 +260,9 @@ export const forecastProgress = (
   const filtered = filterByWeeks(sessions, weeks);
   const completedSessions = filtered.filter((s) => s.status === 'completed');
 
-  // Compute volume per week. A cardio-only week is not a 0 kg lifting week, so
-  // it must not enter the regression as a zero point.
-  const weeklyVolumes = calculateWeeklyVolumes(
-    completedSessions.filter((s) => !isCardioSession(s))
-  );
-
-  // If exerciseId is provided, compute exercise-specific volume per week
+  // If exerciseId is provided, compute exercise-specific volume per week;
+  // otherwise compute total lifting volume per week (skipping cardio-only weeks
+  // so they never enter the regression as zero points).
   const dataPoints: { week: string; actual: number }[] = [];
 
   if (exerciseId) {
@@ -294,6 +289,9 @@ export const forecastProgress = (
       dataPoints.push({ week, actual: vol });
     }
   } else {
+    const weeklyVolumes = calculateWeeklyVolumes(
+      completedSessions.filter((s) => !isCardioSession(s))
+    );
     for (const wv of weeklyVolumes) {
       dataPoints.push({ week: wv.weekLabel, actual: wv.totalVolume });
     }

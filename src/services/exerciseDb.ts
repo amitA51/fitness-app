@@ -83,7 +83,9 @@ const healDuplicateBuiltIns = async (
   const byName = new Map<string, PersonalExercise[]>();
   for (const ex of exercises) {
     const key = ex.name ?? '';
-    byName.set(key, [...(byName.get(key) ?? []), ex]);
+    const existing = byName.get(key);
+    if (existing) existing.push(ex);
+    else byName.set(key, [ex]);
   }
 
   const removals: PersonalExercise[] = [];
@@ -217,10 +219,11 @@ export const createPersonalExercise = async (
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORES.PERSONAL_EXERCISES, 'readwrite');
     const store = tx.objectStore(STORES.PERSONAL_EXERCISES);
-    const request = store.add(newExercise);
+    store.add(newExercise);
 
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Create exercise transaction aborted'));
   });
 
   // Local write first, cloud leg second — and AWAITED. It used to be fired from
@@ -247,15 +250,7 @@ export const updatePersonalExercise = async (
 
   const updated = { ...existing, ...updates, id };
 
-  const db = await initDB();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORES.PERSONAL_EXERCISES, 'readwrite');
-    const store = tx.objectStore(STORES.PERSONAL_EXERCISES);
-    const request = store.put(updated);
-
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
+  await dbPut(STORES.PERSONAL_EXERCISES, updated);
 
   const payload = { ...updated, name: updated.name ?? '' };
   await pushExerciseMutation(`updatePersonalExercise:${id}`, payload, {
@@ -348,66 +343,59 @@ export const removeDuplicateExercises = async (): Promise<number> => {
     uniqueMap.set(key, list);
   });
 
-  let removedCount = 0;
-  const db = await initDB();
   /** Ids whose deletion still has to be propagated to the cloud. */
   const cloudTombstones: string[] = [];
 
   for (const [_key, group] of uniqueMap.entries()) {
     if (group.length > 1) {
-      // Sort to find the "best" one to keep
-      // Criteria: Built-in preference? usage count? detailed metadata?
-      // Let's prefer the one with highest useCount, then most recent lastUsed.
-      group.sort((a, b) => {
-        const scoreA = (a.useCount || 0) * 100 + (a.lastUsed ? new Date(a.lastUsed).getTime() : 0);
-        const scoreB = (b.useCount || 0) * 100 + (b.lastUsed ? new Date(b.lastUsed).getTime() : 0);
-        return scoreB - scoreA;
-      });
+      // Keep the highest useCount first, breaking ties by most recent lastUsed.
+      // Previously added useCount * 100 to epoch ms (~1.7e12), which let timestamp
+      // completely swamp usage count.
+      group.sort(
+        (a, b) =>
+          (b.useCount || 0) - (a.useCount || 0) ||
+          (b.lastUsed ? new Date(b.lastUsed).getTime() : 0) -
+            (a.lastUsed ? new Date(a.lastUsed).getTime() : 0)
+      );
 
       const [_keep, ...remove] = group;
-
-      // Delete the rest in a single transaction
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORES.PERSONAL_EXERCISES, 'readwrite');
-        const store = tx.objectStore(STORES.PERSONAL_EXERCISES);
-        for (const ex of remove) {
-          store.delete(ex.id);
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
-      });
-
-      // Propagate each removal as a cloud tombstone.
-      //
-      // Without this the cleanup was purely cosmetic and self-undoing: the rows
-      // were still LIVE in the cloud, so the next pull re-inserted every
-      // duplicate the user had just cleaned up (mergeGenericRecords adds any
-      // cloud row missing locally). The local delete stays inside its single
-      // transaction above — this only adds the outbound tombstone, which is
-      // queued and therefore survives being offline.
-      cloudTombstones.push(...remove.map((ex) => ex.id));
-
-      removedCount += remove.length;
+      for (const ex of remove) {
+        cloudTombstones.push(ex.id);
+      }
     }
   }
 
   if (cloudTombstones.length > 0) {
+    const db = await initDB();
+    // Delete all duplicate rows across all groups in a single atomic transaction.
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORES.PERSONAL_EXERCISES, 'readwrite');
+      const store = tx.objectStore(STORES.PERSONAL_EXERCISES);
+      for (const id of cloudTombstones) {
+        store.delete(id);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
+    });
+
     const now = new Date().toISOString();
-    for (const id of cloudTombstones) {
-      // Same path as deletePersonalExercise: pushed directly when an account
-      // resolves, queued as a tombstone when it does not. The local deletes above
-      // are unconditional, so skipping the cloud leg under null auth made this
-      // cleanup self-undoing — the next pull re-inserted every duplicate.
-      await pushExerciseMutation(
-        `removeDuplicateExercise:${id}`,
-        { id, name: '', deletedAt: now, updatedAt: now },
-        { type: 'exercise:delete', payload: id }
-      );
-    }
+    await Promise.all(
+      cloudTombstones.map((id) =>
+        // Same path as deletePersonalExercise: pushed directly when an account
+        // resolves, queued as a tombstone when it does not. The local deletes above
+        // are unconditional, so skipping the cloud leg under null auth made this
+        // cleanup self-undoing — the next pull re-inserted every duplicate.
+        pushExerciseMutation(
+          `removeDuplicateExercise:${id}`,
+          { id, name: '', deletedAt: now, updatedAt: now },
+          { type: 'exercise:delete', payload: id }
+        )
+      )
+    );
   }
 
-  return removedCount;
+  return cloudTombstones.length;
 };
 
 /**

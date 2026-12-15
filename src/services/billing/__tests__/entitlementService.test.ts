@@ -169,6 +169,14 @@ describe('getEntitlement', () => {
     // Assert
     expect(result.currentPeriodEnd).toBeNull();
   });
+
+  it('returns FREE_ENTITLEMENT when getCurrentUser or supabase.rpc throws (never rejects)', async () => {
+    mockGetCurrentUser.mockRejectedValueOnce(new Error('auth lock timeout'));
+    await expect(getEntitlement()).resolves.toEqual(FREE_ENTITLEMENT);
+
+    mockRpc.mockRejectedValueOnce(new Error('network reset'));
+    await expect(getEntitlement()).resolves.toEqual(FREE_ENTITLEMENT);
+  });
 });
 
 describe('isPremium — grant/deny matrix', () => {

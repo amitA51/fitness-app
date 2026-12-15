@@ -23,7 +23,7 @@ export const statusBarStyleFor = (isDarkTheme: boolean): StatusBarStyle =>
 let installed = false;
 
 export async function installNativeChrome(): Promise<void> {
-  if (installed || !isNativePlatform()) return;
+  if (installed || typeof document === 'undefined' || !isNativePlatform()) return;
   const statusBar = await loadCapacitorPlugin<StatusBarPlugin>('StatusBar');
   if (!statusBar) return;
   installed = true;

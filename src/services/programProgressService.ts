@@ -146,13 +146,14 @@ const mirrorToCloud = (key: string, value: unknown, updatedAt: string): void => 
 };
 
 const saveProgress = (progress: ProgramProgress): void => {
-  const stamped: ProgramProgress = { ...progress, updatedAt: new Date().toISOString() };
+  const updatedAt = new Date().toISOString();
+  const stamped: ProgramProgress = { ...progress, updatedAt };
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(stamped));
   } catch (err) {
     logger.app?.warn?.('Failed to persist program progress', err);
   }
-  mirrorToCloud(PROGRESS_KEY, stamped, stamped.updatedAt as string);
+  mirrorToCloud(PROGRESS_KEY, stamped, updatedAt);
 };
 
 /**
@@ -350,8 +351,11 @@ export const reconcileProgramOnSessionSave = (session: {
     if (progress.lastReconciledSessionId === session.id) return;
 
     const startedAt = new Date(progress.pending.startedAt).getTime();
-    const sessionStart = session.startTime ? new Date(session.startTime).getTime() : Date.now();
-    if (sessionStart < startedAt - 60_000) return;
+    const parsedSessionStart = session.startTime
+      ? new Date(session.startTime).getTime()
+      : Date.now();
+    const sessionStart = Number.isFinite(parsedSessionStart) ? parsedSessionStart : Date.now();
+    if (Number.isFinite(startedAt) && sessionStart < startedAt - 60_000) return;
 
     const { week, dayType } = progress.pending;
     const completed: CompletedDay[] = progress.completed.some(

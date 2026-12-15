@@ -124,13 +124,17 @@ const runNormalizationPass = async (): Promise<void> => {
   }
 
   try {
-    // Sessions FIRST so recovery logs can remap their sessionId references.
-    const sessionMap = await rewriteStoreIds(STORES.WORKOUT_SESSIONS);
+    // Independent stores normalize in parallel; recovery logs run after
+    // workout sessions so they can remap sessionId references consistently.
+    const [sessionMap, nutritionMap, bodyWeightMap, measurementMap, conversationMap] =
+      await Promise.all([
+        rewriteStoreIds(STORES.WORKOUT_SESSIONS),
+        rewriteStoreIds(STORES.NUTRITION_LOGS),
+        rewriteStoreIds(STORES.BODY_WEIGHT),
+        rewriteStoreIds(STORES.BODY_MEASUREMENTS),
+        rewriteStoreIds(STORES.AI_CONVERSATIONS),
+      ]);
     const recoveryChanged = await rewriteRecoveryLogs(sessionMap);
-    const nutritionMap = await rewriteStoreIds(STORES.NUTRITION_LOGS);
-    const bodyWeightMap = await rewriteStoreIds(STORES.BODY_WEIGHT);
-    const measurementMap = await rewriteStoreIds(STORES.BODY_MEASUREMENTS);
-    const conversationMap = await rewriteStoreIds(STORES.AI_CONVERSATIONS);
     remapCurrentConversationPointer(conversationMap);
 
     safeSetFlag();

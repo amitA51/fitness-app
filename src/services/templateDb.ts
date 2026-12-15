@@ -13,7 +13,11 @@ import { safeTimestamp } from './cloudMerge';
 import { STORES, dbDelete, dbGet, dbGetAll, dbPut, initDB } from './indexedDBCore';
 import { queueMutation } from './offlineQueue';
 import { addPersonalItem } from './personalItemsDb';
-import { clearUnsyncedRecordMarker, markRecordUnsynced } from './sessionDb';
+import {
+  clearUnsyncedRecordMarker,
+  clearUnsyncedRecordMarkersBatch,
+  markRecordUnsynced,
+} from './sessionDb';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
 import { syncWorkoutTemplate } from './supabaseSync';
 import { syncWithRetry } from './syncEngine';
@@ -100,11 +104,10 @@ export const createWorkoutTemplate = async (
 
   await dbPut(STORES.WORKOUT_TEMPLATES, newTemplate);
 
-  const user = await resolveCurrentUserOrNull();
-
   // No cloud configured means nothing to sync to and nothing at risk — mirrors
   // syncWithRetry, which returns early in that case rather than queueing.
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     // Ledger FIRST (services/sessionDb). From here until the cloud confirms,
     // this template exists in exactly one place; recording that is what lets the
     // sign-out guard and the offline indicator see it at all — including if the
@@ -162,9 +165,8 @@ export const updateWorkoutTemplate = async (
   };
   await dbPut(STORES.WORKOUT_TEMPLATES, updatedTemplate);
 
-  const user = await resolveCurrentUserOrNull();
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     await markRecordUnsynced(STORES.WORKOUT_TEMPLATES, updatedTemplate.id);
 
     if (user) {
@@ -198,9 +200,8 @@ export const deleteWorkoutTemplate = async (id: string): Promise<void> => {
   // The local row is gone, so it is no longer a template that can be lost.
   await clearUnsyncedRecordMarker(STORES.WORKOUT_TEMPLATES, id);
 
-  const user = await resolveCurrentUserOrNull();
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     if (user) {
       const userId = user.id;
       void syncWithRetry(
@@ -293,9 +294,10 @@ export const replaceWorkoutTemplatesFromCloud = async (
 
   // Same reasoning as the merge: these rows came FROM the cloud, so they are not
   // unsynced local work any more.
-  for (const template of templates) {
-    if (template.id) await clearUnsyncedRecordMarker(STORES.WORKOUT_TEMPLATES, template.id);
-  }
+  await clearUnsyncedRecordMarkersBatch(
+    STORES.WORKOUT_TEMPLATES,
+    templates.map((template) => template.id)
+  );
 };
 
 /**
@@ -383,9 +385,7 @@ export const mergeWorkoutTemplatesFromCloud = async (
   // A row the cloud reported at or ahead of our revision demonstrably has a
   // cloud copy, so its ledger marker is no longer real risk. Leaving it would
   // make the sign-out warning fire forever for a template that is safely stored.
-  for (const templateId of confirmed) {
-    await clearUnsyncedRecordMarker(STORES.WORKOUT_TEMPLATES, templateId);
-  }
+  await clearUnsyncedRecordMarkersBatch(STORES.WORKOUT_TEMPLATES, confirmed);
 
   return { added, updated, kept, deleted };
 };

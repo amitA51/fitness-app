@@ -261,10 +261,8 @@ export async function mergeGenericRecords<T extends TimestampedRecord>(
 const clearConfirmedMarkers = async (storeName: string, confirmed: string[]): Promise<void> => {
   if (confirmed.length === 0) return;
   try {
-    const { clearUnsyncedRecordMarker } = await import('./sessionDb');
-    for (const key of confirmed) {
-      await clearUnsyncedRecordMarker(storeName, key);
-    }
+    const { clearUnsyncedRecordMarkersBatch } = await import('./sessionDb');
+    await clearUnsyncedRecordMarkersBatch(storeName, confirmed);
   } catch (err) {
     logger.sync.warn('Could not clear unsynced markers after a pull', { store: storeName, err });
   }
@@ -310,18 +308,20 @@ export const unionMessagesById = (
   cloud: AIMessageLike[] = []
 ): AIMessageLike[] => {
   const byId = new Map<string, AIMessageLike>();
-  for (const msg of [...local, ...cloud]) {
-    if (!msg || !msg.id) continue;
+  const ingest = (msg: AIMessageLike) => {
+    if (!msg || !msg.id) return;
     const existing = byId.get(msg.id);
     if (!existing) {
       byId.set(msg.id, msg);
-      continue;
+      return;
     }
     // Same id on both sides: keep the one with the newer timestamp.
     if (safeTimestamp(msg.timestamp) >= safeTimestamp(existing.timestamp)) {
       byId.set(msg.id, msg);
     }
-  }
+  };
+  for (const msg of local) ingest(msg);
+  for (const msg of cloud) ingest(msg);
   return Array.from(byId.values()).sort(
     (a, b) => safeTimestamp(a.timestamp) - safeTimestamp(b.timestamp)
   );
@@ -369,15 +369,27 @@ export async function mergeAIConversationsFromCloud(
       continue;
     }
 
-    const mergedMessages = unionMessagesById(local.messages, cloud.messages);
+    const localMessages = local.messages ?? [];
+    const mergedMessages = unionMessagesById(localMessages, cloud.messages);
     const localTime = safeTimestamp(local.updatedAt) || safeTimestamp(local.createdAt);
     const cloudTime = safeTimestamp(cloud.updatedAt) || safeTimestamp(cloud.createdAt);
     const cloudIsNewer = cloudTime > localTime;
 
     // Conversation-level metadata follows LWW; messages are always unioned so
-    // no side loses history. If nothing changed (cloud not newer and no new
-    // messages), keep local untouched.
-    const messagesChanged = mergedMessages.length !== (local.messages?.length ?? 0);
+    // no side loses history. Check both count and message content/timestamp so
+    // same-length cloud edits are not silently skipped.
+    const messagesChanged =
+      mergedMessages.length !== localMessages.length ||
+      mergedMessages.some((msg, i) => {
+        const localMsg = localMessages[i];
+        return (
+          !localMsg ||
+          msg.id !== localMsg.id ||
+          msg.role !== localMsg.role ||
+          msg.content !== localMsg.content ||
+          msg.timestamp !== localMsg.timestamp
+        );
+      });
     if (!cloudIsNewer && !messagesChanged) {
       kept++;
       continue;

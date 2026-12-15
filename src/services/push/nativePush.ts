@@ -193,9 +193,14 @@ const registerAndSave = async (plugin: PushNotificationsLike): Promise<PushRegis
   // The plugin emits upper-case hex; the table stores lower-case.
   const token = raw.trim().toLowerCase();
   if (!isSupabaseConfigured() || !supabase) return { ok: false, error: 'offline' };
-  const { error } = await supabase.rpc('register_push_device', { p_token: token });
-  if (error) {
-    logger.app.warn('register_push_device failed', error.message);
+  try {
+    const { error } = await supabase.rpc('register_push_device', { p_token: token });
+    if (error) {
+      logger.app.warn('register_push_device failed', error.message);
+      return { ok: false, error: 'save_failed' };
+    }
+  } catch (err) {
+    logger.app.warn('register_push_device threw', err);
     return { ok: false, error: 'save_failed' };
   }
   try {
@@ -252,7 +257,12 @@ export const refreshPushRegistration = (): Promise<PushRegisterResult> =>
     if (!(await isSignedIn())) return { ok: false, error: 'unauthenticated' };
     const plugin = await loadPlugin();
     if (!plugin) return { ok: false, error: 'unsupported' };
-    const { receive } = await plugin.checkPermissions();
+    let receive: PushPermission;
+    try {
+      receive = (await plugin.checkPermissions()).receive;
+    } catch {
+      return { ok: false, error: 'register_failed' };
+    }
     if (receive !== 'granted') return { ok: false, error: 'denied' };
     return registerAndSave(plugin);
   });
@@ -287,6 +297,7 @@ export const declinePushRationale = (now: number = Date.now()): void => {
 /** Deletes this device's push_devices row under the user's own RLS (3 s cap). */
 const deleteDeviceRow = async (token: string): Promise<boolean> => {
   if (!isSupabaseConfigured() || !supabase) return false;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       supabase
@@ -294,11 +305,15 @@ const deleteDeviceRow = async (token: string): Promise<boolean> => {
         .delete()
         .eq('token', token)
         .then(({ error }) => !error),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), SIGN_OUT_TIMEOUT_MS)),
+      new Promise<boolean>((resolve) => {
+        timeoutId = setTimeout(() => resolve(false), SIGN_OUT_TIMEOUT_MS);
+      }),
     ]);
   } catch (err) {
     logger.app.warn('push_devices delete failed', err);
     return false;
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
 };
 
@@ -405,12 +420,17 @@ export const installPushTapHandler = async (
   if (!isNativePushPlatform()) return () => undefined;
   const plugin = await loadPlugin();
   if (!plugin) return () => undefined;
-  const handle = await plugin.addListener('pushNotificationActionPerformed', (action) => {
-    const data = action?.notification?.data as { url?: unknown } | undefined;
-    const url = data?.url;
-    if (isSafeInternalPath(url)) navigate(url);
-  });
-  return () => {
-    void handle.remove().catch(() => undefined);
-  };
+  try {
+    const handle = await plugin.addListener('pushNotificationActionPerformed', (action) => {
+      const data = action?.notification?.data as { url?: unknown } | undefined;
+      const url = data?.url;
+      if (isSafeInternalPath(url)) navigate(url);
+    });
+    return () => {
+      void handle.remove().catch(() => undefined);
+    };
+  } catch (err) {
+    logger.app.warn('push tap handler registration failed', err);
+    return () => undefined;
+  }
 };

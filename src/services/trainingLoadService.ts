@@ -196,28 +196,38 @@ function getSessionVolume(session: WorkoutSession): number {
 }
 
 function getSessionAverageRPE(session: WorkoutSession): number | null {
-  const rpes = session.exercises
-    .flatMap((exercise) => exercise.sets)
-    .filter(isCompletedWorkingSet)
-    .map((set) => set.rpe)
-    .filter((rpe): rpe is number => rpe != null);
-
-  if (rpes.length === 0) {
-    return null;
+  let sum = 0;
+  let count = 0;
+  for (const exercise of session.exercises) {
+    for (const set of exercise.sets) {
+      if (isCompletedWorkingSet(set) && set.rpe != null) {
+        sum += set.rpe;
+        count++;
+      }
+    }
   }
-
-  return rpes.reduce((sum, rpe) => sum + rpe, 0) / rpes.length;
+  return count > 0 ? sum / count : null;
 }
 
 function getLatestRecoveryLog(recoveryLogs: RecoveryLog[]): RecoveryLog | null {
   if (recoveryLogs.length === 0) return null;
-  return (
-    [...recoveryLogs].sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) ||
-        (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
-    )[0] ?? null
-  );
+  let latest = recoveryLogs[0]!;
+  let latestStamp = latest.updatedAt ?? latest.createdAt ?? '';
+  for (let i = 1; i < recoveryLogs.length; i++) {
+    const candidate = recoveryLogs[i]!;
+    const dateCmp = candidate.date.localeCompare(latest.date);
+    if (dateCmp > 0) {
+      latest = candidate;
+      latestStamp = candidate.updatedAt ?? candidate.createdAt ?? '';
+    } else if (dateCmp === 0) {
+      const candidateStamp = candidate.updatedAt ?? candidate.createdAt ?? '';
+      if (candidateStamp.localeCompare(latestStamp) > 0) {
+        latest = candidate;
+        latestStamp = candidateStamp;
+      }
+    }
+  }
+  return latest;
 }
 
 function recoveryLogAgeHours(log: RecoveryLog, now: Date): number {
@@ -434,23 +444,55 @@ export function calculateTrainingLoad(
   const chronicStart = new Date(now);
   chronicStart.setDate(chronicStart.getDate() - 27);
 
-  const completedSessions = sessions.filter((session) => session.status === 'completed');
-  const weeklySessions = completedSessions.filter(
-    (session) => session.date >= getDateKey(weekStart) && session.date <= todayKey
-  );
-  const previousSessions = completedSessions.filter(
-    (session) =>
-      session.date >= getDateKey(previousWeekStart) && session.date < getDateKey(weekStart)
-  );
+  const weekStartKey = getDateKey(weekStart);
+  const previousWeekStartKey = getDateKey(previousWeekStart);
+  const chronicStartKey = getDateKey(chronicStart);
+
+  const weeklySessions: WorkoutSession[] = [];
+  const previousSessions: WorkoutSession[] = [];
   // Chronic baseline = the 3 weeks BEFORE the acute week ([-28d, -7d)). Excluding
   // the acute week makes acute-vs-chronic a genuine comparison against an
   // independent baseline; previously the 28-day window CONTAINED the acute week,
   // so a spike inflated both sides and the ratio was biased toward 1 (TL-2).
-  const baselineSessions = completedSessions.filter(
-    (session) => session.date >= getDateKey(chronicStart) && session.date < getDateKey(weekStart)
-  );
+  const baselineSessions: WorkoutSession[] = [];
 
-  const weeklyVolume = weeklySessions.reduce((sum, session) => sum + getSessionVolume(session), 0);
+  for (const session of sessions) {
+    if (session.status !== 'completed') continue;
+    const d = session.date;
+    if (d >= weekStartKey && d <= todayKey) {
+      weeklySessions.push(session);
+    } else if (d >= chronicStartKey && d < weekStartKey) {
+      baselineSessions.push(session);
+      if (d >= previousWeekStartKey) {
+        previousSessions.push(session);
+      }
+    }
+  }
+
+  let weeklyVolume = 0;
+  let weeklyRpeSum = 0;
+  let weeklyRpeCount = 0;
+  let acuteLoad = 0;
+  // Load stays a lifting measure (kg × RPE), but a week of runs is not "no
+  // training": cardio sessions lift the empty-week penalty and label.
+  let trainedCardio = false;
+  for (const session of weeklySessions) {
+    const vol = getSessionVolume(session);
+    const avgRpe = getSessionAverageRPE(session);
+    weeklyVolume += vol;
+    if (avgRpe !== null) {
+      weeklyRpeSum += avgRpe;
+      weeklyRpeCount++;
+    }
+    // Both sides are RPE-weighted load (volume * RPE/10, same DEFAULT_RPE_FACTOR
+    // fallback), so the ratio is unit-consistent (TL-1). Chronic is the mean
+    // weekly load over the 3-week baseline.
+    acuteLoad += vol * (avgRpe !== null ? avgRpe / 10 : DEFAULT_RPE_FACTOR);
+    if (!trainedCardio && cardioEffortsOf(session).length > 0) {
+      trainedCardio = true;
+    }
+  }
+
   const previousWeeklyVolume = previousSessions.reduce(
     (sum, session) => sum + getSessionVolume(session),
     0
@@ -462,26 +504,18 @@ export function calculateTrainingLoad(
         ? 100
         : 0;
 
-  const weeklyRPEs = weeklySessions
-    .map(getSessionAverageRPE)
-    .filter((rpe): rpe is number => rpe !== null);
-  const averageRPE =
-    weeklyRPEs.length > 0
-      ? weeklyRPEs.reduce((sum, rpe) => sum + rpe, 0) / weeklyRPEs.length
-      : null;
+  const averageRPE = weeklyRpeCount > 0 ? weeklyRpeSum / weeklyRpeCount : null;
 
-  // Both sides are RPE-weighted load (volume * RPE/10, same DEFAULT_RPE_FACTOR
-  // fallback), so the ratio is unit-consistent (TL-1). Chronic is the mean
-  // weekly load over the 3-week baseline.
-  const acuteLoad = weeklySessions.reduce((sum, session) => sum + getSessionLoad(session), 0);
-  const baselineLoad = baselineSessions.reduce((sum, session) => sum + getSessionLoad(session), 0);
+  let baselineLoad = 0;
+  const baselineWeekSet = new Set<number>();
+  for (const session of baselineSessions) {
+    baselineLoad += getSessionLoad(session);
+    baselineWeekSet.add(Math.floor((daysBetween(now, session.date) - 7) / 7));
+  }
   // Divide by the number of prior weeks that ACTUALLY have data (1-3), not a fixed
   // 3. A cold start with only one prior week would otherwise be divided by 3,
   // understating the baseline and inflating the ratio into a false load spike.
-  const baselineWeeks = new Set(
-    baselineSessions.map((s) => Math.floor((daysBetween(now, s.date) - 7) / 7))
-  ).size;
-  const chronicLoad = baselineLoad / Math.max(1, baselineWeeks);
+  const chronicLoad = baselineLoad / Math.max(1, baselineWeekSet.size);
   const acuteChronicRatio = chronicLoad > 0 ? acuteLoad / chronicLoad : acuteLoad > 0 ? 1.0 : 0;
 
   const recoveryScore = latestRecoveryScore(recoveryLogs, now);
@@ -489,9 +523,6 @@ export function calculateTrainingLoad(
   const loadSpikePenalty = Math.max(0, acuteChronicRatio - 1) * 35;
   const rpePenalty = averageRPE !== null && averageRPE > 8 ? (averageRPE - 8) * 12 : 0;
   const frequencyPenalty = weeklySessions.length >= 6 ? 10 : 0;
-  // Load stays a lifting measure (kg × RPE), but a week of runs is not "no
-  // training": cardio sessions lift the empty-week penalty and label.
-  const trainedCardio = weeklySessions.some((s) => cardioEffortsOf(s).length > 0);
   const noVolumePenalty = weeklyVolume === 0 && !trainedCardio ? 25 : 0;
   const fatigueScore = clamp(
     Math.round(
@@ -535,7 +566,7 @@ export function calculateTrainingLoad(
     weeklySessionCount: weeklySessions.length,
     weeklyVolume,
     volumeChangePercent,
-    hasRpeData: weeklyRPEs.length > 0,
+    hasRpeData: weeklyRpeCount > 0,
     hasRecoveryData: recoveryScore !== null,
     hasChronicBaseline: baselineSessions.length > 0,
   };

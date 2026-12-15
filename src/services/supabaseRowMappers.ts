@@ -436,15 +436,14 @@ const macrosOf = (l: NutritionPushInput): MacroLike => l.totalMacros ?? l;
 const mealPayload = (m: MealLike): CloudRow => {
   const macros = m.totalMacros ?? m;
   const flatFiber = round1(macros.fiber);
+  const richFiber = m.totalMacros ? round1(m.totalMacros.fiber) : null;
   const richMacros = m.totalMacros
     ? {
         calories: int(m.totalMacros.calories) ?? 0,
         protein: round1(m.totalMacros.protein) ?? 0,
         carbs: round1(m.totalMacros.carbs) ?? 0,
         fat: round1(m.totalMacros.fat) ?? 0,
-        ...(round1(m.totalMacros.fiber) !== null
-          ? { fiber: round1(m.totalMacros.fiber) ?? 0 }
-          : {}),
+        ...(richFiber !== null ? { fiber: richFiber } : {}),
       }
     : null;
   return {

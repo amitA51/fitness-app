@@ -54,9 +54,18 @@ export const initDB = (): Promise<IDBDatabase> => {
   if (dbInstance) return Promise.resolve(dbInstance);
   if (dbOpenPromise) return dbOpenPromise;
 
-  dbOpenPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('IndexedDB is unavailable in this environment'));
+  }
 
+  let request: IDBOpenDBRequest;
+  try {
+    request = indexedDB.open(DB_NAME, DB_VERSION);
+  } catch (err) {
+    return Promise.reject(err);
+  }
+
+  dbOpenPromise = new Promise((resolve, reject) => {
     request.onerror = () => {
       dbOpenPromise = null;
       reject(request.error);
@@ -278,7 +287,7 @@ export const dbGetByRange = <T>(
   });
 };
 
-const REBUILDABLE_CACHE_KEYS: readonly string[] = ['sparkos_scanned_food_cache'];
+const REBUILDABLE_CACHE_KEYS: ReadonlySet<string> = new Set(['sparkos_scanned_food_cache']);
 const REBUILDABLE_CACHE_PREFIXES: readonly string[] = [
   'ai_tutorial_',
   'run_review_v1:',
@@ -303,7 +312,7 @@ const evictFromStorage = (storage: Storage): number => {
       const key = storage.key(i);
       if (!key) continue;
       if (
-        REBUILDABLE_CACHE_KEYS.includes(key) ||
+        REBUILDABLE_CACHE_KEYS.has(key) ||
         REBUILDABLE_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix))
       ) {
         keysToRemove.push(key);
@@ -433,7 +442,17 @@ export const clearDatabase = (): Promise<void> => {
   dbOpenPromise = null;
 
   return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(DB_NAME);
+    if (typeof indexedDB === 'undefined') {
+      resolve();
+      return;
+    }
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.deleteDatabase(DB_NAME);
+    } catch (err) {
+      reject(err);
+      return;
+    }
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
     request.onblocked = () =>

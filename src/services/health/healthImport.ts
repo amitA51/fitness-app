@@ -133,8 +133,9 @@ export interface HealthStatus {
 /** Where things stand on this phone; null on the web. */
 export async function getHealthStatus(): Promise<HealthStatus | null> {
   const platform = healthPlatform();
+  if (!platform) return null;
   const health = await healthPlugin();
-  if (!platform || !health) return null;
+  if (!health) return null;
 
   let available = false;
   try {
@@ -169,8 +170,9 @@ export async function connectHealth(): Promise<
   { ok: true } | { ok: false; error: HealthConnectError }
 > {
   const platform = healthPlatform();
+  if (!platform) return { ok: false, error: 'unavailable' };
   const health = await healthPlugin();
-  if (!platform || !health) return { ok: false, error: 'unavailable' };
+  if (!health) return { ok: false, error: 'unavailable' };
   try {
     if (!(await health.isAvailable()).available) return { ok: false, error: 'unavailable' };
     const status = await health.requestAuthorization({ read: readTypes(platform), write: [] });
@@ -309,8 +311,9 @@ export function importHealth(now: number = Date.now()): Promise<HealthImportResu
 
 async function runImport(now: number): Promise<HealthImportResult> {
   const platform = healthPlatform();
+  if (!platform) return { ...EMPTY, error: 'unavailable' };
   const health = await healthPlugin();
-  if (!platform || !health) return { ...EMPTY, error: 'unavailable' };
+  if (!health) return { ...EMPTY, error: 'unavailable' };
   if (!isHealthConnectedHere()) return { ...EMPTY, error: 'not_connected' };
 
   let workouts: Workout[];
@@ -327,16 +330,21 @@ async function runImport(now: number): Promise<HealthImportResult> {
   const seen = readSeen();
   const seenSet = new Set(seen);
 
-  const looked: string[] = [];
-  const incoming: WorkoutSession[] = [];
+  const candidates: { workout: Workout; key: string }[] = [];
   for (const w of workouts) {
     if (!activityForWorkout(w)) continue;
     const key = healthWorkoutKey(platform, w);
     if (seenSet.has(key) || knownIds.has(healthSessionId(key))) continue;
-    looked.push(key);
-    const session = healthSessionFrom(w, platform, await heartRateOf(health, w), weightKg, now);
-    if (session) incoming.push(session);
+    candidates.push({ workout: w, key });
   }
+
+  const looked = candidates.map((c) => c.key);
+  const heartRates = await Promise.all(candidates.map((c) => heartRateOf(health, c.workout)));
+  const incoming: WorkoutSession[] = [];
+  candidates.forEach(({ workout }, idx) => {
+    const session = healthSessionFrom(workout, platform, heartRates[idx] ?? null, weightKg, now);
+    if (session) incoming.push(session);
+  });
 
   const plan = planHealthImport(incoming, existing, now);
   try {

@@ -142,11 +142,15 @@ export function buildExerciseGrounding(
   const recentMatches = matches.slice(0, 3);
   const latest = recentMatches[0]!;
 
-  // Best set & estimated 1RM from the most recent session
+  // Best set, estimated 1RM, max reps & total reps from the most recent session
   let bestWeight = 0;
   let bestReps = 0;
   let best1RM = 0;
+  let topReps = 0;
+  let totalReps = 0;
   for (const set of latest.workingSets) {
+    totalReps += set.reps;
+    if (set.reps > topReps) topReps = set.reps;
     if (set.weight > 0 && set.reps > 0) {
       const est = oneRepMax(set.weight, set.reps);
       if (est > best1RM) {
@@ -161,43 +165,50 @@ export function buildExerciseGrounding(
   if (best1RM > 0) {
     parts.push(`אחרון: ${bestWeight} ק״ג x ${bestReps} · 1RM משוער ${best1RM} ק״ג`);
   } else {
-    const topReps = Math.max(...latest.workingSets.map((s) => s.reps));
     parts.push(`אחרון: ${topReps} חזרות (משקל גוף)`);
   }
 
   // Last 3 sessions' sets, RPE, and pain markers
-  const painDates: string[] = [];
+  const painDateSet = new Set<string>();
   let painSetCount = 0;
   const sessionSummaries: string[] = [];
 
   for (const match of recentMatches) {
     const dateKey = match.session.date.slice(0, 10);
-    const setsText = match.workingSets
-      .slice(0, 5)
-      .map((s) => (s.weight > 0 ? `${s.weight}x${s.reps}` : `${s.reps} חז׳`))
-      .join(', ');
-    const rpes = match.workingSets
-      .map((s) => s.rpe)
-      .filter((rpe): rpe is number => rpe !== null && rpe !== undefined && Number.isFinite(rpe));
-    const avgRpe =
-      rpes.length > 0
-        ? Math.round((rpes.reduce((sum, r) => sum + r, 0) / rpes.length) * 10) / 10
-        : null;
-    const sessionPainSets = match.workingSets.filter((s) => s.rpeTag === 'pain');
-    if (sessionPainSets.length > 0) {
-      painSetCount += sessionPainSets.length;
-      if (!painDates.includes(dateKey)) painDates.push(dateKey);
+    const setLabels: string[] = [];
+    let rpeSum = 0;
+    let rpeCount = 0;
+    let sessionPainCount = 0;
+
+    for (let i = 0; i < match.workingSets.length; i++) {
+      const s = match.workingSets[i]!;
+      if (i < 5) {
+        setLabels.push(s.weight > 0 ? `${s.weight}x${s.reps}` : `${s.reps} חז׳`);
+      }
+      if (s.rpe !== null && s.rpe !== undefined && Number.isFinite(s.rpe)) {
+        rpeSum += s.rpe;
+        rpeCount++;
+      }
+      if (s.rpeTag === 'pain') sessionPainCount++;
+    }
+
+    const avgRpe = rpeCount > 0 ? Math.round((rpeSum / rpeCount) * 10) / 10 : null;
+    if (sessionPainCount > 0) {
+      painSetCount += sessionPainCount;
+      painDateSet.add(dateKey);
     }
 
     const rpeSuffix = avgRpe !== null ? ` (RPE ${avgRpe})` : '';
-    const painSuffix = sessionPainSets.length > 0 ? ' (כאב)' : '';
-    sessionSummaries.push(`${dateKey}: ${setsText}${rpeSuffix}${painSuffix}`);
+    const painSuffix = sessionPainCount > 0 ? ' (כאב)' : '';
+    sessionSummaries.push(`${dateKey}: ${setLabels.join(', ')}${rpeSuffix}${painSuffix}`);
   }
 
   parts.push(`אימונים אחרונים: ${sessionSummaries.join('; ')}`);
 
   if (painSetCount > 0) {
-    parts.push(`אזהרת כאב: דווח כאב ב-${painSetCount} סטים (${painDates.join(', ')})`);
+    parts.push(
+      `אזהרת כאב: דווח כאב ב-${painSetCount} סטים (${Array.from(painDateSet).join(', ')})`
+    );
   }
 
   // Training load & muscle recovery
@@ -206,7 +217,6 @@ export function buildExerciseGrounding(
   });
 
   // Progression verdict
-  const totalReps = latest.workingSets.reduce((sum, s) => sum + s.reps, 0);
   const avgReps = Math.max(1, Math.round(totalReps / latest.workingSets.length));
   const progression = calculateProgression({
     exerciseId: latest.exercise.exerciseId ?? '',

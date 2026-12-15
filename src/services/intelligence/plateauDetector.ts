@@ -211,14 +211,18 @@ function extractExerciseDayPoint(exercise: WorkoutExercise): {
 }
 
 function computeRpeDelta(points: readonly DayPerformancePoint[]): number | null {
-  const rpes = points.map((p) => p.avgRpe).filter((rpe): rpe is number => rpe !== null);
+  const rpes: number[] = [];
+  for (const p of points) {
+    if (p.avgRpe !== null) rpes.push(p.avgRpe);
+  }
   if (rpes.length < 2) return null;
   const mid = Math.floor(rpes.length / 2);
-  const older = rpes.slice(0, mid);
-  const recent = rpes.slice(mid);
-  if (older.length === 0 || recent.length === 0) return null;
-  const olderAvg = older.reduce((sum, v) => sum + v, 0) / older.length;
-  const recentAvg = recent.reduce((sum, v) => sum + v, 0) / recent.length;
+  let olderSum = 0;
+  for (let i = 0; i < mid; i++) olderSum += rpes[i]!;
+  let recentSum = 0;
+  for (let i = mid; i < rpes.length; i++) recentSum += rpes[i]!;
+  const olderAvg = olderSum / mid;
+  const recentAvg = recentSum / (rpes.length - mid);
   return round1(recentAvg - olderAvg);
 }
 
@@ -257,7 +261,6 @@ export function detectPlateausAndDeload(
 ): PlateauDetectionResult {
   const completed = sessions
     .filter((session) => session.status === 'completed' && Boolean(session.date))
-    .slice()
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
@@ -339,14 +342,17 @@ export function detectPlateausAndDeload(
     const e1rmChangePct = round1(
       ((latestPoint.e1RM - earliestPoint.e1RM) / earliestPoint.e1RM) * 100
     );
-    const ratedRecent = recentPoints
-      .slice(-3)
-      .map((point) => point.avgRpe)
-      .filter((rpe): rpe is number => rpe !== null);
-    const recentAvgRpe =
-      ratedRecent.length > 0
-        ? round1(ratedRecent.reduce((sum, v) => sum + v, 0) / ratedRecent.length)
-        : null;
+    let recentRpeSum = 0;
+    let recentRpeCount = 0;
+    const rpeStart = Math.max(0, recentPoints.length - 3);
+    for (let i = rpeStart; i < recentPoints.length; i++) {
+      const rpe = recentPoints[i]!.avgRpe;
+      if (rpe !== null) {
+        recentRpeSum += rpe;
+        recentRpeCount++;
+      }
+    }
+    const recentAvgRpe = recentRpeCount > 0 ? round1(recentRpeSum / recentRpeCount) : null;
     const rpeDelta = computeRpeDelta(recentPoints);
 
     const isHighRpe = recentAvgRpe !== null && recentAvgRpe >= HIGH_RPE_THRESHOLD;

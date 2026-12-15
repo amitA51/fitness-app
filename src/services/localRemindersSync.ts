@@ -54,6 +54,7 @@ export type ReminderPermission = 'granted' | 'denied' | 'unsupported';
  * only today's can be, since the window is forward-looking.
  */
 const SESSION_SCAN_LIMIT = 30;
+const RESERVED_CANCEL_LIST: { id: number }[] = RESERVED_REMINDER_IDS.map((id) => ({ id }));
 
 /** Boxed — a plugin proxy is thenable, so it must never be a promise's value. */
 async function reminderPlugin(): Promise<{ plugin: LocalNotificationsLike } | undefined> {
@@ -112,11 +113,18 @@ interface WorkoutHistory {
 async function readWorkoutHistory(): Promise<WorkoutHistory> {
   try {
     const sessions = await getWorkoutSessions(SESSION_SCAN_LIMIT);
-    const completed = sessions.filter((session) => session.status === 'completed');
-    const newest = completed[0];
+    let lastCompletedWorkoutAt: string | null = null;
+    const trainedDayKeys = new Set<string>();
+    for (const session of sessions) {
+      if (session.status !== 'completed') continue;
+      if (lastCompletedWorkoutAt === null) {
+        lastCompletedWorkoutAt = session.endTime ?? session.startTime ?? null;
+      }
+      trainedDayKeys.add(session.date);
+    }
     return {
-      lastCompletedWorkoutAt: newest?.endTime ?? newest?.startTime ?? null,
-      trainedDayKeys: new Set(completed.map((session) => session.date)),
+      lastCompletedWorkoutAt,
+      trainedDayKeys,
     };
   } catch (err) {
     logger.app.warn('localReminders: could not read the workout history', err);
@@ -148,7 +156,7 @@ export async function syncReminders(): Promise<void> {
   if (!plugin) return; // Web/PWA: nothing on the device can hold a schedule.
 
   try {
-    await plugin.cancel({ notifications: RESERVED_REMINDER_IDS.map((id) => ({ id })) });
+    await plugin.cancel({ notifications: RESERVED_CANCEL_LIST });
 
     const config = getNotificationConfig();
     // Cheap exit before the IndexedDB read; buildReminderPlan checks this too so

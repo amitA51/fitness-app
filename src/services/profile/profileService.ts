@@ -75,9 +75,9 @@ const PUBLIC_COLUMNS = 'id, display_name, bio, avatar_url, is_public';
  */
 export const getMyProfile = async (): Promise<ProfilePublic | null> => {
   if (!supabase) return null;
-  const user = await getCurrentUser();
-  if (!user) return null;
   try {
+    const user = await getCurrentUser();
+    if (!user) return null;
     const { data, error } = await supabase
       .from('profiles')
       .select(PUBLIC_COLUMNS)
@@ -101,8 +101,6 @@ export const getMyProfile = async (): Promise<ProfilePublic | null> => {
  */
 export const updateProfile = async (patch: ProfilePatch): Promise<{ error: string | null }> => {
   if (!supabase) return { error: 'unconfigured' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
 
   const update: Row = {};
   if (patch.displayName !== undefined) update.display_name = patch.displayName;
@@ -115,9 +113,12 @@ export const updateProfile = async (patch: ProfilePatch): Promise<{ error: strin
     update.avatar_url = patch.avatarUrl;
   }
   if (patch.isPublic !== undefined) update.is_public = patch.isPublic;
-  if (Object.keys(update).length === 0) return { error: null };
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+    if (Object.keys(update).length === 0) return { error: null };
+
     const { error } = await supabase.from('profiles').update(update).eq('id', user.id);
     if (error) logger.db.error('updateProfile failed', error);
     return { error: error?.message ?? null };
@@ -136,18 +137,19 @@ export const uploadAvatar = async (
   file: File
 ): Promise<{ url: string | null; error: string | null }> => {
   if (!supabase) return { url: null, error: 'unconfigured' };
-  const user = await getCurrentUser();
-  if (!user) return { url: null, error: 'unauthenticated' };
-
-  // Validate the raw upload before any processing (type allow-list + size cap).
-  if (!(ALLOWED_AVATAR_TYPES as readonly string[]).includes(file.type)) {
-    return { url: null, error: 'unsupported_type' };
-  }
-  if (file.size > MAX_AVATAR_BYTES) {
-    return { url: null, error: 'file_too_large' };
-  }
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { url: null, error: 'unauthenticated' };
+
+    // Validate the raw upload before any processing (type allow-list + size cap).
+    if (!(ALLOWED_AVATAR_TYPES as readonly string[]).includes(file.type)) {
+      return { url: null, error: 'unsupported_type' };
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      return { url: null, error: 'file_too_large' };
+    }
+
     const blob = await compressImageToWebP(file);
     const path = `${user.id}/avatar.webp`;
     const { error: uploadError } = await supabase.storage
@@ -247,9 +249,9 @@ export const awardAchievement = async (
 ): Promise<{ error: string | null }> => {
   if (!supabase) return { error: 'unconfigured' };
   if (!achievementId) return { error: 'invalid' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
     const { error } = await supabase.rpc('award_achievement', {
       _achievement_id: achievementId,
     });

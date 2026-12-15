@@ -72,7 +72,9 @@ const seedBuiltInTemplateReleases = async (): Promise<void> => {
   // wipe, which clears IndexedDB but not this record) is a fresh library.
   const fresh = (await getWorkoutTemplateCount()) === 0;
   const offered = fresh ? new Set<string>() : readOfferedReleases();
-  const existingNames = new Set((await getWorkoutTemplates()).map((t) => t.name));
+  const existingNames = fresh
+    ? new Set<string>()
+    : new Set((await getWorkoutTemplates()).map((t) => t.name));
 
   for (const release of getBuiltInWorkoutTemplateReleases()) {
     if (offered.has(release.id)) continue;

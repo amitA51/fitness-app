@@ -74,17 +74,15 @@ interface StoredTrainingAnswers {
   sessionMinutes?: unknown;
 }
 
-const isInterest = (v: unknown): v is TrainingInterest =>
-  typeof v === 'string' && (TRAINING_INTERESTS as readonly string[]).includes(v);
-
 const pickOption = (v: unknown, options: readonly number[]): number | null =>
   typeof v === 'number' && options.includes(v) ? v : null;
 
 /** Pure validation of a stored payload (unit-tested without localStorage). */
 export function normalizeTrainingProfile(raw: StoredTrainingAnswers | null): TrainingProfile {
   const list = Array.isArray(raw?.trainingInterests) ? raw.trainingInterests : [];
+  const chosen = new Set<unknown>(list);
   // Dedupe and keep the canonical chip order, whatever order they were tapped in.
-  const interests = TRAINING_INTERESTS.filter((id) => list.some((v) => v === id && isInterest(v)));
+  const interests = TRAINING_INTERESTS.filter((id) => chosen.has(id));
   return {
     interests,
     daysPerWeek: pickOption(raw?.daysPerWeek, DAYS_PER_WEEK_OPTIONS),
@@ -92,12 +90,16 @@ export function normalizeTrainingProfile(raw: StoredTrainingAnswers | null): Tra
   };
 }
 
-/** Read the training answers from `onboarding_data`. Safe outside a browser. */
+/** Read the training answers from `onboarding_data`. Safe outside a browser or private mode. */
 export function readTrainingProfile(): TrainingProfile {
   if (typeof localStorage === 'undefined') return normalizeTrainingProfile(null);
-  return normalizeTrainingProfile(
-    safeJsonParse<StoredTrainingAnswers>(localStorage.getItem('onboarding_data')) ?? null
-  );
+  try {
+    return normalizeTrainingProfile(
+      safeJsonParse<StoredTrainingAnswers>(localStorage.getItem('onboarding_data')) ?? null
+    );
+  } catch {
+    return normalizeTrainingProfile(null);
+  }
 }
 
 /** What the user said they train. Empty = not answered (keep the default home order). */
@@ -190,11 +192,12 @@ const UNKNOWN_FIT: TemplateFit = { equipment: ['gym'], shape: 'split' };
  */
 export function estimateTemplateMinutes(template: BuiltInWorkoutTemplate): number {
   if (template.exercises.length === 0) return 0;
-  const totalSets = template.exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
-  const totalRest = template.exercises.reduce(
-    (sum, ex) => sum + (ex.targetSets - 1) * ex.targetRestTime,
-    0
-  );
+  let totalSets = 0;
+  let totalRest = 0;
+  for (const ex of template.exercises) {
+    totalSets += ex.targetSets;
+    totalRest += (ex.targetSets - 1) * ex.targetRestTime;
+  }
   const transition = template.exercises.length * 60;
   return Math.round((totalSets * 45 + totalRest + transition) / 60);
 }

@@ -539,8 +539,10 @@ const pullAllDataImpl = async (userId: string, forceFull: boolean): Promise<Sync
     // run has `updated_at` after this and is read again next time.
     const startedAt = serverNowIso();
     const nowMs = Date.parse(startedAt);
-    const cursors = await readPullCursors(userId);
-    const localRows = await countLocalRows(tables.map((spec) => spec.store));
+    const [cursors, localRows] = await Promise.all([
+      readPullCursors(userId),
+      countLocalRows(tables.map((spec) => spec.store)),
+    ]);
 
     const filters = new Map<string, PullFilter>();
     tables.forEach((spec, i) => {

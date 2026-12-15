@@ -80,7 +80,8 @@ export const observeServerDate = (
 
   const now = Date.now();
   // Halve the round trip: the header was generated somewhere in the middle of it.
-  const estimatedServerNow = serverTime + (now - requestStartedAt) / 2;
+  // Clamp against negative RTT if the device clock stepped backward mid-request.
+  const estimatedServerNow = serverTime + Math.max(0, now - requestStartedAt) / 2;
   const rawOffset = estimatedServerNow - now;
 
   if (Math.abs(rawOffset) < TOLERANCE_MS) {

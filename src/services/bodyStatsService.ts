@@ -3,10 +3,16 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { generateId } from '../utils/id';
 import { logger } from '../utils/logger';
 import { safeJsonParse } from '../utils/safeJson';
-import { STORES, dbDelete, dbGetAll, dbGetByRange, dbPut } from './indexedDBCore';
+import { type BodyWeightEntry, compareWeighInsNewestFirst } from './bodyWeightAnalytics';
+import { STORES, dbDelete, dbGetByIndex, dbGetByRange, dbPut } from './indexedDBCore';
 import { mirrorLocalKey } from './localStateMirror';
 import { queueMutation } from './offlineQueue';
-import { clearUnsyncedRecordMarker, markRecordUnsynced } from './sessionDb';
+import { type RecoveryLog, calculateRecoveryScore } from './recoveryScoring';
+import {
+  clearUnsyncedRecordMarker,
+  clearUnsyncedRecordMarkersBatch,
+  markRecordUnsynced,
+} from './sessionDb';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
 import {
   deleteCloudBodyWeight,
@@ -17,17 +23,32 @@ import {
 } from './supabaseSync';
 import { syncWithRetry } from './syncEngine';
 
-const BODY_MEASUREMENTS_STORE = 'body_measurements';
+export {
+  type BodyWeightEntry,
+  type WeightEmaPoint,
+  type WeightRateGrade,
+  type WeightRateOfChange,
+  type WeightRateOfChangeOptions,
+  type WeightTrend,
+  calculateBMI,
+  calculateWeightTrend,
+  compareWeighInsNewestFirst,
+  computeWeightEmaSeries,
+  computeWeightRateOfChange,
+  dedupeDailyWeights,
+  getBMICategory,
+} from './bodyWeightAnalytics';
+export {
+  BODY_AREAS,
+  type LegacyRecoveryScore,
+  type RecoveryLog,
+  type RecoveryScore,
+  TIGHTNESS_AREAS,
+  calculateRecoveryScore,
+  getLegacyRecoveryScore,
+} from './recoveryScoring';
 
-export interface BodyWeightEntry {
-  id: string;
-  date: string;
-  weight: number;
-  notes?: string;
-  createdAt: string;
-  /** Bumped on every edit so last-writer-wins doesn't collapse to createdAt. */
-  updatedAt?: string;
-}
+const BODY_MEASUREMENTS_STORE = 'body_measurements';
 
 export interface BodyMeasurement {
   id: string;
@@ -45,91 +66,16 @@ export interface BodyMeasurement {
   updatedAt?: string;
 }
 
-export interface RecoveryLog {
-  id: string;
-  date: string; // YYYY-MM-DD
-  createdAt: string; // ISO timestamp
-  /** Bumped on every edit so last-writer-wins doesn't collapse to createdAt. */
-  updatedAt?: string;
-
-  // Sleep
-  sleepHours: number;
-  sleepQuality: 1 | 2 | 3 | 4 | 5; // 1=terrible, 5=great
-
-  // Body
-  sorenessLevel: 1 | 2 | 3 | 4 | 5; // 1=very sore, 5=fresh
-  energyLevel: 1 | 2 | 3 | 4 | 5; // 1=exhausted, 5=energized
-  stressLevel: 1 | 2 | 3 | 4 | 5; // 1=very stressed, 5=calm
-
-  // Tightness
-  tightAreas: string[]; // body part names
-
-  // Optional
-  notes?: string;
-  sessionId?: string; // reference to workout session
-
-  // Computed
-  overallScore?: number; // 0-100, computed from components
-}
-
-export interface RecoveryScore {
-  overall: number; // 0-100
-  sleep: number; // 0-100
-  soreness: number; // 0-100
-  energy: number; // 0-100
-  stress: number; // 0-100
-  label: 'poor' | 'fair' | 'good' | 'excellent';
-}
-
-// Legacy alias for backwards compatibility
-export type LegacyRecoveryScore = RecoveryScore & {
-  score: number;
-  sleepScore: number;
-  sorenessScore: number;
-  energyScore: number;
-  stressScore: number;
-};
-
-export interface WeightTrend {
-  change: number;
-  changePercent: number;
-  direction: 'עלייה' | 'ירידה' | 'יציב';
-  weeklyAvg: number;
-  dataPoints: number;
-}
-
-export interface WeightEmaPoint {
-  date: string;
-  rawWeight: number;
-  trendWeight: number;
-  diff: number;
-}
-
-export type WeightRateGrade = 'good' | 'neutral' | 'attention';
-
-export interface WeightRateOfChangeOptions {
-  windowDays?: number;
-  rangeDays?: number;
-  weightGoal?: 'lose' | 'gain' | 'maintain';
-}
-
-export interface WeightRateOfChange {
-  trendWeight: number | null;
-  latestRaw: number | null;
-  scaleVsTrendDiff: number | null;
-  rolling7DayAvg: number | null;
-  kgPerWeek: number | null;
-  pctBwPerWeek: number | null;
-  rangeDeltaKg: number | null;
-  grade: WeightRateGrade;
+function validateWeight(weight: number): void {
+  if (!Number.isFinite(weight) || weight <= 0 || weight >= 700) {
+    throw new ValidationError('Body weight must be greater than 0 and less than 700 kg.');
+  }
 }
 
 export async function addBodyWeight(
   entry: Omit<BodyWeightEntry, 'id' | 'createdAt'>
 ): Promise<BodyWeightEntry> {
-  if (entry.weight <= 0 || entry.weight >= 700) {
-    throw new ValidationError('Body weight must be greater than 0 and less than 700 kg.');
-  }
+  validateWeight(entry.weight);
 
   const now = new Date().toISOString();
   const newEntry: BodyWeightEntry = {
@@ -142,8 +88,8 @@ export async function addBodyWeight(
   await dbPut(STORES.BODY_WEIGHT, newEntry);
   await syncProfileWeightToLatest();
 
-  const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     // Ledger FIRST (services/sessionDb) — see saveWorkoutSession for the full
     // reasoning. Until the cloud confirms, this row exists in exactly one place.
     await markRecordUnsynced(STORES.BODY_WEIGHT, newEntry.id);
@@ -182,6 +128,8 @@ export async function addBodyWeight(
 }
 
 export async function updateBodyWeight(entry: BodyWeightEntry): Promise<void> {
+  validateWeight(entry.weight);
+
   // Stamp a fresh updatedAt so this edit beats the prior version under LWW
   // merge — without it the merge falls back to createdAt and the later edit
   // is silently discarded under two-device contention.
@@ -189,8 +137,8 @@ export async function updateBodyWeight(entry: BodyWeightEntry): Promise<void> {
   await dbPut(STORES.BODY_WEIGHT, updated);
   await syncProfileWeightToLatest();
 
-  const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     await markRecordUnsynced(STORES.BODY_WEIGHT, updated.id);
 
     if (user) {
@@ -214,8 +162,8 @@ export async function deleteBodyWeight(id: string): Promise<void> {
   await clearUnsyncedRecordMarker(STORES.BODY_WEIGHT, id);
   await syncProfileWeightToLatest();
 
-  const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     if (user) {
       // Targeted soft-delete UPDATE (house pattern) — the previous tombstone
       // upsert sent date: '' which Postgres rejected (22007), losing the delete.
@@ -239,19 +187,6 @@ export async function getBodyWeightsByDateRange(
   return dbGetByRange<BodyWeightEntry>(STORES.BODY_WEIGHT, 'date', startDate, endDate);
 }
 
-/**
- * Newest weigh-in first: by date, then by the last write. Without the second key
- * two weigh-ins on the same day came back in primary-key (random UUID) order, so
- * "the latest weight" was a coin toss between them — and a Settings edit, which
- * updates today's entry, could lose to the older one it just replaced.
- */
-export function compareWeighInsNewestFirst(a: BodyWeightEntry, b: BodyWeightEntry): number {
-  return (
-    b.date.localeCompare(a.date) ||
-    (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
-  );
-}
-
 export async function getLatestWeight(): Promise<BodyWeightEntry | null> {
   const all = await dbGetByRange<BodyWeightEntry>(
     STORES.BODY_WEIGHT,
@@ -260,7 +195,14 @@ export async function getLatestWeight(): Promise<BodyWeightEntry | null> {
     '9999-12-31'
   );
   if (all.length === 0) return null;
-  return all.sort(compareWeighInsNewestFirst)[0] ?? null;
+  let latest = all[0]!;
+  for (let i = 1; i < all.length; i++) {
+    const candidate = all[i]!;
+    if (compareWeighInsNewestFirst(candidate, latest) < 0) {
+      latest = candidate;
+    }
+  }
+  return latest;
 }
 
 const USER_PROFILE_KEY = 'user_profile';
@@ -298,267 +240,6 @@ export async function syncProfileWeightToLatest(): Promise<number | null> {
   }
 }
 
-const WEIGHT_DAY_MS = 24 * 60 * 60 * 1000;
-
-const round1 = (value: number): number => Math.round(value * 10) / 10;
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-
-function parseDateKeyUtcMs(dateKey: string): number {
-  const parts = dateKey.slice(0, 10).split('-').map(Number);
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  if (
-    year === undefined ||
-    month === undefined ||
-    day === undefined ||
-    !Number.isFinite(year) ||
-    !Number.isFinite(month) ||
-    !Number.isFinite(day)
-  ) {
-    return Number.NaN;
-  }
-  return Date.UTC(year, month - 1, day);
-}
-
-function calendarDaysDiff(earlierDateKey: string, laterDateKey: string): number {
-  const earlierMs = parseDateKeyUtcMs(earlierDateKey);
-  const laterMs = parseDateKeyUtcMs(laterDateKey);
-  if (!Number.isFinite(earlierMs) || !Number.isFinite(laterMs)) return 0;
-  return Math.round((laterMs - earlierMs) / WEIGHT_DAY_MS);
-}
-
-/**
- * Deduplicate same-day weigh-ins using `compareWeighInsNewestFirst` so each
- * calendar day (`YYYY-MM-DD`) keeps only its latest write, returned sorted
- * ascending by date.
- */
-export function dedupeDailyWeights(entries: BodyWeightEntry[]): BodyWeightEntry[] {
-  const newestFirst = [...entries]
-    .filter((entry) => Boolean(entry.date) && Number.isFinite(entry.weight) && entry.weight > 0)
-    .sort(compareWeighInsNewestFirst);
-
-  const byDay = new Map<string, BodyWeightEntry>();
-  for (const entry of newestFirst) {
-    const dayKey = entry.date.slice(0, 10);
-    if (!byDay.has(dayKey)) {
-      byDay.set(dayKey, entry);
-    }
-  }
-
-  return Array.from(byDay.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, entry]) => entry);
-}
-
-/**
- * MacroFactor-style gap-aware exponential moving average over daily weigh-ins.
- * Uses `alpha_dt = 1 - Math.pow(1 - alpha, Math.max(1, deltaDays))` so missed
- * weigh-in days decay smoothly instead of freezing the trend line.
- */
-export function computeWeightEmaSeries(entries: BodyWeightEntry[], alpha = 0.25): WeightEmaPoint[] {
-  const daily = dedupeDailyWeights(entries);
-  if (daily.length === 0) return [];
-
-  const safeAlpha = Number.isFinite(alpha) ? Math.min(1, Math.max(0.01, alpha)) : 0.25;
-  const first = daily[0]!;
-  let ema = first.weight;
-  let prevDate = first.date.slice(0, 10);
-
-  const series: WeightEmaPoint[] = [
-    {
-      date: prevDate,
-      rawWeight: round1(first.weight),
-      trendWeight: round2(ema),
-      diff: 0,
-    },
-  ];
-
-  for (let i = 1; i < daily.length; i++) {
-    const entry = daily[i]!;
-    const currDate = entry.date.slice(0, 10);
-    const deltaDays = Math.max(1, calendarDaysDiff(prevDate, currDate));
-    const alphaDt = 1 - (1 - safeAlpha) ** deltaDays;
-    ema = alphaDt * entry.weight + (1 - alphaDt) * ema;
-    const trendWeight = round2(ema);
-    series.push({
-      date: currDate,
-      rawWeight: round1(entry.weight),
-      trendWeight,
-      diff: round2(entry.weight - ema),
-    });
-    prevDate = currDate;
-  }
-
-  return series;
-}
-
-function gradeWeightRate(
-  pctBwPerWeek: number | null,
-  weightGoal?: 'lose' | 'gain' | 'maintain'
-): WeightRateGrade {
-  if (pctBwPerWeek === null || !weightGoal) return 'neutral';
-
-  if (weightGoal === 'lose') {
-    if (pctBwPerWeek <= -0.25 && pctBwPerWeek >= -1.0) return 'good';
-    if (pctBwPerWeek > 0.25 || pctBwPerWeek < -1.25) return 'attention';
-    return 'neutral';
-  }
-
-  if (weightGoal === 'gain') {
-    if (pctBwPerWeek >= 0.2 && pctBwPerWeek <= 0.6) return 'good';
-    if (pctBwPerWeek < -0.15 || pctBwPerWeek > 0.85) return 'attention';
-    return 'neutral';
-  }
-
-  const absRate = Math.abs(pctBwPerWeek);
-  if (absRate <= 0.25) return 'good';
-  if (absRate > 0.5) return 'attention';
-  return 'neutral';
-}
-
-/**
- * Compute MacroFactor-style smoothed trend weight, 7-day rolling average,
- * weekly rate of change (kg/wk and %BW/wk), range delta, and goal-aware grade.
- */
-export function computeWeightRateOfChange(
-  entries: BodyWeightEntry[],
-  options: WeightRateOfChangeOptions = {}
-): WeightRateOfChange {
-  const { windowDays = 14, rangeDays, weightGoal } = options;
-  const daily = dedupeDailyWeights(entries);
-  if (daily.length === 0) {
-    return {
-      trendWeight: null,
-      latestRaw: null,
-      scaleVsTrendDiff: null,
-      rolling7DayAvg: null,
-      kgPerWeek: null,
-      pctBwPerWeek: null,
-      rangeDeltaKg: null,
-      grade: 'neutral',
-    };
-  }
-
-  const emaSeries = computeWeightEmaSeries(daily);
-  const latestPoint = emaSeries[emaSeries.length - 1]!;
-  const latestDate = latestPoint.date;
-
-  const recent7Days = daily.filter((entry) => {
-    const diff = calendarDaysDiff(entry.date.slice(0, 10), latestDate);
-    return diff >= 0 && diff < 7;
-  });
-  const rolling7DayAvg =
-    recent7Days.length > 0
-      ? round1(recent7Days.reduce((sum, entry) => sum + entry.weight, 0) / recent7Days.length)
-      : round1(latestPoint.rawWeight);
-
-  // Pick the earliest EMA point inside `windowDays` when it spans at least 3 days;
-  // otherwise fall back to the nearest point just prior to the window (up to 3x window)
-  // so sparse weigh-in habits still produce a stable weekly rate without 1-day noise.
-  const effectiveWindow = Math.max(3, windowDays);
-  const inWindowFirst = emaSeries.find(
-    (point) => calendarDaysDiff(point.date, latestDate) <= effectiveWindow
-  );
-  let anchor: WeightEmaPoint | undefined;
-  if (inWindowFirst && calendarDaysDiff(inWindowFirst.date, latestDate) >= 3) {
-    anchor = inWindowFirst;
-  } else {
-    const maxFallbackDays = Math.max(effectiveWindow * 3, 42);
-    for (let i = emaSeries.length - 2; i >= 0; i--) {
-      const candidate = emaSeries[i]!;
-      const span = calendarDaysDiff(candidate.date, latestDate);
-      if (span >= 3 && span <= maxFallbackDays) {
-        anchor = candidate;
-        break;
-      }
-    }
-  }
-
-  let kgPerWeek: number | null = null;
-  let pctBwPerWeek: number | null = null;
-  if (anchor) {
-    const spanDays = calendarDaysDiff(anchor.date, latestDate);
-    if (spanDays >= 3) {
-      const rawKgPerWeek = ((latestPoint.trendWeight - anchor.trendWeight) / spanDays) * 7;
-      kgPerWeek = round2(rawKgPerWeek);
-      pctBwPerWeek =
-        anchor.trendWeight > 0 ? round2((rawKgPerWeek / anchor.trendWeight) * 100) : null;
-    }
-  }
-
-  const rangeSlice =
-    typeof rangeDays === 'number' && rangeDays > 0
-      ? emaSeries.filter((point) => {
-          const diff = calendarDaysDiff(point.date, latestDate);
-          return diff >= 0 && diff <= rangeDays;
-        })
-      : emaSeries;
-  const rangeFirst = rangeSlice[0];
-  const rangeLast = rangeSlice[rangeSlice.length - 1];
-  const rangeDeltaKg =
-    rangeSlice.length >= 2 && rangeFirst && rangeLast
-      ? round1(rangeLast.trendWeight - rangeFirst.trendWeight)
-      : null;
-
-  return {
-    trendWeight: round1(latestPoint.trendWeight),
-    latestRaw: round1(latestPoint.rawWeight),
-    scaleVsTrendDiff: round1(latestPoint.rawWeight - latestPoint.trendWeight),
-    rolling7DayAvg,
-    kgPerWeek,
-    pctBwPerWeek,
-    rangeDeltaKg,
-    grade: gradeWeightRate(pctBwPerWeek, weightGoal),
-  };
-}
-
-export function calculateWeightTrend(entries: BodyWeightEntry[]): WeightTrend {
-  const daily = dedupeDailyWeights(entries);
-  if (daily.length < 2) {
-    return {
-      change: 0,
-      changePercent: 0,
-      direction: 'יציב',
-      weeklyAvg: daily[0]?.weight ?? 0,
-      dataPoints: daily.length,
-    };
-  }
-  const latestEntry = daily[daily.length - 1]!;
-  const earliestEntry = daily[0]!;
-  const latest = latestEntry.weight;
-  const earliest = earliestEntry.weight;
-  const change = round1(latest - earliest);
-  const changePercent = earliest === 0 ? 0 : Math.round((change / earliest) * 1000) / 10;
-
-  // True 7-calendar-day rolling average anchored to the latest weigh-in date
-  // (previously averaged the entire 365-day slice).
-  const latestDateKey = latestEntry.date.slice(0, 10);
-  const recent7 = daily.filter((entry) => {
-    const diff = calendarDaysDiff(entry.date.slice(0, 10), latestDateKey);
-    return diff >= 0 && diff < 7;
-  });
-  const weeklyAvg = round1(
-    recent7.reduce((sum, entry) => sum + entry.weight, 0) / Math.max(1, recent7.length)
-  );
-  const direction: WeightTrend['direction'] =
-    Math.abs(change) < 0.3 ? 'יציב' : change > 0 ? 'עלייה' : 'ירידה';
-  return { change, changePercent, direction, weeklyAvg, dataPoints: daily.length };
-}
-
-export function calculateBMI(weightKg: number, heightCm: number): number {
-  const heightM = heightCm / 100;
-  if (heightM <= 0) return 0;
-  return Math.round((weightKg / (heightM * heightM)) * 10) / 10;
-}
-
-export function getBMICategory(bmi: number): { label: string; color: string } {
-  if (bmi < 18.5) return { label: 'תת משקל', color: 'var(--fs-muted)' };
-  if (bmi < 25) return { label: 'משקל תקין', color: 'var(--fs-accent-text)' };
-  if (bmi < 30) return { label: 'עודף משקל', color: 'var(--fs-warn)' };
-  return { label: 'השמנה', color: 'var(--color-error-fg)' };
-}
-
 export async function addBodyMeasurement(
   entry: Omit<BodyMeasurement, 'id' | 'createdAt'>
 ): Promise<BodyMeasurement> {
@@ -572,28 +253,28 @@ export async function addBodyMeasurement(
   };
   await dbPut(BODY_MEASUREMENTS_STORE, newEntry);
 
-  const user = await resolveCurrentUserOrNull();
-  // The queue replays the payload straight into syncBodyMeasurement, so the
-  // descriptor must carry the mapper shape (nested `measurements`), not the
-  // flat local entry — a flat payload replayed as `measurements: undefined`.
-  const syncPayload = {
-    id: newEntry.id,
-    date: newEntry.date,
-    measurements: {
-      chest: newEntry.chest,
-      waist: newEntry.waist,
-      hips: newEntry.hips,
-      arms: newEntry.arms,
-      thighs: newEntry.thighs,
-      neck: newEntry.neck,
-      bodyFat: newEntry.bodyFat,
-    },
-    notes: newEntry.notes,
-    createdAt: newEntry.createdAt,
-    updatedAt: newEntry.updatedAt,
-  };
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
+    // The queue replays the payload straight into syncBodyMeasurement, so the
+    // descriptor must carry the mapper shape (nested `measurements`), not the
+    // flat local entry — a flat payload replayed as `measurements: undefined`.
+    const syncPayload = {
+      id: newEntry.id,
+      date: newEntry.date,
+      measurements: {
+        chest: newEntry.chest,
+        waist: newEntry.waist,
+        hips: newEntry.hips,
+        arms: newEntry.arms,
+        thighs: newEntry.thighs,
+        neck: newEntry.neck,
+        bodyFat: newEntry.bodyFat,
+      },
+      notes: newEntry.notes,
+      createdAt: newEntry.createdAt,
+      updatedAt: newEntry.updatedAt,
+    };
+
     await markRecordUnsynced(BODY_MEASUREMENTS_STORE, newEntry.id);
 
     if (user) {
@@ -620,6 +301,13 @@ export async function getBodyMeasurementsByDateRange(
   return dbGetByRange<BodyMeasurement>(BODY_MEASUREMENTS_STORE, 'date', startDate, endDate);
 }
 
+function compareMeasurementsNewestFirst(a: BodyMeasurement, b: BodyMeasurement): number {
+  return (
+    b.date.localeCompare(a.date) ||
+    (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
+  );
+}
+
 export async function getLatestMeasurement(): Promise<BodyMeasurement | null> {
   const all = await dbGetByRange<BodyMeasurement>(
     BODY_MEASUREMENTS_STORE,
@@ -628,21 +316,40 @@ export async function getLatestMeasurement(): Promise<BodyMeasurement | null> {
     '9999-12-31'
   );
   if (all.length === 0) return null;
-  return (
-    all.sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) ||
-        (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
-    )[0] ?? null
-  );
+  let latest = all[0]!;
+  for (let i = 1; i < all.length; i++) {
+    const candidate = all[i]!;
+    if (compareMeasurementsNewestFirst(candidate, latest) < 0) {
+      latest = candidate;
+    }
+  }
+  return latest;
+}
+
+function buildRecoverySyncPayload(entry: RecoveryLog) {
+  return {
+    id: entry.id,
+    date: entry.date,
+    sleepHours: entry.sleepHours,
+    sleepQuality: entry.sleepQuality,
+    sorenessLevel: entry.sorenessLevel,
+    energyLevel: entry.energyLevel,
+    stressLevel: entry.stressLevel,
+    tightAreas: entry.tightAreas,
+    overallScore: entry.overallScore,
+    sessionId: entry.sessionId,
+    notes: entry.notes,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+  };
 }
 
 export async function addRecoveryLog(
   entry: Omit<RecoveryLog, 'id' | 'createdAt'>
 ): Promise<RecoveryLog> {
-  const existingForDate = (await dbGetAll<RecoveryLog>(STORES.RECOVERY_LOGS))
-    .filter((log) => log.date === entry.date)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const existingForDate = (
+    await dbGetByIndex<RecoveryLog>(STORES.RECOVERY_LOGS, 'date', entry.date)
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const canonicalLog = existingForDate[0];
   const score = calculateRecoveryScore({
     ...entry,
@@ -650,43 +357,34 @@ export async function addRecoveryLog(
     createdAt: canonicalLog?.createdAt ?? '',
   });
 
+  const now = new Date().toISOString();
   const newEntry: RecoveryLog = {
     ...entry,
     // UUID — cloud recovery_logs.id is uuid (22P02 on prefixed ids).
     id: canonicalLog?.id ?? (crypto.randomUUID?.() || generateId('rec')),
-    createdAt: canonicalLog?.createdAt ?? new Date().toISOString(),
+    createdAt: canonicalLog?.createdAt ?? now,
     // Re-logging the same day reuses the canonical id+createdAt, so a fresh
     // updatedAt is what lets the newer entry win LWW on another device.
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
     overallScore: score.overall,
   };
   await dbPut(STORES.RECOVERY_LOGS, newEntry);
 
   const duplicateLogs = existingForDate.slice(1);
-  await Promise.all(duplicateLogs.map((log) => dbDelete(STORES.RECOVERY_LOGS, log.id)));
-  // Those rows are gone locally, so they are no longer at risk either way.
-  await Promise.all(
-    duplicateLogs.map((log) => clearUnsyncedRecordMarker(STORES.RECOVERY_LOGS, log.id))
-  );
-
-  const user = await resolveCurrentUserOrNull();
-  const syncPayload = {
-    id: newEntry.id,
-    date: newEntry.date,
-    sleepHours: newEntry.sleepHours,
-    sleepQuality: newEntry.sleepQuality,
-    sorenessLevel: newEntry.sorenessLevel,
-    energyLevel: newEntry.energyLevel,
-    stressLevel: newEntry.stressLevel,
-    tightAreas: newEntry.tightAreas,
-    overallScore: newEntry.overallScore,
-    sessionId: newEntry.sessionId,
-    notes: newEntry.notes,
-    createdAt: newEntry.createdAt,
-    updatedAt: newEntry.updatedAt,
-  };
+  if (duplicateLogs.length > 0) {
+    await Promise.all([
+      ...duplicateLogs.map((log) => dbDelete(STORES.RECOVERY_LOGS, log.id)),
+      // Those rows are gone locally, so they are no longer at risk either way.
+      clearUnsyncedRecordMarkersBatch(
+        STORES.RECOVERY_LOGS,
+        duplicateLogs.map((log) => log.id)
+      ),
+    ]);
+  }
 
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
+    const syncPayload = buildRecoverySyncPayload(newEntry);
     await markRecordUnsynced(STORES.RECOVERY_LOGS, newEntry.id);
 
     if (user) {
@@ -716,8 +414,8 @@ export async function addRecoveryLog(
       // local delete happened and the cloud delete did not, so the next pull
       // RESURRECTED the duplicate the user had just replaced. Queueing the
       // tombstones keeps the two halves symmetric.
-      for (const log of duplicateLogs) {
-        await queueMutation('recovery:delete', log.id);
+      if (duplicateLogs.length > 0) {
+        await Promise.all(duplicateLogs.map((log) => queueMutation('recovery:delete', log.id)));
       }
     }
   }
@@ -730,24 +428,9 @@ export async function updateRecoveryLog(entry: RecoveryLog): Promise<void> {
   const updated: RecoveryLog = { ...entry, updatedAt: new Date().toISOString() };
   await dbPut(STORES.RECOVERY_LOGS, updated);
 
-  const user = await resolveCurrentUserOrNull();
-  const syncPayload = {
-    id: updated.id,
-    date: updated.date,
-    sleepHours: updated.sleepHours,
-    sleepQuality: updated.sleepQuality,
-    sorenessLevel: updated.sorenessLevel,
-    energyLevel: updated.energyLevel,
-    stressLevel: updated.stressLevel,
-    tightAreas: updated.tightAreas,
-    overallScore: updated.overallScore,
-    sessionId: updated.sessionId,
-    notes: updated.notes,
-    createdAt: updated.createdAt,
-    updatedAt: updated.updatedAt,
-  };
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
+    const syncPayload = buildRecoverySyncPayload(updated);
     await markRecordUnsynced(STORES.RECOVERY_LOGS, updated.id);
 
     if (user) {
@@ -769,8 +452,8 @@ export async function deleteRecoveryLog(id: string): Promise<void> {
   await dbDelete(STORES.RECOVERY_LOGS, id);
   await clearUnsyncedRecordMarker(STORES.RECOVERY_LOGS, id);
 
-  const user = await resolveCurrentUserOrNull();
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     if (user) {
       // Targeted soft-delete UPDATE (house pattern) — the previous tombstone
       // upsert sent date: '' which Postgres rejected (22007), losing the delete.
@@ -790,108 +473,22 @@ export async function getRecoveryLogsByDateRange(
   startDate: string,
   endDate: string
 ): Promise<RecoveryLog[]> {
-  const all = await dbGetAll<RecoveryLog>(STORES.RECOVERY_LOGS);
-  return all
-    .filter((e) => e.date >= startDate && e.date <= endDate)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const rows = await dbGetByRange<RecoveryLog>(STORES.RECOVERY_LOGS, 'date', startDate, endDate);
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function getTodayRecoveryLog(now = new Date()): Promise<RecoveryLog | null> {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const all = await dbGetAll<RecoveryLog>(STORES.RECOVERY_LOGS);
-  return (
-    all
-      .filter((entry) => entry.date === today)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
-  );
-}
-
-function mapSleepHoursToScore(hours: number): number {
-  // Clamp to a sane window so garbage/typo input (e.g. 80h, negative from synced
-  // data) can't silently produce a perfect or inverted sub-score (RN-4/RN-5).
-  const h = Math.min(16, Math.max(0, Number.isFinite(hours) ? hours : 0));
-  // Intentional floor of 20 (not 0): this is a sleep-QUALITY curve, where even
-  // a short night leaves some baseline recovery. The composite can still reach
-  // the 'poor' band because the Likert components (soreness/energy/stress) zero out.
-  if (h <= 5) return 20;
-  if (h <= 6) return 20 + (h - 5) * 20;
-  if (h <= 7) return 40 + (h - 6) * 20;
-  if (h <= 8) return 60 + (h - 7) * 20;
-  if (h <= 9) return 80 + (h - 8) * 20;
-  return 100;
-}
-
-function getScoreLabel(score: number): RecoveryScore['label'] {
-  if (score <= 25) return 'poor';
-  if (score <= 50) return 'fair';
-  if (score <= 75) return 'good';
-  return 'excellent';
-}
-
-function getScoreColor(overall: number): string {
-  if (overall <= 25) return 'var(--color-error-fg)';
-  if (overall <= 50) return 'var(--fs-warn)';
-  if (overall <= 75) return 'var(--fs-muted)';
-  return 'var(--fs-accent-text)';
-}
-
-export function calculateRecoveryScore(log: RecoveryLog): RecoveryScore {
-  // Likert 1-5 inputs map to a TRUE 0-100 scale ((level-1)/4*100) so the worst
-  // day can actually reach the 'poor' band. Previously level*20 floored every
-  // component at 20, so 'overall' never dropped below ~15 even though the
-  // poor/fair/good/excellent labels were calibrated for a full 0-100 range (RN-1).
-  // Inputs are clamped so out-of-range synced data can't push a component past
-  // 100 or below 0 (RN-4).
-  const clampLevel = (n: number): number => Math.min(5, Math.max(1, Number.isFinite(n) ? n : 1));
-  const levelToScore = (level: number): number => ((clampLevel(level) - 1) / 4) * 100;
-
-  const rawSleepScore = mapSleepHoursToScore(log.sleepHours);
-  // Weighted additive sleep score (60% duration + 40% quality) so a neutral day
-  // (6–7h + 3/5 quality) scores ~48–56 instead of plunging below RECOVERY_BANDS.LOW
-  // (45) and triggering false deloads.
-  const sleep = Math.round(rawSleepScore * 0.6 + levelToScore(log.sleepQuality) * 0.4);
-  const soreness = levelToScore(log.sorenessLevel);
-  const energy = levelToScore(log.energyLevel);
-  const stress = levelToScore(log.stressLevel);
-
-  const overall = Math.round(sleep * 0.3 + soreness * 0.25 + energy * 0.25 + stress * 0.2);
-
-  return {
-    overall,
-    sleep,
-    soreness,
-    energy,
-    stress,
-    label: getScoreLabel(overall),
-  };
-}
-
-// Backwards compatibility: returns score with color property
-export function getLegacyRecoveryScore(log: RecoveryLog): {
-  score: number;
-  sleepScore: number;
-  sorenessScore: number;
-  energyScore: number;
-  stressScore: number;
-  label: string;
-  color: string;
-} {
-  const result = calculateRecoveryScore(log);
-  const labelMap: Record<RecoveryScore['label'], string> = {
-    poor: 'גרועה',
-    fair: 'חלשה',
-    good: 'בינונית',
-    excellent: 'טובה',
-  };
-  return {
-    score: result.overall,
-    sleepScore: result.sleep,
-    sorenessScore: result.soreness,
-    energyScore: result.energy,
-    stressScore: result.stress,
-    label: labelMap[result.label],
-    color: getScoreColor(result.overall),
-  };
+  const todayLogs = await dbGetByIndex<RecoveryLog>(STORES.RECOVERY_LOGS, 'date', today);
+  if (todayLogs.length === 0) return null;
+  let latest = todayLogs[0]!;
+  for (let i = 1; i < todayLogs.length; i++) {
+    const candidate = todayLogs[i]!;
+    if (candidate.createdAt.localeCompare(latest.createdAt) > 0) {
+      latest = candidate;
+    }
+  }
+  return latest;
 }
 
 export async function getWeeklyRecoveryAverage(): Promise<{
@@ -911,36 +508,25 @@ export async function getWeeklyRecoveryAverage(): Promise<{
   if (logs.length === 0)
     return { avgSleep: 0, avgEnergy: 0, avgSoreness: 0, avgStress: 0, avgScore: 0 };
 
-  const avgSleep = Math.round((logs.reduce((s, l) => s + l.sleepHours, 0) / logs.length) * 10) / 10;
-  const avgEnergy =
-    Math.round((logs.reduce((s, l) => s + l.energyLevel, 0) / logs.length) * 10) / 10;
-  const avgSoreness =
-    Math.round((logs.reduce((s, l) => s + l.sorenessLevel, 0) / logs.length) * 10) / 10;
-  const avgStress =
-    Math.round((logs.reduce((s, l) => s + l.stressLevel, 0) / logs.length) * 10) / 10;
-  const avgScore = Math.round(
-    logs.reduce((s, l) => s + calculateRecoveryScore(l).overall, 0) / logs.length
-  );
+  let sleepSum = 0;
+  let energySum = 0;
+  let sorenessSum = 0;
+  let stressSum = 0;
+  let scoreSum = 0;
+  for (const log of logs) {
+    sleepSum += log.sleepHours;
+    energySum += log.energyLevel;
+    sorenessSum += log.sorenessLevel;
+    stressSum += log.stressLevel;
+    scoreSum += calculateRecoveryScore(log).overall;
+  }
 
-  return { avgSleep, avgEnergy, avgSoreness, avgStress, avgScore };
+  const count = logs.length;
+  return {
+    avgSleep: Math.round((sleepSum / count) * 10) / 10,
+    avgEnergy: Math.round((energySum / count) * 10) / 10,
+    avgSoreness: Math.round((sorenessSum / count) * 10) / 10,
+    avgStress: Math.round((stressSum / count) * 10) / 10,
+    avgScore: Math.round(scoreSum / count),
+  };
 }
-
-export const BODY_AREAS: string[] = [
-  'צוואר',
-  'כתפיים',
-  'גב עליון',
-  'גב תחתון',
-  'חזה',
-  'ביצפס',
-  'טריצפס',
-  'אמות',
-  'בטן',
-  'מפרקי ירך',
-  'שרירי ארבע ראשי',
-  'ירך אחורית',
-  'תאומים',
-  'אכילס',
-];
-
-// Alias for backwards compatibility
-export const TIGHTNESS_AREAS = BODY_AREAS;

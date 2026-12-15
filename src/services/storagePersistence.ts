@@ -61,28 +61,32 @@ export async function getStorageHealth(): Promise<StorageHealth> {
     };
   }
 
-  let persisted = false;
-  if (typeof storage.persisted === 'function') {
-    try {
-      persisted = await storage.persisted();
-    } catch (err) {
-      logger.app?.warn?.('Failed to query persistent storage status', err);
-    }
-  }
+  const persistedPromise: Promise<boolean> =
+    typeof storage.persisted === 'function'
+      ? storage.persisted().catch((err) => {
+          logger.app?.warn?.('Failed to query persistent storage status', err);
+          return false;
+        })
+      : Promise.resolve(false);
+
+  const estimatePromise: Promise<StorageEstimate | null> =
+    typeof storage.estimate === 'function'
+      ? storage.estimate().catch((err) => {
+          logger.app?.warn?.('Failed to estimate storage quota', err);
+          return null;
+        })
+      : Promise.resolve(null);
+
+  const [persisted, estimate] = await Promise.all([persistedPromise, estimatePromise]);
 
   let usageBytes: number | null = null;
   let quotaBytes: number | null = null;
-  if (typeof storage.estimate === 'function') {
-    try {
-      const estimate = await storage.estimate();
-      if (typeof estimate?.usage === 'number' && Number.isFinite(estimate.usage)) {
-        usageBytes = Math.max(0, estimate.usage);
-      }
-      if (typeof estimate?.quota === 'number' && Number.isFinite(estimate.quota)) {
-        quotaBytes = Math.max(0, estimate.quota);
-      }
-    } catch (err) {
-      logger.app?.warn?.('Failed to estimate storage quota', err);
+  if (estimate) {
+    if (typeof estimate.usage === 'number' && Number.isFinite(estimate.usage)) {
+      usageBytes = Math.max(0, estimate.usage);
+    }
+    if (typeof estimate.quota === 'number' && Number.isFinite(estimate.quota)) {
+      quotaBytes = Math.max(0, estimate.quota);
     }
   }
 

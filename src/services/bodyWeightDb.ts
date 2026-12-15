@@ -14,7 +14,7 @@ import {
 } from './bodyStatsService';
 import { mergeGenericRecords } from './cloudMerge';
 import { STORES, dbPut, initDB } from './indexedDBCore';
-import { clearUnsyncedRecordMarker } from './sessionDb';
+import { clearUnsyncedRecordMarkersBatch } from './sessionDb';
 
 /**
  * Save a body weight entry (delegates to bodyStatsService.addBodyWeight).
@@ -58,7 +58,7 @@ export const reAddBodyWeight = (entry: BodyWeightEntry): Promise<void> =>
  */
 export const replaceBodyWeightFromCloud = async (entries: BodyWeightEntry[]): Promise<void> => {
   const db = await initDB();
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORES.BODY_WEIGHT, 'readwrite');
     const store = tx.objectStore(STORES.BODY_WEIGHT);
     store.clear();
@@ -69,6 +69,10 @@ export const replaceBodyWeightFromCloud = async (entries: BodyWeightEntry[]): Pr
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
   });
+  await clearUnsyncedRecordMarkersBatch(
+    STORES.BODY_WEIGHT,
+    entries.map((entry) => entry.id)
+  );
 };
 
 /**
@@ -86,8 +90,6 @@ export const mergeBodyWeightFromCloud = async (
   // them on pull, so the sign-out guard warned about rows that are safely in the
   // cloud, forever. `confirmed` holds only the keys whose cloud copy is at or
   // ahead of local (see cloudMerge) — a locally-newer row keeps its marker.
-  for (const id of result.confirmed) {
-    await clearUnsyncedRecordMarker(STORES.BODY_WEIGHT, id);
-  }
+  await clearUnsyncedRecordMarkersBatch(STORES.BODY_WEIGHT, result.confirmed);
   return result;
 };

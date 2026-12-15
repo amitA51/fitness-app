@@ -78,7 +78,13 @@ function openLeaseDb(): Promise<IDBDatabase | null> {
       resolve(null);
       return;
     }
-    const request = indexedDB.open(DB_NAME);
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.open(DB_NAME);
+    } catch {
+      resolve(null);
+      return;
+    }
     request.onsuccess = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(LEASE_STORE)) {

@@ -18,12 +18,26 @@ export function openQueueDB(): Promise<IDBDatabase> {
   if (queueDbInstance) return Promise.resolve(queueDbInstance);
   if (queueDbOpenPromise) return queueDbOpenPromise;
 
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('IndexedDB is unavailable in this environment'));
+  }
+
+  // v2 added the dead-letter store; v3 added the cross-tab lease store.
+  let request: IDBOpenDBRequest;
+  try {
+    request = indexedDB.open('SparkOS_Queue', 3);
+  } catch (err) {
+    return Promise.reject(err);
+  }
+
   queueDbOpenPromise = new Promise((resolve, reject) => {
-    // v2 added the dead-letter store; v3 added the cross-tab lease store.
-    const request = indexedDB.open('SparkOS_Queue', 3);
     request.onerror = () => {
       queueDbOpenPromise = null;
       reject(request.error);
+    };
+    request.onblocked = () => {
+      queueDbOpenPromise = null;
+      reject(new Error('openQueueDB blocked: close other tabs using this database'));
     };
     request.onsuccess = () => {
       queueDbInstance = request.result;
@@ -86,14 +100,23 @@ export async function isStillQueued(id: string): Promise<boolean> {
   });
 }
 
+export async function countMutations(): Promise<number> {
+  const db = await openQueueDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).count();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function putMutation(mutation: QueuedMutation): Promise<void> {
   const db = await openQueueDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.put(mutation);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(STORE_NAME).put(mutation);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('putMutation transaction aborted'));
   });
 }
 
@@ -101,10 +124,10 @@ export async function deleteMutation(id: string): Promise<void> {
   const db = await openQueueDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('deleteMutation transaction aborted'));
   });
 }
 
@@ -168,10 +191,10 @@ export async function clearQueue(): Promise<void> {
   const db = await openQueueDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(STORE_NAME).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('clearQueue transaction aborted'));
   });
 }
 
@@ -214,13 +237,45 @@ export async function getAllDeadLetters(): Promise<DeadLetterMutation[]> {
   return rows.sort((a, b) => b.failedAt - a.failedAt);
 }
 
+export async function countDeadLetters(): Promise<number> {
+  const db = await openQueueDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(DEAD_LETTER_STORE, 'readonly')
+      .objectStore(DEAD_LETTER_STORE)
+      .count();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Atomically move a dead-letter entry back into the active mutation queue
+ * and delete it from the dead-letter store in ONE transaction.
+ */
+export async function requeueDeadLetterAtomically(
+  id: string,
+  mutation: QueuedMutation
+): Promise<void> {
+  const db = await openQueueDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_NAME, DEAD_LETTER_STORE], 'readwrite');
+    tx.objectStore(STORE_NAME).put(mutation);
+    tx.objectStore(DEAD_LETTER_STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('requeueDeadLetter transaction aborted'));
+  });
+}
+
 export async function clearDeadLetterStore(): Promise<void> {
   const db = await openQueueDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DEAD_LETTER_STORE, 'readwrite');
-    const req = tx.objectStore(DEAD_LETTER_STORE).clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(DEAD_LETTER_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('clearDeadLetterStore transaction aborted'));
   });
 }
 

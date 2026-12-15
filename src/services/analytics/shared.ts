@@ -40,10 +40,16 @@ export function linearRegression(points: { x: number; y: number }[]): {
   const n = points.length;
   if (n < 2) return { slope: 0, intercept: 0, rSquared: 0 };
 
-  const sumX = points.reduce((s, p) => s + p.x, 0);
-  const sumY = points.reduce((s, p) => s + p.y, 0);
-  const sumXY = points.reduce((s, p) => s + p.x * p.y, 0);
-  const sumX2 = points.reduce((s, p) => s + p.x * p.x, 0);
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumX2 = 0;
+  for (const p of points) {
+    sumX += p.x;
+    sumY += p.y;
+    sumXY += p.x * p.y;
+    sumX2 += p.x * p.x;
+  }
 
   const denominator = n * sumX2 - sumX * sumX;
   if (denominator === 0) return { slope: 0, intercept: sumY / n, rSquared: 0 };
@@ -52,8 +58,12 @@ export function linearRegression(points: { x: number; y: number }[]): {
   const intercept = (sumY - slope * sumX) / n;
 
   const yMean = sumY / n;
-  const ssRes = points.reduce((s, p) => s + (p.y - (slope * p.x + intercept)) ** 2, 0);
-  const ssTot = points.reduce((s, p) => s + (p.y - yMean) ** 2, 0);
+  let ssRes = 0;
+  let ssTot = 0;
+  for (const p of points) {
+    ssRes += (p.y - (slope * p.x + intercept)) ** 2;
+    ssTot += (p.y - yMean) ** 2;
+  }
   const rSquared = ssTot === 0 ? 0 : Math.max(0, 1 - ssRes / ssTot);
 
   return { slope, intercept, rSquared };

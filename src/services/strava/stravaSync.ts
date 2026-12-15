@@ -275,15 +275,20 @@ async function runBackfill(now: number): Promise<number> {
       return updated;
     }
     const byId = new Map((res.details ?? []).map((d) => [d.id, d]));
+    const matched = batch
+      .map((s) => ({ s, detail: byId.get(pendingStravaDetailId(s) as number) }))
+      .filter((item): item is { s: WorkoutSession; detail: StravaActivityDetail } =>
+        Boolean(item.detail)
+      );
+    // Re-read in parallel: the user may have deleted or edited a session while Strava answered.
+    const currentRows = await Promise.all(matched.map(({ s }) => getWorkoutSession(s.id)));
     const next: WorkoutSession[] = [];
-    for (const s of batch) {
-      const detail = byId.get(pendingStravaDetailId(s) as number);
-      // Re-read: the user may have deleted or edited it while Strava answered.
-      const current = detail ? await getWorkoutSession(s.id) : null;
-      if (detail && current && pendingStravaDetailId(current) !== null) {
+    matched.forEach(({ detail }, idx) => {
+      const current = currentRows[idx];
+      if (current && pendingStravaDetailId(current) !== null) {
         next.push(withStravaDetail(current, detail, now));
       }
-    }
+    });
     await saveImportedWorkoutSessions(next);
     updated += next.length;
     if (res.rateLimited) {

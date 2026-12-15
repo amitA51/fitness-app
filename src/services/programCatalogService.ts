@@ -35,7 +35,13 @@ let catalogPromise: Promise<BbtProgram> | null = null;
  */
 export const loadProgramCatalog = (): Promise<BbtProgram> => {
   if (!catalogPromise) {
-    catalogPromise = import('../data/bbtProgram.generated').then(({ BBT_PROGRAM }) => BBT_PROGRAM);
+    catalogPromise = import('../data/bbtProgram.generated')
+      .then(({ BBT_PROGRAM }) => BBT_PROGRAM)
+      .catch((err) => {
+        // Clear rejected promise so a transient chunk fetch failure can recover on retry.
+        catalogPromise = null;
+        throw err;
+      });
   }
   return catalogPromise;
 };
@@ -79,7 +85,7 @@ export const parseWarmupCount = (value: string): number => {
 /** Render a PDF rest range with its Hebrew unit, without a caller-specific label. */
 export const restRangeHe = (rest: string): string => {
   const isSec = /sec|שנ/i.test(rest) && !/min|דק/i.test(rest);
-  const unitHe = isSec ? "שנ'" : "דק'";
+  const unitHe = isSec ? 'שנ׳' : 'דק׳';
   const numbers = rest.match(/\d+(?:\.\d+)?/g) ?? [];
   if (numbers.length === 0) return rest;
   const body = numbers.length >= 2 ? `${numbers[0]}–${numbers[1]}` : `${numbers[0]}`;

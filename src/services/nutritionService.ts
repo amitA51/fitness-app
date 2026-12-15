@@ -65,6 +65,19 @@ export interface SavedMealTemplate {
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
+const HE_TIME_FORMATTER = new Intl.DateTimeFormat('he-IL', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const formatNowTimeHe = (): string => HE_TIME_FORMATTER.format(new Date());
+
+const FOOD_BY_ID: ReadonlyMap<string, FoodItem> = new Map(FOOD_LIBRARY.map((f) => [f.id, f]));
+const PRESET_BY_ID: ReadonlyMap<string, MealPreset> = new Map(MEAL_PRESETS.map((p) => [p.id, p]));
+
+const normalizeSearchText = (text: string): string =>
+  text.toLowerCase().replace(/׳/g, "'").replace(/״/g, '"').trim();
+
 /**
  * Compute suggested rest-day macro targets from training-day goals:
  * keeps protein identical and reduces carbs & calories by 15%.
@@ -202,9 +215,9 @@ export function getMealPresets(): MealPreset[] {
 }
 
 export function searchFoods(query: string): FoodItem[] {
-  const q = query.toLowerCase().trim();
+  const q = normalizeSearchText(query);
   if (!q) return FOOD_LIBRARY;
-  return FOOD_LIBRARY.filter((f) => f.name.toLowerCase().includes(q));
+  return FOOD_LIBRARY.filter((f) => normalizeSearchText(f.name).includes(q));
 }
 
 export async function addFoodFromPreset(
@@ -212,16 +225,14 @@ export async function addFoodFromPreset(
   mealType: MealType,
   date: string = todayStr()
 ): Promise<MealEntry | null> {
-  const preset = MEAL_PRESETS.find((p) => p.id === presetId);
+  const preset = PRESET_BY_ID.get(presetId);
   if (!preset) return null;
 
-  const foods = preset.meals
-    .map((m) => {
-      const food = FOOD_LIBRARY.find((f) => f.id === m.foodId);
-      if (!food) return null;
-      return { ...food, servings: m.servings };
-    })
-    .filter(Boolean) as FoodItem[];
+  const foods: FoodItem[] = [];
+  for (const m of preset.meals) {
+    const food = FOOD_BY_ID.get(m.foodId);
+    if (food) foods.push({ ...food, servings: m.servings });
+  }
 
   const totalMacros = calcMacroTotals(foods);
   const mealEntry: MealEntry = {
@@ -236,7 +247,7 @@ export async function addFoodFromPreset(
         id: generateId('meal'),
         name: mealType,
         foods,
-        time: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
+        time: formatNowTimeHe(),
         totalMacros,
       },
     ],
@@ -289,9 +300,8 @@ export async function addMealEntry(entry: Omit<MealEntry, 'id' | 'createdAt'>): 
   await dbPut(STORES.NUTRITION_LOGS, newEntry);
   emitNutritionUpdated();
 
-  const user = await resolveCurrentUserOrNull();
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     await markRecordUnsynced(STORES.NUTRITION_LOGS, newEntry.id);
 
     if (user) {
@@ -322,9 +332,8 @@ export async function updateMealEntry(entry: MealEntry): Promise<void> {
   await dbPut(STORES.NUTRITION_LOGS, updatedEntry);
   emitNutritionUpdated();
 
-  const user = await resolveCurrentUserOrNull();
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     await markRecordUnsynced(STORES.NUTRITION_LOGS, updatedEntry.id);
 
     if (user) {
@@ -348,9 +357,8 @@ export async function deleteMealEntry(id: string): Promise<void> {
   // The local row is gone, so it is no longer a meal that can be lost.
   await clearUnsyncedRecordMarker(STORES.NUTRITION_LOGS, id);
 
-  const user = await resolveCurrentUserOrNull();
-
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     if (user) {
       void syncWithRetry(() => deleteCloudNutritionLog(user.id, id), `deleteMealEntry:${id}`, 3, {
         type: 'nutrition:delete',
@@ -375,7 +383,7 @@ export async function copyMealToDate(
   toDate: string,
   mealType?: MealType
 ): Promise<MealEntry> {
-  const nowTime = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  const nowTime = formatNowTimeHe();
   const clonedMeals = entry.meals.map((meal) => {
     const clonedFoods = meal.foods.map((f) => ({ ...f }));
     const mealMacros =
@@ -417,11 +425,7 @@ export async function copyMealToDate(
 export async function copyDayMeals(fromDate: string, toDate: string): Promise<MealEntry[]> {
   const source = await getMealEntriesByDate(fromDate);
   if (source.length === 0) return [];
-  const created: MealEntry[] = [];
-  for (const entry of source) {
-    created.push(await copyMealToDate(entry, toDate));
-  }
-  return created;
+  return Promise.all(source.map((entry) => copyMealToDate(entry, toDate)));
 }
 
 // ── User-saved meal templates ───────────────────────────────────────────────
@@ -488,7 +492,7 @@ export async function addMealFromTemplate(
         id: generateId('meal'),
         name: mealType,
         foods,
-        time: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
+        time: formatNowTimeHe(),
         totalMacros,
       },
     ],
@@ -598,7 +602,7 @@ export function createQuickMeal(
         id: generateId('meal'),
         name: mealType,
         foods,
-        time: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
+        time: formatNowTimeHe(),
         totalMacros,
       },
     ],

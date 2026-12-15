@@ -230,6 +230,14 @@ export const MUSCLE_DEFINITIONS: readonly MuscleDefinition[] = [
   },
 ] as const;
 
+const MUSCLE_DEF_BY_ID: ReadonlyMap<MuscleRegion, MuscleDefinition> = new Map(
+  MUSCLE_DEFINITIONS.map((def) => [def.id, def])
+);
+
+const MUSCLE_PRIORITY_BY_ID: ReadonlyMap<MuscleRegion, number> = new Map(
+  MUSCLE_DEFINITIONS.map((def) => [def.id, def.recommendationPriority])
+);
+
 /**
  * Supplemental mapping for fine-grained `primaryMuscle` keys from the built-in
  * exercise catalog and granular Hebrew names not directly listed in
@@ -509,10 +517,6 @@ export function computeMuscleRecovery(
     });
   }
 
-  const defById = new Map<MuscleRegion, MuscleDefinition>(
-    MUSCLE_DEFINITIONS.map((def) => [def.id, def])
-  );
-
   let recentSessionCount = 0;
 
   for (const session of sessions) {
@@ -538,15 +542,19 @@ export function computeMuscleRecovery(
       const ex = rawEx as ExerciseWithMuscles;
       if (!countsTowardMuscleWork(ex)) continue;
 
-      const workingSets = (ex.sets ?? []).filter(isWorkingSet);
-      if (workingSets.length === 0) continue;
+      let rawCount = 0;
+      let effortSum = 0;
+      for (const set of ex.sets ?? []) {
+        if (!isWorkingSet(set)) continue;
+        rawCount++;
+        effortSum += setEffortFactor(set);
+      }
+      if (rawCount === 0) continue;
 
       const { primary, secondary } = resolveExerciseRegions(ex);
       if (primary.length === 0 && secondary.length === 0) continue;
 
       sessionHadWorkingSet = true;
-      const effortSum = workingSets.reduce((sum, set) => sum + setEffortFactor(set), 0);
-      const rawCount = workingSets.length;
       const displayName = (ex.exerciseName || ex.name || '').trim();
 
       const apply = (regions: readonly MuscleRegion[], weight: number) => {
@@ -575,7 +583,7 @@ export function computeMuscleRecovery(
     recentSessionCount += 1;
 
     for (const [region, dose] of sessionEffectiveDose.entries()) {
-      const def = defById.get(region);
+      const def = MUSCLE_DEF_BY_ID.get(region);
       const acc = accumulators.get(region);
       if (!def || !acc || dose <= 0) continue;
 
@@ -650,14 +658,13 @@ export function computeMuscleRecovery(
     .filter((m) => m.status === 'fatigued')
     .sort((a, b) => a.recoveryPct - b.recoveryPct || b.recentWorkingSets - a.recentWorkingSets);
 
-  const priorityById = new Map(MUSCLE_DEFINITIONS.map((d) => [d.id, d.recommendationPriority]));
   const readyToTrain = muscles
     .filter((m) => m.status === 'fresh' || m.status === 'untrained')
     .sort((a, b) => {
       // Highest recovery first; among equal recovery (e.g. 100%), prefer major
       // compound targets so the daily recommendation strip stays actionable.
       if (b.recoveryPct !== a.recoveryPct) return b.recoveryPct - a.recoveryPct;
-      return (priorityById.get(b.id) ?? 0) - (priorityById.get(a.id) ?? 0);
+      return (MUSCLE_PRIORITY_BY_ID.get(b.id) ?? 0) - (MUSCLE_PRIORITY_BY_ID.get(a.id) ?? 0);
     });
 
   return {

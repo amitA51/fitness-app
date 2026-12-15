@@ -347,7 +347,7 @@ export const FOOD_LIBRARY: FoodItem[] = [
   },
   {
     id: 'food-31',
-    name: "קוטג' 9%",
+    name: 'קוטג׳ 9%',
     calories: 110,
     protein: 14,
     carbs: 3,
@@ -493,7 +493,7 @@ export const MEAL_PRESETS: MealPreset[] = [
   },
   {
     id: 'preset-4',
-    name: "סנדוויץ' טונה",
+    name: 'סנדוויץ׳ טונה',
     description: 'כריך טונה עם ירקות',
     meals: [
       { foodId: 'food-4', servings: 1 },

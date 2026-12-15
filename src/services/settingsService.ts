@@ -10,7 +10,7 @@ import { calculateBMR, calculateTDEE, getMacroGoalsForGoal, safeCalorieFloor } f
 import { exportWorkoutHistoryCSV } from './exportService';
 import { STORES, dbGetAll, dbPut } from './indexedDBCore';
 import { MIRRORED_LOCAL_KEYS, mirrorLocalKey } from './localStateMirror';
-import { markRecordUnsynced } from './sessionDb';
+import { markRecordsUnsyncedBatch } from './sessionDb';
 import { getCurrentUser } from './supabaseAuth';
 import { clearUserScopedLocalData } from './userScopedLocalData';
 
@@ -213,6 +213,17 @@ export interface FullBackup {
   settings: Record<string, string | null>;
 }
 
+const MIRRORED_LOCAL_KEY_SET: ReadonlySet<string> = new Set(MIRRORED_LOCAL_KEYS);
+
+function safeGetLocalStorage(key: string): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /** Assemble the full backup object (pure of the download side-effect; testable). */
 export async function buildFullBackup(): Promise<FullBackup> {
   const entries = Object.entries(BACKUP_DATA_TO_STORE);
@@ -232,10 +243,7 @@ export async function buildFullBackup(): Promise<FullBackup> {
     exportDate: new Date().toISOString(),
     data,
     settings: Object.fromEntries(
-      Object.entries(BACKUP_SETTINGS_TO_LS).map(([key, lsKey]) => [
-        key,
-        localStorage.getItem(lsKey),
-      ])
+      Object.entries(BACKUP_SETTINGS_TO_LS).map(([key, lsKey]) => [key, safeGetLocalStorage(lsKey)])
     ),
   };
 }
@@ -243,15 +251,19 @@ export async function buildFullBackup(): Promise<FullBackup> {
 /** Build a full backup and download it as a .json file. */
 export async function exportFullBackup(): Promise<void> {
   const backup = await buildFullBackup();
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = `sparkos-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 // ─── JSON Backup restore ────────────────────────────────────────────────────
@@ -615,10 +627,8 @@ export async function importFullBackup(text: string): Promise<RestoreResult> {
 
   // Same gate as every normal write path: with no cloud there is nothing to
   // push, and a marker nothing ever clears would warn on sign-out forever.
-  if (isSupabaseConfigured()) {
-    for (const { store, id } of written) {
-      await markRecordUnsynced(store, id);
-    }
+  if (isSupabaseConfigured() && written.length > 0) {
+    await markRecordsUnsyncedBatch(written.map(({ store, id }) => ({ store, recordId: id })));
   }
 
   let settings = 0;
@@ -629,7 +639,7 @@ export async function importFullBackup(text: string): Promise<RestoreResult> {
       settings++;
       // A restored value is the newest one: mirror it, or the next pull puts
       // the older cloud copy back over it.
-      if ((MIRRORED_LOCAL_KEYS as readonly string[]).includes(lsKey)) mirrorLocalKey(lsKey);
+      if (MIRRORED_LOCAL_KEY_SET.has(lsKey)) mirrorLocalKey(lsKey);
     } catch (err) {
       skippedSettings++;
       logger.app.warn(`restore: failed to set localStorage "${lsKey}"`, err);

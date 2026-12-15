@@ -17,6 +17,8 @@ import { isRetriableError, isTransientError } from './offline-queue/errorClassif
 import {
   clearDeadLetterStore,
   clearQueue,
+  countDeadLetters,
+  countMutations,
   deleteMutation,
   deleteMutationIfUnchanged,
   getAllDeadLetters,
@@ -28,8 +30,8 @@ import {
   nextSeq,
   obsoletedByDelete,
   openQueueDB,
-  putMutation,
   putMutationIfUnchanged,
+  requeueDeadLetterAtomically,
 } from './offline-queue/queueStorage';
 import { clearMarkerForMutation, getSyncFn } from './offline-queue/syncDispatch';
 import {
@@ -173,6 +175,7 @@ export async function queueMutation(
       resolve();
     };
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Queue mutation transaction aborted'));
   });
 }
 
@@ -522,9 +525,11 @@ export async function retryOutageDelayedNow(): Promise<void> {
     (m) => isDelayedOnlyByOutage(m) && (m.nextAttemptAt ?? 0) > now
   );
   if (waiting.length === 0) return;
-  for (const mutation of waiting) {
-    await putMutationIfUnchanged({ ...mutation, nextAttemptAt: undefined }, mutation.seq);
-  }
+  await Promise.all(
+    waiting.map((mutation) =>
+      putMutationIfUnchanged({ ...mutation, nextAttemptAt: undefined }, mutation.seq)
+    )
+  );
   logger.sync.info('Server answered; retrying writes the outage delayed', {
     count: waiting.length,
   });
@@ -534,16 +539,14 @@ export async function retryOutageDelayedNow(): Promise<void> {
 
 /** Get current active queue depth. */
 export async function getQueueDepth(): Promise<number> {
-  const mutations = await getAllMutations();
-  return mutations.length;
+  return countMutations();
 }
 
 // ── Account transition & cleanup ────────────────────────────────────────────
 
 /** Clear the entire queue INCLUDING the held/dead-letter changes. */
 export async function clearMutationQueue(): Promise<void> {
-  await clearQueue();
-  await clearDeadLetterStore();
+  await Promise.all([clearQueue(), clearDeadLetterStore()]);
   retriableFailureNotified = false;
   logger.sync.info('Cleared mutation queue');
   emitSyncQueueChanged();
@@ -635,12 +638,38 @@ export async function adoptGuestDataForUser(newUserId: string | null): Promise<v
 // ── Dead-letter recovery API ────────────────────────────────────────────────
 
 export async function getDeadLetterCount(): Promise<number> {
-  const rows = await getAllDeadLetters();
-  return rows.length;
+  return countDeadLetters();
 }
 
 export async function listDeadLetters(): Promise<DeadLetterMutation[]> {
   return getAllDeadLetters();
+}
+
+async function resolveOwnerForRequeue(
+  entry: DeadLetterMutation,
+  cachedCurrentUser?: string | null
+): Promise<string | undefined | null> {
+  if (entry.reason !== 'ownerless' && !isOwnerless(entry.userId)) {
+    return entry.userId;
+  }
+  if (cachedCurrentUser !== undefined) {
+    if (!cachedCurrentUser) {
+      logger.sync.warn('Cannot claim an ownerless change while signed out', { id: entry.id });
+    }
+    return cachedCurrentUser;
+  }
+  try {
+    const { getCurrentUser } = await import('./supabaseAuth');
+    const current = (await getCurrentUser())?.id ?? null;
+    if (!current) {
+      logger.sync.warn('Cannot claim an ownerless change while signed out', { id: entry.id });
+      return null;
+    }
+    return current;
+  } catch (err) {
+    logger.sync.warn('Cannot resolve the current account to claim a change', err);
+    return null;
+  }
 }
 
 export async function retryDeadLetter(id: string): Promise<boolean> {
@@ -648,39 +677,17 @@ export async function retryDeadLetter(id: string): Promise<boolean> {
   const entry = rows.find((row) => row.id === id);
   if (!entry) return false;
 
-  const { failedAt: _failedAt, reason, ...mutation } = entry;
+  const userId = await resolveOwnerForRequeue(entry);
+  if (userId === null) return false;
 
-  let userId = mutation.userId;
-  if (reason === 'ownerless' || isOwnerless(userId)) {
-    try {
-      const { getCurrentUser } = await import('./supabaseAuth');
-      const current = (await getCurrentUser())?.id;
-      if (!current) {
-        logger.sync.warn('Cannot claim an ownerless change while signed out', { id });
-        return false;
-      }
-      userId = current;
-    } catch (err) {
-      logger.sync.warn('Cannot resolve the current account to claim a change', err);
-      return false;
-    }
-  }
-
-  await putMutation({
+  const { failedAt: _failedAt, reason: _reason, ...mutation } = entry;
+  await requeueDeadLetterAtomically(id, {
     ...mutation,
     userId,
     retryCount: 0,
     transientFailures: 0,
     firstFailedAt: undefined,
     nextAttemptAt: undefined,
-  });
-
-  const db = await openQueueDB();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(DEAD_LETTER_STORE, 'readwrite');
-    const req = tx.objectStore(DEAD_LETTER_STORE).delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
   });
 
   emitSyncQueueChanged();
@@ -690,9 +697,39 @@ export async function retryDeadLetter(id: string): Promise<boolean> {
 
 export async function retryAllDeadLetters(): Promise<number> {
   const rows = await getAllDeadLetters();
+  if (rows.length === 0) return 0;
+
+  // Resolve the signed-in account ONCE if any entry needs claiming.
+  let cachedCurrentUser: string | null | undefined;
+  if (rows.some((row) => row.reason === 'ownerless' || isOwnerless(row.userId))) {
+    try {
+      const { getCurrentUser } = await import('./supabaseAuth');
+      cachedCurrentUser = (await getCurrentUser())?.id ?? null;
+    } catch (err) {
+      logger.sync.warn('Cannot resolve the current account to claim changes', err);
+      cachedCurrentUser = null;
+    }
+  }
+
   let requeued = 0;
-  for (const row of rows) {
-    if (await retryDeadLetter(row.id)) requeued++;
+  for (const entry of rows) {
+    const userId = await resolveOwnerForRequeue(entry, cachedCurrentUser);
+    if (userId === null) continue;
+    const { failedAt: _failedAt, reason: _reason, ...mutation } = entry;
+    await requeueDeadLetterAtomically(entry.id, {
+      ...mutation,
+      userId,
+      retryCount: 0,
+      transientFailures: 0,
+      firstFailedAt: undefined,
+      nextAttemptAt: undefined,
+    });
+    requeued++;
+  }
+
+  if (requeued > 0) {
+    emitSyncQueueChanged();
+    await processQueue();
   }
   return requeued;
 }
@@ -701,9 +738,10 @@ export async function discardDeadLetter(id: string): Promise<void> {
   const db = await openQueueDB();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(DEAD_LETTER_STORE, 'readwrite');
-    const req = tx.objectStore(DEAD_LETTER_STORE).delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(DEAD_LETTER_STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('discardDeadLetter transaction aborted'));
   });
   logger.sync.warn('Discarded dead-letter mutation on user request', { id });
   emitSyncQueueChanged();

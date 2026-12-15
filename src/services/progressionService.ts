@@ -3,7 +3,7 @@
 // Algorithm for determining when to increase weight
 // ============================================================================
 
-import type { WorkoutExercise, WorkoutSession, WorkoutSet } from '../types';
+import type { WorkoutSession, WorkoutSet } from '../types';
 import { completedSetsVolume } from '../utils/workoutMath';
 import { FATIGUE_BANDS, RECOVERY_BANDS } from './intelligence/scoringThresholds';
 
@@ -227,45 +227,6 @@ const exerciseNameKey = (name: string | null | undefined): string =>
   (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
- * Calculate average RPE from sets
- */
-function calculateAverageRPE(sets: WorkoutSet[]): number | null {
-  const completedSets = sets.filter((s) => s.isCompleted && !s.isWarmup && s.rpe != null);
-  if (completedSets.length === 0) return null;
-  const sum = completedSets.reduce((acc, s) => acc + (s.rpe || 0), 0);
-  return sum / completedSets.length;
-}
-
-/**
- * Get the best (heaviest) weight performed in a session for this exercise
- */
-function getBestWeight(exercise: WorkoutExercise): number {
-  let best = 0;
-  for (const set of exercise.sets) {
-    if (set.isCompleted && !set.isWarmup && set.weight > best) {
-      best = set.weight;
-    }
-  }
-  return best;
-}
-
-/**
- * Get total reps performed for the exercise
- */
-function getTotalReps(exercise: WorkoutExercise): number {
-  return exercise.sets
-    .filter((s) => s.isCompleted && !s.isWarmup)
-    .reduce((acc, s) => acc + s.reps, 0);
-}
-
-/**
- * Calculate volume for an exercise
- */
-function calculateExerciseVolume(exercise: WorkoutExercise): number {
-  return completedSetsVolume(exercise.sets);
-}
-
-/**
  * Get snapshot from a session for a specific exercise. Matches on the exercise
  * NAME when one is given (the stable identity) and on the id otherwise.
  */
@@ -282,29 +243,65 @@ export function getExerciseSnapshot(
   );
   if (!exercise) return null;
 
-  const completedSets = exercise.sets.filter((s) => s.isCompleted && !s.isWarmup);
-  const targetSets = exercise.sets.filter((s) => !s.isWarmup).length;
-  const topWeight = getBestWeight(exercise);
-  const workingSets = completedSets.filter((s) => !s.skipped);
+  let setsCompleted = 0;
+  let setsTarget = 0;
+  let topWeight = 0;
+  let totalReps = 0;
+  let rpeSum = 0;
+  let rpeCount = 0;
+  let ratedSets = 0;
+  const workingSets: WorkoutSet[] = [];
+
+  for (const s of exercise.sets) {
+    if (s.isWarmup) continue;
+    setsTarget++;
+    if (!s.isCompleted) continue;
+
+    setsCompleted++;
+    if (s.weight > topWeight) topWeight = s.weight;
+    totalReps += s.reps;
+    if (s.rpe != null) {
+      rpeSum += s.rpe;
+      rpeCount++;
+    }
+    if (!s.skipped) {
+      workingSets.push(s);
+      if (s.rpe != null) ratedSets++;
+    }
+  }
+
+  const topWeightReps: number[] = [];
+  for (const s of workingSets) {
+    if (s.reps > 0 && Math.abs(s.weight - topWeight) < 0.01) {
+      topWeightReps.push(s.reps);
+    }
+  }
 
   return {
     date: session.date,
     weight: topWeight,
-    reps: getTotalReps(exercise),
-    volume: calculateExerciseVolume(exercise),
-    rpe: calculateAverageRPE(exercise.sets),
-    setsCompleted: completedSets.length,
-    setsTarget: targetSets,
+    reps: totalReps,
+    volume: completedSetsVolume(exercise.sets),
+    rpe: rpeCount > 0 ? rpeSum / rpeCount : null,
+    setsCompleted,
+    setsTarget,
     wasCompleted:
-      targetSets > 0
-        ? (exercise.isCompleted && completedSets.length > 0) ||
-          completedSets.length >= targetSets * 0.7
+      setsTarget > 0
+        ? (exercise.isCompleted && setsCompleted > 0) || setsCompleted >= setsTarget * 0.7
         : false,
-    ratedSets: workingSets.filter((s) => s.rpe != null).length,
-    topWeightReps: workingSets
-      .filter((s) => s.reps > 0 && Math.abs(s.weight - topWeight) < 0.01)
-      .map((s) => s.reps),
+    ratedSets,
+    topWeightReps,
   };
+}
+
+function sortCompletedSessionsDesc(sessions: WorkoutSession[]): WorkoutSession[] {
+  const completed: WorkoutSession[] = [];
+  for (const s of sessions) {
+    if (s.status === 'completed') completed.push(s);
+  }
+  return completed.sort(
+    (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
+  );
 }
 
 /**
@@ -316,12 +313,11 @@ function getExerciseHistory(
   exerciseId: string,
   exerciseName: string,
   includeUnloaded: boolean,
-  limit = 10
+  limit = 10,
+  presortedCompleted?: readonly WorkoutSession[]
 ): SessionSnapshot[] {
   // Sort descending (newest first) so the limit takes the most recent sessions
-  const sorted = [...sessions]
-    .filter((s) => s.status === 'completed')
-    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+  const sorted = presortedCompleted ?? sortCompletedSessionsDesc(sessions);
 
   const history: SessionSnapshot[] = [];
 
@@ -341,7 +337,10 @@ function getExerciseHistory(
  */
 function calculateConsistency(history: SessionSnapshot[]): number {
   if (history.length === 0) return 0;
-  const completedCount = history.filter((s) => s.wasCompleted).length;
+  let completedCount = 0;
+  for (const s of history) {
+    if (s.wasCompleted) completedCount++;
+  }
   return completedCount / history.length;
 }
 
@@ -349,18 +348,23 @@ function calculateConsistency(history: SessionSnapshot[]): number {
  * Calculate RPE trend (is the workout getting harder or easier)
  */
 export function calculateRPEDelta(history: SessionSnapshot[]): number | null {
-  const rpes = history.map((s) => s.rpe).filter((r): r is number => r !== null);
+  const rpes: number[] = [];
+  for (const s of history) {
+    if (s.rpe !== null) rpes.push(s.rpe);
+  }
   if (rpes.length < 2) return null;
 
   // Split into two non-overlapping halves (older vs recent). Using slice(-3)
   // for "recent" plus slice(0, len-3) overlapped index 0 into both halves for
   // 2-3 data points, understating the trend.
   const midpoint = Math.floor(rpes.length / 2);
-  const older = rpes.slice(0, midpoint);
-  const recent = rpes.slice(midpoint);
+  let olderSum = 0;
+  for (let i = 0; i < midpoint; i++) olderSum += rpes[i]!;
+  let recentSum = 0;
+  for (let i = midpoint; i < rpes.length; i++) recentSum += rpes[i]!;
 
-  const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
-  const olderAvg = older.reduce((a, b) => a + b, 0) / older.length;
+  const recentAvg = recentSum / (rpes.length - midpoint);
+  const olderAvg = olderSum / midpoint;
 
   return recentAvg - olderAvg;
 }
@@ -390,7 +394,10 @@ export interface ProgressionInput {
 // Reps-only movements that must back off drop to 80% of their best set.
 const REPS_ONLY_BACKOFF = 0.8;
 
-export function calculateProgression(input: ProgressionInput): ExerciseProgressionData {
+export function calculateProgression(
+  input: ProgressionInput,
+  presortedCompleted?: readonly WorkoutSession[]
+): ExerciseProgressionData {
   const {
     exerciseId,
     exerciseName,
@@ -404,7 +411,14 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
   } = input;
 
   const repsOnly = getLoadingProfile(equipment).repsOnly;
-  const history = getExerciseHistory(sessions, exerciseId, exerciseName, repsOnly);
+  const history = getExerciseHistory(
+    sessions,
+    exerciseId,
+    exerciseName,
+    repsOnly,
+    10,
+    presortedCompleted
+  );
   const lastSession = history[history.length - 1] ?? null;
 
   const reasons: ProgressionReason[] = [];
@@ -442,7 +456,12 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
   // lifter's own best set at the top weight, which needs at least two sets at
   // that weight to say anything.
   const repsAtTop = lastSession?.topWeightReps ?? [];
-  const bestRepsAtTop = repsAtTop.length > 0 ? Math.max(...repsAtTop) : 0;
+  let bestRepsAtTop = 0;
+  let minRepsAtTop = repsAtTop.length > 0 ? Number.POSITIVE_INFINITY : 0;
+  for (const r of repsAtTop) {
+    if (r > bestRepsAtTop) bestRepsAtTop = r;
+    if (r < minRepsAtTop) minRepsAtTop = r;
+  }
   const repBar =
     prescribedReps != null && prescribedReps > 0
       ? prescribedReps
@@ -459,7 +478,7 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
     const metRepBar =
       repBar !== null &&
       repsAtTop.length > 0 &&
-      Math.min(...repsAtTop) >= repBar &&
+      minRepsAtTop >= repBar &&
       (avgRPE == null || avgRPE < RPE_THRESHOLD_TO_DECREASE);
     const easyPriorSession = avgRPE != null && avgRPE <= 7.5 && lastSession.wasCompleted;
 
@@ -515,15 +534,19 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
     // Calculate key metrics for multi-session history (>= 2 sessions)
     const consistency = calculateConsistency(history);
     const rpeDelta = calculateRPEDelta(history);
-    const recentRPEs = history
-      .slice(-3)
-      .map((s) => s.rpe)
-      .filter((r): r is number => r !== null);
-    const recentAvgRPE =
-      recentRPEs.length > 0 ? recentRPEs.reduce((a, b) => a + b, 0) / recentRPEs.length : null;
-
-    // Check consistency (completing sets)
-    const allSetsCompletedRecently = history.slice(-3).every((s) => s.wasCompleted);
+    let recentRpeSum = 0;
+    let recentRpeCount = 0;
+    let allSetsCompletedRecently = true;
+    const recentStart = Math.max(0, history.length - 3);
+    for (let i = recentStart; i < history.length; i++) {
+      const snap = history[i]!;
+      if (snap.rpe !== null) {
+        recentRpeSum += snap.rpe;
+        recentRpeCount++;
+      }
+      if (!snap.wasCompleted) allSetsCompletedRecently = false;
+    }
+    const recentAvgRPE = recentRpeCount > 0 ? recentRpeSum / recentRpeCount : null;
 
     // =========================================================================
     // RULE 1: Too hard - RPE high across the session, back off
@@ -627,11 +650,7 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
     // judge by is whether every set at the top weight reached the rep bar.
     // =========================================================================
     if (reasons.length === 0 && repBar !== null && repsAtTop.length > 0) {
-      if (
-        Math.min(...repsAtTop) >= repBar &&
-        avgRPE != null &&
-        avgRPE >= RPE_THRESHOLD_TO_DECREASE
-      ) {
+      if (minRepsAtTop >= repBar && avgRPE != null && avgRPE >= RPE_THRESHOLD_TO_DECREASE) {
         // The reps were there, but the set(s) the lifter rated were at the limit
         // (typically a last set taken to failure). Adding load now fails that set.
         recommendation = 'MAINTAIN';
@@ -643,7 +662,7 @@ export function calculateProgression(input: ProgressionInput): ExerciseProgressi
           short: 'החזרות היו שם, אבל במאמץ מרבי: נשארים במשקל',
           priority: 1,
         });
-      } else if (Math.min(...repsAtTop) >= repBar) {
+      } else if (minRepsAtTop >= repBar) {
         recommendation = 'INCREASE_WEIGHT';
         suggestedWeight = heavierLoad(currentWeight, profile.step, profile);
         confidence = 75;
@@ -846,17 +865,26 @@ export interface AIProgressionContext {
 }
 
 export function buildAIProgressionContext(data: ExerciseProgressionData): AIProgressionContext {
-  const volumes = data.history.map((s) => s.volume);
-  const firstVol = volumes[0] ?? 0;
-  const lastVol = volumes[volumes.length - 1] ?? 0;
+  const history = data.history;
+  const firstVol = history[0]?.volume ?? 0;
+  const lastVol = history[history.length - 1]?.volume ?? 0;
   const volumeTrend =
-    volumes.length >= 3
+    history.length >= 3
       ? lastVol > firstVol
         ? 'up'
         : lastVol < firstVol
           ? 'down'
           : 'stable'
       : 'stable';
+
+  const recentRPEs: number[] = [];
+  const recentStart = Math.max(0, history.length - 3);
+  let completedCount = 0;
+  for (let i = 0; i < history.length; i++) {
+    const snap = history[i]!;
+    if (snap.wasCompleted) completedCount++;
+    if (i >= recentStart && snap.rpe !== null) recentRPEs.push(snap.rpe);
+  }
 
   return {
     exerciseName: data.exerciseName,
@@ -866,18 +894,12 @@ export function buildAIProgressionContext(data: ExerciseProgressionData): AIProg
         ? Math.round(data.lastSession.reps / data.lastSession.setsCompleted)
         : 8,
     targetSets: data.lastSession?.setsTarget ?? 4,
-    history: data.history,
+    history,
     recommendation: data.recommendation,
     reasons: data.reasons,
     averageRPE: data.lastSession?.rpe ?? null,
-    recentRPEs: data.history
-      .slice(-3)
-      .map((s) => s.rpe)
-      .filter((r): r is number => r !== null),
-    consistency:
-      data.history.length > 0
-        ? data.history.filter((s) => s.wasCompleted).length / data.history.length
-        : 0,
+    recentRPEs,
+    consistency: history.length > 0 ? completedCount / history.length : 0,
     volumeTrend,
   };
 }
@@ -892,15 +914,19 @@ export function calculateAllExercisesProgression(
   fatigueScore?: number | null,
   recoveryScore?: number | null
 ): ExerciseProgressionData[] {
+  const presortedCompleted = sortCompletedSessionsDesc(sessions);
   return exercises.map((ex) =>
-    calculateProgression({
-      exerciseId: ex.id,
-      exerciseName: ex.name,
-      targetReps: ex.targetReps || 8,
-      targetSets: ex.targetSets || 4,
-      sessions,
-      fatigueScore,
-      recoveryScore,
-    })
+    calculateProgression(
+      {
+        exerciseId: ex.id,
+        exerciseName: ex.name,
+        targetReps: ex.targetReps || 8,
+        targetSets: ex.targetSets || 4,
+        sessions,
+        fatigueScore,
+        recoveryScore,
+      },
+      presortedCompleted
+    )
   );
 }

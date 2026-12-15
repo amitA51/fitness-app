@@ -11,7 +11,12 @@ import { safeJsonParse, writeJsonStorage } from '../utils/safeJson';
 import { STORES, dbGetAll, dbGetByIndex, dbGetByRange, dbPut, initDB } from './indexedDBCore';
 import { mirrorLocalKey } from './localStateMirror';
 import { queueMutation } from './offlineQueue';
-import { clearUnsyncedRecordMarker, markRecordUnsynced } from './sessionDb';
+import { serverNowIso } from './serverClock';
+import {
+  clearUnsyncedRecordMarker,
+  clearUnsyncedRecordMarkersBatch,
+  markRecordUnsynced,
+} from './sessionDb';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
 import { toWaterRow } from './supabaseRowMappers';
 import { fetchAllPages } from './supabaseSyncPagination';
@@ -54,12 +59,23 @@ function clamp(value: number, min: number, max: number): number {
  * Mirrors the `nutrition_goals` read pattern used for calorie goals.
  */
 export function getWaterSettings(): WaterSettings {
-  const parsed =
-    typeof window !== 'undefined'
-      ? safeJsonParse<Partial<WaterSettings>>(localStorage.getItem(WATER_SETTINGS_KEY))
-      : null;
-  const goalRaw = typeof parsed?.goalMl === 'number' ? parsed.goalMl : DEFAULT_WATER_GOAL_ML;
-  const glassRaw = typeof parsed?.glassMl === 'number' ? parsed.glassMl : DEFAULT_GLASS_ML;
+  let parsed: Partial<WaterSettings> | null = null;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      parsed =
+        safeJsonParse<Partial<WaterSettings>>(localStorage.getItem(WATER_SETTINGS_KEY)) ?? null;
+    } catch {
+      parsed = null;
+    }
+  }
+  const goalRaw =
+    typeof parsed?.goalMl === 'number' && Number.isFinite(parsed.goalMl)
+      ? parsed.goalMl
+      : DEFAULT_WATER_GOAL_ML;
+  const glassRaw =
+    typeof parsed?.glassMl === 'number' && Number.isFinite(parsed.glassMl)
+      ? parsed.glassMl
+      : DEFAULT_GLASS_ML;
   return {
     goalMl: clamp(goalRaw, WATER_GOAL_BOUNDS.min, WATER_GOAL_BOUNDS.max),
     glassMl: clamp(glassRaw, GLASS_SIZE_BOUNDS.min, GLASS_SIZE_BOUNDS.max),
@@ -72,9 +88,11 @@ export function getWaterSettings(): WaterSettings {
  * `saveNutritionGoals`.
  */
 export function saveWaterSettings(settings: WaterSettings): void {
+  const goalRaw = Number.isFinite(settings.goalMl) ? settings.goalMl : DEFAULT_WATER_GOAL_ML;
+  const glassRaw = Number.isFinite(settings.glassMl) ? settings.glassMl : DEFAULT_GLASS_ML;
   const clamped: WaterSettings = {
-    goalMl: clamp(settings.goalMl, WATER_GOAL_BOUNDS.min, WATER_GOAL_BOUNDS.max),
-    glassMl: clamp(settings.glassMl, GLASS_SIZE_BOUNDS.min, GLASS_SIZE_BOUNDS.max),
+    goalMl: clamp(goalRaw, WATER_GOAL_BOUNDS.min, WATER_GOAL_BOUNDS.max),
+    glassMl: clamp(glassRaw, GLASS_SIZE_BOUNDS.min, GLASS_SIZE_BOUNDS.max),
   };
   writeJsonStorage(WATER_SETTINGS_KEY, clamped);
   // Back the hydration goal and glass size up to the cloud. They were
@@ -107,11 +125,10 @@ export async function addWaterEntry(
   await dbPut(STORES.WATER_LOGS, entry);
   broadcastWaterUpdated();
 
-  const user = await resolveCurrentUserOrNull();
-
   // No cloud configured means nothing to sync to and nothing at risk — mirrors
   // syncWithRetry, which returns early in that case rather than queueing.
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     // Ledger FIRST (services/sessionDb). From here until the cloud confirms,
     // this entry exists in exactly one place; recording that is what lets the
     // sign-out guard and the offline indicator see it at all — including if the
@@ -153,7 +170,10 @@ export async function getTodayWaterTotal(): Promise<number> {
 /** Sum non-deleted water for a single day (indexed on `date`, clamped >= 0). */
 export async function getWaterTotalForDate(date: string): Promise<number> {
   const rows = await dbGetByIndex<WaterEntry>(STORES.WATER_LOGS, 'date', date);
-  const total = rows.filter((e) => !e.deletedAt).reduce((sum, e) => sum + e.amountMl, 0);
+  let total = 0;
+  for (const e of rows) {
+    if (!e.deletedAt) total += e.amountMl;
+  }
   return Math.max(0, total);
 }
 
@@ -192,7 +212,7 @@ export async function deleteCloudWaterEntry(userId: string, id: string): Promise
   if (!isSupabaseConfigured() || !supabase) return;
   const { error } = await supabase
     .from('water_logs')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
   if (error) {
@@ -237,8 +257,11 @@ export async function mergeWaterLogsFromCloud(cloudEntries: WaterEntry[]): Promi
   const writes: WaterEntry[] = [];
   const deletes: string[] = [];
 
+  const confirmedIds: string[] = [];
+
   for (const cloud of cloudEntries) {
     if (!cloud.id) continue;
+    confirmedIds.push(cloud.id);
     if (cloud.deletedAt) {
       if (localMap.has(cloud.id)) deletes.push(cloud.id);
       continue;
@@ -248,31 +271,26 @@ export async function mergeWaterLogsFromCloud(cloudEntries: WaterEntry[]): Promi
     }
   }
 
-  // Any id the CLOUD just reported demonstrably has a cloud copy, so it is not
-  // unsynced local work any more — including the rows this merge leaves
-  // untouched because they are already here. (Sessions clear only the rows they
-  // write, because a session is mutable and a newer local copy really can still
-  // be unsynced; a water entry is an immutable amount, so same id means same
-  // row.) Leaving the marker would make the sign-out warning fire forever for
-  // data that is safely stored.
-  for (const cloud of cloudEntries) {
-    if (cloud.id) await clearUnsyncedRecordMarker(STORES.WATER_LOGS, cloud.id);
+  if (writes.length > 0 || deletes.length > 0) {
+    const db = await initDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORES.WATER_LOGS, 'readwrite');
+      const store = tx.objectStore(STORES.WATER_LOGS);
+      for (const entry of writes) {
+        store.put(entry);
+      }
+      for (const id of deletes) {
+        store.delete(id);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Water merge transaction aborted'));
+    });
   }
 
-  if (writes.length === 0 && deletes.length === 0) return;
-
-  const db = await initDB();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORES.WATER_LOGS, 'readwrite');
-    const store = tx.objectStore(STORES.WATER_LOGS);
-    for (const entry of writes) {
-      store.put(entry);
-    }
-    for (const id of deletes) {
-      store.delete(id);
-    }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error('Water merge transaction aborted'));
-  });
+  // Clear unsynced markers AFTER the IndexedDB merge commits so an aborted
+  // merge never silently clears ledger markers for rows that didn't land.
+  // Any id the CLOUD just reported demonstrably has a cloud copy (water entries
+  // are immutable amounts), so leaving markers would warn on sign-out forever.
+  await clearUnsyncedRecordMarkersBatch(STORES.WATER_LOGS, confirmedIds);
 }

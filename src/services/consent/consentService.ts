@@ -230,11 +230,10 @@ export async function acceptPendingConsents(
   statuses: LegalVersionStatus[],
   options: RecordConsentOptions = {}
 ): Promise<boolean> {
-  let allRecorded = true;
-  for (const status of statuses) {
-    if (!status.needsConsent) continue;
-    const recorded = await recordConsent(status.docType, status.currentVersion, options);
-    if (!recorded) allRecorded = false;
-  }
-  return allRecorded;
+  const pending = statuses.filter((status) => status.needsConsent);
+  if (pending.length === 0) return true;
+  const results = await Promise.all(
+    pending.map((status) => recordConsent(status.docType, status.currentVersion, options))
+  );
+  return results.every(Boolean);
 }

@@ -61,7 +61,7 @@ export function computeNutritionAdherence(
     calorieDeltaPercent > 5 ? 'עודף' : calorieDeltaPercent < -5 ? 'גירעון' : 'מאוזן';
   const proteinPart =
     proteinAdherencePercent !== null ? ` · חלבון ${proteinAdherencePercent}% מהיעד` : '';
-  const summary = `${avgCalories}/${goal.calories} קל' (${calorieWord} ${Math.abs(calorieDeltaPercent)}%)${proteinPart}`;
+  const summary = `${avgCalories}/${goal.calories} קל׳ (${calorieWord} ${Math.abs(calorieDeltaPercent)}%)${proteinPart}`;
 
   return {
     calorieGoal: goal.calories,

@@ -1,21 +1,12 @@
 import { type Metric, onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 import { addBreadcrumb } from '../lib/sentryLazy';
+import { logger } from '../utils/logger';
 
 type MetricHandler = (metric: Metric) => void;
 
 const logMetric: MetricHandler = (metric) => {
   if (import.meta.env.DEV) {
-    const color =
-      metric.rating === 'good'
-        ? '#0cce6b'
-        : metric.rating === 'needs-improvement'
-          ? '#ffa400'
-          : '#ff4e42';
-
-    console.log(
-      `%c[Web Vitals] ${metric.name}: ${metric.value.toFixed(2)} (${metric.rating})`,
-      `color: ${color}; font-weight: bold;`
-    );
+    logger.app.info(`[Web Vitals] ${metric.name}: ${metric.value.toFixed(2)} (${metric.rating})`);
   } else {
     // Production: send to Sentry as a breadcrumb + measurement on a transaction
     addBreadcrumb({

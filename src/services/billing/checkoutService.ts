@@ -74,21 +74,26 @@ export async function listActivePrices(
 ): Promise<BillingPrice[]> {
   if (!supabase) return [];
 
-  const { data, error } = await supabase
-    .from('billing_prices')
-    .select(
-      'price_key, scope, grants_plan, currency, unit_amount, tax_inclusive, billing_interval, trial_days, seat_limit'
-    )
-    .eq('scope', scope)
-    .eq('is_active', true)
-    .order('unit_amount', { ascending: true });
+  try {
+    const { data, error } = await supabase
+      .from('billing_prices')
+      .select(
+        'price_key, scope, grants_plan, currency, unit_amount, tax_inclusive, billing_interval, trial_days, seat_limit'
+      )
+      .eq('scope', scope)
+      .eq('is_active', true)
+      .order('unit_amount', { ascending: true });
 
-  if (error) {
-    // Table missing (migration not applied) or RLS refusal → treat as not live.
-    logger.db.warn('listActivePrices failed; treating billing as not live', error);
+    if (error) {
+      // Table missing (migration not applied) or RLS refusal → treat as not live.
+      logger.db.warn('listActivePrices failed; treating billing as not live', error);
+      return [];
+    }
+    return ((data ?? []) as PriceRow[]).map(toPrice);
+  } catch (err) {
+    logger.db.warn('listActivePrices threw; treating billing as not live', err);
     return [];
   }
-  return ((data ?? []) as PriceRow[]).map(toPrice);
 }
 
 /**
@@ -149,7 +154,7 @@ async function parseFunctionError(error: unknown): Promise<ParsedFunctionError> 
   return { status, code };
 }
 
-const KNOWN_CHECKOUT_ERRORS: readonly CheckoutError[] = [
+const KNOWN_CHECKOUT_ERRORS: ReadonlySet<string> = new Set<CheckoutError>([
   'unauthenticated',
   'forbidden',
   'billing_not_configured',
@@ -157,7 +162,7 @@ const KNOWN_CHECKOUT_ERRORS: readonly CheckoutError[] = [
   'conflict',
   'rate_limited',
   'provider_unavailable',
-];
+]);
 
 const CHECKOUT_ERROR_ALIASES: Readonly<Record<string, CheckoutError>> = {
   coach_required: 'forbidden',
@@ -170,8 +175,7 @@ const CHECKOUT_ERROR_ALIASES: Readonly<Record<string, CheckoutError>> = {
 
 function mapCheckoutError(code: string | null, status: number | null): CheckoutError {
   if (code) {
-    const direct = KNOWN_CHECKOUT_ERRORS.find((k) => k === code);
-    if (direct) return direct;
+    if (KNOWN_CHECKOUT_ERRORS.has(code)) return code as CheckoutError;
     const aliased = CHECKOUT_ERROR_ALIASES[code];
     if (aliased) return aliased;
   }
@@ -250,15 +254,33 @@ export function checkoutErrorMessage(error: CheckoutError): string {
   }
 }
 
+const priceFormatters = new Map<string, Intl.NumberFormat>();
+
+function getPriceFormatter(
+  locale: string,
+  currency: string,
+  minFractionDigits: number
+): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${minFractionDigits}`;
+  let formatter = priceFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: minFractionDigits,
+    });
+    priceFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** Format a catalogue price for display, including the VAT disclosure. */
 export function formatPrice(price: BillingPrice, locale = 'he-IL'): string {
   const amount = price.unitAmount / 100;
-  const formatted = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: price.currency,
-    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
+  const formatted = getPriceFormatter(locale, price.currency, amount % 1 === 0 ? 0 : 2).format(
+    amount
+  );
   const period = price.billingInterval === 'year' ? 'לשנה' : 'לחודש';
-  const tax = price.taxInclusive ? 'כולל מע"מ' : 'לא כולל מע"מ';
+  const tax = price.taxInclusive ? 'כולל מע״מ' : 'לא כולל מע״מ';
   return `${formatted} ${period} · ${tax}`;
 }

@@ -477,10 +477,11 @@ const signInWithProvider = async (provider: 'google' | 'apple'): Promise<AuthUse
       return { user: null, error: null, errorKind: null };
     }
 
+    const webOrigin = typeof window !== 'undefined' ? window.location.origin : PUBLIC_SITE_ORIGIN; // origin-ok: web only, native returned above
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: getInviteConfirmationRedirectUrl() ?? window.location.origin, // origin-ok: web only, native returned above
+        redirectTo: getInviteConfirmationRedirectUrl() ?? webOrigin,
       },
     });
 
@@ -588,7 +589,7 @@ export const signOut = async (): Promise<void> => {
  * the /reset-password page, and it is where every device can open the link.
  */
 const emailLinkOrigin = (): string =>
-  isNativePlatform() ? PUBLIC_SITE_ORIGIN : window.location.origin;
+  isNativePlatform() || typeof window === 'undefined' ? PUBLIC_SITE_ORIGIN : window.location.origin;
 
 export const resetPassword = async (email: string): Promise<AuthActionResult> => {
   if (!isSupabaseConfigured() || !supabase) {
@@ -659,14 +660,19 @@ export const updateUserMetadata = async (
     return { error: 'Supabase not configured' };
   }
 
-  const { error } = await supabase.auth.updateUser({ data: metadata });
+  try {
+    const { error } = await supabase.auth.updateUser({ data: metadata });
 
-  if (error) {
-    logger.auth.error('Update user metadata error', error);
-    return { error: error.message };
+    if (error) {
+      logger.auth.error('Update user metadata error', error);
+      return { error: error.message };
+    }
+
+    return { error: null };
+  } catch (err) {
+    logger.auth.error('Update user metadata threw', err);
+    return { error: messageOf(err) };
   }
-
-  return { error: null };
 };
 
 export const onAuthStateChange = (callback: AuthCallback): (() => void) => {

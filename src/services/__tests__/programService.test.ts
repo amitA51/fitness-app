@@ -254,9 +254,9 @@ describe('programService prescription parsing helpers', () => {
   });
 
   it('restRangeHe formats the numeric range with an en-dash and Hebrew unit', () => {
-    expect(restRangeHe('3-5 min')).toBe("3–5 דק'");
-    expect(restRangeHe('2 min')).toBe("2 דק'");
-    expect(restRangeHe('90-120 sec')).toBe("90–120 שנ'");
+    expect(restRangeHe('3-5 min')).toBe('3–5 דק׳');
+    expect(restRangeHe('2 min')).toBe('2 דק׳');
+    expect(restRangeHe('90-120 sec')).toBe('90–120 שנ׳');
   });
 });
 
@@ -275,7 +275,7 @@ describe('programService prescription fields', () => {
     const pe = first?.programExtras;
     // 45° Incline Barbell Press — reps "6-8", rest "3-5 min", warmup "2-3".
     expect(pe?.repRange).toBe('6–8');
-    expect(pe?.restRange).toBe("3–5 דק'");
+    expect(pe?.restRange).toBe('3–5 דק׳');
     expect(pe?.restSecondsMin).toBe(180);
     expect(pe?.restSecondsMax).toBe(300);
     expect(pe?.warmupSets).toBe(2);

@@ -127,11 +127,10 @@ export const savePR = async (pr: PersonalRecord): Promise<void> => {
     recordType: pr.type,
   };
 
-  const user = await resolveCurrentUserOrNull();
-
   // No cloud configured means nothing to sync to and nothing at risk — mirrors
   // syncWithRetry, which returns early in that case rather than queueing.
   if (isSupabaseConfigured()) {
+    const user = await resolveCurrentUserOrNull();
     if (user) {
       const userId = user.id;
       void syncWithRetry(() => syncPersonalRecord(userId, payload), `savePR:${pr.id}`, 3, {
@@ -184,6 +183,9 @@ export const deletePR = async (prId: string): Promise<void> => {
 
   await dbDelete(STORES.PERSONAL_RECORDS, prId);
 
+  // No cloud configured means there is no cloud row to tombstone.
+  if (!isSupabaseConfigured()) return;
+
   const user = await resolveCurrentUserOrNull();
 
   const deletedAt = new Date().toISOString();
@@ -198,9 +200,6 @@ export const deletePR = async (prId: string): Promise<void> => {
     updatedAt: deletedAt,
     deletedAt,
   };
-
-  // No cloud configured means there is no cloud row to tombstone.
-  if (!isSupabaseConfigured()) return;
 
   if (user) {
     void syncWithRetry(() => syncPersonalRecord(user.id, tombstone), `deletePR:${prId}`, 3, {
@@ -243,8 +242,39 @@ export const diffSetAgainstPRs = (
   const est1RM = calculateEst1RM(weight, reps); // canonical: handles reps===1 + rounding
   const newPRs: PersonalRecord[] = [];
 
-  const weightPR = existingPRs.find((pr) => pr.type === 'weight');
-  if (!weightPR || weight > weightPR.weight) {
+  // Single pass to find the TRUE best (maximum) existing PR of each type.
+  // `savePR` appends new UUID rows on every PR break, so `.find()` previously
+  // picked the oldest/lowest historical row and triggered false PRs whenever
+  // a set beat the first record while sitting below the current best.
+  let bestWeightPR: PersonalRecord | null = null;
+  let hasVolumePR = false;
+  let existingVolume = 0;
+  let bestRepsPR: PersonalRecord | null = null;
+
+  for (const pr of existingPRs) {
+    if (pr.type === 'weight') {
+      if (!bestWeightPR || pr.weight > bestWeightPR.weight) {
+        bestWeightPR = pr;
+      }
+    } else if (pr.type === 'volume') {
+      hasVolumePR = true;
+      // Defensive: legacy rows may have weight or maxWeight zeroed, so take the
+      // larger of (maxWeight*reps) and (weight*reps) as the row's volume.
+      const rowVolume = Math.max(
+        (pr.maxWeight || 0) * (pr.reps || 0),
+        (pr.weight || 0) * (pr.reps || 0)
+      );
+      if (rowVolume > existingVolume) {
+        existingVolume = rowVolume;
+      }
+    } else if (pr.type === 'reps') {
+      if (!bestRepsPR || (pr.reps || 0) > (bestRepsPR.reps || 0)) {
+        bestRepsPR = pr;
+      }
+    }
+  }
+
+  if (!bestWeightPR || weight > bestWeightPR.weight) {
     newPRs.push({
       id: crypto.randomUUID(),
       exerciseId,
@@ -258,16 +288,7 @@ export const diffSetAgainstPRs = (
     });
   }
 
-  const volumePR = existingPRs.find((pr) => pr.type === 'volume');
-  // Defensive: legacy rows may have weight or maxWeight zeroed, so take the
-  // larger of (maxWeight*reps) and (weight*reps) as the existing volume.
-  const existingVolume = volumePR
-    ? Math.max(
-        (volumePR.maxWeight || 0) * (volumePR.reps || 0),
-        (volumePR.weight || 0) * (volumePR.reps || 0)
-      )
-    : 0;
-  if (!volumePR || volume > existingVolume) {
+  if (!hasVolumePR || volume > existingVolume) {
     newPRs.push({
       id: crypto.randomUUID(),
       exerciseId,
@@ -283,9 +304,8 @@ export const diffSetAgainstPRs = (
 
   // Reps PR: highest reps at weight ≥ 0.85 × current weight PR
   // (prevents trivial floods at low load — only "real" rep records register).
-  const repsPR = existingPRs.find((pr) => pr.type === 'reps');
-  const weightThreshold = (weightPR?.weight || 0) * 0.85;
-  if (weight >= weightThreshold && (!repsPR || reps > (repsPR.reps || 0))) {
+  const weightThreshold = (bestWeightPR?.weight || 0) * 0.85;
+  if (weight >= weightThreshold && (!bestRepsPR || reps > (bestRepsPR.reps || 0))) {
     newPRs.push({
       id: crypto.randomUUID(),
       exerciseId,
@@ -385,9 +405,7 @@ export const createBatchedPRChecker = async (exerciseIds: string[]): Promise<Bat
 
     if (newPRs.length > 0) {
       cache.set(exerciseId, nextPRs);
-      for (const pr of newPRs) {
-        await savePR(pr);
-      }
+      await Promise.all(newPRs.map((pr) => savePR(pr)));
     }
     return newPR;
   };
@@ -439,7 +457,7 @@ export const calculateEst1RM = (weight: number, reps: number): number => oneRepM
 // Get PR history for an exercise (sorted by date)
 export const getPRHistory = async (exerciseId: string): Promise<PersonalRecord[]> => {
   const prs = await getPRsForExercise(exerciseId);
-  return prs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  return [...prs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 };
 
 // Get best PR for each type for an exercise
@@ -447,26 +465,35 @@ export const getBestPRs = async (
   exerciseId: string
 ): Promise<Record<string, PersonalRecord | null>> => {
   const prs = await getPRsForExercise(exerciseId);
+  let bestWeight: PersonalRecord | null = null;
+  let bestVolume: PersonalRecord | null = null;
+  let bestVolumeScore = Number.NEGATIVE_INFINITY;
+
+  for (const pr of prs) {
+    if (pr.type === 'weight') {
+      if (!bestWeight || pr.weight > bestWeight.weight) {
+        bestWeight = pr;
+      }
+    } else if (pr.type === 'volume') {
+      const score = pr.value ?? pr.weight * pr.reps;
+      if (!bestVolume || score > bestVolumeScore) {
+        bestVolume = pr;
+        bestVolumeScore = score;
+      }
+    }
+  }
+
   return {
-    weight: prs.filter((p) => p.type === 'weight').sort((a, b) => b.weight - a.weight)[0] || null,
-    volume:
-      prs
-        .filter((p) => p.type === 'volume')
-        .sort((a, b) => (b.value ?? b.weight * b.reps) - (a.value ?? a.weight * a.reps))[0] || null,
+    weight: bestWeight,
+    volume: bestVolume,
   };
 };
 
 // Rebuild PRs from session history (for migration/repair)
 export const rebuildPRsFromHistory = async (sessions: WorkoutSession[]): Promise<number> => {
   const prMap = calculatePRsFromHistory(sessions);
-  let count = 0;
-
-  for (const pr of prMap.values()) {
-    await savePR(pr);
-    count++;
-  }
-
-  return count;
+  await Promise.all(Array.from(prMap.values(), (pr) => savePR(pr)));
+  return prMap.size;
 };
 
 // ============================================================================
@@ -475,10 +502,10 @@ export const rebuildPRsFromHistory = async (sessions: WorkoutSession[]): Promise
 
 export const getExerciseNames = (): string[] => {
   // Returns a list of exercise names for autocomplete
-  const stored = localStorage.getItem('personalExercises');
-  if (!stored) return [];
-
+  if (typeof localStorage === 'undefined') return [];
   try {
+    const stored = localStorage.getItem('personalExercises');
+    if (!stored) return [];
     const exercises = safeJsonParseOr<{ name: string }[]>(stored, []);
     return exercises.map((e: { name: string }) => e.name);
   } catch {
@@ -489,10 +516,10 @@ export const getExerciseNames = (): string[] => {
 export const getExerciseByName = (
   name: string
 ): { id: string; name: string; muscleGroup?: string } | null => {
-  const stored = localStorage.getItem('personalExercises');
-  if (!stored) return null;
-
+  if (typeof localStorage === 'undefined') return null;
   try {
+    const stored = localStorage.getItem('personalExercises');
+    if (!stored) return null;
     const exercises = safeJsonParseOr<{ id: string; name: string; muscleGroup?: string }[]>(
       stored,
       []
@@ -643,15 +670,15 @@ export function getPRDisplayText(pr: PersonalRecord): string {
   const est1RM = calculateEst1RM(pr.weight, pr.reps);
   const parts: string[] = [];
   if (pr.type === 'weight') {
-    parts.push(`${pr.weight} ק"ג`);
+    parts.push(`${pr.weight} ק״ג`);
   } else if (pr.type === 'volume') {
-    parts.push(`${vol.toLocaleString()} ק"ג נפח`);
+    parts.push(`${vol.toLocaleString()} ק״ג נפח`);
   }
   if (pr.reps > 1) {
     parts.push(`${pr.reps} חזרות`);
   }
   if (est1RM > pr.weight) {
-    parts.push(`1RM ~${est1RM} ק"ג`);
+    parts.push(`1RM ~${est1RM} ק״ג`);
   }
   return parts.join(' | ');
 }

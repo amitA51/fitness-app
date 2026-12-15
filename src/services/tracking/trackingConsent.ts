@@ -25,6 +25,8 @@ export const CONSENT_VERSION = '2026-06-09';
 
 type Listener = (consent: TrackingConsent) => void;
 const listeners = new Set<Listener>();
+/** Session-only fallback used ONLY when localStorage writes/reads throw (private mode / quota). */
+let inMemoryFallback: TrackingConsent | null = null;
 
 /** True when the browser sends a Global Privacy Control opt-out signal. */
 export function isGpcEnabled(): boolean {
@@ -47,19 +49,23 @@ function defaultConsent(): TrackingConsent {
 export function getTrackingConsent(): TrackingConsent {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultConsent();
-    const parsed = JSON.parse(raw) as Partial<TrackingConsent>;
+    if (!raw) return inMemoryFallback ?? defaultConsent();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return defaultConsent();
+    }
+    const record = parsed as Partial<TrackingConsent>;
     // A version bump invalidates a prior decision → re-prompt.
-    if (parsed.version !== CONSENT_VERSION) return defaultConsent();
+    if (record.version !== CONSENT_VERSION) return defaultConsent();
     return {
       necessary: true,
-      analytics: Boolean(parsed.analytics),
-      marketing: Boolean(parsed.marketing),
+      analytics: Boolean(record.analytics),
+      marketing: Boolean(record.marketing),
       version: CONSENT_VERSION,
-      decidedAt: parsed.decidedAt ?? null,
+      decidedAt: typeof record.decidedAt === 'string' ? record.decidedAt : null,
     };
   } catch {
-    return defaultConsent();
+    return inMemoryFallback ?? defaultConsent();
   }
 }
 
@@ -82,9 +88,12 @@ export function setTrackingConsent(choice: { analytics: boolean; marketing: bool
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    // Storage succeeded: let localStorage remain authoritative (so clears/resets work cleanly).
+    inMemoryFallback = null;
   } catch {
-    // Storage may be unavailable (private mode) — consent still applies in-memory
-    // for this session via the listener notification below.
+    // Storage may be unavailable (private mode / quota) — retain consent in memory
+    // for this session so getTrackingConsent() agrees with the notified listeners.
+    inMemoryFallback = next;
   }
   for (const listener of listeners) listener(next);
 }

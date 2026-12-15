@@ -70,6 +70,10 @@ export const MIRRORED_LOCAL_KEYS = [
   // (services/running/cardioPrefs.ts, services/running/goals.ts).
   'cardio_prefs_v1',
   'running_goal_v1',
+  // User-saved meal templates (nutritionService) and custom weekly volume
+  // landmarks (analytics/volumeLandmarks): both call mirrorLocalKey on save.
+  'sparkos_meal_templates',
+  'sparkos_volume_landmarks_v1',
 ] as const;
 
 /**

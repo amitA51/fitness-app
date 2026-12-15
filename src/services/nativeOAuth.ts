@@ -110,7 +110,9 @@ export const startNativeGoogleSignIn = () => startNativeSignIn('google');
 
 const reportFailure = (message: string): void => {
   logger.auth.warn('Native sign-in did not complete', message);
-  window.dispatchEvent(new CustomEvent(NATIVE_AUTH_ERROR_EVENT, { detail: message }));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(NATIVE_AUTH_ERROR_EVENT, { detail: message }));
+  }
 };
 
 /** Exported for tests; the app reaches it through installNativeAuthCallback. */
@@ -147,17 +149,21 @@ export async function finishNativeSignIn(url: string): Promise<void> {
     return;
   }
 
-  const exchanged = await inFlight.client.auth.exchangeCodeForSession(callback.code);
-  const session = exchanged.data?.session;
-  if (exchanged.error || !session) {
-    reportFailure(exchanged.error?.message ?? 'no_session');
-    return;
+  try {
+    const exchanged = await inFlight.client.auth.exchangeCodeForSession(callback.code);
+    const session = exchanged.data?.session;
+    if (exchanged.error || !session) {
+      reportFailure(exchanged.error?.message ?? 'no_session');
+      return;
+    }
+    const { error } = await supabase.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    });
+    if (error) reportFailure(error.message);
+  } catch (err) {
+    reportFailure(err instanceof Error ? err.message : 'exchange_failed');
   }
-  const { error } = await supabase.auth.setSession({
-    access_token: session.access_token,
-    refresh_token: session.refresh_token,
-  });
-  if (error) reportFailure(error.message);
 }
 
 let installed = false;

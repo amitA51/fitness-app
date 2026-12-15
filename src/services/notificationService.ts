@@ -54,13 +54,17 @@ export function saveNotificationConfig(config: Partial<NotificationConfig>): Not
 }
 
 export async function requestNotificationPermission(): Promise<boolean> {
-  if (!('Notification' in window)) return false;
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
 
   if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') return false;
 
-  const result = await Notification.requestPermission();
-  return result === 'granted';
+  try {
+    const result = await Notification.requestPermission();
+    return result === 'granted';
+  } catch {
+    return false;
+  }
 }
 
 export async function showNotification(
@@ -69,7 +73,13 @@ export async function showNotification(
   icon?: string,
   tag?: string
 ): Promise<void> {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
 
   const options: NotificationOptions = {
     body,
@@ -94,8 +104,10 @@ export async function showNotification(
     // Fall through to the constructor fallback below.
   }
 
-  if ('Notification' in window) {
+  try {
     new Notification(title, options);
+  } catch {
+    // Chrome Android / iOS throws Illegal constructor when SW is absent.
   }
 }
 
@@ -107,7 +119,13 @@ export async function showNotification(
  * responsible for permission gating and for closing it on return/skip.
  */
 export async function showRestEndNotification(body: string, vibrate?: number[]): Promise<void> {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
 
   const options: NotificationOptions & { renotify?: boolean } = {
     body,
@@ -129,8 +147,10 @@ export async function showRestEndNotification(body: string, vibrate?: number[]):
     // Fall through to the constructor fallback below.
   }
 
-  if ('Notification' in window) {
+  try {
     new Notification('המנוחה הסתיימה', options);
+  } catch {
+    // Chrome Android / iOS throws Illegal constructor when SW is absent.
   }
 }
 
@@ -185,6 +205,7 @@ export function checkMissedWorkouts(lastWorkoutDate: string | null): void {
   // unconditionally from main.tsx, making the toggle a no-op.
   if (!config.workoutReminderEnabled) return;
   const last = new Date(lastWorkoutDate);
+  if (Number.isNaN(last.getTime())) return;
   const now = new Date();
   const diffDays = Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
 

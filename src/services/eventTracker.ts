@@ -14,17 +14,46 @@ interface AnalyticsStore {
   pageViews: Record<string, number>;
 }
 
-const DEFAULT_STORE: AnalyticsStore = { events: [], sessionStart: Date.now(), pageViews: {} };
+function createDefaultStore(): AnalyticsStore {
+  return { events: [], sessionStart: Date.now(), pageViews: {} };
+}
 
 function getStore(): AnalyticsStore {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return { ...DEFAULT_STORE, sessionStart: Date.now() };
-  return safeJsonParse<AnalyticsStore>(raw) ?? { ...DEFAULT_STORE, sessionStart: Date.now() };
+  if (typeof localStorage === 'undefined') return createDefaultStore();
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return createDefaultStore();
+  }
+  if (!raw) return createDefaultStore();
+
+  const parsed = safeJsonParse<Partial<AnalyticsStore>>(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return createDefaultStore();
+  }
+
+  return {
+    events: Array.isArray(parsed.events) ? parsed.events : [],
+    sessionStart:
+      typeof parsed.sessionStart === 'number' && Number.isFinite(parsed.sessionStart)
+        ? parsed.sessionStart
+        : Date.now(),
+    pageViews:
+      parsed.pageViews && typeof parsed.pageViews === 'object' && !Array.isArray(parsed.pageViews)
+        ? { ...parsed.pageViews }
+        : {},
+  };
 }
 
 function save(store: AnalyticsStore): void {
-  const trimmed = { ...store, events: store.events.slice(-500) };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const trimmed = { ...store, events: store.events.slice(-500) };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Quota exceeded or private browsing — telemetry must never crash the app.
+  }
 }
 
 export function trackEvent(name: string, props?: Record<string, string | number>): void {

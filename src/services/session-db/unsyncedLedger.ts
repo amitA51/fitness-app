@@ -7,7 +7,7 @@
  */
 
 import { logger } from '../../utils/logger';
-import { STORES, dbDelete, dbGetAll, dbPut } from '../indexedDBCore';
+import { STORES, dbDelete, dbGetAll, dbPut, initDB } from '../indexedDBCore';
 
 /**
  * True when a record carries a soft-delete tombstone (deletedAt set).
@@ -131,6 +131,86 @@ export const clearUnsyncedRecordMarker = async (store: string, recordId: string)
   }
 };
 
+/**
+ * Mark many local records unsynced in a single IndexedDB transaction.
+ * Best-effort: never blocks the caller.
+ */
+export const markRecordsUnsyncedBatch = async (
+  entries: readonly { store: string; recordId: string }[]
+): Promise<void> => {
+  const valid = entries.filter((entry) => entry.store && entry.recordId);
+  if (valid.length === 0) return;
+
+  const now = new Date().toISOString();
+  const markers: UnsyncedMarkerRow[] = valid.map(({ store, recordId }) => ({
+    tag: markerTag(store, recordId),
+    store,
+    recordId,
+    ...(store === STORES.WORKOUT_SESSIONS ? { sessionId: recordId } : {}),
+    createdAt: now,
+    retryCount: 0,
+  }));
+
+  try {
+    if (typeof initDB === 'function') {
+      const db = await initDB();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORES.PENDING_SYNC, 'readwrite');
+        const store = tx.objectStore(STORES.PENDING_SYNC);
+        for (const marker of markers) store.put(marker);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Pending sync marker batch aborted'));
+      });
+      return;
+    }
+    await Promise.all(markers.map((marker) => dbPut(STORES.PENDING_SYNC, marker)));
+  } catch (err) {
+    logger.sync.warn('Could not record unsynced-record markers in batch', {
+      count: valid.length,
+      err,
+    });
+  }
+};
+
+/**
+ * Clear many unsynced-record markers for one store in a single IndexedDB transaction.
+ * Best-effort: never blocks the caller.
+ */
+export const clearUnsyncedRecordMarkersBatch = async (
+  store: string,
+  recordIds: readonly string[]
+): Promise<void> => {
+  if (!store || recordIds.length === 0) return;
+  const tags: string[] = [];
+  for (const recordId of recordIds) {
+    if (recordId) tags.push(markerTag(store, recordId));
+  }
+  if (tags.length === 0) return;
+
+  try {
+    if (typeof initDB === 'function') {
+      const db = await initDB();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORES.PENDING_SYNC, 'readwrite');
+        const objectStore = tx.objectStore(STORES.PENDING_SYNC);
+        for (const tag of tags) objectStore.delete(tag);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Pending sync clear batch aborted'));
+      });
+      return;
+    }
+    await Promise.all(tags.map((tag) => dbDelete(STORES.PENDING_SYNC, tag)));
+  } catch (err) {
+    logger.sync.warn('Could not clear unsynced-record markers in batch', {
+      store,
+      count: tags.length,
+      err,
+    });
+  }
+};
+
 export const markSessionUnsynced = (sessionId: string): Promise<void> =>
   markRecordUnsynced(STORES.WORKOUT_SESSIONS, sessionId);
 
@@ -146,10 +226,12 @@ export const getUnsyncedRecords = async (): Promise<UnsyncedRecordRef[]> => {
     const refs = await readMarkers();
     if (refs.length === 0) return [];
 
+    const uniqueStores = [...new Set(refs.map((ref) => ref.store))];
+    const storeLiveLists = await Promise.all(uniqueStores.map((store) => liveIdsForStore(store)));
     const live = new Map<string, Set<string> | null>();
-    for (const store of new Set(refs.map((ref) => ref.store))) {
-      live.set(store, await liveIdsForStore(store));
-    }
+    uniqueStores.forEach((store, idx) => {
+      live.set(store, storeLiveLists[idx] ?? null);
+    });
 
     return refs.filter((ref) => {
       const ids = live.get(ref.store);

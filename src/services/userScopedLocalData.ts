@@ -84,6 +84,9 @@ export const USER_SCOPED_STORAGE_REGISTRY = {
     // Wave 3/4 user-scoped keys registered upfront so account switches stay clean.
     'sparkos_meal_templates',
     'sparkos_volume_landmarks',
+    'sparkos_volume_landmarks_v1',
+    'sparkos_local_mirror_stamps',
+    'sparkos_program_swaps_meta',
     'sparkos_ai_consent_coach',
     'sparkos_ai_consent_workout_builder',
     'sparkos_ai_consent_debrief',
@@ -176,13 +179,19 @@ export const clearUserScopedLocalData = async (
 ): Promise<void> => {
   const failures: string[] = [];
 
-  for (const store of USER_SCOPED_STORAGE_REGISTRY.indexedDbStores) {
-    try {
-      await dbClear(store);
-    } catch (err) {
-      logger.app.warn(`Auth cleanup: failed to clear IndexedDB store "${store}"`, err);
-      failures.push(`indexedDB:${store}`);
-    }
+  const storeFailures = await Promise.all(
+    USER_SCOPED_STORAGE_REGISTRY.indexedDbStores.map(async (store) => {
+      try {
+        await dbClear(store);
+        return null;
+      } catch (err) {
+        logger.app.warn(`Auth cleanup: failed to clear IndexedDB store "${store}"`, err);
+        return `indexedDB:${store}`;
+      }
+    })
+  );
+  for (const failure of storeFailures) {
+    if (failure) failures.push(failure);
   }
 
   if (typeof window !== 'undefined') {

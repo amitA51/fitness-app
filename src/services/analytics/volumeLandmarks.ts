@@ -437,10 +437,16 @@ function buildCoachingVerdict(entries: readonly MuscleVolumeEntry[], totalSets: 
     return 'טרם נרשמו סטים של כוח בתקופה שנבחרה.';
   }
 
-  const optimal = entries.filter((m) => m.zone === 'optimal_mav');
-  const above = entries.filter((m) => m.zone === 'above_mrv');
-  const approaching = entries.filter((m) => m.zone === 'approaching_mrv');
-  const below = entries.filter((m) => m.zone === 'below_mev');
+  const optimal: MuscleVolumeEntry[] = [];
+  const above: MuscleVolumeEntry[] = [];
+  const approaching: MuscleVolumeEntry[] = [];
+  const below: MuscleVolumeEntry[] = [];
+  for (const m of entries) {
+    if (m.zone === 'optimal_mav') optimal.push(m);
+    else if (m.zone === 'above_mrv') above.push(m);
+    else if (m.zone === 'approaching_mrv') approaching.push(m);
+    else below.push(m);
+  }
 
   const parts: string[] = [];
 
@@ -600,11 +606,19 @@ export function computeVolumeLandmarks(
     };
   });
 
-  const totalSets = round1(muscles.reduce((sum, m) => sum + m.sets, 0));
-  const optimalCount = muscles.filter((m) => m.zone === 'optimal_mav').length;
-  const belowMevCount = muscles.filter((m) => m.zone === 'below_mev').length;
-  const approachingMrvCount = muscles.filter((m) => m.zone === 'approaching_mrv').length;
-  const aboveMrvCount = muscles.filter((m) => m.zone === 'above_mrv').length;
+  let rawTotalSets = 0;
+  let optimalCount = 0;
+  let belowMevCount = 0;
+  let approachingMrvCount = 0;
+  let aboveMrvCount = 0;
+  for (const m of muscles) {
+    rawTotalSets += m.sets;
+    if (m.zone === 'optimal_mav') optimalCount++;
+    else if (m.zone === 'below_mev') belowMevCount++;
+    else if (m.zone === 'approaching_mrv') approachingMrvCount++;
+    else aboveMrvCount++;
+  }
+  const totalSets = round1(rawTotalSets);
 
   return {
     period,

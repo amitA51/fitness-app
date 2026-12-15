@@ -80,7 +80,12 @@ export async function recordWeighInFromProfile(
 ): Promise<void> {
   if (!isRecordableProfileWeight(weightKg)) return;
   const sameDay: BodyWeightEntry[] = await getBodyWeightsByDateRange(date, date);
-  const current = [...sameDay].sort(compareWeighInsNewestFirst)[0];
+  let current: BodyWeightEntry | undefined;
+  for (const entry of sameDay) {
+    if (!current || compareWeighInsNewestFirst(entry, current) < 0) {
+      current = entry;
+    }
+  }
   if (!current) {
     await addBodyWeight({ date, weight: weightKg });
     return;

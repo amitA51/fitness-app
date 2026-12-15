@@ -69,7 +69,10 @@ export function buildWorkoutSession(input: BuildSessionInput): BuildSessionResul
     })
   );
 
-  const sessionDurationSec = Math.floor((now - startTimestamp - totalPausedTime) / 1000);
+  const sessionDurationSec = Math.max(
+    0,
+    Math.floor((now - startTimestamp - totalPausedTime) / 1000)
+  );
   const totalVolume = workoutExercises.reduce(
     (sum, ex) => sum + ex.sets.reduce((setSum, s) => setSum + setVolume(s), 0),
     0

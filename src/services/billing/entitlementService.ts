@@ -21,23 +21,21 @@ interface CurrentEntitlementRow {
   current_period_end: string | null;
 }
 
-const VALID_PLANS: readonly Plan[] = ['free', 'pro_monthly', 'pro_yearly'];
-const VALID_STATUSES: readonly EntitlementStatus[] = [
+const VALID_PLANS: ReadonlySet<string> = new Set<Plan>(['free', 'pro_monthly', 'pro_yearly']);
+const VALID_STATUSES: ReadonlySet<string> = new Set<EntitlementStatus>([
   'active',
   'trialing',
   'past_due',
   'canceled',
   'expired',
-];
+]);
 
 function toPlan(value: string): Plan {
-  return (VALID_PLANS as readonly string[]).includes(value) ? (value as Plan) : 'free';
+  return VALID_PLANS.has(value) ? (value as Plan) : 'free';
 }
 
 function toStatus(value: string): EntitlementStatus {
-  return (VALID_STATUSES as readonly string[]).includes(value)
-    ? (value as EntitlementStatus)
-    : 'active';
+  return VALID_STATUSES.has(value) ? (value as EntitlementStatus) : 'active';
 }
 
 /**
@@ -47,24 +45,29 @@ function toStatus(value: string): EntitlementStatus {
 export async function getEntitlement(): Promise<Entitlement> {
   if (!supabase) return FREE_ENTITLEMENT;
 
-  const user = await getCurrentUser();
-  if (!user) return FREE_ENTITLEMENT;
+  try {
+    const user = await getCurrentUser();
+    if (!user) return FREE_ENTITLEMENT;
 
-  const { data, error } = await supabase.rpc('current_entitlement');
-  if (error) {
-    logger.db.error('current_entitlement failed', error);
+    const { data, error } = await supabase.rpc('current_entitlement');
+    if (error) {
+      logger.db.error('current_entitlement failed', error);
+      return FREE_ENTITLEMENT;
+    }
+
+    const rows = (data ?? []) as CurrentEntitlementRow[];
+    const row = rows[0];
+    if (!row) return FREE_ENTITLEMENT;
+
+    return {
+      plan: toPlan(row.plan),
+      status: toStatus(row.status),
+      currentPeriodEnd: row.current_period_end,
+    };
+  } catch (err) {
+    logger.db.error('getEntitlement threw; falling back to free', err);
     return FREE_ENTITLEMENT;
   }
-
-  const rows = (data ?? []) as CurrentEntitlementRow[];
-  const row = rows[0];
-  if (!row) return FREE_ENTITLEMENT;
-
-  return {
-    plan: toPlan(row.plan),
-    status: toStatus(row.status),
-    currentPeriodEnd: row.current_period_end,
-  };
 }
 
 /**

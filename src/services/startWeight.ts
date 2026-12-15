@@ -255,8 +255,11 @@ export function floorToImplement(kg: number, implement: Implement): number | nul
     return v >= BAR_KG ? v : null;
   }
   if (implement === 'kettlebell') {
-    const fits = KETTLEBELLS.filter((k) => k <= kg + 1e-9);
-    return fits.length ? (fits[fits.length - 1] ?? null) : null;
+    for (let i = KETTLEBELLS.length - 1; i >= 0; i--) {
+      const k = KETTLEBELLS[i]!;
+      if (k <= kg + 1e-9) return k;
+    }
+    return null;
   }
   const v = kg < 10 ? Math.floor(kg / 2 + 1e-9) * 2 : Math.floor(kg / 2.5 + 1e-9) * 2.5;
   return v >= 2 ? v : null;

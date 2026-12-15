@@ -18,6 +18,31 @@ const loadSupabaseSync = (): Promise<typeof import('../supabaseSync')> => {
 };
 
 export async function getSyncFn(type: MutationType, payload: unknown, userId: string) {
+  // Handle routes that do not use supabaseSync BEFORE loading it (async-defer-await).
+  if (type === 'water:create') {
+    return async () => {
+      const { syncWaterEntryToCloud } = await import('../waterService');
+      await syncWaterEntryToCloud(
+        userId,
+        payload as { id: string; date: string; amountMl: number; createdAt: string }
+      );
+    };
+  }
+  if (type === 'water:delete') {
+    return async () => {
+      const { deleteCloudWaterEntry } = await import('../waterService');
+      await deleteCloudWaterEntry(userId, payload as string);
+    };
+  }
+  if (type === 'schedule:reconcile') {
+    return async () => {
+      const { reconcileScheduleForSession } = await import('../coach/scheduleService');
+      await reconcileScheduleForSession(
+        payload as Parameters<typeof reconcileScheduleForSession>[0]
+      );
+    };
+  }
+
   const {
     syncWorkoutTemplate,
     deleteCloudWorkoutTemplate,
@@ -87,26 +112,6 @@ export async function getSyncFn(type: MutationType, payload: unknown, userId: st
       return () => syncAIConversation(userId, payload as Parameters<typeof syncAIConversation>[1]);
     case 'ai:delete':
       return () => softDeleteCloudAIConversation(userId, payload as string);
-    case 'water:create':
-      return async () => {
-        const { syncWaterEntryToCloud } = await import('../waterService');
-        await syncWaterEntryToCloud(
-          userId,
-          payload as { id: string; date: string; amountMl: number; createdAt: string }
-        );
-      };
-    case 'water:delete':
-      return async () => {
-        const { deleteCloudWaterEntry } = await import('../waterService');
-        await deleteCloudWaterEntry(userId, payload as string);
-      };
-    case 'schedule:reconcile':
-      return async () => {
-        const { reconcileScheduleForSession } = await import('../coach/scheduleService');
-        await reconcileScheduleForSession(
-          payload as Parameters<typeof reconcileScheduleForSession>[0]
-        );
-      };
     default:
       return null;
   }

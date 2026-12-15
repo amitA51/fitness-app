@@ -5,6 +5,7 @@
 
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { logger } from '../utils/logger';
+import { serverNowIso } from './serverClock';
 import {
   toBodyWeightRow,
   toExerciseRow,
@@ -101,7 +102,7 @@ export const deleteCloudWorkoutTemplate = async (userId: string, id: string): Pr
 
   const { error } = await supabase
     .from('workout_templates')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -194,7 +195,7 @@ export const deleteCloudWorkoutSession = async (userId: string, id: string): Pro
 
   const { error } = await supabase
     .from('workout_sessions')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -261,7 +262,7 @@ export const deleteCloudPersonalExercise = async (userId: string, id: string): P
 
   const { error } = await supabase
     .from('personal_exercises')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -314,7 +315,7 @@ export const deleteCloudBodyWeight = async (userId: string, id: string): Promise
 
   const { error } = await supabase
     .from('body_weight')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -371,7 +372,7 @@ export const deleteCloudBodyMeasurement = async (userId: string, id: string): Pr
 
   const { error } = await supabase
     .from('body_measurements')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -456,7 +457,7 @@ export const deleteCloudPersonalRecord = async (userId: string, id: string): Pro
 
   const { error } = await supabase
     .from('personal_records')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -517,7 +518,7 @@ export const deleteCloudRecoveryLog = async (userId: string, id: string): Promis
 
   const { error } = await supabase
     .from('recovery_logs')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 
@@ -578,7 +579,7 @@ export const deleteCloudNutritionLog = async (userId: string, id: string): Promi
 
   const { error } = await supabase
     .from('nutrition_logs')
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: serverNowIso() })
     .eq('id', id)
     .eq('user_id', userId);
 

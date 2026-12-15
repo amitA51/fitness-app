@@ -66,6 +66,7 @@ const announce = (displayName: string): void => {
 
 /** Subscribe to display-name changes made outside the public editor. Returns unsubscribe. */
 export function onDisplayNameUpdated(listener: (displayName: string) => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
   const handler = (e: Event) => {
     const detail = (e as CustomEvent<unknown>).detail;
     if (typeof detail === 'string') listener(detail);

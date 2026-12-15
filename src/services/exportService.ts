@@ -4,6 +4,17 @@ import { logger } from '../utils/logger';
 import { exerciseVolume, setVolume } from '../utils/workoutMath';
 import { STORES, dbGetAll } from './indexedDBCore';
 
+const HE_DATE_FORMATTER = new Intl.DateTimeFormat('he-IL');
+const HE_LONG_DATE_FORMATTER = new Intl.DateTimeFormat('he-IL', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+function formatHeDate(date: Date, formatter: Intl.DateTimeFormat): string {
+  return Number.isNaN(date.getTime()) ? '' : formatter.format(date);
+}
+
 // CSV Export
 export function exportWorkoutHistoryCSV(sessions: WorkoutSession[]): void {
   const headers = [
@@ -21,27 +32,27 @@ export function exportWorkoutHistoryCSV(sessions: WorkoutSession[]): void {
   ];
   const rows: string[][] = [];
 
-  sessions.forEach((session) => {
-    const date = session.date || new Date(session.startTime).toLocaleDateString('he-IL');
-    session.exercises?.forEach((exercise) => {
-      exercise.sets?.forEach((set) => {
-        if (set.isWarmup) return;
+  for (const session of sessions) {
+    const date = session.date || formatHeDate(new Date(session.startTime), HE_DATE_FORMATTER);
+    for (const exercise of session.exercises ?? []) {
+      for (const set of exercise.sets ?? []) {
+        if (set.isWarmup) continue;
         rows.push([
           date,
-          exercise.exerciseName || exercise.id,
-          set.setNumber.toString(),
-          set.reps.toString(),
-          set.weight.toString(),
-          setVolume(set).toString(),
-          set.rpe?.toString() || '',
+          exercise.exerciseName || exercise.id || '',
+          String(set.setNumber ?? ''),
+          String(set.reps ?? 0),
+          String(set.weight ?? 0),
+          String(setVolume(set)),
+          set.rpe != null ? String(set.rpe) : '',
           set.duration ? String(Math.round(set.duration)) : '',
           set.distanceKm ? set.distanceKm.toFixed(2) : '',
           set.avgHr ? String(set.avgHr) : '',
           set.notes || '',
         ]);
-      });
-    });
-  });
+      }
+    }
+  }
 
   downloadCSV(headers, rows, `workout-history-${todayStr()}.csv`);
 }
@@ -50,26 +61,27 @@ export function exportNutritionCSV(entries: MealEntry[]): void {
   const headers = ['תאריך', 'שם ארוחה', 'סוג', 'קלוריות', 'חלבון', 'פחמימות', 'שומן'];
   const rows: string[][] = [];
 
-  entries.forEach((entry) => {
-    entry.meals?.forEach((meal) => {
+  for (const entry of entries) {
+    for (const meal of entry.meals ?? []) {
+      const macros = meal.totalMacros;
       rows.push([
-        entry.date,
-        entry.name,
-        meal.name,
-        meal.totalMacros.calories.toString(),
-        meal.totalMacros.protein.toString(),
-        meal.totalMacros.carbs.toString(),
-        meal.totalMacros.fat.toString(),
+        entry.date || '',
+        entry.name || '',
+        meal.name || '',
+        String(macros?.calories ?? 0),
+        String(macros?.protein ?? 0),
+        String(macros?.carbs ?? 0),
+        String(macros?.fat ?? 0),
       ]);
-    });
-  });
+    }
+  }
 
   downloadCSV(headers, rows, `nutrition-history-${todayStr()}.csv`);
 }
 
 export function exportBodyWeightCSV(entries: BodyWeightEntry[]): void {
   const headers = ['תאריך', 'משקל', 'הערות'];
-  const rows = entries.map((e) => [e.date, e.weight.toString(), e.notes || '']);
+  const rows = entries.map((e) => [e.date || '', String(e.weight ?? ''), e.notes || '']);
 
   downloadCSV(headers, rows, `body-weight-${todayStr()}.csv`);
 }
@@ -77,61 +89,55 @@ export function exportBodyWeightCSV(entries: BodyWeightEntry[]): void {
 // Full weekly report as text (can be shared)
 export async function generateWeeklyReport(): Promise<string> {
   const sessions = await dbGetAll<WorkoutSession>(STORES.WORKOUT_SESSIONS);
-  const oneWeekAgo = new Date();
+  const now = new Date();
+  const oneWeekAgo = new Date(now);
   oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+  const oneWeekAgoMs = oneWeekAgo.getTime();
 
   const weekSessions = sessions
-    .filter((s) => s.status === 'completed' && new Date(s.startTime) >= oneWeekAgo)
+    .filter((s) => s.status === 'completed' && new Date(s.startTime).getTime() >= oneWeekAgoMs)
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 
-  const totalVolume = weekSessions.reduce((sum, s) => sum + (s.totalVolume || 0), 0);
-  const totalDuration = weekSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
-  const totalSets = weekSessions.reduce(
-    (sum, s) =>
-      sum +
-      (s.exercises || []).reduce(
-        (es, ex) => es + (ex.sets || []).filter((set) => set.isCompleted && !set.isWarmup).length,
-        0
-      ),
-    0
-  );
-
+  let totalVolume = 0;
+  let totalDuration = 0;
+  let totalSets = 0;
   const muscleGroups = new Set<string>();
-  weekSessions.forEach((s) =>
-    (s.exercises || []).forEach((e) => {
+  const detailBlocks: string[] = [];
+
+  for (const s of weekSessions) {
+    totalVolume += s.totalVolume || 0;
+    totalDuration += s.duration || 0;
+
+    const date = formatHeDate(new Date(s.startTime), HE_LONG_DATE_FORMATTER);
+    const exerciseLines: string[] = [];
+
+    for (const e of s.exercises ?? []) {
       const m = e.muscleGroup || e.targetMuscle;
       if (m) muscleGroups.add(m);
-    })
-  );
+
+      for (const set of e.sets ?? []) {
+        if (set.isCompleted && !set.isWarmup) totalSets++;
+      }
+
+      const vol = exerciseVolume(e);
+      exerciseLines.push(`  • ${e.exerciseName || e.id}: ${vol.toLocaleString()} ק״ג`);
+    }
+
+    detailBlocks.push(`${date}:\n${exerciseLines.join('\n')}`);
+  }
 
   const avgDuration =
     weekSessions.length > 0 ? Math.round(totalDuration / 60 / weekSessions.length) : 0;
-
-  const exerciseDetails = weekSessions
-    .map((s) => {
-      const date = new Date(s.startTime).toLocaleDateString('he-IL', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      });
-      const exercises = (s.exercises || [])
-        .map((e) => {
-          const vol = exerciseVolume(e);
-          return `  • ${e.exerciseName}: ${vol.toLocaleString()} ק"ג`;
-        })
-        .join('\n');
-      return `${date}:\n${exercises}`;
-    })
-    .join('\n\n');
+  const exerciseDetails = detailBlocks.join('\n\n');
 
   return `דוח שבועי · SparkOS Fitness
 
-תקופה: ${new Date(oneWeekAgo).toLocaleDateString('he-IL')} — ${new Date().toLocaleDateString('he-IL')}
+תקופה: ${formatHeDate(oneWeekAgo, HE_DATE_FORMATTER)} — ${formatHeDate(now, HE_DATE_FORMATTER)}
 
 סיכום:
 אימונים: ${weekSessions.length}
 זמן ממוצע: ${avgDuration} דקות
-נפח כולל: ${totalVolume.toLocaleString()} ק"ג
+נפח כולל: ${totalVolume.toLocaleString()} ק״ג
 סטים: ${totalSets}
 שרירים: ${Array.from(muscleGroups).join(', ')}
 
@@ -154,6 +160,21 @@ function escapeCSVCell(cell: string): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function downloadCSV(headers: string[], rows: string[][], filename: string): void {
   const bom = '\uFEFF'; // BOM for Hebrew support in Excel
   const csv =
@@ -163,15 +184,7 @@ function downloadCSV(headers: string[], rows: string[][], filename: string): voi
       ...rows.map((row) => row.map(escapeCSVCell).join(',')),
     ].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerBlobDownload(blob, filename);
 }
 
 /**
@@ -182,22 +195,14 @@ export function downloadCloudDsarExport(payload: unknown): string {
   const filename = `sparkos-cloud-data-${todayStr()}.json`;
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerBlobDownload(blob, filename);
 
   return filename;
 }
 
 // Share via Web Share API
 export async function shareReport(reportText: string): Promise<boolean> {
-  if (!navigator.share) return false;
+  if (typeof navigator === 'undefined' || !navigator.share) return false;
 
   try {
     await navigator.share({
@@ -212,6 +217,7 @@ export async function shareReport(reportText: string): Promise<boolean> {
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.clipboard) return false;
   try {
     await navigator.clipboard.writeText(text);
     return true;

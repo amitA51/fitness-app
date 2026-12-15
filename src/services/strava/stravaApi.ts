@@ -21,7 +21,7 @@ export type StravaCallError =
 
 export type StravaResult<T> = ({ ok: true } & T) | { ok: false; error: StravaCallError };
 
-const KNOWN_ERRORS: readonly StravaCallError[] = [
+const KNOWN_ERRORS: ReadonlySet<string> = new Set<StravaCallError>([
   'not_configured',
   'unauthenticated',
   'rate_limited',
@@ -30,23 +30,36 @@ const KNOWN_ERRORS: readonly StravaCallError[] = [
   'expired',
   'denied',
   'scope',
-];
+]);
+
+const asKnownError = (value: unknown): StravaCallError | undefined =>
+  typeof value === 'string' && KNOWN_ERRORS.has(value) ? (value as StravaCallError) : undefined;
 
 async function call<T>(body: Record<string, unknown>): Promise<StravaResult<T>> {
   if (!supabase) return { ok: false, error: 'not_configured' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { ok: false, error: 'offline' };
   }
-  const { data, error } = await supabase.functions.invoke('strava', { body });
+  let data: unknown;
+  let error: unknown;
+  try {
+    const response = await supabase.functions.invoke('strava', { body });
+    data = response.data;
+    error = response.error;
+  } catch {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return { ok: false, error: offline ? 'offline' : 'failed' };
+  }
   const res = (data ?? null) as ({ ok?: boolean; error?: string } & T) | null;
   if (error || !res) {
     // A non-2xx answer still carries the function's JSON error code.
     const context = (error as { context?: Response } | null)?.context;
-    const code = await context
+    const reader = context && typeof context.clone === 'function' ? context.clone() : context;
+    const code = await reader
       ?.json()
       .then((b: { error?: unknown }) => b?.error)
       .catch(() => undefined);
-    const known = KNOWN_ERRORS.find((k) => k === code);
+    const known = asKnownError(code);
     if (known) return { ok: false, error: known };
     if (context?.status === 401) return { ok: false, error: 'unauthenticated' };
     if (context?.status === 429) return { ok: false, error: 'rate_limited' };
@@ -54,8 +67,7 @@ async function call<T>(body: Record<string, unknown>): Promise<StravaResult<T>> 
     return { ok: false, error: 'failed' };
   }
   if (!res.ok) {
-    const known = KNOWN_ERRORS.find((k) => k === res.error);
-    return { ok: false, error: known ?? 'failed' };
+    return { ok: false, error: asKnownError(res.error) ?? 'failed' };
   }
   return { ...res, ok: true };
 }
@@ -85,7 +97,7 @@ export const finishStravaConnect = async (
       athleteName?: string | null;
     } | null>('strava', { action: 'exchange', code, state, scope });
     if (data?.ok) return { ok: true, athleteName: data.athleteName ?? null };
-    const known = KNOWN_ERRORS.find((k) => k === data?.error);
+    const known = asKnownError(data?.error);
     if (known) return { ok: false, error: known };
     if (status === 429) return { ok: false, error: 'rate_limited' };
     if (status === 503) return { ok: false, error: 'not_configured' };

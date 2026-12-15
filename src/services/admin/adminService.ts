@@ -94,7 +94,7 @@ export async function listAdminUsers(
       return { ok: false, error: isNotAppAdmin(error) ? 'not_admin' : 'server' };
     }
 
-    const rows = (data ?? []) as Row[];
+    const rows = Array.isArray(data) ? (data as Row[]) : [];
     return { ok: true, data: rows.map(toAdminUser).filter((u) => u.userId !== '') };
   } catch (err) {
     log.error('admin_list_users threw', err);

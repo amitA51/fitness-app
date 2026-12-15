@@ -26,6 +26,7 @@ import {
   type UnsyncedRecordCounts,
   type UnsyncedRecordRef,
   clearUnsyncedRecordMarker,
+  clearUnsyncedRecordMarkersBatch,
   clearUnsyncedSessionMarker,
   getUnsyncedRecordCounts,
   getUnsyncedRecords,
@@ -34,6 +35,7 @@ import {
   isTombstoned,
   ledgeredSessionIds,
   markRecordUnsynced,
+  markRecordsUnsyncedBatch,
   markSessionUnsynced,
 } from './session-db/unsyncedLedger';
 import { resolveCurrentUserOrNull } from './supabaseAuth';
@@ -47,11 +49,13 @@ import { LAST_SIGNED_IN_USER_ID_KEY } from './userScopedLocalData';
 
 export {
   clearUnsyncedRecordMarker,
+  clearUnsyncedRecordMarkersBatch,
   getUnsyncedRecordCounts,
   getUnsyncedRecords,
   getUnsyncedSessionCount,
   getUnsyncedSessionIds,
   markRecordUnsynced,
+  markRecordsUnsyncedBatch,
   type UnsyncedRecordCounts,
   type UnsyncedRecordRef,
 };
@@ -309,7 +313,9 @@ export const saveImportedWorkoutSessions = async (
   if (isSupabaseConfigured()) {
     const releases = sessions.map((session) => holdForHandoff(session.id));
     try {
-      for (const session of sessions) await markSessionUnsynced(session.id);
+      await markRecordsUnsyncedBatch(
+        sessions.map((session) => ({ store: STORES.WORKOUT_SESSIONS, recordId: session.id }))
+      );
       const user = await resolveUserForWrite();
       const owner = user?.id ?? ownerAtImport ?? (await resolveQueueOwner());
       let serverAnswering = Boolean(user);
@@ -331,7 +337,10 @@ export const saveImportedWorkoutSessions = async (
           }
         }
         if (pushed) {
-          for (const s of batch) await clearUnsyncedSessionMarker(s.id);
+          await clearUnsyncedRecordMarkersBatch(
+            STORES.WORKOUT_SESSIONS,
+            batch.map((s) => s.id)
+          );
         } else {
           for (const payload of payloads) {
             await queueSessionWrite('session:update', payload, owner);
@@ -459,9 +468,10 @@ export const replaceWorkoutSessionsFromCloud = async (
     tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
   });
 
-  for (const session of sessions) {
-    await clearUnsyncedSessionMarker(session.id);
-  }
+  await clearUnsyncedRecordMarkersBatch(
+    STORES.WORKOUT_SESSIONS,
+    sessions.map((session) => session.id)
+  );
 };
 
 /** Delete a workout session locally and propagate tombstone to cloud / offline queue. */
@@ -471,8 +481,8 @@ export const deleteWorkoutSession = async (sessionId: string): Promise<void> => 
   await dbDelete(STORES.WORKOUT_SESSIONS, sessionId);
   await clearUnsyncedSessionMarker(sessionId);
 
-  const user = await resolveUserForWrite();
   if (isSupabaseConfigured()) {
+    const user = await resolveUserForWrite();
     if (user) {
       void syncWithRetry(
         () => deleteCloudWorkoutSession(user.id, sessionId),
@@ -547,9 +557,10 @@ export const mergeWorkoutSessionsFromCloud = async (
     });
   }
 
-  for (const session of writes) {
-    await clearUnsyncedSessionMarker(session.id);
-  }
+  await clearUnsyncedRecordMarkersBatch(
+    STORES.WORKOUT_SESSIONS,
+    writes.map((session) => session.id)
+  );
 
   return { added, updated, kept, deleted };
 };
