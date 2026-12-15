@@ -4,7 +4,7 @@
 // Private notes, reminders (active links only), the unified activity timeline,
 // and the audit trail.
 
-import type { CheckIn } from '../../../../services/coach';
+import type { CheckIn } from '../../../../services/coach/checkInService';
 import type { WorkoutSession } from '../../../../types';
 import type { Assignment, CoachClient } from '../../../../types/coach';
 import { Section } from '../../_shared';

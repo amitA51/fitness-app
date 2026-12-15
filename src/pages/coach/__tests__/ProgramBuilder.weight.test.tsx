@@ -16,7 +16,16 @@ const library = vi.hoisted(() => ({
   saveProgramTemplate: vi.fn(),
 }));
 
-vi.mock('../../../services/coach', () => coach);
+vi.mock('../../../services/coach/coachApi', () => ({
+  upsertClientTemplate: coach.upsertClientTemplate,
+}));
+vi.mock('../../../services/coach/assignmentService', () => ({
+  createAssignment: coach.createAssignment,
+  assignProgramToGroup: coach.assignProgramToGroup,
+}));
+vi.mock('../../../services/coach/scheduleService', () => ({
+  scheduleProgramWeek: coach.scheduleProgramWeek,
+}));
 vi.mock('../../../services/coach/programTemplateService', () => library);
 vi.mock('../../../services/exerciseDb', () => ({ getPersonalExercises: vi.fn(async () => []) }));
 vi.mock('../../../components/ui/GlobalToast', () => ({ showToast: vi.fn() }));

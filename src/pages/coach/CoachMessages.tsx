@@ -3,7 +3,7 @@
 // Fresh Steel / Obsidian design system
 // ============================================================================
 
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,21 +21,11 @@ import {
 } from '../../services/coach/realtime';
 import type { GroupThreadSummary } from '../../types/coach';
 import { arrowKeyTargetIndex } from '../progress/components/SegmentedControl';
-import { CoachPage, ListRow, ListSkeleton, SectionError, useAsyncData } from './_shared';
+import { CoachPage, ListSkeleton, SectionError } from './_shared';
+import { EMPTY_DASH } from './_sharedUtils';
 import { formatDayLabel, formatTime, isSameLocalDay } from './messageTime';
+import { useAsyncData } from './useAsyncData';
 
-// ---------------------------------------------------------------------------
-// Realtime → summaries glue
-// ---------------------------------------------------------------------------
-
-/**
- * Refresh the thread summaries silently (no skeleton flash) whenever inbox
- * activity arrives over realtime, throttled to at most one refresh per second,
- * and nudge the BottomNav unread badge via the existing `coach:unread-refresh`
- * event so it updates in step instead of waiting for its 30s poll.
- * Realtime being unavailable (offline/unconfigured) is harmless: the subscribe
- * helpers no-op and the existing one-shot fetch + retry path is unchanged.
- */
 function useInboxRealtime(
   subscribe: (onActivity: () => void) => () => void,
   refreshSilent: () => void
@@ -53,36 +43,13 @@ function useInboxRealtime(
   }, [subscribe, refreshSilent]);
 }
 
-// ---------------------------------------------------------------------------
-// Shared sub-components
-// ---------------------------------------------------------------------------
-
 function UnreadPill({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <span
       dir="ltr"
       aria-label={`${count} הודעות שלא נקראו`}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minWidth: 20,
-        height: 20,
-        padding: '0 5px',
-        // --btn-primary-*, NOT --fs-primary: that token stays near-black in dark
-        // mode (#0a0a0a), so the badge vanished on the dark row. The button pair
-        // inverts: navy + mint in light, mint + ink in dark.
-        background: 'var(--btn-primary-bg)',
-        color: 'var(--btn-primary-text)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: 10,
-        fontWeight: 700,
-        fontVariantNumeric: 'tabular-nums',
-        borderRadius: 999,
-        lineHeight: 1,
-        flexShrink: 0,
-      }}
+      className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-mono text-xs font-bold tabular-nums rounded-full leading-none shrink-0"
     >
       {count}
     </span>
@@ -93,61 +60,65 @@ function PreviewMeta({
   body,
   at,
   unread = 0,
-}: { body: string | null; at: string | null; unread?: number }) {
+}: {
+  body: string | null;
+  at: string | null;
+  unread?: number;
+}) {
   const preview = body ? body.slice(0, 60) : null;
-  // Today's message shows its time, yesterday's reads "אתמול", older ones the
-  // date — a full date on a message from ten minutes ago said nothing.
-  const date = at && isSameLocalDay(at, new Date()) ? formatTime(at) : formatDayLabel(at) || '—';
-  // Inbound cue: with unread messages the last preview is THEM waiting on a
-  // reply — mark it "חדש:" in accent so the coach scans waiting-vs-replied rather
-  // than just recency. No unread ⇒ no marker.
+  const date =
+    at && isSameLocalDay(at, new Date()) ? formatTime(at) : formatDayLabel(at) || EMPTY_DASH;
   const isInbound = unread > 0 && preview !== null;
   return (
-    <div
-      style={{
-        fontFamily: 'var(--font-body)',
-        fontSize: 12,
-        color: 'var(--fs-muted)',
-        display: 'flex',
-        gap: 6,
-        alignItems: 'baseline',
-        marginTop: 2,
-      }}
-    >
+    <div className="mt-0.5 font-body text-xs text-[var(--fs-muted)] flex gap-1.5 items-baseline">
       {preview ? (
-        <span
-          dir="auto"
-          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
-        >
-          {isInbound && (
-            <span style={{ color: 'var(--fs-accent-text)', fontWeight: 700, marginInlineEnd: 4 }}>
-              חדש:
-            </span>
-          )}
+        <span dir="auto" className="truncate flex-1">
+          {isInbound && <span className="text-[var(--fs-accent-text)] font-bold me-1">חדש:</span>}
           {preview}
         </span>
       ) : (
-        <span style={{ flex: 1 }}>אין הודעות עדיין</span>
+        <span className="flex-1">אין הודעות עדיין</span>
       )}
-      <span
-        style={{
-          flexShrink: 0,
-          fontFamily: 'var(--font-body)',
-          fontSize: 11,
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {date}
-      </span>
+      <span className="shrink-0 font-body text-xs tabular-nums">{date}</span>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Shared name-search — DRY between the personal and groups panels.
-// ---------------------------------------------------------------------------
+function ThreadRow({
+  label,
+  body,
+  at,
+  unread,
+  onClick,
+}: {
+  label: string;
+  body: string | null;
+  at: string | null;
+  unread: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="focus-ring w-full flex items-center gap-3 px-4 py-3.5 text-start mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)] cursor-pointer active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]"
+    >
+      <div className="flex-1 min-w-0">
+        <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
+          <bdi>{label}</bdi>
+        </div>
+        <PreviewMeta body={body} at={at} unread={unread} />
+      </div>
+      <UnreadPill count={unread} />
+      <ChevronRight
+        size={18}
+        className="text-[var(--fs-muted)] -scale-x-100 shrink-0"
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
 
-/** Case-insensitive substring match of `name` against a trimmed query. */
 function matchesQuery(name: string, query: string): boolean {
   return name.toLowerCase().includes(query.trim().toLowerCase());
 }
@@ -164,7 +135,7 @@ function ThreadSearch({
   ariaLabel: string;
 }) {
   return (
-    <div style={{ position: 'relative', marginBottom: 12 }}>
+    <div className="relative mb-3">
       <Input
         type="text"
         dir="rtl"
@@ -178,22 +149,7 @@ function ThreadSearch({
           type="button"
           aria-label="ניקוי החיפוש"
           onClick={() => onChange('')}
-          className="focus-ring rounded-full active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
-          style={{
-            position: 'absolute',
-            insetInlineEnd: 2,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            background: 'none',
-            border: 'none',
-            color: 'var(--fs-muted)',
-            cursor: 'pointer',
-          }}
+          className="focus-ring absolute end-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center size-11 bg-transparent border-0 text-[var(--fs-muted)] cursor-pointer rounded-full active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
         >
           <X size={16} aria-hidden="true" />
         </button>
@@ -201,10 +157,6 @@ function ThreadSearch({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Tab bar
-// ---------------------------------------------------------------------------
 
 type Tab = 'personal' | 'groups';
 
@@ -216,10 +168,6 @@ const panelId = (t: Tab) => `coach-msgs-panel-${t}`;
 
 function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
   const isRTL = useIsRTL();
-  // Roving tabindex + ArrowLeft/Right per the WAI tabs pattern. The direction
-  // rule itself is NOT restated here: `arrowKeyTargetIndex` is the one place the
-  // app decides that in RTL ArrowLeft moves to the NEXT tab and ArrowRight to the
-  // previous, so this tablist cannot drift from the other three consumers.
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
     const targetIndex = arrowKeyTargetIndex(e.key, isRTL, index, TABS.length);
     if (targetIndex === null) return;
@@ -232,12 +180,7 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
     <div
       role="tablist"
       aria-label="סוג שיחות"
-      style={{
-        display: 'flex',
-        gap: 0,
-        marginBlockEnd: 16,
-        borderBottom: '2px solid var(--color-separator)',
-      }}
+      className="flex mb-4 border-b-2 border-[var(--color-separator)]"
     >
       {TABS.map((tab, index) => {
         const isActive = tab === active;
@@ -252,22 +195,11 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab)}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className="focus-ring rounded-t-[var(--radius-sm)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-[var(--fs-heading)]"
-            style={{
-              flex: 1,
-              minHeight: 44,
-              background: 'none',
-              border: 'none',
-              borderBottom: isActive ? '2px solid var(--fs-accent)' : '2px solid transparent',
-              marginBlockEnd: -2,
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              fontWeight: isActive ? 700 : 500,
-              color: isActive ? 'var(--fs-heading)' : 'var(--fs-muted)',
-              cursor: 'pointer',
-              padding: '0 8px',
-              transition: 'color 120ms ease, border-color 120ms ease',
-            }}
+            className={`focus-ring flex-1 min-h-[44px] bg-transparent border-0 border-b-2 -mb-0.5 px-2 font-body text-sm cursor-pointer rounded-t-[var(--radius-sm)] transition-[color,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:text-[var(--fs-heading)] ${
+              isActive
+                ? 'border-b-[var(--fs-accent)] font-bold text-[var(--fs-heading)]'
+                : 'border-b-transparent font-medium text-[var(--fs-muted)]'
+            }`}
           >
             {TAB_LABELS[tab]}
           </button>
@@ -276,10 +208,6 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Personal (1:1) tab panel
-// ---------------------------------------------------------------------------
 
 function PersonalPanel() {
   const navigate = useNavigate();
@@ -295,8 +223,6 @@ function PersonalPanel() {
   } = useAsyncData<ClientThreadSummary[]>(personalLoader, []);
   const [search, setSearch] = useState('');
 
-  // Live previews/unread: any INSERT into `messages` for this coach re-runs
-  // the cheap RPC-backed summary fetch (throttled, silent).
   const subscribe = useCallback(
     (onActivity: () => void) => subscribeToCoachClientMessages(coachId, onActivity),
     [coachId]
@@ -323,11 +249,10 @@ function PersonalPanel() {
           ariaLabel="חיפוש שיחה לפי שם מתאמן"
         />
       )}
-      {/* Announce the filtered result count to assistive tech while searching. */}
       {hasQuery && (
-        <div role="status" aria-live="polite" className="sr-only">
+        <output aria-live="polite" className="sr-only">
           {`נמצאו ${filtered.length} שיחות`}
-        </div>
+        </output>
       )}
       {threads.length === 0 ? (
         <EmptyState
@@ -339,22 +264,19 @@ function PersonalPanel() {
         <EmptyState illustration="search" size="small" title="אין שיחות תואמות לחיפוש" />
       ) : (
         filtered.map((t) => (
-          <ListRow
+          <ThreadRow
             key={t.clientId}
             label={t.displayName}
-            metaNode={<PreviewMeta body={t.lastBody} at={t.lastAt} unread={t.unread} />}
+            body={t.lastBody}
+            at={t.lastAt}
+            unread={t.unread}
             onClick={() => navigate(`/coach/messages/${t.clientId}`)}
-            trailing={<UnreadPill count={t.unread} />}
           />
         ))
       )}
     </>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Groups tab panel
-// ---------------------------------------------------------------------------
 
 function GroupsPanel() {
   const navigate = useNavigate();
@@ -369,8 +291,6 @@ function GroupsPanel() {
   } = useAsyncData<GroupThreadSummary[]>(loader, []);
   const [search, setSearch] = useState('');
 
-  // Live previews/unread: group_messages INSERTs (RLS-scoped to the coach's
-  // groups) re-run the summary fetch (throttled, silent).
   useInboxRealtime(subscribeToCoachGroupMessages, refreshSilent);
 
   const filtered = useMemo(() => {
@@ -401,22 +321,22 @@ function GroupsPanel() {
         placeholder="חיפוש לפי שם קבוצה…"
         ariaLabel="חיפוש קבוצה לפי שם"
       />
-      {/* Announce the filtered result count to assistive tech while searching. */}
       {hasQuery && (
-        <div role="status" aria-live="polite" className="sr-only">
+        <output aria-live="polite" className="sr-only">
           {`נמצאו ${filtered.length} קבוצות`}
-        </div>
+        </output>
       )}
       {filtered.length === 0 ? (
         <EmptyState illustration="search" size="small" title="אין קבוצות תואמות לחיפוש" />
       ) : (
         filtered.map((g) => (
-          <ListRow
+          <ThreadRow
             key={g.groupId}
             label={g.name}
-            metaNode={<PreviewMeta body={g.lastBody} at={g.lastAt} unread={g.unread} />}
+            body={g.lastBody}
+            at={g.lastAt}
+            unread={g.unread}
             onClick={() => navigate(`/coach/groups/${g.groupId}/chat`)}
-            trailing={<UnreadPill count={g.unread} />}
           />
         ))
       )}
@@ -424,16 +344,11 @@ function GroupsPanel() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Page root
-// ---------------------------------------------------------------------------
-
 export default function CoachMessages() {
   const [tab, setTab] = useState<Tab>('personal');
 
   return (
     <CoachPage title="הודעות">
-      {/* iPhone only: asks once, in words, before the system prompt (T-160). */}
       <PushRationaleCard audience="coach" />
       <TabBar active={tab} onChange={setTab} />
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: WAI-ARIA APG — a tabpanel with no intrinsically focusable children is given tabIndex=0 so keyboard users can reach and scroll its content. */}

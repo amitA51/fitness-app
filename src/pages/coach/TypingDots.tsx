@@ -9,45 +9,42 @@
 import { m } from 'framer-motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
+const DOTS = [
+  { id: 'dot-a', delay: 0 },
+  { id: 'dot-b', delay: 0.15 },
+  { id: 'dot-c', delay: 0.3 },
+] as const;
+
 export function TypingDots({ label = 'שולח…' }: { label?: string }) {
   const reduced = useReducedMotion();
 
   return (
-    <span
-      role="status"
+    <output
       aria-label={label}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4,
-        padding: '8px 12px',
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 999,
-      }}
+      className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[var(--fs-surface)] border border-[var(--color-border)]"
     >
-      {[0, 1, 2].map((i) =>
+      {DOTS.map((dot) =>
         reduced ? (
           <span
-            key={i}
+            key={dot.id}
             aria-hidden="true"
-            style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--fs-muted)' }}
+            className="size-1.5 rounded-full bg-[var(--fs-muted)]"
           />
         ) : (
           <m.span
-            key={i}
+            key={dot.id}
             aria-hidden="true"
-            style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--fs-muted)' }}
+            className="size-1.5 rounded-full bg-[var(--fs-muted)]"
             animate={{ opacity: [0.35, 1, 0.35], y: [0, -2, 0] }}
             transition={{
               duration: 0.9,
               repeat: Number.POSITIVE_INFINITY,
               ease: 'easeInOut',
-              delay: i * 0.15,
+              delay: dot.delay,
             }}
           />
         )
       )}
-    </span>
+    </output>
   );
 }

@@ -5,14 +5,17 @@
 // ============================================================================
 
 import { ClipboardCheck, Dumbbell, Send } from 'lucide-react';
+import type React from 'react';
 import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
 import type { CheckIn } from '../../../services/coach/checkInService';
 import type { CardioActivity, WorkoutSession } from '../../../types';
 import type { Assignment } from '../../../types/coach';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
-import { InlineEmpty, formatDate } from '../_shared';
-import { type CardioPiece, SessionCardioLine, sessionCardioView } from './sessionCardio';
-import { sessionRowTitle } from './tabs/TrainingTab';
+import { InlineEmpty } from '../_shared';
+import { EMPTY_DASH, formatDate } from '../_sharedUtils';
+import { SessionCardioLine } from './sessionCardio';
+import { type CardioPiece, sessionCardioView } from './sessionCardioUtils';
+import { sessionRowTitle } from './tabs/trainingUtils';
 
 const MAX_ITEMS = 15;
 
@@ -23,18 +26,13 @@ const KIND_LABEL: Record<Assignment['kind'], string> = {
   announcement: 'הודעה',
 };
 
-// ---- unified event type -------------------------------------------------------
-
 type SessionEvent = {
   kind: 'session';
   ts: number;
   id: string;
   title: string;
-  /** Lifting summary ("4200 ק״ג נפח · 5 תרגילים"); empty for a cardio-only session. */
   meta: string;
-  /** Time/distance of the session's cardio — the whole line for a run. */
   cardio: CardioPiece[];
-  /** Activity of a cardio-only session (drives the icon), else null. */
   activity: CardioActivity | null;
 };
 
@@ -55,8 +53,6 @@ type AssignmentEvent = {
 
 type TimelineEvent = SessionEvent | CheckInEvent | AssignmentEvent;
 
-// ---- merge + sort helper ------------------------------------------------------
-
 function buildTimeline(
   sessions: WorkoutSession[],
   checkIns: CheckIn[],
@@ -70,9 +66,6 @@ function buildTimeline(
     const cardio = sessionCardioView(s);
     const volume = Math.round(s.totalVolume);
     const parts: string[] = [];
-    // The coach note becomes the row heading (see EventRow), so keep it OUT of the
-    // meta line to avoid showing the same text twice. A run has no lifting line:
-    // its time/distance is the whole meta.
     if (!cardio.cardioOnly) {
       if (volume > 0) parts.push(`${volume} ק״ג נפח`);
       if (s.exercises.length > 0) parts.push(pluralizeHe(s.exercises.length, HE_NOUNS.exercise));
@@ -82,7 +75,7 @@ function buildTimeline(
       ts,
       id: s.id,
       title: sessionRowTitle(s, cardio.title),
-      meta: parts.join(' · ') || (cardio.pieces.length > 0 ? '' : '—'),
+      meta: parts.join(' · ') || (cardio.pieces.length > 0 ? '' : EMPTY_DASH),
       cardio: cardio.pieces,
       activity: cardio.activity,
     });
@@ -115,51 +108,29 @@ function buildTimeline(
     });
   }
 
-  // newest first, cap at MAX_ITEMS
   return events.sort((a, b) => b.ts - a.ts).slice(0, MAX_ITEMS);
 }
-
-// ---- icon square --------------------------------------------------------------
 
 function IconCell({ children }: { children: React.ReactNode }) {
   return (
     <div
       aria-hidden="true"
-      style={{
-        width: 36,
-        height: 36,
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--fs-bg)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-md)',
-        color: 'var(--fs-accent-text)',
-      }}
+      className="size-9 shrink-0 flex items-center justify-center bg-[var(--fs-bg)] border border-[var(--color-border)] rounded-[var(--radius-md)] text-[var(--fs-accent-text)]"
     >
       {children}
     </div>
   );
 }
 
-// ---- row per event type -------------------------------------------------------
+const EVENT_CARD_CLASS =
+  'flex items-start gap-3 px-4 py-3 mb-2 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]';
 
 function EventRow({ event }: { event: TimelineEvent }) {
   const dateStr = formatDate(new Date(event.ts).toISOString());
 
   if (event.kind === 'session') {
     return (
-      <div
-        className="flex items-start gap-3 px-4 py-3"
-        style={{
-          background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          boxShadow: 'var(--elevation-1)',
-          marginBlockEnd: 8,
-        }}
-      >
+      <div className={EVENT_CARD_CLASS}>
         <IconCell>
           {event.activity ? (
             <ActivityIcon activity={event.activity} size={16} />
@@ -168,36 +139,17 @@ function EventRow({ event }: { event: TimelineEvent }) {
           )}
         </IconCell>
         <div className="flex-1 min-w-0">
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
+          <div className="font-body text-sm font-semibold text-[var(--fs-ink)]">
             <bdi>{event.title}</bdi>
           </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-            }}
-          >
+          <div className="font-body text-xs text-[var(--fs-muted)]">
             {event.meta && <bdi>{event.meta}</bdi>}
             <SessionCardioLine pieces={event.cardio} leadingDot={event.meta !== ''} />
           </div>
         </div>
         <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            color: 'var(--fs-muted)',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-          }}
           dir="ltr"
+          className="font-mono text-xs text-[var(--fs-muted)] whitespace-nowrap shrink-0"
         >
           {dateStr}
         </span>
@@ -207,65 +159,27 @@ function EventRow({ event }: { event: TimelineEvent }) {
 
   if (event.kind === 'checkin') {
     return (
-      <div
-        className="flex items-start gap-3 px-4 py-3"
-        style={{
-          background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          boxShadow: 'var(--elevation-1)',
-          marginBlockEnd: 8,
-        }}
-      >
+      <div className={EVENT_CARD_CLASS}>
         <IconCell>
           <ClipboardCheck size={16} />
         </IconCell>
         <div className="flex-1 min-w-0">
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              fontWeight: 600,
-              color: 'var(--fs-ink)',
-            }}
-          >
-            צ׳ק-אין
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-            }}
-          >
+          <div className="font-body text-sm font-semibold text-[var(--fs-ink)]">צ׳ק-אין</div>
+          <div className="font-body text-xs text-[var(--fs-muted)]">
             <bdi>{event.meta}</bdi>
           </div>
           {event.notes && (
             <p
               dir="auto"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                color: 'var(--fs-ink)',
-                lineHeight: 1.5,
-                margin: '4px 0 0',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
+              className="mt-1 mb-0 font-body text-[13px] text-[var(--fs-ink)] leading-[1.5] whitespace-pre-wrap break-words"
             >
               {event.notes}
             </p>
           )}
         </div>
         <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            color: 'var(--fs-muted)',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-          }}
           dir="ltr"
+          className="font-mono text-xs text-[var(--fs-muted)] whitespace-nowrap shrink-0"
         >
           {dateStr}
         </span>
@@ -273,59 +187,26 @@ function EventRow({ event }: { event: TimelineEvent }) {
     );
   }
 
-  // kind === 'assignment'
   return (
-    <div
-      className="flex items-start gap-3 px-4 py-3"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-        marginBottom: 8,
-      }}
-    >
+    <div className={EVENT_CARD_CLASS}>
       <IconCell>
         <Send size={16} aria-hidden="true" className="rtl:-scale-x-100" />
       </IconCell>
       <div className="flex-1 min-w-0">
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          שיוך נשלח
-        </div>
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-          }}
-        >
+        <div className="font-body text-sm font-semibold text-[var(--fs-ink)]">שיוך נשלח</div>
+        <div className="font-body text-xs text-[var(--fs-muted)]">
           <bdi>{event.title}</bdi>
         </div>
       </div>
       <span
-        style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 10,
-          color: 'var(--fs-muted)',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
-        }}
         dir="ltr"
+        className="font-mono text-xs text-[var(--fs-muted)] whitespace-nowrap shrink-0"
       >
         {dateStr}
       </span>
     </div>
   );
 }
-
-// ---- exported component -------------------------------------------------------
 
 interface TimelineBoxProps {
   sessions: WorkoutSession[];

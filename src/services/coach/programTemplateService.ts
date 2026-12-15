@@ -8,8 +8,7 @@
 import type { CoachProgramTemplate, ProgramTemplateDay } from '../../types/coach';
 import { logger } from '../../utils/logger';
 import { getCurrentUser } from '../supabaseAuth';
-import { requireClient } from './mappers';
-import { toProgramTemplate } from './mappers';
+import { requireClient, toProgramTemplate } from './mappers';
 
 // ---------------------------------------------------------------------------
 // List

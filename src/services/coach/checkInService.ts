@@ -143,6 +143,7 @@ export const uploadCheckInPhotos = async (
   checkInId: string,
   files: File[]
 ): Promise<{ refs: PhotoRef[]; errors: string[] }> => {
+  if (files.length === 0) return { refs: [], errors: [] };
   const supabase = requireClient();
   const user = await getCurrentUser();
   if (!user) return { refs: [], errors: files.map(() => 'unauthenticated') };
@@ -297,6 +298,7 @@ export const getRecentCheckInFlags = async (
 
   const flaggedIds = new Set<string>();
   const byClient = new Map<string, RecentCheckInSummary>();
+  const lowReadinessIds = new Set<string>();
 
   for (const raw of (data ?? []) as Array<{
     user_id?: unknown;
@@ -319,20 +321,18 @@ export const getRecentCheckInFlags = async (
     const isNewer =
       !existing || (date !== null && (existing.latestDate === null || date >= existing.latestDate));
     if (isNewer) {
+      const lowReadiness = isLowReadiness(mood, energy);
       byClient.set(userId, {
         userId,
         latestDate: date,
         latestMood: mood,
         latestEnergy: energy,
         latestNotes: notes,
-        lowReadiness: isLowReadiness(mood, energy),
+        lowReadiness,
       });
+      if (lowReadiness) lowReadinessIds.add(userId);
+      else lowReadinessIds.delete(userId);
     }
-  }
-
-  const lowReadinessIds = new Set<string>();
-  for (const [userId, summary] of byClient) {
-    if (summary.lowReadiness) lowReadinessIds.add(userId);
   }
 
   return createCheckInFlags(flaggedIds, byClient, lowReadinessIds);
@@ -369,5 +369,6 @@ export const addCoachNote = async (
   const { error } = await supabase
     .from('coach_notes')
     .insert({ coach_id: user.id, client_id: clientId, body: trimmed });
+  if (error) logger.db.error('addCoachNote failed', error);
   return { error: error?.message ?? null };
 };

@@ -14,6 +14,7 @@
 // hold a new user on a spinner. A failure reads as "nothing known".
 // ============================================================================
 
+import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 import { withTimeout } from '../../utils/withTimeout';
 import { listMyAssignments } from './assignmentService';
@@ -34,13 +35,6 @@ export interface LinkedCoach {
   hasPlan: boolean;
 }
 
-function localDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 /** A public name worth showing: trimmed, never an empty string. */
 export function coachDisplayName(raw: string | null | undefined): string | null {
   const name = raw?.trim() ?? '';
@@ -49,8 +43,8 @@ export function coachDisplayName(raw: string | null | undefined): string | null 
 
 /** Whether the coach already scheduled a workout or assigned a program. */
 async function coachHasPlan(now: Date): Promise<boolean> {
-  const today = localDate(now);
-  const until = localDate(new Date(now.getTime() + PLAN_LOOKAHEAD_DAYS * 86_400_000));
+  const today = toLocalDateStr(now);
+  const until = toLocalDateStr(new Date(now.getTime() + PLAN_LOOKAHEAD_DAYS * 86_400_000));
   const [schedule, assignments] = await Promise.all([
     getMySchedule(today, until).catch(() => []),
     listMyAssignments().catch(() => []),

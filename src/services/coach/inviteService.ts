@@ -21,8 +21,9 @@ const generateCode = (len = 8): string => {
   while (out.length < len) {
     const bytes = new Uint8Array(len - out.length);
     crypto.getRandomValues(bytes);
-    for (let i = 0; i < bytes.length && out.length < len; i++) {
-      if (bytes[i]! < REJECT_THRESHOLD) out += ALPHABET[bytes[i]! % ALPHABET.length];
+    for (const byte of bytes) {
+      if (out.length >= len) break;
+      if (byte < REJECT_THRESHOLD) out += ALPHABET[byte % ALPHABET.length] ?? '';
     }
   }
   return out;
@@ -86,6 +87,7 @@ export const listInvites = async (): Promise<CoachInvite[]> => {
 export const revokeInvite = async (id: string): Promise<{ error: string | null }> => {
   const supabase = requireClient();
   const { error } = await supabase.from('coach_invites').update({ status: 'revoked' }).eq('id', id);
+  if (error) logger.db.error('revokeInvite failed', error);
   return { error: error?.message ?? null };
 };
 
@@ -143,9 +145,17 @@ export const acceptInvite = async (code: string): Promise<AcceptResult> => {
     return { ok: false, error: 'offline' };
   }
 
-  const { data, error } = await supabase.functions.invoke('coach-invite-accept', {
-    body: { code: normalized },
-  });
+  let data: unknown;
+  let error: unknown;
+  try {
+    const response = await supabase.functions.invoke('coach-invite-accept', {
+      body: { code: normalized },
+    });
+    data = response.data;
+    error = response.error;
+  } catch (err) {
+    error = err;
+  }
   if (error) {
     logger.db.error('acceptInvite failed', error);
     // A transport-level failure (network drop) is NOT an invalid code: map it
@@ -246,13 +256,17 @@ export function applyFallbackNames(
   invites: readonly InviteLabelRow[],
   links: readonly JoinOrderRow[]
 ): CoachClient[] {
-  const labelByClient = new Map<string, string>();
-  const newestFirst = [...invites].sort((a, b) =>
-    String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))
-  );
-  for (const inv of newestFirst) {
-    if (!inv.client_id || isBlank(inv.email) || labelByClient.has(inv.client_id)) continue;
-    labelByClient.set(inv.client_id, inv.email?.trim() ?? '');
+  // Pick the newest non-blank invite label per client in one O(m) pass.
+  const newestByClient = new Map<string, { createdAt: string; label: string }>();
+  for (const inv of invites) {
+    if (!inv.client_id) continue;
+    const label = inv.email?.trim() ?? '';
+    if (!label) continue;
+    const createdAt = String(inv.created_at ?? '');
+    const existing = newestByClient.get(inv.client_id);
+    if (!existing || createdAt.localeCompare(existing.createdAt) > 0) {
+      newestByClient.set(inv.client_id, { createdAt, label });
+    }
   }
   const joinNumber = new Map<string, number>();
   const oldestFirst = [...links].sort((a, b) =>
@@ -268,7 +282,7 @@ export function applyFallbackNames(
   return clients.map((c) => {
     if (!isBlank(c.clientProfile?.displayName)) return c;
     const displayName = fallbackClientName(
-      labelByClient.get(c.clientId),
+      newestByClient.get(c.clientId)?.label,
       joinNumber.get(c.clientId) ?? 1
     );
     const profile: Profile = c.clientProfile ?? {
@@ -289,14 +303,19 @@ export function applyFallbackNames(
  */
 export async function withFallbackNames(clients: CoachClient[]): Promise<CoachClient[]> {
   if (!clients.some((c) => isBlank(c.clientProfile?.displayName))) return clients;
-  const byList: JoinOrderRow[] = clients.map((c) => ({
-    client_id: c.clientId,
-    created_at: c.createdAt ?? null,
-  }));
+  const fallbackFromList = (): CoachClient[] =>
+    applyFallbackNames(
+      clients,
+      [],
+      clients.map((c) => ({
+        client_id: c.clientId,
+        created_at: c.createdAt ?? null,
+      }))
+    );
   try {
     const supabase = requireClient();
     const user = await getCurrentUser();
-    if (!user) return applyFallbackNames(clients, [], byList);
+    if (!user) return fallbackFromList();
     const [invites, links] = await Promise.all([
       supabase
         .from('coach_invites')
@@ -314,6 +333,6 @@ export async function withFallbackNames(clients: CoachClient[]): Promise<CoachCl
     );
   } catch (e) {
     logger.db.error('withFallbackNames failed', e);
-    return applyFallbackNames(clients, [], byList);
+    return fallbackFromList();
   }
 }

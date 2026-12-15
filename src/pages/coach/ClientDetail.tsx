@@ -1,9 +1,6 @@
 // ============================================================================
 // CLIENT DETAIL (Client 360) — Fresh Steel / Obsidian design system
 // ============================================================================
-// Slim orchestrator: page shell + status header + message action + a single
-// consolidated data hook + SegmentedControl tabs + a panel switch. All the data
-// rendering lives in the five tab components under ./client/tabs/.
 
 import { m } from 'framer-motion';
 import { FileText, MessageSquare } from 'lucide-react';
@@ -23,7 +20,6 @@ import { OverviewTab } from './client/tabs/OverviewTab';
 import { TrainingTab } from './client/tabs/TrainingTab';
 import { useClientData } from './client/useClientData';
 
-// Trainee link status → Hebrew (never surface the raw English enum to the coach).
 const STATUS_LABEL: Record<string, string> = {
   pending: 'ממתין',
   active: 'פעיל',
@@ -47,48 +43,44 @@ export default function ClientDetail() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabKey>('overview');
-  // While trainees cannot log food, this tab would only ever show empty days.
-  // Read at render (not module load) so flipping the flag is the only change.
   const tabs = NUTRITION_TRAINEE_UI_ENABLED ? TABS : TABS.filter((t) => t.key !== 'nutrition');
   const data = useClientData(id);
   const reduced = useReducedMotion();
 
   const name = data.link?.clientProfile?.displayName ?? 'מתאמן';
-  // Only an unusual link state earns the header line. "מצב: פעיל" sat right
-  // above the activity card reading "בסיכון", two different "מצב"s at once.
   const subtitle =
     data.link && data.link.status !== 'active'
       ? `מצב: ${STATUS_LABEL[data.link.status] ?? data.link.status}`
       : undefined;
   const latestWeight = data.weights[0]?.weight;
 
+  const headerActions = (
+    <div className="flex items-center gap-2 shrink-0">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        aria-label="דוח התקדמות למתאמן"
+        onClick={() => navigate(`/coach/clients/${id}/report`)}
+        className="whitespace-nowrap"
+      >
+        <FileText size={16} aria-hidden="true" />
+        דוח התקדמות
+      </Button>
+      <Button
+        type="button"
+        variant="primary"
+        size="icon"
+        aria-label="שליחת הודעה למתאמן"
+        onClick={() => navigate(`/coach/messages/${id}`)}
+      >
+        <MessageSquare size={18} aria-hidden="true" />
+      </Button>
+    </div>
+  );
+
   return (
-    <CoachPage
-      title={name}
-      subtitle={subtitle}
-      actions={
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="דוח התקדמות למתאמן"
-            onClick={() => navigate(`/coach/clients/${id}/report`)}
-            className="whitespace-nowrap"
-          >
-            <FileText size={16} aria-hidden="true" />
-            דוח התקדמות
-          </Button>
-          <Button
-            variant="primary"
-            size="icon"
-            aria-label="שליחת הודעה למתאמן"
-            onClick={() => navigate(`/coach/messages/${id}`)}
-          >
-            <MessageSquare size={18} aria-hidden="true" />
-          </Button>
-        </div>
-      }
-    >
+    <CoachPage title={name} subtitle={subtitle} actions={headerActions}>
       <div className="mb-5">
         <SegmentedControl
           options={tabs}
@@ -97,13 +89,7 @@ export default function ClientDetail() {
           ariaLabel="ניווט בפרופיל המתאמן"
           idPrefix={TAB_PREFIX}
         />
-        {/* 2px accent loading bar — surfaces a background refresh while the
-            shell (link) is already on screen, so a tab switch never looks
-            frozen. Hidden once data settles. */}
-        <div
-          aria-hidden="true"
-          style={{ height: 2, marginTop: 8, background: 'var(--fs-surface-2)', overflow: 'hidden' }}
-        >
+        <div aria-hidden="true" className="h-0.5 mt-2 bg-[var(--fs-surface-2)] overflow-hidden">
           {data.isLoading && data.link !== null && <TabLoadingBar />}
         </div>
       </div>
@@ -198,11 +184,6 @@ export default function ClientDetail() {
   );
 }
 
-// ── Tab panel ────────────────────────────────────────────────────────────────
-// Focusable WAI-ARIA tabpanel with a per-switch fade-in (re-keyed on `tab`) and
-// a visible focus ring. Under prefers-reduced-motion it renders instantly with
-// no transform. The accent ring + offset keep the focus indicator visible on
-// the page background in both light and dark.
 function TabPanel({
   tab,
   prefix,
@@ -218,11 +199,8 @@ function TabPanel({
     role: 'tabpanel' as const,
     id: `${prefix}-panel-${tab}`,
     'aria-labelledby': `${prefix}-tab-${tab}`,
-    // tabIndex=0 on a tabpanel is the WAI-ARIA Authoring Practices pattern
-    // (the panel must be focusable so keyboard users reach its content).
     tabIndex: 0,
-    className:
-      'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-bg)]',
+    className: 'focus-ring rounded-sm',
   };
 
   if (reduced) {
@@ -242,17 +220,14 @@ function TabPanel({
   );
 }
 
-// ── Tab loading bar ──────────────────────────────────────────────────────────
-// A 2px accent sweep shown during a background refresh. Indeterminate slide;
-// reduced-motion shows a static accent fill instead of the sweep.
 function TabLoadingBar() {
   const reduced = useReducedMotion();
   if (reduced) {
-    return <div style={{ height: '100%', background: 'var(--fs-accent)', opacity: 0.6 }} />;
+    return <div className="h-full bg-[var(--fs-accent)] opacity-60" />;
   }
   return (
     <m.div
-      style={{ height: '100%', width: '40%', background: 'var(--fs-accent)' }}
+      className="h-full w-2/5 bg-[var(--fs-accent)]"
       initial={{ x: '-100%' }}
       animate={{ x: '320%' }}
       transition={{ duration: 1.1, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}

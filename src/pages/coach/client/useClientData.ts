@@ -8,19 +8,17 @@
 // few critical loads (link + analytics + recent sessions) so the shell renders
 // fast and lists fill in.
 
+import { listCoachAssignments } from '../../../services/coach/assignmentService';
+import { type CheckIn, listCheckIns } from '../../../services/coach/checkInService';
+import { type ClientAnalytics, getClientAnalytics } from '../../../services/coach/coachAnalytics';
 import {
-  type CheckIn,
-  type ClientAnalytics,
-  getClientAnalytics,
   getClientBodyWeight,
-  getClientLink,
   getClientMeasurements,
   getClientNutrition,
   getClientPRs,
   getClientSessions,
-  listCheckIns,
-  listCoachAssignments,
-} from '../../../services/coach';
+} from '../../../services/coach/coachApi';
+import { getClientLink } from '../../../services/coach/relationshipService';
 import type {
   BodyMeasurement,
   NutritionLog,
@@ -28,7 +26,7 @@ import type {
 } from '../../../services/supabaseSyncMappers';
 import type { BodyWeightEntry, WorkoutSession } from '../../../types';
 import type { Assignment, CoachClient } from '../../../types/coach';
-import { useAsyncData } from '../_shared';
+import { useAsyncData } from '../useAsyncData';
 
 /** How many recent sessions the Training tab lists. */
 const RECENT_SESSIONS_LIMIT = 10;

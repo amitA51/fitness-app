@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveCoachBackTarget } from '../_shared';
+import { resolveCoachBackTarget } from '../_sharedUtils';
 
 describe('resolveCoachBackTarget', () => {
   it('maps a message thread leaf to the messages list', () => {

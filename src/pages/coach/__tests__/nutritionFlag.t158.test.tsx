@@ -54,35 +54,41 @@ const isoDay = (offset: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-vi.mock('../../../services/coach', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../services/coach')>();
+vi.mock('../../../services/coach/assignmentService', () => ({
+  createAssignment: vi.fn(),
+  listCoachAssignments: async () => [],
+}));
+vi.mock('../../../services/coach/relationshipService', () => ({
+  getClientLink: async () => ({
+    id: 'link-1',
+    coachId: 'coach-1',
+    clientId: 'c1',
+    status: 'active',
+    consentAt: null,
+    scopes: {},
+    tags: [],
+    clientProfile: {
+      id: 'c1',
+      displayName: 'דנה כהן',
+      avatarUrl: null,
+      role: 'trainee',
+    },
+  }),
+  getMyCoachProfile: async () => null,
+}));
+vi.mock('../../../services/coach/coachApi', () => ({
+  getClientSessions: async () => [],
+  getClientBodyWeight: async () => [],
+  getClientPRs: async () => [],
+  getClientNutrition: async () => [
+    { id: 'n1', date: isoDay(1), calories: 1900 },
+    { id: 'n2', date: isoDay(2), calories: 2100 },
+  ],
+}));
+vi.mock('../../../services/coach/coachAnalytics', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/coach/coachAnalytics')>();
   return {
     ...actual,
-    createAssignment: vi.fn(),
-    getClientLink: async () => ({
-      id: 'link-1',
-      coachId: 'coach-1',
-      clientId: 'c1',
-      status: 'active',
-      consentAt: null,
-      scopes: {},
-      tags: [],
-      clientProfile: {
-        id: 'c1',
-        displayName: 'דנה כהן',
-        avatarUrl: null,
-        role: 'trainee',
-      },
-    }),
-    getMyCoachProfile: async () => null,
-    getClientSessions: async () => [],
-    getClientBodyWeight: async () => [],
-    getClientPRs: async () => [],
-    getClientNutrition: async () => [
-      { id: 'n1', date: isoDay(1), calories: 1900 },
-      { id: 'n2', date: isoDay(2), calories: 2100 },
-    ],
-    listCoachAssignments: async () => [],
     getClientWeekAdherence: async () => [],
   };
 });
@@ -133,7 +139,7 @@ describe.each([
     render(<WeekGrid days={week} loading={false} error={null} onRetry={() => {}} />);
     present(screen.queryByText('1703'));
     present(screen.queryByText(/עמידה ביעד/));
-    const label = screen.getByRole('img').getAttribute('aria-label') ?? '';
+    const label = screen.getByRole('figure').getAttribute('aria-label') ?? '';
     expect(label.includes('עמידה ביעד קלורי')).toBe(on);
   });
 

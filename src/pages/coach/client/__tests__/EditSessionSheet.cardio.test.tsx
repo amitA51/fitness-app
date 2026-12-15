@@ -3,14 +3,18 @@ import { LazyMotion, domAnimation } from 'framer-motion';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutExercise, WorkoutSession } from '../../../../types';
 import { buildCardioSession, isCardioSession } from '../../../../utils/cardio';
-import { EditSessionSheet, buildExercises, toEditableExercises } from '../EditSessionSheet';
+import { EditSessionSheet } from '../EditSessionSheet';
+import { buildExercises, toEditableExercises } from '../editSessionUtils';
 
 const { updateClientSession, createClientSession } = vi.hoisted(() => ({
   updateClientSession: vi.fn(),
   createClientSession: vi.fn(),
 }));
 
-vi.mock('../../../../services/coach', () => ({ updateClientSession, createClientSession }));
+vi.mock('../../../../services/coach/coachApi', () => ({
+  updateClientSession,
+  createClientSession,
+}));
 vi.mock('../../../../components/ui/GlobalToast', () => ({ showToast: vi.fn() }));
 
 const START = new Date(2026, 9, 9, 6, 30).toISOString();

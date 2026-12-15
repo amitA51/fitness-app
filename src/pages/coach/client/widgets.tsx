@@ -2,34 +2,11 @@
 
 export function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div
-      className="px-4 py-3"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-      }}
-    >
+    <div className="px-4 py-3 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]">
+      <div className="font-body text-xs font-semibold text-[var(--fs-muted)]">{label}</div>
       <div
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          fontWeight: 600,
-          color: 'var(--fs-muted)',
-        }}
-      >
-        {label}
-      </div>
-      <div
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 20,
-          fontWeight: 700,
-          fontVariantNumeric: 'tabular-nums',
-          color: color ?? 'var(--fs-heading)',
-          marginBlockStart: 2,
-        }}
+        className="mt-0.5 font-body text-xl font-bold tabular-nums"
+        style={{ color: color ?? 'var(--fs-heading)' }}
       >
         {/* bdi auto-direction: Hebrew phrase values (e.g. 'פעיל', 'לפני 3 ימים')
             keep RTL while pure-numeric values still render LTR — never force ltr. */}

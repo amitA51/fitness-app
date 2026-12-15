@@ -1,7 +1,5 @@
 // ============================================================================
 // COACH PROGRAMS — the coach's program library (the תוכניות tab).
-// Lists saved coach_program_templates; builds new ones via ProgramBuilder in
-// library mode (no client — assignment happens from the client/group screens).
 // ============================================================================
 
 import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -17,7 +15,8 @@ import {
 } from '../../services/coach/programTemplateService';
 import type { CoachProgramTemplate } from '../../types/coach';
 import ProgramBuilder from './ProgramBuilder';
-import { CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
+import { CoachPage, ListSkeleton, Section, SectionError } from './_shared';
+import { useAsyncData } from './useAsyncData';
 
 export default function CoachPrograms() {
   const navigate = useNavigate();
@@ -59,25 +58,22 @@ export default function CoachPrograms() {
     }
   };
 
+  const headerActions =
+    !loading && (error || templates.length > 0) ? (
+      <Button
+        type="button"
+        variant="primary"
+        size="icon"
+        aria-label="תוכנית חדשה"
+        onClick={openNew}
+        className="shrink-0"
+      >
+        <Plus size={18} aria-hidden="true" />
+      </Button>
+    ) : undefined;
+
   return (
-    <CoachPage
-      title="ספריית התוכניות"
-      onBack={() => navigate('/coach')}
-      actions={
-        // An empty library has its own button below; one action is enough.
-        !loading && (error || templates.length > 0) ? (
-          <Button
-            variant="primary"
-            size="icon"
-            aria-label="תוכנית חדשה"
-            onClick={openNew}
-            className="shrink-0"
-          >
-            <Plus size={18} aria-hidden="true" />
-          </Button>
-        ) : undefined
-      }
-    >
+    <CoachPage title="ספריית התוכניות" onBack={() => navigate('/coach')} actions={headerActions}>
       <Section title="התוכניות שלי">
         {loading ? (
           <ListSkeleton rows={4} />
@@ -97,45 +93,17 @@ export default function CoachPrograms() {
             return (
               <div
                 key={tpl.id}
-                className="w-full flex items-center gap-2 px-4 py-2.5"
-                style={{
-                  background: 'var(--fs-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-xl)',
-                  boxShadow: 'var(--elevation-1)',
-                  marginBlockEnd: 8,
-                  minHeight: 56,
-                }}
+                className="w-full flex items-center gap-2 px-4 py-2.5 mb-2 min-h-[56px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]"
               >
                 <button
                   type="button"
                   onClick={() => openEdit(tpl)}
-                  className="flex-1 min-w-0 text-start py-1 px-1.5 active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    minHeight: 44,
-                    borderRadius: 'var(--radius-md)',
-                  }}
+                  className="focus-ring flex-1 min-w-0 min-h-[44px] text-start py-1 px-1.5 bg-transparent border-0 cursor-pointer rounded-[var(--radius-md)] active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
                 >
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
+                  <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
                     <bdi>{tpl.name}</bdi>
                   </div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 12,
-                      color: 'var(--fs-muted)',
-                    }}
-                  >
+                  <div className="font-body text-xs text-[var(--fs-muted)]">
                     {dayCount === 1 ? (
                       'יום אחד'
                     ) : (
@@ -154,6 +122,7 @@ export default function CoachPrograms() {
                   </div>
                 </button>
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   onClick={() => openEdit(tpl)}
@@ -163,6 +132,7 @@ export default function CoachPrograms() {
                   <Pencil size={16} aria-hidden="true" />
                 </Button>
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   onClick={() => setPendingDelete(tpl)}
@@ -177,19 +147,9 @@ export default function CoachPrograms() {
         )}
       </Section>
 
-      {/* How assignment works (the library itself never assigns) */}
       {!loading && templates.length > 0 && (
         <Section>
-          <p
-            className="flex items-start gap-2"
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              color: 'var(--fs-muted)',
-              lineHeight: 1.6,
-              margin: 0,
-            }}
-          >
+          <p className="flex items-start gap-2 m-0 font-body text-[13px] text-[var(--fs-muted)] leading-[1.6]">
             <ClipboardList size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
             כדי לשייך תוכנית, פתחו מתאמן (לשונית &quot;אימונים&quot;) או קבוצה ובחרו &quot;בניית
             תוכנית&quot;. תבנית שמורה נטענת משם בלחיצה.

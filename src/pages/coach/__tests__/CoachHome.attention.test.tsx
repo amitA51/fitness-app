@@ -36,14 +36,20 @@ const ROSTER = [
   { client: client('dan', 'דן'), analytics: analytics(1), standing: standing('on_track', '') },
 ];
 
-vi.mock('../../../services/coach', async (orig) => ({
-  ...(await orig<typeof import('../../../services/coach')>()),
+vi.mock('../../../services/coach/relationshipService', () => ({
   listClients: vi.fn(async () => ROSTER.map((r) => r.client)),
-  getClientsRoster: vi.fn(async () => ROSTER),
   getSeatUsage: vi.fn(async () => ({ used: 2, limit: 5, full: false })),
-  getUnreadCountByClient: vi.fn(async () => ({})),
-  getRecentCheckInFlags: vi.fn(async () => new Set()),
+}));
+vi.mock('../../../services/coach/coachAnalytics', async (orig) => ({
+  ...(await orig<typeof import('../../../services/coach/coachAnalytics')>()),
+  getClientsRoster: vi.fn(async () => ROSTER),
   getScheduledTodayByClient: vi.fn(async () => ({})),
+}));
+vi.mock('../../../services/coach/messageService', () => ({
+  getUnreadCountByClient: vi.fn(async () => ({})),
+}));
+vi.mock('../../../services/coach/checkInService', () => ({
+  getRecentCheckInFlags: vi.fn(async () => new Set()),
 }));
 vi.mock('../../../contexts/CoachContext', () => ({
   useCoach: () => ({ coachProfile: null, loading: false }),

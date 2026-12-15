@@ -1,63 +1,26 @@
 // ============================================================================
 // CLIENT 360 — Training tab (אימונים)
 // ============================================================================
-// Volume trend, the 4-week cardio totals, the weekly schedule planner, recent
-// sessions (with per-row edit + add), the program builder trigger, and the
-// assignment surfaces.
 
 import { BarChart3, Dumbbell, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../../components/ui/Button';
-import type { ClientAnalytics } from '../../../../services/coach';
+import type { ClientAnalytics } from '../../../../services/coach/coachAnalytics';
 import type { WorkoutSession } from '../../../../types';
 import { HE_NOUNS, pluralizeHe } from '../../../../utils/pluralizeHe';
 import { TrendChartCard } from '../../../progress/components/TrendChartCard';
-import { exerciseLabel } from '../../../progress/strengthFormat';
 import ProgramBuilder from '../../ProgramBuilder';
-import {
-  InlineEmpty,
-  ListRow,
-  ListSkeleton,
-  Section,
-  SectionError,
-  formatDate,
-} from '../../_shared';
+import { InlineEmpty, ListSkeleton, Section, SectionError } from '../../_shared';
+import { formatDate } from '../../_sharedUtils';
 import { RowIconBtn } from '../../rosterPrimitives';
 import { AssignBox } from '../AssignBox';
 import { AssignmentsBox } from '../AssignmentsBox';
 import { EditSessionSheet } from '../EditSessionSheet';
 import { ScheduleCalendar } from '../ScheduleCalendar';
 import { trendRangeLabel, volumeTrendPoints } from '../clientTrends';
-import { CardioTotals, SessionCardioLine, sessionCardioView } from '../sessionCardio';
-
-const metaLineStyle = {
-  fontFamily: 'var(--font-body)',
-  fontSize: 12,
-  color: 'var(--fs-muted)',
-} as const;
-
-/**
- * Row title of a recent session. The cloud `title` column is not used: the
- * trainee's sync never writes it (it is NULL for every logged workout), so the
- * title comes from what was trained — "סקוואט ועוד 3" tells a leg day from an
- * upper-body day, where "אימון" said nothing. The coach's own note wins, and a
- * run reads as its activity. The name sits in a bidi isolate (FSI…PDI) so a
- * Latin custom name cannot flip "ועוד N" around it.
- */
-export function sessionRowTitle(
-  session: Pick<WorkoutSession, 'notes' | 'exercises'>,
-  cardioTitle: string | null
-): string {
-  const note = session.notes?.trim();
-  if (note) return note;
-  if (cardioTitle) return cardioTitle;
-  const first = session.exercises[0];
-  const name = first ? exerciseLabel(first.exerciseName || first.name || '') : '';
-  if (!name) return 'אימון';
-  const more = session.exercises.length - 1;
-  const isolated = `\u2068${name}\u2069`;
-  return more > 0 ? `${isolated} ועוד ${more}` : isolated;
-}
+import { CardioTotals, SessionCardioLine } from '../sessionCardio';
+import { sessionCardioView } from '../sessionCardioUtils';
+import { sessionRowTitle } from './trainingUtils';
 
 /** One recent-session row: a run reads as its time/distance, a lift as its volume. */
 function SessionRow({ session, onEdit }: { session: WorkoutSession; onEdit: () => void }) {
@@ -67,25 +30,28 @@ function SessionRow({ session, onEdit }: { session: WorkoutSession; onEdit: () =
   const lifting = [date];
   if (volume > 0) lifting.push(`${volume} ק״ג נפח`);
   lifting.push(pluralizeHe(session.exercises.length, HE_NOUNS.exercise));
+  const title = sessionRowTitle(session, cardio.title);
 
   return (
-    <ListRow
-      label={sessionRowTitle(session, cardio.title)}
-      meta={cardio.cardioOnly ? undefined : lifting.join(' · ')}
-      metaNode={
-        cardio.pieces.length > 0 && (
-          <div style={metaLineStyle}>
+    <div className="w-full flex items-center gap-3 px-4 py-3.5 text-start mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]">
+      <div className="flex-1 min-w-0">
+        <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
+          <bdi>{title}</bdi>
+        </div>
+        {!cardio.cardioOnly && (
+          <div className="font-body text-xs text-[var(--fs-muted)]">{lifting.join(' · ')}</div>
+        )}
+        {cardio.pieces.length > 0 && (
+          <div className="font-body text-xs text-[var(--fs-muted)]">
             {cardio.cardioOnly && date}
             <SessionCardioLine pieces={cardio.pieces} leadingDot={cardio.cardioOnly} />
           </div>
-        )
-      }
-      trailing={
-        <RowIconBtn onClick={onEdit} label={`עריכת אימון מ-${date}`}>
-          <Pencil size={16} aria-hidden="true" />
-        </RowIconBtn>
-      }
-    />
+        )}
+      </div>
+      <RowIconBtn onClick={onEdit} label={`עריכת אימון מ-${date}`}>
+        <Pencil size={16} aria-hidden="true" />
+      </RowIconBtn>
+    </div>
   );
 }
 
@@ -124,8 +90,6 @@ export function TrainingTab({
     setSheetOpen(true);
   };
 
-  // A trainee who only ran this month has no lifting trend to show — a flat
-  // zero chart would read as "stopped training". Their cardio says it instead.
   const cardioTotals = analytics?.cardioLast4Weeks ?? [];
   const showVolume =
     !!analytics && (cardioTotals.length === 0 || analytics.volumeByWeek.some((v) => v > 0));
@@ -142,7 +106,7 @@ export function TrainingTab({
             valueUnit="ק״ג"
             htmlAxisLabels
             icon={
-              <BarChart3 size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
+              <BarChart3 size={14} className="text-[var(--fs-accent-text)]" aria-hidden="true" />
             }
             ariaLabel="מגמת נפח אימונים, 4 שבועות אחרונים"
           />
@@ -151,15 +115,7 @@ export function TrainingTab({
 
       {cardioTotals.length > 0 && (
         <Section title="אירובי · 4 שבועות">
-          <div
-            className="px-4 py-2.5"
-            style={{
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-xl)',
-              boxShadow: 'var(--elevation-1)',
-            }}
-          >
+          <div className="px-4 py-2.5 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]">
             <CardioTotals totals={cardioTotals} />
           </div>
         </Section>
@@ -179,13 +135,13 @@ export function TrainingTab({
         ) : (
           sessions.map((s) => <SessionRow key={s.id} session={s} onEdit={() => openEdit(s)} />)
         )}
-        <Button variant="secondary" fullWidth onClick={openAdd} className="mt-2">
+        <Button type="button" variant="secondary" fullWidth onClick={openAdd} className="mt-2">
           <Plus size={16} aria-hidden="true" /> הוספת אימון
         </Button>
       </Section>
 
       <Section title="תוכנית אימון">
-        <Button variant="primary" fullWidth onClick={() => setBuilderOpen(true)}>
+        <Button type="button" variant="primary" fullWidth onClick={() => setBuilderOpen(true)}>
           <Dumbbell size={16} aria-hidden="true" /> בניית תוכנית
         </Button>
       </Section>

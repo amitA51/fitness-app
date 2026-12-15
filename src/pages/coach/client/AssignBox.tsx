@@ -1,65 +1,111 @@
 // Fresh Steel / Obsidian design system — assignment-creation box (note + nutrition-target form)
 
-import { useState } from 'react';
+import { useReducer } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { Input } from '../../../components/ui/Input';
 import { Textarea } from '../../../components/ui/Textarea';
 import { NUTRITION_TRAINEE_UI_ENABLED } from '../../../constants/featureFlags';
-import { createAssignment } from '../../../services/coach';
+import { createAssignment } from '../../../services/coach/assignmentService';
 import { Section } from '../_shared';
 
+interface AssignFormState {
+  note: string;
+  calories: string;
+  protein: string;
+  carbs: string;
+  fat: string;
+  noteError: string | null;
+  caloriesError: string | null;
+  busyNote: boolean;
+  busyTarget: boolean;
+}
+
+const INITIAL_ASSIGN_STATE: AssignFormState = {
+  note: '',
+  calories: '',
+  protein: '',
+  carbs: '',
+  fat: '',
+  noteError: null,
+  caloriesError: null,
+  busyNote: false,
+  busyTarget: false,
+};
+
+type AssignAction =
+  | { type: 'setNote'; value: string }
+  | { type: 'setCalories'; value: string }
+  | { type: 'setMacro'; field: 'protein' | 'carbs' | 'fat'; value: string }
+  | { type: 'setNoteError'; value: string | null }
+  | { type: 'setCaloriesError'; value: string | null }
+  | { type: 'setBusyNote'; value: boolean }
+  | { type: 'setBusyTarget'; value: boolean }
+  | { type: 'resetNote' }
+  | { type: 'resetTarget' };
+
+function assignReducer(state: AssignFormState, action: AssignAction): AssignFormState {
+  switch (action.type) {
+    case 'setNote':
+      return { ...state, note: action.value, noteError: null };
+    case 'setCalories':
+      return { ...state, calories: action.value, caloriesError: null };
+    case 'setMacro':
+      return { ...state, [action.field]: action.value };
+    case 'setNoteError':
+      return { ...state, noteError: action.value };
+    case 'setCaloriesError':
+      return { ...state, caloriesError: action.value };
+    case 'setBusyNote':
+      return { ...state, busyNote: action.value };
+    case 'setBusyTarget':
+      return { ...state, busyTarget: action.value };
+    case 'resetNote':
+      return { ...state, note: '', noteError: null };
+    case 'resetTarget':
+      return { ...state, calories: '', protein: '', carbs: '', fat: '', caloriesError: null };
+  }
+}
+
 export function AssignBox({ clientId }: { clientId: string }) {
-  const [note, setNote] = useState('');
-  const [calories, setCalories] = useState('');
-  const [protein, setProtein] = useState('');
-  const [carbs, setCarbs] = useState('');
-  const [fat, setFat] = useState('');
-  // Inline, field-level validation errors (never a toast — toasts are for
-  // transient/global events only).
-  const [noteError, setNoteError] = useState<string | null>(null);
-  const [caloriesError, setCaloriesError] = useState<string | null>(null);
-  // Separate in-flight flags so sending a note doesn't show the nutrition-target
-  // button as loading (and vice versa) — they are independent actions.
-  const [busyNote, setBusyNote] = useState(false);
-  const [busyTarget, setBusyTarget] = useState(false);
+  const [form, dispatch] = useReducer(assignReducer, INITIAL_ASSIGN_STATE);
 
   const sendNote = async () => {
-    if (!note.trim()) {
-      setNoteError('יש להזין טקסט להמלצה');
+    if (!form.note.trim()) {
+      dispatch({ type: 'setNoteError', value: 'יש להזין טקסט להמלצה' });
       return;
     }
-    setNoteError(null);
-    setBusyNote(true);
+    dispatch({ type: 'setNoteError', value: null });
+    dispatch({ type: 'setBusyNote', value: true });
     try {
       await createAssignment({
         kind: 'note',
         title: 'המלצה',
-        payload: { text: note.trim() },
+        payload: { text: form.note.trim() },
         clientId,
       });
-      setNote('');
+      dispatch({ type: 'resetNote' });
       showToast('ההמלצה נשלחה', 'success');
     } catch {
       showToast('השליחה נכשלה', 'error');
     } finally {
-      setBusyNote(false);
+      dispatch({ type: 'setBusyNote', value: false });
     }
   };
 
   const sendTarget = async () => {
-    const kcal = Number(calories);
-    if (!calories.trim() || !Number.isFinite(kcal) || kcal <= 0) {
-      setCaloriesError('יש להזין כמות קלוריות תקינה');
+    const kcal = Number(form.calories);
+    if (!form.calories.trim() || !Number.isFinite(kcal) || kcal <= 0) {
+      dispatch({ type: 'setCaloriesError', value: 'יש להזין כמות קלוריות תקינה' });
       return;
     }
-    setCaloriesError(null);
-    setBusyTarget(true);
+    dispatch({ type: 'setCaloriesError', value: null });
+    dispatch({ type: 'setBusyTarget', value: true });
     try {
       const payload: Record<string, number> = { calories: kcal };
-      const p = Number(protein);
-      const c = Number(carbs);
-      const f = Number(fat);
+      const p = Number(form.protein);
+      const c = Number(form.carbs);
+      const f = Number(form.fat);
       if (p > 0) payload.protein = p;
       if (c > 0) payload.carbs = c;
       if (f > 0) payload.fat = f;
@@ -69,15 +115,12 @@ export function AssignBox({ clientId }: { clientId: string }) {
         payload,
         clientId,
       });
-      setCalories('');
-      setProtein('');
-      setCarbs('');
-      setFat('');
+      dispatch({ type: 'resetTarget' });
       showToast('יעד התזונה שויך', 'success');
     } catch {
       showToast('השליחה נכשלה', 'error');
     } finally {
-      setBusyTarget(false);
+      dispatch({ type: 'setBusyTarget', value: false });
     }
   };
 
@@ -85,48 +128,37 @@ export function AssignBox({ clientId }: { clientId: string }) {
     <Section title="שיוך והמלצות">
       <div className="mb-2">
         <Textarea
-          value={note}
-          onChange={(e) => {
-            setNote(e.target.value);
-            if (noteError) setNoteError(null);
-          }}
+          value={form.note}
+          onChange={(e) => dispatch({ type: 'setNote', value: e.target.value })}
           placeholder="כתבו המלצה למתאמן…"
           rows={2}
           aria-label="המלצה למתאמן"
         />
-        {noteError && (
+        {form.noteError && (
           <p
             role="alert"
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--color-error-fg)',
-              marginBlockStart: 4,
-            }}
+            className="mt-1 mb-0 font-body text-xs font-semibold text-[var(--color-error-fg)]"
           >
-            {noteError}
+            {form.noteError}
           </p>
         )}
       </div>
-      <Button variant="primary" fullWidth isLoading={busyNote} onClick={sendNote}>
+      <Button
+        type="button"
+        variant="primary"
+        fullWidth
+        isLoading={form.busyNote}
+        onClick={sendNote}
+      >
         שלחו המלצה
       </Button>
-      {/* A calorie goal the trainee has no screen to see or log against would
-          go nowhere — hidden with the trainee nutrition screen (same flag). */}
       {NUTRITION_TRAINEE_UI_ENABLED && (
         <div className="mt-3">
           <div className="flex gap-2 items-end mb-2">
             <div className="flex-1">
               <label
                 htmlFor="assign-calories"
-                style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 4,
-                }}
+                className="block font-body text-xs text-[var(--fs-muted)] mb-1"
               >
                 קלוריות
               </label>
@@ -135,26 +167,17 @@ export function AssignBox({ clientId }: { clientId: string }) {
                 type="number"
                 inputMode="numeric"
                 dir="ltr"
-                value={calories}
-                onChange={(e) => {
-                  setCalories(e.target.value);
-                  if (caloriesError) setCaloriesError(null);
-                }}
-                placeholder="קק&quot;ל"
+                value={form.calories}
+                onChange={(e) => dispatch({ type: 'setCalories', value: e.target.value })}
+                placeholder="קק״ל"
                 aria-label="יעד קלוריות"
-                error={caloriesError ?? undefined}
+                error={form.caloriesError ?? undefined}
               />
             </div>
             <div className="flex-1">
               <label
                 htmlFor="assign-protein"
-                style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 4,
-                }}
+                className="block font-body text-xs text-[var(--fs-muted)] mb-1"
               >
                 חלבון (ג׳)
               </label>
@@ -163,8 +186,10 @@ export function AssignBox({ clientId }: { clientId: string }) {
                 type="number"
                 inputMode="numeric"
                 dir="ltr"
-                value={protein}
-                onChange={(e) => setProtein(e.target.value)}
+                value={form.protein}
+                onChange={(e) =>
+                  dispatch({ type: 'setMacro', field: 'protein', value: e.target.value })
+                }
                 placeholder="ג׳"
                 aria-label="יעד חלבון בגרמים"
               />
@@ -174,13 +199,7 @@ export function AssignBox({ clientId }: { clientId: string }) {
             <div className="flex-1">
               <label
                 htmlFor="assign-carbs"
-                style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 4,
-                }}
+                className="block font-body text-xs text-[var(--fs-muted)] mb-1"
               >
                 פחמימות (ג׳)
               </label>
@@ -189,8 +208,10 @@ export function AssignBox({ clientId }: { clientId: string }) {
                 type="number"
                 inputMode="numeric"
                 dir="ltr"
-                value={carbs}
-                onChange={(e) => setCarbs(e.target.value)}
+                value={form.carbs}
+                onChange={(e) =>
+                  dispatch({ type: 'setMacro', field: 'carbs', value: e.target.value })
+                }
                 placeholder="ג׳"
                 aria-label="יעד פחמימות בגרמים"
               />
@@ -198,13 +219,7 @@ export function AssignBox({ clientId }: { clientId: string }) {
             <div className="flex-1">
               <label
                 htmlFor="assign-fat"
-                style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  color: 'var(--fs-muted)',
-                  marginBottom: 4,
-                }}
+                className="block font-body text-xs text-[var(--fs-muted)] mb-1"
               >
                 שומן (ג׳)
               </label>
@@ -213,14 +228,22 @@ export function AssignBox({ clientId }: { clientId: string }) {
                 type="number"
                 inputMode="numeric"
                 dir="ltr"
-                value={fat}
-                onChange={(e) => setFat(e.target.value)}
+                value={form.fat}
+                onChange={(e) =>
+                  dispatch({ type: 'setMacro', field: 'fat', value: e.target.value })
+                }
                 placeholder="ג׳"
                 aria-label="יעד שומן בגרמים"
               />
             </div>
           </div>
-          <Button variant="secondary" fullWidth isLoading={busyTarget} onClick={sendTarget}>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            isLoading={form.busyTarget}
+            onClick={sendTarget}
+          >
             שייכו יעד תזונה
           </Button>
         </div>

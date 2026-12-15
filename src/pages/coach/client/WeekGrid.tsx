@@ -8,7 +8,6 @@ import { NUTRITION_TRAINEE_UI_ENABLED } from '../../../constants/featureFlags';
 import type { DayAdherence } from '../../../services/coach/coachAnalytics';
 import { InlineEmpty, SectionError } from '../_shared';
 
-// 0 = Sunday … 6 = Saturday
 const WEEKDAY_LETTER: Record<number, string> = {
   0: 'א',
   1: 'ב',
@@ -19,9 +18,8 @@ const WEEKDAY_LETTER: Record<number, string> = {
   6: 'ש',
 };
 
-// ---- helpers ----------------------------------------------------------------
+const GRID_SKELETON_KEYS = ['wg-0', 'wg-1', 'wg-2', 'wg-3', 'wg-4', 'wg-5', 'wg-6'] as const;
 
-/** Local YYYY-MM-DD for `d` (no UTC conversion — keeps the day boundary local). */
 function toLocalDateKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -31,7 +29,7 @@ function toLocalDateKey(d: Date): string {
 
 function calBarScale(day: DayAdherence): number {
   if (day.calories == null) return 0;
-  if (day.targetCalories == null || day.targetCalories <= 0) return 40 / 48; // fixed height when no target
+  if (day.targetCalories == null || day.targetCalories <= 0) return 40 / 48;
   return Math.min(day.calories / day.targetCalories, 1);
 }
 
@@ -40,62 +38,56 @@ function calBarColor(day: DayAdherence): string {
   return day.calories > day.targetCalories ? 'var(--fs-warn)' : 'var(--nav-pill-bg)';
 }
 
-function buildAriaLabel(days: DayAdherence[], todayKey: string, showCalories: boolean): string {
-  const workoutDays = days.filter((d) => d.sessions > 0).length;
-  const hasTarget = showCalories && days.some((d) => d.targetCalories != null);
-  const onTargetDays = hasTarget
-    ? days.filter(
-        (d) => d.calories != null && d.targetCalories != null && d.calories <= d.targetCalories
-      ).length
-    : null;
-  const scheduledTotal = days.reduce((sum, d) => sum + d.scheduled, 0);
-  const completedScheduled = days.reduce((sum, d) => sum + d.completedScheduled, 0);
-  let label = `גריד 7 ימים: ${workoutDays} ימי אימון`;
-  if (onTargetDays !== null) label += `, עמידה ביעד קלורי ${onTargetDays} ימים`;
-  if (scheduledTotal > 0)
-    label += `, ${completedScheduled} מתוך ${scheduledTotal} אימונים מתוכננים בוצעו`;
-  const todaySessions = days.find((d) => d.date === todayKey)?.sessions;
-  if (todaySessions != null)
-    label += `, היום ${todaySessions > 0 ? `${todaySessions} אימונים` : 'ללא אימון'}`;
-  return label;
-}
+function summarizeWeek(days: DayAdherence[], todayKey: string, showCalories: boolean) {
+  let workoutDays = 0;
+  let hasTarget = false;
+  let onTargetDays = 0;
+  let scheduledTotal = 0;
+  let completedScheduled = 0;
+  let todaySessions: number | undefined;
 
-function buildSummaryLine(days: DayAdherence[], showCalories: boolean): string | null {
-  const hasTarget = showCalories && days.some((d) => d.targetCalories != null);
-  const scheduledTotal = days.reduce((sum, d) => sum + d.scheduled, 0);
-  if (!hasTarget && scheduledTotal === 0) return null;
-  const parts: string[] = [];
-  const workouts = days.filter((d) => d.sessions > 0).length;
-  parts.push(`${workouts} אימונים`);
+  for (const d of days) {
+    if (d.sessions > 0) workoutDays += 1;
+    if (showCalories && d.targetCalories != null) {
+      hasTarget = true;
+      if (d.calories != null && d.calories <= d.targetCalories) onTargetDays += 1;
+    }
+    scheduledTotal += d.scheduled;
+    completedScheduled += d.completedScheduled;
+    if (d.date === todayKey) todaySessions = d.sessions;
+  }
+
+  let ariaLabel = `גריד 7 ימים: ${workoutDays} ימי אימון`;
+  if (hasTarget) ariaLabel += `, עמידה ביעד קלורי ${onTargetDays} ימים`;
   if (scheduledTotal > 0) {
-    const done = days.reduce((sum, d) => sum + d.completedScheduled, 0);
-    parts.push(`מתוכנן ${done}/${scheduledTotal}`);
+    ariaLabel += `, ${completedScheduled} מתוך ${scheduledTotal} אימונים מתוכננים בוצעו`;
   }
-  if (hasTarget) {
-    const onTarget = days.filter(
-      (d) => d.calories != null && d.targetCalories != null && d.calories <= d.targetCalories
-    ).length;
-    parts.push(`עמידה ביעד ${onTarget}/7 ימים`);
+  if (todaySessions != null) {
+    ariaLabel += `, היום ${todaySessions > 0 ? `${todaySessions} אימונים` : 'ללא אימון'}`;
   }
-  return parts.join(' · ');
-}
 
-// ---- skeleton ---------------------------------------------------------------
+  let summaryLine: string | null = null;
+  if (hasTarget || scheduledTotal > 0) {
+    const parts = [`${workoutDays} אימונים`];
+    if (scheduledTotal > 0) parts.push(`מתוכנן ${completedScheduled}/${scheduledTotal}`);
+    if (hasTarget) parts.push(`עמידה ביעד ${onTargetDays}/7 ימים`);
+    summaryLine = parts.join(' · ');
+  }
+
+  return { ariaLabel, summaryLine };
+}
 
 function GridSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="טוען גריד שבועי" className="flex gap-1.5">
-      {Array.from({ length: 7 }).map((_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed 7 placeholder columns
-        <div key={i} className="flex-1">
+    <output aria-busy="true" aria-label="טוען גריד שבועי" className="flex gap-1.5">
+      {GRID_SKELETON_KEYS.map((slot) => (
+        <div key={slot} className="flex-1">
           <SkeletonBox height={96} width="100%" />
         </div>
       ))}
-    </div>
+    </output>
   );
 }
-
-// ---- main component ---------------------------------------------------------
 
 export interface WeekGridProps {
   /** Week-adherence data fetched by the parent (OverviewTab). */
@@ -110,145 +102,78 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
   if (error) return <SectionError onRetry={onRetry} />;
   if (days.length === 0) return <InlineEmpty>אין נתוני שבוע.</InlineEmpty>;
 
-  // Trainees cannot log food while the nutrition screen is hidden, so the
-  // calorie row would be blank forever. Same flag as the trainee side.
   const showCalories = NUTRITION_TRAINEE_UI_ENABLED;
-  const summaryLine = buildSummaryLine(days, showCalories);
   const todayKey = toLocalDateKey(new Date());
+  const { ariaLabel, summaryLine } = summarizeWeek(days, todayKey, showCalories);
 
   return (
     <div>
-      {/* Visual grid — aria-hidden; the wrapper role="img" carries the summary */}
-      <div
-        role="img"
-        aria-label={buildAriaLabel(days, todayKey, showCalories)}
-        className="flex gap-1.5"
-        style={{ direction: 'rtl' }}
-      >
+      <figure aria-label={ariaLabel} dir="rtl" className="flex gap-1.5 m-0">
         {days.map((day) => {
           const hasWorkout = day.sessions > 0;
           const barScale = calBarScale(day);
           const barColor = calBarColor(day);
           const hasScheduled = day.scheduled > 0;
           const scheduledDone = hasScheduled && day.completedScheduled >= day.scheduled;
-          // Anchor the current column with a NON-color cue: a bold heading-tone
-          // day-letter (vs muted) over a thin accent baseline rule — perceivable
-          // without relying on color alone.
           const isToday = day.date === todayKey;
 
           return (
             <div
               key={day.date}
               aria-hidden="true"
-              className="flex-1 flex flex-col items-center gap-1"
-              style={{ minWidth: 0 }}
+              className="flex-1 min-w-0 flex flex-col items-center gap-1"
             >
-              {/* Day letter — bold heading tone over an accent baseline for today */}
               <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: isToday ? 700 : 500,
-                  color: isToday ? 'var(--fs-heading)' : 'var(--fs-muted)',
-                  lineHeight: 1.4,
-                  borderBottom: isToday ? '2px solid var(--fs-accent)' : '2px solid transparent',
-                  paddingBottom: 1,
-                }}
+                className={`font-body text-xs leading-[1.4] pb-px border-b-2 ${
+                  isToday
+                    ? 'font-bold text-[var(--fs-heading)] border-[var(--fs-accent)]'
+                    : 'font-medium text-[var(--fs-muted)] border-transparent'
+                }`}
               >
                 {WEEKDAY_LETTER[day.weekday] ?? '?'}
               </span>
 
-              {/* Workout indicator square */}
               <div
-                style={{
-                  width: '100%',
-                  aspectRatio: '1 / 1',
-                  borderRadius: 'var(--radius-sm)',
-                  background: hasWorkout ? 'var(--fs-accent)' : 'transparent',
-                  border: hasWorkout
-                    ? '1px solid var(--fs-accent)'
-                    : '1px solid var(--color-border)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                className={`w-full aspect-square rounded-[var(--radius-sm)] flex items-center justify-center border ${
+                  hasWorkout
+                    ? 'bg-[var(--fs-accent)] border-[var(--fs-accent)]'
+                    : 'bg-transparent border-[var(--color-border)]'
+                }`}
               >
                 {hasWorkout && day.sessions > 1 && (
                   <span
                     dir="ltr"
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: 'var(--color-ink-on-accent)',
-                      lineHeight: 1,
-                    }}
+                    className="font-mono text-xs font-bold text-[var(--color-ink-on-accent)] leading-none"
                   >
                     {day.sessions}
                   </span>
                 )}
               </div>
 
-              {/* Scheduled indicator — a ring when planned, filled when all done.
-                  Reserves a fixed-height row so the calories bars stay aligned. */}
-              <div
-                style={{
-                  height: 8,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <div className="h-2 flex items-center justify-center">
                 {hasScheduled && (
                   <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 999,
-                      background: scheduledDone ? 'var(--fs-accent)' : 'transparent',
-                      border: '1px solid var(--fs-accent)',
-                    }}
+                    className={`w-1.5 h-1.5 rounded-full border border-[var(--fs-accent)] ${
+                      scheduledDone ? 'bg-[var(--fs-accent)]' : 'bg-transparent'
+                    }`}
                   />
                 )}
               </div>
 
-              {/* Calories mini-bar + label */}
               {showCalories && day.calories != null && (
-                <div className="flex flex-col items-center gap-0.5" style={{ width: '100%' }}>
-                  {/* Bar track */}
-                  <div
-                    style={{
-                      width: '100%',
-                      height: 48,
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--fs-surface-2)',
-                      border: '1px solid var(--color-border)',
-                      position: 'relative',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {/* Fill — GPU-composited scaleY instead of layout height */}
+                <div className="flex flex-col items-center gap-0.5 w-full">
+                  <div className="w-full h-12 rounded-[var(--radius-sm)] bg-[var(--fs-surface-2)] border border-[var(--color-border)] relative overflow-hidden">
                     <div
+                      className="absolute inset-0 origin-bottom transition-transform duration-300 ease-out"
                       style={{
-                        position: 'absolute',
-                        inset: 0,
                         background: barColor,
-                        transformOrigin: 'bottom center',
                         transform: `scaleY(${barScale})`,
-                        transition: 'transform 300ms var(--ease-out)',
                       }}
                     />
                   </div>
-                  {/* kcal number */}
                   <span
                     dir="ltr"
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 9,
-                      color: 'var(--fs-muted)',
-                      lineHeight: 1,
-                      whiteSpace: 'nowrap',
-                    }}
+                    className="font-mono text-xs text-[var(--fs-muted)] leading-none whitespace-nowrap"
                   >
                     {day.calories}
                   </span>
@@ -257,19 +182,10 @@ export function WeekGrid({ days, loading, error, onRetry }: WeekGridProps) {
             </div>
           );
         })}
-      </div>
+      </figure>
 
-      {/* Summary line below the grid */}
       {summaryLine && (
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--fs-muted)',
-            marginTop: 10,
-            textAlign: 'center',
-          }}
-        >
+        <p className="font-body text-xs text-[var(--fs-muted)] mt-2.5 mb-0 text-center">
           <bdi>{summaryLine}</bdi>
         </p>
       )}

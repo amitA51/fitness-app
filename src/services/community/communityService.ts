@@ -31,8 +31,13 @@ type Row = Record<string, unknown>;
 // ── Mappers ──────────────────────────────────────────────────────────────────
 
 const asString = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-const asNumber = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const asNumber = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const asBool = (v: unknown): boolean => v === true;
+
+function asRow(v: unknown): Row | null {
+  const candidate = Array.isArray(v) ? v[0] : v;
+  return candidate !== null && typeof candidate === 'object' ? (candidate as Row) : null;
+}
 
 /**
  * True when a PostgREST error is the app-layer rate limit raised by the
@@ -56,10 +61,15 @@ function isBlocked(error: { message?: string } | null): boolean {
   return (error?.message ?? '').includes('blocked');
 }
 
-/** Dedupes and drops null ids from a list of nullable string ids. */
-const uniqueIds = (ids: (string | null)[]): string[] => [
-  ...new Set(ids.filter((id): id is string => id !== null)),
-];
+/** Single-pass extraction of unique non-empty string values for a row field. */
+function collectUniqueField(rows: Row[], field: string): string[] {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const value = asString(row[field]);
+    if (value) ids.add(value);
+  }
+  return [...ids];
+}
 
 function toPost(r: Row, myId: string | null): Post {
   return {
@@ -195,9 +205,6 @@ export async function listFeedPosts(opts?: {
   let myId: string | null = null;
   let queryResult: { data: unknown; error: { message: string } | null };
   try {
-    const user = await getCurrentUser();
-    myId = user?.id ?? null;
-
     // RLS already filters blocked authors. We deliberately avoid embeds: the
     // author_id FK targets auth.users (not profiles) so profiles!… would not
     // resolve, and an unscoped post_reactions embed would read every reaction.
@@ -214,7 +221,15 @@ export async function listFeedPosts(opts?: {
       query = query.eq('topic', opts.topic);
     }
 
-    queryResult = await query;
+    const [user, result] = await Promise.all([
+      getCurrentUser().catch((err) => {
+        log.error('listFeedPosts auth lookup threw', err);
+        return null;
+      }),
+      query,
+    ]);
+    myId = user?.id ?? null;
+    queryResult = result;
   } catch (err) {
     log.error('listFeedPosts threw', err);
     if (shouldThrow) throw err instanceof Error ? err : new Error('list_feed_failed');
@@ -228,11 +243,20 @@ export async function listFeedPosts(opts?: {
   }
 
   const rows = (queryResult.data ?? []) as Row[];
-  const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
-  const postIds = rows.map((r) => asString(r.id)).filter((id): id is string => id !== null);
+  if (rows.length === 0) return [];
+
+  // Single pass collects unique authorIds and postIds simultaneously.
+  const authorIdSet = new Set<string>();
+  const postIds: string[] = [];
+  for (const row of rows) {
+    const authorId = asString(row.author_id);
+    if (authorId) authorIdSet.add(authorId);
+    const postId = asString(row.id);
+    if (postId) postIds.push(postId);
+  }
 
   const [names, likedIds] = await Promise.all([
-    resolveAuthorNames(authorIds),
+    resolveAuthorNames([...authorIdSet]),
     myId ? resolveLikedPostIds(myId, postIds) : Promise.resolve(new Set<string>()),
   ]);
 
@@ -254,28 +278,36 @@ export async function createPost(
   input: CreatePostInput
 ): Promise<{ post: Post | null; error: string | null }> {
   if (!supabase) return { post: null, error: 'unconfigured' };
-  const user = await getCurrentUser();
-  if (!user) return { post: null, error: 'unauthenticated' };
+  const trimmedBody = input.body.trim();
+  if (!trimmedBody) return { post: null, error: 'empty_body' };
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { post: null, error: 'unauthenticated' };
+
     // Posts can ONLY be created through the rate-limited create_post RPC: the
     // direct INSERT policy and the table-level INSERT privilege were both removed
     // in 20260726140000_community_write_rpcs.sql. The RPC returns the inserted row.
-    const { data, error } = await supabase.rpc('create_post', {
-      _body: input.body.trim(),
-      _topic: input.topic ?? null,
-      _image_url: input.imageUrl ?? null,
-    });
+    const [rpcResult, authorName] = await Promise.all([
+      supabase.rpc('create_post', {
+        _body: trimmedBody,
+        _topic: input.topic ?? null,
+        _image_url: input.imageUrl ?? null,
+      }),
+      resolveSelfDisplayName(user),
+    ]);
 
-    if (error) {
-      if (isRateLimited(error)) return { post: null, error: 'rate_limited' };
-      log.error('createPost failed', error);
-      return { post: null, error: error.message };
+    if (rpcResult.error) {
+      if (isRateLimited(rpcResult.error)) return { post: null, error: 'rate_limited' };
+      log.error('createPost failed', rpcResult.error);
+      return { post: null, error: rpcResult.error.message };
     }
 
-    const authorName = await resolveSelfDisplayName(user);
+    const row = asRow(rpcResult.data);
+    if (!row) return { post: null, error: 'create_failed' };
+
     return {
-      post: toPost({ ...(data as Row), author_name: authorName, liked_by_me: false }, user.id),
+      post: toPost({ ...row, author_name: authorName, liked_by_me: false }, user.id),
       error: null,
     };
   } catch (err) {
@@ -288,10 +320,11 @@ export async function createPost(
 export async function deletePost(postId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'offline' };
   if (!postId) return { error: 'invalid_post' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+
     const { error } = await supabase
       .from('posts')
       .delete()
@@ -322,7 +355,7 @@ export async function toggleLike(postId: string): Promise<boolean | null> {
       log.error('toggleLike failed', error);
       return null;
     }
-    return data as boolean;
+    return typeof data === 'boolean' ? data : null;
   } catch (err) {
     log.error('toggleLike threw', err);
     return null;
@@ -363,7 +396,9 @@ export async function listComments(
   }
 
   const rows = (queryResult.data ?? []) as Row[];
-  const authorIds = uniqueIds(rows.map((r) => asString(r.author_id)));
+  if (rows.length === 0) return [];
+
+  const authorIds = collectUniqueField(rows, 'author_id');
   const names = await resolveAuthorNames(authorIds);
 
   return rows.map((raw) =>
@@ -376,27 +411,36 @@ export async function addComment(
   body: string
 ): Promise<{ comment: PostComment | null; error: string | null }> {
   if (!supabase) return { comment: null, error: 'unconfigured' };
-  const user = await getCurrentUser();
-  if (!user) return { comment: null, error: 'unauthenticated' };
+  if (!postId) return { comment: null, error: 'invalid_post' };
+  const trimmedBody = body.trim();
+  if (!trimmedBody) return { comment: null, error: 'empty_body' };
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { comment: null, error: 'unauthenticated' };
+
     // Comments go through the rate-limited create_comment RPC, which also enforces
     // block relationships in both directions and returns the inserted row.
-    const { data, error } = await supabase.rpc('create_comment', {
-      _post_id: postId,
-      _body: body.trim(),
-    });
+    const [rpcResult, authorName] = await Promise.all([
+      supabase.rpc('create_comment', {
+        _post_id: postId,
+        _body: trimmedBody,
+      }),
+      resolveSelfDisplayName(user),
+    ]);
 
-    if (error) {
-      if (isRateLimited(error)) return { comment: null, error: 'rate_limited' };
-      if (isBlocked(error)) return { comment: null, error: 'blocked' };
-      log.error('addComment failed', error);
-      return { comment: null, error: error.message };
+    if (rpcResult.error) {
+      if (isRateLimited(rpcResult.error)) return { comment: null, error: 'rate_limited' };
+      if (isBlocked(rpcResult.error)) return { comment: null, error: 'blocked' };
+      log.error('addComment failed', rpcResult.error);
+      return { comment: null, error: rpcResult.error.message };
     }
 
-    const authorName = await resolveSelfDisplayName(user);
+    const row = asRow(rpcResult.data);
+    if (!row) return { comment: null, error: 'comment_failed' };
+
     return {
-      comment: toComment({ ...(data as Row), author_name: authorName }),
+      comment: toComment({ ...row, author_name: authorName }),
       error: null,
     };
   } catch (err) {
@@ -409,10 +453,11 @@ export async function addComment(
 export async function deleteComment(commentId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'offline' };
   if (!commentId) return { error: 'invalid_comment' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
 
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+
     const { error } = await supabase
       .from('post_comments')
       .delete()
@@ -505,7 +550,7 @@ export async function listBlockedUsers(opts?: { throwOnError?: boolean }): Promi
   }
 
   const rows = (queryResult.data ?? []) as Row[];
-  const blockedIds = uniqueIds(rows.map((r) => asString(r.blocked_id)));
+  const blockedIds = collectUniqueField(rows, 'blocked_id');
   if (blockedIds.length === 0) return [];
 
   const names = await resolveAuthorNames(blockedIds);
@@ -523,9 +568,11 @@ export async function listBlockedUsers(opts?: { throwOnError?: boolean }): Promi
 export async function unblockUser(blockedId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'offline' };
   if (!blockedId) return { error: 'invalid_target' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
+
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+
     const { error } = await supabase
       .from('user_blocks')
       .delete()
@@ -547,9 +594,11 @@ export async function unblockUser(blockedId: string): Promise<{ error: string | 
 export async function followUser(followeeId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'offline' };
   if (!followeeId) return { error: 'invalid_target' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
+
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+
     const { error } = await supabase
       .from('follows')
       .insert({ follower_id: user.id, followee_id: followeeId });
@@ -568,9 +617,11 @@ export async function followUser(followeeId: string): Promise<{ error: string | 
 export async function unfollowUser(followeeId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'offline' };
   if (!followeeId) return { error: 'invalid_target' };
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
+
   try {
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+
     const { error } = await supabase
       .from('follows')
       .delete()

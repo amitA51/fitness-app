@@ -1,30 +1,31 @@
 // ============================================================================
 // COACH GROUPS — segments + bulk announcements
 // ============================================================================
-// A group assignment/announcement is a single row visible to all members via
-// RLS (is_group_member) — no per-member duplication.
 
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useReducer, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import EmptyState from '../../components/ui/EmptyState';
 import { showToast } from '../../components/ui/GlobalToast';
 import { Input } from '../../components/ui/Input';
 import { Textarea } from '../../components/ui/Textarea';
+import { createAssignment } from '../../services/coach/assignmentService';
 import {
-  createAssignment,
   createGroup,
   deleteGroup,
   getGroupMemberCounts,
   getGroupMemberIds,
-  listClients,
   listGroups,
   setGroupMembers,
-} from '../../services/coach';
+} from '../../services/coach/groupService';
+import { listClients } from '../../services/coach/relationshipService';
 import type { ClientGroup, CoachClient } from '../../types/coach';
 import ProgramBuilder from './ProgramBuilder';
-import { Checkbox, CoachPage, ListSkeleton, Section, SectionError, useAsyncData } from './_shared';
+import { Checkbox, CoachPage, ListSkeleton, Section, SectionError } from './_shared';
+import { useAsyncData } from './useAsyncData';
+
+const EMPTY_COUNTS = new Map<string, number>();
 
 export default function CoachGroups() {
   const {
@@ -42,18 +43,14 @@ export default function CoachGroups() {
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<ClientGroup | null>(null);
-  const [memberCounts, setMemberCounts] = useState<Map<string, number>>(new Map());
 
-  // Fetch member counts once groups are loaded.
-  useEffect(() => {
-    if (groups.length === 0) return;
-    void getGroupMemberCounts(groups.map((g) => g.id)).then(setMemberCounts);
-  }, [groups]);
-
-  const refreshCounts = () => {
-    if (groups.length === 0) return;
-    void getGroupMemberCounts(groups.map((g) => g.id)).then(setMemberCounts);
-  };
+  const groupIdsKey = useMemo(() => groups.map((g) => g.id).join(','), [groups]);
+  const { data: memberCounts, reload: reloadCounts } = useAsyncData<Map<string, number>>(
+    () =>
+      groupIdsKey ? getGroupMemberCounts(groupIdsKey.split(',')) : Promise.resolve(EMPTY_COUNTS),
+    EMPTY_COUNTS,
+    [groupIdsKey]
+  );
 
   const create = async () => {
     if (!name.trim() || creating) return;
@@ -88,7 +85,13 @@ export default function CoachGroups() {
               placeholder="למשל: מתאמני בוקר"
             />
           </div>
-          <Button variant="primary" isLoading={creating} disabled={!name.trim()} onClick={create}>
+          <Button
+            type="button"
+            variant="primary"
+            isLoading={creating}
+            disabled={!name.trim()}
+            onClick={create}
+          >
             יצירה
           </Button>
         </div>
@@ -123,20 +126,11 @@ export default function CoachGroups() {
                 type="button"
                 aria-expanded={isSelected}
                 onClick={() => setSelected(isSelected ? null : g)}
-                className={`w-full flex items-center gap-3 text-start px-4 py-3 mb-2 active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0 ${isSelected ? '' : '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]'}`}
-                style={{
-                  background: isSelected ? 'var(--nav-pill-bg)' : 'var(--fs-surface)',
-                  border: isSelected
-                    ? '2px solid var(--fs-accent)'
-                    : '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-xl)',
-                  boxShadow: 'var(--elevation-1)',
-                  color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-ink)',
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 600,
-                  minHeight: 44,
-                  cursor: 'pointer',
-                }}
+                className={`focus-ring w-full flex items-center gap-3 text-start px-4 py-3 mb-2 min-h-[44px] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)] font-body font-semibold cursor-pointer active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 ${
+                  isSelected
+                    ? 'bg-[var(--nav-pill-bg)] border-2 border-[var(--fs-accent)] text-[var(--nav-pill-text)]'
+                    : 'bg-[var(--fs-surface)] border border-[var(--color-border)] text-[var(--fs-ink)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]'
+                }`}
               >
                 <span className="flex-1 min-w-0">
                   <span className="block">
@@ -144,13 +138,11 @@ export default function CoachGroups() {
                   </span>
                   {countLabel !== null && (
                     <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 12,
-                        color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-                        opacity: isSelected ? 0.8 : 1,
-                        fontWeight: 400,
-                      }}
+                      className={`font-body text-xs font-normal ${
+                        isSelected
+                          ? 'text-[var(--nav-pill-text)] opacity-80'
+                          : 'text-[var(--fs-muted)]'
+                      }`}
                     >
                       {count !== undefined && count > 1 ? (
                         <>
@@ -162,16 +154,14 @@ export default function CoachGroups() {
                     </span>
                   )}
                 </span>
-                {/* Same cue as ListRow: the chevron points forward (left in RTL)
-                    and turns down while this group's editor is open. */}
                 <ChevronRight
                   size={18}
                   aria-hidden="true"
-                  style={{
-                    flexShrink: 0,
-                    color: isSelected ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-                    transform: isSelected ? 'rotate(90deg)' : 'scaleX(-1)',
-                  }}
+                  className={`shrink-0 ${
+                    isSelected
+                      ? 'text-[var(--nav-pill-text)] rotate-90'
+                      : 'text-[var(--fs-muted)] -scale-x-100'
+                  }`}
                 />
               </button>
             );
@@ -181,12 +171,13 @@ export default function CoachGroups() {
 
       {selected && (
         <GroupEditor
+          key={selected.id}
           group={selected}
           clients={clients}
           clientsLoading={clientsLoading}
           clientsError={clientsError}
           onReloadClients={reloadClients}
-          onSaved={refreshCounts}
+          onSaved={reloadCounts}
           onDeleted={() => {
             setSelected(null);
             reload();
@@ -195,6 +186,54 @@ export default function CoachGroups() {
       )}
     </CoachPage>
   );
+}
+
+interface EditorState {
+  draftMembers: Set<string> | null;
+  announcement: string;
+  savingMembers: boolean;
+  broadcasting: boolean;
+  deleting: boolean;
+  confirmDelete: boolean;
+  programOpen: boolean;
+}
+
+const INITIAL_EDITOR_STATE: EditorState = {
+  draftMembers: null,
+  announcement: '',
+  savingMembers: false,
+  broadcasting: false,
+  deleting: false,
+  confirmDelete: false,
+  programOpen: false,
+};
+
+type EditorAction =
+  | { type: 'setMembers'; members: Set<string> }
+  | { type: 'setAnnouncement'; value: string }
+  | { type: 'setSavingMembers'; value: boolean }
+  | { type: 'setBroadcasting'; value: boolean }
+  | { type: 'setDeleting'; value: boolean }
+  | { type: 'setConfirmDelete'; value: boolean }
+  | { type: 'setProgramOpen'; value: boolean };
+
+function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  switch (action.type) {
+    case 'setMembers':
+      return { ...state, draftMembers: action.members };
+    case 'setAnnouncement':
+      return { ...state, announcement: action.value };
+    case 'setSavingMembers':
+      return { ...state, savingMembers: action.value };
+    case 'setBroadcasting':
+      return { ...state, broadcasting: action.value };
+    case 'setDeleting':
+      return { ...state, deleting: action.value };
+    case 'setConfirmDelete':
+      return { ...state, confirmDelete: action.value };
+    case 'setProgramOpen':
+      return { ...state, programOpen: action.value };
+  }
 }
 
 function GroupEditor({
@@ -214,56 +253,31 @@ function GroupEditor({
   onSaved: () => void;
   onDeleted: () => void;
 }) {
-  const [members, setMembers] = useState<Set<string>>(new Set());
-  // Membership load state: saving an all-unchecked editor after a FAILED read
-  // would call the atomic set_group_members RPC with an empty set and silently
-  // wipe every member — so the save path stays disabled until 'ready'.
-  const [membersState, setMembersState] = useState<'loading' | 'error' | 'ready'>('loading');
-  const [membersTick, setMembersTick] = useState(0);
-  const [announcement, setAnnouncement] = useState('');
-  // Per-action busy flags — a shared flag made "save members" render the
-  // broadcast button as loading too.
-  const [savingMembers, setSavingMembers] = useState(false);
-  const [broadcasting, setBroadcasting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [programOpen, setProgramOpen] = useState(false);
+  const {
+    data: loadedMemberIds,
+    loading: membersLoading,
+    error: membersError,
+    reload: reloadMembers,
+  } = useAsyncData<string[] | null>(() => getGroupMemberIds(group.id), null, [group.id]);
 
-  const allClientIds = clients.map((c) => c.clientId);
+  const [state, dispatch] = useReducer(editorReducer, INITIAL_EDITOR_STATE);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: membersTick is a retry counter that forces a refetch
-  useEffect(() => {
-    let cancelled = false;
-    setMembersState('loading');
-    getGroupMemberIds(group.id)
-      .then((ids) => {
-        if (cancelled) return;
-        setMembers(new Set(ids));
-        setMembersState('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setMembersState('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [group.id, membersTick]);
+  const loadedSet = useMemo(() => new Set(loadedMemberIds ?? []), [loadedMemberIds]);
+  const members = state.draftMembers ?? loadedSet;
+  const membersReady = !membersLoading && !membersError && loadedMemberIds !== null;
+
+  const allClientIds = useMemo(() => clients.map((c) => c.clientId), [clients]);
 
   const toggle = (clientId: string) => {
-    setMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(clientId)) {
-        next.delete(clientId);
-      } else {
-        next.add(clientId);
-      }
-      return next;
-    });
+    const next = new Set(members);
+    if (next.has(clientId)) next.delete(clientId);
+    else next.add(clientId);
+    dispatch({ type: 'setMembers', members: next });
   };
 
   const saveMembers = async () => {
-    if (membersState !== 'ready' || savingMembers) return;
-    setSavingMembers(true);
+    if (!membersReady || state.savingMembers) return;
+    dispatch({ type: 'setSavingMembers', value: true });
     try {
       const { error } = await setGroupMembers(group.id, [...members]);
       showToast(
@@ -274,57 +288,56 @@ function GroupEditor({
     } catch {
       showToast('שמירת חברי הקבוצה נכשלה', 'error');
     } finally {
-      setSavingMembers(false);
+      dispatch({ type: 'setSavingMembers', value: false });
     }
   };
 
   const broadcast = async () => {
-    if (!announcement.trim()) return;
-    setBroadcasting(true);
+    if (!state.announcement.trim()) return;
+    dispatch({ type: 'setBroadcasting', value: true });
     try {
       await createAssignment({
         kind: 'announcement',
         title: group.name,
-        payload: { text: announcement.trim() },
+        payload: { text: state.announcement.trim() },
         groupId: group.id,
       });
-      setAnnouncement('');
+      dispatch({ type: 'setAnnouncement', value: '' });
       showToast('העדכון נשלח לקבוצה', 'success');
     } catch {
       showToast('השליחה נכשלה', 'error');
     } finally {
-      setBroadcasting(false);
+      dispatch({ type: 'setBroadcasting', value: false });
     }
   };
 
   const confirmDeleteGroup = async () => {
-    if (deleting) return;
-    setDeleting(true);
+    if (state.deleting) return;
+    dispatch({ type: 'setDeleting', value: true });
     try {
       const { error } = await deleteGroup(group.id);
       if (error) {
-        // Keep the dialog open so the coach can retry or cancel.
         showToast('מחיקת הקבוצה נכשלה', 'error');
         return;
       }
-      setConfirmDelete(false);
+      dispatch({ type: 'setConfirmDelete', value: false });
       onDeleted();
     } catch {
       showToast('מחיקת הקבוצה נכשלה', 'error');
     } finally {
-      setDeleting(false);
+      dispatch({ type: 'setDeleting', value: false });
     }
   };
 
   return (
     <Section title={`עריכת "${group.name}"`}>
       <div className="mb-3">
-        {clientsLoading || membersState === 'loading' ? (
+        {clientsLoading || membersLoading ? (
           <ListSkeleton rows={3} />
         ) : clientsError ? (
           <SectionError onRetry={onReloadClients} />
-        ) : membersState === 'error' ? (
-          <SectionError onRetry={() => setMembersTick((t) => t + 1)} />
+        ) : membersError ? (
+          <SectionError onRetry={reloadMembers} />
         ) : clients.length === 0 ? (
           <EmptyState illustration="generic" size="small" title="אין מתאמנים פעילים להוספה" />
         ) : (
@@ -332,37 +345,15 @@ function GroupEditor({
             <div className="flex gap-4 mb-2">
               <button
                 type="button"
-                onClick={() => setMembers(new Set(allClientIds))}
-                className="focus-ring rounded-[var(--radius-sm)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: 'var(--fs-accent-text)',
-                  background: 'none',
-                  border: 'none',
-                  padding: '10px 4px',
-                  minHeight: 44,
-                  cursor: 'pointer',
-                }}
+                onClick={() => dispatch({ type: 'setMembers', members: new Set(allClientIds) })}
+                className="focus-ring min-h-[44px] px-1 py-2.5 bg-transparent border-0 cursor-pointer rounded-[var(--radius-sm)] font-body text-[13px] font-semibold text-[var(--fs-accent-text)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
               >
                 בחירת הכול
               </button>
               <button
                 type="button"
-                onClick={() => setMembers(new Set())}
-                className="focus-ring rounded-[var(--radius-sm)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: 'var(--fs-accent-text)',
-                  background: 'none',
-                  border: 'none',
-                  padding: '10px 4px',
-                  minHeight: 44,
-                  cursor: 'pointer',
-                }}
+                onClick={() => dispatch({ type: 'setMembers', members: new Set() })}
+                className="focus-ring min-h-[44px] px-1 py-2.5 bg-transparent border-0 cursor-pointer rounded-[var(--radius-sm)] font-body text-[13px] font-semibold text-[var(--fs-accent-text)] active:scale-[0.98] motion-reduce:active:scale-100 transition-transform duration-150"
               >
                 ניקוי הבחירה
               </button>
@@ -379,10 +370,11 @@ function GroupEditor({
         )}
       </div>
       <Button
+        type="button"
         variant="primary"
         fullWidth
-        isLoading={savingMembers}
-        disabled={membersState !== 'ready' || clientsLoading || Boolean(clientsError)}
+        isLoading={state.savingMembers}
+        disabled={!membersReady || clientsLoading || Boolean(clientsError)}
         onClick={saveMembers}
       >
         שמרו חברים
@@ -391,49 +383,60 @@ function GroupEditor({
       <div className="mt-4">
         <div className="mb-2">
           <Textarea
-            value={announcement}
-            onChange={(e) => setAnnouncement(e.target.value)}
+            value={state.announcement}
+            onChange={(e) => dispatch({ type: 'setAnnouncement', value: e.target.value })}
             rows={2}
             placeholder="עדכון לכל חברי הקבוצה…"
             aria-label="עדכון לקבוצה"
           />
         </div>
-        <Button variant="secondary" fullWidth isLoading={broadcasting} onClick={broadcast}>
+        <Button
+          type="button"
+          variant="secondary"
+          fullWidth
+          isLoading={state.broadcasting}
+          onClick={broadcast}
+        >
           שלחו עדכון לקבוצה
         </Button>
       </div>
 
       <div className="mt-4">
-        <Button variant="primary" fullWidth onClick={() => setProgramOpen(true)}>
+        <Button
+          type="button"
+          variant="primary"
+          fullWidth
+          onClick={() => dispatch({ type: 'setProgramOpen', value: true })}
+        >
           שיוך תוכנית לקבוצה
         </Button>
       </div>
 
       <ProgramBuilder
         groupId={group.id}
-        isOpen={programOpen}
-        onClose={() => setProgramOpen(false)}
+        isOpen={state.programOpen}
+        onClose={() => dispatch({ type: 'setProgramOpen', value: false })}
       />
 
       <Button
+        type="button"
         variant="ghost"
         fullWidth
-        className="mt-3"
-        style={{ color: 'var(--fs-muted)' }}
-        onClick={() => setConfirmDelete(true)}
+        className="mt-3 text-[var(--fs-muted)]"
+        onClick={() => dispatch({ type: 'setConfirmDelete', value: true })}
       >
         מחיקת הקבוצה
       </Button>
 
       <ConfirmDialog
-        isOpen={confirmDelete}
+        isOpen={state.confirmDelete}
         variant="danger"
         title="מחיקת קבוצה"
         description={`הקבוצה "${group.name}" תימחק לצמיתות. החברים יישארו מתאמנים פעילים.`}
         confirmLabel="מחיקה"
         cancelLabel="חזרה"
         onConfirm={confirmDeleteGroup}
-        onCancel={() => setConfirmDelete(false)}
+        onCancel={() => dispatch({ type: 'setConfirmDelete', value: false })}
       />
     </Section>
   );

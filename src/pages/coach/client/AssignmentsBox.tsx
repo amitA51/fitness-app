@@ -5,17 +5,11 @@ import { useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { showToast } from '../../../components/ui/GlobalToast';
-import { archiveAssignment, listCoachAssignments } from '../../../services/coach';
+import { archiveAssignment, listCoachAssignments } from '../../../services/coach/assignmentService';
 import type { Assignment } from '../../../types/coach';
-import {
-  InlineEmpty,
-  ListRow,
-  ListSkeleton,
-  Section,
-  SectionError,
-  formatDate,
-  useAsyncData,
-} from '../_shared';
+import { InlineEmpty, ListRow, ListSkeleton, Section, SectionError } from '../_shared';
+import { formatDate } from '../_sharedUtils';
+import { useAsyncData } from '../useAsyncData';
 
 const KIND_LABEL: Record<Assignment['kind'], string> = {
   program: 'תוכנית אימון',
@@ -46,8 +40,8 @@ export function AssignmentsBox({
   const active = assignments.filter((a) => a.status === 'active');
 
   const revoke = async (id: string) => {
-    const { error } = await archiveAssignment(id);
-    if (error) {
+    const { error: err } = await archiveAssignment(id);
+    if (err) {
       showToast('ביטול השיוך נכשל', 'error');
       return;
     }
@@ -69,17 +63,17 @@ export function AssignmentsBox({
             key={a.id}
             label={a.title || KIND_LABEL[a.kind]}
             meta={`${KIND_LABEL[a.kind]} · ${formatDate(a.createdAt)}`}
-            trailing={
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Archive size={14} />}
-                onClick={() => setConfirmRevokeId(a.id)}
-              >
-                ביטול
-              </Button>
-            }
-          />
+          >
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmRevokeId(a.id)}
+            >
+              <Archive size={14} aria-hidden="true" />
+              ביטול
+            </Button>
+          </ListRow>
         ))
       )}
 

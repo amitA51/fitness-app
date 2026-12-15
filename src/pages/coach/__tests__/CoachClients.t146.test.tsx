@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RosterEntry, RosterStanding } from '../../../services/coach';
+import type { RosterEntry, RosterStanding } from '../../../services/coach/coachAnalytics';
 import type { CoachClient } from '../../../types/coach';
 
 // CoachClients (T-146): paused trainees are listed and can be resumed, the
@@ -14,21 +14,27 @@ const getClientsRoster = vi.fn();
 const setClientStatus = vi.fn();
 const getWeekScheduleByClient = vi.fn();
 
-vi.mock('../../../services/coach', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../services/coach')>();
+vi.mock('../../../services/coach/relationshipService', () => ({
+  listClients: (status: string) => listClients(status),
+  getSeatUsage: async () => ({ used: 2, limit: 5, full: false }),
+  setClientStatus: (id: string, status: string) => setClientStatus(id, status),
+}));
+vi.mock('../../../services/coach/coachAnalytics', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/coach/coachAnalytics')>();
   return {
     ...actual,
-    listClients: (status: string) => listClients(status),
     getClientsRoster: (clients: CoachClient[]) => getClientsRoster(clients),
-    getSeatUsage: async () => ({ used: 2, limit: 5, full: false }),
-    setClientStatus: (id: string, status: string) => setClientStatus(id, status),
-    sendBulkMessage: vi.fn(),
-    getUnreadCountByClient: async () => ({}),
-    getRecentCheckInFlags: async () => new Set<string>(),
     getScheduledTodayByClient: async () => ({}),
     getWeekScheduleByClient: (ids: string[]) => getWeekScheduleByClient(ids),
   };
 });
+vi.mock('../../../services/coach/messageService', () => ({
+  sendBulkMessage: vi.fn(),
+  getUnreadCountByClient: async () => ({}),
+}));
+vi.mock('../../../services/coach/checkInService', () => ({
+  getRecentCheckInFlags: async () => new Set<string>(),
+}));
 
 const showToast = vi.fn();
 vi.mock('../../../components/ui/GlobalToast', () => ({

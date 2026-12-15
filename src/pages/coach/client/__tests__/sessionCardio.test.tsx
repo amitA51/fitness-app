@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { WorkoutExercise, WorkoutSession } from '../../../../types';
 import { buildCardioSession } from '../../../../utils/cardio';
 import { TimelineBox } from '../TimelineBox';
-import { CardioTotals, cardioExerciseName, sessionCardioView } from '../sessionCardio';
+import { CardioTotals } from '../sessionCardio';
+import { cardioExerciseName, sessionCardioView } from '../sessionCardioUtils';
 
 const START = new Date(2026, 9, 9, 6, 30).toISOString();
 

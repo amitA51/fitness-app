@@ -14,14 +14,25 @@ const svc = vi.hoisted(() => ({
   openExternalLink: vi.fn(),
 }));
 
-vi.mock('../../../services/coach', async (orig) => ({
-  ...(await orig<typeof import('../../../services/coach')>()),
+vi.mock('../../../services/coach/relationshipService', () => ({
   listClients: vi.fn(async () => []),
-  getClientsRoster: vi.fn(async () => []),
   getSeatUsage: vi.fn(async () => ({ used: 0, limit: 5, full: false })),
-  getUnreadCountByClient: vi.fn(async () => ({})),
-  getRecentCheckInFlags: vi.fn(async () => new Set()),
+  setClientStatus: vi.fn(async () => ({ error: null })),
+}));
+vi.mock('../../../services/coach/coachAnalytics', async (orig) => ({
+  ...(await orig<typeof import('../../../services/coach/coachAnalytics')>()),
+  getClientsRoster: vi.fn(async () => []),
   getScheduledTodayByClient: vi.fn(async () => ({})),
+}));
+vi.mock('../../../services/coach/messageService', () => ({
+  getUnreadCountByClient: vi.fn(async () => ({})),
+  sendBulkMessage: vi.fn(),
+}));
+vi.mock('../../../services/coach/checkInService', () => ({
+  getRecentCheckInFlags: vi.fn(async () => new Set()),
+}));
+vi.mock('../../../services/coach/inviteService', async (orig) => ({
+  ...(await orig<typeof import('../../../services/coach/inviteService')>()),
   listInvites: () => svc.listInvites(),
   createInvite: (label?: string) => svc.createInvite(label),
   revokeInvite: vi.fn(async () => ({ error: null })),
@@ -42,7 +53,7 @@ vi.mock('../../../contexts/CoachContext', () => ({
 vi.mock('../../../hooks/useUnreadMessages', () => ({ useUnreadMessages: () => 0 }));
 vi.mock('../../../components/ui/GlobalToast', () => ({ showToast: vi.fn() }));
 
-import { inviteMessage } from '../../../services/coach';
+import { inviteMessage } from '../../../services/coach/inviteService';
 import CoachClients from '../CoachClients';
 import CoachHome from '../CoachHome';
 import CoachInvites from '../CoachInvites';

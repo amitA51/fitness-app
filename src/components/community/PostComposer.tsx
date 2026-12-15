@@ -6,12 +6,9 @@
 import { Send } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Card } from '../ui/Card';
+import { type CommunityTopic, POST_TOPICS } from './communityTopics';
 
 const MAX_CHARS = 4000;
-
-/** Canonical community post topics (reused by CommunityFeed filter strip). */
-export const POST_TOPICS = ['אימון', 'שיא אישי', 'תזונה', 'שאלה'] as const;
-export type CommunityTopic = (typeof POST_TOPICS)[number];
 
 /** Outcome the composer reacts to. A rate-limit keeps the draft (the parent
  *  surfaces a toast); a generic failure shows the inline error below. */
@@ -61,33 +58,20 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault();
-        handleSubmit();
+        void handleSubmit();
       }
     },
     [handleSubmit]
   );
 
+  const describedBy = error ? 'community-post-chars community-post-error' : 'community-post-chars';
+
   return (
-    <Card
-      asymmetric
-      dir="rtl"
-      style={{
-        padding: 16,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
-    >
+    <Card asymmetric noPadding dir="rtl" className="flex flex-col gap-2 p-4">
       {/* Label always above textarea */}
       <label
         htmlFor="community-post-body"
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 13,
-          fontWeight: 600,
-          color: 'var(--fs-ink)',
-          lineHeight: 1.3,
-        }}
+        className="font-sans text-sm font-semibold leading-[1.3] text-fs-ink"
       >
         שתפו עם הקהילה
       </label>
@@ -98,137 +82,84 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={handleKeyDown}
+        dir="rtl"
         rows={3}
         maxLength={MAX_CHARS}
         placeholder="מה חדש?"
         disabled={submitting || disabled}
-        aria-describedby="community-post-chars community-post-error"
-        style={{
-          width: '100%',
-          resize: 'vertical',
-          background: 'var(--fs-bg)',
-          border: '1px solid var(--fs-surface-2)',
-          borderRadius: 10,
-          padding: '10px 12px',
-          fontFamily: 'var(--font-body)',
-          fontSize: 15,
-          color: 'var(--fs-ink)',
-          lineHeight: 1.5,
-          outline: 'none',
-          transition: 'border-color 0.15s',
-          boxSizing: 'border-box',
-        }}
-        onFocus={(e) => {
-          e.currentTarget.style.borderColor = 'var(--fs-accent)';
-        }}
-        onBlur={(e) => {
-          e.currentTarget.style.borderColor = 'var(--fs-surface-2)';
-        }}
+        aria-describedby={describedBy}
+        aria-invalid={Boolean(error) || charsLeft < 0}
+        className="focus-ring box-border w-full resize-y rounded-md border border-[var(--color-border)] bg-fs-bg px-3 py-2.5 font-sans text-base leading-normal text-fs-ink placeholder:text-fs-muted transition-colors duration-150 focus:border-fs-accent disabled:cursor-not-allowed disabled:opacity-60"
       />
 
       {/* Optional topic selector chips */}
-      <div
-        role="group"
-        aria-label="נושא הפוסט (אופציונלי)"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
-      >
-        {POST_TOPICS.map((topic) => {
-          const active = selectedTopic === topic;
-          return (
-            <button
-              key={topic}
-              type="button"
-              aria-pressed={active}
-              disabled={submitting || disabled}
-              onClick={() => setSelectedTopic(active ? null : topic)}
-              className="focus-ring active:scale-[0.98]"
-              style={{
-                minHeight: 44,
-                padding: '0 12px',
-                borderRadius: 999,
-                border: active ? '2px solid var(--fs-accent)' : '1px solid var(--fs-surface-2)',
-                background: active ? 'var(--nav-pill-bg)' : 'var(--fs-bg)',
-                color: active ? 'var(--nav-pill-text)' : 'var(--fs-muted)',
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: submitting || disabled ? 'not-allowed' : 'pointer',
-                transition: 'background 0.15s, color 0.15s, border-color 0.15s',
-              }}
-            >
-              {topic}
-            </button>
-          );
-        })}
-      </div>
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="sr-only">נושא הפוסט (אופציונלי)</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {POST_TOPICS.map((topic) => {
+            const active = selectedTopic === topic;
+            return (
+              <button
+                key={topic}
+                type="button"
+                aria-pressed={active}
+                disabled={submitting || disabled}
+                onClick={() => setSelectedTopic(active ? null : topic)}
+                className={[
+                  'focus-ring min-h-[44px] rounded-full px-3 font-sans text-xs font-semibold whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100',
+                  active
+                    ? 'border-2 border-fs-accent bg-[var(--nav-pill-bg)] text-[var(--nav-pill-text)] cursor-pointer'
+                    : 'border border-[var(--color-border)] bg-fs-bg text-fs-muted cursor-pointer [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover',
+                ].join(' ')}
+              >
+                {topic}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       {/* Inline error — below input, never toast */}
       {error && (
         <p
           id="community-post-error"
           role="alert"
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            color: 'var(--color-error-fg)',
-          }}
+          className="m-0 font-sans text-xs text-[var(--color-error-fg)]"
         >
           {error}
         </p>
       )}
 
       {/* Footer row: char counter + submit button */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
+      <div className="flex items-center justify-between gap-2">
         <span
           id="community-post-chars"
           dir="ltr"
           aria-live="polite"
           aria-label={`${charsLeft} תווים נותרו`}
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            color: charsLeft < 100 ? 'var(--fs-warn)' : 'var(--fs-muted)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
+          className={[
+            'font-mono text-xs tabular-nums',
+            charsLeft < 100 ? 'text-[var(--atmo-strength-text)]' : 'text-fs-muted',
+          ].join(' ')}
         >
           {charsLeft}
         </span>
 
         <button
           type="button"
-          onClick={handleSubmit}
+          onClick={() => void handleSubmit()}
           disabled={!canSubmit}
           aria-label="שליחת פוסט"
-          className="focus-ring active:scale-[0.98]"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '8px 16px',
-            background: canSubmit ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-            color: canSubmit ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
-            border: 'none',
-            borderRadius: 10,
-            cursor: canSubmit ? 'pointer' : 'not-allowed',
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            fontWeight: 700,
-            transition: 'background 0.15s, transform 0.1s',
-            minHeight: 44,
-          }}
+          aria-busy={submitting}
+          className={[
+            'focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-md border-0 px-4 py-2 font-sans text-[14px] font-bold whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100',
+            canSubmit
+              ? 'cursor-pointer bg-fs-accent text-[var(--color-ink-on-accent)]'
+              : 'cursor-not-allowed bg-fs-surface-2 text-fs-muted',
+          ].join(' ')}
         >
           {submitting ? (
-            <span aria-hidden="true" style={{ opacity: 0.7 }}>
-              שולח…
-            </span>
+            <span className="opacity-70">שולח…</span>
           ) : (
             <>
               <Send size={15} aria-hidden="true" className="rtl:-scale-x-100" />

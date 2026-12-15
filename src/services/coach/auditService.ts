@@ -29,7 +29,7 @@ const toAuditEntry = (r: Row): AuditEntry => ({
   createdAt: r.created_at as string | undefined,
 });
 
-/** Best-effort write of an audit entry (actor_id = current user). */
+/** Best-effort write of an audit entry (actor_id = current user). Never throws. */
 export const writeAudit = async ({
   subjectUserId,
   tableName,
@@ -41,18 +41,23 @@ export const writeAudit = async ({
   action: string;
   rowId?: string | null;
 }): Promise<{ error: string | null }> => {
-  const supabase = requireClient();
-  const user = await getCurrentUser();
-  if (!user) return { error: 'unauthenticated' };
-  const { error } = await supabase.from('audit_log').insert({
-    actor_id: user.id,
-    subject_user_id: subjectUserId,
-    table_name: tableName,
-    action,
-    row_id: rowId ?? null,
-  });
-  if (error) logger.db.error('writeAudit failed', error);
-  return { error: error?.message ?? null };
+  try {
+    const supabase = requireClient();
+    const user = await getCurrentUser();
+    if (!user) return { error: 'unauthenticated' };
+    const { error } = await supabase.from('audit_log').insert({
+      actor_id: user.id,
+      subject_user_id: subjectUserId,
+      table_name: tableName,
+      action,
+      row_id: rowId ?? null,
+    });
+    if (error) logger.db.error('writeAudit failed', error);
+    return { error: error?.message ?? null };
+  } catch (err) {
+    logger.db.error('writeAudit threw', err);
+    return { error: err instanceof Error ? err.message : 'audit_failed' };
+  }
 };
 
 /** List audit entries for a subject user, ordered newest first. */

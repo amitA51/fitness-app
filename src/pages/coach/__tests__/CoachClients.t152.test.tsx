@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RosterBucket, RosterEntry } from '../../../services/coach';
+import type { RosterBucket, RosterEntry } from '../../../services/coach/coachAnalytics';
 import type { CoachClient } from '../../../types/coach';
 
 // CoachClients (T-152): three bucket chips on top of the roster filter the
@@ -12,21 +12,27 @@ import type { CoachClient } from '../../../types/coach';
 const getClientsRoster = vi.fn();
 const unread = vi.fn();
 
-vi.mock('../../../services/coach', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../services/coach')>();
+vi.mock('../../../services/coach/relationshipService', () => ({
+  listClients: async () => [],
+  getSeatUsage: async () => ({ used: 4, limit: 10, full: false }),
+  setClientStatus: vi.fn(),
+}));
+vi.mock('../../../services/coach/coachAnalytics', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/coach/coachAnalytics')>();
   return {
     ...actual,
-    listClients: async () => [],
     getClientsRoster: (clients: CoachClient[]) => getClientsRoster(clients),
-    getSeatUsage: async () => ({ used: 4, limit: 10, full: false }),
-    setClientStatus: vi.fn(),
-    sendBulkMessage: vi.fn(),
-    getUnreadCountByClient: () => unread(),
-    getRecentCheckInFlags: async () => new Set<string>(),
     getScheduledTodayByClient: async () => ({}),
     getWeekScheduleByClient: async () => ({}),
   };
 });
+vi.mock('../../../services/coach/messageService', () => ({
+  sendBulkMessage: vi.fn(),
+  getUnreadCountByClient: () => unread(),
+}));
+vi.mock('../../../services/coach/checkInService', () => ({
+  getRecentCheckInFlags: async () => new Set<string>(),
+}));
 
 vi.mock('../../../components/ui/GlobalToast', () => ({ showToast: vi.fn() }));
 

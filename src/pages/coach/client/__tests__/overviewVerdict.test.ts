@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ClientAnalytics } from '../../../../services/coach';
+import type { ClientAnalytics } from '../../../../services/coach/coachAnalytics';
 import type { BodyWeightEntry } from '../../../../types';
-import { computeVerdict, lastActivityLabel } from '../tabs/OverviewTab';
+import { computeVerdict, lastActivityLabel } from '../tabs/overviewVerdict';
 
 // ---- helpers ----------------------------------------------------------------
 

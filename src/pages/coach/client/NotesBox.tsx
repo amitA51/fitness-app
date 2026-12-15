@@ -4,16 +4,10 @@ import { useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { Textarea } from '../../../components/ui/Textarea';
-import { addCoachNote, listCoachNotes } from '../../../services/coach';
-import {
-  InlineEmpty,
-  ListRow,
-  ListSkeleton,
-  Section,
-  SectionError,
-  formatDate,
-  useAsyncData,
-} from '../_shared';
+import { addCoachNote, listCoachNotes } from '../../../services/coach/checkInService';
+import { InlineEmpty, ListRow, ListSkeleton, Section, SectionError } from '../_shared';
+import { formatDate } from '../_sharedUtils';
+import { useAsyncData } from '../useAsyncData';
 
 export function NotesBox({ clientId }: { clientId: string }) {
   const {
@@ -29,9 +23,9 @@ export function NotesBox({ clientId }: { clientId: string }) {
   const add = async () => {
     if (!canAdd) return;
     setBusy(true);
-    const { error } = await addCoachNote(clientId, body);
+    const { error: err } = await addCoachNote(clientId, body);
     setBusy(false);
-    if (error) {
+    if (err) {
       showToast('שמירת ההערה נכשלה', 'error');
       return;
     }
@@ -50,7 +44,14 @@ export function NotesBox({ clientId }: { clientId: string }) {
           aria-label="הערה פרטית"
         />
       </div>
-      <Button variant="secondary" fullWidth isLoading={busy} disabled={!canAdd} onClick={add}>
+      <Button
+        type="button"
+        variant="secondary"
+        fullWidth
+        isLoading={busy}
+        disabled={!canAdd}
+        onClick={add}
+      >
         הוסיפו הערה
       </Button>
       <div className="mt-2">

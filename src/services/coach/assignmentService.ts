@@ -46,7 +46,10 @@ export const createAssignment = async (input: NewAssignment): Promise<Assignment
     })
     .select('*')
     .single();
-  if (error) throw error;
+  if (error) {
+    logger.db.error('createAssignment failed', error);
+    throw error;
+  }
   // Best-effort push so a direct assignment reaches the client with the app closed.
   if (input.clientId) {
     void sendCoachPush(
@@ -212,6 +215,9 @@ const isProgramDayRef = (value: unknown): value is ProgramDayRef =>
   typeof (value as Record<string, unknown>).templateId === 'string' &&
   typeof (value as Record<string, unknown>).name === 'string';
 
+const ASSIGNMENT_COLUMNS =
+  'id, coach_id, client_id, group_id, kind, title, payload, template_id, schedule, status, created_at, updated_at';
+
 /** Assignments authored by the current coach (optionally for one client). */
 export const listCoachAssignments = async (
   clientId?: string,
@@ -220,12 +226,7 @@ export const listCoachAssignments = async (
   const supabase = requireClient();
   const user = await getCurrentUser();
   if (!user) return [];
-  let query = supabase
-    .from('assignments')
-    .select(
-      'id, coach_id, client_id, group_id, kind, title, payload, template_id, schedule, status, created_at, updated_at'
-    )
-    .eq('coach_id', user.id);
+  let query = supabase.from('assignments').select(ASSIGNMENT_COLUMNS).eq('coach_id', user.id);
   if (clientId) query = query.eq('client_id', clientId);
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {
@@ -252,9 +253,7 @@ export const listMyAssignments = async (opts?: {
   if (!user) return [];
   const { data, error } = await supabase
     .from('assignments')
-    .select(
-      'id, coach_id, client_id, group_id, kind, title, payload, template_id, schedule, status, created_at, updated_at'
-    )
+    .select(ASSIGNMENT_COLUMNS)
     .eq('status', 'active')
     .order('created_at', { ascending: false });
   if (error) {
@@ -268,5 +267,6 @@ export const listMyAssignments = async (opts?: {
 export const archiveAssignment = async (id: string): Promise<{ error: string | null }> => {
   const supabase = requireClient();
   const { error } = await supabase.from('assignments').update({ status: 'archived' }).eq('id', id);
+  if (error) logger.db.error('archiveAssignment failed', error);
   return { error: error?.message ?? null };
 };

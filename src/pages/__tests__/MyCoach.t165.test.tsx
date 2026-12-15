@@ -14,17 +14,25 @@ const svc = vi.hoisted(() => ({
   getUnreadCount: vi.fn(),
 }));
 
-vi.mock('../../services/coach', () => ({
+vi.mock('../../services/coach/relationshipService', () => ({
   disconnectCoach: vi.fn(async () => ({ error: null })),
-  getUnreadCount: svc.getUnreadCount,
-  listCheckIns: vi.fn(async () => []),
-  listMyAssignments: svc.listMyAssignments,
   listMyCoaches: svc.listMyCoaches,
-  resolveProgramDays: () => [],
+}));
+vi.mock('../../services/coach/messageService', () => ({
+  getUnreadCount: svc.getUnreadCount,
+}));
+vi.mock('../../services/coach/checkInService', () => ({
+  listCheckIns: vi.fn(async () => []),
   submitCheckIn: vi.fn(async () => ({ error: null, id: 'c1' })),
-  subscribeToAssignments: () => () => undefined,
   updateCheckInPhotos: vi.fn(async () => ({ error: null })),
   uploadCheckInPhotos: vi.fn(async () => ({ refs: [], errors: [] })),
+}));
+vi.mock('../../services/coach/assignmentService', () => ({
+  listMyAssignments: svc.listMyAssignments,
+  resolveProgramDays: () => [],
+}));
+vi.mock('../../services/coach/realtime', () => ({
+  subscribeToAssignments: () => () => undefined,
 }));
 
 vi.mock('../../services/coach/groupMessageService', () => ({

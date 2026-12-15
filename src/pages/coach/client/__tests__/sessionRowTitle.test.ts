@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutExercise } from '../../../../types';
-import { sessionRowTitle } from '../tabs/TrainingTab';
+import { sessionRowTitle } from '../tabs/trainingUtils';
 
 // T-158: every strength session in "אימונים אחרונים" read "אימון · <date>" with
 // the date repeated under it, so leg day and upper-body day looked the same.

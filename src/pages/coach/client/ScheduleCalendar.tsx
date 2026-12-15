@@ -2,10 +2,6 @@
 // ScheduleCalendar — per-client weekly planner for the coach
 // Fresh Steel / Obsidian design system
 // ============================================================================
-// Shows a Sunday-first week of the client's scheduled workouts with next/prev
-// navigation. Per day: a list of scheduled items + a "+" to add one from the
-// client's templates. Tapping an item opens an action sheet (done / skipped /
-// move / delete). Online-only (coach services); 4 UI states throughout.
 
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -24,9 +20,9 @@ import {
 } from '../../../services/coach/scheduleService';
 import type { WorkoutTemplate } from '../../../types';
 import type { IcsEvent } from '../../../utils/icsExport';
-import { SectionError, useAsyncData } from '../_shared';
+import { SectionError } from '../_shared';
+import { useAsyncData } from '../useAsyncData';
 
-// 0 = Sunday … 6 = Saturday
 const WEEKDAY_LABEL: Record<number, string> = {
   0: 'ראשון',
   1: 'שני',
@@ -43,7 +39,16 @@ const STATUS_META: Record<ScheduledWorkout['status'], { label: string; color: st
   skipped: { label: 'דולג', color: 'var(--fs-warn)' },
 };
 
-// ---- date helpers (Sunday-first, local time) -------------------------------
+const CALENDAR_SKELETON_KEYS = [
+  'cal-0',
+  'cal-1',
+  'cal-2',
+  'cal-3',
+  'cal-4',
+  'cal-5',
+  'cal-6',
+] as const;
+const TEMPLATE_SKELETON_KEYS = ['tpl-0', 'tpl-1', 'tpl-2', 'tpl-3'] as const;
 
 function toLocalDateString(d: Date): string {
   const y = d.getFullYear();
@@ -84,21 +89,14 @@ function shortDate(dateStr: string): string {
   return `${d}/${m}`;
 }
 
-// ---- subcomponents ----------------------------------------------------------
-
 function StatusChip({ status }: { status: ScheduledWorkout['status'] }) {
   const meta = STATUS_META[status];
   return (
     <span
+      className="font-body text-xs font-semibold rounded-full px-2 py-0.5 whitespace-nowrap"
       style={{
-        fontFamily: 'var(--font-body)',
-        fontSize: 11,
-        fontWeight: 600,
         color: meta.color,
         border: `1px solid color-mix(in srgb, ${meta.color} 38%, var(--color-border))`,
-        borderRadius: 999,
-        padding: '2px 8px',
-        whiteSpace: 'nowrap',
       }}
     >
       {meta.label}
@@ -108,12 +106,11 @@ function StatusChip({ status }: { status: ScheduledWorkout['status'] }) {
 
 function CalendarSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="טוען יומן" className="space-y-2">
-      {Array.from({ length: 7 }).map((_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed 7 placeholder rows
-        <SkeletonBox key={i} height={64} width="100%" />
+    <output aria-busy="true" aria-label="טוען יומן" className="block space-y-2">
+      {CALENDAR_SKELETON_KEYS.map((slot) => (
+        <SkeletonBox key={slot} height={64} width="100%" />
       ))}
-    </div>
+    </output>
   );
 }
 
@@ -127,29 +124,14 @@ interface DayCardProps {
 function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
   return (
     <div
-      style={{
-        background: 'var(--fs-surface)',
-        border: `1px solid ${day.isToday ? 'var(--fs-accent)' : 'var(--color-border)'}`,
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-        padding: '10px 12px',
-        marginBlockEnd: 8,
-      }}
+      className={`px-3 py-2.5 mb-2 bg-[var(--fs-surface)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)] ${
+        day.isToday ? 'border border-[var(--fs-accent)]' : 'border border-[var(--color-border)]'
+      }`}
     >
-      <div
-        className="flex items-center justify-between"
-        style={{ marginBlockEnd: items.length ? 8 : 0 }}
-      >
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 700,
-            color: 'var(--fs-ink)',
-          }}
-        >
+      <div className={`flex items-center justify-between ${items.length ? 'mb-2' : ''}`}>
+        <span className="font-body text-[13px] font-bold text-[var(--fs-ink)]">
           {WEEKDAY_LABEL[day.weekday]}{' '}
-          <span dir="ltr" style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-mono)' }}>
+          <span dir="ltr" className="text-[var(--fs-muted)] font-mono">
             {shortDate(day.date)}
           </span>
         </span>
@@ -157,16 +139,7 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           type="button"
           onClick={() => onAdd(day.date)}
           aria-label={`הוספת אימון ל${WEEKDAY_LABEL[day.weekday]}`}
-          className="inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--color-border-strong)',
-            background: 'var(--fs-bg)',
-            color: 'var(--fs-accent-text)',
-            cursor: 'pointer',
-          }}
+          className="focus-ring size-11 inline-flex items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--fs-bg)] text-[var(--fs-accent-text)] cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
         >
           <Plus size={16} aria-hidden="true" />
         </button>
@@ -177,21 +150,9 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
           key={item.id}
           type="button"
           onClick={() => onOpenItem(item)}
-          className="w-full flex items-center gap-2 text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-          style={{
-            background: 'var(--fs-bg)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-md)',
-            padding: '8px 10px',
-            marginBlockStart: 6,
-            minHeight: 44,
-            cursor: 'pointer',
-          }}
+          className="focus-ring w-full flex items-center gap-2 text-start px-2.5 py-2 mt-1.5 min-h-[44px] bg-[var(--fs-bg)] border border-[var(--color-border)] rounded-[var(--radius-md)] cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
         >
-          <span
-            className="flex-1 min-w-0"
-            style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--fs-ink)' }}
-          >
+          <span className="flex-1 min-w-0 font-body text-sm text-[var(--fs-ink)]">
             <bdi>{item.title?.trim() || 'אימון'}</bdi>
           </span>
           <StatusChip status={item.status} />
@@ -200,8 +161,6 @@ function DayCard({ day, items, onAdd, onOpenItem }: DayCardProps) {
     </div>
   );
 }
-
-// ---- template picker sheet --------------------------------------------------
 
 function TemplatePickerSheet({
   isOpen,
@@ -228,24 +187,15 @@ function TemplatePickerSheet({
   return (
     <Sheet isOpen={isOpen} onClose={onClose} title="בחירת אימון לתוכנית">
       {loading ? (
-        <div role="status" aria-busy="true" aria-label="טוען תבניות" className="space-y-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholders
-            <SkeletonBox key={i} height={48} width="100%" />
+        <output aria-busy="true" aria-label="טוען תבניות" className="block space-y-2">
+          {TEMPLATE_SKELETON_KEYS.map((slot) => (
+            <SkeletonBox key={slot} height={48} width="100%" />
           ))}
-        </div>
+        </output>
       ) : error ? (
         <SectionError onRetry={reload} />
       ) : templates.length === 0 ? (
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            color: 'var(--fs-muted)',
-            textAlign: 'center',
-            padding: '20px 16px',
-          }}
-        >
+        <p className="font-body text-sm text-[var(--fs-muted)] text-center px-4 py-5 m-0">
           למתאמן עדיין אין תבניות אימון. צרו תבנית ושייכו אותה לפני קביעת מועד.
         </p>
       ) : (
@@ -255,18 +205,7 @@ function TemplatePickerSheet({
               key={t.id}
               type="button"
               onClick={() => onPick(t)}
-              className="w-full text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-              style={{
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                padding: '12px 14px',
-                minHeight: 44,
-                fontFamily: 'var(--font-body)',
-                fontSize: 15,
-                fontWeight: 600,
-                color: 'var(--fs-ink)',
-              }}
+              className="focus-ring w-full text-start px-3.5 py-3 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] font-body text-[15px] font-semibold text-[var(--fs-ink)] cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
             >
               <bdi>{t.name}</bdi>
             </button>
@@ -276,8 +215,6 @@ function TemplatePickerSheet({
     </Sheet>
   );
 }
-
-// ---- item action sheet ------------------------------------------------------
 
 function ActionButton({
   label,
@@ -292,20 +229,9 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-start active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-md)',
-        padding: '12px 14px',
-        marginBlockEnd: 8,
-        minHeight: 44,
-        fontFamily: 'var(--font-body)',
-        fontSize: 15,
-        fontWeight: 600,
-        color: tone === 'danger' ? 'var(--color-error-fg)' : 'var(--fs-ink)',
-        cursor: 'pointer',
-      }}
+      className={`focus-ring w-full text-start px-3.5 py-3 mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] font-body text-[15px] font-semibold cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] ${
+        tone === 'danger' ? 'text-[var(--color-error-fg)]' : 'text-[var(--fs-ink)]'
+      }`}
     >
       {label}
     </button>
@@ -332,7 +258,7 @@ function ItemActionSheet({
       {item.status !== 'planned' && (
         <ActionButton label="החזרה למתוכנן" onClick={() => onStatus('planned')} />
       )}
-      <div className="flex gap-2" style={{ marginBottom: 8 }}>
+      <div className="flex gap-2 mb-2">
         <ActionButton label="הקדמה ביום" onClick={() => onMove(-1)} />
         <ActionButton label="דחייה ביום" onClick={() => onMove(1)} />
       </div>
@@ -340,8 +266,6 @@ function ItemActionSheet({
     </Sheet>
   );
 }
-
-// ---- main component ---------------------------------------------------------
 
 export function ScheduleCalendar({
   clientId,
@@ -463,27 +387,17 @@ export function ScheduleCalendar({
 
   return (
     <div dir="rtl">
-      {/* Week navigation */}
-      <div className="flex flex-col gap-2" style={{ marginBottom: 12 }}>
+      <div className="flex flex-col gap-2 mb-3">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => setWeekOffset((o) => o - 1)}
             aria-label="שבוע קודם"
-            className="inline-flex items-center justify-center rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-            style={{ width: 44, height: 44, color: 'var(--fs-ink)', cursor: 'pointer' }}
+            className="focus-ring size-11 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--fs-ink)] cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
           >
-            {/* RTL: "previous" points toward the inline-start (right edge) */}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-              letterSpacing: '-0.01em',
-            }}
-          >
+          <span className="font-mono text-xs text-[var(--fs-muted)] tracking-[-0.01em]">
             <bdi dir="ltr">
               {shortDate(fromDate)} – {shortDate(toDate)}
             </bdi>
@@ -492,13 +406,11 @@ export function ScheduleCalendar({
             type="button"
             onClick={() => setWeekOffset((o) => o + 1)}
             aria-label="שבוע הבא"
-            className="inline-flex items-center justify-center rounded-[var(--radius-md)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-            style={{ width: 44, height: 44, color: 'var(--fs-ink)', cursor: 'pointer' }}
+            className="focus-ring size-11 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--fs-ink)] cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
           >
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
         </div>
-        {/* Export CTA — disabled when schedule is empty or still loading */}
         {!loading && !error && (
           <div className="flex justify-start">
             <ExportCalendarButton
@@ -510,7 +422,6 @@ export function ScheduleCalendar({
         )}
       </div>
 
-      {/* Body — 4 UI states */}
       {loading ? (
         <CalendarSkeleton />
       ) : error ? (
@@ -527,7 +438,6 @@ export function ScheduleCalendar({
         ))
       )}
 
-      {/* Add-from-templates sheet */}
       <TemplatePickerSheet
         isOpen={addDate !== null}
         onClose={() => setAddDate(null)}
@@ -535,7 +445,6 @@ export function ScheduleCalendar({
         onPick={handlePick}
       />
 
-      {/* Item action sheet */}
       {activeItem && (
         <ItemActionSheet
           item={activeItem}
@@ -549,7 +458,6 @@ export function ScheduleCalendar({
         />
       )}
 
-      {/* Delete confirm */}
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         variant="danger"

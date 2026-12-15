@@ -34,7 +34,10 @@ export const createGroup = async (name: string): Promise<ClientGroup> => {
     .insert({ coach_id: user.id, name: name.trim() })
     .select('*')
     .single();
-  if (error) throw error;
+  if (error) {
+    logger.db.error('createGroup failed', error);
+    throw error;
+  }
   notifyCoachLinksChanged();
   return toGroup(data);
 };
@@ -42,7 +45,8 @@ export const createGroup = async (name: string): Promise<ClientGroup> => {
 export const deleteGroup = async (id: string): Promise<{ error: string | null }> => {
   const supabase = requireClient();
   const { error } = await supabase.from('client_groups').delete().eq('id', id);
-  if (!error) notifyCoachLinksChanged();
+  if (error) logger.db.error('deleteGroup failed', error);
+  else notifyCoachLinksChanged();
   return { error: error?.message ?? null };
 };
 
@@ -96,6 +100,7 @@ export const setGroupMembers = async (
     _group_id: groupId,
     _client_ids: clientIds,
   });
-  if (!error) notifyCoachLinksChanged();
+  if (error) logger.db.error('setGroupMembers failed', error);
+  else notifyCoachLinksChanged();
   return { error: error?.message ?? null };
 };

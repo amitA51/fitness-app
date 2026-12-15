@@ -66,10 +66,31 @@ export const leaveCoachMode = async (): Promise<void> => {
   if (!user) throw new Error('unauthenticated');
 
   const { error } = await supabase.rpc('leave_coach_mode');
-  if (error) throw error;
+  if (error) {
+    logger.db.error('leaveCoachMode failed', error);
+    throw error;
+  }
 };
 
 // ---- Entitlements ----------------------------------------------------------
+
+const fetchSubscriptionFor = async (
+  supabase: ReturnType<typeof requireClient>,
+  userId: string
+): Promise<CoachSubscription | null> => {
+  const { data, error } = await supabase
+    .from('coach_subscriptions')
+    .select('coach_id, plan, seat_limit, status, created_at')
+    .eq('coach_id', userId)
+    .maybeSingle();
+  if (error) {
+    logger.db.error('getMySubscription failed', error);
+    // Throw on genuine DB errors so getSeatUsage never collapses a paid
+    // coach's seat limit to 1 and CoachContext keeps its last known plan.
+    throw new Error(error.message);
+  }
+  return data ? toSubscription(data) : null;
+};
 
 export const getMySubscription = async (): Promise<CoachSubscription | null> => {
   let supabase: ReturnType<typeof requireClient>;
@@ -80,18 +101,7 @@ export const getMySubscription = async (): Promise<CoachSubscription | null> => 
   }
   const user = await getCurrentUser();
   if (!user) return null;
-  const { data, error } = await supabase
-    .from('coach_subscriptions')
-    .select('coach_id, plan, seat_limit, status, created_at')
-    .eq('coach_id', user.id)
-    .maybeSingle();
-  if (error) {
-    logger.db.error('getMySubscription failed', error);
-    // Throw on genuine DB errors so getSeatUsage never collapses a paid
-    // coach's seat limit to 1 and CoachContext keeps its last known plan.
-    throw new Error(error.message);
-  }
-  return data ? toSubscription(data) : null;
+  return fetchSubscriptionFor(supabase, user.id);
 };
 
 /** Active-client count vs. seat limit, for gating the invite UI. */
@@ -106,7 +116,7 @@ export const getSeatUsage = async (): Promise<{ used: number; limit: number; ful
       .select('id', { count: 'exact', head: true })
       .eq('coach_id', user.id)
       .eq('status', 'active'),
-    getMySubscription(),
+    fetchSubscriptionFor(supabase, user.id),
   ]);
   if (countRes.error) {
     logger.db.error('getSeatUsage failed', countRes.error);
@@ -170,7 +180,10 @@ export const setClientStatus = async (
 ): Promise<{ error: string | null }> => {
   const supabase = requireClient();
   const { error } = await supabase.from('coach_clients').update({ status }).eq('id', linkId);
-  if (error) return { error: error.message };
+  if (error) {
+    logger.db.error('setClientStatus failed', error);
+    return { error: error.message };
+  }
   notifyCoachLinksChanged();
   return { error: null };
 };
@@ -209,7 +222,10 @@ export const disconnectCoach = async (linkId: string): Promise<{ error: string |
     .from('coach_clients')
     .update({ status: 'ended' })
     .eq('id', linkId);
-  if (error) return { error: error.message };
+  if (error) {
+    logger.db.error('disconnectCoach failed', error);
+    return { error: error.message };
+  }
   // The coach can no longer edit this user's data: close the live reflection now.
   notifyCoachLinksChanged();
   return { error: null };

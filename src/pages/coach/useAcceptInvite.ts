@@ -7,7 +7,7 @@
 // drift between the two surfaces.
 
 import { useCallback, useState } from 'react';
-import { type AcceptResult, acceptInvite } from '../../services/coach';
+import { type AcceptResult, acceptInvite } from '../../services/coach/inviteService';
 
 /** Maps a service accept-failure code to the user-facing Hebrew message. */
 export function inviteErrorMessage(error?: AcceptResult['error']): string {

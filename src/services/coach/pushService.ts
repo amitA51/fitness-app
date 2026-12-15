@@ -30,15 +30,15 @@ export const subscribeToPush = async (): Promise<{ ok: boolean; error?: string }
   if (!VAPID_PUBLIC_KEY) return { ok: false, error: 'no_vapid_key' };
   if (!isSupabaseConfigured() || !supabase) return { ok: false, error: 'offline' };
 
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: 'unauthenticated' };
-
-  if (Notification.permission !== 'granted') {
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') return { ok: false, error: 'denied' };
-  }
-
   try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, error: 'unauthenticated' };
+
+    if (Notification.permission !== 'granted') {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return { ok: false, error: 'denied' };
+    }
+
     const reg = await navigator.serviceWorker.ready;
     const sub =
       (await reg.pushManager.getSubscription()) ??
@@ -54,7 +54,10 @@ export const subscribeToPush = async (): Promise<{ ok: boolean; error?: string }
         { user_id: user.id, endpoint: json.endpoint, keys: json.keys },
         { onConflict: 'endpoint' }
       );
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      logger.app.error('subscribeToPush upsert failed', error);
+      return { ok: false, error: error.message };
+    }
     return { ok: true };
   } catch (err) {
     logger.app.error('subscribeToPush failed', err);
@@ -72,7 +75,8 @@ export const unsubscribeFromPush = async (): Promise<void> => {
     const endpoint = sub.endpoint;
     await sub.unsubscribe();
     if (isSupabaseConfigured() && supabase) {
-      await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+      const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+      if (error) logger.app.warn('unsubscribeFromPush delete failed', error);
     }
   } catch (err) {
     logger.app.warn('unsubscribeFromPush failed', err);
@@ -97,9 +101,10 @@ export const sendCoachPush = async (
 ): Promise<void> => {
   if (!isSupabaseConfigured() || !supabase || !targetUserId || !title) return;
   try {
-    await supabase.functions.invoke('coach-push-send', {
+    const { error } = await supabase.functions.invoke('coach-push-send', {
       body: { targetUserId, title, body: body ?? '', url: url ?? '/' },
     });
+    if (error) logger.app.warn('sendCoachPush failed', error);
   } catch (err) {
     logger.app.warn('sendCoachPush failed', err);
   }

@@ -19,10 +19,12 @@ const OTHER = 'user-other';
 
 const thread = vi.hoisted(() => ({ messages: [] as Message[] }));
 
-vi.mock('../../../services/coach', () => ({
+vi.mock('../../../services/coach/messageService', () => ({
   getThreadPage: vi.fn(async () => ({ messages: thread.messages, hasMore: false })),
   markThreadRead: vi.fn(async () => undefined),
   sendMessage: vi.fn(async () => ({ error: null })),
+}));
+vi.mock('../../../services/coach/realtime', () => ({
   subscribeToThread: vi.fn(() => () => undefined),
 }));
 vi.mock('../../../services/coach/profileService', () => ({

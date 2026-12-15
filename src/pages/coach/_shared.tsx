@@ -8,29 +8,11 @@
 
 import { Check, ChevronRight } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { SkeletonBox } from '../../components/ui/SkeletonLoader';
-
-/**
- * Resolve the logical PARENT path for a deep coach/trainee leaf, used as the
- * back target on a COLD entry (deep-link / push notification) where there is no
- * in-app history to pop. Pure + exported so it can be unit-tested in isolation.
- *
- *   /coach/messages/:otherId        → /coach/messages
- *   /coach/clients/:id[/report]     → /coach/clients
- *   /coach/groups/:groupId/chat     → /coach   (groups list lives under the home tab)
- *   /coach/invites, /coach/groups   → /coach
- *   /my-coach/messages|groups/...   → /my-coach (trainee side of the shared shell)
- *   anything else                   → /coach
- */
-export function resolveCoachBackTarget(pathname: string): string {
-  if (pathname.startsWith('/my-coach')) return '/my-coach';
-  if (pathname.startsWith('/coach/messages')) return '/coach/messages';
-  if (pathname.startsWith('/coach/clients')) return '/coach/clients';
-  return '/coach';
-}
+import { resolveCoachBackTarget } from './_sharedUtils';
 
 export function CoachPage({
   title,
@@ -68,16 +50,10 @@ export function CoachPage({
       navigate(resolveCoachBackTarget(location.pathname));
     });
   return (
-    <div
-      dir="rtl"
-      lang="he"
-      className="min-h-screen min-h-[100dvh]"
-      style={{ background: 'var(--fs-bg)' }}
-    >
+    <div dir="rtl" lang="he" className="min-h-screen min-h-[100dvh] bg-[var(--fs-bg)]">
       <header
-        className="py-4"
+        className="py-4 border-b border-[var(--color-separator)]"
         style={{
-          borderBottom: '1px solid var(--color-separator)',
           paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
           paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
         }}
@@ -86,6 +62,7 @@ export function CoachPage({
           {/* 44×44 back control with focus ring (foundation Button, icon size). */}
           {!hideBack && (
             <Button
+              type="button"
               variant="ghost"
               size="icon"
               onClick={back}
@@ -97,30 +74,11 @@ export function CoachPage({
             </Button>
           )}
           <div className="flex-1 min-w-0">
-            <h1
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 22,
-                fontWeight: 600,
-                letterSpacing: '-0.02em',
-                color: 'var(--fs-heading)',
-                margin: 0,
-              }}
-            >
+            <h1 className="m-0 font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fs-heading)]">
               {title}
             </h1>
             {subtitle && (
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: 'var(--fs-muted)',
-                  margin: 0,
-                }}
-              >
-                {subtitle}
-              </p>
+              <p className="m-0 font-body text-xs font-medium text-[var(--fs-muted)]">{subtitle}</p>
             )}
           </div>
           {actions}
@@ -135,17 +93,7 @@ export function Section({ title, children }: { title?: string; children: React.R
   return (
     <section className="mb-6">
       {title && (
-        <h2
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 700,
-            color: 'var(--fs-muted)',
-            marginBlockEnd: 10,
-          }}
-        >
-          {title}
-        </h2>
+        <h2 className="mb-2.5 font-body text-xs font-bold text-[var(--fs-muted)]">{title}</h2>
       )}
       {children}
     </section>
@@ -158,6 +106,7 @@ export function ListRow({
   metaNode,
   onClick,
   trailing,
+  children,
 }: {
   label: string;
   meta?: string;
@@ -165,56 +114,44 @@ export function ListRow({
   metaNode?: React.ReactNode;
   onClick?: () => void;
   trailing?: React.ReactNode;
+  /** Optional trailing slot via children to avoid passing JSX literals as props. */
+  children?: React.ReactNode;
 }) {
-  const Comp = onClick ? 'button' : 'div';
-  return (
-    <Comp
-      type={onClick ? 'button' : undefined}
-      onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3.5 text-start${
-        onClick
-          ? ' active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-0'
-          : ''
-      }`}
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-        marginBlockEnd: 8,
-        minHeight: 44,
-        cursor: onClick ? 'pointer' : 'default',
-      }}
-    >
+  const interactiveCls = onClick
+    ? 'focus-ring cursor-pointer active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--color-border-strong)]'
+    : 'cursor-default';
+  const baseCls = `w-full flex items-center gap-3 px-4 py-3.5 text-start mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)] ${interactiveCls}`;
+
+  const content = (
+    <>
       <div className="flex-1 min-w-0">
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 15,
-            fontWeight: 600,
-            color: 'var(--fs-ink)',
-          }}
-        >
+        <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
           {/* bdi: labels are often user-generated (client/group names) and may be Latin inside the RTL layout */}
           <bdi>{label}</bdi>
         </div>
-        {meta && (
-          <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
-            {meta}
-          </div>
-        )}
+        {meta && <div className="font-body text-xs text-[var(--fs-muted)]">{meta}</div>}
         {metaNode}
       </div>
       {trailing}
+      {children}
       {onClick && (
         <ChevronRight
           size={18}
-          style={{ color: 'var(--fs-muted)', transform: 'scaleX(-1)' }}
+          className="text-[var(--fs-muted)] -scale-x-100 shrink-0"
           aria-hidden="true"
         />
       )}
-    </Comp>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={baseCls}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={baseCls}>{content}</div>;
 }
 
 /**
@@ -237,59 +174,41 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className="flex items-center gap-3 px-4 mb-2 transition-[background-color,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-        cursor: 'pointer',
-        minHeight: 44,
-      }}
+      className="flex items-center gap-3 px-4 mb-2 min-h-[44px] cursor-pointer bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)] transition-[background-color,border-color] duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
     >
-      <span className="relative inline-flex shrink-0" style={{ width: 22, height: 22 }}>
+      <span className="relative inline-flex shrink-0 size-[22px]">
         <input
           id={id}
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
-          style={{ width: 22, height: 22 }}
+          className="peer absolute inset-0 m-0 size-[22px] cursor-pointer opacity-0"
         />
         <span
           aria-hidden="true"
-          className="inline-flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--fs-accent)] peer-focus-visible:ring-offset-1"
-          style={{
-            width: 22,
-            height: 22,
-            borderRadius: 'var(--radius-sm)',
-            border: checked
-              ? '2px solid var(--btn-primary-bg)'
-              : '2px solid var(--color-border-strong)',
-            background: checked ? 'var(--btn-primary-bg)' : 'var(--fs-surface)',
-            color: 'var(--btn-primary-text)',
-            transition: 'background-color 120ms ease, border-color 120ms ease',
-          }}
+          className={`inline-flex items-center justify-center size-[22px] rounded-[var(--radius-sm)] border-2 transition-[background-color,border-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--fs-accent)] peer-focus-visible:ring-offset-1 ${
+            checked
+              ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+              : 'border-[var(--color-border-strong)] bg-[var(--fs-surface)] text-transparent'
+          }`}
         >
           {checked && <Check size={13} strokeWidth={2.5} aria-hidden="true" />}
         </span>
       </span>
-      <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--fs-ink)' }}>
-        {label}
-      </span>
+      <span className="font-body text-sm text-[var(--fs-ink)]">{label}</span>
     </label>
   );
 }
 
 /** Shimmer placeholder rows matching ListRow height — the single coach loading pattern. */
 export function ListSkeleton({ rows = 3 }: { rows?: number }) {
+  const slots = Array.from({ length: rows }, (_, idx) => `row-skel-${idx}`);
   return (
-    <div role="status" aria-busy="true" aria-label="טוען" className="space-y-2">
-      {Array.from({ length: rows }).map((_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed-count placeholders, never reordered
-        <SkeletonBox key={i} height={56} width="100%" borderRadius="xl" />
+    <output aria-busy="true" aria-label="טוען" className="block space-y-2">
+      {slots.map((slot) => (
+        <SkeletonBox key={slot} height={56} width="100%" borderRadius="xl" />
       ))}
-    </div>
+    </output>
   );
 }
 
@@ -304,26 +223,12 @@ export function SectionError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-3 text-center"
-      style={{
-        padding: '20px 16px',
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-      }}
+      className="flex flex-col items-center gap-3 text-center px-4 py-5 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]"
     >
-      <p
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 14,
-          color: 'var(--fs-muted)',
-          lineHeight: 1.6,
-        }}
-      >
+      <p className="font-body text-sm leading-[1.6] text-[var(--fs-muted)] m-0">
         לא ניתן לטעון את הנתונים. בדקו את החיבור לאינטרנט ונסו שוב.
       </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
         נסו שוב
       </Button>
     </div>
@@ -338,93 +243,6 @@ export function SectionError({ onRetry }: { onRetry: () => void }) {
  */
 export function InlineEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <p
-      style={{
-        fontFamily: 'var(--font-body)',
-        fontSize: 14,
-        color: 'var(--fs-muted)',
-        textAlign: 'center',
-        padding: '20px 16px',
-      }}
-    >
-      {children}
-    </p>
+    <p className="font-body text-sm text-[var(--fs-muted)] text-center px-4 py-5 m-0">{children}</p>
   );
 }
-
-/**
- * Minimal data-loading hook: runs `fn` on mount, when `reload` is called, and
- * whenever any value in `deps` changes. Pass `deps` for a parameterised fetch
- * (e.g. a date range) so changing an input actually re-fetches instead of
- * showing stale data from the first render.
- */
-export function useAsyncData<T>(
-  fn: () => Promise<T>,
-  initial: T,
-  deps: readonly unknown[] = []
-): {
-  data: T;
-  loading: boolean;
-  error: string | null;
-  reload: () => void;
-  /**
-   * Background refetch: updates `data` without flipping `loading` (no skeleton
-   * flash). A failed silent refresh keeps the last good data and does NOT set
-   * `error` — used by realtime-driven refreshes that must degrade gracefully.
-   */
-  refreshSilent: () => void;
-} {
-  const [data, setData] = useState<T>(initial);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  const silentRef = useRef(false);
-
-  const reload = useCallback(() => {
-    silentRef.current = false;
-    setTick((t) => t + 1);
-  }, []);
-  const refreshSilent = useCallback(() => {
-    silentRef.current = true;
-    setTick((t) => t + 1);
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fn is captured per-render by callers; refetch is driven by the tick counter and the caller-supplied deps
-  useEffect(() => {
-    let cancelled = false;
-    const silent = silentRef.current;
-    silentRef.current = false;
-    if (!silent) {
-      setLoading(true);
-      setError(null);
-    }
-    fn()
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch((err) => {
-        if (!cancelled && !silent) setError(err instanceof Error ? err.message : 'error');
-      })
-      .finally(() => {
-        if (!cancelled && !silent) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tick, ...deps]);
-
-  return { data, loading, error, reload, refreshSilent };
-}
-
-export const formatDate = (iso?: string | null): string => {
-  if (!iso) return '—';
-  try {
-    return new Date(iso).toLocaleDateString('he-IL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
-};

@@ -1,22 +1,14 @@
 // ============================================================================
 // CLIENT 360 — Nutrition tab (תזונה)
 // ============================================================================
-// 7-day nutrition rows with per-row edit + an add action, plus the active coach
-// calorie-target indicator (derived from the client's assignments) when present.
 
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../../components/ui/Button';
 import type { NutritionLog } from '../../../../services/supabaseSyncMappers';
 import type { Assignment } from '../../../../types/coach';
-import {
-  InlineEmpty,
-  ListRow,
-  ListSkeleton,
-  Section,
-  SectionError,
-  formatDate,
-} from '../../_shared';
+import { InlineEmpty, ListSkeleton, Section, SectionError } from '../../_shared';
+import { formatDate } from '../../_sharedUtils';
 import { RowIconBtn } from '../../rosterPrimitives';
 import { type EditNutritionInitial, EditNutritionSheet } from '../EditNutritionSheet';
 
@@ -76,38 +68,15 @@ export function NutritionTab({
   return (
     <Section title="תזונה (7 ימים)">
       {target != null && (
-        <div
-          className="flex items-center justify-between px-4 py-3 mb-2"
-          style={{
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
-            boxShadow: 'var(--elevation-1)',
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--fs-muted)',
-            }}
-          >
+        <div className="flex items-center justify-between px-4 py-3 mb-2 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]">
+          <span className="font-body text-xs font-semibold text-[var(--fs-muted)]">
             יעד קלוריות פעיל
           </span>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 16,
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
-              color: 'var(--fs-accent-text)',
-            }}
-          >
+          <span className="font-body text-base font-bold tabular-nums text-[var(--fs-accent-text)]">
             <bdi dir="ltr" className="kinetic-number">
               {target}
             </bdi>{' '}
-            קק"ל
+            קק״ל
           </span>
         </div>
       )}
@@ -119,32 +88,32 @@ export function NutritionTab({
       ) : nutrition.length === 0 ? (
         <InlineEmpty>אין יומני תזונה. אפשר להוסיף יומן ידנית למתאמן.</InlineEmpty>
       ) : (
-        nutrition.map((n) => (
-          <ListRow
-            key={n.id}
-            label={formatDate(n.date)}
-            metaNode={
-              <div
-                style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--fs-muted)' }}
-              >
-                <bdi dir="ltr">{n.calories ?? 0}</bdi> קק"ל · חלבון{' '}
-                <bdi dir="ltr">{n.protein ?? 0}</bdi> ג׳ · פחמ׳ <bdi dir="ltr">{n.carbs ?? 0}</bdi>{' '}
-                ג׳ · שומן <bdi dir="ltr">{n.fat ?? 0}</bdi> ג׳
+        nutrition.map((n) => {
+          const dateLabel = formatDate(n.date);
+          return (
+            <div
+              key={n.id}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-start mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
+                  <bdi>{dateLabel}</bdi>
+                </div>
+                <div className="font-mono text-xs text-[var(--fs-muted)]">
+                  <bdi dir="ltr">{n.calories ?? 0}</bdi> קק״ל · חלבון{' '}
+                  <bdi dir="ltr">{n.protein ?? 0}</bdi> ג׳ · פחמ׳{' '}
+                  <bdi dir="ltr">{n.carbs ?? 0}</bdi> ג׳ · שומן <bdi dir="ltr">{n.fat ?? 0}</bdi> ג׳
+                </div>
               </div>
-            }
-            trailing={
-              <RowIconBtn
-                onClick={() => openEdit(n)}
-                label={`עריכת יומן תזונה מ-${formatDate(n.date)}`}
-              >
+              <RowIconBtn onClick={() => openEdit(n)} label={`עריכת יומן תזונה מ-${dateLabel}`}>
                 <Pencil size={16} aria-hidden="true" />
               </RowIconBtn>
-            }
-          />
-        ))
+            </div>
+          );
+        })
       )}
 
-      <Button variant="secondary" fullWidth onClick={openAdd} className="mt-2">
+      <Button type="button" variant="secondary" fullWidth onClick={openAdd} className="mt-2">
         <Plus size={16} aria-hidden="true" /> הוספת יומן תזונה
       </Button>
 

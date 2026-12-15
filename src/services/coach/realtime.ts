@@ -45,6 +45,50 @@ export function toUserTableChange(payload: unknown): UserTableChange {
   };
 }
 
+interface PostgresChangesSubscription {
+  channelPrefix: string;
+  event: '*' | 'INSERT';
+  table: string;
+  filter?: string;
+  onPayload: (payload: { new?: unknown; old?: unknown; eventType?: unknown }) => void;
+}
+
+/**
+ * Open a unique postgres_changes channel and return a safe unsubscribe handle.
+ * Never throws — a realtime failure must not break the calling surface.
+ */
+function subscribePostgresChanges({
+  channelPrefix,
+  event,
+  table,
+  filter,
+  onPayload,
+}: PostgresChangesSubscription): Unsubscribe {
+  if (!isSupabaseConfigured() || !supabase) return () => {};
+
+  try {
+    const config = {
+      event,
+      schema: 'public' as const,
+      table,
+      ...(filter ? { filter } : {}),
+    };
+    const channel = supabase
+      .channel(`${channelPrefix}:${++channelSeq}`)
+      .on('postgres_changes', config, (payload) =>
+        onPayload(payload as { new?: unknown; old?: unknown; eventType?: unknown })
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  } catch {
+    // Realtime is an enhancement; the caller's initial fetch / poll still works.
+    return () => {};
+  }
+}
+
 /**
  * Subscribe to changes on a trainee-owned table for the given user and invoke
  * `onChange` on any insert/update/delete, with the changed row's id when the
@@ -60,25 +104,14 @@ export function subscribeToUserTable(
   userId: string,
   onChange: (change: UserTableChange) => void
 ): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase || !userId) return () => {};
-
-  try {
-    const channel = supabase
-      .channel(`rt:${table}:${userId}:${++channelSeq}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table, filter: `user_id=eq.${userId}` },
-        (payload) => onChange(toUserTableChange(payload))
-      )
-      .subscribe();
-
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  } catch {
-    // Realtime is an enhancement; the caller's initial fetch still works.
-    return () => {};
-  }
+  if (!userId) return () => {};
+  return subscribePostgresChanges({
+    channelPrefix: `rt:${table}:${userId}`,
+    event: '*',
+    table,
+    filter: `user_id=eq.${userId}`,
+    onPayload: (payload) => onChange(toUserTableChange(payload)),
+  });
 }
 
 /**
@@ -91,34 +124,19 @@ export function subscribeToThread(
   clientId: string,
   onMessage: (message: Message) => void
 ): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase || !coachId || !clientId) return () => {};
-
-  try {
-    const channel = supabase
-      .channel(`rt:messages:${coachId}:${clientId}:${++channelSeq}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `client_id=eq.${clientId}`,
-        },
-        (payload) => {
-          const row = payload.new as Record<string, unknown>;
-          if (row.coach_id === coachId) onMessage(toMessage(row));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  } catch {
-    // Realtime is an enhancement; the caller's initial fetch still works.
-    return () => {};
-  }
+  if (!coachId || !clientId) return () => {};
+  return subscribePostgresChanges({
+    channelPrefix: `rt:messages:${coachId}:${clientId}`,
+    event: 'INSERT',
+    table: 'messages',
+    filter: `client_id=eq.${clientId}`,
+    onPayload: (payload) => {
+      const row = payload.new as Record<string, unknown> | undefined;
+      if (row && row.coach_id === coachId) onMessage(toMessage(row));
+    },
+  });
 }
+
 /**
  * Subscribe to new messages in a group thread. Fires `onMessage` with each
  * newly inserted message so an open group chat can append it live.
@@ -127,33 +145,17 @@ export function subscribeToGroupThread(
   groupId: string,
   onMessage: (m: GroupMessage) => void
 ): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase || !groupId) return () => {};
-
-  try {
-    const channel = supabase
-      .channel(`rt:group_messages:${groupId}:${++channelSeq}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'group_messages',
-          filter: `group_id=eq.${groupId}`,
-        },
-        (payload) => {
-          const row = payload.new as Record<string, unknown>;
-          onMessage(toGroupMessage(row));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  } catch {
-    // Realtime is an enhancement; the caller's initial fetch still works.
-    return () => {};
-  }
+  if (!groupId) return () => {};
+  return subscribePostgresChanges({
+    channelPrefix: `rt:group_messages:${groupId}`,
+    event: 'INSERT',
+    table: 'group_messages',
+    filter: `group_id=eq.${groupId}`,
+    onPayload: (payload) => {
+      const row = payload.new as Record<string, unknown> | undefined;
+      if (row) onMessage(toGroupMessage(row));
+    },
+  });
 }
 
 /**
@@ -166,30 +168,14 @@ export function subscribeToCoachClientMessages(
   coachId: string,
   onActivity: () => void
 ): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase || !coachId) return () => {};
-
-  try {
-    const channel = supabase
-      .channel(`rt:messages:inbox:${coachId}:${++channelSeq}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `coach_id=eq.${coachId}`,
-        },
-        () => onActivity()
-      )
-      .subscribe();
-
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  } catch {
-    // Realtime is an enhancement; the caller's poll/initial fetch still works.
-    return () => {};
-  }
+  if (!coachId) return () => {};
+  return subscribePostgresChanges({
+    channelPrefix: `rt:messages:inbox:${coachId}`,
+    event: 'INSERT',
+    table: 'messages',
+    filter: `coach_id=eq.${coachId}`,
+    onPayload: () => onActivity(),
+  });
 }
 
 /**
@@ -200,23 +186,12 @@ export function subscribeToCoachClientMessages(
  * i.e. messages in their own groups.
  */
 export function subscribeToCoachGroupMessages(onActivity: () => void): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase) return () => {};
-
-  try {
-    const channel = supabase
-      .channel(`rt:group_messages:inbox:${++channelSeq}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, () =>
-        onActivity()
-      )
-      .subscribe();
-
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  } catch {
-    // Realtime is an enhancement; the caller's poll/initial fetch still works.
-    return () => {};
-  }
+  return subscribePostgresChanges({
+    channelPrefix: 'rt:group_messages:inbox',
+    event: 'INSERT',
+    table: 'group_messages',
+    onPayload: () => onActivity(),
+  });
 }
 
 /** Minimum spacing between summary refreshes triggered by realtime events. */
@@ -268,19 +243,17 @@ export function createThrottledRefresh(
   };
 }
 
+/**
+ * Subscribe to assignment changes for a trainee. Uses a unique channel name
+ * and swallows channel setup errors so StrictMode remounts never crash MyCoach.
+ */
 export function subscribeToAssignments(clientId: string, onChange: () => void): Unsubscribe {
-  if (!isSupabaseConfigured() || !supabase || !clientId) return () => {};
-
-  const channel = supabase
-    .channel(`rt:assignments:${clientId}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'assignments', filter: `client_id=eq.${clientId}` },
-      () => onChange()
-    )
-    .subscribe();
-
-  return () => {
-    void supabase?.removeChannel(channel);
-  };
+  if (!clientId) return () => {};
+  return subscribePostgresChanges({
+    channelPrefix: `rt:assignments:${clientId}`,
+    event: '*',
+    table: 'assignments',
+    filter: `client_id=eq.${clientId}`,
+    onPayload: () => onChange(),
+  });
 }

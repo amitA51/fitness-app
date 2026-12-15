@@ -255,11 +255,12 @@ export async function listCoachRequests(
       log.error('admin_list_coach_requests failed', error);
       return { ok: false, error: isNotAppAdmin(error) ? 'not_admin' : 'server' };
     }
-    const rows = (data ?? []) as Row[];
-    return {
-      ok: true,
-      data: rows.map(toAdminCoachRequest).filter((r) => r.userId !== ''),
-    };
+    const items: AdminCoachRequest[] = [];
+    for (const row of (data ?? []) as Row[]) {
+      const req = toAdminCoachRequest(row);
+      if (req.userId !== '') items.push(req);
+    }
+    return { ok: true, data: items };
   } catch (err) {
     log.error('admin_list_coach_requests threw', err);
     return { ok: false, error: 'server' };

@@ -1,10 +1,11 @@
 // Fresh Steel / Obsidian design system — audit log box (read-only, collapsed by default)
 
 import { ChevronDown } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AuditEntry } from '../../../services/coach/auditService';
-import { listAudit } from '../../../services/coach/auditService';
-import { InlineEmpty, ListRow, ListSkeleton, Section, SectionError, formatDate } from '../_shared';
+import { useState } from 'react';
+import { type AuditEntry, listAudit } from '../../../services/coach/auditService';
+import { InlineEmpty, ListSkeleton, Section, SectionError } from '../_shared';
+import { formatDate } from '../_sharedUtils';
+import { useAsyncData } from '../useAsyncData';
 
 // Hebrew label maps — fall back to the raw value if unknown
 const ACTION_LABEL: Record<string, string> = {
@@ -43,57 +44,41 @@ interface AuditListProps {
 }
 
 function AuditList({ subjectUserId }: AuditListProps) {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // track whether we're still mounted to avoid setting state after unmount
-  const mountedRef = useRef(true);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listAudit(subjectUserId);
-      if (mountedRef.current) setEntries(data);
-    } catch (err) {
-      if (mountedRef.current) setError(err instanceof Error ? err.message : 'error');
-    } finally {
-      if (mountedRef.current) setLoading(false);
-    }
-  }, [subjectUserId]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    void load();
-    return () => {
-      mountedRef.current = false;
-    };
-  }, [load]);
+  const {
+    data: entries,
+    loading,
+    error,
+    reload,
+  } = useAsyncData<AuditEntry[]>(() => listAudit(subjectUserId), [], [subjectUserId]);
 
   if (loading) return <ListSkeleton rows={3} />;
-  if (error) return <SectionError onRetry={load} />;
+  if (error) return <SectionError onRetry={reload} />;
   if (entries.length === 0) return <InlineEmpty>אין פעולות עדיין</InlineEmpty>;
 
   return (
     <>
       {entries.map((entry) => (
-        <ListRow
+        <div
           key={entry.id}
-          label={entryLabel(entry)}
-          metaNode={
-            <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
+          className="w-full flex items-center gap-3 px-4 py-3.5 text-start mb-2 min-h-[44px] bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]"
+        >
+          <div className="flex-1 min-w-0">
+            <div className="font-body text-[15px] font-semibold text-[var(--fs-ink)]">
+              <bdi>{entryLabel(entry)}</bdi>
+            </div>
+            <div className="font-body text-xs text-[var(--fs-muted)]">
               <bdi dir="ltr">{formatDate(entry.createdAt)}</bdi>
               {entry.rowId && (
                 <>
                   {' · מזהה: '}
-                  <bdi dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                  <bdi dir="ltr" className="font-mono text-xs">
                     {entry.rowId}
                   </bdi>
                 </>
               )}
             </div>
-          }
-        />
+          </div>
+        </div>
       ))}
     </>
   );
@@ -108,45 +93,19 @@ export function AuditBox({ clientId }: { clientId: string }) {
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="focus-ring rounded-[var(--radius-md)] transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingInline: 4,
-          paddingBlockEnd: 10,
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          textAlign: 'start',
-          minHeight: 44,
-        }}
+        className="focus-ring w-full flex items-center justify-between px-1 pb-2.5 min-h-[44px] bg-transparent border-0 cursor-pointer text-start rounded-[var(--radius-md)] transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-surface-hover)]"
       >
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 700,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          יומן פעולות
-        </span>
+        <span className="font-body text-xs font-bold text-[var(--fs-muted)]">יומן פעולות</span>
         <span
           aria-hidden="true"
-          style={{
-            color: 'var(--fs-muted)',
-            transform: expanded ? 'rotate(180deg)' : 'none',
-            transition: 'transform 150ms ease',
-            display: 'inline-flex',
-          }}
+          className={`inline-flex text-[var(--fs-muted)] transition-transform duration-150 ${
+            expanded ? 'rotate-180' : ''
+          }`}
         >
           <ChevronDown size={16} aria-hidden="true" />
         </span>
       </button>
 
-      {/* Lazy mount: AuditList is only created after first expand, then kept mounted */}
       {expanded && <AuditList subjectUserId={clientId} />}
     </Section>
   );

@@ -2,10 +2,14 @@
 // Pure types, constants, and helpers for coach ProgramBuilder
 // ============================================================================
 
-import type { ProgramTemplateDay } from '../../types/coach';
-import { cardioActivityConfig, resolveCardioActivity } from '../../utils/cardio';
+import type { WorkoutTemplate, WorkoutTemplateExercise } from '../../types';
+import type { CoachProgramTemplate, ProgramTemplateDay } from '../../types/coach';
+import { cardioActivityConfig } from '../../utils/cardio/activities';
+import { resolveCardioActivity } from '../../utils/cardio/session';
 
 export interface ProgramExercise {
+  /** Stable client-only key for React list reconciliation. */
+  id: string;
   exerciseName: string;
   /** Canonical library id when the name matches a known exercise, else ''. */
   exerciseId: string;
@@ -36,6 +40,8 @@ export const libraryRowWeight = (
     : undefined;
 
 export interface ProgramDay {
+  /** Stable client-only key for React list reconciliation. */
+  id: string;
   name: string;
   exercises: ProgramExercise[];
 }
@@ -50,7 +56,51 @@ export const MAX_SCHEDULE_WEEKS = 12;
 export const DEFAULT_SCHEDULE_WEEKS = '4';
 export const DAYS_PER_WEEK = 7;
 
-export const freshDays = (): ProgramDay[] => [{ name: 'יום A', exercises: [] }];
+/** Hebrew weekday chips (Sunday = 0 … Saturday = 6). */
+export const WEEKDAY_CHIPS: readonly { value: number; short: string; full: string }[] = [
+  { value: 0, short: 'א׳', full: 'ראשון' },
+  { value: 1, short: 'ב׳', full: 'שני' },
+  { value: 2, short: 'ג׳', full: 'שלישי' },
+  { value: 3, short: 'ד׳', full: 'רביעי' },
+  { value: 4, short: 'ה׳', full: 'חמישי' },
+  { value: 5, short: 'ו׳', full: 'שישי' },
+  { value: 6, short: 'ש׳', full: 'שבת' },
+];
+
+let rowIdSeq = 0;
+
+export const nextRowId = (prefix: string): string => `${prefix}-${++rowIdSeq}`;
+
+export const makeBlankExercise = (): ProgramExercise => ({
+  id: nextRowId('ex'),
+  exerciseName: '',
+  exerciseId: '',
+  targetMuscle: '',
+  sets: DEFAULT_SETS,
+  reps: DEFAULT_REPS,
+});
+
+export const makeBlankDay = (name: string): ProgramDay => ({
+  id: nextRowId('day'),
+  name,
+  exercises: [],
+});
+
+export const freshDays = (): ProgramDay[] => [makeBlankDay('יום A')];
+
+/**
+ * Sensible default weekday offsets (0=Sun…6=Sat) so 3-day splits land on
+ * Sun/Tue/Thu with recovery gaps instead of consecutive Sun/Mon/Tue.
+ */
+export function defaultWeekdaysForCount(count: number): number[] {
+  if (count === 1) return [0];
+  if (count === 2) return [0, 3];
+  if (count === 3) return [0, 2, 4];
+  if (count === 4) return [0, 1, 3, 4];
+  if (count === 5) return [0, 1, 2, 3, 4];
+  if (count === 6) return [0, 1, 2, 3, 4, 5];
+  return Array.from({ length: count }, (_, i) => i % DAYS_PER_WEEK);
+}
 
 /** Build a local YYYY-MM-DD string without UTC conversion (avoids timezone bug). */
 export const toLocalDateStr = (d: Date): string => {
@@ -118,3 +168,145 @@ export const swap = <T>(items: T[], a: number, b: number): T[] => {
   next[b] = tmp as T;
   return next;
 };
+
+/** Map a saved library template's days into the builder's editable string shape. */
+export function templateToEditableDays(tpl: CoachProgramTemplate): ProgramDay[] {
+  if (tpl.days.length === 0) return freshDays();
+  return tpl.days.map((day) => ({
+    id: nextRowId('day'),
+    name: day.name,
+    exercises: day.exercises.map((ex) => ({
+      id: nextRowId('ex'),
+      exerciseName: ex.exerciseName,
+      exerciseId: ex.exerciseId,
+      targetMuscle: ex.targetMuscle,
+      sets: String(ex.sets),
+      reps: String(ex.reps),
+      weight: String(libraryRowWeight(ex) ?? ''),
+      minutes: ex.minutes ? String(ex.minutes) : '',
+      km: rowDistanceText(ex.exerciseName, ex.km),
+    })),
+  }));
+}
+
+/** Single-pass validation summary for builder days. */
+export function validateProgramDays(days: readonly ProgramDay[]): {
+  canAssign: boolean;
+  canSaveLibrary: boolean;
+  firstInvalidDay: number | null;
+  hasExercises: boolean;
+} {
+  let firstInvalidDay: number | null = null;
+  let canSaveLibrary = false;
+  let hasExercises = false;
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i];
+    if (!day) continue;
+    if (day.exercises.length > 0) hasExercises = true;
+    let dayHasNamed = false;
+    for (const ex of day.exercises) {
+      if (ex.exerciseName.trim().length > 0) {
+        dayHasNamed = true;
+        canSaveLibrary = true;
+        break;
+      }
+    }
+    if (firstInvalidDay === null && (day.name.trim().length === 0 || !dayHasNamed)) {
+      firstInvalidDay = i;
+    }
+  }
+  return {
+    canAssign: days.length > 0 && firstInvalidDay === null,
+    canSaveLibrary,
+    firstInvalidDay,
+    hasExercises,
+  };
+}
+
+/** Convert an editable day into a persisted trainee WorkoutTemplate. */
+export function buildTemplate(
+  day: ProgramDay,
+  programName: string,
+  stableId?: string
+): WorkoutTemplate {
+  const exercises: WorkoutTemplateExercise[] = [];
+  for (const ex of day.exercises) {
+    const trimmed = ex.exerciseName.trim();
+    if (!trimmed) continue;
+    const order = exercises.length;
+    if (isCardioRow(ex)) {
+      const minutes = toTarget(ex.minutes);
+      const km = rowDistanceKm(ex);
+      exercises.push({
+        id: crypto.randomUUID(),
+        exerciseId: ex.exerciseId ?? '',
+        exerciseName: trimmed,
+        targetMuscle: ex.targetMuscle ?? '',
+        targetSets: 1,
+        targetReps: 0,
+        targetWeight: null,
+        restSeconds: 0,
+        order,
+        notes: '',
+        sets: [{ reps: 0, weight: 0 }],
+        ...(minutes ? { targetDurationSec: Math.round(minutes * 60) } : {}),
+        ...(km ? { targetDistanceKm: km } : {}),
+      });
+    } else {
+      const setCount = toCount(ex.sets);
+      const repCount = toCount(ex.reps);
+      const weight = toTarget(ex.weight);
+      exercises.push({
+        id: crypto.randomUUID(),
+        exerciseId: ex.exerciseId ?? '',
+        exerciseName: trimmed,
+        targetMuscle: ex.targetMuscle ?? '',
+        targetSets: setCount,
+        targetReps: repCount,
+        targetWeight: weight ?? null,
+        restSeconds: 60,
+        order,
+        notes: '',
+        sets: Array.from({ length: setCount }, () => ({ reps: repCount, weight: weight ?? 0 })),
+      });
+    }
+  }
+  const nowIso = new Date().toISOString();
+  return {
+    id: stableId ?? crypto.randomUUID(),
+    name: day.name,
+    description: programName || '',
+    exercises,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    lastUsed: null,
+    timesUsed: 0,
+    isFavorite: false,
+  };
+}
+
+/** Coerce editable days to persisted ProgramTemplateDay rows in a single pass. */
+export function toTemplateDays(days: readonly ProgramDay[]): ProgramTemplateDay[] {
+  return days.map((day) => {
+    const exercises: LibraryTemplateRow[] = [];
+    for (const ex of day.exercises) {
+      const trimmed = ex.exerciseName.trim();
+      if (!trimmed) continue;
+      const cardio = isCardioRow(ex);
+      const minutes = cardio ? toTarget(ex.minutes) : undefined;
+      const km = cardio ? rowDistanceKm(ex) : undefined;
+      const weight = !cardio ? toTarget(ex.weight) : undefined;
+      exercises.push({
+        exerciseName: trimmed,
+        exerciseId: ex.exerciseId,
+        targetMuscle: ex.targetMuscle,
+        sets: toCount(ex.sets),
+        reps: toCount(ex.reps),
+        ...(minutes ? { minutes } : {}),
+        ...(km ? { km } : {}),
+        ...(weight ? { weight } : {}),
+      });
+    }
+    return { name: day.name, exercises };
+  });
+}

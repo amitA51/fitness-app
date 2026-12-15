@@ -1,8 +1,6 @@
 // ============================================================================
 // CLIENT 360 — Metrics tab (מדדים)
 // ============================================================================
-// Weight trend chart, per-field measurement deltas with sparklines, a body-weight
-// add + per-entry edit, the personal-records list, and the progress-photo timeline.
 
 import { Pencil, Plus, Scale } from 'lucide-react';
 import { useState } from 'react';
@@ -12,14 +10,8 @@ import type { BodyMeasurement, PersonalRecordRow } from '../../../../services/su
 import type { BodyWeightEntry } from '../../../../types';
 import { HE_NOUNS, pluralizeHe } from '../../../../utils/pluralizeHe';
 import { TrendChartCard } from '../../../progress/components/TrendChartCard';
-import {
-  InlineEmpty,
-  ListRow,
-  ListSkeleton,
-  Section,
-  SectionError,
-  formatDate,
-} from '../../_shared';
+import { InlineEmpty, ListRow, ListSkeleton, Section, SectionError } from '../../_shared';
+import { EMPTY_DASH, formatDate } from '../../_sharedUtils';
 import { RowIconBtn } from '../../rosterPrimitives';
 import { type EditBodyWeightInitial, EditBodyWeightSheet } from '../EditBodyWeightSheet';
 import { PhotoTimeline } from '../PhotoTimeline';
@@ -48,25 +40,15 @@ interface MetricsTabProps {
 /** Signed delta chip — green when the change is an improvement for that field. */
 function DeltaChip({ field }: { field: MeasurementDelta }) {
   if (field.delta == null || field.delta === 0) {
-    return (
-      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--fs-muted)' }}>
-        ללא שינוי
-      </span>
-    );
+    return <span className="font-body text-xs text-[var(--fs-muted)]">ללא שינוי</span>;
   }
   const good = isImprovement(field.key, field.delta);
-  const color = good ? 'var(--fs-accent-text)' : 'var(--fs-warn)';
   return (
     <span
       dir="ltr"
-      className="kinetic-number tabular-nums"
-      style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: 12,
-        fontWeight: 700,
-        color,
-        whiteSpace: 'nowrap',
-      }}
+      className={`kinetic-number tabular-nums font-mono text-xs font-bold whitespace-nowrap ${
+        good ? 'text-[var(--fs-accent-text)]' : 'text-[var(--fs-warn)]'
+      }`}
     >
       {field.delta > 0 ? `+${field.delta}` : field.delta}
     </span>
@@ -75,36 +57,11 @@ function DeltaChip({ field }: { field: MeasurementDelta }) {
 
 function MeasurementRow({ field }: { field: MeasurementDelta }) {
   return (
-    <div
-      className="flex items-center gap-3 px-4 py-3"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        boxShadow: 'var(--elevation-1)',
-        marginBlockEnd: 8,
-      }}
-    >
-      <div className="min-w-0" style={{ width: 64 }}>
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          {field.labelHe}
-        </div>
-        <span
-          dir="ltr"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            color: 'var(--fs-muted)',
-          }}
-        >
-          {field.current} ס"מ
+    <div className="flex items-center gap-3 px-4 py-3 mb-2 bg-[var(--fs-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--elevation-1)]">
+      <div className="min-w-0 w-16">
+        <div className="font-body text-sm font-semibold text-[var(--fs-ink)]">{field.labelHe}</div>
+        <span dir="ltr" className="font-mono text-xs text-[var(--fs-muted)]">
+          {field.current} ס״מ
         </span>
       </div>
       <div className="flex-1 min-w-0 flex items-center justify-center">
@@ -147,6 +104,7 @@ export function MetricsTab({
 
   const weightPoints = weightTrendPoints(weights);
   const deltas = measurementDeltas(measurements);
+  const latestWeight = weights[0];
 
   const openAdd = () => {
     setEditing(undefined);
@@ -167,33 +125,27 @@ export function MetricsTab({
             meta={`${pluralizeHe(weightPoints.length, HE_NOUNS.measurement)} · ${trendRangeLabel(weightPoints, 'ק״ג') ?? ''}`}
             valueUnit="ק״ג"
             htmlAxisLabels
-            icon={<Scale size={14} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />}
+            icon={<Scale size={14} className="text-[var(--fs-accent-text)]" aria-hidden="true" />}
             ariaLabel="מגמת משקל גוף"
           />
         ) : (
           <InlineEmpty>צריך לפחות שתי מדידות כדי להציג מגמה.</InlineEmpty>
         )}
-        <Button variant="secondary" fullWidth onClick={openAdd} className="mt-2">
+        <Button type="button" variant="secondary" fullWidth onClick={openAdd} className="mt-2">
           <Plus size={16} aria-hidden="true" /> הוספת משקל
         </Button>
       </Section>
 
       <Section title="מדידות גוף">
-        {weights.length > 0 && (
+        {latestWeight && (
           <ListRow
-            label={`משקל אחרון · ${weights[0]?.weight ?? '—'} ק"ג`}
-            meta={formatDate(weights[0]?.date)}
-            trailing={
-              weights[0] ? (
-                <RowIconBtn
-                  onClick={() => openEdit(weights[0] as BodyWeightEntry)}
-                  label="עריכת המשקל האחרון"
-                >
-                  <Pencil size={16} aria-hidden="true" />
-                </RowIconBtn>
-              ) : undefined
-            }
-          />
+            label={`משקל אחרון · ${latestWeight.weight ?? EMPTY_DASH} ק״ג`}
+            meta={formatDate(latestWeight.date)}
+          >
+            <RowIconBtn onClick={() => openEdit(latestWeight)} label="עריכת המשקל האחרון">
+              <Pencil size={16} aria-hidden="true" />
+            </RowIconBtn>
+          </ListRow>
         )}
         {measurementsLoading ? (
           <ListSkeleton rows={3} />
@@ -220,7 +172,7 @@ export function MetricsTab({
               <ListRow
                 key={pr.id}
                 label={pr.exerciseName}
-                meta={`⁦${pr.weight} ק"ג × ${pr.reps}⁩ · ${formatDate(pr.date)}`}
+                meta={`\u2066${pr.weight} ק״ג × ${pr.reps}\u2069 · ${formatDate(pr.date)}`}
               />
             ))
         )}

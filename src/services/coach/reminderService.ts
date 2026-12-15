@@ -8,6 +8,7 @@
 // coalesce so an open app doesn't double-notify.
 
 import type { Reminder, ReminderSchedule } from '../../types/coach';
+import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 import { showNotification } from '../notificationService';
 import { getCurrentUser } from '../supabaseAuth';
@@ -68,6 +69,7 @@ export const listCoachReminders = async (clientId?: string): Promise<Reminder[]>
 export const deleteReminder = async (id: string): Promise<{ error: string | null }> => {
   const supabase = requireClient();
   const { error } = await supabase.from('reminders').delete().eq('id', id);
+  if (error) logger.db.error('deleteReminder failed', error);
   return { error: error?.message ?? null };
 };
 
@@ -187,16 +189,6 @@ export const getMyRemindersCached = async (): Promise<Reminder[]> => {
 
 const FIRED_KEY = 'coach_reminders_fired';
 
-const pad = (n: number): string => String(n).padStart(2, '0');
-
-/**
- * Local YYYY-MM-DD for `d`. Hour/minute matching is LOCAL, so the one-off
- * `date` match must be too — toISOString() (UTC) makes a 00:00–02:59 reminder
- * in Asia/Jerusalem compare against yesterday's date and never fire.
- */
-const toLocalDateString = (d: Date): string =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
 /** Is `reminder` due within the current minute for `now`? */
 export const isReminderDue = (reminder: Reminder, now: Date): boolean => {
   const { time, days, date } = reminder.schedule ?? {};
@@ -206,7 +198,8 @@ export const isReminderDue = (reminder: Reminder, now: Date): boolean => {
   // never fire; reject any non-integer hour/minute rather than miss the slot.
   if (!Number.isInteger(h) || !Number.isInteger(m)) return false;
   if (now.getHours() !== h || now.getMinutes() !== m) return false;
-  if (date && date !== toLocalDateString(now)) return false;
+  // Hour/minute matching is LOCAL, so the one-off `date` match must be too.
+  if (date && date !== toLocalDateStr(now)) return false;
   if (days && days.length > 0 && !days.includes(now.getDay())) return false;
   return true;
 };
@@ -235,16 +228,18 @@ export const materializeDueReminders = async (
     fired = {};
   }
 
+  // Collect everything due-this-minute first, then fire in parallel — several
+  // reminders can collide on a single minute and serial awaits would stagger them.
+  const due = reminders.filter((r) => isReminderDue(r, now) && fired[r.id] !== stamp);
+  if (due.length === 0) return 0;
+
   // Per-reminder-per-day tag: shared with the server-side reminders-dispatch
   // push payload so the OS coalesces the two into a single notification when
   // the app happens to be open at the scheduled minute. Uses the LOCAL date
   // (isReminderDue matches on local time, and the dispatcher uses Israel date),
   // so the two tags line up rather than diverging across the UTC midnight.
-  const localDate = toLocalDateString(now);
+  const localDate = toLocalDateStr(now);
 
-  // Collect everything due-this-minute first, then fire in parallel — several
-  // reminders can collide on a single minute and serial awaits would stagger them.
-  const due = reminders.filter((r) => isReminderDue(r, now) && fired[r.id] !== stamp);
   await Promise.all(
     due.map((r) =>
       showNotification(r.title, r.body ?? '', undefined, `reminder:${r.id}:${localDate}`)

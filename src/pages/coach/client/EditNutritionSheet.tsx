@@ -1,18 +1,14 @@
 // ============================================================================
 // COACH — edit/create a trainee daily nutrition log (Fresh Steel / Obsidian)
 // ============================================================================
-// Standalone bottom sheet for the coach to log or correct a day's macro totals
-// on the trainee's behalf. Writes go through the audited coach writer
-// (upsertClientNutritionLog) and reflect to the trainee. Labels ABOVE inputs,
-// inline error below, numbers dir="ltr".
 
-import { useEffect, useState } from 'react';
+import { useId, useReducer, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { Input } from '../../../components/ui/Input';
 import { Sheet } from '../../../components/ui/Sheet';
 import { Textarea } from '../../../components/ui/Textarea';
-import { upsertClientNutritionLog } from '../../../services/coach';
+import { upsertClientNutritionLog } from '../../../services/coach/coachApi';
 import { todayStr } from '../../../utils/dateUtils';
 
 export interface EditNutritionInitial {
@@ -44,6 +40,52 @@ const parseOptionalMacro = (raw: string): number | undefined => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
+interface NutritionFormState {
+  date: string;
+  calories: string;
+  protein: string;
+  carbs: string;
+  fat: string;
+  notes: string;
+  dateError: string | null;
+  caloriesError: string | null;
+}
+
+type NutritionField = 'date' | 'calories' | 'protein' | 'carbs' | 'fat' | 'notes';
+
+type NutritionFormAction =
+  | { type: 'setField'; field: NutritionField; value: string }
+  | { type: 'setErrors'; dateError: string | null; caloriesError: string | null };
+
+function createNutritionFormState(initial?: EditNutritionInitial): NutritionFormState {
+  return {
+    date: initial?.date ?? todayStr(),
+    calories: numStr(initial?.calories),
+    protein: numStr(initial?.protein),
+    carbs: numStr(initial?.carbs),
+    fat: numStr(initial?.fat),
+    notes: initial?.notes ?? '',
+    dateError: null,
+    caloriesError: null,
+  };
+}
+
+function nutritionFormReducer(
+  state: NutritionFormState,
+  action: NutritionFormAction
+): NutritionFormState {
+  switch (action.type) {
+    case 'setField':
+      return { ...state, [action.field]: action.value };
+    case 'setErrors':
+      return {
+        ...state,
+        dateError: action.dateError,
+        caloriesError: action.caloriesError,
+      };
+  }
+}
+
 export function EditNutritionSheet({
   clientId,
   isOpen,
@@ -51,48 +93,73 @@ export function EditNutritionSheet({
   onSaved,
   initial,
 }: EditNutritionSheetProps) {
-  const [date, setDate] = useState(() => initial?.date ?? todayStr());
-  const [calories, setCalories] = useState(() => numStr(initial?.calories));
-  const [protein, setProtein] = useState(() => numStr(initial?.protein));
-  const [carbs, setCarbs] = useState(() => numStr(initial?.carbs));
-  const [fat, setFat] = useState(() => numStr(initial?.fat));
-  const [notes, setNotes] = useState(() => initial?.notes ?? '');
-  // Per-field errors so each message renders under ITS field — a date error
-  // under the calories input points the coach at the wrong control.
-  const [dateError, setDateError] = useState<string | null>(null);
-  const [caloriesError, setCaloriesError] = useState<string | null>(null);
+  const formId = useId();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setDate(initial?.date ?? todayStr());
-    setCalories(numStr(initial?.calories));
-    setProtein(numStr(initial?.protein));
-    setCarbs(numStr(initial?.carbs));
-    setFat(numStr(initial?.fat));
-    setNotes(initial?.notes ?? '');
-    setDateError(null);
-    setCaloriesError(null);
-  }, [isOpen, initial]);
+  return (
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initial?.id ? 'עריכת יומן תזונה' : 'הוספת יומן תזונה'}
+      footer={
+        <Button type="submit" form={formId} variant="primary" fullWidth isLoading={busy}>
+          שמירה
+        </Button>
+      }
+    >
+      {isOpen && (
+        <EditNutritionForm
+          key={initial?.id ?? 'new'}
+          formId={formId}
+          clientId={clientId}
+          initial={initial}
+          onClose={onClose}
+          onSaved={onSaved}
+          onBusyChange={setBusy}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function EditNutritionForm({
+  formId,
+  clientId,
+  initial,
+  onClose,
+  onSaved,
+  onBusyChange,
+}: {
+  formId: string;
+  clientId: string;
+  initial?: EditNutritionInitial;
+  onClose: () => void;
+  onSaved: () => void;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const [form, dispatch] = useReducer(nutritionFormReducer, initial, createNutritionFormState);
 
   const save = async () => {
-    const kcal = Number(calories);
-    const nextDateError = !date ? 'יש לבחור תאריך' : null;
+    const kcal = Number(form.calories);
+    const nextDateError = !form.date ? 'יש לבחור תאריך' : null;
     const nextCaloriesError =
       !Number.isFinite(kcal) || kcal <= 0 ? 'יש להזין כמות קלוריות תקינה' : null;
-    setDateError(nextDateError);
-    setCaloriesError(nextCaloriesError);
+    dispatch({
+      type: 'setErrors',
+      dateError: nextDateError,
+      caloriesError: nextCaloriesError,
+    });
     if (nextDateError || nextCaloriesError) return;
-    setBusy(true);
+    onBusyChange(true);
     try {
       const res = await upsertClientNutritionLog(clientId, {
         ...(initial?.id ? { id: initial.id } : {}),
-        date,
+        date: form.date,
         calories: kcal,
-        protein: parseOptionalMacro(protein),
-        carbs: parseOptionalMacro(carbs),
-        fat: parseOptionalMacro(fat),
-        notes: notes.trim() || undefined,
+        protein: parseOptionalMacro(form.protein),
+        carbs: parseOptionalMacro(form.carbs),
+        fat: parseOptionalMacro(form.fat),
+        notes: form.notes.trim() || undefined,
       });
       if (res.error) {
         showToast('השמירה נכשלה', 'error');
@@ -102,80 +169,77 @@ export function EditNutritionSheet({
       onSaved();
       onClose();
     } finally {
-      setBusy(false);
+      onBusyChange(false);
     }
   };
 
   return (
-    <Sheet
-      isOpen={isOpen}
-      onClose={onClose}
-      title={initial?.id ? 'עריכת יומן תזונה' : 'הוספת יומן תזונה'}
-      footer={
-        <Button variant="primary" fullWidth isLoading={busy} onClick={save}>
-          שמירה
-        </Button>
-      }
+    <form
+      id={formId}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="flex flex-col gap-4"
     >
-      <div className="flex flex-col gap-4">
+      <Input
+        label="תאריך"
+        type="date"
+        dir="ltr"
+        value={form.date}
+        max={todayStr()}
+        error={form.dateError ?? undefined}
+        onChange={(e) => dispatch({ type: 'setField', field: 'date', value: e.target.value })}
+      />
+      <Input
+        label="קלוריות"
+        type="number"
+        inputMode="numeric"
+        dir="ltr"
+        unit="קק״ל"
+        value={form.calories}
+        error={form.caloriesError ?? undefined}
+        onChange={(e) => dispatch({ type: 'setField', field: 'calories', value: e.target.value })}
+      />
+      <div className="grid grid-cols-3 gap-2">
         <Input
-          label="תאריך"
-          type="date"
-          dir="ltr"
-          value={date}
-          max={todayStr()}
-          error={dateError ?? undefined}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <Input
-          label="קלוריות"
+          label="חלבון"
           type="number"
           inputMode="numeric"
           dir="ltr"
-          unit="קק&quot;ל"
-          value={calories}
-          error={caloriesError ?? undefined}
-          onChange={(e) => setCalories(e.target.value)}
+          unit="ג׳"
+          value={form.protein}
+          onChange={(e) => dispatch({ type: 'setField', field: 'protein', value: e.target.value })}
         />
-        <div className="grid grid-cols-3 gap-2">
-          <Input
-            label="חלבון"
-            type="number"
-            inputMode="numeric"
-            dir="ltr"
-            unit="ג׳"
-            value={protein}
-            onChange={(e) => setProtein(e.target.value)}
-          />
-          <Input
-            label="פחמימות"
-            type="number"
-            inputMode="numeric"
-            dir="ltr"
-            unit="ג׳"
-            value={carbs}
-            onChange={(e) => setCarbs(e.target.value)}
-          />
-          <Input
-            label="שומן"
-            type="number"
-            inputMode="numeric"
-            dir="ltr"
-            unit="ג׳"
-            value={fat}
-            onChange={(e) => setFat(e.target.value)}
-          />
-        </div>
-        <Textarea
-          label="הערה"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          aria-label="הערה ליומן התזונה"
-          placeholder="לא חובה"
+        <Input
+          label="פחמימות"
+          type="number"
+          inputMode="numeric"
+          dir="ltr"
+          unit="ג׳"
+          value={form.carbs}
+          onChange={(e) => dispatch({ type: 'setField', field: 'carbs', value: e.target.value })}
+        />
+        <Input
+          label="שומן"
+          type="number"
+          inputMode="numeric"
+          dir="ltr"
+          unit="ג׳"
+          value={form.fat}
+          onChange={(e) => dispatch({ type: 'setField', field: 'fat', value: e.target.value })}
         />
       </div>
-    </Sheet>
+      <Textarea
+        label="הערה"
+        value={form.notes}
+        onChange={(e) => dispatch({ type: 'setField', field: 'notes', value: e.target.value })}
+        rows={2}
+        aria-label="הערה ליומן התזונה"
+        placeholder="לא חובה"
+      />
+    </form>
   );
 }
 

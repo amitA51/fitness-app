@@ -7,73 +7,48 @@
 // writes stamp `updated_by` and best-effort writeAudit. Schedule rows are NOT
 // part of the local-first sync, so deletes are a hard delete (no tombstone).
 
-import { readStoredAuthSession } from '../../lib/supabase';
+import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
-import {
-  GUEST_OWNER,
-  UNKNOWN_OWNER,
-  isTransientError,
-  queueMutation,
-  resolveQueueOwner,
-} from '../offlineQueue';
 import { getCurrentUser } from '../supabaseAuth';
 import { writeAudit } from './auditService';
-import type { ScheduleEntry } from './coachAnalytics';
+import type { ScheduleEntry } from './coachAnalyticsTypes';
 import { requireClient } from './mappers';
+import {
+  SCHEDULE_TABLE,
+  type ScheduleStatus,
+  type ScheduledWorkout,
+  type TodayScheduleCount,
+  type WeekScheduleCount,
+  toScheduledWorkout,
+} from './scheduleTypes';
 
-const TABLE = 'workout_schedule';
+export {
+  type ScheduleReconcileInput,
+  type ScheduleReconcileOutcome,
+  reconcileScheduleForSession,
+  reconcileScheduleOnSessionSave,
+} from './scheduleReconcile';
+export {
+  type ScheduleStatus,
+  type ScheduledWorkout,
+  type TodayScheduleCount,
+  type WeekScheduleCount,
+  toScheduledWorkout,
+};
+
 const CONFLICT_KEY = 'user_id,scheduled_date,template_id';
-const MS_PER_DAY = 86_400_000;
-
-export type ScheduleStatus = 'planned' | 'done' | 'skipped';
-
-export interface ScheduledWorkout {
-  id: string;
-  coachId: string | null;
-  userId: string;
-  templateId: string | null;
-  assignmentId: string | null;
-  /** Local calendar date in YYYY-MM-DD format. */
-  scheduledDate: string;
-  title: string | null;
-  status: ScheduleStatus;
-  sessionId: string | null;
-  completedAt: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-type Row = Record<string, unknown>;
-
-/** Map a snake_case workout_schedule row to the camelCase domain shape. */
-export const toScheduledWorkout = (r: Row): ScheduledWorkout => ({
-  id: r.id as string,
-  coachId: (r.coach_id as string | null) ?? null,
-  userId: r.user_id as string,
-  templateId: (r.template_id as string | null) ?? null,
-  assignmentId: (r.assignment_id as string | null) ?? null,
-  scheduledDate: r.scheduled_date as string,
-  title: (r.title as string | null) ?? null,
-  status: ((r.status as ScheduleStatus) ?? 'planned') as ScheduleStatus,
-  sessionId: (r.session_id as string | null) ?? null,
-  completedAt: (r.completed_at as string | null) ?? null,
-  createdAt: r.created_at as string | undefined,
-  updatedAt: r.updated_at as string | undefined,
-});
 
 // ---- helpers ---------------------------------------------------------------
 
-/** Build a local YYYY-MM-DD string without UTC conversion (avoids timezone bug). */
-function toLocalDateString(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-/** Today's local calendar date (YYYY-MM-DD). */
-function todayLocal(now: Date = new Date()): string {
-  return toLocalDateString(now);
+/** Acquire a Supabase client or return an error string without throwing. */
+function tryRequireClient():
+  | { db: ReturnType<typeof requireClient>; error: null }
+  | { db: null; error: string } {
+  try {
+    return { db: requireClient(), error: null };
+  } catch (e) {
+    return { db: null, error: e instanceof Error ? e.message : 'offline' };
+  }
 }
 
 /** Add `days` whole days to a YYYY-MM-DD string and return YYYY-MM-DD. */
@@ -81,7 +56,7 @@ function addDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   const base = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
   base.setDate(base.getDate() + days);
-  return toLocalDateString(base);
+  return toLocalDateStr(base);
 }
 
 // ============================================================================
@@ -98,16 +73,12 @@ export const scheduleWorkout = async (
     assignmentId?: string | null;
   }
 ): Promise<{ error: string | null; id?: string }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline' };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error };
 
   const coach = await getCurrentUser();
-  const { data, error } = await db
-    .from(TABLE)
+  const { data, error } = await client.db
+    .from(SCHEDULE_TABLE)
     .insert({
       coach_id: coach?.id ?? null,
       user_id: clientId,
@@ -129,7 +100,7 @@ export const scheduleWorkout = async (
   const id = (data as { id: string } | null)?.id;
   await writeAudit({
     subjectUserId: clientId,
-    tableName: TABLE,
+    tableName: SCHEDULE_TABLE,
     action: 'schedule_workout',
     rowId: id ?? null,
   }).catch(() => undefined);
@@ -151,36 +122,33 @@ export const scheduleProgramWeek = async (
     weeks?: number;
   }
 ): Promise<{ error: string | null; count: number }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline', count: 0 };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error, count: 0 };
+
+  if (input.dayMap.length === 0) return { error: null, count: 0 };
 
   const weeks = Math.max(1, input.weeks ?? 1);
   const coach = await getCurrentUser();
+  const coachId = coach?.id ?? null;
 
   const rows: Array<Record<string, unknown>> = [];
   for (let w = 0; w < weeks; w++) {
     for (const entry of input.dayMap) {
       const offset = w * 7 + entry.weekday;
       rows.push({
-        coach_id: coach?.id ?? null,
+        coach_id: coachId,
         user_id: clientId,
         template_id: entry.templateId,
         assignment_id: input.assignmentId ?? null,
         scheduled_date: addDays(input.weekStart, offset),
         title: entry.name?.trim() || null,
         status: 'planned',
-        updated_by: coach?.id ?? null,
+        updated_by: coachId,
       });
     }
   }
 
-  if (rows.length === 0) return { error: null, count: 0 };
-
-  const { error } = await db.from(TABLE).upsert(rows, { onConflict: CONFLICT_KEY });
+  const { error } = await client.db.from(SCHEDULE_TABLE).upsert(rows, { onConflict: CONFLICT_KEY });
   if (error) {
     logger.db.error('scheduleProgramWeek failed', error);
     return { error: error.message, count: 0 };
@@ -188,7 +156,7 @@ export const scheduleProgramWeek = async (
 
   await writeAudit({
     subjectUserId: clientId,
-    tableName: TABLE,
+    tableName: SCHEDULE_TABLE,
     action: 'schedule_program_week',
     rowId: null,
   }).catch(() => undefined);
@@ -205,12 +173,8 @@ export const updateScheduledWorkout = async (
     title?: string | null;
   }
 ): Promise<{ error: string | null }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline' };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error };
 
   const coach = await getCurrentUser();
   const update: Record<string, unknown> = { updated_by: coach?.id ?? null };
@@ -222,8 +186,8 @@ export const updateScheduledWorkout = async (
     update.completed_at = patch.status === 'done' ? new Date().toISOString() : null;
   }
 
-  const { data, error } = await db
-    .from(TABLE)
+  const { data, error } = await client.db
+    .from(SCHEDULE_TABLE)
     .update(update)
     .eq('id', id)
     .select('user_id')
@@ -239,7 +203,7 @@ export const updateScheduledWorkout = async (
   if (subjectUserId) {
     await writeAudit({
       subjectUserId,
-      tableName: TABLE,
+      tableName: SCHEDULE_TABLE,
       action: 'update_scheduled_workout',
       rowId: id,
     }).catch(() => undefined);
@@ -249,19 +213,19 @@ export const updateScheduledWorkout = async (
 
 /** Hard-delete a scheduled workout (schedule rows are not in local-first sync). */
 export const deleteScheduledWorkout = async (id: string): Promise<{ error: string | null }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline' };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error };
 
   // Resolve the row's owner BEFORE deleting — after the delete the row is gone,
   // and audit_log.subject_user_id is a NOT NULL FK (an empty subject is rejected).
-  const { data: owner } = await db.from(TABLE).select('user_id').eq('id', id).single();
+  const { data: owner } = await client.db
+    .from(SCHEDULE_TABLE)
+    .select('user_id')
+    .eq('id', id)
+    .single();
   const subjectUserId = (owner as { user_id: string } | null)?.user_id;
 
-  const { error } = await db.from(TABLE).delete().eq('id', id);
+  const { error } = await client.db.from(SCHEDULE_TABLE).delete().eq('id', id);
   if (error) {
     logger.db.error('deleteScheduledWorkout failed', error);
     return { error: error.message };
@@ -270,7 +234,7 @@ export const deleteScheduledWorkout = async (id: string): Promise<{ error: strin
   if (subjectUserId) {
     await writeAudit({
       subjectUserId,
-      tableName: TABLE,
+      tableName: SCHEDULE_TABLE,
       action: 'delete_scheduled_workout',
       rowId: id,
     }).catch(() => undefined);
@@ -294,7 +258,7 @@ export const getClientSchedule = async (
   }
 
   const { data, error } = await db
-    .from(TABLE)
+    .from(SCHEDULE_TABLE)
     .select('*')
     .eq('user_id', clientId)
     .gte('scheduled_date', fromDate)
@@ -309,22 +273,6 @@ export const getClientSchedule = async (
   }
   return (data ?? []).map(toScheduledWorkout);
 };
-
-/** Per-client planned/done split of today's scheduled workouts. */
-export interface TodayScheduleCount {
-  planned: number;
-  done: number;
-}
-
-/** Per-client planned workouts of the trailing week that were not done. */
-export interface WeekScheduleCount {
-  /** Workouts the coach planned for the last 7 days, today excluded. */
-  planned: number;
-  /** Of those, how many are done (the roster's matching rule). */
-  done: number;
-  /** planned − done: their day passed and no session fulfilled them. */
-  missed: number;
-}
 
 // getScheduledTodayByClient / getWeekScheduleByClient live in coachAnalytics:
 // "done" needs the trainee's sessions and the roster's matching rule
@@ -353,7 +301,7 @@ export async function getClientsScheduleSince(
   for (let page = 0; page < SCHEDULE_MAX_PAGES; page++) {
     const start = page * SCHEDULE_PAGE;
     const { data, error } = await db
-      .from(TABLE)
+      .from(SCHEDULE_TABLE)
       .select('id, user_id, scheduled_date, status, assignment_id')
       .in('user_id', [...clientIds])
       .gte('scheduled_date', fromDate)
@@ -371,13 +319,16 @@ export async function getClientsScheduleSince(
       assignment_id: string | null;
     }>;
     for (const r of rows) {
-      const list = grouped[r.user_id] ?? [];
+      let list = grouped[r.user_id];
+      if (!list) {
+        list = [];
+        grouped[r.user_id] = list;
+      }
       list.push({
         scheduledDate: r.scheduled_date,
         status: r.status,
         assignmentId: r.assignment_id ?? null,
       });
-      grouped[r.user_id] = list;
     }
     if (rows.length < SCHEDULE_PAGE) break;
   }
@@ -393,18 +344,14 @@ export const getMySchedule = async (
   fromDate: string,
   toDate: string
 ): Promise<ScheduledWorkout[]> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch {
-    return [];
-  }
+  const client = tryRequireClient();
+  if (!client.db) return [];
 
   const user = await getCurrentUser();
   if (!user) return [];
 
-  const { data, error } = await db
-    .from(TABLE)
+  const { data, error } = await client.db
+    .from(SCHEDULE_TABLE)
     .select('*')
     .eq('user_id', user.id)
     .gte('scheduled_date', fromDate)
@@ -422,7 +369,7 @@ export const getMySchedule = async (
 export const getTodaysScheduledWorkouts = async (
   now: Date = new Date()
 ): Promise<ScheduledWorkout[]> => {
-  const today = todayLocal(now);
+  const today = toLocalDateStr(now);
   return getMySchedule(today, today);
 };
 
@@ -432,12 +379,8 @@ export const markScheduleStatus = async (
   status: 'done' | 'skipped',
   sessionId?: string | null
 ): Promise<{ error: string | null }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline' };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error };
 
   const user = await getCurrentUser();
   const update: Record<string, unknown> = {
@@ -447,7 +390,7 @@ export const markScheduleStatus = async (
     updated_by: user?.id ?? null,
   };
 
-  let query = db.from(TABLE).update(update).eq('id', id);
+  let query = client.db.from(SCHEDULE_TABLE).update(update).eq('id', id);
   // Defense-in-depth ownership scoping (RLS already restricts to the owner).
   if (user?.id) query = query.eq('user_id', user.id);
   const { error } = await query;
@@ -461,20 +404,14 @@ export const markScheduleStatus = async (
 /**
  * Trainee write: undo a skip — put a row the trainee skipped back to `planned`.
  * Scoped to `status = skipped`, so it can never reopen a workout that is done.
- * The owner policy `ws_owner_all` (20260608000100_workout_schedule.sql) already
- * lets the owner write any status on their own rows, so no migration is needed.
  */
 export const undoScheduleSkip = async (id: string): Promise<{ error: string | null }> => {
-  let db: ReturnType<typeof requireClient>;
-  try {
-    db = requireClient();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'offline' };
-  }
+  const client = tryRequireClient();
+  if (!client.db) return { error: client.error };
 
   const user = await getCurrentUser();
-  let query = db
-    .from(TABLE)
+  let query = client.db
+    .from(SCHEDULE_TABLE)
     .update({
       status: 'planned',
       completed_at: null,
@@ -490,153 +427,4 @@ export const undoScheduleSkip = async (id: string): Promise<{ error: string | nu
     return { error: error.message };
   }
   return { error: null };
-};
-
-/**
- * What a schedule reconcile needs from a saved session. It is also the payload
- * of a queued `schedule:reconcile` mutation, keyed (deduped) by `id`.
- */
-export interface ScheduleReconcileInput {
-  /** The saved workout session's id. */
-  id: string;
-  templateId?: string | null;
-  startTime?: string | null;
-  status?: string;
-  /**
-   * When the workout was finished. Stamped on the first attempt, so a retry
-   * that lands the next morning still records the real finish time.
-   */
-  completedAt?: string | null;
-}
-
-export type ScheduleReconcileOutcome =
-  | 'not-applicable'
-  | 'no-match'
-  | 'already-done'
-  | 'marked-done';
-
-/** A PostgREST failure as an Error that keeps the code and HTTP status the queue classifies by. */
-function reconcileError(error: { message?: string; code?: string }, status?: number): Error {
-  return Object.assign(new Error(error.message || 'schedule reconcile failed'), {
-    code: error.code,
-    status,
-  });
-}
-
-/**
- * Mark the coach-planned row this session fulfilled as `done`. THROWS on any
- * failure (no client, auth unable to answer, a db or network error), so the
- * offline queue can tell a transient failure from a refusal and retry it.
- *
- * The row: same templateId, planned, on the session's local date — or, when
- * there is none, the day before (a late-night workout that ran past midnight).
- * Idempotent: when any row in that window already carries this session id it
- * is left alone and nothing else is marked, so a retry after a success (or a
- * duplicate queue drain) never flips a second row. The update is also scoped
- * to `status = planned`, so a row the coach changed in the meantime is not
- * overwritten.
- */
-export const reconcileScheduleForSession = async (
-  session: ScheduleReconcileInput
-): Promise<ScheduleReconcileOutcome> => {
-  if (session.status !== 'completed' || !session.templateId) return 'not-applicable';
-
-  const start = session.startTime ? new Date(session.startTime) : new Date();
-  if (!Number.isFinite(start.getTime())) return 'not-applicable';
-  const sessionDate = toLocalDateString(start);
-  const dayBefore = toLocalDateString(new Date(start.getTime() - MS_PER_DAY));
-
-  const db = requireClient();
-  const user = await getCurrentUser();
-  if (!user) {
-    // Signed in on this device, but auth cannot answer right now (a token
-    // refresh failing during an outage answers "no user"): not now, not never.
-    if (readStoredAuthSession()?.user?.id) throw new Error('session could not be refreshed');
-    return 'not-applicable';
-  }
-
-  const read = await db
-    .from(TABLE)
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('template_id', session.templateId)
-    .gte('scheduled_date', dayBefore)
-    .lte('scheduled_date', sessionDate);
-  if (read.error) throw reconcileError(read.error, read.status);
-
-  const rows = ((read.data ?? []) as Row[])
-    .map(toScheduledWorkout)
-    .filter(
-      (r) =>
-        r.templateId === session.templateId &&
-        (r.scheduledDate === sessionDate || r.scheduledDate === dayBefore)
-    );
-  if (rows.some((r) => r.sessionId === session.id)) return 'already-done';
-
-  const planned = rows.filter((r) => r.status === 'planned');
-  const match =
-    planned.find((r) => r.scheduledDate === sessionDate) ??
-    planned.find((r) => r.scheduledDate === dayBefore);
-  if (!match) return 'no-match';
-
-  const write = await db
-    .from(TABLE)
-    .update({
-      status: 'done',
-      completed_at: session.completedAt ?? new Date().toISOString(),
-      session_id: session.id,
-      updated_by: user.id,
-    })
-    .eq('id', match.id)
-    .eq('user_id', user.id)
-    .eq('status', 'planned');
-  if (write.error) throw reconcileError(write.error, write.status);
-  return 'marked-done';
-};
-
-/** True when the browser reports no connectivity. Unknown = online. */
-function isDeviceOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
-/**
- * Reconcile the schedule after a workout session is saved (see
- * {@link reconcileScheduleForSession}). Never throws. When the attempt cannot
- * reach the server — no signal in the gym, a timeout, a 5xx — it is put on the
- * offline queue, which replays it on reconnect, on app start and every 90 s
- * until it lands. Without that, a workout finished offline stayed `planned`
- * and the coach saw a missed workout. A refusal (RLS, bad data) is logged and
- * not retried. Nothing is queued when nobody is signed in on this device.
- */
-export const reconcileScheduleOnSessionSave = async (
-  session: ScheduleReconcileInput
-): Promise<void> => {
-  try {
-    if (session.status !== 'completed' || !session.templateId) return;
-    const input: ScheduleReconcileInput = {
-      id: session.id,
-      templateId: session.templateId,
-      startTime: session.startTime ?? null,
-      status: session.status,
-      completedAt: session.completedAt ?? new Date().toISOString(),
-    };
-
-    if (!isDeviceOffline()) {
-      try {
-        await reconcileScheduleForSession(input);
-        return;
-      } catch (e) {
-        if (!isTransientError(e)) {
-          logger.db.warn('reconcileScheduleOnSessionSave refused (non-fatal, not retried)', e);
-          return;
-        }
-      }
-    }
-
-    const owner = await resolveQueueOwner();
-    if (owner === GUEST_OWNER || owner === UNKNOWN_OWNER) return;
-    await queueMutation('schedule:reconcile', input, { ownerId: owner });
-  } catch (e) {
-    logger.db.warn('reconcileScheduleOnSessionSave failed (non-fatal)', e);
-  }
 };

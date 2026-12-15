@@ -85,21 +85,13 @@ export const sendGroupMessage = async (
   // Best-effort push — never throws, never awaited by caller.
   void (async () => {
     try {
-      // Fetch the group's coach_id.
-      const { data: groupRow } = await supabase
-        .from('client_groups')
-        .select('coach_id')
-        .eq('id', groupId)
-        .single();
-
-      // Fetch all member ids.
-      const { data: memberRows } = await supabase
-        .from('client_group_members')
-        .select('client_id')
-        .eq('group_id', groupId);
+      // Fetch the group's coach_id and member ids in parallel.
+      const [{ data: groupRow }, { data: memberRows }] = await Promise.all([
+        supabase.from('client_groups').select('coach_id').eq('id', groupId).single(),
+        supabase.from('client_group_members').select('client_id').eq('group_id', groupId),
+      ]);
 
       const coachId = (groupRow as { coach_id: string } | null)?.coach_id ?? null;
-      const memberIds = ((memberRows ?? []) as { client_id: string }[]).map((r) => r.client_id);
 
       const title = 'הודעה חדשה בקבוצה';
       const preview = trimmed.slice(0, 140);
@@ -107,9 +99,9 @@ export const sendGroupMessage = async (
 
       if (senderIsCoach) {
         // Coach sent → push every member (skip self).
-        for (const memberId of memberIds) {
-          if (memberId === user.id) continue;
-          void sendCoachPush(memberId, title, preview, `/my-coach/groups/${groupId}/chat`);
+        for (const row of (memberRows ?? []) as { client_id: string }[]) {
+          if (row.client_id === user.id) continue;
+          void sendCoachPush(row.client_id, title, preview, `/my-coach/groups/${groupId}/chat`);
         }
       } else {
         // Member sent → push the coach (if any, skip if sender is the coach).
@@ -286,7 +278,13 @@ export const listGroupThreads = async (
   } else {
     logger.db.error('group_thread_summaries RPC failed, using fallback', rpcError);
 
-    const groupIds = groupMetas.map((g) => g.groupId);
+    const groupIds: string[] = [];
+    const lastReadMap = new Map<string, string | null>();
+    for (const g of groupMetas) {
+      groupIds.push(g.groupId);
+      lastReadMap.set(g.groupId, g.lastRead);
+    }
+
     const { data: msgRows, error: msgErr } = await supabase
       .from('group_messages')
       .select('group_id, sender_id, body, created_at')
@@ -301,9 +299,6 @@ export const listGroupThreads = async (
     }
 
     // Reduce in JS — newest-first, so first hit per group = preview.
-    const lastReadMap = new Map<string, string | null>(
-      groupMetas.map((g) => [g.groupId, g.lastRead])
-    );
 
     for (const row of (msgRows ?? []) as {
       group_id: string;
@@ -379,9 +374,6 @@ export const getGroupUnreadCount = async (): Promise<number> => {
   // from the member cursor so we compute each and then deduplicate by groupId,
   // summing only the first occurrence we encounter (coach role wins if both).
 
-  const coachEntries = new Map<string, string | null>();
-  const memberEntries = new Map<string, string | null>();
-
   // Background poll (the BottomNav badge): no automatic retries, so a failing
   // server is asked once per tick rather than up to four times.
   const [coachResult, memberResult] = await Promise.all([
@@ -397,23 +389,22 @@ export const getGroupUnreadCount = async (): Promise<number> => {
       .retry(false),
   ]);
 
+  if (coachResult.error) logger.db.warn('getGroupUnreadCount (coach) failed', coachResult.error);
+  if (memberResult.error) logger.db.warn('getGroupUnreadCount (member) failed', memberResult.error);
+
+  // Merge: coach role takes priority when both exist for the same group.
+  const merged = new Map<string, string | null>();
   for (const row of (coachResult.data ?? []) as {
     id: string;
     coach_last_read_at: string | null;
   }[]) {
-    coachEntries.set(row.id, row.coach_last_read_at);
+    merged.set(row.id, row.coach_last_read_at);
   }
   for (const row of (memberResult.data ?? []) as {
     group_id: string;
     last_read_at: string | null;
   }[]) {
-    memberEntries.set(row.group_id, row.last_read_at);
-  }
-
-  // Merge: coach role takes priority when both exist for the same group.
-  const merged = new Map<string, string | null>(coachEntries);
-  for (const [gid, lastRead] of memberEntries) {
-    if (!merged.has(gid)) merged.set(gid, lastRead);
+    if (!merged.has(row.group_id)) merged.set(row.group_id, row.last_read_at);
   }
 
   if (merged.size === 0) return 0;

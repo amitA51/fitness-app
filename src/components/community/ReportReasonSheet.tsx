@@ -47,30 +47,12 @@ export function ReportReasonSheet({ isOpen, onClose, onPick }: ReportReasonSheet
 
   return (
     <Sheet isOpen={isOpen} onClose={onClose} title="דיווח על תוכן">
-      <div dir="rtl" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <p
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            lineHeight: 1.55,
-            color: 'var(--fs-muted)',
-          }}
-        >
+      <div dir="rtl" className="flex flex-col gap-3.5">
+        <p className="m-0 font-sans text-[14px] leading-[1.55] text-fs-muted">
           בחרו את הסיבה לדיווח. הצוות יבדוק את התוכן בהתאם.
         </p>
 
-        <ul
-          aria-label="סיבות לדיווח"
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 10,
-          }}
-        >
+        <ul aria-label="סיבות לדיווח" className="m-0 flex list-none flex-wrap gap-2.5 p-0">
           {REASONS.map((reason) => {
             const isPending = pendingId === reason.id;
             const isDisabled = pendingId !== null && !isPending;
@@ -78,26 +60,17 @@ export function ReportReasonSheet({ isOpen, onClose, onPick }: ReportReasonSheet
               <li key={reason.id}>
                 <button
                   type="button"
-                  onClick={() => handlePick(reason.id)}
+                  onClick={() => void handlePick(reason.id)}
                   disabled={pendingId !== null}
-                  className="focus-ring active:scale-[0.98]"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: 44,
-                    padding: '10px 18px',
-                    borderRadius: 999,
-                    border: '1px solid var(--fs-surface-2)',
-                    background: isPending ? 'var(--fs-accent)' : 'var(--fs-bg)',
-                    color: isPending ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: pendingId !== null ? 'default' : 'pointer',
-                    opacity: isDisabled ? 0.5 : 1,
-                    transition: 'background 0.15s, color 0.15s, opacity 0.15s',
-                  }}
+                  aria-busy={isPending}
+                  className={[
+                    'focus-ring inline-flex min-h-[44px] items-center justify-center rounded-full border px-[18px] py-2.5 font-sans text-[14px] font-semibold whitespace-nowrap transition-[background-color,color,opacity,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100',
+                    isPending
+                      ? 'cursor-default border-fs-accent bg-fs-accent text-[var(--color-ink-on-accent)]'
+                      : 'border-[var(--color-border-strong)] bg-fs-bg text-fs-ink [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover',
+                    pendingId !== null ? 'cursor-default' : 'cursor-pointer',
+                    isDisabled ? 'opacity-50' : 'opacity-100',
+                  ].join(' ')}
                 >
                   {isPending ? 'שולח…' : reason.label}
                 </button>
