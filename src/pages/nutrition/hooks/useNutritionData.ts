@@ -534,6 +534,11 @@ export function useNutritionData() {
     }
   }, [selectedDate]);
 
+  const goToToday = useCallback(() => {
+    setSelectedDate(todayStr());
+    setIsToday(true);
+  }, []);
+
   const handleAddFood = useCallback((food: FoodItem) => {
     // Tactile confirmation the tap registered (the selected list can be
     // off-screen above the results) — matches WaterTracker's add feedback.
@@ -598,7 +603,6 @@ export function useNutritionData() {
     const apply = () => {
       setLocalGoalsConfig(readStoredNutritionGoals());
     };
-    apply();
     window.addEventListener('storage', apply);
     window.addEventListener('settings-updated', apply);
     return () => {
@@ -613,11 +617,16 @@ export function useNutritionData() {
     (async () => {
       try {
         const assignments = await listMyAssignments();
-        const target = assignments
-          .filter((a) => a.kind === 'nutrition_target' && a.status === 'active')
-          .sort((a, b) =>
-            (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '')
-          )[0];
+        let target: (typeof assignments)[number] | undefined;
+        let targetStamp = '';
+        for (const a of assignments) {
+          if (a.kind !== 'nutrition_target' || a.status !== 'active') continue;
+          const stamp = a.updatedAt ?? a.createdAt ?? '';
+          if (!target || stamp.localeCompare(targetStamp) > 0) {
+            target = a;
+            targetStamp = stamp;
+          }
+        }
         if (cancelled) return;
         if (!target) {
           setCoachGoals(null);
@@ -710,6 +719,7 @@ export function useNutritionData() {
     handleQuickSavedTemplate,
     goBack,
     goForward,
+    goToToday,
     handleAddFood,
     handleRemoveFood,
     handleServingsChange,

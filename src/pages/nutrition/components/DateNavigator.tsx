@@ -1,6 +1,7 @@
 import { Calendar, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { memo } from 'react';
 import { parseLocalDate } from '../../../services/analytics/shared';
+import '../nutrition.css';
 
 interface DateNavigatorProps {
   isToday: boolean;
@@ -12,6 +13,8 @@ interface DateNavigatorProps {
   /** Optional quick button on the inline-end to edit nutrition goals. */
   onEditGoals?: () => void;
 }
+
+const TOUCH_TARGET_STYLE = { minWidth: 44, minHeight: 44 } as const;
 
 export const DateNavigator = memo(function DateNavigator({
   isToday,
@@ -33,64 +36,36 @@ export const DateNavigator = memo(function DateNavigator({
 
   return (
     <div dir="rtl" className="flex items-center justify-between gap-2 pt-2 pb-1">
-      {/* Inline-start slot: interactive "back to today" button when viewing a past day (if wired),
-          otherwise a symmetric decorative calendar badge. */}
+      {/* Inline-start slot: interactive "back to today" button when viewing a past day */}
       {onGoToToday && !isToday ? (
         <button
           type="button"
           onClick={onGoToToday}
           aria-label="חזרה להיום"
           title="חזרה להיום"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
-          style={{
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
-            boxShadow: 'var(--shadow-card)',
-            color: 'var(--fs-accent-text)',
-            cursor: 'pointer',
-          }}
+          style={TOUCH_TARGET_STYLE}
+          className="nut-nav-circle nut-nav-circle--accent focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
         >
           <Calendar size={17} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : (
         <span
           aria-hidden="true"
-          className="inline-flex items-center justify-center rounded-full shrink-0"
-          style={{
-            width: 44,
-            height: 44,
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
-            color: 'var(--fs-muted)',
-          }}
+          className="nut-nav-circle nut-nav-circle--muted inline-flex items-center justify-center rounded-full shrink-0"
         >
           <Calendar size={17} strokeWidth={2} />
         </span>
       )}
 
-      {/* Centered floating date capsule — RTL order: inline-start (right) = previous/older day,
-          inline-end (left) = next/newer day. */}
-      <div className="atmo-date-capsule" role="group" aria-label="ניווט בין ימים">
+      {/* Centered floating date capsule — RTL order: inline-start (right) = previous day */}
+      <nav className="atmo-date-capsule" aria-label="ניווט בין ימים">
         <button
           type="button"
           onClick={goBack}
           aria-label="יום קודם"
           title="יום קודם"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-          style={{
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--fs-ink)',
-            cursor: 'pointer',
-          }}
+          style={TOUCH_TARGET_STYLE}
+          className="nut-nav-arrow focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
         >
           <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
@@ -99,16 +74,7 @@ export const DateNavigator = memo(function DateNavigator({
           dateTime={selectedDate}
           aria-live="polite"
           aria-atomic="true"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 14.5,
-            fontWeight: 700,
-            color: 'var(--fs-ink)',
-            paddingInline: 8,
-            minWidth: 72,
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
-          }}
+          className="nut-nav-date"
         >
           {dateLabel}
         </time>
@@ -119,42 +85,22 @@ export const DateNavigator = memo(function DateNavigator({
           disabled={isToday}
           aria-label="יום הבא"
           title={isToday ? 'מוצג היום הנוכחי' : 'יום הבא'}
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
-          style={{
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--fs-ink)',
-            cursor: isToday ? 'not-allowed' : 'pointer',
-            opacity: isToday ? 0.35 : 1,
-          }}
+          style={TOUCH_TARGET_STYLE}
+          className="nut-nav-arrow focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
         >
           <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
-      </div>
+      </nav>
 
-      {/* Quick goals button on inline-end (keeps top bar symmetric) */}
+      {/* Quick goals button on inline-end */}
       {onEditGoals ? (
         <button
           type="button"
           onClick={onEditGoals}
           aria-label="עריכת יעדי תזונה"
           title="עריכת יעדי תזונה"
-          className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
-          style={{
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
-            boxShadow: 'var(--shadow-card)',
-            color: 'var(--fs-ink)',
-            cursor: 'pointer',
-          }}
+          style={TOUCH_TARGET_STYLE}
+          className="nut-nav-circle focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 shrink-0"
         >
           <SlidersHorizontal size={17} strokeWidth={2} aria-hidden="true" />
         </button>

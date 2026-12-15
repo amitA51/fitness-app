@@ -5,6 +5,7 @@ import { zoneColor } from '@/utils/zoneColor';
 import { Beef, Droplets, Wheat } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { MacroNutrients } from '../../../types';
+import '../nutrition.css';
 
 interface MacroStripProps {
   todayMacros: MacroNutrients;
@@ -14,11 +15,13 @@ interface MacroStripProps {
   fatPct: number;
 }
 
-/** Staggered offset (s) between the three bars / count-ups. */
 const STAGGER = 0.08;
 
-/** Clean 1-decimal rounding with no trailing .0 or float artifacts. */
 const formatMacro = (value: number): string => String(Math.round((value || 0) * 10) / 10);
+
+const PROTEIN_ICON = <Beef size={12} aria-hidden="true" />;
+const CARBS_ICON = <Wheat size={12} aria-hidden="true" />;
+const FAT_ICON = <Droplets size={12} aria-hidden="true" />;
 
 export const MacroStrip = memo(function MacroStrip({
   todayMacros,
@@ -30,7 +33,6 @@ export const MacroStrip = memo(function MacroStrip({
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(false);
 
-  // Trigger staggered CSS scaleX reveal after first paint (reduced motion starts settled).
   useEffect(() => {
     if (reduced) {
       setMounted(true);
@@ -40,8 +42,6 @@ export const MacroStrip = memo(function MacroStrip({
     return () => cancelAnimationFrame(id);
   }, [reduced]);
 
-  // One ref per macro (fixed order: protein, carbs, fat) so the hook count is
-  // stable. The number counts up to its current gram value on mount/update.
   const proteinNumRef = useRef<HTMLSpanElement>(null);
   const carbsNumRef = useRef<HTMLSpanElement>(null);
   const fatNumRef = useRef<HTMLSpanElement>(null);
@@ -60,7 +60,7 @@ export const MacroStrip = memo(function MacroStrip({
       {
         label: 'PROTEIN',
         he: 'חלבון',
-        icon: <Beef size={12} aria-hidden="true" />,
+        icon: PROTEIN_ICON,
         cur: Math.round((todayMacros.protein || 0) * 10) / 10,
         curRounded: roundedProtein,
         goal: Math.round((macroGoals.protein || 0) * 10) / 10,
@@ -69,7 +69,7 @@ export const MacroStrip = memo(function MacroStrip({
       {
         label: 'CARBS',
         he: 'פחמימות',
-        icon: <Wheat size={12} aria-hidden="true" />,
+        icon: CARBS_ICON,
         cur: Math.round((todayMacros.carbs || 0) * 10) / 10,
         curRounded: roundedCarbs,
         goal: Math.round((macroGoals.carbs || 0) * 10) / 10,
@@ -78,7 +78,7 @@ export const MacroStrip = memo(function MacroStrip({
       {
         label: 'FAT',
         he: 'שומן',
-        icon: <Droplets size={12} aria-hidden="true" />,
+        icon: FAT_ICON,
         cur: Math.round((todayMacros.fat || 0) * 10) / 10,
         curRounded: roundedFat,
         goal: Math.round((macroGoals.fat || 0) * 10) / 10,
@@ -102,39 +102,19 @@ export const MacroStrip = memo(function MacroStrip({
   );
 
   return (
-    <div
-      className="mx-0"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr 1fr',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-xl)',
-        overflow: 'hidden',
-        background: 'var(--fs-surface)',
-        boxShadow: 'var(--shadow-card)',
-      }}
-    >
+    <div className="nut-macro-strip mx-0">
       {macroStrip.map((m, i) => {
-        // Zone semantics: on-track (at/under goal) = good (accent), OVER = attention
-        // (warn) — never lime.
         const isOver = m.cur > m.goal;
         const zone = isOver ? 'attention' : 'good';
         const tone = zoneColor(zone);
         const diffGrams = Math.round(isOver ? m.cur - m.goal : Math.max(0, m.goal - m.cur));
         return (
-          <div
-            key={m.label}
-            style={{
-              background: 'var(--fs-surface)',
-              padding: '16px 12px',
-              borderInlineStart: i > 0 ? '1px solid var(--color-border)' : 'none',
-            }}
-          >
+          <div key={m.label} className="nut-macro-strip-cell">
             <div
               className="flex items-center gap-1 mb-2"
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: '12px',
+                fontSize: 12,
                 fontWeight: 600,
                 color: 'var(--fs-muted)',
               }}
@@ -146,7 +126,7 @@ export const MacroStrip = memo(function MacroStrip({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 600,
-                fontSize: '30px',
+                fontSize: 30,
                 lineHeight: 0.95,
                 color: isOver ? 'var(--fs-warn)' : 'var(--fs-ink)',
                 letterSpacing: '-0.02em',
@@ -160,25 +140,22 @@ export const MacroStrip = memo(function MacroStrip({
                 style={{
                   fontStyle: 'normal',
                   fontFamily: 'var(--font-body)',
-                  fontSize: '14px',
+                  fontSize: 14,
                   fontWeight: 600,
                   color: 'var(--fs-accent-text)',
-                  marginInlineStart: '2px',
+                  marginInlineStart: 2,
                 }}
               >
                 ג׳
               </em>
             </div>
-            <div
-              className="mt-2 fs-progress-track"
-              role="progressbar"
-              tabIndex={-1}
+            <progress
+              value={m.pct}
+              max={100}
               aria-label={`${m.he} ${m.pct}%`}
-              aria-valuenow={m.pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              style={{ height: '4px' }}
-            >
+              className="sr-only"
+            />
+            <div className="mt-2 fs-progress-track" aria-hidden="true" style={{ height: 4 }}>
               <div
                 className="fs-progress-fill"
                 style={{
@@ -193,29 +170,16 @@ export const MacroStrip = memo(function MacroStrip({
               />
             </div>
             <div
-              className="mt-1.5"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '11px',
-                textAlign: 'start',
-                color: isOver ? tone : 'var(--fs-muted)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
+              className="nut-macro-strip-meta mt-1.5"
+              style={{ color: isOver ? tone : 'var(--fs-muted)' }}
             >
               <span dir="ltr" className="kinetic-number">
                 {formatMacro(m.cur)}/{formatMacro(m.goal)}
               </span>
             </div>
-            {/* Grams-remaining verdict — Hebrew stays RTL, numeric span isolated LTR, unit outside. */}
             <div
-              className="mt-0.5"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '11px',
-                textAlign: 'start',
-                color: isOver ? tone : 'var(--fs-muted)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
+              className="nut-macro-strip-meta mt-0.5"
+              style={{ color: isOver ? tone : 'var(--fs-muted)' }}
             >
               {isOver ? 'חריגה ' : 'נותרו '}
               <span dir="ltr" className="kinetic-number">

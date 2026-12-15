@@ -4,6 +4,7 @@ import { memo, useMemo } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { parseLocalDate } from '../../../services/analytics/shared';
 import type { DailyNutritionSummary } from '../../../services/nutritionService';
+import '../nutrition.css';
 
 interface NutritionTrendChartProps {
   summary: DailyNutritionSummary[];
@@ -29,11 +30,20 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
   }, [summary, calorieGoal]);
 
   const { avgCal, avgProtein } = useMemo(() => {
-    const logged = summary.filter((d) => d.mealCount > 0);
-    if (logged.length === 0) return { avgCal: 0, avgProtein: 0 };
+    let count = 0;
+    let totalCal = 0;
+    let totalProtein = 0;
+    for (const d of summary) {
+      if (d.mealCount > 0) {
+        count += 1;
+        totalCal += d.macros.calories;
+        totalProtein += d.macros.protein;
+      }
+    }
+    if (count === 0) return { avgCal: 0, avgProtein: 0 };
     return {
-      avgCal: Math.round(logged.reduce((s, d) => s + d.macros.calories, 0) / logged.length),
-      avgProtein: Math.round(logged.reduce((s, d) => s + d.macros.protein, 0) / logged.length),
+      avgCal: Math.round(totalCal / count),
+      avgProtein: Math.round(totalProtein / count),
     };
   }, [summary]);
 
@@ -44,15 +54,7 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
 
   return (
     <div className="px-5 mt-6">
-      <div
-        style={{
-          border: '1px solid var(--color-border)',
-          background: 'var(--fs-surface)',
-          borderRadius: 'var(--radius-card)',
-          boxShadow: 'var(--shadow-card)',
-          padding: '18px 16px',
-        }}
-      >
+      <div className="nut-chart-card">
         <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
           <h3 className="section-title flex items-center gap-2" style={{ margin: 0 }}>
             <TrendingUp size={14} aria-hidden="true" />
@@ -78,24 +80,17 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
           </span>
         </div>
 
-        {/* Chart bars with dashed horizontal calorieGoal target line */}
-        <div
-          role="img"
+        <figure
+          className="nut-chart-figure"
           aria-label={`מגמת צריכת קלוריות ל-7 ימים, יעד ${calorieGoal} קק״ל`}
-          style={{ position: 'relative' }}
         >
           <div className="flex items-center gap-2 mb-1">
             {summary.map((day) => (
               <span
                 key={`val-${day.date}`}
                 dir="ltr"
-                className="flex-1 text-center kinetic-number"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '9px',
-                  color: 'var(--fs-muted)',
-                  minHeight: 12,
-                }}
+                className="flex-1 text-center kinetic-number nut-chart-tick"
+                style={{ minHeight: 16 }}
               >
                 {day.macros.calories > 0 ? Math.round(day.macros.calories) : ''}
               </span>
@@ -103,7 +98,7 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
           </div>
 
           <div style={{ position: 'relative', height: BAR_AREA_HEIGHT }}>
-            {calorieGoal > 0 && (
+            {calorieGoal > 0 ? (
               <div
                 aria-hidden="true"
                 style={{
@@ -116,7 +111,7 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
                   zIndex: 1,
                 }}
               />
-            )}
+            ) : null}
 
             <div className="h-full flex items-end gap-2">
               {summary.map((day, i) => {
@@ -158,36 +153,24 @@ export const NutritionTrendChart = memo(function NutritionTrendChart({
             {summary.map((day) => (
               <span
                 key={`lbl-${day.date}`}
-                className="flex-1 text-center kinetic-number"
+                className="flex-1 text-center kinetic-number nut-chart-tick"
                 dir="ltr"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '10px',
-                  color: 'var(--fs-muted)',
-                }}
               >
                 {parseLocalDate(day.date).toLocaleDateString('he-IL', { day: 'numeric' })}
               </span>
             ))}
           </div>
-        </div>
 
-        <div className="flex items-center justify-center gap-3 mt-3">
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              color: 'var(--fs-muted)',
-              fontSize: '11px',
-              fontWeight: 600,
-            }}
-          >
-            קו מקווקו: יעד{' '}
-            <span dir="ltr" className="kinetic-number">
-              {calorieGoal}
-            </span>{' '}
-            קק״ל · חריגה מסומנת
-          </span>
-        </div>
+          <figcaption className="flex items-center justify-center gap-3 mt-3">
+            <span className="nut-chart-caption">
+              קו מקווקו: יעד{' '}
+              <span dir="ltr" className="kinetic-number">
+                {calorieGoal}
+              </span>{' '}
+              קק״ל · חריגה מסומנת
+            </span>
+          </figcaption>
+        </figure>
       </div>
     </div>
   );

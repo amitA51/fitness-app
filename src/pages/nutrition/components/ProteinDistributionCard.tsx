@@ -6,6 +6,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { DUR, FRAMER_EASE } from '../../../lib/motionTokens';
 import { MEAL_TYPE_ICONS, MEAL_TYPE_LABELS } from '../../../services/nutritionService';
 import type { MealEntry, MealType } from '../../../types';
+import '../nutrition.css';
 
 interface ProteinDistributionCardProps {
   entries: MealEntry[];
@@ -16,7 +17,7 @@ interface ProteinDistributionCardProps {
 
 const MPS_BAND_MIN = 25;
 const MPS_BAND_MAX = 40;
-const CORE_SLOTS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
+const CORE_SLOTS: ReadonlySet<MealType> = new Set(['breakfast', 'lunch', 'dinner']);
 
 const fmt1 = (value: number): string => String(Math.round(value * 10) / 10);
 
@@ -45,43 +46,47 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
       proteinBySlot.set(slot, Math.round((prev + (entry.totalMacros?.protein ?? 0)) * 10) / 10);
     }
 
-    // Show the 3 core meal slots plus any additional slots logged today.
-    const visibleSlots = MEAL_TYPE_ORDER.filter(
-      (slot) => CORE_SLOTS.includes(slot) || (proteinBySlot.get(slot) ?? 0) > 0
-    );
+    const slotRows: { slot: MealType; grams: number }[] = [];
+    for (const slot of MEAL_TYPE_ORDER) {
+      const grams = proteinBySlot.get(slot) ?? 0;
+      if (CORE_SLOTS.has(slot) || grams > 0) {
+        slotRows.push({ slot, grams });
+      }
+    }
 
-    const slotRows = visibleSlots.map((slot) => ({
-      slot,
-      grams: proteinBySlot.get(slot) ?? 0,
-    }));
-
-    const loggedRows = slotRows.filter((r) => r.grams > 0);
-    const totalProtein = loggedRows.reduce((sum, r) => sum + r.grams, 0);
-    const maxSlotProtein = loggedRows.reduce((best, r) => Math.max(best, r.grams), 0);
-    const hits = loggedRows.filter((r) => r.grams >= MPS_BAND_MIN).length;
-    const underDosed = loggedRows.filter((r) => r.grams > 0 && r.grams < MPS_BAND_MIN);
+    let loggedCount = 0;
+    let totalProtein = 0;
+    let maxSlotProtein = 0;
+    let hits = 0;
+    let firstUnderSlot: MealType | null = null;
+    for (const r of slotRows) {
+      if (r.grams <= 0) continue;
+      loggedCount += 1;
+      totalProtein += r.grams;
+      if (r.grams > maxSlotProtein) maxSlotProtein = r.grams;
+      if (r.grams >= MPS_BAND_MIN) {
+        hits += 1;
+      } else if (firstUnderSlot === null) {
+        firstUnderSlot = r.slot;
+      }
+    }
 
     let nextTip: string;
     let balanced = false;
 
-    if (loggedRows.length === 0) {
+    if (loggedCount === 0) {
       nextTip = `פיזור של 25–40 ג׳ חלבון בכל ארוחה (יעד אישי כ-${target} ג׳ למנה) ממקסם סינתזת חלבון שרירית.`;
-    } else if (
-      totalProtein >= 40 &&
-      maxSlotProtein / totalProtein >= 0.55 &&
-      loggedRows.length <= 2
-    ) {
+    } else if (totalProtein >= 40 && maxSlotProtein / totalProtein >= 0.55 && loggedCount <= 2) {
       nextTip =
-        'רוב החלבון מרוכז בארוחה אחת — כדאי לפזר 25–40 ג׳ גם לארוחות מוקדמות יותר לאורך היום.';
-    } else if (underDosed.length > 0) {
-      const firstUnder = underDosed[0];
-      const slotName = firstUnder ? MEAL_TYPE_LABELS[firstUnder.slot] : 'אחת הארוחות';
-      nextTip = `${slotName} מתחת לסף של 25 ג׳ חלבון — תוספת של ביצים, קוטג׳ או שייק תעזור להגיע לטווח.`;
+        'רוב החלבון מרוכז בארוחה אחת. כדאי לפזר 25–40 ג׳ גם לארוחות מוקדמות יותר לאורך היום.';
+    } else if (firstUnderSlot !== null) {
+      const slotName = MEAL_TYPE_LABELS[firstUnderSlot];
+      nextTip = `${slotName} מתחת לסף של 25 ג׳ חלבון. תוספת של ביצים, קוטג׳ או שייק תעזור להגיע לטווח.`;
     } else if (hits >= 3) {
-      nextTip = 'פיזור חלבון מאוזן — הארוחות עומדות בטווח היעיל לסינתזת חלבון לאורך היום.';
+      nextTip = 'פיזור חלבון מאוזן: הארוחות עומדות בטווח היעיל לסינתזת חלבון לאורך היום.';
       balanced = true;
     } else {
-      nextTip = `הארוחות שתועדו עומדות בסף ה-25 ג׳ — המשיכו לפזר כ-${target} ג׳ חלבון גם בארוחה הבאה.`;
+      nextTip = `הארוחות שתועדו עומדות בסף ה-25 ג׳. המשיכו לפזר כ-${target} ג׳ חלבון גם בארוחה הבאה.`;
       balanced = true;
     }
 
@@ -94,7 +99,6 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
     };
   }, [entries, proteinGoal, bodyWeightKg]);
 
-  // Scale bars cleanly so the 25–40g band sits clearly in the upper half.
   const barMax = useMemo(() => {
     const peak = rows.reduce((best, r) => Math.max(best, r.grams), 0);
     return Math.max(50, Math.ceil(peak / 10) * 10);
@@ -198,14 +202,15 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
                 </span>
               </div>
 
+              <progress
+                value={Math.round(row.grams)}
+                max={barMax}
+                aria-label={`${MEAL_TYPE_LABELS[row.slot]}: ${fmt1(row.grams)} גרם חלבון`}
+                className="sr-only"
+              />
               <div
                 className="fs-progress-track"
-                role="progressbar"
-                tabIndex={-1}
-                aria-label={`${MEAL_TYPE_LABELS[row.slot]}: ${fmt1(row.grams)} גרם חלבון`}
-                aria-valuenow={Math.round(row.grams)}
-                aria-valuemin={0}
-                aria-valuemax={barMax}
+                aria-hidden="true"
                 style={{
                   position: 'relative',
                   height: 8,
@@ -213,18 +218,11 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
                   overflow: 'hidden',
                 }}
               >
-                {/* 25–40g MPS target band marker (logical inline-start for RTL/LTR) */}
                 <div
-                  aria-hidden="true"
+                  className="nut-mps-band"
                   style={{
-                    position: 'absolute',
-                    insetBlock: 0,
                     insetInlineStart: `${bandStartPct}%`,
                     width: `${bandWidthPct}%`,
-                    background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-                    borderInlineStart: '1px dashed var(--fs-accent-text)',
-                    borderInlineEnd: '1px dashed var(--fs-accent-text)',
-                    pointerEvents: 'none',
                   }}
                 />
                 <div
@@ -246,7 +244,6 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
         })}
       </div>
 
-      {/* Actionable coaching tip */}
       <div
         className="flex items-start gap-2 mt-3.5"
         style={{
@@ -280,7 +277,7 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
           }}
         >
           {tip}
-          {hitCount > 0 && (
+          {hitCount > 0 ? (
             <span style={{ color: 'var(--fs-muted)' }}>
               {' '}
               (
@@ -289,7 +286,7 @@ export const ProteinDistributionCard = memo(function ProteinDistributionCard({
               </span>{' '}
               {hitCount === 1 ? 'ארוחה בסף' : 'ארוחות בסף'})
             </span>
-          )}
+          ) : null}
         </p>
       </div>
     </Card>

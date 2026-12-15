@@ -11,6 +11,7 @@ import {
 } from '../../services/waterService';
 import { todayStr } from '../../utils/dateUtils';
 import { triggerHapticEffect } from '../../utils/haptics';
+import './waterTracker.css';
 
 interface WaterTrackerProps {
   /** Day the page is showing. Defaults to today. */
@@ -52,9 +53,10 @@ export const WaterTracker = memo(function WaterTracker({
   const loadTotal = useCallback(async () => {
     const seq = ++loadSeqRef.current;
     const t = await getWaterTotalForDate(dateToShow);
-    if (seq !== loadSeqRef.current) return;
-    setTotalMl(Math.max(0, t));
-    if (goalMl > 0 && t >= goalMl) goalCelebratedRef.current = true;
+    if (seq === loadSeqRef.current) {
+      setTotalMl(Math.max(0, t));
+      if (goalMl > 0 && t >= goalMl) goalCelebratedRef.current = true;
+    }
   }, [dateToShow, goalMl]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: dateToShow resets per-day celebration latch
@@ -121,35 +123,19 @@ export const WaterTracker = memo(function WaterTracker({
     }
   }, [glassMl, totalMl, dateToShow]);
 
-  // Visual wave fill height smoothly moves between 22% (empty ripple) and 76% (full)
   const waveHeightPct = 22 + (pct / 100) * 54;
-  // Horizontal orb position shifts smoothly with progress (24% -> 82%)
   const orbXPct = 24 + (pct / 100) * 56;
 
   return (
-    <div
-      data-atmo="water"
-      role="region"
-      aria-label="מעקב שתייה"
-      className="atmo-bento-card"
-      style={{ padding: 14, minHeight: 176 }}
-    >
-      {/* Rising layered liquid wave artwork (subtle alpha preserves AA text contrast; hidden in HC) */}
+    <section data-atmo="water" aria-label="מעקב שתייה" className="atmo-bento-card nut-water-card">
+      {/* Rising layered liquid wave artwork (hidden in HC) */}
       <div
         aria-hidden="true"
-        className="atmo-water-wave-layer"
-        style={{
-          position: 'absolute',
-          insetInline: 0,
-          bottom: 0,
-          height: `${waveHeightPct}%`,
-          transition: reduced ? 'none' : 'height 520ms var(--ease-out)',
-          pointerEvents: 'none',
-          overflow: 'hidden',
-          borderRadius: '0 0 21px 21px',
-        }}
+        className={`atmo-water-wave-layer nut-water-wave-container${
+          reduced ? ' nut-water-wave-container--reduced' : ''
+        }`}
+        style={{ height: `${waveHeightPct}%` }}
       >
-        {/* Back wave layer */}
         <svg
           aria-hidden="true"
           focusable="false"
@@ -171,7 +157,6 @@ export const WaterTracker = memo(function WaterTracker({
           />
         </svg>
 
-        {/* Front wave layer */}
         <svg
           aria-hidden="true"
           focusable="false"
@@ -192,7 +177,6 @@ export const WaterTracker = memo(function WaterTracker({
           />
         </svg>
 
-        {/* Glowing crest orb + delicate hairline vertical stem */}
         <svg
           aria-hidden="true"
           focusable="false"
@@ -225,85 +209,36 @@ export const WaterTracker = memo(function WaterTracker({
           />
         </svg>
         <span
-          style={{
-            position: 'absolute',
-            left: `${orbXPct}%`,
-            top: 10,
-            width: 10,
-            height: 10,
-            borderRadius: '50%',
-            transform: 'translate(-50%, -50%)',
-            background: 'var(--atmo-orb-core)',
-            boxShadow: '0 0 0 4px rgba(var(--atmo-water-rgb), 0.32), 0 0 12px var(--atmo-accent)',
-            transition: reduced ? 'none' : 'left 520ms var(--ease-out)',
-          }}
+          className={`nut-water-orb${reduced ? ' nut-water-orb--reduced' : ''}`}
+          style={{ left: `${orbXPct}%` }}
         />
       </div>
 
-      {/* Screen-reader progress indicator (kept non-interactive, never wrapping buttons) */}
-      <div
-        role="progressbar"
-        tabIndex={-1}
-        aria-label="התקדמות שתיית מים"
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="sr-only"
-      />
+      {/* Screen-reader native progress indicator */}
+      <progress value={pct} max={100} aria-label="התקדמות שתיית מים" className="sr-only" />
 
-      {/* Header: title + undo (-) and optional custom-glass (+) buttons (>=44px touch targets) */}
+      {/* Header: title + undo (-) and optional custom-glass (+) buttons (>=44px targets) */}
       <div className="relative z-10 flex items-center justify-between gap-1.5">
-        <span
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'var(--atmo-text)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {isToday ? 'מים היום' : 'מים'}
-        </span>
+        <span className="nut-water-title">{isToday ? 'מים היום' : 'מים'}</span>
 
         <div className="flex items-center gap-1 shrink-0">
-          {hasCustomGlassSize && (
+          {hasCustomGlassSize ? (
             <button
               type="button"
               onClick={() => void handleQuickAdd(glassMl)}
               aria-label={`הוספת כוס (${glassMl} מ״ל)`}
-              className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                width: 44,
-                height: 44,
-                minWidth: 44,
-                minHeight: 44,
-                background: 'var(--fs-surface)',
-                border: '1px solid rgba(var(--atmo-water-rgb), 0.42)',
-                color: 'var(--atmo-text)',
-                cursor: 'pointer',
-              }}
+              className="nut-water-icon-btn nut-water-icon-btn--accent focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
-          )}
+          ) : null}
 
           <button
             type="button"
             onClick={() => void handleRemove()}
             disabled={totalMl <= 0}
             aria-label="הסרת כוס מים"
-            className="focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{
-              width: 44,
-              height: 44,
-              minWidth: 44,
-              minHeight: 44,
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              color: 'var(--fs-ink)',
-              cursor: totalMl <= 0 ? 'not-allowed' : 'pointer',
-              opacity: totalMl <= 0 ? 0.42 : 1,
-            }}
+            className="nut-water-icon-btn focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Minus size={15} strokeWidth={2.4} aria-hidden="true" />
           </button>
@@ -313,43 +248,13 @@ export const WaterTracker = memo(function WaterTracker({
       {/* Big water figure + glasses summary */}
       <div className="relative z-10 mt-1">
         <div className="flex items-baseline gap-1.5">
-          <span
-            dir="ltr"
-            className="kinetic-number"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 30,
-              lineHeight: 1,
-              letterSpacing: '-0.03em',
-              color: 'var(--fs-ink)',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
+          <span dir="ltr" className="kinetic-number nut-water-figure">
             {num}
           </span>
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 600,
-              color: 'var(--atmo-text)',
-            }}
-          >
-            {unit}
-          </span>
+          <span className="nut-water-unit">{unit}</span>
         </div>
 
-        <p
-          aria-label={`${glasses} מתוך ${goalGlasses} כוסות`}
-          style={{
-            margin: '5px 0 0',
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--fs-ink)',
-          }}
-        >
+        <p aria-label={`${glasses} מתוך ${goalGlasses} כוסות`} className="nut-water-glasses">
           <span dir="ltr" className="kinetic-number">
             {glasses}
           </span>{' '}
@@ -361,7 +266,7 @@ export const WaterTracker = memo(function WaterTracker({
         </p>
       </div>
 
-      {/* Fast +250 ml and +500 ml quick-add buttons (>=44px targets, single-line Hebrew labels) */}
+      {/* Fast +250 ml and +500 ml quick-add buttons (>=44px targets) */}
       <div className="relative z-10 mt-auto pt-3 grid grid-cols-2 gap-1.5">
         {QUICK_ADD_AMOUNTS_ML.map((amount) => (
           <button
@@ -378,6 +283,6 @@ export const WaterTracker = memo(function WaterTracker({
           </button>
         ))}
       </div>
-    </div>
+    </section>
   );
 });

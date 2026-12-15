@@ -9,9 +9,15 @@ import {
   MEAL_TYPE_LABELS,
   sumEntryMacros,
 } from '../../../services/nutritionService';
-import type { MealEntry, MealType } from '../../../types';
+import type { MacroNutrients, MealEntry, MealType } from '../../../types';
+import '../nutrition.css';
 
 const fmt1 = (value: number): string => String(Math.round((value || 0) * 10) / 10);
+
+const EMPTY_FLAME_ICON = (
+  <Flame size={48} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />
+);
+const EMPTY_PLUS_ICON = <Plus size={15} aria-hidden="true" />;
 
 export const EmptyMealState = memo(function EmptyMealState({
   onAdd,
@@ -22,43 +28,35 @@ export const EmptyMealState = memo(function EmptyMealState({
   hasYesterdayMeals?: boolean;
   onCopyYesterday?: () => void;
 }) {
+  const emptyAction = useMemo(
+    () => ({
+      label: 'הוספת ארוחה',
+      onClick: onAdd,
+      icon: EMPTY_PLUS_ICON,
+    }),
+    [onAdd]
+  );
+
   return (
     <div className="space-y-3">
       <EmptyState
-        icon={<Flame size={48} style={{ color: 'var(--fs-accent)' }} aria-hidden="true" />}
+        icon={EMPTY_FLAME_ICON}
         title="עדיין לא תועדו ארוחות"
         description="הוסיפו את הארוחה הראשונה של היום כדי לעקוב אחר הקלוריות והמאקרו"
-        action={{
-          label: 'הוספת ארוחה',
-          onClick: onAdd,
-          icon: <Plus size={15} aria-hidden="true" />,
-        }}
+        action={emptyAction}
       />
-      {hasYesterdayMeals && onCopyYesterday && (
+      {hasYesterdayMeals && onCopyYesterday ? (
         <div className="flex justify-center">
           <button
             type="button"
             onClick={onCopyYesterday}
-            className="focus-ring inline-flex items-center justify-center gap-2 active:scale-[0.98]"
-            style={{
-              minHeight: 44,
-              padding: '10px 18px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              color: 'var(--fs-accent-text)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: 'var(--shadow-card)',
-            }}
+            className="nut-copy-yesterday-btn focus-ring inline-flex items-center justify-center gap-2 active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <History size={15} aria-hidden="true" />
             העתק מאתמול
           </button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 });
@@ -73,13 +71,12 @@ export const MealEntryCard = memo(function MealEntryCard({
   entry: MealEntry;
   onDelete: (id: string) => void;
   /** Optional one-tap re-log of this entry onto the open day. */
-  onRepeat?: (id: string) => void;
+  onRepeat?: ((id: string) => void) | undefined;
   /** Optional edit handler opening AddMealModal pre-filled with this entry. */
-  onEdit?: (entry: MealEntry) => void;
+  onEdit?: ((entry: MealEntry) => void) | undefined;
   /** Optional save-as-template action for this entry's foods. */
-  onSaveTemplate?: (entry: MealEntry) => void;
+  onSaveTemplate?: ((entry: MealEntry) => void) | undefined;
 }) {
-  // Eyebrow shows the logging time; the meal-type label lives on the group header.
   const time = entry.meals[0]?.time ?? '';
   const allFoods = entry.meals.flatMap((m) => m.foods);
 
@@ -98,43 +95,43 @@ export const MealEntryCard = memo(function MealEntryCard({
           {time}
         </span>
         <div className="flex items-center" style={{ marginInlineEnd: -8 }}>
-          {onEdit && allFoods.length > 0 && (
+          {onEdit && allFoods.length > 0 ? (
             <button
               type="button"
               onClick={() => onEdit(entry)}
-              className="w-11 h-11 flex items-center justify-center transition-colors active:scale-[0.92] focus-ring"
+              className="size-11 flex items-center justify-center transition-colors active:scale-[0.92] motion-reduce:active:scale-100 focus-ring"
               style={{ color: 'var(--fs-muted)' }}
               aria-label="עריכת ארוחה"
             >
               <Pencil size={14} aria-hidden="true" />
             </button>
-          )}
-          {onSaveTemplate && allFoods.length > 0 && (
+          ) : null}
+          {onSaveTemplate && allFoods.length > 0 ? (
             <button
               type="button"
               onClick={() => onSaveTemplate(entry)}
-              className="w-11 h-11 flex items-center justify-center transition-colors active:scale-[0.92] focus-ring"
+              className="size-11 flex items-center justify-center transition-colors active:scale-[0.92] motion-reduce:active:scale-100 focus-ring"
               style={{ color: 'var(--fs-muted)' }}
               aria-label="שמירה כתבנית"
             >
               <BookmarkPlus size={14} aria-hidden="true" />
             </button>
-          )}
-          {onRepeat && (
+          ) : null}
+          {onRepeat ? (
             <button
               type="button"
               onClick={() => onRepeat(entry.id)}
-              className="w-11 h-11 flex items-center justify-center transition-colors active:scale-[0.92] focus-ring"
+              className="size-11 flex items-center justify-center transition-colors active:scale-[0.92] motion-reduce:active:scale-100 focus-ring"
               style={{ color: 'var(--fs-muted)' }}
               aria-label="רשמו שוב"
             >
               <CopyPlus size={14} aria-hidden="true" />
             </button>
-          )}
+          ) : null}
           <button
             type="button"
             onClick={() => onDelete(entry.id)}
-            className="w-11 h-11 flex items-center justify-center transition-colors active:scale-[0.92] focus-ring"
+            className="size-11 flex items-center justify-center transition-colors active:scale-[0.92] motion-reduce:active:scale-100 focus-ring"
             style={{ color: 'var(--fs-muted)' }}
             aria-label="מחיקת ארוחה"
           >
@@ -147,10 +144,10 @@ export const MealEntryCard = memo(function MealEntryCard({
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 600,
-          fontSize: '20px',
+          fontSize: 20,
           lineHeight: 1.15,
           color: 'var(--fs-ink)',
-          marginBottom: '6px',
+          marginBottom: 6,
         }}
       >
         {entry.name}
@@ -163,7 +160,7 @@ export const MealEntryCard = memo(function MealEntryCard({
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
-            fontSize: '34px',
+            fontSize: 34,
             lineHeight: 0.95,
             color: 'var(--fs-ink)',
             letterSpacing: '-0.02em',
@@ -175,7 +172,7 @@ export const MealEntryCard = memo(function MealEntryCard({
         <span
           style={{
             fontFamily: 'var(--font-body)',
-            fontSize: '12px',
+            fontSize: 12,
             fontWeight: 600,
             color: 'var(--fs-muted)',
           }}
@@ -184,7 +181,7 @@ export const MealEntryCard = memo(function MealEntryCard({
         </span>
       </div>
 
-      {allFoods.length > 0 && (
+      {allFoods.length > 0 ? (
         <div className="flex gap-2 flex-wrap mb-3">
           {allFoods.slice(0, 4).map((f) => (
             <span key={f.id} className="chip">
@@ -194,20 +191,20 @@ export const MealEntryCard = memo(function MealEntryCard({
               </span>
             </span>
           ))}
-          {allFoods.length > 4 && (
+          {allFoods.length > 4 ? (
             <span className="chip" dir="ltr">
               +{allFoods.length - 4}
             </span>
-          )}
+          ) : null}
         </div>
-      )}
+      ) : null}
 
       <div
         className="flex flex-wrap gap-x-3 gap-y-1 pt-3"
         style={{
           borderTop: '1px solid var(--color-border)',
           fontFamily: 'var(--font-body)',
-          fontSize: '12px',
+          fontSize: 12,
           color: 'var(--fs-ink)',
           fontVariantNumeric: 'tabular-nums',
         }}
@@ -239,7 +236,7 @@ export const MealEntryCard = memo(function MealEntryCard({
           </strong>{' '}
           ג׳
         </span>
-        {(entry.totalMacros.fiber ?? 0) > 0 && (
+        {(entry.totalMacros.fiber ?? 0) > 0 ? (
           <>
             <span style={{ color: 'var(--fs-muted)' }} aria-hidden="true">
               ·
@@ -252,7 +249,7 @@ export const MealEntryCard = memo(function MealEntryCard({
               ג׳
             </span>
           </>
-        )}
+        ) : null}
       </div>
     </Card>
   );
@@ -273,13 +270,9 @@ export const GroupedMealLog = memo(function GroupedMealLog({
 }: {
   entries: MealEntry[];
   onDelete: (id: string) => void;
-  /** Optional re-log handler, forwarded to each entry card. */
   onRepeat?: (id: string) => void;
-  /** Optional edit handler, forwarded to each entry card. */
   onEdit?: (entry: MealEntry) => void;
-  /** Optional save-as-template handler, forwarded to each entry card. */
   onSaveTemplate?: (entry: MealEntry) => void;
-  /** Show 1-tap "העתק מאתמול" action bar when yesterday had meals. */
   hasYesterdayMeals?: boolean;
   onCopyYesterday?: () => void;
 }) {
@@ -287,42 +280,37 @@ export const GroupedMealLog = memo(function GroupedMealLog({
     const byType = new Map<MealType, MealEntry[]>();
     for (const entry of entries) {
       const type = normalizeMealType(entry.meals[0]?.name);
-      const list = byType.get(type) ?? [];
-      list.push(entry);
-      byType.set(type, list);
+      const list = byType.get(type);
+      if (list) {
+        list.push(entry);
+      } else {
+        byType.set(type, [entry]);
+      }
     }
-    return MEAL_TYPE_ORDER.filter((t) => byType.has(t)).map((type) => {
-      const groupEntries = byType.get(type) ?? [];
-      return { type, entries: groupEntries, macros: sumEntryMacros(groupEntries) };
-    });
+    const ordered: { type: MealType; entries: MealEntry[]; macros: MacroNutrients }[] = [];
+    for (const type of MEAL_TYPE_ORDER) {
+      const groupEntries = byType.get(type);
+      if (groupEntries && groupEntries.length > 0) {
+        ordered.push({ type, entries: groupEntries, macros: sumEntryMacros(groupEntries) });
+      }
+    }
+    return ordered;
   }, [entries]);
 
   return (
     <div className="space-y-5">
-      {hasYesterdayMeals && onCopyYesterday && (
+      {hasYesterdayMeals && onCopyYesterday ? (
         <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={onCopyYesterday}
-            className="focus-ring inline-flex items-center gap-1.5 active:scale-[0.98]"
-            style={{
-              minHeight: 44,
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--fs-surface)',
-              border: '1px solid var(--color-border)',
-              color: 'var(--fs-accent-text)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 12.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className="nut-copy-yesterday-btn nut-copy-yesterday-btn--compact focus-ring inline-flex items-center gap-1.5 active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <History size={14} aria-hidden="true" />
             העתק מאתמול
           </button>
         </div>
-      )}
+      ) : null}
 
       {groups.map((group) => {
         const Icon = MEAL_TYPE_ICONS[group.type];
@@ -379,20 +367,22 @@ export const GroupedMealLog = memo(function GroupedMealLog({
   );
 });
 
+const SKELETON_GROUPS = [0, 1] as const;
+
 /**
  * Placeholder shown while the day's entries load.
  */
 export const MealLogSkeleton = memo(function MealLogSkeleton() {
   return (
-    <div className="space-y-5" role="status" aria-busy="true" aria-label="טוען ארוחות">
-      {[0, 1].map((group) => (
+    <output className="block space-y-5" aria-busy="true" aria-label="טוען ארוחות">
+      {SKELETON_GROUPS.map((group) => (
         <div key={group} className="space-y-3">
           <div
             className="flex items-center justify-between"
             style={{ borderBottom: '1px solid var(--color-border)', paddingBottom: 8 }}
           >
             <SkeletonBox width={120} height={15} borderRadius="sm" />
-            <SkeletonBox width={90} height={11} borderRadius="sm" />
+            <SkeletonBox width={90} height={12} borderRadius="sm" />
           </div>
           <div
             className="magnetic-card"
@@ -409,6 +399,6 @@ export const MealLogSkeleton = memo(function MealLogSkeleton() {
           </div>
         </div>
       ))}
-    </div>
+    </output>
   );
 });

@@ -106,7 +106,10 @@ export function getRecentFoods(): FoodItem[] {
   // Scanned products are keyed by barcode in the cache but carry id `off-<code>`.
   for (const food of Object.values(scanCache)) byId.set(food.id, food);
   for (const food of Object.values(aiCache)) byId.set(food.id, food);
-  return getRecentFoodIds()
-    .map((id) => byId.get(id))
-    .filter((f): f is FoodItem => f !== undefined);
+  const result: FoodItem[] = [];
+  for (const id of getRecentFoodIds()) {
+    const found = byId.get(id);
+    if (found !== undefined) result.push(found);
+  }
+  return result;
 }

@@ -9,6 +9,7 @@ import {
   getFoodLibrary,
 } from '../../../services/nutritionService';
 import type { FoodItem, MacroNutrients, MealType } from '../../../types';
+import '../nutrition.css';
 import { MealTypeSelector } from './shared/MealTypeSelector';
 
 interface MealPresetCardProps {
@@ -21,51 +22,21 @@ const fmt1 = (value: number): string => String(Math.round((value || 0) * 10) / 1
 function MacroChipsRow({ macros }: { macros: MacroNutrients }) {
   return (
     <div className="flex flex-wrap gap-1.5 mb-3">
-      <span
-        style={{
-          padding: '3px 8px',
-          borderRadius: 'var(--radius-sm)',
-          fontFamily: 'var(--font-body)',
-          fontSize: '11px',
-          fontWeight: 600,
-          color: 'var(--fs-accent-text)',
-          backgroundColor: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))',
-        }}
-      >
+      <span className="nut-macro-chip nut-macro-chip--protein">
         חלבון{' '}
         <span dir="ltr" className="kinetic-number">
           {fmt1(macros.protein)}
         </span>{' '}
         ג׳
       </span>
-      <span
-        style={{
-          padding: '3px 8px',
-          borderRadius: 'var(--radius-sm)',
-          fontFamily: 'var(--font-body)',
-          fontSize: '11px',
-          fontWeight: 600,
-          color: 'var(--fs-link)',
-          backgroundColor: 'var(--fs-surface-2)',
-        }}
-      >
+      <span className="nut-macro-chip nut-macro-chip--carbs">
         פחמימות{' '}
         <span dir="ltr" className="kinetic-number">
           {fmt1(macros.carbs)}
         </span>{' '}
         ג׳
       </span>
-      <span
-        style={{
-          padding: '3px 8px',
-          borderRadius: 'var(--radius-sm)',
-          fontFamily: 'var(--font-body)',
-          fontSize: '11px',
-          fontWeight: 600,
-          color: 'var(--fs-muted)',
-          backgroundColor: 'var(--fs-surface-2)',
-        }}
-      >
+      <span className="nut-macro-chip nut-macro-chip--fat">
         שומן{' '}
         <span dir="ltr" className="kinetic-number">
           {fmt1(macros.fat)}
@@ -83,16 +54,16 @@ export const MealPresetCard = memo(function MealPresetCard({
   const [showMealSelect, setShowMealSelect] = useState(false);
 
   const resolvedFoods = useMemo<FoodItem[]>(() => {
-    const library = getFoodLibrary();
-    return preset.meals
-      .map((m) => {
-        const f = library.find((fd) => fd.id === m.foodId);
-        return f ? { ...f, servings: m.servings } : null;
-      })
-      .filter((f): f is FoodItem => f !== null);
+    const byId = new Map<string, FoodItem>();
+    for (const fd of getFoodLibrary()) byId.set(fd.id, fd);
+    const items: FoodItem[] = [];
+    for (const m of preset.meals) {
+      const f = byId.get(m.foodId);
+      if (f) items.push({ ...f, servings: m.servings });
+    }
+    return items;
   }, [preset.meals]);
 
-  // Single source of truth: calcMacroTotals rounds calories to integer and P/C/F to 1 decimal.
   const macros = useMemo(() => calcMacroTotals(resolvedFoods), [resolvedFoods]);
 
   return (
@@ -103,7 +74,7 @@ export const MealPresetCard = memo(function MealPresetCard({
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 600,
-              fontSize: '15px',
+              fontSize: 15,
               color: 'var(--fs-ink)',
               margin: 0,
             }}
@@ -113,7 +84,7 @@ export const MealPresetCard = memo(function MealPresetCard({
           <p
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: '12px',
+              fontSize: 12,
               color: 'var(--fs-muted)',
               margin: '2px 0 0',
             }}
@@ -126,7 +97,7 @@ export const MealPresetCard = memo(function MealPresetCard({
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
-            fontSize: '15px',
+            fontSize: 15,
             color: 'var(--fs-ink)',
           }}
         >
@@ -141,17 +112,7 @@ export const MealPresetCard = memo(function MealPresetCard({
 
       <div className="flex flex-wrap gap-1.5 mb-3">
         {resolvedFoods.map((f) => (
-          <span
-            key={f.id}
-            style={{
-              padding: '3px 8px',
-              borderRadius: 'var(--radius-sm)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '11px',
-              color: 'var(--fs-muted)',
-              backgroundColor: 'var(--fs-surface-2)',
-            }}
-          >
+          <span key={f.id} className="nut-food-pill">
             {f.name}{' '}
             <span dir="ltr" className="kinetic-number">
               ×{f.servings}
@@ -172,24 +133,7 @@ export const MealPresetCard = memo(function MealPresetCard({
         <button
           type="button"
           onClick={() => setShowMealSelect(true)}
-          className="focus-ring active:scale-[0.98]"
-          style={{
-            width: '100%',
-            minHeight: 44,
-            padding: '10px 14px',
-            borderRadius: 'var(--radius-full)',
-            backgroundColor: 'var(--btn-primary-bg)',
-            color: 'var(--btn-primary-text)',
-            fontFamily: 'var(--font-display)',
-            fontSize: '13px',
-            fontWeight: 600,
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-          }}
+          className="nut-preset-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
         >
           <Sparkles size={13} aria-hidden="true" />
           הוספה מהירה
@@ -228,7 +172,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 600,
-                fontSize: '15px',
+                fontSize: 15,
                 color: 'var(--fs-ink)',
                 margin: 0,
               }}
@@ -239,7 +183,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
           <p
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: '12px',
+              fontSize: 12,
               color: 'var(--fs-muted)',
               margin: '2px 0 0',
             }}
@@ -253,7 +197,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
-              fontSize: '15px',
+              fontSize: 15,
               color: 'var(--fs-ink)',
             }}
           >
@@ -266,7 +210,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
             type="button"
             onClick={() => onDelete(template.id)}
             aria-label={`מחיקת תבנית ${template.name}`}
-            className="w-11 h-11 flex items-center justify-center focus-ring active:scale-[0.92]"
+            className="size-11 flex items-center justify-center focus-ring active:scale-[0.92] motion-reduce:active:scale-100"
             style={{
               color: 'var(--fs-muted)',
               background: 'transparent',
@@ -284,17 +228,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
 
       <div className="flex flex-wrap gap-1.5 mb-3">
         {template.foods.map((f) => (
-          <span
-            key={f.id}
-            style={{
-              padding: '3px 8px',
-              borderRadius: 'var(--radius-sm)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '11px',
-              color: 'var(--fs-muted)',
-              backgroundColor: 'var(--fs-surface-2)',
-            }}
-          >
+          <span key={f.id} className="nut-food-pill">
             {f.name}{' '}
             <span dir="ltr" className="kinetic-number">
               ×{f.servings}
@@ -317,23 +251,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
           <button
             type="button"
             onClick={() => onSelect(template.defaultMealType)}
-            className="focus-ring flex-1 active:scale-[0.98]"
-            style={{
-              minHeight: 44,
-              padding: '10px 14px',
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--btn-primary-bg)',
-              color: 'var(--btn-primary-text)',
-              fontFamily: 'var(--font-display)',
-              fontSize: '13px',
-              fontWeight: 600,
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-            }}
+            className="nut-preset-cta focus-ring flex-1 active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Sparkles size={13} aria-hidden="true" />
             הוספה ל{MEAL_TYPE_LABELS[template.defaultMealType]}
@@ -341,19 +259,7 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
           <button
             type="button"
             onClick={() => setShowMealSelect(true)}
-            className="focus-ring active:scale-[0.98]"
-            style={{
-              minHeight: 44,
-              paddingInline: 14,
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--fs-surface-2)',
-              color: 'var(--fs-ink)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '12px',
-              fontWeight: 600,
-              border: '1px solid var(--color-border)',
-              cursor: 'pointer',
-            }}
+            className="nut-preset-secondary-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           >
             שינוי סוג
           </button>
