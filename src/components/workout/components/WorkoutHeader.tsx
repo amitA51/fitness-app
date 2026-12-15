@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { triggerHaptic } from '../../../utils/haptics';
 import { useWorkoutTimer } from '../hooks/useWorkoutTimer';
 
@@ -53,6 +54,7 @@ const MonoTimer = memo<{
   isPaused: boolean;
 }>(({ startTimestamp, totalPausedTime, isPaused }) => {
   const { formatted } = useWorkoutTimer({ startTimestamp, totalPausedTime, isPaused });
+  const prefersReduced = useReducedMotion();
 
   return (
     <div
@@ -78,12 +80,12 @@ const MonoTimer = memo<{
           width: 7,
           height: 7,
           borderRadius: '50%',
-          // Paused: amber, static. Running: mint with the live pulse.
+          // Paused or reduced motion: static. Running: mint with the live pulse.
           background: isPaused ? 'var(--fs-warn)' : 'var(--fs-accent)',
           boxShadow: isPaused
             ? 'none'
             : '0 0 8px color-mix(in srgb, var(--fs-accent) 60%, transparent)',
-          animation: isPaused ? 'none' : 'pulse-dot 2s infinite ease-in-out',
+          animation: isPaused || prefersReduced ? 'none' : 'pulse-dot 2s infinite ease-in-out',
           flexShrink: 0,
         }}
       />
@@ -144,6 +146,7 @@ const OverflowMenu = memo<{
       role="menuitem"
       className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[var(--fs-surface-2)] active:bg-[var(--fs-surface-2)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-inset"
       style={{
+        minHeight: 44,
         background: 'var(--fs-surface)',
         color: destructive ? 'var(--color-error)' : 'var(--fs-ink)',
         fontFamily: 'var(--font-body)',
@@ -172,7 +175,7 @@ const OverflowMenu = memo<{
         aria-label="עוד פעולות"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
+        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
         style={{
           width: 44,
           height: 44,
@@ -336,7 +339,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 }}
                 aria-label="הפעלת טיימר מנוחה"
                 title="הפעלת טיימר מנוחה"
-                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
+                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
                 style={{
                   width: 44,
                   height: 44,
@@ -365,7 +368,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
                 }}
                 aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
                 aria-pressed={isPaused}
-                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95"
+                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-95 motion-reduce:active:scale-100"
                 style={{
                   width: 44,
                   height: 44,
@@ -404,7 +407,7 @@ const WorkoutHeader = memo<WorkoutHeaderProps>(
               disabled={isSaving}
               aria-label={isSaving ? 'שומר את האימון' : 'סיום אימון'}
               aria-busy={isSaving}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,filter,opacity] duration-150 hover:brightness-[0.97] active:scale-95 lg:w-auto lg:px-4 lg:gap-2"
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,filter,opacity] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 whitespace-nowrap lg:w-auto lg:px-4 lg:gap-2"
               style={{
                 minWidth: 44,
                 height: 44,

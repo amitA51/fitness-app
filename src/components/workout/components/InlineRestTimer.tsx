@@ -350,7 +350,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 }}
                 aria-expanded={expanded}
                 aria-label={expanded ? 'הסתרת זמני מנוחה מהירים' : 'זמני מנוחה מהירים'}
-                className="focus-ring inline-flex items-center justify-center gap-1 px-3 rounded-full text-xs font-semibold transition-transform active:scale-95 motion-reduce:active:scale-100"
+                className="focus-ring inline-flex items-center justify-center gap-1 px-3 rounded-full text-xs font-semibold whitespace-nowrap transition-transform active:scale-95 motion-reduce:active:scale-100"
                 style={{
                   minWidth: 44,
                   minHeight: 44,
@@ -381,7 +381,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                   if (e.detail === 0) handleSkip();
                 }}
                 aria-label="דילוג על המנוחה"
-                className="focus-ring inline-flex items-center justify-center px-4 rounded-full text-xs font-bold transition-transform active:scale-95 motion-reduce:active:scale-100"
+                className="focus-ring inline-flex items-center justify-center px-4 rounded-full text-xs font-bold whitespace-nowrap transition-transform active:scale-95 motion-reduce:active:scale-100"
                 style={{
                   minWidth: 44,
                   minHeight: 44,
@@ -624,7 +624,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
 
             <div className="atmo-kpi-cell" style={{ padding: '9px 10px' }}>
               <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>סטים</span>
-              <div className="flex items-baseline gap-1">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
                 <span
                   dir="ltr"
                   className="kinetic-number"
@@ -635,16 +635,10 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                     color: 'var(--fs-ink)',
                   }}
                 >
-                  {completedWorkingSets}
+                  {totalWorkingSets > 0
+                    ? `${completedWorkingSets}/${totalWorkingSets}`
+                    : completedWorkingSets}
                 </span>
-                {totalWorkingSets > 0 && (
-                  <span style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}>
-                    מתוך{' '}
-                    <span dir="ltr" className="kinetic-number">
-                      {totalWorkingSets}
-                    </span>
-                  </span>
-                )}
               </div>
             </div>
 
@@ -653,8 +647,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                 הסט הבא
               </span>
               <span
-                dir="ltr"
-                className="kinetic-number truncate"
+                className="inline-flex items-baseline gap-1 truncate whitespace-nowrap"
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 700,
@@ -662,9 +655,47 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                   color: 'var(--atmo-text)',
                 }}
               >
-                {hasTarget
-                  ? `${nextSetWeight > 0 ? nextSetWeight : ''}${nextSetWeight > 0 && nextSetReps > 0 ? '×' : ''}${nextSetReps > 0 ? nextSetReps : ''}`
-                  : nextSetHint || '—'}
+                {hasTarget ? (
+                  nextSetWeight > 0 && nextSetReps > 0 ? (
+                    <span dir="ltr" className="kinetic-number">
+                      {nextSetWeight} × {nextSetReps}
+                    </span>
+                  ) : nextSetWeight > 0 ? (
+                    <>
+                      <span dir="ltr" className="kinetic-number">
+                        {nextSetWeight}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        ק״ג
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span dir="ltr" className="kinetic-number">
+                        {nextSetReps}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: 'var(--fs-muted)',
+                        }}
+                      >
+                        חזרות
+                      </span>
+                    </>
+                  )
+                ) : (
+                  nextSetHint || '—'
+                )}
               </span>
             </div>
           </div>
@@ -688,7 +719,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
               >
                 מאמץ הסט:
               </span>
-              <div className="flex items-center gap-1 flex-1 justify-end">
+              <div className="flex items-center gap-0.5 sm:gap-1 flex-1 justify-end">
                 {QUICK_RIR_OPTIONS.map((opt) => {
                   const selected = lastCompletedSetRpe === opt.rpe;
                   return (
@@ -702,7 +733,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                       style={{
                         minWidth: 44,
                         minHeight: 44,
-                        padding: '4px 2px',
+                        padding: '4px 1px',
                         background: 'transparent',
                         border: 'none',
                         cursor: 'pointer',
@@ -710,7 +741,7 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
                     >
                       <span
                         dir="ltr"
-                        className="kinetic-number inline-flex items-center justify-center px-2.5 py-1.5 rounded-full text-[11px] font-bold"
+                        className="kinetic-number inline-flex items-center justify-center px-2.5 py-2 rounded-full text-[11.5px] font-bold whitespace-nowrap"
                         style={{
                           background: selected
                             ? 'var(--atmo-strength-accent)'

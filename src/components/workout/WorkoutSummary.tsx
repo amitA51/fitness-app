@@ -51,6 +51,8 @@ import { showToast } from '../ui/GlobalToast';
 import { ModalOverlay } from '../ui/ModalOverlay';
 import { StatsGrid } from './components/StatsGrid';
 import { SummaryExerciseList } from './components/SummaryExerciseList';
+import { WorkoutSharePreview } from './components/WorkoutSharePreview';
+import { splitExerciseName } from './core/exerciseDisplayName';
 import { holdOrBodyweightLine } from './core/exerciseModes';
 import { useWorkoutSummaryData } from './summary/useWorkoutSummaryData';
 
@@ -385,6 +387,47 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     return 'אימון כוח';
   }, [workedMuscles, stats.cardioHero]);
 
+  const shareStats = useMemo<WorkoutShareStats>(
+    () => ({
+      totalVolume: stats.totalVolume,
+      totalSets: stats.totalSets,
+      durationSec: stats.durationSec,
+      prsCount,
+      title: shareCardTitle,
+      exerciseCount: stats.exerciseCount,
+      topLift,
+      muscles: workedMuscles,
+      date: session.endTime || session.startTime,
+      hero: stats.totalVolume > 0 ? undefined : (stats.cardioHero ?? undefined),
+    }),
+    [
+      stats.totalVolume,
+      stats.totalSets,
+      stats.durationSec,
+      stats.exerciseCount,
+      stats.cardioHero,
+      prsCount,
+      shareCardTitle,
+      topLift,
+      workedMuscles,
+      session.endTime,
+      session.startTime,
+    ]
+  );
+
+  const showDownloadedFeedback = useCallback(() => {
+    triggerHapticEffect('success');
+    const message = 'כרטיס האימון נשמר כתמונה';
+    showToast(message, 'success');
+    setCardFeedback(message);
+    if (cardFeedbackTimerRef.current !== null) {
+      window.clearTimeout(cardFeedbackTimerRef.current);
+    }
+    cardFeedbackTimerRef.current = window.setTimeout(() => {
+      setCardFeedback(null);
+    }, 3500);
+  }, []);
+
   // Image share (Strava/Hevy athletic card): share PNG natively when the OS
   // supports file sharing, otherwise trigger instant PNG download so desktop
   // and browsers without navigator.share always get the full share card.
@@ -392,19 +435,6 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     if (isSharingCard) return;
     setIsSharingCard(true);
     try {
-      const shareStats: WorkoutShareStats = {
-        totalVolume: stats.totalVolume,
-        totalSets: stats.totalSets,
-        durationSec: stats.durationSec,
-        prsCount,
-        title: shareCardTitle,
-        exerciseCount: stats.exerciseCount,
-        topLift,
-        muscles: workedMuscles,
-        date: session.endTime || session.startTime,
-        hero: stats.totalVolume > 0 ? undefined : (stats.cardioHero ?? undefined),
-      };
-
       const result = await shareOrDownloadWorkoutCard(shareStats);
       if (result === 'shared') {
         triggerHapticEffect('success');
@@ -412,16 +442,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
         return;
       }
       if (result === 'downloaded') {
-        triggerHapticEffect('success');
-        const message = 'כרטיס האימון נשמר כתמונה';
-        showToast(message, 'success');
-        setCardFeedback(message);
-        if (cardFeedbackTimerRef.current !== null) {
-          window.clearTimeout(cardFeedbackTimerRef.current);
-        }
-        cardFeedbackTimerRef.current = window.setTimeout(() => {
-          setCardFeedback(null);
-        }, 3500);
+        showDownloadedFeedback();
         return;
       }
       if (result === 'cancelled') return;
@@ -435,17 +456,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
     } finally {
       setIsSharingCard(false);
     }
-  }, [
-    isSharingCard,
-    stats,
-    prsCount,
-    shareCardTitle,
-    topLift,
-    workedMuscles,
-    session.endTime,
-    session.startTime,
-    handleShare,
-  ]);
+  }, [isSharingCard, shareStats, showDownloadedFeedback, handleShare]);
 
   // Hero count-up: the giant PR number in the masthead rolls up and lands with
   // a settle pop as the screen settles. RAF-driven (no React re-render) and
@@ -574,6 +585,9 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             position: 'relative',
             overflow: 'visible',
             borderBottom: '1px solid rgba(255,255,255,0.08)',
+            backgroundImage: isPrCelebration
+              ? 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-signal) 16%, transparent) 0%, transparent 72%)'
+              : 'radial-gradient(ellipse 84% 72% at 50% 0%, color-mix(in srgb, var(--fs-accent) 16%, transparent) 0%, transparent 72%)',
           }}
         >
           {/* Clean pill header row (replaces jarring dark-mode .chapter-break box) */}
@@ -581,17 +595,34 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
             className="flex items-center justify-between gap-3 px-5 pt-4 pb-3"
             style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}
           >
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-              style={{
-                background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
-                color: 'var(--fs-accent)',
-                border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
-                fontFamily: 'var(--font-body)',
-              }}
-            >
-              סיכום אימון
-            </span>
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                style={{
+                  background: 'color-mix(in srgb, var(--fs-accent) 18%, transparent)',
+                  color: 'var(--fs-accent)',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, transparent)',
+                  fontFamily: 'var(--font-body)',
+                }}
+              >
+                סיכום אימון
+              </span>
+              {isPrCelebration && (
+                <span
+                  data-testid="summary-pr-badge"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                  style={{
+                    background: 'var(--fs-signal)',
+                    color: 'var(--color-on-mustard)',
+                    fontFamily: 'var(--font-body)',
+                    boxShadow: '0 2px 12px color-mix(in srgb, var(--fs-signal) 34%, transparent)',
+                  }}
+                >
+                  <Trophy size={12} strokeWidth={2.5} aria-hidden="true" />
+                  <span>{prsCount === 1 ? 'שיא אישי חדש' : `${prsCount} שיאים חדשים`}</span>
+                </span>
+              )}
+            </div>
             <span
               className="text-xs font-medium"
               style={{ color: 'rgba(255,255,255,0.68)', fontFamily: 'var(--font-body)' }}
@@ -601,21 +632,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
           </div>
 
           {/* Title area */}
-          <div className="px-5 pt-6 pb-5">
+          <div className="px-5 pt-5 pb-5">
             <h2
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
-                fontSize: 48,
+                fontSize: 44,
                 color: 'var(--color-ink-on-dark)',
-                lineHeight: 0.95,
+                lineHeight: 0.96,
                 letterSpacing: '-0.03em',
                 // RTL: the screen title starts at the reading start — the RIGHT
-                // edge. This heading used to force `direction: ltr` +
-                // `textAlign: left`, which pinned both the Hebrew title and the
-                // PR count to the LEFT edge (measured 280px away from the start
-                // at 390px wide). The PR number keeps its own dir="ltr" on the
-                // inner span, so digits stay LTR without dragging the heading.
+                // edge. The PR number keeps its own dir="ltr" on the inner span,
+                // so digits stay LTR without dragging the heading.
                 textAlign: 'start',
               }}
             >
@@ -626,14 +654,10 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                     dir="ltr"
                     className="kinetic-number"
                     style={{
-                      color: 'var(--fs-accent)',
+                      color: 'var(--fs-signal)',
                       fontVariantNumeric: 'tabular-nums',
                       fontSize: 56,
                       fontWeight: 700,
-                      // Display tracking for a display-size number. Without this it
-                      // inherited -0.01em from .kinetic-number, a body value; the
-                      // graded display scale (-0.022em @48px → -0.028em @88px)
-                      // puts 56px at -0.023em.
                       letterSpacing: '-0.023em',
                       display: 'inline-block',
                     }}
@@ -641,7 +665,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                     {prsCount}
                   </span>
                   <br />
-                  <span style={{ fontSize: 24, color: 'rgba(var(--text-on-navy-rgb), 0.7)' }}>
+                  <span style={{ fontSize: 22, color: 'rgba(var(--text-on-navy-rgb), 0.78)' }}>
                     {prsCount === 1 ? 'שיא חדש' : 'שיאים חדשים'}
                   </span>
                 </>
@@ -649,31 +673,6 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                 'אימון הושלם'
               )}
             </h2>
-
-            {/* Reduced-motion fallback for the earned-PR celebration: the lime
-                spark burst is suppressed under prefers-reduced-motion, so a
-                static lime (--fs-signal) badge stands in. Lime here is correct —
-                this is the PR celebration moment. */}
-            {prsCount > 0 && reduced && (
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  marginTop: 12,
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                  background: 'var(--fs-signal)',
-                  color: 'var(--color-ink-on-accent)',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              >
-                <Trophy size={13} strokeWidth={2.5} aria-hidden="true" />
-                שיא חדש
-              </div>
-            )}
 
             {/* Subtitle */}
             <p
@@ -985,7 +984,7 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                   )}
                 </div>
 
-                {/* Desktop inline-end summary column (5/12): Muscle map + exercise highlights */}
+                {/* Desktop inline-end summary column (5/12): Muscle map, exercise highlights & live share card preview */}
                 <div className="flex flex-col gap-5 lg:col-span-5 min-w-0">
                   {workedMuscles.length > 0 && (
                     <div
@@ -1023,6 +1022,14 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                       startDelay={EXERCISES_START}
                     />
                   )}
+
+                  {/* Optional expandable 4:5 Obsidian Share-Card Live Preview */}
+                  <WorkoutSharePreview
+                    shareStats={shareStats}
+                    isSharing={isSharingCard}
+                    onShareOrDownload={handleShareCard}
+                    onDownloaded={showDownloadedFeedback}
+                  />
                 </div>
               </m.div>
             ) : (
@@ -1081,17 +1088,18 @@ const WorkoutSummary: React.FC<WorkoutSummaryProps> = ({
                             letterSpacing: '-0.01em',
                           }}
                         >
-                          {ex.name || 'תרגיל ללא שם'}
+                          {splitExerciseName(ex.name).primary}
                         </span>
                         {isPrRow && (
                           <span
-                            className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
                             style={{
-                              background: 'var(--fs-accent)',
-                              color: 'var(--color-ink-on-accent)',
+                              background: 'var(--fs-signal)',
+                              color: 'var(--color-on-mustard)',
                               fontFamily: 'var(--font-body)',
                             }}
                           >
+                            <Trophy size={10} strokeWidth={2.5} aria-hidden="true" />
                             שיא
                           </span>
                         )}

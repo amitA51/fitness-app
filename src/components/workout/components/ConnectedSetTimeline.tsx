@@ -1,5 +1,5 @@
 import { Check, Copy, Disc, Minus, Plus } from 'lucide-react';
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import type { Exercise, WorkoutSet } from '../../../types';
 import {
@@ -8,6 +8,7 @@ import {
   formatPlateLoad,
   isBarbellExercise,
 } from '../../../utils/plateCalculator';
+import AnimatedCheckmark from './AnimatedCheckmark';
 
 export interface ConnectedSetTimelineProps {
   exercise: Exercise;
@@ -96,6 +97,44 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
   const haptics = useHapticFeedback();
   const sets = exercise.sets ?? [];
 
+  // Track newly completed sets so their check circle draws in with a 210ms stroke + mint pulse.
+  const prevCompletedKeysRef = useRef<Set<string> | null>(null);
+  const prevExerciseIdRef = useRef<string | undefined>(exercise.id);
+  const [justCompletedKeys, setJustCompletedKeys] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const currentCompleted = new Set<string>();
+    for (let i = 0; i < sets.length; i++) {
+      const s = sets[i];
+      if (s && Boolean(s.completedAt) && !s.skipped) {
+        currentCompleted.add(s.id || String(i));
+      }
+    }
+
+    if (prevExerciseIdRef.current !== exercise.id || prevCompletedKeysRef.current === null) {
+      prevExerciseIdRef.current = exercise.id;
+      prevCompletedKeysRef.current = currentCompleted;
+      setJustCompletedKeys(new Set());
+      return undefined;
+    }
+
+    const newlyDone: string[] = [];
+    for (const key of currentCompleted) {
+      if (!prevCompletedKeysRef.current.has(key)) {
+        newlyDone.push(key);
+      }
+    }
+    prevCompletedKeysRef.current = currentCompleted;
+
+    if (newlyDone.length === 0) return undefined;
+
+    setJustCompletedKeys(new Set(newlyDone));
+    const timer = window.setTimeout(() => {
+      setJustCompletedKeys(new Set());
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [exercise.id, sets]);
+
   const displayWeight = currentSet.weight || (showGhostWeight ? previousSet?.weight : 0) || 0;
   const isGhostW = !currentSet.weight && showGhostWeight && !!previousSet?.weight;
 
@@ -133,13 +172,16 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
     onCommitGhostReps,
   ]);
 
-  const plateLoadText = useMemo(() => {
+  const plateLoadInfo = useMemo(() => {
     if (!showLoadCard || !onOpenPlateCalc) return null;
     const effectiveWeight =
       (currentSet.weight || 0) > DEFAULT_BAR_WEIGHT_KG ? currentSet.weight : 0;
     if (!effectiveWeight || effectiveWeight <= DEFAULT_BAR_WEIGHT_KG) return null;
     if (!isBarbellExercise({ name: exercise.name, equipment: resolvedEquipment })) return null;
-    return formatPlateLoad(calculateBarbellPlateLoad(effectiveWeight));
+    const load = calculateBarbellPlateLoad(effectiveWeight);
+    const formatted = formatPlateLoad(load);
+    if (!load || !formatted) return null;
+    return { load, formatted };
   }, [showLoadCard, onOpenPlateCalc, currentSet.weight, exercise.name, resolvedEquipment]);
 
   if (sets.length === 0) return null;
@@ -257,10 +299,19 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                             }}
                           >
                             <Copy size={12} strokeWidth={2.4} aria-hidden="true" />
-                            <span>פעם קודמת</span>
+                            <span>אימון קודם:</span>
                             <span dir="ltr" className="kinetic-number">
                               {prevCompactValue}
                             </span>
+                            {previousSet?.rpe != null && previousSet.rpe > 0 && (
+                              <span
+                                dir="ltr"
+                                className="kinetic-number"
+                                style={{ opacity: 0.8, fontSize: 10.5 }}
+                              >
+                                RPE {previousSet.rpe}
+                              </span>
+                            )}
                           </span>
                         </button>
                       ) : (
@@ -278,7 +329,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           }}
                         >
                           <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                          <span>פעם קודמת</span>
+                          <span>אימון קודם:</span>
                           <span dir="ltr" className="kinetic-number">
                             {prevCompactValue}
                           </span>
@@ -291,19 +342,21 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                     className={`grid gap-2 ${showLoadCard ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}
                   >
                     {showLoadCard && (
-                      <div className="set-stepper-pill" dir="ltr">
+                      <div className="set-stepper-pill" dir="ltr" style={{ minHeight: 52 }}>
                         {enableQuickWeightButtons && (
                           <button
                             type="button"
                             onClick={onDecrementWeight}
                             disabled={(currentSet.weight || 0) <= 0}
                             aria-label={`הפחתת ${loadOptional ? 'משקל נוסף' : 'משקל'} ב-${weightIncrement} ק״ג`}
-                            className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                            className="set-stepper-btn workout-stepper-pill-btn focus-ring motion-reduce:active:scale-100"
                             style={{
                               width: 44,
                               height: 44,
                               minWidth: 44,
                               minHeight: 44,
+                              background: 'var(--fs-surface)',
+                              border: '1px solid var(--color-border)',
                               color: 'var(--fs-ink)',
                             }}
                           >
@@ -320,7 +373,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                               ? `משקל מוצע מהפעם הקודמת: ${displayWeight} ק״ג — הקישו לעריכה`
                               : `משקל: ${displayWeight} ק״ג — הקישו לעריכה`
                           }
-                          className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg"
+                          className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
                           style={{
                             minHeight: 44,
                             background: 'transparent',
@@ -334,7 +387,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                             style={{
                               fontFamily: 'var(--font-display)',
                               fontWeight: 700,
-                              fontSize: 21,
+                              fontSize: 22,
                               lineHeight: 1,
                               color: isGhostW ? 'var(--fs-muted)' : 'var(--fs-ink)',
                             }}
@@ -358,12 +411,14 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                             type="button"
                             onClick={onIncrementWeight}
                             aria-label={`הגדלת ${loadOptional ? 'משקל נוסף' : 'משקל'} ב-${weightIncrement} ק״ג`}
-                            className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                            className="set-stepper-btn workout-stepper-pill-btn focus-ring motion-reduce:active:scale-100"
                             style={{
                               width: 44,
                               height: 44,
                               minWidth: 44,
                               minHeight: 44,
+                              background: 'var(--fs-surface)',
+                              border: '1px solid var(--color-border)',
                               color: 'var(--fs-ink)',
                             }}
                           >
@@ -373,19 +428,21 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       </div>
                     )}
 
-                    <div className="set-stepper-pill" dir="ltr">
+                    <div className="set-stepper-pill" dir="ltr" style={{ minHeight: 52 }}>
                       {enableQuickRepsButtons && (
                         <button
                           type="button"
                           onClick={onDecrementReps}
                           disabled={(currentSet.reps || 0) <= 0}
                           aria-label="הפחתת חזרות"
-                          className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                          className="set-stepper-btn workout-stepper-pill-btn focus-ring motion-reduce:active:scale-100"
                           style={{
                             width: 44,
                             height: 44,
                             minWidth: 44,
                             minHeight: 44,
+                            background: 'var(--fs-surface)',
+                            border: '1px solid var(--color-border)',
                             color: 'var(--fs-ink)',
                           }}
                         >
@@ -402,7 +459,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                             ? `חזרות מוצעות מהפעם הקודמת: ${displayReps} — הקישו לעריכה`
                             : `חזרות: ${displayReps} — הקישו לעריכה`
                         }
-                        className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg"
+                        className="focus-ring flex-1 min-w-0 flex items-baseline justify-center gap-1.5 py-1.5 rounded-lg transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
                         style={{
                           minHeight: 44,
                           background: 'transparent',
@@ -416,7 +473,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           style={{
                             fontFamily: 'var(--font-display)',
                             fontWeight: 700,
-                            fontSize: 21,
+                            fontSize: 22,
                             lineHeight: 1,
                             color: isGhostR ? 'var(--fs-muted)' : 'var(--fs-ink)',
                           }}
@@ -440,12 +497,14 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           type="button"
                           onClick={onIncrementReps}
                           aria-label="הגדלת חזרות"
-                          className="set-stepper-btn focus-ring motion-reduce:active:scale-100"
+                          className="set-stepper-btn workout-stepper-pill-btn focus-ring motion-reduce:active:scale-100"
                           style={{
                             width: 44,
                             height: 44,
                             minWidth: 44,
                             minHeight: 44,
+                            background: 'var(--fs-surface)',
+                            border: '1px solid var(--color-border)',
                             color: 'var(--fs-ink)',
                           }}
                         >
@@ -456,7 +515,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                   </div>
 
                   {/* Inline barbell plate breakdown pill when applicable (>= 44px hit area) */}
-                  {plateLoadText && onOpenPlateCalc && (
+                  {plateLoadInfo && onOpenPlateCalc && (
                     <div className="mt-1.5 flex justify-center">
                       <button
                         type="button"
@@ -465,8 +524,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                           onOpenPlateCalc();
                         }}
                         data-testid="inline-plate-pill"
-                        aria-label={`פתיחת מחשבון פלטות: ${plateLoadText}`}
-                        className="focus-ring inline-flex items-center justify-center transition-transform active:scale-95 motion-reduce:active:scale-100"
+                        aria-label={`פתיחת מחשבון פלטות: ${plateLoadInfo.formatted}`}
+                        className="focus-ring inline-flex items-center justify-center transition-transform active:scale-95 motion-reduce:active:scale-100 max-w-full"
                         style={{
                           minHeight: 44,
                           minWidth: 44,
@@ -477,15 +536,18 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                         }}
                       >
                         <span
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-bold"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-bold max-w-full"
                           style={{
                             background: 'var(--atmo-control-bg)',
                             border: '1px solid var(--atmo-control-border)',
                             color: 'var(--atmo-strength-text)',
                           }}
                         >
-                          <Disc size={12} aria-hidden="true" />
-                          <span>{plateLoadText}</span>
+                          <Disc size={12} aria-hidden="true" className="shrink-0" />
+                          <span dir="ltr" className="kinetic-number truncate">
+                            {plateLoadInfo.load.platesPerSide.join(' + ')}
+                          </span>
+                          <span className="shrink-0">כל צד</span>
                         </span>
                       </button>
                     </div>
@@ -496,6 +558,8 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
           }
 
           // Completed OR Upcoming row with connected vertical timeline stem
+          const setKey = s.id || String(idx);
+          const isJustCompleted = isCompleted && justCompletedKeys.has(setKey);
           const rowInner = (
             <>
               {/* Node + vertical connecting line */}
@@ -512,7 +576,7 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       bottom: '50%',
                       width: 1.5,
                       background: isCompleted
-                        ? 'rgba(var(--atmo-strength-rgb), 0.45)'
+                        ? 'color-mix(in srgb, var(--fs-accent) 52%, transparent)'
                         : 'var(--color-border)',
                     }}
                   />
@@ -526,31 +590,38 @@ export const ConnectedSetTimeline = memo(function ConnectedSetTimeline({
                       bottom: 0,
                       width: 1.5,
                       background: isCompleted
-                        ? 'rgba(var(--atmo-strength-rgb), 0.45)'
+                        ? 'color-mix(in srgb, var(--fs-accent) 52%, transparent)'
                         : 'var(--color-border)',
                     }}
                   />
                 )}
                 <span
                   aria-hidden="true"
-                  className="relative z-10 inline-flex items-center justify-center rounded-full"
+                  className={`relative z-10 inline-flex items-center justify-center rounded-full${
+                    isJustCompleted ? ' workout-check-badge--just-completed' : ''
+                  }`}
                   style={{
                     width: 26,
                     height: 26,
                     background: isCompleted
-                      ? 'rgba(var(--atmo-strength-rgb), 0.16)'
+                      ? 'color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface))'
                       : 'var(--fs-surface-2)',
                     border: isCompleted
-                      ? '1.5px solid rgba(var(--atmo-strength-rgb), 0.65)'
+                      ? '1.5px solid var(--fs-accent)'
                       : '1px solid var(--color-border)',
-                    color: isCompleted ? 'var(--atmo-strength-text)' : 'var(--fs-muted)',
+                    color: isCompleted ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 12,
                     fontWeight: 700,
                   }}
                 >
                   {isCompleted ? (
-                    <Check size={13} strokeWidth={3} />
+                    <AnimatedCheckmark
+                      size={13}
+                      strokeWidth={3}
+                      animate={isJustCompleted}
+                      pulse={isJustCompleted}
+                    />
                   ) : s.isWarmup ? (
                     'ח'
                   ) : (

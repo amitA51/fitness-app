@@ -147,4 +147,56 @@ describe('ConnectedSetTimeline', () => {
       expect(el).toHaveAttribute('dir', 'ltr');
     }
   });
+
+  it('animates the checkmark stroke and mint pulse when a set transitions to completed', () => {
+    const s1Pending = mkSet({ id: 's1', setNumber: 1, weight: 80, reps: 8, completedAt: null });
+    const s2Pending = mkSet({ id: 's2', setNumber: 2, weight: 80, reps: 8, completedAt: null });
+    const baseProps = {
+      showGhostWeight: false,
+      showGhostReps: false,
+      showLoadCard: true,
+      loadOptional: false,
+      weightIncrement: 2.5,
+      enableQuickWeightButtons: true,
+      enableQuickRepsButtons: true,
+      onTapWeight: vi.fn(),
+      onTapReps: vi.fn(),
+      onIncrementWeight: vi.fn(),
+      onDecrementWeight: vi.fn(),
+      onIncrementReps: vi.fn(),
+      onDecrementReps: vi.fn(),
+    };
+
+    const { container, rerender } = render(
+      <ConnectedSetTimeline
+        {...baseProps}
+        exercise={{ id: 'ex-bench', name: 'לחיצת חזה', sets: [s1Pending, s2Pending] }}
+        activeSetIndex={0}
+        currentSet={s1Pending}
+      />
+    );
+
+    expect(container.querySelector('.workout-check-path--draw')).toBeNull();
+
+    const s1Done = mkSet({
+      id: 's1',
+      setNumber: 1,
+      weight: 80,
+      reps: 8,
+      isCompleted: true,
+      completedAt: '2026-05-01T10:00:00Z',
+    });
+
+    rerender(
+      <ConnectedSetTimeline
+        {...baseProps}
+        exercise={{ id: 'ex-bench', name: 'לחיצת חזה', sets: [s1Done, s2Pending] }}
+        activeSetIndex={1}
+        currentSet={s2Pending}
+      />
+    );
+
+    expect(container.querySelector('.workout-check-path--draw')).toBeInTheDocument();
+    expect(container.querySelector('.workout-mint-pulse-ring')).toBeInTheDocument();
+  });
 });

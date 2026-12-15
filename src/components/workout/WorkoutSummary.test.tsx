@@ -13,12 +13,14 @@ vi.mock('../../utils/haptics', () => ({
 }));
 const mockShareOrDownload = vi.fn();
 const mockCanNativeShareCard = vi.fn(() => false);
+const mockRenderShareCardDataUrl = vi.fn();
 vi.mock('../../utils/workoutShareCard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/workoutShareCard')>();
   return {
     ...actual,
     canNativeShareCard: () => mockCanNativeShareCard(),
     shareOrDownloadWorkoutCard: (...args: unknown[]) => mockShareOrDownload(...args),
+    renderWorkoutShareCardDataUrl: (...args: unknown[]) => mockRenderShareCardDataUrl(...args),
   };
 });
 
@@ -215,6 +217,7 @@ describe('WorkoutSummary — share / download card action on desktop & mobile', 
   afterEach(() => {
     mockShareOrDownload.mockReset();
     mockCanNativeShareCard.mockReset().mockReturnValue(false);
+    mockRenderShareCardDataUrl.mockReset();
     vi.unstubAllGlobals();
   });
 
@@ -240,5 +243,27 @@ describe('WorkoutSummary — share / download card action on desktop & mobile', 
     expect(passedStats.exerciseCount).toBe(1);
     expect(passedStats.muscles).toContain('Chest');
     expect(passedStats.topLift).toEqual({ exerciseName: 'Bench Press', weight: 60, reps: 8 });
+  });
+
+  it('lazily renders live 4:5 Obsidian share-card preview when expanded and falls back cleanly if unavailable', async () => {
+    mockRenderShareCardDataUrl.mockResolvedValueOnce('data:image/png;base64,iVBORw0KGgo=');
+    renderSummary(makeSession([makeExercise('bench', 'Bench Press', 'Chest')]));
+
+    // Lazy: never renders canvas while collapsed
+    expect(mockRenderShareCardDataUrl).not.toHaveBeenCalled();
+
+    const toggle = await screen.findByTestId('share-card-preview-toggle');
+    fireEvent.click(toggle);
+
+    const previewImg = await screen.findByTestId('share-card-preview-image');
+    expect(previewImg).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+    expect(mockRenderShareCardDataUrl).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('summary-kpi-tray')).toBeInTheDocument();
+
+    // Collapse & re-open with null result -> shows friendly fallback
+    fireEvent.click(toggle);
+    mockRenderShareCardDataUrl.mockResolvedValueOnce(null);
+    fireEvent.click(toggle);
+    expect(await screen.findByTestId('share-card-preview-error')).toBeInTheDocument();
   });
 });

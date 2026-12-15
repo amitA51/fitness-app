@@ -3,9 +3,10 @@
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { HE_NOUNS, pluralizeHe } from '@/utils/pluralizeHe';
 import { m } from 'framer-motion';
-import { CheckCircle as CheckCircleIcon } from 'lucide-react';
+import { CheckCircle as CheckCircleIcon, Trophy } from 'lucide-react';
 import type React from 'react';
 import { memo } from 'react';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 
 export interface ExerciseSummaryItemData {
   name: string | undefined;
@@ -66,7 +67,7 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
       >
         {isPR && (
           <m.div
-            initial={reduced ? false : { scale: 0.85, opacity: 0 }}
+            initial={reduced ? false : { scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={
               reduced
@@ -75,19 +76,24 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
             }
             style={{
               position: 'absolute',
-              top: -8,
+              top: -9,
               insetInlineEnd: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
               padding: '3px 10px',
-              background: 'var(--fs-accent)',
+              background: 'var(--fs-signal)',
               borderRadius: 9999,
               fontFamily: 'var(--font-body)',
               fontSize: 11,
               fontWeight: 700,
               letterSpacing: '-0.01em',
-              color: 'var(--color-ink-on-accent)',
+              color: 'var(--color-on-mustard)',
+              boxShadow: '0 2px 10px color-mix(in srgb, var(--fs-signal) 34%, transparent)',
             }}
           >
-            שיא
+            <Trophy size={11} strokeWidth={2.6} aria-hidden="true" />
+            <span>שיא</span>
           </m.div>
         )}
 
@@ -111,7 +117,7 @@ const ExerciseSummaryItem: React.FC<ExerciseSummaryItemProps> = memo(
               whiteSpace: 'nowrap',
             }}
           >
-            {name || 'תרגיל ללא שם'}
+            {splitExerciseName(name).primary}
           </span>
         </div>
 

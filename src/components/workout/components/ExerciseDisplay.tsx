@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   Copy,
+  Disc,
   Edit,
   Flame,
   Layers,
@@ -45,6 +46,7 @@ import { resolveCardioActivity } from '../../../utils/cardio';
 import { isBarbellExercise } from '../../../utils/plateCalculator';
 import { cameraSetLabel } from '../../formCheck/setLabel';
 import { ModalOverlay } from '../../ui/ModalOverlay';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import { formatHold, isBodyweightExercise, isTimedHoldExercise } from '../core/exerciseModes';
 import type { IntervalResult } from '../core/intervalTimer';
 import type { SupersetGroup, SwapLibraryMeta } from '../core/workoutTypes';
@@ -647,11 +649,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         list.push({
           id: 'plates',
           group: 'התרגיל',
-          icon: (
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 800 }}>
-              ק״ג
-            </span>
-          ),
+          icon: <Disc size={18} strokeWidth={2.2} aria-hidden="true" />,
           label: 'מחשבון פלטות',
           caption: 'איך להעמיס את המוט למשקל היעד',
           onSelect: onOpenPlateCalc,
@@ -790,6 +788,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       return () => window.removeEventListener('resize', measure);
     }, [actionChipCount]);
 
+    const parsedName = useMemo(() => splitExerciseName(exercise.name), [exercise.name]);
+
     return (
       <div
         className="flex flex-col w-full"
@@ -836,21 +836,42 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               }}
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <span
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: isDesktop ? 24 : 20,
-                    color: 'var(--fs-heading)',
-                    letterSpacing: '-0.02em',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    minWidth: 0,
-                  }}
-                >
-                  {exercise.name || 'תרגיל ללא שם'}
-                </span>
+                <div className="min-w-0 flex flex-col">
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 700,
+                      fontSize: isDesktop ? 24 : 20,
+                      lineHeight: 1.15,
+                      color: 'var(--fs-heading)',
+                      letterSpacing: '-0.02em',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    {parsedName.primary}
+                  </span>
+                  {parsedName.secondary && (
+                    <span
+                      dir="ltr"
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontSize: isDesktop ? 12.5 : 11.5,
+                        fontWeight: 500,
+                        color: 'var(--fs-muted)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        textAlign: 'end',
+                        marginTop: 1,
+                      }}
+                    >
+                      {parsedName.secondary}
+                    </span>
+                  )}
+                </div>
                 {exercise.muscleGroup && (
                   <span
                     className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
@@ -886,6 +907,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               )}
               {prInfo && (
                 <span
+                  dir="rtl"
                   style={{
                     flexShrink: 0,
                     padding: '4px 10px',
@@ -893,12 +915,13 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                     border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
                     borderRadius: 9999,
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: 700,
                     color: 'var(--fs-accent-text)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <bdi>{prInfo}</bdi>
+                  {prInfo}
                 </span>
               )}
             </div>
@@ -935,13 +958,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 )}
                 {onOpenPlateCalc && !cardioActivity && !loadOptional && (
                   <ActionChip
-                    icon={
-                      <span
-                        style={{ fontFamily: 'var(--font-body)', fontSize: 11, fontWeight: 800 }}
-                      >
-                        ק״ג
-                      </span>
-                    }
+                    icon={<Disc size={14} strokeWidth={2.4} aria-hidden="true" />}
                     label="מחשבון פלטות"
                     onClick={onOpenPlateCalc}
                     ariaLabel="מחשבון פלטות"
@@ -1085,9 +1102,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                             onClick={handleCopyPreviousBoth}
                             data-testid="copy-previous-set"
                             aria-label={`שכפול אימון קודם: ${previousSet.weight ?? 0} ק״ג כפול ${previousSet.reps ?? 0}`}
-                            className="focus-ring inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-transform active:scale-95"
+                            className="focus-ring inline-flex items-center gap-1.5 px-3 rounded-full transition-transform active:scale-95 motion-reduce:active:scale-100 whitespace-nowrap"
                             style={{
-                              minHeight: 36,
+                              minHeight: 44,
                               background: 'var(--fs-surface)',
                               border:
                                 '1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border))',
@@ -1300,7 +1317,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           haptics.impact('light');
                           onAddSet();
                         }}
-                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
+                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
                         style={{
                           flex: 1,
                           display: 'flex',
@@ -1329,7 +1346,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                           haptics.impact('medium');
                           onNextExercise();
                         }}
-                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
+                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
                         style={{
                           flex: 1,
                           display: 'flex',
@@ -1365,7 +1382,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                         haptics.impact('light');
                         onSkipSet();
                       }}
-                      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-[0.98]"
+                      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:active:scale-100"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1504,19 +1521,20 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                 </>
               )}
 
-              {/* 5C: Last time + the next target. "אימון קודם" is what this set was
-              last session (Strong/Hevy convention). The chip is the progression
-              engine's verdict for today, from the lifter's own history, with one
-              short reason under it. It replaced a fixed "+2.5 ק״ג" that showed
-              the same nudge after a failed set, a deload week or a dumbbell curl. */}
-              {!isExerciseComplete && (hasPreviousValue || showSuggestion) && (
+              {/* 5C: Progression target & previous-set strip on mobile.
+                  When ConnectedSetTimeline is active (!cardioActivity && !timedHold),
+                  it already owns the inline 1-tap "אימון קודם:" pill inside the set card,
+                  so we ONLY render this banner below when there is a progression target
+                  (avoids duplicate previous-set bars on 390px screens). Timed holds have
+                  no ConnectedSetTimeline, so they still show previous-set here. */}
+              {!isExerciseComplete && ((timedHold && hasPreviousValue) || showSuggestion) && (
                 <>
                   <div
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      padding: showSuggestion ? '2px 14px 10px' : '8px 14px',
+                      padding: showSuggestion ? '4px 14px 10px' : '8px 14px',
                       background: 'color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface))',
                       border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',
                       borderRadius: 14,
@@ -1532,15 +1550,13 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                         minHeight: showSuggestion ? 44 : undefined,
                       }}
                     >
-                      {hasPreviousValue && previousSet && (
+                      {timedHold && hasPreviousValue && previousSet && (
                         <>
                           <span
                             style={{
                               fontFamily: 'var(--font-body)',
                               fontSize: 11,
                               fontWeight: 600,
-                              // Text-safe accent ink: --fs-accent itself is ~2:1 on
-                              // this light tint.
                               color: 'var(--fs-link)',
                               letterSpacing: '-0.01em',
                             }}
@@ -1556,12 +1572,12 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {timedHold && previousSet.duration ? (
+                            {previousSet.duration ? (
                               <span dir="ltr" className="kinetic-number">
                                 {formatHold(previousSet.duration)}
                               </span>
                             ) : null}
-                            {timedHold && previousSet.duration && previousSet.weight ? ' · ' : ''}
+                            {previousSet.duration && previousSet.weight ? ' · ' : ''}
                             {previousSet.weight ? (
                               <>
                                 <span dir="ltr" className="kinetic-number">
@@ -1570,68 +1586,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
                                 ק״ג
                               </>
                             ) : null}
-                            {!timedHold && previousSet.weight && previousSet.reps ? ' × ' : ''}
-                            {!timedHold && previousSet.reps ? (
-                              <span dir="ltr" className="kinetic-number">
-                                {previousSet.reps}
-                              </span>
-                            ) : null}
                           </span>
-                          {previousSet.rpe != null && previousSet.rpe > 0 && (
-                            <span
-                              style={{
-                                fontFamily: 'var(--font-body)',
-                                fontSize: 10.5,
-                                fontWeight: 600,
-                                color: 'var(--fs-muted)',
-                              }}
-                            >
-                              <span dir="ltr" className="kinetic-number">
-                                RPE {previousSet.rpe}
-                              </span>
-                            </span>
-                          )}
-                          {canCopyPreviousBoth && (
-                            <button
-                              type="button"
-                              onClick={handleCopyPreviousBoth}
-                              data-testid="copy-previous-set"
-                              aria-label={`שכפול אימון קודם: ${previousSet.weight ?? 0} ק״ג כפול ${previousSet.reps ?? 0}`}
-                              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                minHeight: 44,
-                                padding: '0 2px',
-                                background: 'transparent',
-                                border: 'none',
-                                cursor: 'pointer',
-                                WebkitTapHighlightColor: 'transparent',
-                              }}
-                            >
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 4,
-                                  padding: '5px 10px',
-                                  borderRadius: 999,
-                                  background: 'var(--fs-surface)',
-                                  border:
-                                    '1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border))',
-                                  fontFamily: 'var(--font-body)',
-                                  fontSize: 11.5,
-                                  fontWeight: 700,
-                                  color: 'var(--fs-accent-text)',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                <Copy size={12} strokeWidth={2.5} aria-hidden="true" />
-                                <span>שכפול קודם</span>
-                              </span>
-                            </button>
-                          )}
                         </>
                       )}
                       {showSuggestion && suggestion && (

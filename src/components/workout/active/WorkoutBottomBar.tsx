@@ -1,10 +1,13 @@
 import { Check, ChevronLeft, Pause, Play } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { Exercise } from '../../../types';
 import { triggerHaptic } from '../../../utils/haptics';
 import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
+import AnimatedCheckmark from '../components/AnimatedCheckmark';
 import ExerciseNav from '../components/ExerciseNav';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import type { SupersetGroup } from '../core/workoutTypes';
 
 /**
@@ -51,6 +54,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   onTogglePause,
 }) => {
   const isDesktop = useIsDesktop();
+  const prefersReduced = useReducedMotion();
   const commitLockRef = useRef(false);
   const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCommitLocked, setIsCommitLocked] = useState(false);
@@ -74,6 +78,12 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   const nextExIndex = nextIncompleteAny
     ? exercises.findIndex((ex) => ex === nextIncompleteAny)
     : -1;
+  const nextIncompleteAnyName = nextIncompleteAny
+    ? splitExerciseName(nextIncompleteAny.name).primary
+    : '';
+  const nextIncompleteAfterName = nextIncompleteAfter
+    ? splitExerciseName(nextIncompleteAfter.name).primary
+    : '';
 
   const currentEx = exercises[currentExerciseIndex];
   const curSets = currentEx?.sets ?? [];
@@ -176,28 +186,28 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
                 type="button"
                 disabled
                 aria-live="polite"
-                className="btn-primary focus-ring inline-flex items-center gap-2"
+                className={`btn-primary focus-ring inline-flex items-center gap-2 whitespace-nowrap${prefersReduced ? '' : ' workout-commit-pulse'}`}
                 style={{ minHeight: 46, paddingInline: 24, ...confirmedPillStyle }}
               >
-                <Check size={18} strokeWidth={3} aria-hidden="true" />
+                <AnimatedCheckmark size={18} strokeWidth={3} animate />
                 <span>הסט נרשם</span>
               </button>
             ) : isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
+                className="btn-primary focus-ring inline-flex items-center gap-2 whitespace-nowrap transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 22 }}
-                aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
+                aria-label={`המשך לתרגיל הבא: ${nextIncompleteAnyName}`}
               >
-                <span>התרגיל הבא: {nextIncompleteAny.name}</span>
-                <ChevronLeft size={17} strokeWidth={2.5} aria-hidden="true" />
+                <span className="truncate max-w-[260px]">התרגיל הבא: {nextIncompleteAnyName}</span>
+                <ChevronLeft size={17} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
               </button>
             ) : isExerciseComplete && !nextIncompleteAny ? (
               <button
                 type="button"
                 onClick={handleFinishGuarded}
-                className="btn-primary focus-ring inline-flex items-center gap-2 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
+                className="btn-primary focus-ring inline-flex items-center gap-2 whitespace-nowrap transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 22 }}
               >
                 <Check size={18} strokeWidth={3} aria-hidden="true" />
@@ -207,7 +217,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={handleCompleteSetGuarded}
-                className="btn-primary focus-ring inline-flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
+                className="btn-primary focus-ring inline-flex items-center gap-2.5 whitespace-nowrap transition-transform duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
                 style={{ minHeight: 46, paddingInline: 24 }}
                 aria-label={desktopCompleteLabel}
               >
@@ -235,9 +245,9 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               <button
                 type="button"
                 onClick={goToNextExercise}
-                className="inline-flex items-center gap-2 px-3.5 rounded-full transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
+                className="inline-flex items-center gap-2 px-3.5 rounded-full whitespace-nowrap transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] hover:border-[var(--fs-accent)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
                 style={{
-                  minHeight: 44,
+                  minHeight: 46,
                   background: 'transparent',
                   border: '1px solid var(--color-border)',
                   color: 'var(--fs-ink-muted)',
@@ -249,7 +259,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               >
                 <span style={{ color: 'var(--fs-muted)' }}>הבא:</span>
                 <span className="max-w-[200px] truncate" style={{ color: 'var(--fs-heading)' }}>
-                  {nextIncompleteAfter.name}
+                  {nextIncompleteAfterName}
                 </span>
               </button>
             )}
@@ -330,31 +340,33 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               type="button"
               disabled
               data-testid="set-commit-confirmed"
-              className="atmo-primary-cta focus-ring"
-              style={confirmedPillStyle}
+              className={`atmo-primary-cta focus-ring whitespace-nowrap${prefersReduced ? '' : ' workout-commit-pulse'}`}
+              style={{ minHeight: 54, ...confirmedPillStyle }}
               aria-label="הסט נרשם"
             >
-              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <AnimatedCheckmark size={19} strokeWidth={2.8} animate />
               <span>הסט נרשם</span>
             </button>
           ) : isExerciseComplete && nextIncompleteAny && nextExIndex >= 0 ? (
             <button
               type="button"
               onClick={goToNextExercise}
-              className="atmo-primary-cta focus-ring"
-              aria-label={`המשך לתרגיל הבא: ${nextIncompleteAny.name}`}
+              className="atmo-primary-cta focus-ring whitespace-nowrap"
+              style={{ minHeight: 54 }}
+              aria-label={`המשך לתרגיל הבא: ${nextIncompleteAnyName}`}
             >
-              <span className="truncate">לתרגיל הבא · {nextIncompleteAny.name}</span>
+              <span className="truncate">לתרגיל הבא · {nextIncompleteAnyName}</span>
               <ChevronLeft size={18} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
             </button>
           ) : isExerciseComplete && !nextIncompleteAny ? (
             <button
               type="button"
               onClick={handleFinishGuarded}
-              className="atmo-primary-cta focus-ring"
+              className="atmo-primary-cta focus-ring whitespace-nowrap"
+              style={{ minHeight: 54 }}
               aria-label="כל התרגילים הושלמו — סיום ושמירת האימון"
             >
-              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <Check size={19} strokeWidth={2.8} aria-hidden="true" className="shrink-0" />
               <span>סיום ושמירת האימון</span>
             </button>
           ) : (
@@ -362,10 +374,11 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               type="button"
               onClick={handleCompleteSetGuarded}
               disabled={isExerciseComplete}
-              className="atmo-primary-cta focus-ring"
+              className="atmo-primary-cta focus-ring whitespace-nowrap"
+              style={{ minHeight: 54 }}
               aria-label={completeLabel}
             >
-              <Check size={19} strokeWidth={2.8} aria-hidden="true" />
+              <Check size={19} strokeWidth={2.8} aria-hidden="true" className="shrink-0" />
               <span>{completeLabel}</span>
             </button>
           )}
@@ -418,7 +431,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
               flex: 1,
             }}
           >
-            {nextIncompleteAfter.name || '—'}
+            {nextIncompleteAfterName || '—'}
           </span>
           <span
             style={{

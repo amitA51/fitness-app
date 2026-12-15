@@ -82,15 +82,15 @@ const AnimatedValue = memo<{ value: string; target: 'weight' | 'reps' | null }>(
     }, [displayValue]);
 
     return (
-      <div className="relative overflow-hidden">
+      <div className="inline-flex items-baseline justify-center gap-2">
         <m.div
-          className="tabular-nums"
+          className="tabular-nums kinetic-number"
           dir="ltr"
           style={{
             fontFamily: 'var(--font-display)',
-            fontSize: 'clamp(56px, 18vw, 96px)',
+            fontSize: 'clamp(52px, 16vw, 84px)',
             fontWeight: 700,
-            lineHeight: 0.85,
+            lineHeight: 0.9,
             letterSpacing: '-0.03em',
             color: 'var(--fs-heading)',
           }}
@@ -100,7 +100,7 @@ const AnimatedValue = memo<{ value: string; target: 'weight' | 'reps' | null }>(
           {displayValue.split('').map((char, i) => (
             <m.span
               key={`${i}-${char}`}
-              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
               animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
               className="inline-block"
               transition={
@@ -119,19 +119,19 @@ const AnimatedValue = memo<{ value: string; target: 'weight' | 'reps' | null }>(
           ))}
         </m.div>
 
-        {/* Unit suffix — mono */}
+        {/* Unit suffix — baseline-aligned, never clipped */}
         <m.span
-          className="absolute -end-10 bottom-3"
           style={{
             fontFamily: 'var(--font-body)',
-            fontSize: '14px',
+            fontSize: '15px',
+            fontWeight: 600,
             letterSpacing: '-0.01em',
             color: 'var(--fs-muted)',
           }}
           initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
         >
-          {target === 'weight' ? 'ק״ג' : 'x'}
+          {target === 'weight' ? 'ק״ג' : 'חזרות'}
         </m.span>
       </div>
     );
@@ -244,7 +244,7 @@ const NumpadButton = memo<{
       onPointerCancel={releasePress}
       onClick={handleClick}
       disabled={disabled}
-      className={`relative flex items-center justify-center transition-transform duration-100${extraClass}`}
+      className={`focus-ring relative flex items-center justify-center transition-transform duration-100${extraClass}`}
       style={{
         ...baseStyle,
         ...variantStyle[variant],
@@ -318,7 +318,7 @@ const PresetButton = memo<{
 
 PresetButton.displayName = 'PresetButton';
 
-/** Increment/Decrement stepper — editorial editorial palette */
+/** Increment/Decrement stepper — 390px-safe 2-row 4-col thumb grid (zero horizontal overflow) */
 const ValueStepper = memo<{
   currentValue: number;
   increments: number[];
@@ -326,82 +326,68 @@ const ValueStepper = memo<{
 }>(({ currentValue, increments, onAdjust }) => {
   const shouldReduceMotion = useReducedMotion();
   return (
-    <div className="flex items-center gap-2" dir="ltr">
-      {/* Decrease buttons */}
-      <div className="flex gap-1">
-        {increments
-          .slice()
-          .reverse()
-          .map((inc) => (
-            <m.button
-              key={`dec-${inc}`}
-              whileTap={{ scale: shouldReduceMotion ? 1 : 0.92 }}
-              onClick={() => {
-                triggerHaptic();
-                onAdjust(-inc);
-              }}
-              className="w-11 h-11 flex items-center justify-center transition-ui"
-              style={{
-                backgroundColor: 'var(--fs-surface)',
-                border: '2px solid var(--fs-warn)',
-                color: 'var(--fs-warn)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                fontWeight: 700,
-                borderRadius: 12,
-              }}
-              aria-label={`הפחתת ${inc}`}
-            >
-              -{inc}
-            </m.button>
-          ))}
-      </div>
-
-      {/* Current value */}
-      <div
-        className="px-4 py-2 min-w-[64px] text-center"
-        style={{
-          backgroundColor: 'var(--fs-surface-2)',
-          border: '2px solid var(--fs-edge)',
-          borderRadius: 12,
-        }}
-      >
-        <span
-          className="tabular-nums"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '18px',
-            fontWeight: 600,
-            color: 'var(--fs-heading)',
-          }}
-        >
-          {currentValue}
-        </span>
-      </div>
-
-      {/* Increase buttons */}
-      <div className="flex gap-1">
+    <div className="flex flex-col gap-2.5 w-full" dir="ltr">
+      {/* Increase row — 4 equal >=48px touch buttons */}
+      <div className="grid grid-cols-4 gap-2">
         {increments.map((inc) => (
           <m.button
             key={`inc-${inc}`}
-            whileTap={{ scale: shouldReduceMotion ? 1 : 0.92 }}
+            type="button"
+            whileTap={{ scale: shouldReduceMotion ? 1 : 0.94 }}
             onClick={() => {
               triggerHaptic();
               onAdjust(inc);
             }}
-            className="w-11 h-11 flex items-center justify-center transition-ui"
+            className="focus-ring flex items-center justify-center transition-ui"
             style={{
+              minHeight: 48,
               backgroundColor: 'var(--fs-accent)',
-              border: '2px solid var(--fs-edge)',
+              border: '1.5px solid var(--fs-edge)',
               color: 'var(--color-ink-on-accent)',
               fontFamily: 'var(--font-mono)',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 700,
               borderRadius: 12,
+              cursor: 'pointer',
             }}
             aria-label={`הוספת ${inc}`}
           >
-            +{inc}
+            <span dir="ltr" className="kinetic-number">
+              +{inc}
+            </span>
+          </m.button>
+        ))}
+      </div>
+
+      {/* Decrease row — 4 equal >=48px touch buttons */}
+      <div className="grid grid-cols-4 gap-2">
+        {increments.map((inc) => (
+          <m.button
+            key={`dec-${inc}`}
+            type="button"
+            disabled={currentValue <= 0}
+            whileTap={{ scale: shouldReduceMotion ? 1 : 0.94 }}
+            onClick={() => {
+              triggerHaptic();
+              onAdjust(-inc);
+            }}
+            className="focus-ring flex items-center justify-center transition-ui disabled:opacity-40"
+            style={{
+              minHeight: 48,
+              backgroundColor: 'var(--fs-surface)',
+              border: '1.5px solid var(--fs-warn)',
+              color: 'var(--fs-warn)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '14px',
+              fontWeight: 700,
+              borderRadius: 12,
+              cursor: currentValue <= 0 ? 'not-allowed' : 'pointer',
+            }}
+            aria-label={`הפחתת ${inc}`}
+          >
+            <span dir="ltr" className="kinetic-number">
+              −{inc}
+            </span>
           </m.button>
         ))}
       </div>
@@ -700,7 +686,6 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
     );
 
     const label = target === 'weight' ? 'משקל' : 'חזרות';
-    const labelEn = target === 'weight' ? 'WEIGHT' : 'REPS';
 
     // Announce the current value + unit to screen readers on change
     const announcement = useMemo(() => {
@@ -807,7 +792,7 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 fontWeight: 700,
               }}
             >
-              {labelEn} · {label}
+              {label}
             </div>
           </div>
 
@@ -936,12 +921,14 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
             )}
           </div>
 
-          {/* Mode Toggle — sharp tabs */}
+          {/* Mode Toggle — sharp tabs (>=44px touch targets) */}
           <div className="flex justify-center mb-4 px-6">
             <div className="tab-row">
               <m.button
+                type="button"
                 onClick={() => setMode('numpad')}
-                className={`tab${mode === 'numpad' ? ' active' : ''}`}
+                className={`tab focus-ring${mode === 'numpad' ? ' active' : ''}`}
+                style={{ minHeight: 44 }}
                 whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
                 aria-label="מקלדת מספרים"
                 aria-pressed={mode === 'numpad'}
@@ -949,8 +936,10 @@ const NumpadOverlay = memo<NumpadOverlayProps>(
                 מקלדת
               </m.button>
               <m.button
+                type="button"
                 onClick={handleSelectStepperMode}
-                className={`tab${mode === 'stepper' ? ' active' : ''}`}
+                className={`tab focus-ring${mode === 'stepper' ? ' active' : ''}`}
+                style={{ minHeight: 44 }}
                 whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
                 aria-label="כפתורי עלייה וירידה"
                 aria-pressed={mode === 'stepper'}

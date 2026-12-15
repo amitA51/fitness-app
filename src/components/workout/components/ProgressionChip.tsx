@@ -86,7 +86,7 @@ export function ProgressionChip({
         }
         data-testid="progression-chip"
         data-kind={suggestion.kind}
-        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
+        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -149,6 +149,8 @@ export function ProgressionChip({
           </span>
           {deltaText && (
             <span
+              dir="ltr"
+              className="kinetic-number"
               style={{
                 padding: '1px 6px',
                 borderRadius: 999,
@@ -171,7 +173,7 @@ export function ProgressionChip({
           onClick={onApplyAll}
           data-testid="progression-apply-all"
           aria-label={`החלת יעד היום (${suggestion.value}) על כל ${remainingWorkingSets} הסטים הנותרים`}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 transition-transform"
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 active:scale-95 motion-reduce:active:scale-100 transition-transform"
           style={{
             display: 'inline-flex',
             alignItems: 'center',

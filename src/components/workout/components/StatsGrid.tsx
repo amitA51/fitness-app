@@ -183,28 +183,27 @@ interface StatCardProps {
   format?: (value: number) => string;
 }
 
-// Demoted supporting stat: ~24px display number over a mono uppercase label.
-// One metric is the protagonist (HeroStat, below) and these three read clearly
-// as secondary. Entrance is driven by the StatsGrid master timeline (scoped
-// .js-stat-cell selector); the card renders at its final position and the
-// timeline tweens it in.
+// Demoted supporting stat inside the 3-col recessed KPI tray.
+// One metric is the protagonist (HeroStat, below) and these three read cleanly
+// as secondary cells separated by subtle hairlines.
 const StatCard: React.FC<StatCardProps> = memo(({ label, value, suffix, format = formatInt }) => {
   return (
     <div
-      className="js-stat-cell"
+      className="js-stat-cell atmo-kpi-cell"
       style={{
-        padding: '12px 10px',
-        background: 'var(--fs-surface-2)',
-        border: '1px solid var(--fs-steel)',
-        borderRadius: '16px 12px 16px 12px',
+        padding: '13px 10px 12px',
         textAlign: 'center',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
       }}
     >
       <div
+        className="kinetic-number"
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 700,
-          fontSize: 24,
+          fontSize: 22,
           color: 'var(--fs-heading)',
           letterSpacing: '-0.02em',
           lineHeight: 1,
@@ -215,11 +214,11 @@ const StatCard: React.FC<StatCardProps> = memo(({ label, value, suffix, format =
       </div>
       <div
         style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 9,
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          fontWeight: 600,
           letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
-          marginTop: 6,
         }}
       >
         {label}
@@ -320,12 +319,20 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
             size={56}
           />
           {heroIsPr ? (
-            <Trophy
-              size={40}
-              strokeWidth={1.75}
+            <span
               aria-hidden="true"
-              style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
-            />
+              className="inline-flex items-center justify-center rounded-2xl shrink-0"
+              style={{
+                width: 54,
+                height: 54,
+                background: 'var(--fs-panel)',
+                border: '1.5px solid color-mix(in srgb, var(--fs-signal) 72%, transparent)',
+                color: 'var(--fs-signal)',
+                boxShadow: '0 6px 18px color-mix(in srgb, var(--fs-signal) 22%, transparent)',
+              }}
+            >
+              <Trophy size={26} strokeWidth={2.1} aria-hidden="true" />
+            </span>
           ) : (
             <TrendingUp
               size={36}
@@ -336,8 +343,8 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
           )}
         </div>
 
-        {/* Demoted supporting strip — the other three metrics, ~24px + mono. */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+        {/* Crisp 3-column recessed KPI tray */}
+        <div className="atmo-kpi-tray" data-testid="summary-kpi-tray">
           {heroIsPr ? (
             <StatCard
               label="נפח"
@@ -348,21 +355,22 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
             />
           ) : (
             <div
-              className="js-stat-cell"
+              className="js-stat-cell atmo-kpi-cell"
               style={{
-                padding: '12px 10px',
-                background: 'var(--fs-surface-2)',
-                border: '1px solid var(--fs-steel)',
-                borderRadius: '16px 12px 16px 12px',
+                padding: '13px 10px 12px',
                 textAlign: 'center',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
               }}
             >
               <div
+                className="kinetic-number"
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 700,
-                  fontSize: 24,
-                  color: prCount > 0 ? 'var(--fs-accent)' : 'var(--fs-muted)',
+                  fontSize: 22,
+                  color: prCount > 0 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
                   letterSpacing: '-0.02em',
                   lineHeight: 1,
                   fontVariantNumeric: 'tabular-nums',
@@ -372,11 +380,11 @@ export const StatsGrid: React.FC<StatsGridProps> = memo(
               </div>
               <div
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 9,
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 11,
+                  fontWeight: 600,
                   letterSpacing: '-0.01em',
                   color: 'var(--fs-muted)',
-                  marginTop: 6,
                 }}
               >
                 שיאים

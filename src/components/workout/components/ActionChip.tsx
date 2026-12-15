@@ -21,7 +21,7 @@ const ActionChip = memo<ActionChipProps>(({ icon, label, onClick, active, ariaLa
     }}
     aria-label={ariaLabel}
     aria-pressed={active}
-    className="transition-ui active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
+    className="workout-action-chip transition-ui active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1"
     style={{
       display: 'flex',
       alignItems: 'center',
@@ -62,7 +62,18 @@ const ActionChip = memo<ActionChipProps>(({ icon, label, onClick, active, ariaLa
         : 'var(--elevation-1)',
     }}
   >
-    <span style={{ display: 'inline-flex', width: 14, height: 14, flexShrink: 0 }}>{icon}</span>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 15,
+        height: 15,
+        flexShrink: 0,
+      }}
+    >
+      {icon}
+    </span>
     {label && <span>{label}</span>}
     {dot && (
       <span

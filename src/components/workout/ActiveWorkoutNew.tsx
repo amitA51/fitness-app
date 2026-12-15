@@ -409,12 +409,13 @@ export const WorkoutContent: React.FC<{
     return { weight: nextSet.weight ?? 0, reps: nextSet.reps ?? 0 };
   }, [derived.activeSetIndex, derived.currentExercise]);
 
-  // PR info for current exercise
+  // PR info for current exercise — Hebrew-first with LRI/PDI number isolation
+  // so it always reads "שיא 120 ק״ג" cleanly in RTL (never "ק״ג 120 :PR").
   const prInfo = useMemo(() => {
     if (!derived.currentExercise) return '';
     const pr = getPRForExercise(derived.currentExercise.name ?? '');
     if (!pr) return '';
-    return `PR: ${pr.maxWeight} ק״ג`;
+    return `שיא \u2066${pr.maxWeight}\u2069 ק״ג`;
   }, [derived.currentExercise, getPRForExercise]);
 
   // Workout stats for confirm dialog — computed lazily ONLY when the finish
@@ -528,14 +529,53 @@ export const WorkoutContent: React.FC<{
 
   // Guard against accidental rapid double-tap / shortcut-plus-click double logging
   // while keeping single-tap set logging instantaneous (0ms delay).
+  // Also auto-commits visible ghost weight/reps from last session when the lifter
+  // taps "סיום סט" directly without re-typing, so logged volume & next-set carry
+  // match what was shown on screen (Hevy/Strong behavior).
   const COMPLETE_SET_COOLDOWN_MS = 650;
   const lastCompleteSetAtRef = useRef(0);
   const handleGuardedCompleteSet = useCallback(() => {
     const now = Date.now();
     if (now - lastCompleteSetAtRef.current < COMPLETE_SET_COOLDOWN_MS) return;
     lastCompleteSetAtRef.current = now;
+
+    const curEx = derived.currentExercise;
+    const curSet = derived.currentSet;
+    if (
+      showGhostValues &&
+      curEx &&
+      curSet &&
+      !curSet.isWarmup &&
+      curEx.trackingType !== 'cardio' &&
+      !curEx.isTimed &&
+      currentPreviousSets &&
+      currentPreviousSets.length > 0
+    ) {
+      const workingIdx = getWorkingSetIndex(curEx.sets ?? [], derived.activeSetIndex);
+      const prevMatch =
+        workingIdx >= 0
+          ? (currentPreviousSets[workingIdx] ?? currentPreviousSets[currentPreviousSets.length - 1])
+          : undefined;
+      if (prevMatch) {
+        if ((curSet.weight ?? 0) === 0 && (prevMatch.weight ?? 0) > 0) {
+          dispatch({ type: 'UPDATE_SET', payload: { field: 'weight', value: prevMatch.weight } });
+        }
+        if ((curSet.reps ?? 0) === 0 && (prevMatch.reps ?? 0) > 0) {
+          dispatch({ type: 'UPDATE_SET', payload: { field: 'reps', value: prevMatch.reps } });
+        }
+      }
+    }
+
     handleCompleteSet();
-  }, [handleCompleteSet]);
+  }, [
+    handleCompleteSet,
+    showGhostValues,
+    derived.currentExercise,
+    derived.currentSet,
+    derived.activeSetIndex,
+    currentPreviousSets,
+    dispatch,
+  ]);
 
   const handleChangeDefaultRestTime = useCallback(
     (seconds: number) => {

@@ -8,9 +8,10 @@ import {
   TrendingDown,
   Zap,
 } from 'lucide-react';
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Exercise, SetTechnique, WorkoutSet } from '../../../types';
 import { isBarbellExercise } from '../../../utils/plateCalculator';
+import AnimatedCheckmark from './AnimatedCheckmark';
 
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
 
@@ -63,6 +64,38 @@ export const DesktopSetTable = memo(function DesktopSetTable({
 }: DesktopSetTableProps) {
   const sets = exercise.sets ?? [];
   const repsRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const prevCompletedRef = useRef<Set<string> | null>(null);
+  const prevExerciseIdRef = useRef<string | undefined>(exercise.id);
+  const [justCompletedKeys, setJustCompletedKeys] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const currentCompleted = new Set<string>();
+    for (let i = 0; i < sets.length; i++) {
+      const s = sets[i];
+      if (s?.completedAt) currentCompleted.add(s.id || String(i));
+    }
+
+    if (prevExerciseIdRef.current !== exercise.id || prevCompletedRef.current === null) {
+      prevExerciseIdRef.current = exercise.id;
+      prevCompletedRef.current = currentCompleted;
+      setJustCompletedKeys(new Set());
+      return undefined;
+    }
+
+    const newlyDone: string[] = [];
+    for (const key of currentCompleted) {
+      if (!prevCompletedRef.current.has(key)) newlyDone.push(key);
+    }
+    prevCompletedRef.current = currentCompleted;
+
+    if (newlyDone.length === 0) return undefined;
+
+    setJustCompletedKeys(new Set(newlyDone));
+    const timer = window.setTimeout(() => {
+      setJustCompletedKeys(new Set());
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [exercise.id, sets]);
   const activeSet = sets[activeSetIndex];
   const completedCount = sets.filter((s) => s.completedAt).length;
   const exerciseVolume = sets.reduce(
@@ -226,13 +259,13 @@ export const DesktopSetTable = memo(function DesktopSetTable({
               </th>
               <th
                 scope="col"
-                className="py-2.5 ps-2 pe-4 text-end"
+                className="py-2.5 ps-2 pe-4 text-end align-middle"
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
                   fontWeight: 700,
                   color: 'var(--fs-muted)',
-                  width: 110,
+                  width: 148,
                 }}
               >
                 סטטוס
@@ -260,10 +293,13 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                     ? { label: 'כשל', icon: Zap, tone: 'var(--color-error)' }
                     : null;
 
+              const setKey = s.id || String(idx);
+              const isJustCompleted = isCompleted && justCompletedKeys.has(setKey);
+
               return (
                 <tr
-                  key={s.id || idx}
-                  className="group transition-colors"
+                  key={setKey}
+                  className={`group transition-colors${isActive ? '' : ' workout-desktop-row'}`}
                   style={{
                     borderBottom:
                       idx < sets.length - 1 ? '1px solid var(--color-separator)' : 'none',
@@ -276,7 +312,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                 >
                   {/* Set # / Type toggle */}
                   <td
-                    className="py-2.5 ps-4 pe-2"
+                    className="py-2.5 ps-4 pe-2 align-middle"
                     style={{
                       borderInlineStart: isActive
                         ? '3px solid var(--fs-accent)'
@@ -288,7 +324,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                       onClick={() => cycleSetBadge(idx, s)}
                       title="לחיצה להחלפת סוג הסט (עבודה / חימום / דרופ / כשל)"
                       aria-label={`סט ${idx + 1}${typeBadge ? ` (${typeBadge.label})` : ''} — לחיצה לשינוי סוג הסט`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-95 motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
                       style={{
                         background: isActive ? 'var(--fs-heading)' : 'var(--fs-surface-2)',
                         color: isActive
@@ -301,7 +337,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                         fontFamily: typeBadge ? 'var(--font-body)' : 'var(--font-mono)',
                         fontSize: 12,
                         fontWeight: 700,
-                        minHeight: 36,
+                        minHeight: 38,
+                        minWidth: 38,
                       }}
                     >
                       {typeBadge ? (
@@ -310,20 +347,22 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           <span>{typeBadge.label}</span>
                         </>
                       ) : (
-                        <span dir="ltr">{setDisplayNum}</span>
+                        <span dir="ltr" className="kinetic-number">
+                          {setDisplayNum}
+                        </span>
                       )}
                     </button>
                   </td>
 
                   {/* Previous value — clickable 1-tap fill */}
-                  <td className="py-2.5 px-2">
+                  <td className="py-2.5 px-2 align-middle">
                     {hasPrev && prev ? (
                       <button
                         type="button"
                         onClick={() => handleCopyPrevious(idx, prev)}
                         title="לחיצה להעתקת הערכים מהאימון הקודם"
                         aria-label={`העתקת אימון קודם לסט ${idx + 1}: ${prev.weight ?? 0} ק״ג כפול ${prev.reps ?? 0}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors hover:bg-[var(--fs-surface-2)] focus-ring"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--fs-surface-2)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring whitespace-nowrap"
                         style={{
                           background: 'transparent',
                           border: '1px solid var(--color-border)',
@@ -332,7 +371,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           fontFamily: 'var(--font-mono)',
                           fontSize: 12,
                           fontWeight: 600,
-                          minHeight: 34,
+                          minHeight: 38,
                         }}
                       >
                         <span dir="ltr" className="kinetic-number">
@@ -346,7 +385,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
 
                   {/* Weight direct numeric input */}
                   {showLoadColumn && (
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center align-middle">
                       <input
                         type="number"
                         inputMode="decimal"
@@ -366,7 +405,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                         }}
                         className="w-24 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         style={{
-                          minHeight: 40,
+                          minHeight: 42,
                           background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',
                           border: isActive
                             ? '1.5px solid color-mix(in srgb, var(--fs-accent) 60%, var(--color-border))'
@@ -381,7 +420,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                   )}
 
                   {/* Reps direct numeric input */}
-                  <td className="py-2.5 px-2 text-center">
+                  <td className="py-2.5 px-2 text-center align-middle">
                     <input
                       ref={(el) => {
                         repsRefs.current[idx] = el;
@@ -403,7 +442,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                       }}
                       className="w-20 text-center rounded-xl px-2.5 py-2 kinetic-number focus-ring transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       style={{
-                        minHeight: 40,
+                        minHeight: 42,
                         background: isActive ? 'var(--fs-bg)' : 'var(--fs-surface-2)',
                         border: isActive
                           ? '1.5px solid color-mix(in srgb, var(--fs-accent) 60%, var(--color-border))'
@@ -417,22 +456,24 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                   </td>
 
                   {/* RPE select */}
-                  <td className="py-2.5 px-2 text-center">
+                  <td className="py-2.5 px-2 text-center align-middle">
                     <select
+                      dir="ltr"
                       aria-label={`דירוג מאמץ RPE לסט ${idx + 1}`}
                       value={s.rpe ? String(s.rpe) : ''}
                       onChange={(e) => {
                         const val = e.target.value ? Number.parseFloat(e.target.value) : null;
                         onEditSet(idx, { rpe: val });
                       }}
-                      className="rounded-lg px-2 py-1.5 text-center focus-ring"
+                      className="rounded-xl px-2 py-1.5 text-center focus-ring"
                       style={{
-                        minHeight: 38,
+                        minHeight: 42,
+                        minWidth: 64,
                         background: 'var(--fs-surface-2)',
                         border: '1px solid var(--color-border)',
                         color: s.rpe ? 'var(--fs-heading)' : 'var(--fs-muted)',
                         fontFamily: 'var(--font-mono)',
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
@@ -447,20 +488,27 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                   </td>
 
                   {/* Status / Complete / Delete */}
-                  <td className="py-2.5 ps-2 pe-4 text-end">
+                  <td className="py-2.5 ps-2 pe-4 text-end align-middle">
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {isCompleted ? (
                         <span
-                          className="inline-flex items-center justify-center rounded-xl"
+                          className={`relative inline-flex items-center justify-center rounded-xl${
+                            isJustCompleted ? ' workout-check-badge--just-completed' : ''
+                          }`}
                           aria-label={`סט ${idx + 1} הושלם`}
                           style={{
-                            width: 38,
-                            height: 38,
+                            width: 40,
+                            height: 40,
                             background: 'var(--fs-accent)',
                             color: 'var(--color-ink-on-accent)',
                           }}
                         >
-                          <Check size={17} strokeWidth={3} aria-hidden="true" />
+                          <AnimatedCheckmark
+                            size={17}
+                            strokeWidth={3}
+                            animate={isJustCompleted}
+                            pulse={isJustCompleted}
+                          />
                         </span>
                       ) : isActive ? (
                         <button
@@ -468,9 +516,9 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           onClick={onCompleteActiveSet}
                           aria-label={`סימון סט ${idx + 1} כהושלם`}
                           title="סיום סט (Enter או Ctrl+Enter)"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 rounded-full font-bold transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-95 focus-ring"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 rounded-full font-bold whitespace-nowrap transition-[transform,filter] duration-150 hover:brightness-[0.97] active:scale-95 motion-reduce:active:scale-100 focus-ring"
                           style={{
-                            minHeight: 38,
+                            minHeight: 40,
                             background: 'var(--fs-accent)',
                             color: 'var(--color-ink-on-accent)',
                             border: 'none',
@@ -489,8 +537,8 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           className="inline-flex items-center justify-center rounded-xl"
                           aria-label={`סט ${idx + 1} ממתין`}
                           style={{
-                            width: 38,
-                            height: 38,
+                            width: 40,
+                            height: 40,
                             background: 'var(--fs-surface-2)',
                             color: 'var(--fs-muted)',
                             fontSize: 11,
@@ -505,10 +553,10 @@ export const DesktopSetTable = memo(function DesktopSetTable({
                           type="button"
                           onClick={() => onDeleteSet(idx)}
                           aria-label={`מחיקת סט ${idx + 1}`}
-                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center justify-center rounded-lg hover:bg-[var(--color-error-muted)] transition-opacity focus-ring"
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center justify-center rounded-lg hover:bg-[var(--color-error-muted)] active:scale-95 motion-reduce:active:scale-100 transition-opacity focus-ring"
                           style={{
-                            width: 32,
-                            height: 32,
+                            width: 36,
+                            height: 36,
                             color: 'var(--color-error)',
                             background: 'transparent',
                             border: 'none',
@@ -540,9 +588,9 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             <button
               type="button"
               onClick={onAddSet}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+              className="inline-flex items-center gap-1.5 px-3.5 rounded-xl font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--color-border)',
                 color: 'var(--fs-heading)',
@@ -563,7 +611,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
               <button
                 type="button"
                 onClick={() => onAddWarmupRamp(effectiveWorkingWeight)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+                className="inline-flex items-center gap-1.5 px-3 rounded-xl font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
                 style={{
                   minHeight: 44,
                   background: 'transparent',
@@ -589,9 +637,9 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             <button
               type="button"
               onClick={onSkipSet}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-surface)] focus-ring"
+              className="inline-flex items-center gap-1.5 px-3 rounded-xl font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 background: 'transparent',
                 border: '1px dashed color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
                 color: 'var(--fs-accent-text)',
@@ -609,7 +657,7 @@ export const DesktopSetTable = memo(function DesktopSetTable({
         <div className="flex items-center gap-3">
           {exerciseVolume > 0 && (
             <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
               style={{
                 background: 'var(--fs-surface)',
                 border: '1px solid var(--color-border)',
@@ -633,9 +681,9 @@ export const DesktopSetTable = memo(function DesktopSetTable({
             <button
               type="button"
               onClick={onUndo}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full font-medium transition-colors hover:bg-[var(--fs-surface)] active:scale-95 focus-ring"
+              className="inline-flex items-center gap-1.5 px-3 rounded-full font-medium whitespace-nowrap transition-[background-color,transform] duration-150 hover:bg-[var(--fs-surface)] active:scale-95 motion-reduce:active:scale-100 focus-ring"
               style={{
-                minHeight: 36,
+                minHeight: 44,
                 background: 'transparent',
                 border: 'none',
                 color: 'var(--fs-muted)',

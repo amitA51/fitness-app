@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InlineRestTimer from '../InlineRestTimer';
 
@@ -179,5 +179,52 @@ describe('InlineRestTimer', () => {
     expect(container.querySelector('[data-urgency="final"]')).toBeInTheDocument();
     expect(screen.queryByTestId('rest-urgency-ring')).not.toBeInTheDocument();
     expect(screen.getByTestId('rest-urgency-dot').style.animation).toBe('none');
+  });
+
+  it('displays explicit units in the next-set preview for reps-only, weight-only, and weight×reps sets', () => {
+    const { rerender } = render(
+      <InlineRestTimer
+        active={true}
+        endTime={Date.now() + 45000}
+        totalTime={90}
+        onSkip={vi.fn()}
+        onAddTime={vi.fn()}
+        nextSetWeight={0}
+        nextSetReps={8}
+      />
+    );
+
+    const nextSetCell = screen.getByText('הסט הבא').closest('.atmo-kpi-cell') as HTMLElement;
+    expect(nextSetCell).not.toBeNull();
+    expect(within(nextSetCell).getByText('8')).toBeInTheDocument();
+    expect(within(nextSetCell).getByText('חזרות')).toBeInTheDocument();
+
+    rerender(
+      <InlineRestTimer
+        active={true}
+        endTime={Date.now() + 45000}
+        totalTime={90}
+        onSkip={vi.fn()}
+        onAddTime={vi.fn()}
+        nextSetWeight={110}
+        nextSetReps={8}
+      />
+    );
+    expect(within(nextSetCell).getByText('110 × 8')).toBeInTheDocument();
+    expect(within(nextSetCell).queryByText('חזרות')).not.toBeInTheDocument();
+
+    rerender(
+      <InlineRestTimer
+        active={true}
+        endTime={Date.now() + 45000}
+        totalTime={90}
+        onSkip={vi.fn()}
+        onAddTime={vi.fn()}
+        nextSetWeight={110}
+        nextSetReps={0}
+      />
+    );
+    expect(within(nextSetCell).getByText('110')).toBeInTheDocument();
+    expect(within(nextSetCell).getByText('ק״ג')).toBeInTheDocument();
   });
 });

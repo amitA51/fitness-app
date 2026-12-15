@@ -597,7 +597,7 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
   return (
     <m.div
       ref={surfaceRef}
-      className="fixed inset-0 z-overlay flex flex-col overflow-y-auto overscroll-contain min-h-screen min-h-[100dvh]"
+      className="fixed inset-0 z-overlay flex flex-col overflow-hidden min-h-screen min-h-[100dvh]"
       style={{
         position: 'fixed',
         background: oledMode ? '#000000' : 'var(--fs-bg)',
@@ -626,220 +626,174 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
         />
       )}
 
-      <div
-        className="relative z-10 w-full mx-auto px-4 pt-3 pb-8 flex flex-col gap-4 flex-1"
-        style={{
-          maxWidth: 480,
-          paddingTop: 'max(14px, var(--safe-block-start))',
-          paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
-        }}
-      >
-        {/* Minimalist Top Bar: Close circle | Title | Templates/Settings circle */}
-        <header className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onCancel();
-            }}
-            aria-label="סגירה וחזרה למסך הבית"
-            className="atmo-dial-btn focus-ring"
-            style={{ minWidth: 44, minHeight: 44 }}
-          >
-            <X size={18} strokeWidth={2.2} aria-hidden="true" />
-          </button>
+      {/* Scrollable launchpad body — keeps the primary CTA dock permanently visible above the fold */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div
+          className="w-full mx-auto px-4 pt-3 pb-4 flex flex-col gap-3.5"
+          style={{
+            maxWidth: 480,
+            paddingTop: 'max(14px, var(--safe-block-start))',
+          }}
+        >
+          {/* Minimalist Top Bar: Close circle | Title | Templates/Settings circle */}
+          <header className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onCancel();
+              }}
+              aria-label="סגירה וחזרה למסך הבית"
+              className="atmo-dial-btn focus-ring"
+              style={{ minWidth: 44, minHeight: 44 }}
+            >
+              <X size={18} strokeWidth={2.2} aria-hidden="true" />
+            </button>
 
-          <h1
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontWeight: 700,
-              fontSize: 16.5,
-              color: 'var(--fs-ink)',
-              margin: 0,
-            }}
-          >
-            אימון חדש
-          </h1>
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              navigate('/templates');
-            }}
-            aria-label="כל התבניות"
-            title="כל התבניות"
-            className="atmo-dial-btn focus-ring"
-            style={{ minWidth: 44, minHeight: 44 }}
-          >
-            <SlidersHorizontal size={17} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </header>
-
-        {/* Coach / Built-in Program priority banners (if enrolled) */}
-        {hasCoachProgram && onStartCoachProgram && (
-          <InsightBanner
-            tone="nutrition"
-            icon={<Play size={16} fill="currentColor" />}
-            title={
-              isStartingCoachProgram
-                ? 'טוען אימון מהמאמן...'
-                : `מהמאמן · ${coachProgramTitle || 'תוכנית אימון'}`
-            }
-            subtitle="לחיצה להתחלת האימון שהמאמן הקצה להיום"
-            onClick={onStartCoachProgram}
-            ariaLabel={`התחלת האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
-            trailing={<ChevronLeft size={16} aria-hidden="true" />}
-          />
-        )}
-
-        {hasProgram && onStartProgram && (
-          <InsightBanner
-            tone="readiness"
-            icon={<Play size={16} fill="currentColor" />}
-            title={isStartingProgram ? 'טוען אימון...' : programTitle || 'תוכנית 12 השבועות'}
-            subtitle={programSubtitle || 'היום הבא בתוכנית המובנית'}
-            onClick={onStartProgram}
-            ariaLabel={`התחלת היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
-            trailing={<ChevronLeft size={16} aria-hidden="true" />}
-          />
-        )}
-
-        {/* Signature Interactive Atmospheric Dial Hero Card */}
-        <section data-atmo={modeCfg.tone} className="atmo-hero-card" aria-label="תצוגת אימון נבחר">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="atmo-pill">
-              {mode === 'strength' ? activeTemplate?.name || 'אימון חופשי' : 'יעד מרחק'}
-            </span>
-            <span
+            <h1
               style={{
                 fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                fontWeight: 600,
-                color: 'var(--atmo-text)',
+                fontWeight: 700,
+                fontSize: 16.5,
+                color: 'var(--fs-ink)',
+                margin: 0,
               }}
             >
-              {mode === 'strength'
-                ? lastWorkoutTimeLabel
-                : currentCardioBaseline
-                  ? 'מבוסס היסטוריה'
-                  : 'ללא היסטוריה עדיין'}
-            </span>
-          </div>
+              אימון חדש
+            </h1>
 
-          {/* Flanking dial controls live as siblings OUTSIDE SegmentedArcGauge's role="img" */}
-          <div
-            dir="ltr"
-            className="relative flex items-center justify-center w-full mx-auto"
-            style={{ maxWidth: 320 }}
-          >
             <button
               type="button"
-              onClick={() => handleDialStep(-1)}
-              disabled={dialDecreaseDisabled}
-              aria-label={mode === 'strength' ? 'תבנית קודמת' : 'הפחתת מרחק יעד'}
-              className="atmo-dial-btn focus-ring"
-              style={{
-                position: 'absolute',
-                insetInlineStart: 2,
-                insetBlockEnd: 16,
-                zIndex: 3,
-                minWidth: 44,
-                minHeight: 44,
+              onClick={() => {
+                triggerHaptic('light');
+                navigate('/templates');
               }}
+              aria-label="כל התבניות"
+              title="כל התבניות"
+              className="atmo-dial-btn focus-ring"
+              style={{ minWidth: 44, minHeight: 44 }}
             >
-              <Minus size={17} strokeWidth={2.4} aria-hidden="true" />
+              <SlidersHorizontal size={17} strokeWidth={2} aria-hidden="true" />
             </button>
+          </header>
 
-            <SegmentedArcGauge
-              progress={mode === 'strength' ? strengthProgress : cardioProgress}
-              ariaLabel={
-                mode === 'strength'
-                  ? `${activeTemplate?.name || 'אימון כוח'}, כ-${strengthEstMin} דקות משוערות`
-                  : `יעד ${modeCfg.label} ${formatKm(currentKm)} ${UNIT_KM}`
+          {/* Coach / Built-in Program priority banners (if enrolled) */}
+          {hasCoachProgram && onStartCoachProgram && (
+            <InsightBanner
+              tone="nutrition"
+              icon={<Play size={16} fill="currentColor" />}
+              title={
+                isStartingCoachProgram
+                  ? 'טוען אימון מהמאמן...'
+                  : `מהמאמן · ${coachProgramTitle || 'תוכנית אימון'}`
               }
-              value={mode === 'strength' ? strengthEstMin : currentKm.toFixed(1)}
-              sublabel={mode === 'strength' ? 'דק׳ משוערות' : UNIT_KM}
+              subtitle="לחיצה להתחלת האימון שהמאמן הקצה להיום"
+              onClick={onStartCoachProgram}
+              ariaLabel={`התחלת האימון שהמאמן הקצה: ${coachProgramTitle || 'תוכנית אימון'}`}
+              trailing={<ChevronLeft size={16} aria-hidden="true" />}
             />
+          )}
 
-            <button
-              type="button"
-              onClick={() => handleDialStep(1)}
-              disabled={dialIncreaseDisabled}
-              aria-label={mode === 'strength' ? 'תבנית הבאה' : 'הגדלת מרחק יעד'}
-              className="atmo-dial-btn focus-ring"
-              style={{
-                position: 'absolute',
-                insetInlineEnd: 2,
-                insetBlockEnd: 16,
-                zIndex: 3,
-                minWidth: 44,
-                minHeight: 44,
-              }}
+          {hasProgram && onStartProgram && (
+            <InsightBanner
+              tone="readiness"
+              icon={<Play size={16} fill="currentColor" />}
+              title={isStartingProgram ? 'טוען אימון...' : programTitle || 'תוכנית 12 השבועות'}
+              subtitle={programSubtitle || 'היום הבא בתוכנית המובנית'}
+              onClick={onStartProgram}
+              ariaLabel={`התחלת היום הנוכחי בתוכנית האימון: ${programTitle || 'תוכנית אימון'}`}
+              trailing={<ChevronLeft size={16} aria-hidden="true" />}
+            />
+          )}
+
+          {/* Signature Interactive Atmospheric Dial Hero Card */}
+          <section
+            data-atmo={modeCfg.tone}
+            className="atmo-hero-card"
+            aria-label="תצוגת אימון נבחר"
+          >
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="atmo-pill">
+                {mode === 'strength' ? activeTemplate?.name || 'אימון חופשי' : 'יעד מרחק'}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--atmo-text)',
+                }}
+              >
+                {mode === 'strength'
+                  ? lastWorkoutTimeLabel
+                  : currentCardioBaseline
+                    ? 'מבוסס היסטוריה'
+                    : 'ללא היסטוריה עדיין'}
+              </span>
+            </div>
+
+            {/* Flanking dial controls live as siblings OUTSIDE SegmentedArcGauge's role="img" */}
+            <div
+              dir="ltr"
+              className="relative flex items-center justify-center w-full mx-auto"
+              style={{ maxWidth: 320 }}
             >
-              <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => handleDialStep(-1)}
+                disabled={dialDecreaseDisabled}
+                aria-label={mode === 'strength' ? 'תבנית קודמת' : 'הפחתת מרחק יעד'}
+                className="atmo-dial-btn focus-ring"
+                style={{
+                  position: 'absolute',
+                  insetInlineStart: 2,
+                  insetBlockEnd: 16,
+                  zIndex: 3,
+                  minWidth: 44,
+                  minHeight: 44,
+                }}
+              >
+                <Minus size={17} strokeWidth={2.4} aria-hidden="true" />
+              </button>
 
-          {/* Recessed 3-Column Preview KPI Tray — real data or honest "משוער" / "—" fallback */}
-          <div className="atmo-kpi-tray mt-3">
-            {mode === 'strength' ? (
-              <>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    תרגילים
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 19,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    {strengthExCount || '—'}
-                  </span>
-                </div>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    סטים
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: 19,
-                      color: 'var(--fs-ink)',
-                    }}
-                  >
-                    {strengthSetsCount || '—'}
-                  </span>
-                </div>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    {strengthEstKcal !== null ? 'אנרגיה משוערת' : 'מנוחה'}
-                  </span>
-                  {strengthEstKcal !== null ? (
-                    <div className="flex items-baseline gap-1">
-                      <span
-                        dir="ltr"
-                        className="kinetic-number"
-                        style={{
-                          fontFamily: 'var(--font-display)',
-                          fontWeight: 700,
-                          fontSize: 19,
-                          color: 'var(--fs-ink)',
-                        }}
-                      >
-                        {strengthEstKcal}
-                      </span>
-                      <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>קק״ל</span>
-                    </div>
-                  ) : (
+              <SegmentedArcGauge
+                progress={mode === 'strength' ? strengthProgress : cardioProgress}
+                ariaLabel={
+                  mode === 'strength'
+                    ? `${activeTemplate?.name || 'אימון כוח'}, כ-${strengthEstMin} דקות משוערות`
+                    : `יעד ${modeCfg.label} ${formatKm(currentKm)} ${UNIT_KM}`
+                }
+                value={mode === 'strength' ? strengthEstMin : currentKm.toFixed(1)}
+                sublabel={mode === 'strength' ? 'דק׳ משוערות' : UNIT_KM}
+              />
+
+              <button
+                type="button"
+                onClick={() => handleDialStep(1)}
+                disabled={dialIncreaseDisabled}
+                aria-label={mode === 'strength' ? 'תבנית הבאה' : 'הגדלת מרחק יעד'}
+                className="atmo-dial-btn focus-ring"
+                style={{
+                  position: 'absolute',
+                  insetInlineEnd: 2,
+                  insetBlockEnd: 16,
+                  zIndex: 3,
+                  minWidth: 44,
+                  minHeight: 44,
+                }}
+              >
+                <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Recessed 3-Column Preview KPI Tray — real data or honest "משוער" / "—" fallback */}
+            <div className="atmo-kpi-tray mt-3">
+              {mode === 'strength' ? (
+                <>
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      תרגילים
+                    </span>
                     <span
                       dir="ltr"
                       className="kinetic-number"
@@ -850,377 +804,454 @@ const PreWorkoutScreen: PreWorkoutScreenFC = ({
                         color: 'var(--fs-ink)',
                       }}
                     >
-                      {formatRestClock(restSec)}
+                      {strengthExCount || '—'}
                     </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    {mode === 'ride'
-                      ? cardioPaceDisplay
-                        ? 'מהירות ממוצעת'
-                        : 'מהירות'
-                      : cardioPaceDisplay
-                        ? 'קצב ממוצע'
-                        : 'קצב'}
-                  </span>
-                  <div className="flex items-baseline gap-1">
+                  </div>
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      סטים
+                    </span>
                     <span
                       dir="ltr"
                       className="kinetic-number"
                       style={{
                         fontFamily: 'var(--font-display)',
                         fontWeight: 700,
-                        fontSize: 18,
+                        fontSize: 19,
                         color: 'var(--fs-ink)',
                       }}
                     >
-                      {cardioPaceDisplay ? cardioPaceDisplay.value : '—'}
+                      {strengthSetsCount || '—'}
                     </span>
-                    {cardioPaceDisplay && (
-                      <span style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}>
-                        {cardioPaceDisplay.unit}
+                  </div>
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      {strengthEstKcal !== null ? 'אנרגיה משוערת' : 'מנוחה'}
+                    </span>
+                    {strengthEstKcal !== null ? (
+                      <div className="flex items-baseline gap-1">
+                        <span
+                          dir="ltr"
+                          className="kinetic-number"
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontWeight: 700,
+                            fontSize: 19,
+                            color: 'var(--fs-ink)',
+                          }}
+                        >
+                          {strengthEstKcal}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>קק״ל</span>
+                      </div>
+                    ) : (
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: 19,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {formatRestClock(restSec)}
                       </span>
                     )}
                   </div>
-                </div>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    {cardioEstMinutes !== null ? 'זמן משוער' : 'זמן'}
-                  </span>
-                  <div className="flex items-baseline gap-1">
-                    <span
-                      dir="ltr"
-                      className="kinetic-number"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 18,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {cardioEstMinutes ?? '—'}
+                </>
+              ) : (
+                <>
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      {mode === 'ride'
+                        ? cardioPaceDisplay
+                          ? 'מהירות ממוצעת'
+                          : 'מהירות'
+                        : cardioPaceDisplay
+                          ? 'קצב ממוצע'
+                          : 'קצב'}
                     </span>
-                    {cardioEstMinutes !== null && (
-                      <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>דק׳</span>
-                    )}
+                    <div className="flex items-baseline gap-1">
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: 18,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {cardioPaceDisplay ? cardioPaceDisplay.value : '—'}
+                      </span>
+                      {cardioPaceDisplay && (
+                        <span style={{ fontSize: 10.5, color: 'var(--fs-muted)' }}>
+                          {cardioPaceDisplay.unit}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="atmo-kpi-cell">
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    {cardioEstKcal !== null ? 'אנרגיה משוערת' : 'אנרגיה'}
-                  </span>
-                  <div className="flex items-baseline gap-1">
-                    <span
-                      dir="ltr"
-                      className="kinetic-number"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 18,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {cardioEstKcal ?? '—'}
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      {cardioEstMinutes !== null ? 'זמן משוער' : 'זמן'}
                     </span>
-                    {cardioEstKcal !== null && (
-                      <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>קק״ל</span>
-                    )}
+                    <div className="flex items-baseline gap-1">
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: 18,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {cardioEstMinutes ?? '—'}
+                      </span>
+                      {cardioEstMinutes !== null && (
+                        <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>דק׳</span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </>
-            )}
-          </div>
-        </section>
+                  <div className="atmo-kpi-cell">
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      {cardioEstKcal !== null ? 'אנרגיה משוערת' : 'אנרגיה'}
+                    </span>
+                    <div className="flex items-baseline gap-1">
+                      <span
+                        dir="ltr"
+                        className="kinetic-number"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
+                          fontSize: 18,
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {cardioEstKcal ?? '—'}
+                      </span>
+                      {cardioEstKcal !== null && (
+                        <span style={{ fontSize: 11, color: 'var(--fs-muted)' }}>קק״ל</span>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
 
-        {/* 4 Square Mode Selector Tiles (Strength / Run / Ride / Walk) */}
-        <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="בחירת סוג אימון">
-          {MODE_CONFIGS.map((cfg) => {
-            const isActive = cfg.id === mode;
-            const Icon =
-              cfg.id === 'strength'
-                ? Dumbbell
-                : cfg.id === 'run'
-                  ? Footprints
-                  : cfg.id === 'ride'
-                    ? Bike
-                    : Activity;
+          {/* 4 Square Mode Selector Tiles (Strength / Run / Ride / Walk) */}
+          <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="בחירת סוג אימון">
+            {MODE_CONFIGS.map((cfg) => {
+              const isActive = cfg.id === mode;
+              const Icon =
+                cfg.id === 'strength'
+                  ? Dumbbell
+                  : cfg.id === 'run'
+                    ? Footprints
+                    : cfg.id === 'ride'
+                      ? Bike
+                      : Activity;
 
-            return (
-              <button
-                key={cfg.id}
-                type="button"
-                role="radio"
-                aria-checked={isActive}
-                data-atmo={cfg.tone}
-                data-active={isActive ? 'true' : undefined}
-                onClick={(e) => handleSelectMode(cfg.id, e)}
-                className="atmo-mode-tile focus-ring"
-              >
-                <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
-                <span>{cfg.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Readiness / Smart Suggestion Insight Banner */}
-        <InsightBanner
-          tone="readiness"
-          icon={<Activity size={18} strokeWidth={2.2} />}
-          title={suggestion.title}
-          subtitle={suggestion.subtitle}
-        />
-
-        {/* Clean Grouped Options Card (Template & Rest Timer OR Cardio Mode) */}
-        <div
-          className="rounded-2xl overflow-hidden"
-          style={{
-            background: 'var(--fs-surface)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
-          {mode === 'strength' ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  if (templates.length > 1) {
-                    handleDialStep(1);
-                  } else {
-                    navigate('/templates');
-                  }
-                }}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
-                style={{
-                  minHeight: 52,
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid var(--color-separator)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="inline-flex items-center gap-3 min-w-0">
-                  <ListChecks size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
-                    תבנית אימון
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 min-w-0">
-                  <span
-                    className="truncate max-w-[165px]"
-                    style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}
-                  >
-                    {activeTemplate?.name || 'אימון חופשי'}
-                  </span>
-                  <ChevronLeft size={16} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCycleRestPreset}
-                aria-label={`טיימר מנוחה ברירת מחדל: ${formatRestClock(restSec)} — לחיצה להחלפה`}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
-                style={{
-                  minHeight: 52,
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Timer size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
-                    טיימר מנוחה
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    dir="ltr"
-                    className="kinetic-number"
-                    style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}
-                  >
-                    {formatRestClock(restSec)}
-                  </span>
-                  <ChevronLeft size={16} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                </span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => navigateCardio('/cardio/live')}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
-                style={{
-                  minHeight: 52,
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid var(--color-separator)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Activity size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
-                    מצב מעקב
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    GPS חי ושעון
-                  </span>
-                  <ChevronLeft size={16} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigateCardio('/cardio/log')}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
-                style={{
-                  minHeight: 52,
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Clock size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
-                    תיעוד ידני
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
-                    פעילות שכבר בוצעה
-                  </span>
-                  <ChevronLeft size={16} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
-                </span>
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Fast Template Shortcuts (strength mode, all >= 44px touch targets) */}
-        {mode === 'strength' && (
-          <div
-            className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
-            role="region"
-            aria-label="קיצורי תבניות מהירים"
-          >
-            {templates.map((tpl, idx) => {
-              const selected = idx === selectedTemplateIdx;
               return (
                 <button
-                  key={tpl.id}
+                  key={cfg.id}
                   type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setSelectedTemplateIdx(idx);
-                  }}
-                  aria-pressed={selected}
-                  data-atmo="strength"
-                  className="focus-ring shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-transform active:scale-95 motion-reduce:active:scale-100"
-                  style={{
-                    minHeight: 44,
-                    background: selected
-                      ? 'rgba(var(--atmo-strength-rgb), 0.16)'
-                      : 'var(--fs-surface)',
-                    border: selected
-                      ? '1px solid rgba(var(--atmo-strength-rgb), 0.5)'
-                      : '1px solid var(--color-border)',
-                    color: selected ? 'var(--atmo-strength-text)' : 'var(--fs-ink)',
-                    cursor: 'pointer',
-                  }}
+                  role="radio"
+                  aria-checked={isActive}
+                  data-atmo={cfg.tone}
+                  data-active={isActive ? 'true' : undefined}
+                  onClick={(e) => handleSelectMode(cfg.id, e)}
+                  className="atmo-mode-tile focus-ring"
                 >
-                  {tpl.isFavorite && (
-                    <Star size={12} fill="currentColor" aria-hidden="true" className="shrink-0" />
-                  )}
-                  <span>{tpl.name}</span>
+                  <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
+                  <span>{cfg.label}</span>
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                commitRestTime(restSec);
-                onStartWorkout();
-              }}
-              className="focus-ring shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-transform active:scale-95 motion-reduce:active:scale-100"
-              style={{
-                minHeight: 44,
-                background: 'var(--fs-surface)',
-                border: '1px dashed var(--color-border)',
-                color: 'var(--fs-ink)',
-                cursor: 'pointer',
-              }}
-            >
-              <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
-              <span>אימון ריק</span>
-            </button>
           </div>
-        )}
 
-        {/* Quick-Start Navigation Tiles (clean 2x2 grid below the hero) */}
-        <nav aria-label="גישה מהירה" className="grid grid-cols-2 gap-2.5">
-          {QUICK_TILES.map(({ label, sub, to, Icon }) => (
-            <button
-              key={to}
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                navigate(to);
-              }}
-              className="focus-ring text-start px-3.5 py-3 rounded-2xl flex items-center gap-3 transition-[transform,border-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 hover:border-[var(--fs-accent)]"
-              style={{
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--color-border)',
-                minHeight: 62,
-                cursor: 'pointer',
-              }}
+          {/* Readiness / Smart Suggestion Insight Banner */}
+          <InsightBanner
+            tone="readiness"
+            icon={<Activity size={18} strokeWidth={2.2} />}
+            title={suggestion.title}
+            subtitle={suggestion.subtitle}
+          />
+
+          {/* Clean Grouped Options Card (Template & Rest Timer OR Cardio Mode) */}
+          <div
+            className="rounded-2xl overflow-hidden"
+            style={{
+              background: 'var(--fs-surface)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
+            {mode === 'strength' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (templates.length > 1) {
+                      handleDialStep(1);
+                    } else {
+                      navigate('/templates');
+                    }
+                  }}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
+                  style={{
+                    minHeight: 52,
+                    background: 'transparent',
+                    border: 'none',
+                    borderBottom: '1px solid var(--color-separator)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-3 min-w-0">
+                    <ListChecks size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
+                      תבנית אימון
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="truncate max-w-[165px]"
+                      style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}
+                    >
+                      {activeTemplate?.name || 'אימון חופשי'}
+                    </span>
+                    <ChevronLeft
+                      size={16}
+                      style={{ color: 'var(--fs-muted)' }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCycleRestPreset}
+                  aria-label={`טיימר מנוחה ברירת מחדל: ${formatRestClock(restSec)} — לחיצה להחלפה`}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
+                  style={{
+                    minHeight: 52,
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Timer size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
+                      טיימר מנוחה
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      dir="ltr"
+                      className="kinetic-number"
+                      style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}
+                    >
+                      {formatRestClock(restSec)}
+                    </span>
+                    <ChevronLeft
+                      size={16}
+                      style={{ color: 'var(--fs-muted)' }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigateCardio('/cardio/live')}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
+                  style={{
+                    minHeight: 52,
+                    background: 'transparent',
+                    border: 'none',
+                    borderBottom: '1px solid var(--color-separator)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Activity size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
+                      מצב מעקב
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      GPS חי ושעון
+                    </span>
+                    <ChevronLeft
+                      size={16}
+                      style={{ color: 'var(--fs-muted)' }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateCardio('/cardio/log')}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 focus-ring text-start transition-colors hover:bg-[var(--fs-overlay-hover)]"
+                  style={{
+                    minHeight: 52,
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Clock size={17} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fs-ink)' }}>
+                      תיעוד ידני
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                      פעילות שכבר בוצעה
+                    </span>
+                    <ChevronLeft
+                      size={16}
+                      style={{ color: 'var(--fs-muted)' }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Fast Template Shortcuts (strength mode, all >= 44px touch targets) */}
+          {mode === 'strength' && (
+            <div
+              className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+              role="region"
+              aria-label="קיצורי תבניות מהירים"
             >
-              <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-accent-text)',
+              {templates.map((tpl, idx) => {
+                const selected = idx === selectedTemplateIdx;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedTemplateIdx(idx);
+                    }}
+                    aria-pressed={selected}
+                    data-atmo="strength"
+                    className="focus-ring shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-transform active:scale-95 motion-reduce:active:scale-100"
+                    style={{
+                      minHeight: 44,
+                      background: selected
+                        ? 'rgba(var(--atmo-strength-rgb), 0.16)'
+                        : 'var(--fs-surface)',
+                      border: selected
+                        ? '1px solid rgba(var(--atmo-strength-rgb), 0.5)'
+                        : '1px solid var(--color-border)',
+                      color: selected ? 'var(--atmo-strength-text)' : 'var(--fs-ink)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tpl.isFavorite && (
+                      <Star size={12} fill="currentColor" aria-hidden="true" className="shrink-0" />
+                    )}
+                    <span>{tpl.name}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  commitRestTime(restSec);
+                  onStartWorkout();
                 }}
-                aria-hidden="true"
+                className="focus-ring shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-transform active:scale-95 motion-reduce:active:scale-100"
+                style={{
+                  minHeight: 44,
+                  background: 'var(--fs-surface)',
+                  border: '1px dashed var(--color-border)',
+                  color: 'var(--fs-ink)',
+                  cursor: 'pointer',
+                }}
               >
-                <Icon size={17} strokeWidth={2.1} />
-              </span>
-              <span className="min-w-0 flex flex-col">
-                <span
-                  className="text-xs font-bold truncate"
-                  style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-ink)' }}
-                >
-                  {label}
-                </span>
-                <span
-                  className="text-[11px] truncate"
-                  style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
-                >
-                  {sub}
-                </span>
-              </span>
-            </button>
-          ))}
-        </nav>
+                <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+                <span>אימון ריק</span>
+              </button>
+            </div>
+          )}
 
-        {/* Primary High-Contrast Pill CTA (Signature White/Obsidian Pill) */}
-        <div className="mt-auto pt-2 flex flex-col gap-2">
+          {/* Quick-Start Navigation Tiles (clean 2x2 grid below the hero) */}
+          <nav aria-label="גישה מהירה" className="grid grid-cols-2 gap-2.5">
+            {QUICK_TILES.map(({ label, sub, to, Icon }) => (
+              <button
+                key={to}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  navigate(to);
+                }}
+                className="focus-ring text-start px-3.5 py-3 rounded-2xl flex items-center gap-3 transition-[transform,border-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 hover:border-[var(--fs-accent)]"
+                style={{
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--color-border)',
+                  minHeight: 62,
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'var(--fs-surface-2)',
+                    color: 'var(--fs-accent-text)',
+                  }}
+                  aria-hidden="true"
+                >
+                  <Icon size={17} strokeWidth={2.1} />
+                </span>
+                <span className="min-w-0 flex flex-col">
+                  <span
+                    className="text-xs font-bold truncate"
+                    style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-ink)' }}
+                  >
+                    {label}
+                  </span>
+                  <span
+                    className="text-[11px] truncate"
+                    style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
+                  >
+                    {sub}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      </div>
+
+      {/* Pinned Primary High-Contrast Pill CTA Dock — always above the fold on 390x844 & 1440x900 */}
+      <div
+        className="relative z-20 flex-shrink-0 w-full px-4 pt-3"
+        style={{
+          background: oledMode ? '#000000' : 'var(--fs-bg)',
+          borderTop: '0.5px solid var(--color-separator)',
+          paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
+        <div className="w-full mx-auto" style={{ maxWidth: 480 }}>
           <button
             type="button"
             onClick={handleLaunchPrimary}
-            className="atmo-primary-cta focus-ring"
+            className="atmo-primary-cta focus-ring whitespace-nowrap"
           >
-            <Play size={17} fill="currentColor" aria-hidden="true" />
+            <Play size={17} fill="currentColor" aria-hidden="true" className="shrink-0" />
             <span className="truncate">
               {mode === 'strength' ? (
                 activeTemplate ? (

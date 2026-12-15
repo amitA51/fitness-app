@@ -91,7 +91,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
           }}
           disabled={!canGoPrev}
           aria-label="תרגיל קודם"
-          className="active:scale-[0.93] focus-ring"
+          className="active:scale-[0.93] motion-reduce:active:scale-100 focus-ring"
           style={{
             ...iconBtnBase,
             background: canGoPrev ? 'var(--fs-surface)' : 'var(--fs-surface-2)',
@@ -107,14 +107,17 @@ const ExerciseNav = memo<ExerciseNavProps>(
         <div
           style={{
             flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             minHeight: 44,
-            padding: '8px 12px',
+            padding: '8px 10px',
             background: 'var(--fs-surface)',
             borderRadius: 9999,
-            gap: 10,
+            gap: 8,
+            whiteSpace: 'nowrap',
             boxShadow: 'var(--elevation-1)',
             border: '1px solid color-mix(in srgb, var(--color-border) 80%, transparent)',
           }}
@@ -206,7 +209,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
           }}
           disabled={!canGoNext}
           aria-label="תרגיל הבא"
-          className="active:scale-[0.93] focus-ring"
+          className="active:scale-[0.93] motion-reduce:active:scale-100 focus-ring"
           style={{
             ...iconBtnBase,
             background: canGoNext ? 'var(--fs-surface)' : 'var(--fs-surface-2)',
@@ -226,7 +229,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
             onOpenDrawer();
           }}
           aria-label="רשימת תרגילים"
-          className="active:scale-[0.93] focus-ring"
+          className="active:scale-[0.93] motion-reduce:active:scale-100 focus-ring"
           style={{
             ...iconBtnBase,
             background: 'var(--fs-surface-2)',
@@ -245,7 +248,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
               onAddExercise();
             }}
             aria-label="הוספת תרגיל"
-            className="active:scale-[0.93] focus-ring"
+            className="active:scale-[0.93] motion-reduce:active:scale-100 focus-ring"
             style={{
               ...iconBtnBase,
               background: 'var(--fs-accent)',

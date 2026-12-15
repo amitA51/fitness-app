@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Check, Link2, Plus, Trash2 } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { translateMuscle } from '../../../constants/muscleNames';
 import type { Exercise } from '../../../types';
+import { splitExerciseName } from '../core/exerciseDisplayName';
 import type { SupersetGroup } from '../core/workoutTypes';
 
 export interface DesktopExerciseRailProps {
@@ -150,6 +151,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
           const supersetNum = ex.id ? supersetIds.get(ex.id) : undefined;
           const muscleLabel = ex.muscleGroup ? translateMuscle(ex.muscleGroup) : '';
           const progressPct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+          const parsedName = splitExerciseName(ex.name);
 
           return (
             <div
@@ -227,7 +229,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                         lineHeight: 1.25,
                       }}
                     >
-                      {ex.name || 'תרגיל ללא שם'}
+                      {parsedName.primary}
                     </span>
                     <span
                       dir="ltr"
@@ -293,14 +295,24 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                 </div>
               </button>
 
-              {/* Quick hover/focus reorder + delete toolbar */}
-              <div className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 px-3 pb-2 justify-end">
+              {/* Quick hover/focus reorder + delete floating pill (zero height shift on hover) */}
+              <div
+                className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150 flex items-center gap-0.5 px-1 py-0.5 rounded-lg"
+                style={{
+                  position: 'absolute',
+                  insetInlineEnd: 8,
+                  bottom: 8,
+                  background: 'var(--fs-surface)',
+                  border: '1px solid var(--color-border)',
+                  boxShadow: 'var(--elevation-1)',
+                }}
+              >
                 <button
                   type="button"
                   disabled={idx === 0}
                   onClick={() => moveExercise(idx, idx - 1)}
                   aria-label={`הזזת ${ex.name} למעלה`}
-                  className="inline-flex items-center justify-center rounded-md hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
+                  className="focus-ring inline-flex items-center justify-center rounded-md hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
                   style={{
                     width: 26,
                     height: 26,
@@ -317,7 +329,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                   disabled={idx === exercises.length - 1}
                   onClick={() => moveExercise(idx, idx + 1)}
                   aria-label={`הזזת ${ex.name} למטה`}
-                  className="inline-flex items-center justify-center rounded-md hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
+                  className="focus-ring inline-flex items-center justify-center rounded-md hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
                   style={{
                     width: 26,
                     height: 26,
@@ -334,7 +346,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                     type="button"
                     onClick={() => onRemoveExercise(idx)}
                     aria-label={`הסרת ${ex.name} מהאימון`}
-                    className="inline-flex items-center justify-center rounded-md hover:bg-[var(--color-error-muted)]"
+                    className="focus-ring inline-flex items-center justify-center rounded-md hover:bg-[var(--color-error-muted)]"
                     style={{
                       width: 26,
                       height: 26,
@@ -358,7 +370,7 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
         <button
           type="button"
           onClick={onAddExercise}
-          className="w-full flex items-center justify-between gap-2 px-3.5 rounded-xl font-semibold transition-colors hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] focus-ring"
+          className="w-full flex items-center justify-between gap-2 px-3.5 rounded-xl font-semibold transition-[background-color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
           style={{
             minHeight: 44,
             background: 'var(--fs-surface-2)',

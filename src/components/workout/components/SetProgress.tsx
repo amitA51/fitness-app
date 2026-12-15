@@ -160,12 +160,13 @@ export const SetProgress = memo<SetProgressProps>(
           >
             <span
               aria-hidden="true"
+              className="motion-reduce:transition-none"
               style={{
                 width: '100%',
                 height: 5,
                 borderRadius: 999,
                 background,
-                transition: 'background-color 250ms ease, transform 150ms ease',
+                transition: 'background-color 220ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
           </button>
@@ -176,6 +177,7 @@ export const SetProgress = memo<SetProgressProps>(
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: positional segments derived from a count, never reordered
           key={idx}
+          className="motion-reduce:transition-none"
           style={{
             flex: 1,
             height: 4,
@@ -185,7 +187,8 @@ export const SetProgress = memo<SetProgressProps>(
             boxShadow: isCurrent
               ? '0 0 6px color-mix(in srgb, var(--fs-accent-2) 55%, transparent)'
               : 'none',
-            transition: 'background-color 250ms ease, box-shadow 250ms ease',
+            transition:
+              'background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         />
       );
