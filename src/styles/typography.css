@@ -23,7 +23,18 @@ html {
 body {
   font-family: var(--font-body);
   font-weight: var(--font-normal);
+  line-height: var(--leading-normal);
+  letter-spacing: normal;
   color: var(--color-text);
+}
+
+/* Hebrew prose readability — never add negative tracking to Hebrew copy */
+p,
+blockquote,
+.prose-copy {
+  letter-spacing: normal;
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
 }
 
 h1,
@@ -37,8 +48,18 @@ h6,
   font-weight: var(--font-semibold);
   line-height: 1.12;
   letter-spacing: -0.022em;
+  font-optical-sizing: auto;
   color: var(--color-text);
   text-transform: none;
+}
+
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3 {
+  text-wrap: balance;
 }
 
 /* ============================================================================
@@ -51,6 +72,8 @@ h6,
   font-weight: var(--font-bold);
   line-height: 0.95;
   letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
   text-transform: none;
 }
 
@@ -59,7 +82,9 @@ h6,
   font-size: var(--text-display-xl);
   font-weight: var(--font-bold);
   line-height: 1;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
   text-transform: none;
 }
 
@@ -69,6 +94,8 @@ h6,
   font-weight: var(--font-semibold);
   line-height: 1.07;
   letter-spacing: -0.022em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
   text-transform: none;
 }
 
@@ -78,6 +105,8 @@ h6,
   font-weight: var(--font-semibold);
   line-height: 1.1;
   letter-spacing: -0.02em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
   text-transform: none;
 }
 
@@ -87,6 +116,8 @@ h6,
   font-weight: var(--font-semibold);
   line-height: 1.14;
   letter-spacing: -0.016em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
   text-transform: none;
 }
 
@@ -153,8 +184,8 @@ h4,
   font-family: var(--font-body);
   font-size: var(--text-caption);
   font-weight: var(--font-normal);
-  line-height: 1.33;
-  letter-spacing: -0.01em;
+  line-height: 1.38;
+  letter-spacing: normal;
   text-transform: none;
 }
 
@@ -215,7 +246,7 @@ h4,
    SPECIAL TYPOGRAPHY COMPONENTS
    ============================================================================ */
 
-/* Eyebrow Label - quiet body-font kicker (Hebrew: no case transform) */
+/* Eyebrow Label - quiet body-font kicker (Hebrew: no case transform, normal tracking) */
 .eyebrow {
   font-family: var(--font-body);
   display: inline-flex;
@@ -223,7 +254,7 @@ h4,
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-caption);
   font-weight: var(--font-semibold);
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
   background: var(--color-primary-subtle);
   color: var(--fs-heading);
 }
@@ -233,19 +264,42 @@ h4,
   font-family: var(--font-body);
   font-size: var(--text-label);
   font-weight: var(--font-semibold);
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
   color: var(--color-text-secondary);
   line-height: 1.4;
 }
 
-/* Hero Number - Oversized display (unused in JSX; kept minimal) */
+/* Hero Number - Oversized display figures (tabular lining + optical tracking) */
 .hero-number {
   font-family: var(--font-display);
   font-size: 120px;
   font-weight: var(--font-black);
   line-height: 0.85;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
   color: var(--fs-ink);
+}
+
+/* Kinetic numeric figures — tabular lining numerals with RTL bidi isolation */
+.kinetic-number {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.kinetic-number.large,
+.kinetic-number.hero,
+.text-display-hero .kinetic-number,
+.text-display-xl .kinetic-number,
+.text-display-lg .kinetic-number {
+  letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Monospace & tabular-nums utilities come from Tailwind @layer utilities. */

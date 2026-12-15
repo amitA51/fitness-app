@@ -19,6 +19,9 @@ type VariantType = 'modal' | 'bottomSheet' | 'fullscreen' | 'none';
 export type DesktopModalMode = 'dialog' | 'drawer';
 export type DesktopModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
+const EMIL_EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
+const IOS_DRAWER_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
+
 const DESKTOP_SIZE_CLASS: Record<DesktopModalSize, string> = {
   sm: 'lg:max-w-md',
   md: 'lg:max-w-xl',
@@ -168,12 +171,16 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
+  const isReducedMotion =
+    prefersReduced ||
+    (typeof document !== 'undefined' &&
+      document.documentElement.classList.contains('a11y-reduce-motion'));
   const isDesktop = useIsDesktop();
 
-  // Premium timing — respect prefers-reduced-motion (durations collapse to 0)
-  const backdropDuration = prefersReduced ? 0 : 0.24;
-  const contentDuration = prefersReduced ? 0 : 0.42;
-  const premiumEase: [number, number, number, number] = [0.16, 1, 0.3, 1];
+  // Crisp asymmetric timing — faster exit than enter; reduced-motion uses a
+  // gentle non-vestibular opacity crossfade instead of slides/springs (§14).
+  const backdropEnterDuration = isReducedMotion ? 0.14 : 0.2;
+  const backdropExitDuration = isReducedMotion ? 0.1 : 0.14;
 
   // ── Bottom-sheet drag-to-dismiss ─────────────────────────────────────────
   // A grab-and-drag on the sheet handle (any element marked
@@ -268,12 +275,12 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
       // Reduced motion keeps the GESTURE — direct manipulation tracks the finger
       // and is not vestibular motion — but no spring may run: write the final
       // value synchronously so the sheet is simply back home on the next frame.
-      if (prefersReduced) {
+      if (isReducedMotion) {
         sheetY.set(0);
         return;
       }
-      // Snap home carrying the release velocity (§5); a whisper of settle because
-      // a flick preceded it (§4). Interrupted cleanly by the next grab.
+      // Snap home carrying the release velocity (§5); critically damped with no
+      // unintended overshoot (§4). Interrupted cleanly by the next grab.
       animate(sheetY, 0, {
         type: 'spring',
         bounce: 0,
@@ -281,7 +288,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
         velocity: info.velocity.y,
       });
     },
-    [onClose, sheetY, measureSheetHeight, prefersReduced]
+    [onClose, sheetY, measureSheetHeight, isReducedMotion]
   );
 
   // Use focus trap for accessibility - trap focus on the content, not the backdrop
@@ -313,27 +320,6 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   const isFullscreen = variant === 'fullscreen';
   const isNone = variant === 'none';
 
-  // Bottom sheets enter/exit on a critically-damped spring (calm, no overshoot on
-  // a non-gesture open — §4). Desktop branches spatial trajectories (Apple §7):
-  // dialog scales 0.96 + opacity from center; drawer slides from inline-end edge.
-  const contentTransition = isBottomSheet
-    ? prefersReduced
-      ? { duration: 0 }
-      : isDesktop
-        ? {
-            type: 'spring' as const,
-            bounce: 0,
-            duration: desktopMode === 'drawer' ? 0.36 : 0.3,
-            opacity: { duration: 0.22, ease: premiumEase },
-          }
-        : {
-            type: 'spring' as const,
-            bounce: 0,
-            duration: Math.max(animationDuration, 0.45),
-            opacity: { duration: 0.3, ease: premiumEase },
-          }
-    : { duration: contentDuration, ease: premiumEase };
-
   // Position classes based on variant
   const positionClasses = isBottomSheet
     ? desktopMode === 'drawer'
@@ -347,70 +333,133 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
 
   const drawerOffscreenX = isRtlDocument() ? '-100%' : '100%';
 
-  // Animation variants for content
-  const contentAnimation = isBottomSheet
-    ? isDesktop
-      ? prefersReduced
-        ? {
-            initial: { opacity: 0 },
-            animate: { opacity: 1 },
-            exit: { opacity: 0 },
-          }
-        : desktopMode === 'drawer'
+  // Reduced-motion crossfade (§14): gentle non-vestibular opacity transition,
+  // zero slide/scale/spring.
+  const reducedCrossfade = {
+    initial: { opacity: 0 },
+    animate: { opacity: 1, transition: { duration: 0.14, ease: EMIL_EASE_OUT } },
+    exit: { opacity: 0, transition: { duration: 0.1, ease: EMIL_EASE_OUT } },
+  };
+
+  // Animation variants for content — critically damped enter without overshoot,
+  // consistently faster exit than enter, and velocity-preserving drag dismiss.
+  const contentAnimation = isReducedMotion
+    ? reducedCrossfade
+    : isBottomSheet
+      ? isDesktop
+        ? desktopMode === 'drawer'
           ? {
               initial: { opacity: 0, x: drawerOffscreenX },
-              animate: { opacity: 1, x: 0 },
-              exit: { opacity: 0, x: drawerOffscreenX },
+              animate: {
+                opacity: 1,
+                x: 0,
+                transition: {
+                  type: 'spring' as const,
+                  bounce: 0,
+                  duration: 0.32,
+                  opacity: { duration: 0.18, ease: EMIL_EASE_OUT },
+                },
+              },
+              exit: {
+                opacity: 0,
+                x: drawerOffscreenX,
+                transition: {
+                  duration: 0.2,
+                  ease: IOS_DRAWER_EASE,
+                  opacity: { duration: 0.14, ease: EMIL_EASE_OUT },
+                },
+              },
             }
           : {
-              initial: { opacity: 0, scale: 0.96 },
-              animate: { opacity: 1, scale: 1 },
-              exit: { opacity: 0, scale: 0.96 },
+              initial: { opacity: 0, scale: 0.95 },
+              animate: {
+                opacity: 1,
+                scale: 1,
+                transition: {
+                  type: 'spring' as const,
+                  bounce: 0,
+                  duration: 0.26,
+                  opacity: { duration: 0.18, ease: EMIL_EASE_OUT },
+                },
+              },
+              exit: {
+                opacity: 0,
+                scale: 0.97,
+                transition: { duration: 0.15, ease: EMIL_EASE_OUT },
+              },
             }
-      : {
-          initial: { opacity: 0, y: '100%' },
-          animate: { opacity: 1, y: 0 },
-          exit:
-            !prefersReduced && dismissVelocity !== null
-              ? {
-                  opacity: 0,
-                  y: '100%',
-                  transition: {
-                    type: 'spring' as const,
-                    bounce: 0,
-                    duration: Math.max(animationDuration, 0.36),
-                    velocity: dismissVelocity,
-                    opacity: { duration: 0.24, ease: premiumEase },
+        : {
+            initial: { opacity: 0, y: '100%' },
+            animate: {
+              opacity: 1,
+              y: 0,
+              transition: {
+                type: 'spring' as const,
+                bounce: 0,
+                duration: Math.max(animationDuration, 0.38),
+                opacity: { duration: 0.2, ease: EMIL_EASE_OUT },
+              },
+            },
+            exit:
+              dismissVelocity !== null
+                ? {
+                    opacity: 0,
+                    y: '100%',
+                    transition: {
+                      type: 'spring' as const,
+                      bounce: 0,
+                      duration: Math.max(animationDuration, 0.3),
+                      velocity: dismissVelocity,
+                      opacity: { duration: 0.18, ease: EMIL_EASE_OUT },
+                    },
+                  }
+                : {
+                    opacity: 0,
+                    y: '100%',
+                    transition: {
+                      duration: 0.22,
+                      ease: IOS_DRAWER_EASE,
+                      opacity: { duration: 0.16, ease: EMIL_EASE_OUT },
+                    },
                   },
-                }
-              : { opacity: 0, y: '100%' },
-        }
-    : isFullscreen
-      ? // §12 materialize-not-fade: a full-screen surface arrives as a sheet of
-        // glass settling onto the screen (scale 1.02→1), not a bare fade.
-        // Reduced motion keeps the plain cross-fade (§14).
-        prefersReduced
-        ? {
-            initial: { opacity: 0 },
-            animate: { opacity: 1 },
-            exit: { opacity: 0 },
           }
-        : {
+      : isFullscreen
+        ? {
+            // §12 materialize-not-fade: full-screen surface settles cleanly onto screen.
             initial: { opacity: 0, scale: 1.02 },
-            animate: { opacity: 1, scale: 1 },
-            exit: { opacity: 0, scale: 1.01 },
+            animate: {
+              opacity: 1,
+              scale: 1,
+              transition: { duration: 0.24, ease: EMIL_EASE_OUT },
+            },
+            exit: {
+              opacity: 0,
+              scale: 1.01,
+              transition: { duration: 0.16, ease: EMIL_EASE_OUT },
+            },
           }
-      : isNone
-        ? {
-            initial: { opacity: 0 },
-            animate: { opacity: 1 },
-            exit: { opacity: 0 },
-          }
-        : {
-            initial: { opacity: 0, scale: 0.96, y: 8 },
-            animate: { opacity: 1, scale: 1, y: 0 },
-            exit: { opacity: 0, scale: 0.96, y: 8 },
-          };
+        : isNone
+          ? {
+              initial: { opacity: 0 },
+              animate: { opacity: 1, transition: { duration: 0.16, ease: EMIL_EASE_OUT } },
+              exit: { opacity: 0, transition: { duration: 0.12, ease: EMIL_EASE_OUT } },
+            }
+          : {
+              // Centered modal: starts from scale(0.95) + opacity 0, never scale(0); faster exit.
+              initial: { opacity: 0, scale: 0.95, y: 8 },
+              animate: {
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                transition: { duration: Math.max(animationDuration, 0.22), ease: EMIL_EASE_OUT },
+              },
+              exit: {
+                opacity: 0,
+                scale: 0.97,
+                y: 4,
+                transition: { duration: 0.14, ease: EMIL_EASE_OUT },
+              },
+            };
 
   // Modal variant uses the premium glass surface for content
   const useGlassContent = !isBottomSheet && !isFullscreen && !isNone;
@@ -422,9 +471,11 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
         <m.div
           ref={containerRef}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: backdropDuration, ease: 'easeOut' }}
+          animate={{
+            opacity: 1,
+            transition: { duration: backdropEnterDuration, ease: EMIL_EASE_OUT },
+          }}
+          exit={{ opacity: 0, transition: { duration: backdropExitDuration, ease: EMIL_EASE_OUT } }}
           className={`
                         fixed inset-0
                         ${positionClasses}
@@ -452,11 +503,11 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
         >
           <m.div
             ref={contentRef}
+            tabIndex={-1}
             initial={contentAnimation.initial}
             animate={contentAnimation.animate}
             exit={contentAnimation.exit}
-            transition={contentTransition}
-            className={`${useGlassContent ? 'glass-surface' : ''} ${
+            className={`outline-none ${useGlassContent ? 'glass-surface' : ''} ${
               isBottomSheet
                 ? `w-full max-w-lg ${DESKTOP_SIZE_CLASS[desktopSize]}${
                     desktopMode === 'drawer' ? ' lg:h-full' : ''

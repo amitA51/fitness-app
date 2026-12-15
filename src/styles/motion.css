@@ -11,7 +11,7 @@
 @keyframes staggerReveal {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -19,11 +19,11 @@
   }
 }
 
-/* Fade Scale - כניסה עם scale */
+/* Fade Scale - כניסה עם scale (never starts from scale(0)) */
 @keyframes fadeScale {
   from {
     opacity: 0;
-    transform: scale(0.92);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -71,11 +71,11 @@
   }
 }
 
-/* Scale In - כניסה עם scale up */
+/* Scale In - כניסה עם scale up (starts at 0.95, never scale(0)) */
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -87,7 +87,7 @@
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(30px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -99,7 +99,7 @@
 @keyframes slideDown {
   from {
     opacity: 0;
-    transform: translateY(-20px);
+    transform: translateY(-12px);
   }
   to {
     opacity: 1;
@@ -120,18 +120,14 @@
   }
 }
 
-/* Nav Dot Pop - נקודת ניווט */
+/* Nav Dot Pop - נקודת ניווט (never starts from scale(0); critically damped) */
 @keyframes navDotPop {
-  0% {
-    transform: scale(0) translateX(-50%);
+  from {
+    transform: translateX(-50%) scale(0.95);
     opacity: 0;
   }
-  60% {
-    transform: scale(1.4) translateX(-50%);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) translateX(-50%);
+  to {
+    transform: translateX(-50%) scale(1);
     opacity: 1;
   }
 }
@@ -140,8 +136,8 @@
 @keyframes toastSlideDown {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-120%) scale(0.92);
-    filter: blur(8px);
+    transform: translateX(-50%) translateY(-100%) scale(0.95);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
@@ -158,8 +154,8 @@
   }
   to {
     opacity: 0;
-    transform: translateX(-50%) translateY(-80%) scale(0.94);
-    filter: blur(6px);
+    transform: translateX(-50%) translateY(-80%) scale(0.95);
+    filter: blur(4px);
   }
 }
 
@@ -201,13 +197,13 @@
    ANIMATION UTILITY CLASSES
    ============================================================================ */
 
-/* Base Animation Classes */
+/* Base Animation Classes — crisp 180–240ms UI timing on Emil's strong ease-out */
 .animate-stagger {
-  animation: staggerReveal 0.5s var(--ease-spring-smooth) both;
+  animation: staggerReveal 220ms var(--ease-out) both;
 }
 
 .animate-fade-scale {
-  animation: fadeScale 0.4s var(--ease-spring-smooth) both;
+  animation: fadeScale 200ms var(--ease-out) both;
 }
 
 .animate-float {
@@ -223,19 +219,19 @@
 }
 
 .animate-spin {
-  animation: spin 1s linear infinite;
+  animation: spin 0.85s linear infinite;
 }
 
 .animate-scale-in {
-  animation: scaleIn 0.3s var(--ease-spring-bounce) both;
+  animation: scaleIn 180ms var(--ease-out) both;
 }
 
 .animate-slide-up {
-  animation: slideUp 0.4s var(--ease-spring-smooth) both;
+  animation: slideUp 220ms var(--ease-out) both;
 }
 
 .animate-slide-down {
-  animation: slideDown 0.3s var(--ease-spring-smooth) both;
+  animation: slideDown 200ms var(--ease-out) both;
 }
 
 .animate-breathing {
@@ -243,7 +239,7 @@
 }
 
 .animate-nav-dot-pop {
-  animation: navDotPop 0.35s var(--ease-spring-bounce) forwards;
+  animation: navDotPop 200ms var(--ease-out) forwards;
 }
 
 .animate-glow-pulse {
@@ -255,23 +251,19 @@
   animation: gradientShift 3s ease infinite;
 }
 
-/* Toast Specific */
+/* Toast Specific — faster exit than enter */
 .toast-enter {
-  animation: toastSlideDown 0.38s var(--ease-spring-bounce) forwards;
+  animation: toastSlideDown 240ms var(--ease-out) forwards;
 }
 
 .toast-exit {
-  animation: toastSlideUp 0.28s var(--ease-spring-smooth) forwards;
+  animation: toastSlideUp 160ms var(--ease-out) forwards;
 }
 
 .toast-progress {
   width: 100%;
-  transform-origin: left center;
+  transform-origin: var(--progress-fill-origin-inline-start, 0% center);
   animation: toastProgress linear forwards;
-}
-
-[dir="rtl"] .toast-progress {
-  transform-origin: right center;
 }
 
 /* ============================================================================
@@ -323,21 +315,23 @@
   transition-duration: var(--duration-slow);
 }
 
-/* Hover Scale Effects */
+/* Hover Scale Effects — gated to fine pointers so touch never gets sticky hover */
 .hover-lift {
-  transition: transform var(--duration-base) var(--ease-spring-smooth);
-}
-
-.hover-lift:hover {
-  transform: translateY(-2px);
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
 .hover-scale {
-  transition: transform var(--duration-fast) var(--ease-spring-snappy);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
-.hover-scale:hover {
-  transform: scale(1.02);
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    transform: translateY(-2px);
+  }
+
+  .hover-scale:hover {
+    transform: scale(1.02);
+  }
 }
 
 /* ============================================================================
@@ -375,29 +369,29 @@ html.reduce-motion *::after {
    PAGE-SPECIFIC MOTION VARIANTS
    ============================================================================ */
 
-/* Dashboard - Energetic, bouncy */
+/* Dashboard - Crisp athletic entrance */
 .page-dashboard .animate-entrance {
-  animation: staggerReveal 0.5s var(--ease-spring-bounce) both;
+  animation: staggerReveal 220ms var(--ease-out) both;
 }
 
-/* Workout - Dramatic, focused */
+/* Workout - Focused */
 .page-workout .animate-entrance {
-  animation: fadeScale 0.4s var(--ease-spring-smooth) both;
+  animation: fadeScale 200ms var(--ease-out) both;
 }
 
 /* Nutrition - Calm, smooth */
 .page-nutrition .animate-entrance {
-  animation: slideUp 0.5s var(--ease-spring-smooth) both;
+  animation: slideUp 220ms var(--ease-out) both;
 }
 
 /* History - Minimal, quick */
 .page-history .animate-entrance {
-  animation: fadeScale 0.3s var(--ease-spring-snappy) both;
+  animation: fadeScale 180ms var(--ease-out) both;
 }
 
 /* Premium motion utilities */
 .fade-rise-in {
-  animation: fade-rise 480ms var(--ease-premium) both;
+  animation: fade-rise 220ms var(--ease-out) both;
 }
 
 @keyframes fade-rise {
@@ -412,13 +406,13 @@ html.reduce-motion *::after {
 }
 
 .scale-pop-in {
-  animation: scale-pop 540ms var(--ease-spring-bouncy) both;
+  animation: scale-pop 220ms var(--ease-out) both;
 }
 
 @keyframes scale-pop {
   from {
     opacity: 0;
-    transform: scale(0.92);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -434,6 +428,8 @@ html.reduce-motion *::after {
 }
 
 html.reduce-motion .fade-rise-in,
-html.reduce-motion .scale-pop-in {
+html.reduce-motion .scale-pop-in,
+html.a11y-reduce-motion .fade-rise-in,
+html.a11y-reduce-motion .scale-pop-in {
   animation: none;
 }

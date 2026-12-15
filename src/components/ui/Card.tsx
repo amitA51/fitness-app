@@ -37,14 +37,14 @@ const variantStyle: Record<CardVariant, React.CSSProperties> = {
     boxShadow: 'var(--shadow-card)',
   },
   sunken: {
-    background: 'var(--fs-bg)',
+    background: 'var(--fs-surface-inset)',
     border: '1px solid var(--color-border)',
     boxShadow: 'var(--shadow-inner)',
   },
   floating: {
     background: 'var(--fs-surface)',
     border: '1px solid transparent',
-    boxShadow: 'var(--shadow-elevated)',
+    boxShadow: 'var(--edge-highlight), var(--shadow-elevated)',
   },
   // `glass` pulls its background/border/shadow from the .glass-surface class.
   glass: {},
@@ -79,8 +79,11 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         className={[
           'relative overflow-hidden',
           variant === 'glass' ? 'glass-surface' : '',
-          interactive ? 'magnetic-card cursor-pointer active:scale-[0.985]' : '',
-          'transition-ui duration-200 ease-out',
+          variant === 'floating' ? 'ui-card-floating' : '',
+          interactive
+            ? 'magnetic-card cursor-pointer active:scale-[0.985] motion-reduce:active:scale-100'
+            : '',
+          'transition-ui duration-200',
           className,
         ]
           .filter(Boolean)

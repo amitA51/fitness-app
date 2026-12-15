@@ -15,7 +15,9 @@
      chroma stays mint/teal Fresh Steel. */
   --fs-bg: #eef3f1;
   --fs-surface: #ffffff;
+  --fs-surface-inset: #e6efec;
   --fs-surface-2: #dbe6e3;
+  --fs-surface-pill: var(--fs-surface-2);
   --fs-ink: #132327;
   --fs-muted: #4d5c5a;
   --fs-ink-muted: var(--fs-muted);
@@ -161,7 +163,7 @@
   --color-text-secondary: var(--fs-muted);
   --color-text-muted: var(--stone-light);
 
-  --color-border: rgba(19, 35, 39, 0.12);
+  --color-border: rgba(19, 35, 39, 0.1);
   --color-border-strong: var(--fs-primary);
   --color-separator: var(--fs-surface-2);
 
@@ -215,22 +217,21 @@
   --nav-pill-text: var(--color-ink-on-dark);
   --nav-pill-shadow: 0 2px 8px rgba(22, 41, 45, 0.25);
 
-  /* Premium motion */
-  --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Premium motion — Emil strong ease-out + iOS fluid drawer curve */
+  --ease-premium: var(--ease-out);
   --ease-spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-spring-soft: cubic-bezier(0.32, 0.72, 0, 1);
-  --duration-premium: 480ms;
-  --duration-spring: 540ms;
+  --ease-spring-soft: var(--ease-drawer);
+  --duration-premium: 260ms;
+  --duration-spring: 280ms;
 
-  /* Premium shadows — soft diffused lift, brand-tinted glow */
-  --shadow-glow-accent: 0 0 0 1px color-mix(in srgb, var(--fs-accent) 35%, transparent), 0 8px 28px
-    color-mix(in srgb, var(--fs-accent) 28%, transparent);
-  --shadow-glow-signal: 0 0 0 1px color-mix(in srgb, var(--fs-signal) 35%, transparent), 0 8px 32px
-    color-mix(in srgb, var(--fs-signal) 32%, transparent);
-  --shadow-deep: 0 24px 60px -20px rgba(13, 21, 22, 0.28), 0 8px 24px -8px rgba(13, 21, 22, 0.14);
-  --shadow-lift: 0 14px 36px -14px rgba(13, 21, 22, 0.2);
-  --shadow-glass: 0 10px 32px -12px rgba(13, 21, 22, 0.14), inset 0 0.5px 0
-    rgba(255, 255, 255, 0.55);
+  /* Premium shadows — Fresh Steel slate-tinted lift (zero pure-black light shadows) */
+  --shadow-glow-accent: 0 0 0 1px color-mix(in srgb, var(--fs-accent) 35%, transparent), 0 8px 24px
+    -4px color-mix(in srgb, var(--fs-accent) 26%, transparent);
+  --shadow-glow-signal: 0 0 0 1px color-mix(in srgb, var(--fs-signal) 35%, transparent), 0 8px 26px
+    -4px color-mix(in srgb, var(--fs-signal) 30%, transparent);
+  --shadow-deep: 0 20px 48px -16px rgba(19, 35, 39, 0.24), 0 6px 16px -4px rgba(19, 35, 39, 0.12);
+  --shadow-lift: 0 10px 24px -8px rgba(19, 35, 39, 0.16), 0 2px 6px rgba(19, 35, 39, 0.06);
+  --shadow-glass: 0 8px 24px -10px rgba(19, 35, 39, 0.12), inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
 
   /* ── Adaptive surface effects (auto-swap light↔dark) ── */
   --fs-surface-shine: rgba(255, 255, 255, 0.58);
@@ -279,12 +280,12 @@
   --atmo-rose-rgb: 209, 56, 100;
   --atmo-rose-text: #9f2247;
 
-  /* Atmospheric card architecture (Light) */
+  /* Atmospheric card architecture (Light — Fresh Steel bone/tray separation) */
   --atmo-card-base: #ffffff;
   --atmo-card-glow-alpha: 0.16;
   --atmo-card-glow-mid: 0.06;
-  --atmo-card-border-alpha: 0.22;
-  --atmo-tray-bg: rgba(238, 243, 241, 0.72);
+  --atmo-card-border-alpha: 0.2;
+  --atmo-tray-bg: rgba(230, 239, 236, 0.84);
   --atmo-tray-border: rgba(19, 35, 39, 0.08);
   --atmo-tray-divider: rgba(19, 35, 39, 0.09);
   --atmo-tick-inactive: rgba(19, 35, 39, 0.14);
@@ -294,7 +295,7 @@
   --atmo-control-border: rgba(19, 35, 39, 0.12);
   --atmo-cta-bg: #16292d;
   --atmo-cta-text: #ffffff;
-  --atmo-cta-shadow: 0 10px 28px -8px rgba(22, 41, 45, 0.34);
+  --atmo-cta-shadow: 0 8px 22px -6px rgba(19, 35, 39, 0.3);
 }
 
 /* ============================================================================
@@ -395,7 +396,7 @@
 }
 
 /* ============================================================================
-   5. SHADOW TOKENS — 3-level elevation system
+   5. SHADOW TOKENS — 3-level elevation system (Fresh Steel slate-tinted)
    ============================================================================ */
 
 :root {
@@ -403,49 +404,56 @@
   --elevation-0: none;
   --surface-0: var(--fs-bg);
 
-  /* Level 1: card — soft diffused lift (Apple product card) */
-  --elevation-1: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  /* Top-edge highlight for machined depth cue */
+  --edge-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+
+  /* Level 1: card — hue-tinted tight lift (<16px blur so bordered cards never
+     exhibit ghost-card halos against the #eef3f1 bone canvas) */
+  --elevation-1: 0 1px 2px rgba(19, 35, 39, 0.05), 0 4px 12px -2px rgba(19, 35, 39, 0.07),
+    var(--edge-highlight);
   --surface-1: var(--fs-surface);
 
-  /* Level 2: elevated (floating panels, popovers) */
-  --elevation-2: 0 4px 16px rgba(0, 0, 0, 0.08), 0 12px 40px rgba(0, 0, 0, 0.1);
-  --surface-2: var(--fs-surface);
+  /* Level 2: elevated (floating panels, popovers, sheets) */
+  --elevation-2: 0 4px 14px -2px rgba(19, 35, 39, 0.09), 0 12px 32px -6px rgba(19, 35, 39, 0.12);
+  --surface-2: var(--fs-surface-inset);
 
   /* Level 3: modal (highest layer) */
-  --elevation-3: 0 12px 40px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
-  --surface-3: var(--fs-surface);
-
-  /* Top-edge highlight for depth cue */
-  --edge-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+  --elevation-3: 0 12px 36px -6px rgba(19, 35, 39, 0.18), 0 4px 12px -2px rgba(19, 35, 39, 0.09);
+  --surface-3: var(--fs-surface-2);
 
   --shadow-card: var(--elevation-1);
   --shadow-elevated: var(--elevation-2);
   --shadow-navy: var(--elevation-3);
-  --shadow-button: 0 2px 8px rgba(0, 0, 0, 0.12);
-  --shadow-button-hover: 0 6px 20px rgba(0, 0, 0, 0.16);
-  --shadow-inner: inset 0 0.5px 0 rgba(255, 255, 255, 0.55);
+  --shadow-button: 0 1px 3px rgba(19, 35, 39, 0.12), 0 4px 10px -2px rgba(19, 35, 39, 0.14);
+  --shadow-button-hover: 0 4px 12px -2px rgba(19, 35, 39, 0.18), 0 8px 18px -6px
+    rgba(19, 35, 39, 0.14);
+  --shadow-inner: inset 0 1px 2px rgba(19, 35, 39, 0.05), inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
 }
 
 /* ============================================================================
-   6. MOTION TOKENS
+   6. MOTION TOKENS — Emil strong curves + iOS drawer curve
    ============================================================================ */
 
 :root {
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-in: cubic-bezier(0.55, 0.06, 0.68, 0.19);
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: var(--ease-out);
+  --ease-editorial: var(--ease-out);
   --ease-spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-spring-smooth: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring-snappy: cubic-bezier(0.32, 0.72, 0, 1); /* iOS fluid spring */
-  --ease-spring-soft: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring-smooth: var(--ease-out);
+  --ease-spring-snappy: var(--ease-drawer);
+  --ease-spring-soft: var(--ease-drawer);
 
-  --duration-instant: 75ms;
+  --duration-instant: 80ms;
   --duration-fast: 150ms;
   --duration-base: 200ms;
-  --duration-slow: 300ms;
-  --duration-chapter: 500ms;
-  --duration-bounce: 400ms;
+  --duration-slow: 260ms;
+  --duration-drawer: 320ms;
+  --duration-drawer-exit: 220ms;
+  --duration-chapter: 400ms;
+  --duration-bounce: 260ms;
 }
 
 /* ============================================================================
@@ -478,18 +486,18 @@
 html.dark {
   color-scheme: dark;
 
-  /* ── OBSIDIAN — Premium Dark Palette ──
-     Near-black surfaces, ZERO color tint. Personality from mint accent.
-     Depth: bg(#000) → surface(#111) → surface-2(#1A1A1A)
-     Accent: bright mint #4DDCBB
+  /* ── OBSIDIAN — Machined Dark Elevation Ladder ──
+     Canvas (#000000) -> Card (#101213) -> Recessed Tray (#191c1e) -> Interactive Pill (#232729).
+     Top specular rim (inset 0 0.5px 0 rgba(255,255,255,0.08)) separates planes
+     without muddy boxes or ghost-card drop halos. Accent: bright mint #4DDCBB.
      ============================================================ */
   --fs-bg: #000000;
-  --fs-surface: #111111;
-  /* #1a1a1a → #262626: the numbered-step circles and chip fills on dark cards
-     sat one shade above the card fill and vanished (visual QA). #202020 was
-     still too close on the FirstRunHero card; #262626 gives the circles a
-     visible step while staying quiet. */
-  --fs-surface-2: #262626;
+  --fs-surface: #101213;
+  --fs-surface-inset: #191c1e;
+  /* Interactive pill / elevated control step: clears 3.74:1 vs --toggle-track-on (#318d78),
+     3.92:1 vs --fs-edge, 5.97:1 vs --fs-muted, and 13.22:1 vs --fs-ink. */
+  --fs-surface-2: #232729;
+  --fs-surface-pill: var(--fs-surface-2);
   --fs-ink: #f0f0f0;
   /* #8c8c8c, not #808080 — 808080 is 4.4:1 on surface-2 (#1a1a1a), just under AA.
      ink-muted aliases muted in dark (both sit on near-black), so raising muted
@@ -524,17 +532,17 @@ html.dark {
   --fs-accent-rgb: 77, 220, 187;
   --fs-signal: #e2fb70;
   --fs-warn: #ff8a65;
-  --fs-steel: #2a2a2a;
-  --fs-plate: #1a1a1a;
-  --fs-rubber: #050505;
+  --fs-steel: #2a2f32;
+  --fs-plate: #191c1e;
+  --fs-rubber: #050607;
 
   /* Legacy mapping */
   --bone: var(--fs-bg);
   --bone-deep: var(--fs-surface-2);
-  --bone-faint: #0d0d0d;
+  --bone-faint: #0b0d0e;
   --navy: var(--fs-primary);
-  --navy-deep: #050505;
-  --navy-light: #222222;
+  --navy-deep: #050607;
+  --navy-light: #1f2326;
   --mustard: var(--fs-signal);
   --mustard-dark: #c9e045;
   --mustard-deep: #d8ed5c;
@@ -575,19 +583,18 @@ html.dark {
   --color-background: var(--fs-bg);
   --color-surface: var(--fs-surface);
   --color-surface-elevated: var(--fs-surface-2);
-  --color-surface-input: #0a0a0a;
-  --color-surface-hover: #222222;
+  --color-surface-input: #0a0c0d;
+  --color-surface-hover: #1e2224;
 
   --color-text: var(--fs-ink);
   --color-text-secondary: var(--fs-muted);
   --color-text-muted: var(--stone-light);
 
-  /* Dark-mode outline borders need real presence: at 6% white the CTA
-     secondary pill was invisible against the obsidian card (visual QA).
-     14% keeps it quiet but findable; strong goes to a clearly visible 24%. */
+  /* Dark-mode outline borders need real presence: crisp quiet hairline at 10%
+     white paired with the machined 0.5px top specular edge; strong at 26%. */
   --color-border: rgba(255, 255, 255, 0.1);
   --color-border-strong: rgba(255, 255, 255, 0.26);
-  --color-separator: #1a1a1a;
+  --color-separator: #191c1e;
 
   --color-success: #34d98c;
   --color-success-fg: #34d98c;
@@ -631,9 +638,9 @@ html.dark {
   --fs-text-on-dark: rgba(255, 255, 255, 0.85);
 
   /* ── Bottom Nav tokens (dark) — glass bar, mint pill ── */
-  --nav-bg: rgba(17, 17, 17, 0.86);
-  --nav-border: rgba(255, 255, 255, 0.06);
-  --nav-shadow: 0 -0.5px 0 rgba(255, 255, 255, 0.06), 0 -12px 36px rgba(0, 0, 0, 0.45);
+  --nav-bg: rgba(16, 18, 19, 0.86);
+  --nav-border: rgba(255, 255, 255, 0.08);
+  --nav-shadow: 0 -0.5px 0 rgba(255, 255, 255, 0.08), 0 -10px 28px rgba(0, 0, 0, 0.5);
   --nav-icon-inactive: rgba(240, 240, 240, 0.62);
   --nav-label-inactive: rgba(240, 240, 240, 0.68);
   --nav-pill-bg: var(--fs-accent);
@@ -642,10 +649,10 @@ html.dark {
   --nav-pill-shadow: 0 2px 12px rgba(77, 220, 187, 0.3);
 
   /* Glass — neutral dark glass, no green tint */
-  --cosmos-glass-bg: rgba(17, 17, 17, 0.9);
-  --cosmos-glass-border: rgba(255, 255, 255, 0.06);
-  --cosmos-glass-highlight: rgba(255, 255, 255, 0.03);
-  --surface-glass: rgba(17, 17, 17, 0.9);
+  --cosmos-glass-bg: rgba(16, 18, 19, 0.9);
+  --cosmos-glass-border: rgba(255, 255, 255, 0.08);
+  --cosmos-glass-highlight: rgba(255, 255, 255, 0.08);
+  --surface-glass: rgba(16, 18, 19, 0.9);
   --surface-input: var(--fs-surface);
 
   /* Label tokens (dark) */
@@ -669,28 +676,29 @@ html.dark {
   --fs-mesh-accent: transparent;
   --fs-mesh-signal: transparent;
 
-  /* Shadows — surface steps + soft lift */
+  /* Shadows — Obsidian machined specular edge + tight non-ghost elevation */
   --elevation-0: none;
   --surface-0: #000000;
-  --elevation-1: 0 2px 12px rgba(0, 0, 0, 0.5);
-  --surface-1: #111111;
-  --elevation-2: 0 8px 28px rgba(0, 0, 0, 0.6);
-  --surface-2: #1a1a1a;
-  --elevation-3: 0 16px 48px rgba(0, 0, 0, 0.7);
-  --surface-3: #222222;
-  --edge-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.05);
+  --edge-highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  --elevation-1: inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --surface-1: #101213;
+  --elevation-2: inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -4px rgba(0, 0, 0, 0.65);
+  --surface-2: #191c1e;
+  --elevation-3: inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 16px 44px -8px rgba(0, 0, 0, 0.78);
+  --surface-3: #232729;
 
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.5);
-  --shadow-elevated: 0 8px 28px rgba(0, 0, 0, 0.6);
-  --shadow-navy: 0 16px 48px rgba(0, 0, 0, 0.7);
-  --shadow-button: 0 2px 12px rgba(0, 0, 0, 0.5);
-  --shadow-button-hover: 0 6px 20px rgba(0, 0, 0, 0.6);
+  --shadow-card: var(--elevation-1);
+  --shadow-elevated: var(--elevation-2);
+  --shadow-navy: var(--elevation-3);
+  --shadow-button: inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-button-hover: inset 0 0.5px 0 rgba(255, 255, 255, 0.12), 0 6px 18px -2px
+    rgba(0, 0, 0, 0.6);
 
-  /* Premium shadows — subtle inner highlight for glass-like edges */
-  --shadow-deep: 0 24px 64px -18px rgba(0, 0, 0, 0.8), inset 0 0.5px 0 rgba(255, 255, 255, 0.04);
-  --shadow-lift: 0 16px 40px -14px rgba(0, 0, 0, 0.65), inset 0 0.5px 0 rgba(255, 255, 255, 0.03);
-  --shadow-glass: 0 8px 28px -8px rgba(0, 0, 0, 0.55), inset 0 0.5px 0 rgba(255, 255, 255, 0.05);
-  --shadow-inner: inset 0 0.5px 0 rgba(255, 255, 255, 0.06);
+  /* Premium shadows — subtle machined inner specular edge */
+  --shadow-deep: inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 20px 52px -16px rgba(0, 0, 0, 0.82);
+  --shadow-lift: inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 12px 28px -10px rgba(0, 0, 0, 0.68);
+  --shadow-glass: inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-inner: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
 
   /* Accent glow shadows — mint pops on black */
   --shadow-glow-accent: 0 0 0 1px rgba(77, 220, 187, 0.18), 0 0 24px rgba(77, 220, 187, 0.1);
@@ -727,22 +735,22 @@ html.dark {
   --atmo-rose-rgb: 234, 78, 122;
   --atmo-rose-text: #fb9ab5;
 
-  /* Atmospheric card architecture (Dark — deep OLED spotlight) */
-  --atmo-card-base: #0d0e10;
-  --atmo-card-glow-alpha: 0.22;
-  --atmo-card-glow-mid: 0.09;
-  --atmo-card-border-alpha: 0.26;
-  --atmo-tray-bg: rgba(6, 7, 9, 0.56);
-  --atmo-tray-border: rgba(255, 255, 255, 0.07);
-  --atmo-tray-divider: rgba(255, 255, 255, 0.08);
+  /* Atmospheric card architecture (Dark — Obsidian elevation ladder) */
+  --atmo-card-base: #101213;
+  --atmo-card-glow-alpha: 0.2;
+  --atmo-card-glow-mid: 0.08;
+  --atmo-card-border-alpha: 0.24;
+  --atmo-tray-bg: rgba(25, 28, 30, 0.82);
+  --atmo-tray-border: rgba(255, 255, 255, 0.08);
+  --atmo-tray-divider: rgba(255, 255, 255, 0.09);
   --atmo-tick-inactive: rgba(255, 255, 255, 0.14);
   --atmo-orb-core: #ffffff;
   --atmo-pill-bg-alpha: 0.16;
-  --atmo-control-bg: rgba(255, 255, 255, 0.08);
+  --atmo-control-bg: #232729;
   --atmo-control-border: rgba(255, 255, 255, 0.12);
   --atmo-cta-bg: #f5f5f7;
   --atmo-cta-text: #0a0a0c;
-  --atmo-cta-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.65);
+  --atmo-cta-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.65);
 }
 
 /* ============================================================================
@@ -762,7 +770,28 @@ html.a11y-contrast-high {
   /* Pure black/white surfaces: maximum separation, no mid greys to squint at. */
   --fs-bg: #000000;
   --fs-surface: #000000;
+  --fs-surface-inset: #111111;
   --fs-surface-2: #111111;
+  --fs-surface-pill: #111111;
+  --surface-0: #000000;
+  --surface-1: #000000;
+  --surface-2: #111111;
+  --surface-3: #111111;
+  --edge-highlight: none;
+  --elevation-1: none;
+  --elevation-2: none;
+  --elevation-3: none;
+  --shadow-card: none;
+  --shadow-elevated: none;
+  --shadow-navy: none;
+  --shadow-button: none;
+  --shadow-button-hover: none;
+  --shadow-deep: none;
+  --shadow-lift: none;
+  --shadow-glass: none;
+  --shadow-inner: none;
+  --shadow-glow-accent: none;
+  --shadow-glow-signal: none;
   --fs-ink: #ffffff;
   --fs-muted: #f2f2f2;
   /* THE THIRD INSTANCE of this block's recurring hole, after --fs-accent-text and
@@ -1100,10 +1129,18 @@ html.a11y-reduce-motion *::after {
   .glass-surface,
   .glass-surface-dark,
   .btn-glass,
-  .scrim-blur {
+  .scrim-blur,
+  .liquid-glass-rail,
+  .liquid-glass-pill,
+  .liquid-glass-pill--accent,
+  .liquid-glass-active-pill {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: var(--fs-surface) !important;
+  }
+
+  .liquid-glass-rail {
+    background: var(--fs-surface-inset) !important;
   }
 }
 

@@ -1,4 +1,3 @@
-import { m } from 'framer-motion';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import type React from 'react';
 
@@ -60,44 +59,46 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 // ============================================================================
 
 const variantStyles: Record<ButtonVariant, string> = {
-  // Primary — uses dedicated button tokens for dark/light visibility
+  // Primary — uses dedicated button tokens for dark/light visibility.
+  // Fine-pointer hovers live in `.ui-btn-*` (@media (hover: hover) and (pointer: fine))
+  // so touch devices never get sticky hover states.
   primary: `
+    ui-btn-primary
     bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]
-    hover:bg-[var(--btn-primary-bg-hover)]
     active:bg-[var(--btn-primary-bg-hover)]
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Secondary — surface fill, hairline border, adaptive text
   secondary: `
+    ui-btn-secondary
     bg-[var(--fs-surface)] text-[var(--fs-heading)]
     border border-[var(--color-border-strong)]
-    hover:bg-[var(--fs-surface-2)]
     active:bg-[var(--fs-surface-2)]
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Ghost — transparent with adaptive text
   ghost: `
+    ui-btn-ghost
     bg-transparent text-[var(--fs-heading)]
-    hover:bg-[var(--fs-surface-2)]
     active:bg-[var(--fs-surface-2)]
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Glass — surface translucent, adaptive text
   glass: `
+    ui-btn-glass
     glass-control bg-[var(--fs-surface)]/80 text-[var(--fs-heading)]
     border border-[var(--color-border)]
-    hover:bg-[var(--fs-surface-2)]
     active:bg-[var(--fs-surface-2)]
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Danger — error fill (destructive ≠ warn) with per-mode AA ink
   danger: `
+    ui-btn-danger
     bg-[var(--color-error)] text-[var(--color-ink-on-error)]
-    hover:brightness-90
     active:brightness-90
     disabled:opacity-50 disabled:cursor-not-allowed
   `,
@@ -107,23 +108,23 @@ const variantStyles: Record<ButtonVariant, string> = {
   // relying on hover:text- to colour the mint press left --fs-heading (near-white
   // in dark) on the mint fill at 1.50:1. active: now states both fill and ink.
   pill: `
+    ui-btn-pill
     bg-[var(--fs-surface-2)] text-[var(--fs-heading)]
     border border-transparent
-    hover:bg-[var(--fs-accent)] hover:text-[var(--color-ink-on-accent)]
     active:bg-[var(--fs-accent)] active:text-[var(--color-ink-on-accent)]
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Card-action — white pill on hero card (preview's hero-card CTA)
   'card-action': `
-    hover:brightness-95
+    ui-btn-card-action
     active:brightness-90
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
 
   // Start — accent gradient start workout button
   start: `
-    hover:brightness-105
+    ui-btn-start
     active:brightness-95
     disabled:opacity-40 disabled:cursor-not-allowed
   `,
@@ -154,9 +155,10 @@ const variantStyles: Record<ButtonVariant, string> = {
 type EditorialVariant = 'editorial' | 'editorial-secondary' | 'editorial-ghost';
 
 const EDITORIAL_BASE =
-  'h-[52px] px-6 text-[17px] font-semibold tracking-[-0.01em] transition-ui duration-150 ' +
-  'focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 ' +
+  'ui-btn-base h-[52px] px-6 text-[17px] font-semibold tracking-normal whitespace-nowrap ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] ' +
+  'focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] ' +
+  'disabled:opacity-40 disabled:cursor-not-allowed ' +
   'inline-flex items-center justify-center gap-3 cursor-pointer';
 
 const EDITORIAL_SHARED_STYLE: React.CSSProperties = {
@@ -206,9 +208,11 @@ const FS_BASE_STYLE: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
   fontSize: 17,
   fontWeight: 600,
-  letterSpacing: '-0.01em',
+  letterSpacing: 'normal',
+  whiteSpace: 'nowrap',
   border: 'none',
-  transition: 'filter 150ms ease, transform 150ms ease, box-shadow 150ms ease',
+  transition:
+    'filter 150ms ease, transform 120ms var(--ease-out), box-shadow 150ms var(--ease-out)',
   userSelect: 'none',
 };
 
@@ -292,7 +296,7 @@ export const Button: React.FC<ButtonProps> = ({
         type="button"
         disabled={disabled || busy}
         aria-busy={busy || undefined}
-        className={`${EDITORIAL_BASE} active:scale-[0.96] motion-reduce:active:scale-100 ${decorClass} ${fullWidth ? 'w-full' : ''} ${className}`}
+        className={`${EDITORIAL_BASE} ${decorClass} ${fullWidth ? 'w-full' : ''} ${className}`}
         // Lock the rendered height so swapping in the spinner can't collapse the
         // button; EDITORIAL_BASE is h-[52px] so we mirror that as the floor.
         style={{ minHeight: 52, ...editorialStyles[variant], ...style }}
@@ -301,7 +305,7 @@ export const Button: React.FC<ButtonProps> = ({
         {busy ? (
           <Loader2
             size={18}
-            className="animate-spin motion-reduce:animate-none"
+            className="shrink-0 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
         ) : null}
@@ -317,7 +321,7 @@ export const Button: React.FC<ButtonProps> = ({
         type="button"
         disabled={disabled || busy}
         aria-busy={busy || undefined}
-        className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 active:scale-[0.96] motion-reduce:active:scale-100${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
+        className={`ui-btn-base whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]${variant === 'fs-glass' ? ' glass-control' : ''}${className ? ` ${className}` : ''}`}
         style={{
           ...FS_BASE_STYLE,
           cursor: disabled || busy ? 'not-allowed' : 'pointer',
@@ -329,7 +333,7 @@ export const Button: React.FC<ButtonProps> = ({
         {busy ? (
           <Loader2
             size={18}
-            className="animate-spin motion-reduce:animate-none"
+            className="shrink-0 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
         ) : null}
@@ -339,19 +343,17 @@ export const Button: React.FC<ButtonProps> = ({
   }
 
   return (
-    <m.button
+    <button
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      whileHover={{ scale: disabled || busy ? 1 : 1.01 }}
-      whileTap={{ scale: disabled || busy ? 1 : 0.96 }}
-      transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
       className={`
+        ui-btn-base group
         relative inline-flex items-center justify-center cursor-pointer
-        font-[var(--font-body)] font-semibold tracking-[-0.01em]
-        transition-colors duration-150
+        whitespace-nowrap touch-manipulation
+        font-[var(--font-body)] font-semibold tracking-normal
         focus-visible:outline-none
         focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]
-        focus-visible:ring-offset-0
+        focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)]
         disabled:pointer-events-none
         ${variantStyles[variant]}
         ${sizeStyles[size]}
@@ -392,23 +394,20 @@ export const Button: React.FC<ButtonProps> = ({
               : { fontFamily: 'var(--font-body)', borderRadius: 9999 }),
         ...style,
       }}
-      {...(props as Omit<
-        React.ButtonHTMLAttributes<HTMLButtonElement>,
-        keyof import('framer-motion').MotionProps
-      >)}
+      {...props}
     >
       {busy ? (
         <>
           {/* Spinner inherits currentColor; sharp edges via border-current */}
           <span
-            className="w-[18px] h-[18px] border-2 border-current border-t-transparent rounded-full animate-spin motion-reduce:animate-none"
+            className="shrink-0 w-[18px] h-[18px] border-2 border-current border-t-transparent rounded-full animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
           {loadingLabel ? <span className="ms-1.5">{loadingLabel}</span> : null}
         </>
       ) : (
         <>
-          {icon && <span className={children ? 'me-1.5' : ''}>{icon}</span>}
+          {icon && <span className={`shrink-0 ${children ? 'me-1.5' : ''}`}>{icon}</span>}
 
           {children}
 
@@ -416,7 +415,7 @@ export const Button: React.FC<ButtonProps> = ({
           {arrowIcon && (
             <span
               className="
-              ms-1.5 w-7 h-7
+              shrink-0 ms-1.5 w-7 h-7
               bg-[var(--fs-accent)] text-[var(--color-ink-on-accent)]
               flex items-center justify-center
             "
@@ -431,7 +430,7 @@ export const Button: React.FC<ButtonProps> = ({
           )}
         </>
       )}
-    </m.button>
+    </button>
   );
 };
 
