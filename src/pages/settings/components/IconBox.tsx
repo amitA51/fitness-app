@@ -29,7 +29,10 @@ export function IconBox({ children, tone = 'surface' }: IconBoxProps) {
         };
 
   return (
+    // Keep explicit `w-8 h-8` and inline palette/borderRadius: pinned by
+    // src/components/ui/__tests__/SettingsRow.test.tsx (`.w-8.h-8` selector).
     <div
+      aria-hidden="true"
       className="w-8 h-8 shrink-0 flex items-center justify-center"
       style={{ ...palette, borderRadius: 12 }}
     >

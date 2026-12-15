@@ -47,7 +47,7 @@ export function CloudSyncDirectional({
             textAlign: 'start',
           }}
         >
-          סנכרון בכיוון אחד. בחרו בזה רק אם אתם יודעים איזה צד מעודכן — הצד השני יידרס.
+          סנכרון בכיוון אחד. בחרו בזה רק אם אתם יודעים איזה צד מעודכן, כי הצד השני יידרס.
         </p>
 
         {/* Directional pair — equal secondary siblings, mirrored up/down icons */}

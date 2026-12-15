@@ -35,12 +35,12 @@ vi.mock('../../../../components/ui/ConfirmDialog', () => ({
     onConfirm: () => void;
   }) =>
     isOpen ? (
-      <div role="alertdialog" aria-label={title}>
+      <dialog open role="alertdialog" aria-label={title}>
         {description}
         <button type="button" onClick={onConfirm}>
           אישור
         </button>
-      </div>
+      </dialog>
     ) : null,
 }));
 
@@ -85,7 +85,7 @@ describe('DangerZoneSection · signed in', () => {
     const del = screen.getByRole('button', { name: 'מחיקת החשבון לצמיתות' });
     expect(del).toBeDisabled();
 
-    await userEvent.type(screen.getByLabelText('כתובת הדוא"ל של החשבון'), 'lifter@example.com');
+    await userEvent.type(screen.getByLabelText('כתובת הדוא״ל של החשבון'), 'lifter@example.com');
     expect(del).not.toBeDisabled();
   });
 

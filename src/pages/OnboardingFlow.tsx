@@ -32,6 +32,7 @@ import { JoinedCoachLine } from './onboarding/components/JoinedCoachLine';
 import { OnboardingDesktopRail } from './onboarding/components/OnboardingDesktopRail';
 import { ProgressDots } from './onboarding/components/ProgressDots';
 import { answersFrom, routeForPick } from './onboarding/firstWorkout';
+import './onboarding/onboarding.css';
 import { EquipmentStep } from './onboarding/steps/EquipmentStep';
 import { FirstWorkoutStep } from './onboarding/steps/FirstWorkoutStep';
 import { GoalsStep } from './onboarding/steps/GoalsStep';
@@ -237,11 +238,9 @@ export default function OnboardingFlow({
   return (
     <MotionConfig reducedMotion={motionConfigMode}>
       <div
-        className="fixed inset-0 min-h-screen min-h-[100dvh] z-overlay flex flex-col"
-        style={{
-          background: 'var(--fs-bg)',
-        }}
+        className="onboarding-shell fixed inset-0 min-h-screen min-h-[100dvh] z-overlay flex flex-col"
         dir="rtl"
+        lang="he"
       >
         {/* Top row: skip on every question screen (the end screen has its own
             "אחר כך"), and for a trainee who joined a coach, the line that says
@@ -253,19 +252,7 @@ export default function OnboardingFlow({
                 <button
                   type="button"
                   onClick={() => setShowSkipConfirm(true)}
-                  className="focus-ring shrink-0 rounded-xl hover:bg-[var(--fs-overlay-hover)] hover:text-[var(--fs-ink)] active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,color,transform] duration-150"
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: 'var(--fs-muted)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    minHeight: '44px',
-                    minWidth: '44px',
-                    paddingInline: 12,
-                  }}
+                  className="onboarding-skip-btn focus-ring shrink-0 rounded-xl hover:bg-[var(--fs-overlay-hover)] hover:text-[var(--fs-ink)] active:scale-[0.97] motion-reduce:active:scale-100 transition-[background-color,color,transform] duration-150"
                 >
                   דלגו
                 </button>
@@ -292,7 +279,7 @@ export default function OnboardingFlow({
 
           <div
             ref={stepPanelRef}
-            className="flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6 lg:bg-[var(--fs-surface)] lg:border lg:border-[var(--color-border)] lg:shadow-[var(--shadow-elevated)]"
+            className="onboarding-step-panel flex-1 flex flex-col overflow-hidden w-full max-w-xl mx-auto lg:max-w-none lg:col-span-8 lg:rounded-3xl lg:p-6 lg:bg-[var(--fs-surface)] lg:border lg:border-[var(--color-border)] lg:shadow-[var(--shadow-elevated)]"
           >
             {/* RTL-safe step progress bar filling from inline-start */}
             {!isEndScreen && <ProgressDots currentStep={currentStep} totalSteps={questionCount} />}
@@ -317,10 +304,7 @@ export default function OnboardingFlow({
 
             {/* Navigation - thumb zone optimized. The end screen renders its own. */}
             {!isEndScreen && (
-              <div
-                className="px-4 pb-4 pt-2 w-full"
-                style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
-              >
+              <div className="onboarding-nav-bar px-4 pb-4 pt-2 w-full">
                 {/* Validation hint — explains why "הבא" is disabled. Polite live
                     region so screen readers announce the requirement when it changes. */}
                 <div aria-live="polite" className="min-h-[20px] mb-2 px-1">
@@ -330,13 +314,7 @@ export default function OnboardingFlow({
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 13,
-                        color: 'var(--fs-muted)',
-                        textAlign: 'center',
-                        margin: 0,
-                      }}
+                      className="onboarding-validation-hint"
                     >
                       {hint}
                     </m.p>
@@ -345,28 +323,23 @@ export default function OnboardingFlow({
                 <div className="flex items-center gap-3">
                   {currentStep > 0 && (
                     <Button
+                      type="button"
                       variant="secondary"
                       onClick={goBack}
                       aria-label="חזרה לשלב הקודם"
-                      className="shrink-0 !px-0"
-                      style={{
-                        width: 56,
-                        height: 56,
-                        minHeight: 56,
-                        borderRadius: 'var(--radius-full)',
-                      }}
+                      className="onboarding-back-btn shrink-0 !px-0"
                     >
                       <ChevronRight size={24} className="ltr:rotate-180" aria-hidden="true" />
                     </Button>
                   )}
                   <Button
+                    type="button"
                     variant="editorial"
                     onClick={handleNext}
                     disabled={!canProceed()}
                     aria-describedby={hint ? hintId : undefined}
                     fullWidth
-                    className="flex-1"
-                    style={{ minHeight: '56px', height: '56px' }}
+                    className="onboarding-next-btn flex-1"
                   >
                     {isLastStep ? 'סיום' : 'הבא'}
                     <ChevronLeft size={22} className="ltr:rotate-180" aria-hidden="true" />
@@ -382,7 +355,7 @@ export default function OnboardingFlow({
         isOpen={showSkipConfirm}
         variant="warning"
         title="לדלג בינתיים?"
-        description='אפשר להשלים את הפרטים בכל רגע בהגדרות, במקטע "פרטים אישיים".'
+        description="אפשר להשלים את הפרטים בכל רגע בהגדרות, במקטע ״פרטים אישיים״."
         confirmLabel="דלגו"
         cancelLabel="נמשיך"
         onConfirm={() => {

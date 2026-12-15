@@ -162,14 +162,18 @@ export function useSettingsState() {
   // Resolve initial push-enabled state: supported + permission granted + active SW subscription
   useEffect(() => {
     if (!isPushSupported() || Notification.permission !== 'granted') return;
+    let active = true;
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => {
-        if (sub) setPushEnabled(true);
+        if (active && sub) setPushEnabled(true);
       })
       .catch((err) => {
         logger.app.warn('useSettingsState: push subscription check failed', err);
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // ── Autosave entry points exposed to the sections ──────────────────────────

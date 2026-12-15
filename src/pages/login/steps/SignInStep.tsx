@@ -3,22 +3,102 @@
  */
 
 import { m } from 'framer-motion';
-import { AlertCircle, ChevronRight, LogIn, Mail } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { ChevronRight, LogIn, Mail } from 'lucide-react';
+import { useCallback, useReducer } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { AnnualPasswordInput } from '../../../components/ui/AnnualPasswordInput';
 import { Button } from '../../../components/ui/Button';
-import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { type AuthErrorKind, authErrorMessage } from '../../../services/authErrors';
 import { resendSignUpConfirmation, signIn } from '../../../services/supabaseAuth';
 import { logger } from '../../../utils/logger';
+import { cn } from '../../../utils/styles';
 import { slideFromRight, staggerContainer, staggerItem } from '../animations';
+import { AuthErrorBanner } from '../components/AuthErrorBanner';
+import { AuthStepHeader } from '../components/AuthStepHeader';
 import { GhostLink } from '../components/GhostLink';
 import { PrimaryActionRow } from '../components/PrimaryActionRow';
+import '../login.css';
 import type { SignInFormData, ValidationErrors } from '../types';
 
 const RESEND_SENT_TEXT = 'שלחנו קישור אימות חדש. פתחו את המייל ולחצו על הקישור.';
 const RESEND_FAILED_TEXT = 'השליחה נכשלה. נסו שוב בעוד רגע.';
+
+interface SignInState {
+  form: SignInFormData;
+  errors: ValidationErrors;
+  loading: boolean;
+  generalError: string;
+  // Signed up, never confirmed: the sign-in screen is where such a user comes
+  // back, often after the first email expired or got lost.
+  unconfirmedEmail: string | null;
+  resendStatus: 'idle' | 'sending' | 'sent' | 'error';
+  resendErrorKind: AuthErrorKind | null;
+}
+
+type SignInAction =
+  | { type: 'setField'; field: 'email' | 'password'; value: string }
+  | { type: 'setValidationErrors'; errors: ValidationErrors }
+  | { type: 'setGeneralError'; message: string }
+  | { type: 'submitStart' }
+  | { type: 'submitFailed'; message: string; unconfirmedEmail: string | null }
+  | { type: 'submitFinish' }
+  | { type: 'resendStart' }
+  | { type: 'resendSent' }
+  | { type: 'resendError'; errorKind: AuthErrorKind | null };
+
+const INITIAL_STATE: SignInState = {
+  form: { email: '', password: '', showPassword: false },
+  errors: {},
+  loading: false,
+  generalError: '',
+  unconfirmedEmail: null,
+  resendStatus: 'idle',
+  resendErrorKind: null,
+};
+
+function signInReducer(state: SignInState, action: SignInAction): SignInState {
+  switch (action.type) {
+    case 'setField': {
+      const nextErrors = { ...state.errors };
+      delete nextErrors[action.field];
+      return {
+        ...state,
+        form: { ...state.form, [action.field]: action.value },
+        errors: nextErrors,
+        generalError: '',
+      };
+    }
+    case 'setValidationErrors':
+      return { ...state, errors: action.errors };
+    case 'setGeneralError':
+      return { ...state, generalError: action.message };
+    case 'submitStart':
+      return {
+        ...state,
+        loading: true,
+        generalError: '',
+        unconfirmedEmail: null,
+        resendStatus: 'idle',
+        resendErrorKind: null,
+      };
+    case 'submitFailed':
+      return {
+        ...state,
+        generalError: action.message,
+        unconfirmedEmail: action.unconfirmedEmail,
+      };
+    case 'submitFinish':
+      return { ...state, loading: false };
+    case 'resendStart':
+      return { ...state, resendStatus: 'sending', resendErrorKind: null };
+    case 'resendSent':
+      return { ...state, resendStatus: 'sent' };
+    case 'resendError':
+      return { ...state, resendStatus: 'error', resendErrorKind: action.errorKind };
+    default:
+      return state;
+  }
+}
 
 interface SignInStepProps {
   onBack: () => void;
@@ -35,21 +115,9 @@ export function SignInStep({
   onSwitchToSignUp,
   isSupabaseConfigured,
 }: SignInStepProps) {
-  const [form, setForm] = useState<SignInFormData>({
-    email: '',
-    password: '',
-    showPassword: false,
-  });
-  const [errors, setErrors] = useState<ValidationErrors>({});
-  const [loading, setLoading] = useState(false);
-  const [generalError, setGeneralError] = useState('');
-  // Signed up, never confirmed: the sign-in screen is where such a user comes
-  // back, often after the first email expired or got lost. It was a dead end —
-  // "the email is not confirmed yet" with no way to get a new link.
-  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
-  const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [resendErrorKind, setResendErrorKind] = useState<AuthErrorKind | null>(null);
-  const reducedMotion = useReducedMotion();
+  const [state, dispatch] = useReducer(signInReducer, INITIAL_STATE);
+  const { form, errors, loading, generalError, unconfirmedEmail, resendStatus, resendErrorKind } =
+    state;
 
   const validate = useCallback((): boolean => {
     const newErrors: ValidationErrors = {};
@@ -61,55 +129,55 @@ export function SignInStep({
     if (!form.password) {
       newErrors.password = 'סיסמה היא שדה חובה';
     }
-    setErrors(newErrors);
+    dispatch({ type: 'setValidationErrors', errors: newErrors });
     return Object.keys(newErrors).length === 0;
-  }, [form]);
+  }, [form.email, form.password]);
 
-  const handleSubmit = useCallback(
+  const handleSignInSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!validate()) return;
+      if (loading || !validate()) return;
 
       if (!isSupabaseConfigured) {
-        setGeneralError('ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך במצב אורח.');
+        dispatch({
+          type: 'setGeneralError',
+          message: 'ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך במצב אורח.',
+        });
         return;
       }
 
-      setLoading(true);
-      setGeneralError('');
-      setUnconfirmedEmail(null);
-      setResendStatus('idle');
-
+      dispatch({ type: 'submitStart' });
       // finally: whatever happens below, the button must not keep spinning.
       try {
         const email = form.email.trim();
         const { error, errorKind } = await signIn(email, form.password);
         if (error) {
           if (errorKind === 'unknown') logger.auth.warn('Unrecognized sign-in error', error);
-          setGeneralError(authErrorMessage(errorKind));
-          if (errorKind === 'email_not_confirmed') setUnconfirmedEmail(email);
+          dispatch({
+            type: 'submitFailed',
+            message: authErrorMessage(errorKind),
+            unconfirmedEmail: errorKind === 'email_not_confirmed' ? email : null,
+          });
           return;
         }
         onSuccess();
       } finally {
-        setLoading(false);
+        dispatch({ type: 'submitFinish' });
       }
     },
-    [form, validate, isSupabaseConfigured, onSuccess]
+    [loading, form.email, form.password, validate, isSupabaseConfigured, onSuccess]
   );
 
-  const handleResend = useCallback(async () => {
+  const handleResendConfirmation = useCallback(async () => {
     if (!unconfirmedEmail || resendStatus === 'sending' || resendStatus === 'sent') return;
-    setResendStatus('sending');
-    setResendErrorKind(null);
+    dispatch({ type: 'resendStart' });
     const { error, errorKind } = await resendSignUpConfirmation(unconfirmedEmail);
     if (error) {
       logger.auth.warn('Resend confirmation from sign-in failed', error);
-      setResendErrorKind(errorKind);
-      setResendStatus('error');
+      dispatch({ type: 'resendError', errorKind });
       return;
     }
-    setResendStatus('sent');
+    dispatch({ type: 'resendSent' });
   }, [unconfirmedEmail, resendStatus]);
 
   return (
@@ -122,72 +190,27 @@ export function SignInStep({
         </GhostLink>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
+      <form onSubmit={handleSignInSubmit} noValidate className="flex flex-col flex-1">
         <m.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
-          className="flex flex-col gap-5 px-5 py-5 flex-1"
+          className="flex flex-col gap-5 p-5 flex-1"
         >
-          <m.div variants={staggerItem}>
-            {/* Icon badge — Emil's rule: never scale(0), settle critically damped */}
-            <m.div
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-              transition={
-                reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.28 }
-              }
-              className="w-12 h-12 flex items-center justify-center mb-3.5"
-              style={{
-                background: 'var(--fs-accent)',
-                borderRadius: 14,
-                boxShadow: 'inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-              }}
-            >
-              <LogIn
-                size={23}
-                className="rtl:-scale-x-100"
-                style={{ color: 'var(--color-ink-on-accent)' }}
-                aria-hidden="true"
-              />
-            </m.div>
-            <h2
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: '26px',
-                color: 'var(--fs-ink)',
-                letterSpacing: '-0.015em',
-                lineHeight: 1.15,
-                margin: 0,
-              }}
-            >
-              התחברות
-            </h2>
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '14px',
-                color: 'var(--fs-muted)',
-                margin: '6px 0 0',
-                lineHeight: 1.5,
-              }}
-            >
-              הזינו דוא״ל וסיסמה כדי להיכנס לחשבון.
-            </p>
-          </m.div>
+          <AuthStepHeader
+            icon={LogIn}
+            iconClassName="rtl:-scale-x-100"
+            title="התחברות"
+            subtitle="הזינו דוא״ל וסיסמה כדי להיכנס לחשבון."
+          />
 
           <m.div variants={staggerItem}>
             <AnnualInput
-              label={'דוא"ל'}
+              label="דוא״ל"
               type="email"
               inputMode="email"
               value={form.email}
-              onChange={(val) => {
-                setForm((f) => ({ ...f, email: val }));
-                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-                if (generalError) setGeneralError('');
-              }}
+              onChange={(value) => dispatch({ type: 'setField', field: 'email', value })}
               placeholder="name@example.co.il"
               icon={<Mail size={16} aria-hidden="true" />}
               error={errors.email}
@@ -201,11 +224,7 @@ export function SignInStep({
             <AnnualPasswordInput
               label="סיסמה"
               value={form.password}
-              onChange={(val) => {
-                setForm((f) => ({ ...f, password: val }));
-                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-                if (generalError) setGeneralError('');
-              }}
+              onChange={(value) => dispatch({ type: 'setField', field: 'password', value })}
               placeholder="••••••••"
               error={errors.password}
               autoComplete="current-password"
@@ -218,19 +237,7 @@ export function SignInStep({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="focus-ring inline-flex items-center transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                minHeight: '44px',
-                minWidth: '44px',
-                fontFamily: 'var(--font-body)',
-                fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--fs-link)',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '8px 0',
-              }}
+              className="login-link-btn focus-ring inline-flex items-center transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100"
             >
               שכחתי סיסמה
             </button>
@@ -238,105 +245,47 @@ export function SignInStep({
 
           {/* General error — crisp semantic surface card */}
           {generalError && (
-            <m.div
-              variants={staggerItem}
-              role="alert"
-              className="p-3.5 flex items-start gap-3"
-              style={{
-                background: 'var(--color-error-muted)',
-                border: '1px solid var(--color-error)',
-                borderRadius: 'var(--radius-lg)',
-              }}
-            >
-              <AlertCircle
-                size={18}
-                style={{ color: 'var(--color-error-fg)', flexShrink: 0, marginTop: '1px' }}
-                aria-hidden="true"
-              />
-              <div className="flex-1 flex flex-col gap-1">
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: '14px',
-                    color: 'var(--color-error-fg)',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {generalError}
-                </p>
-                {unconfirmedEmail && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void handleResend()}
-                      disabled={resendStatus === 'sending' || resendStatus === 'sent'}
-                      className="focus-ring self-start transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100 disabled:hover:opacity-100 disabled:active:scale-100"
-                      style={{
-                        minHeight: '44px',
-                        minWidth: '44px',
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        fontFamily: 'var(--font-body)',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        color:
-                          resendStatus === 'sent' ? 'var(--fs-muted)' : 'var(--fs-accent-text)',
-                        cursor:
-                          resendStatus === 'sending' || resendStatus === 'sent'
-                            ? 'default'
-                            : 'pointer',
-                      }}
-                    >
-                      {resendStatus === 'sending' ? 'שולחים…' : 'שלחו לי קישור אימות חדש'}
-                    </button>
-                    {/* The outcome of the resend, announced without moving focus. */}
-                    <p
-                      aria-live="polite"
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: '13px',
-                        color:
-                          resendStatus === 'error' ? 'var(--color-error-fg)' : 'var(--fs-muted)',
-                        lineHeight: 1.5,
-                        margin: 0,
-                      }}
-                    >
-                      {resendStatus === 'sent'
-                        ? RESEND_SENT_TEXT
-                        : resendStatus === 'error'
-                          ? resendErrorKind && resendErrorKind !== 'unknown'
-                            ? authErrorMessage(resendErrorKind)
-                            : RESEND_FAILED_TEXT
-                          : ''}
-                    </p>
-                  </>
-                )}
-              </div>
-            </m.div>
+            <AuthErrorBanner message={generalError}>
+              {unconfirmedEmail && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleResendConfirmation()}
+                    disabled={resendStatus === 'sending' || resendStatus === 'sent'}
+                    className={cn(
+                      'login-resend-btn focus-ring self-start transition-[opacity,transform] duration-150 hover:opacity-80 active:scale-[0.98] motion-reduce:active:scale-100 disabled:hover:opacity-100 disabled:active:scale-100',
+                      resendStatus === 'sent' && 'login-resend-btn--muted'
+                    )}
+                  >
+                    {resendStatus === 'sending' ? 'שולחים…' : 'שלחו לי קישור אימות חדש'}
+                  </button>
+                  {/* The outcome of the resend, announced without moving focus. */}
+                  <p
+                    aria-live="polite"
+                    className={cn(
+                      'login-resend-status',
+                      resendStatus === 'error' && 'login-resend-status--error'
+                    )}
+                  >
+                    {resendStatus === 'sent'
+                      ? RESEND_SENT_TEXT
+                      : resendStatus === 'error'
+                        ? resendErrorKind && resendErrorKind !== 'unknown'
+                          ? authErrorMessage(resendErrorKind)
+                          : RESEND_FAILED_TEXT
+                        : ''}
+                  </p>
+                </>
+              )}
+            </AuthErrorBanner>
           )}
 
           {/* Cloud sign-in unavailable. Deliberately says nothing about which
               environment variables are missing: that is an operator detail and
               belongs in the console, not in a customer-facing screen. */}
           {!isSupabaseConfigured && (
-            <m.div
-              variants={staggerItem}
-              className="p-4"
-              role="status"
-              style={{
-                background: 'var(--fs-accent)',
-                color: 'var(--color-ink-on-accent)',
-                borderRadius: 12,
-              }}
-            >
-              <p
-                style={{
-                  fontFamily: 'var(--font-hebrew)',
-                  fontSize: '13px',
-                  lineHeight: 1.5,
-                }}
-              >
+            <m.div variants={staggerItem} className="login-offline-notice p-4" role="status">
+              <p className="login-offline-text">
                 ההתחברות לחשבון אינה זמינה כרגע. אפשר להמשיך במצב אורח ולהתחבר מאוחר יותר, או לפנות
                 לתמיכה אם זה נמשך.
               </p>
@@ -356,23 +305,12 @@ export function SignInStep({
             התחברות
           </Button>
           {onSwitchToSignUp && (
-            <p
-              className="text-center m-0"
-              style={{ fontFamily: 'var(--font-body)', fontSize: 13.5, color: 'var(--fs-muted)' }}
-            >
+            <p className="login-switch-prompt text-center m-0">
               חדשים כאן?{' '}
               <button
                 type="button"
                 onClick={onSwitchToSignUp}
-                className="focus-ring font-semibold hover:underline active:scale-[0.98] motion-reduce:active:scale-100"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: '6px 4px',
-                  minHeight: 44,
-                  color: 'var(--fs-accent-text)',
-                  cursor: 'pointer',
-                }}
+                className="login-switch-btn focus-ring font-semibold hover:underline active:scale-[0.98] motion-reduce:active:scale-100"
               >
                 יצירת חשבון חדש
               </button>

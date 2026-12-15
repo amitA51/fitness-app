@@ -5,10 +5,11 @@ import { ActivityIcon } from '../../../components/cardio/ActivityIcon';
 import { getBuiltInWorkoutTemplates } from '../../../data/builtInWorkoutTemplates';
 import { isSupabaseConfigured } from '../../../lib/supabase';
 import type { FirstWorkoutPick } from '../../../services/trainingProfile';
-import { cardioActivityConfig } from '../../../utils/cardio';
+import { cardioActivityConfig } from '../../../utils/cardio/activities';
 import { isGuestDevice, requestSignUpForm } from '../../login/firstLaunch';
 import { StepFrame } from '../components/Choice';
 import { StepHeader } from '../components/ProgressDots';
+import '../onboarding.css';
 
 interface FirstWorkoutStepProps {
   /** null = no built-in template to offer; only "אחר כך" is shown. */
@@ -21,12 +22,6 @@ interface FirstWorkoutStepProps {
   onBack: () => void;
   direction?: number;
 }
-
-const meta = {
-  fontFamily: 'var(--font-body)',
-  fontSize: 14,
-  color: 'var(--fs-muted)',
-} as const;
 
 /**
  * The end of onboarding is a workout to start, not a recap. One card, one
@@ -43,7 +38,13 @@ export function FirstWorkoutStep({
   direction = 1,
 }: FirstWorkoutStepProps) {
   const firstName = name.trim().split(/\s+/)[0] ?? '';
-  const title = firstName ? `${firstName}, הכול מוכן` : 'הכול מוכן';
+  const title = firstName ? (
+    <>
+      <bdi>{firstName}</bdi>, הכול מוכן
+    </>
+  ) : (
+    'הכול מוכן'
+  );
   const titleId = useId();
   // Read once: guest mode cannot change while this screen is up, and the
   // screen renders outside AuthProvider in tests.
@@ -65,36 +66,13 @@ export function FirstWorkoutStep({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.26, ease: [0.23, 1, 0.32, 1] }}
             aria-labelledby={titleId}
-            className="p-5"
-            style={{
-              background:
-                'linear-gradient(180deg, color-mix(in srgb, var(--fs-accent) 9%, var(--fs-surface)) 0%, var(--fs-surface) 44%)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border))',
-              boxShadow: 'var(--elevation-2), inset 0 0.5px 0 var(--fs-surface-shine-strong)',
-              borderRadius: 'var(--radius-2xl)',
-            }}
+            className="onboarding-workout-card p-5"
           >
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                fontWeight: 600,
-                color: 'var(--fs-muted)',
-                margin: 0,
-              }}
-            >
-              האימון הראשון שלכם
-            </p>
+            <p className="onboarding-workout-eyebrow">האימון הראשון שלכם</p>
             <div className="flex items-center gap-3 mt-3">
               <span
-                className="w-12 h-12 flex items-center justify-center shrink-0"
+                className="onboarding-workout-icon size-12 flex items-center justify-center shrink-0"
                 aria-hidden="true"
-                style={{
-                  background: 'var(--fs-panel)',
-                  color: 'var(--fs-accent)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 12,
-                }}
               >
                 {pick.kind === 'cardio' ? (
                   <ActivityIcon activity={pick.activity} />
@@ -102,23 +80,14 @@ export function FirstWorkoutStep({
                   <Dumbbell size={24} />
                 )}
               </span>
-              <h3
-                id={titleId}
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 600,
-                  fontSize: 22,
-                  color: 'var(--fs-ink)',
-                  margin: 0,
-                }}
-              >
+              <h3 id={titleId} className="onboarding-workout-title">
                 {pick.kind === 'cardio' ? cardioActivityConfig(pick.activity).label : pick.name}
               </h3>
             </div>
 
             {pick.kind === 'template' ? (
               <div className="space-y-3 mt-4">
-                <div className="flex items-center gap-4" style={meta}>
+                <div className="onboarding-workout-meta flex items-center gap-4">
                   <span className="flex items-center gap-1.5">
                     <ListChecks size={16} aria-hidden="true" />
                     <span className="kinetic-number" dir="ltr">
@@ -141,31 +110,21 @@ export function FirstWorkoutStep({
                 </div>
                 {previewExercises.length > 0 && (
                   <div
-                    className="flex flex-wrap gap-1.5 pt-3"
-                    style={{ borderTop: '1px solid var(--color-separator)' }}
+                    className="onboarding-workout-preview-list flex flex-wrap gap-1.5 pt-3"
                     aria-label="תצוגה מקדימה של תרגילים באימון"
                   >
                     {previewExercises.slice(0, 4).map((exName) => (
                       <span
                         key={exName}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium"
-                        style={{
-                          background: 'var(--fs-surface-2)',
-                          border: '1px solid var(--color-border)',
-                          color: 'var(--fs-ink)',
-                        }}
+                        className="onboarding-workout-pill px-2.5 py-1 rounded-lg text-xs font-medium"
                       >
                         {exName}
                       </span>
                     ))}
                     {previewExercises.length > 4 && (
                       <span
-                        className="kinetic-number px-2 py-1 rounded-lg text-xs font-semibold"
+                        className="onboarding-workout-pill-more kinetic-number px-2 py-1 rounded-lg text-xs font-semibold"
                         dir="ltr"
-                        style={{
-                          background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
-                          color: 'var(--fs-accent-text)',
-                        }}
                       >
                         +{previewExercises.length - 4}
                       </span>
@@ -174,7 +133,7 @@ export function FirstWorkoutStep({
                 )}
               </div>
             ) : (
-              <p className="mt-4" style={{ ...meta, margin: 0, marginTop: 16 }}>
+              <p className="onboarding-workout-meta mt-4 mb-0">
                 נמדוד זמן ומרחק. אפשר לעצור ולשמור בכל רגע.
               </p>
             )}
@@ -186,7 +145,7 @@ export function FirstWorkoutStep({
             and opens the sign-up form; skipping it costs nothing. */}
         {offerAccount && (
           <div className="mt-4 px-1 flex flex-col items-start gap-1">
-            <p style={{ ...meta, margin: 0 }}>האימונים נשמרים כרגע רק במכשיר הזה.</p>
+            <p className="onboarding-workout-meta m-0">האימונים נשמרים כרגע רק במכשיר הזה.</p>
             <button
               type="button"
               onClick={() => {
@@ -194,18 +153,7 @@ export function FirstWorkoutStep({
                 onLater();
               }}
               disabled={busy}
-              className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{
-                minHeight: 44,
-                padding: 0,
-                background: 'none',
-                border: 'none',
-                fontFamily: 'var(--font-body)',
-                fontSize: 15,
-                fontWeight: 700,
-                color: 'var(--fs-accent-text)',
-                cursor: busy ? 'default' : 'pointer',
-              }}
+              className="onboarding-soft-offer-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
             >
               שמרו את ההתקדמות בחשבון
             </button>
@@ -213,10 +161,7 @@ export function FirstWorkoutStep({
         )}
       </div>
 
-      <div
-        className="px-4 pt-2 flex flex-col gap-2"
-        style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
-      >
+      <div className="onboarding-nav-bar px-4 pt-2 flex flex-col gap-2">
         {pick && (
           <div className="flex gap-3">
             {/* Back stays reachable so an answer can still be changed. RTL:
@@ -226,8 +171,7 @@ export function FirstWorkoutStep({
               onClick={() => onBack()}
               disabled={busy}
               aria-label="חזרה לשלב הקודם"
-              className="cta-secondary focus-ring shrink-0 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{ width: 56, height: 56, minHeight: 56, padding: 0 }}
+              className="cta-secondary focus-ring shrink-0 size-14 !p-0 active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <ChevronRight size={24} className="ltr:rotate-180" aria-hidden="true" />
             </button>
@@ -236,8 +180,7 @@ export function FirstWorkoutStep({
               onClick={() => onStart()}
               disabled={busy}
               aria-busy={busy}
-              className="start-workout-btn focus-ring flex-1 active:scale-[0.98] motion-reduce:active:scale-100"
-              style={{ minHeight: 56 }}
+              className="start-workout-btn focus-ring flex-1 min-h-[56px] active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <Play size={20} aria-hidden="true" />
               התחילו עכשיו
@@ -248,8 +191,7 @@ export function FirstWorkoutStep({
           type="button"
           onClick={() => onLater()}
           disabled={busy}
-          className="cta-secondary focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-          style={{ minHeight: 48 }}
+          className="cta-secondary focus-ring min-h-[48px] active:scale-[0.98] motion-reduce:active:scale-100"
         >
           אחר כך
         </button>

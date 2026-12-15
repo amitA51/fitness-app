@@ -16,7 +16,9 @@ vi.mock('../../contexts/CoachContext', () => ({
 }));
 
 const acceptInvite = vi.fn();
-vi.mock('../../services/coach', () => ({ acceptInvite: (code: string) => acceptInvite(code) }));
+vi.mock('../../services/coach/inviteService', () => ({
+  acceptInvite: (code: string) => acceptInvite(code),
+}));
 const peekLinkedCoach = vi.fn();
 vi.mock('../../services/coach/invitePeek', () => ({
   peekLinkedCoach: (opts: unknown) => peekLinkedCoach(opts),

@@ -1,0 +1,621 @@
+/* ============================================================================
+   SETTINGS — Shared Styles (Fresh Steel Light / Obsidian Dark / Light HC / Dark HC)
+   ============================================================================
+   Reusable semantic classes for Settings and its sections, replacing repeated
+   inline style blocks while preserving full 4-state token parity, IS 5568
+   keyboard focus visibility, >=44px touch targets, and reduced-motion respect.
+   ============================================================================ */
+
+/* ── Top-level group heading ──────────────────────────────────────────────── */
+.settings-group-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: normal;
+  color: var(--fs-heading);
+  text-wrap: balance;
+  margin: 0;
+  text-align: start;
+}
+
+/* ── Shared surface card (used by sections without SettingsCard wrapper) ─── */
+.settings-surface-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
+  border-radius: var(--radius-asymmetric);
+  overflow: hidden;
+}
+
+.settings-surface-card--padded {
+  padding: 20px;
+}
+
+/* ── Desktop sticky sidebar cards & links ─────────────────────────────────── */
+.settings-sidebar-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
+  border-radius: 16px;
+}
+
+.settings-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fs-ink-muted);
+  font-family: var(--font-hebrew);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color
+    150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-nav-link[aria-current="location"] {
+  background: color-mix(in srgb, var(--fs-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--fs-accent) 26%, transparent);
+  color: var(--fs-heading);
+  font-weight: 600;
+}
+
+.settings-nav-link-indicator {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--fs-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-nav-link:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-nav-link:active {
+  transform: scale(0.98);
+}
+
+/* ── Full-width settings link cards (Paywall & Accessibility) ─────────────── */
+.settings-paywall-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  min-height: 44px;
+  background: color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 55%, var(--color-border));
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
+  text-decoration: none;
+  transition: transform 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.settings-nav-card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  min-height: 52px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
+  text-decoration: none;
+  transition: transform 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-nav-card-link:hover {
+    background: var(--fs-surface-2);
+  }
+}
+
+.settings-paywall-link:active,
+.settings-nav-card-link:active {
+  transform: scale(0.98);
+}
+
+/* ── ActionRow button ─────────────────────────────────────────────────────── */
+.settings-action-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  min-height: 52px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  text-align: start;
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-action-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.settings-action-row:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-action-row:hover:not(:disabled) {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-action-row:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* ── SettingsSelect pill wrapper ──────────────────────────────────────────── */
+.settings-select-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+/* ── Semantic <fieldset> reset for choice chip / segmented groups ─────────── */
+.settings-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.settings-segmented-group {
+  margin: 0;
+  min-inline-size: 0;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+/* ── Form inputs (Profile, Coach, Notifications time) ─────────────────────── */
+.settings-input {
+  width: 144px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 14px;
+  background-color: var(--fs-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  text-align: start;
+}
+
+.settings-input--full {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  background-color: var(--fs-bg);
+  border-radius: 10px;
+}
+
+.settings-textarea {
+  flex: 1;
+  min-height: 72px;
+  padding: 6px 10px;
+  font-size: 14px;
+  background-color: var(--fs-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  resize: vertical;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.settings-metric-input {
+  width: 84px;
+  min-height: 44px;
+  padding-block: 6px;
+  padding-inline: 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  background-color: var(--fs-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--fs-ink);
+}
+
+.settings-time-input {
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+}
+
+/* ── Buttons: accent primary, secondary pill, inline link, icon button ────── */
+.settings-accent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: none;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.settings-accent-btn--full {
+  width: 100%;
+  font-size: 15px;
+  margin-bottom: 20px;
+}
+
+.settings-accent-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.settings-accent-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.settings-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--fs-bg);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-pill-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.settings-pill-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.settings-inline-link-btn {
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: var(--fs-link);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out);
+}
+
+.settings-inline-link-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.settings-inline-link-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.settings-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: var(--fs-muted);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-icon-btn:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-icon-btn:active {
+  transform: scale(0.98);
+}
+
+.settings-secondary-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border-strong);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-secondary-chip-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.settings-secondary-chip-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* ── Choice chips & segmented controls (Notifications, ProfileEdit, WorkoutPrefs) ── */
+.settings-choice-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-choice-chip--surface {
+  background: var(--fs-bg);
+}
+
+.settings-choice-chip--day {
+  padding: 0;
+  font-size: 15px;
+}
+
+.settings-choice-chip--rest {
+  min-width: 58px;
+  font-size: 13.5px;
+}
+
+.settings-choice-chip--numeric {
+  min-width: 44px;
+}
+
+.settings-choice-chip--equipment {
+  font-size: 13.5px;
+}
+
+.settings-choice-chip[aria-pressed="true"] {
+  border-color: var(--fs-edge);
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  box-shadow: var(--nav-pill-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-choice-chip[aria-pressed="false"]:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-choice-chip:active {
+  transform: scale(0.97);
+}
+
+.settings-segment-btn {
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms
+    var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-segment-btn[aria-pressed="true"] {
+  font-weight: 700;
+  border-color: var(--fs-edge);
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  box-shadow: var(--nav-pill-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-segment-btn[aria-pressed="false"]:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-segment-btn:active {
+  transform: scale(0.97);
+}
+
+.settings-camera-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: start;
+  min-height: 62px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border-strong);
+  background: color-mix(in srgb, var(--fs-surface-2) 50%, var(--fs-surface));
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.settings-camera-card[aria-pressed="true"] {
+  border: 1.5px solid var(--fs-edge);
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  box-shadow: var(--nav-pill-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-camera-card[aria-pressed="false"]:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.settings-camera-card:active {
+  transform: scale(0.98);
+}
+
+/* ── List name, empty status output, weekly report preview ────────────────── */
+.settings-list-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fs-ink);
+}
+
+.settings-empty-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+  text-align: center;
+}
+
+.settings-report-pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fs-ink);
+  background: var(--fs-surface-2);
+  padding: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  text-align: start;
+}
+
+/* ── High-contrast parity (Light+HC & Dark+HC) ────────────────────────────── */
+html.high-contrast .settings-surface-card,
+html.high-contrast .settings-sidebar-card,
+html.high-contrast .settings-paywall-link,
+html.high-contrast .settings-nav-card-link,
+html.a11y-contrast-high .settings-surface-card,
+html.a11y-contrast-high .settings-sidebar-card,
+html.a11y-contrast-high .settings-paywall-link,
+html.a11y-contrast-high .settings-nav-card-link {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .settings-choice-chip[aria-pressed="true"],
+html.high-contrast .settings-segment-btn[aria-pressed="true"],
+html.high-contrast .settings-camera-card[aria-pressed="true"],
+html.a11y-contrast-high .settings-choice-chip[aria-pressed="true"],
+html.a11y-contrast-high .settings-segment-btn[aria-pressed="true"],
+html.a11y-contrast-high .settings-camera-card[aria-pressed="true"] {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .settings-nav-link:active,
+  .settings-paywall-link:active,
+  .settings-nav-card-link:active,
+  .settings-action-row:active,
+  .settings-accent-btn:active,
+  .settings-pill-btn:active,
+  .settings-inline-link-btn:active,
+  .settings-icon-btn:active,
+  .settings-secondary-chip-btn:active,
+  .settings-choice-chip:active,
+  .settings-segment-btn:active,
+  .settings-camera-card:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .settings-nav-link:active,
+html.reduce-motion .settings-paywall-link:active,
+html.reduce-motion .settings-nav-card-link:active,
+html.reduce-motion .settings-action-row:active,
+html.reduce-motion .settings-accent-btn:active,
+html.reduce-motion .settings-pill-btn:active,
+html.reduce-motion .settings-inline-link-btn:active,
+html.reduce-motion .settings-icon-btn:active,
+html.reduce-motion .settings-secondary-chip-btn:active,
+html.reduce-motion .settings-choice-chip:active,
+html.reduce-motion .settings-segment-btn:active,
+html.reduce-motion .settings-camera-card:active,
+html.a11y-reduce-motion .settings-nav-link:active,
+html.a11y-reduce-motion .settings-paywall-link:active,
+html.a11y-reduce-motion .settings-nav-card-link:active,
+html.a11y-reduce-motion .settings-action-row:active,
+html.a11y-reduce-motion .settings-accent-btn:active,
+html.a11y-reduce-motion .settings-pill-btn:active,
+html.a11y-reduce-motion .settings-inline-link-btn:active,
+html.a11y-reduce-motion .settings-icon-btn:active,
+html.a11y-reduce-motion .settings-secondary-chip-btn:active,
+html.a11y-reduce-motion .settings-choice-chip:active,
+html.a11y-reduce-motion .settings-segment-btn:active,
+html.a11y-reduce-motion .settings-camera-card:active {
+  transform: none;
+}

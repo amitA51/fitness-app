@@ -23,6 +23,7 @@ import {
   listActivePrices,
 } from '../../../services/billing/checkoutService';
 import { logger } from '../../../utils/logger';
+import '../paywall.css';
 
 type PanelState = 'loading' | 'ready' | 'unavailable' | 'redirecting';
 
@@ -127,51 +128,20 @@ export function PurchasePanel({ onAvailabilityChange }: Props) {
               aria-checked={active}
               disabled={busy}
               onClick={() => setSelected(price.priceKey)}
-              className="w-full flex items-center justify-between gap-3 transition-ui"
-              style={{
-                minHeight: 64,
-                paddingInline: 'var(--space-4)',
-                borderRadius: 'var(--radius-asymmetric)',
-                background: active ? 'var(--fs-surface-2)' : 'var(--fs-surface)',
-                border: `1px solid ${active ? 'var(--fs-accent)' : 'var(--color-separator)'}`,
-                cursor: busy ? 'not-allowed' : 'pointer',
-                textAlign: 'start',
-              }}
+              className={`purchase-plan-option focus-ring w-full flex items-center justify-between gap-3 ${
+                active ? 'purchase-plan-option--active' : ''
+              }`}
             >
               <span className="flex flex-col gap-0.5">
-                <span
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: 15,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
+                <span className="purchase-plan-title">
                   מסלול {INTERVAL_LABEL[price.billingInterval]}
                 </span>
-                <span
-                  dir="ltr"
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    color: 'var(--fs-muted)',
-                  }}
-                >
+                <span dir="ltr" className="purchase-plan-price">
                   {formatPrice(price)}
                 </span>
               </span>
               {price.trialDays > 0 && (
-                <span
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--fs-accent)',
-                    flexShrink: 0,
-                  }}
-                >
-                  {price.trialDays} ימי ניסיון
-                </span>
+                <span className="purchase-plan-trial">{price.trialDays} ימי ניסיון</span>
               )}
             </button>
           );
@@ -183,23 +153,12 @@ export function PurchasePanel({ onAvailabilityChange }: Props) {
         onClick={() => void handlePurchase()}
         disabled={busy || !chosen}
         aria-disabled={busy || !chosen}
-        className="w-full flex items-center justify-center gap-2 active:scale-[0.98] transition-ui"
-        style={{
-          height: 52,
-          borderRadius: 'var(--radius-asymmetric)',
-          background: busy ? 'var(--fs-surface-2)' : 'var(--fs-accent)',
-          color: busy ? 'var(--fs-muted)' : 'var(--color-ink-on-accent)',
-          fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 16,
-          border: 'none',
-          cursor: busy ? 'not-allowed' : 'pointer',
-        }}
+        className="paywall-cta-btn focus-ring w-full flex items-center justify-center gap-2"
       >
         {busy ? (
           <>
             <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-            מעבירים לתשלום...
+            מעבירים לתשלום…
           </>
         ) : (
           <>
@@ -210,16 +169,7 @@ export function PurchasePanel({ onAvailabilityChange }: Props) {
       </button>
 
       {error && (
-        <p
-          role="alert"
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            color: 'var(--color-error)',
-            margin: 0,
-            textAlign: 'center',
-          }}
-        >
+        <p role="alert" className="paywall-error-text">
           {error}
         </p>
       )}
@@ -231,16 +181,7 @@ export function PurchasePanel({ onAvailabilityChange }: Props) {
           becomes a false promise to a paying user. Ship a cancel path in
           Settings in the same change that turns VITE_BILLING_LIVE on, or cut
           this clause. */}
-      <p
-        style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          color: 'var(--fs-muted)',
-          margin: 0,
-          textAlign: 'center',
-          lineHeight: 1.5,
-        }}
-      >
+      <p className="paywall-footnote">
         החיוב מתחדש אוטומטית בתום כל תקופה. אפשר לבטל בכל עת מההגדרות, והגישה נשמרת עד סוף התקופה
         ששולמה.
       </p>

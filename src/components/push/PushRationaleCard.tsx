@@ -59,35 +59,43 @@ export function PushRationaleCard({ audience }: { audience: PushRationaleAudienc
   };
 
   return (
-    <Card variant="elevated" className="mb-4" role="region" aria-labelledby="push-rationale-title">
-      <div className="flex items-start gap-3">
-        <BellRing aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
-        <div className="min-w-0 flex-1">
-          <h2 id="push-rationale-title" className="text-base font-bold text-ink">
-            {TITLE[audience]}
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            נשלח לכם התראה כשמגיעה הודעה חדשה, גם כשהאפליקציה סגורה. ההתראה רק אומרת שיש הודעה, בלי
-            התוכן שלה.
-          </p>
-          <p className="mt-1 text-xs text-muted">אחרי האישור כאן, האייפון ישאל אם לאפשר התראות.</p>
+    <section aria-labelledby="push-rationale-title" className="mb-4" dir="rtl" lang="he">
+      <Card variant="elevated">
+        <div className="flex items-start gap-3">
+          <BellRing
+            aria-hidden="true"
+            className="mt-0.5 size-5 shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
+          />
+          <div className="min-w-0 flex-1">
+            <h2 id="push-rationale-title" className="text-base font-bold text-ink">
+              {TITLE[audience]}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              נשלח לכם התראה כשמגיעה הודעה חדשה, גם כשהאפליקציה סגורה. ההתראה רק אומרת שיש הודעה,
+              בלי התוכן שלה.
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              אחרי האישור כאן, האייפון ישאל אם לאפשר התראות.
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="mt-4 flex gap-2">
-        <Button
-          variant="primary"
-          className="min-h-[44px] flex-1"
-          onClick={enable}
-          loading={busy}
-          disabled={busy}
-        >
-          הפעלת התראות
-        </Button>
-        <Button variant="ghost" className="min-h-[44px] flex-1" onClick={notNow} disabled={busy}>
-          לא עכשיו
-        </Button>
-      </div>
-    </Card>
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="primary"
+            className="min-h-[44px] flex-1"
+            onClick={enable}
+            loading={busy}
+            disabled={busy}
+          >
+            הפעלת התראות
+          </Button>
+          <Button variant="ghost" className="min-h-[44px] flex-1" onClick={notNow} disabled={busy}>
+            לא עכשיו
+          </Button>
+        </div>
+      </Card>
+    </section>
   );
 }
 

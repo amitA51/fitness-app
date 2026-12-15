@@ -15,6 +15,7 @@
 // Spacing is on the token scale (--space-*), not eyeballed.
 
 import type React from 'react';
+import '../settings.css';
 
 export function SettingsGroup({
   title,
@@ -36,20 +37,7 @@ export function SettingsGroup({
         className="flex items-center justify-between gap-3"
         style={{ marginBottom: 'var(--space-3, 12px)', paddingInline: 4 }}
       >
-        <h2
-          id={`settings-group-${encodeURIComponent(title)}`}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 20,
-            lineHeight: 1.2,
-            letterSpacing: '-0.015em',
-            color: 'var(--fs-heading)',
-            textWrap: 'balance',
-            margin: 0,
-            textAlign: 'start',
-          }}
-        >
+        <h2 id={`settings-group-${encodeURIComponent(title)}`} className="settings-group-heading">
           {title}
         </h2>
         {trailing}

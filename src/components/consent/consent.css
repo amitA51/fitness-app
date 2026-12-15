@@ -1,0 +1,330 @@
+/* ============================================================================
+   CONSENT GATES & COOKIE BANNER — Fresh Steel / Obsidian 4-state parity
+   ============================================================================ */
+
+.consent-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--fs-bg);
+  color: var(--fs-ink);
+  overflow-y: auto;
+}
+
+.consent-dialog-panel {
+  width: 100%;
+  max-width: 480px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+
+.consent-dialog-eyebrow {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+.consent-dialog-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--fs-ink);
+  margin: 4px 0 12px;
+}
+
+.consent-dialog-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.consent-dialog-body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fs-ink);
+  margin: 0 0 8px;
+}
+
+.consent-dialog-muted {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 0 0 8px;
+}
+
+.consent-dialog-hint {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 6px 0 0;
+}
+
+.consent-dialog-age-preview {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 8px 0 0;
+}
+
+.consent-dialog-error {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--color-error-fg);
+  margin: 8px 0 0;
+}
+
+.consent-dialog-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  margin: 12px 0 6px;
+}
+
+.consent-dob-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-radius: var(--radius-asymmetric);
+  border: 1px solid var(--fs-muted);
+  background: var(--fs-bg);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: start;
+}
+
+.consent-dob-input:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 2px;
+  border-color: var(--fs-accent);
+}
+
+.consent-link {
+  color: var(--fs-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+.consent-submit-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out), transform var(--duration-fast)
+    var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .consent-submit-btn:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+}
+
+.consent-submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.consent-submit-btn:disabled {
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+  cursor: not-allowed;
+}
+
+/* ConsentCheckboxes */
+.consent-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.consent-checkbox-input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  accent-color: var(--fs-accent);
+  cursor: pointer;
+}
+
+.consent-checkbox-label {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fs-ink);
+  cursor: pointer;
+}
+
+.consent-minor-note {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 8px 0 0;
+}
+
+/* CookieConsentBanner */
+.cookie-banner {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  background: var(--fs-surface);
+  border-top: 2px solid var(--fs-accent);
+  padding: 16px 20px max(16px, env(safe-area-inset-bottom, 16px));
+  box-shadow: var(--shadow-deep);
+}
+
+.cookie-banner-inner {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.cookie-banner-copy {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fs-ink);
+  margin: 0 0 12px;
+}
+
+.cookie-banner-prefs {
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-asymmetric);
+  padding: 12px 14px;
+  margin: 0 0 12px;
+}
+
+.cookie-banner-pref-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.cookie-banner-checkbox {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--fs-accent);
+}
+
+.cookie-banner-pref-label {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-ink);
+}
+
+.cookie-banner-pref-label--muted {
+  color: var(--fs-muted);
+}
+
+.cookie-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}
+
+.cookie-banner-btn {
+  padding: 10px 16px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out), transform var(--duration-fast)
+    var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.cookie-banner-btn:active {
+  transform: scale(0.98);
+}
+
+.cookie-banner-btn--primary {
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.cookie-banner-btn--secondary {
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  border-color: var(--color-border);
+}
+
+.cookie-banner-btn--secondary-accent {
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+  border-color: var(--fs-accent);
+}
+
+.cookie-banner-btn--ghost {
+  background: transparent;
+  color: var(--fs-muted);
+}
+
+html.high-contrast .consent-dialog-panel,
+html.a11y-contrast-high .consent-dialog-panel,
+html.high-contrast .cookie-banner-prefs,
+html.a11y-contrast-high .cookie-banner-prefs {
+  border: 2px solid var(--fs-edge);
+  box-shadow: none;
+}
+
+html.high-contrast .cookie-banner,
+html.a11y-contrast-high .cookie-banner {
+  border-top: 2px solid var(--fs-edge);
+  box-shadow: none;
+}
+
+html.high-contrast .cookie-banner-btn--secondary,
+html.a11y-contrast-high .cookie-banner-btn--secondary,
+html.high-contrast .cookie-banner-btn--ghost,
+html.a11y-contrast-high .cookie-banner-btn--ghost {
+  border-color: var(--fs-edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .consent-submit-btn:active,
+  .cookie-banner-btn:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .consent-submit-btn:active,
+html.reduce-motion .cookie-banner-btn:active,
+html.a11y-reduce-motion .consent-submit-btn:active,
+html.a11y-reduce-motion .cookie-banner-btn:active {
+  transform: none;
+}

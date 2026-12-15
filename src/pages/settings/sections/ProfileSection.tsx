@@ -2,11 +2,11 @@ import { Cake, Ruler, Scale, Target, User, Users, Zap } from 'lucide-react';
 import { useId } from 'react';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
-import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { Divider } from '../components/Divider';
 import { IconBox } from '../components/IconBox';
-import { SavedIndicator } from '../components/SavedIndicator';
+import { SettingsSectionHeader } from '../components/SettingsSectionHeader';
 import { SettingsSelect } from '../components/SettingsSelect';
+import '../settings.css';
 import type { ActivityLevel, Gender, UserProfile, WeightGoal } from '../types';
 import { ACTIVITY_LEVEL_OPTIONS, GENDER_OPTIONS, WEIGHT_GOAL_OPTIONS } from '../types';
 
@@ -50,21 +50,7 @@ function ProfileMetricInput({
         value={value}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         placeholder={placeholder}
-        className="focus-ring kinetic-number"
-        style={{
-          width: '84px',
-          minHeight: '44px',
-          paddingBlock: '6px',
-          paddingInline: '10px',
-          textAlign: 'center',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '14px',
-          fontWeight: 600,
-          backgroundColor: 'var(--fs-surface)',
-          border: '1px solid var(--color-border-strong)',
-          borderRadius: 12,
-          color: 'var(--fs-ink)',
-        }}
+        className="settings-metric-input focus-ring kinetic-number"
       />
       <span
         aria-hidden="true"
@@ -101,7 +87,7 @@ export function ProfileSection({ profile, updateProfile, commitProfile, profileS
           "פרופיל ציבורי" editor below — the two used to both read "פרופיל" with
           their own avatars, reading as a duplicate. The editable avatar now
           lives only in the public editor; this card is metrics-only. */}
-      <SectionLabel trailing={<SavedIndicator saved={profileSaved} />}>פרטים אישיים</SectionLabel>
+      <SettingsSectionHeader title="פרטים אישיים" saved={profileSaved} />
 
       <SettingsCard>
         {/* Name */}
@@ -130,19 +116,7 @@ export function ProfileSection({ profile, updateProfile, commitProfile, profileS
               value={profile.name}
               onChange={(e) => updateProfile({ ...profile, name: e.target.value })}
               placeholder="הזינו שם…"
-              className="focus-ring"
-              style={{
-                width: '144px',
-                minHeight: '44px',
-                padding: '6px 10px',
-                fontSize: '14px',
-                backgroundColor: 'var(--fs-surface)',
-                border: '1px solid var(--color-border-strong)',
-                borderRadius: 12,
-                color: 'var(--fs-ink)',
-                fontFamily: 'var(--font-hebrew)',
-                textAlign: 'start',
-              }}
+              className="settings-input focus-ring"
             />
           </div>
           <Divider />

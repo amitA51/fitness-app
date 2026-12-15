@@ -18,6 +18,7 @@ import {
   rejectNonEssentialTracking,
   setTrackingConsent,
 } from '../../services/tracking/trackingConsent';
+import './consent.css';
 
 /**
  * The banner's height while it is up, on <html>. Screens with a primary action
@@ -50,22 +51,14 @@ export function useConsentBannerHeight(): number {
   );
 }
 
-const BTN_BASE: React.CSSProperties = {
-  padding: '10px 16px',
-  minHeight: 44,
-  borderRadius: 'var(--radius-asymmetric)',
-  fontFamily: 'var(--font-body)',
-  fontSize: 14,
-  fontWeight: 700,
-  cursor: 'pointer',
-  border: 'none',
-};
+// Inline minHeight kept on buttons per CookieConsentBanner.test.tsx touch-target contract.
+const TOUCH_TARGET_STYLE = { minHeight: 44 } as const;
 
 export function CookieConsentBanner() {
   const [decided, setDecided] = useState(() => isTrackingDecided());
   const [showPrefs, setShowPrefs] = useState(false);
   const [analytics, setAnalytics] = useState(() => getTrackingConsent().analytics);
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [height, setHeight] = useState(0);
 
   // Publish the panel's height (it grows when the preferences open) and take
@@ -110,102 +103,73 @@ export function CookieConsentBanner() {
     <>
       {/* Room at the end of the page for the fixed panel (see the var above). */}
       <div aria-hidden="true" data-consent-spacer="" style={{ height, flexShrink: 0 }} />
-      <div
+      <section
         ref={panelRef}
-        role="region"
         aria-label="הסכמה לעוגיות ולמעקב"
         dir="rtl"
         lang="he"
+        className="cookie-banner"
         style={{
-          position: 'fixed',
-          insetInline: 0,
-          bottom: 0,
           // Above the bottom nav (zIndex.nav): at 60 the nav covered the
           // banner's buttons for anyone who reached the app without answering.
           // Still below overlays and modals.
           zIndex: zIndex.nav + 1,
-          background: 'var(--fs-surface)',
-          borderTop: '2px solid var(--fs-accent)',
-          padding: '16px 20px max(16px, env(safe-area-inset-bottom, 16px))',
-          boxShadow: '0 -8px 24px rgba(0,0,0,0.18)',
         }}
       >
-        <div style={{ maxWidth: 720, marginInline: 'auto' }}>
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              lineHeight: 1.6,
-              color: 'var(--fs-ink)',
-              margin: '0 0 12px',
-            }}
-          >
+        <div className="cookie-banner-inner">
+          <p className="cookie-banner-copy">
             אנו משתמשים בעוגיות הכרחיות לתפקוד האפליקציה, ובכלי ניטור (אנליטיקה) רק אם תסכימו, כדי
             לשפר את היציבות והחוויה.{' '}
             <a
               href="/legal/privacy"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: 'var(--fs-link)', textDecoration: 'underline', fontWeight: 600 }}
+              className="consent-link focus-ring"
             >
               מדיניות הפרטיות
             </a>
-            {isGpcEnabled() && ' · זוהה אות Global Privacy Control — מעקב יישאר כבוי כברירת מחדל.'}
+            {isGpcEnabled() && ' · זוהה אות Global Privacy Control: מעקב יישאר כבוי כברירת מחדל.'}
           </p>
 
           {showPrefs && (
-            <div
-              style={{
-                background: 'var(--fs-surface-2)',
-                borderRadius: 'var(--radius-asymmetric)',
-                padding: '12px 14px',
-                margin: '0 0 12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
+            <div className="cookie-banner-prefs">
+              <div className="cookie-banner-pref-row">
                 <input
                   id="cc-necessary"
                   type="checkbox"
                   checked
                   readOnly
                   disabled
-                  style={{ width: 20, height: 20 }}
+                  className="cookie-banner-checkbox"
                 />
                 <label
                   htmlFor="cc-necessary"
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--fs-muted)' }}
+                  className="cookie-banner-pref-label cookie-banner-pref-label--muted"
                 >
-                  הכרחי (תמיד פעיל) — נדרש לתפקוד האפליקציה
+                  הכרחי (תמיד פעיל): נדרש לתפקוד האפליקציה
                 </label>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
+              <div className="cookie-banner-pref-row">
                 <input
                   id="cc-analytics"
                   type="checkbox"
                   checked={analytics}
                   onChange={(e) => setAnalytics(e.target.checked)}
-                  style={{ width: 20, height: 20, accentColor: 'var(--fs-accent)' }}
+                  className="cookie-banner-checkbox focus-ring"
                 />
-                <label
-                  htmlFor="cc-analytics"
-                  style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--fs-ink)' }}
-                >
+                <label htmlFor="cc-analytics" className="cookie-banner-pref-label">
                   אנליטיקה ויציבות (Sentry, Web Vitals)
                 </label>
               </div>
             </div>
           )}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-start' }}>
+          <div className="cookie-banner-actions">
             <button
               type="button"
               onClick={acceptAll}
-              className="active:scale-[0.98]"
-              style={{
-                ...BTN_BASE,
-                background: 'var(--fs-accent)',
-                color: 'var(--color-ink-on-accent)',
-              }}
+              className="cookie-banner-btn cookie-banner-btn--primary focus-ring"
+              style={TOUCH_TARGET_STYLE}
             >
               אישור הכל
             </button>
@@ -213,13 +177,8 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={savePrefs}
-                className="active:scale-[0.98]"
-                style={{
-                  ...BTN_BASE,
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-ink)',
-                  border: '1px solid var(--fs-accent)',
-                }}
+                className="cookie-banner-btn cookie-banner-btn--secondary-accent focus-ring"
+                style={TOUCH_TARGET_STYLE}
               >
                 שמירת העדפות
               </button>
@@ -227,8 +186,8 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={() => setShowPrefs(true)}
-                className="active:scale-[0.98]"
-                style={{ ...BTN_BASE, background: 'var(--fs-surface-2)', color: 'var(--fs-ink)' }}
+                className="cookie-banner-btn cookie-banner-btn--secondary focus-ring"
+                style={TOUCH_TARGET_STYLE}
               >
                 ניהול העדפות
               </button>
@@ -236,14 +195,14 @@ export function CookieConsentBanner() {
             <button
               type="button"
               onClick={onlyNecessary}
-              className="active:scale-[0.98]"
-              style={{ ...BTN_BASE, background: 'transparent', color: 'var(--fs-muted)' }}
+              className="cookie-banner-btn cookie-banner-btn--ghost focus-ring"
+              style={TOUCH_TARGET_STYLE}
             >
               רק הכרחי
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </>
   );
 }

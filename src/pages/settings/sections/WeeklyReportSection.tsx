@@ -9,7 +9,7 @@
 // Behaviour is unchanged: generate → render inline, then שתף / העתק.
 
 import { Copy, Share2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
@@ -20,6 +20,7 @@ import {
 } from '../../../services/exportService';
 import { logger } from '../../../utils/logger';
 import { ActionRow } from '../components/ActionRow';
+import '../settings.css';
 
 interface Props {
   weeklyReport: string | null;
@@ -35,6 +36,14 @@ export function WeeklyReportSection({
   setCopiedReport,
 }: Props) {
   const [busy, setBusy] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    []
+  );
 
   const handleWeeklyReport = async () => {
     if (busy) return;
@@ -59,7 +68,8 @@ export function WeeklyReportSection({
       return;
     }
     setCopiedReport(true);
-    setTimeout(() => setCopiedReport(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedReport(false), 2000);
   };
 
   const handleShare = async () => {
@@ -74,7 +84,7 @@ export function WeeklyReportSection({
     <div className="mb-5">
       <SettingsCard>
         <ActionRow
-          icon={<Share2 size={15} />}
+          icon={<Share2 size={15} aria-hidden="true" />}
           label="דוח שבועי"
           onClick={handleWeeklyReport}
           disabled={busy}
@@ -82,19 +92,7 @@ export function WeeklyReportSection({
 
         {weeklyReport && (
           <div className="px-4 py-3" style={{ borderTop: '1px solid var(--fs-surface-2)' }}>
-            <pre
-              className="whitespace-pre-wrap max-h-[300px] overflow-y-auto"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                color: 'var(--fs-ink)',
-                background: 'var(--fs-surface-2)',
-                padding: '12px',
-                border: '1px solid var(--color-border-strong)',
-                borderRadius: 12,
-                textAlign: 'start',
-              }}
-            >
+            <pre className="settings-report-pre whitespace-pre-wrap max-h-[300px] overflow-y-auto">
               {weeklyReport}
             </pre>
             <div className="flex gap-2 mt-2">

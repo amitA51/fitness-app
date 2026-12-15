@@ -21,6 +21,7 @@ import { useLocation } from 'react-router-dom';
 import { useConsent } from '../../contexts/ConsentContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import ConsentCheckboxes from './ConsentCheckboxes';
+import './consent.css';
 
 // Routes that must stay reachable even while consent is pending (so the user
 // can read what they are being asked to accept).
@@ -35,7 +36,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const blocking = !loading && needsConsent && !PUBLIC_ALLOWLIST.test(location.pathname);
@@ -83,61 +84,21 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div
+    <dialog
       ref={dialogRef}
-      role="dialog"
+      open
       aria-modal="true"
       aria-labelledby="consent-gate-title"
       dir="rtl"
       lang="he"
-      className="min-h-screen min-h-[100dvh] flex items-center justify-center px-5"
-      style={{ background: 'var(--fs-bg)' }}
+      className="consent-dialog-backdrop min-h-screen min-h-[100dvh]"
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 480,
-          background: 'var(--fs-surface)',
-          borderRadius: 'var(--radius-asymmetric)',
-          padding: 24,
-        }}
-      >
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 13,
-            fontWeight: 500,
-            color: 'var(--fs-muted)',
-            margin: 0,
-          }}
-        >
-          SparkOS Fitness
-        </p>
-        <h1
-          id="consent-gate-title"
-          ref={headingRef}
-          tabIndex={-1}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
-            fontSize: 24,
-            lineHeight: 1.2,
-            color: 'var(--fs-ink)',
-            margin: '4px 0 12px',
-            outline: 'none',
-          }}
-        >
+      <div className="consent-dialog-panel">
+        <p className="consent-dialog-eyebrow">SparkOS Fitness</p>
+        <h1 id="consent-gate-title" ref={headingRef} tabIndex={-1} className="consent-dialog-title">
           התנאים ומדיניות הפרטיות עודכנו
         </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 15,
-            lineHeight: 1.6,
-            color: 'var(--fs-ink)',
-            margin: '0 0 8px',
-          }}
-        >
+        <p className="consent-dialog-body">
           כדי להמשיך להשתמש באפליקציה, יש לקרוא ולאשר את תנאי השימוש ומדיניות הפרטיות המעודכנים.
         </p>
 
@@ -151,15 +112,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
         />
 
         {error && (
-          <p
-            role="alert"
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              color: 'var(--color-error-fg)',
-              margin: '4px 0 0',
-            }}
-          >
+          <p role="alert" className="consent-dialog-error">
             {error}
           </p>
         )}
@@ -168,25 +121,11 @@ export function ConsentGate({ children }: { children: ReactNode }) {
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="focus-ring active:scale-[0.98]"
-          style={{
-            width: '100%',
-            minHeight: 44,
-            marginTop: 20,
-            padding: '14px 16px',
-            borderRadius: 'var(--radius-asymmetric)',
-            border: 'none',
-            background: canSubmit ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
-            color: canSubmit ? 'var(--color-ink-on-accent)' : 'var(--fs-muted)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: canSubmit ? 'pointer' : 'not-allowed',
-          }}
+          className="consent-submit-btn focus-ring"
         >
           {submitting ? 'שומרים…' : 'אישור והמשך'}
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

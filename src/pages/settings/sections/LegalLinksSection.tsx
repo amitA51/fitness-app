@@ -59,7 +59,7 @@ export function LegalLinksSection() {
     <div style={CARD_STYLE}>
       {LINKS.map((link, i) => (
         <div key={link.to}>
-          {i > 0 && <div style={DIVIDER} />}
+          {i > 0 && <div aria-hidden="true" style={DIVIDER} />}
           <Link
             to={link.to}
             style={ROW_STYLE}
@@ -76,7 +76,7 @@ export function LegalLinksSection() {
         </div>
       ))}
 
-      <div style={DIVIDER} />
+      <div aria-hidden="true" style={DIVIDER} />
 
       <div style={ROW_STYLE}>
         <span>מעקב אנליטיקה ויציבות</span>

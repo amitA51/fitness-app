@@ -1,0 +1,203 @@
+/* ============================================================================
+   PWA INSTALL & UPDATE PROMPT — Fresh Steel / Obsidian 4-state parity
+   ============================================================================ */
+
+.pwa-install-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+}
+
+.pwa-install-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2));
+  color: var(--fs-accent-text);
+}
+
+.pwa-install-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.pwa-install-desc {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--fs-muted);
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+
+.pwa-install-cta {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.pwa-install-step {
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.pwa-install-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-size: 13px;
+}
+
+.pwa-install-step-text {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-ink);
+  line-height: 1.5;
+}
+
+.pwa-sidebar-install-btn {
+  min-height: 44px;
+  justify-content: flex-start;
+  background: color-mix(in srgb, var(--fs-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast)
+    var(--ease-out);
+}
+
+.pwa-sidebar-install-btn--collapsed {
+  justify-content: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pwa-sidebar-install-btn:hover {
+    background: color-mix(in srgb, var(--fs-accent) 20%, transparent);
+  }
+}
+
+.pwa-sidebar-install-btn:active {
+  transform: scale(0.98);
+}
+
+/* PWAUpdatePrompt toast */
+.pwa-update-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 420px);
+  padding: 10px 12px 10px 16px;
+  background: var(--color-surface-elevated);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-glow-accent);
+}
+
+.pwa-update-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pwa-update-refresh-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 16px;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  border: none;
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out), transform var(--duration-fast)
+    var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pwa-update-refresh-btn:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.pwa-update-refresh-btn:active {
+  transform: scale(0.98);
+}
+
+.pwa-update-dismiss-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--fs-muted);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast)
+    var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pwa-update-dismiss-btn:hover {
+    background: var(--fs-overlay-hover);
+    color: var(--fs-ink);
+  }
+}
+
+.pwa-update-dismiss-btn:active {
+  transform: scale(0.95);
+}
+
+html.high-contrast .pwa-install-card,
+html.a11y-contrast-high .pwa-install-card,
+html.high-contrast .pwa-install-step,
+html.a11y-contrast-high .pwa-install-step,
+html.high-contrast .pwa-sidebar-install-btn,
+html.a11y-contrast-high .pwa-sidebar-install-btn,
+html.high-contrast .pwa-update-toast,
+html.a11y-contrast-high .pwa-update-toast {
+  border: 2px solid var(--fs-edge);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-sidebar-install-btn:active,
+  .pwa-update-refresh-btn:active,
+  .pwa-update-dismiss-btn:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .pwa-sidebar-install-btn:active,
+html.reduce-motion .pwa-update-refresh-btn:active,
+html.reduce-motion .pwa-update-dismiss-btn:active,
+html.a11y-reduce-motion .pwa-sidebar-install-btn:active,
+html.a11y-reduce-motion .pwa-update-refresh-btn:active,
+html.a11y-reduce-motion .pwa-update-dismiss-btn:active {
+  transform: none;
+}

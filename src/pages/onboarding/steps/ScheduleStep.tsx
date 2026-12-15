@@ -1,8 +1,8 @@
 import { CalendarDays } from 'lucide-react';
-import { useId } from 'react';
 import { DAYS_PER_WEEK_OPTIONS, SESSION_MINUTES_OPTIONS } from '../../../services/trainingProfile';
 import { ChoiceChip, GroupLabel, StepFrame } from '../components/Choice';
 import { StepHeader } from '../components/ProgressDots';
+import '../onboarding.css';
 import type { OnboardingData } from '../types';
 
 const EXPERIENCE_OPTIONS = [
@@ -24,10 +24,6 @@ interface ScheduleStepProps {
  * selected chip again clears it, so an accidental answer can be taken back.
  */
 export function ScheduleStep({ data, onChange, direction = 1 }: ScheduleStepProps) {
-  const expId = useId();
-  const daysId = useId();
-  const minutesId = useId();
-
   return (
     <StepFrame direction={direction}>
       <StepHeader
@@ -36,9 +32,9 @@ export function ScheduleStep({ data, onChange, direction = 1 }: ScheduleStepProp
         icon={<CalendarDays size={24} />}
       />
       <div className="flex-1 px-4 space-y-6 overflow-y-auto pb-4">
-        <section>
-          <GroupLabel id={expId}>ניסיון באימונים</GroupLabel>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby={expId}>
+        <fieldset className="onboarding-fieldset">
+          <GroupLabel>ניסיון באימונים</GroupLabel>
+          <div className="grid grid-cols-3 gap-2">
             {EXPERIENCE_OPTIONS.map((o) => (
               <ChoiceChip
                 key={o.value}
@@ -50,11 +46,11 @@ export function ScheduleStep({ data, onChange, direction = 1 }: ScheduleStepProp
               />
             ))}
           </div>
-        </section>
+        </fieldset>
 
-        <section>
-          <GroupLabel id={daysId}>ימי אימון בשבוע</GroupLabel>
-          <div className="grid grid-cols-5 gap-2" role="group" aria-labelledby={daysId}>
+        <fieldset className="onboarding-fieldset">
+          <GroupLabel>ימי אימון בשבוע</GroupLabel>
+          <div className="grid grid-cols-5 gap-2">
             {DAYS_PER_WEEK_OPTIONS.map((n) => (
               <ChoiceChip
                 key={n}
@@ -65,11 +61,11 @@ export function ScheduleStep({ data, onChange, direction = 1 }: ScheduleStepProp
               />
             ))}
           </div>
-        </section>
+        </fieldset>
 
-        <section>
-          <GroupLabel id={minutesId}>אורך אימון (דקות)</GroupLabel>
-          <div className="grid grid-cols-4 gap-2" role="group" aria-labelledby={minutesId}>
+        <fieldset className="onboarding-fieldset">
+          <GroupLabel>אורך אימון (דקות)</GroupLabel>
+          <div className="grid grid-cols-4 gap-2">
             {SESSION_MINUTES_OPTIONS.map((n) => (
               <ChoiceChip
                 key={n}
@@ -81,7 +77,7 @@ export function ScheduleStep({ data, onChange, direction = 1 }: ScheduleStepProp
               />
             ))}
           </div>
-        </section>
+        </fieldset>
       </div>
     </StepFrame>
   );

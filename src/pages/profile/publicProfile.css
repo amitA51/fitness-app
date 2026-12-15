@@ -1,0 +1,195 @@
+/* ============================================================================
+   PUBLIC PROFILE PAGE — Fresh Steel / Obsidian 4-state parity
+   ============================================================================ */
+
+.public-profile-root {
+  background: var(--fs-bg);
+}
+
+.public-profile-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-asymmetric);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+}
+
+.public-profile-card--spaced {
+  margin-bottom: 20px;
+}
+
+.public-profile-card--empty {
+  text-align: center;
+  padding-block: 40px;
+}
+
+.public-profile-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--fs-ink);
+  margin: 0 0 12px;
+}
+
+.public-profile-empty-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--fs-ink);
+  text-align: center;
+  margin: 0 0 8px;
+}
+
+.public-profile-empty-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+  margin-inline: auto;
+  margin-bottom: 16px;
+}
+
+.public-profile-empty-copy {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+.public-profile-retry-btn {
+  margin-top: 20px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: var(--radius-full);
+  border: none;
+  cursor: pointer;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out), transform var(--duration-fast)
+    var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .public-profile-retry-btn:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.public-profile-retry-btn:active {
+  transform: scale(0.98);
+}
+
+.public-profile-avatar-img {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 14px;
+  background: var(--fs-surface-2);
+  border: 2px solid var(--color-border);
+}
+
+.public-profile-avatar-fallback {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  margin-bottom: 14px;
+}
+
+.public-profile-initials {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.public-profile-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--fs-ink);
+  margin: 0;
+}
+
+.public-profile-bio {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fs-muted);
+  margin: 10px 0 0;
+  max-width: 360px;
+}
+
+.public-profile-badge-tile {
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 16px 10px;
+}
+
+.public-profile-badge-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  margin-bottom: 8px;
+}
+
+.public-profile-badge-title {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  line-height: 1.3;
+}
+
+.public-profile-badge-desc {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+  line-height: 1.35;
+  margin-top: 4px;
+}
+
+.public-profile-empty-badges {
+  padding-block: 16px;
+  color: var(--fs-muted);
+}
+
+.public-profile-empty-badges-text {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--fs-muted);
+  margin: 0;
+}
+
+html.high-contrast .public-profile-card,
+html.a11y-contrast-high .public-profile-card,
+html.high-contrast .public-profile-badge-tile,
+html.a11y-contrast-high .public-profile-badge-tile {
+  border: 2px solid var(--fs-edge);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-profile-retry-btn:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .public-profile-retry-btn:active,
+html.a11y-reduce-motion .public-profile-retry-btn:active {
+  transform: none;
+}

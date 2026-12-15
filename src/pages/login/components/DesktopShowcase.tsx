@@ -1,6 +1,7 @@
 import { Dumbbell, Sparkles, TrendingUp, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { getPendingInviteCode, getPendingInviteRedirect } from '../../../services/authContinuation';
+import '../login.css';
 
 function pendingInvite(): string | null {
   return getPendingInviteRedirect() ? getPendingInviteCode() : null;
@@ -36,110 +37,44 @@ export function DesktopShowcase() {
         {/* Brand lockup */}
         <div className="flex items-center gap-3.5">
           <div
-            className="w-12 h-12 flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--fs-accent)',
-              borderRadius: 14,
-              boxShadow: 'var(--shadow-glow-accent)',
-            }}
+            className="login-showcase-mark size-12 flex items-center justify-center shrink-0"
+            aria-hidden="true"
           >
-            <span
-              style={{
-                fontFamily: '"Bricolage Grotesque", var(--font-display)',
-                fontWeight: 700,
-                fontSize: 22,
-                color: 'var(--color-ink-on-accent)',
-                lineHeight: 1,
-              }}
-            >
-              FS
-            </span>
+            <span className="login-showcase-monogram">FS</span>
           </div>
           <div>
-            <p
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 18,
-                color: 'var(--fs-heading)',
-                margin: 0,
-                lineHeight: 1.15,
-              }}
-            >
-              SparkOS Fitness
+            <p className="login-showcase-brand-title">
+              <bdi dir="ltr">SparkOS Fitness</bdi>
             </p>
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                color: 'var(--fs-muted)',
-                margin: 0,
-              }}
-            >
-              יומן כוח והתקדמות בעברית
-            </p>
+            <p className="login-showcase-brand-sub">יומן כוח והתקדמות בעברית</p>
           </div>
         </div>
 
         {/* Editorial Headline */}
         <div className="space-y-3">
-          <h1
-            style={{
-              fontFamily: '"Bricolage Grotesque", var(--font-display)',
-              fontWeight: 700,
-              fontSize: 40,
-              lineHeight: 1.14,
-              letterSpacing: '-0.02em',
-              color: 'var(--fs-heading)',
-              textWrap: 'balance',
-              margin: 0,
-            }}
-          >
+          <h1 className="login-showcase-headline">
             {inviteCode ? (
               <>
-                קוד ההזמנה <span style={{ color: 'var(--fs-accent-text)' }}>מהמאמן</span> מחכה לכם.
+                קוד ההזמנה <span className="login-accent-text">מהמאמן</span> מחכה לכם.
               </>
             ) : (
               <>
                 כתבו סטים.
                 <br />
-                ראו <span style={{ color: 'var(--fs-accent-text)' }}>התקדמות אמיתית</span>.
+                ראו <span className="login-accent-text">התקדמות אמיתית</span>.
               </>
             )}
           </h1>
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 16,
-              lineHeight: 1.6,
-              color: 'var(--fs-muted)',
-              margin: 0,
-              maxWidth: 440,
-            }}
-          >
+          <p className="login-showcase-lead">
             {inviteCode
-              ? 'אחרי הכניסה או ההרשמה תחוברו אוטומטית למאמן שלכם ולתוכנית האימונים — בלי להקליד שום קוד.'
-              : 'מערכת אימונים מדויקת למחשב ולמובייל — בנויה למהירות בחדר הכושר ולניתוח חד בבית.'}
+              ? 'אחרי הכניסה או ההרשמה תחוברו אוטומטית למאמן שלכם ולתוכנית האימונים, בלי להקליד שום קוד.'
+              : 'מערכת אימונים מדויקת למחשב ולמובייל, בנויה למהירות בחדר הכושר ולניתוח חד בבית.'}
           </p>
           {inviteCode && (
-            <div
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl"
-              style={{
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--color-border)',
-              }}
-            >
-              <Sparkles size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-              <span style={{ fontSize: 13, color: 'var(--fs-muted)' }}>קוד הזמנה:</span>
-              <bdi
-                dir="ltr"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: 'var(--fs-heading)',
-                }}
-              >
+            <div className="login-showcase-invite-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-xl">
+              <Sparkles size={15} className="login-accent-text" aria-hidden="true" />
+              <span className="login-showcase-brand-sub">קוד הזמנה:</span>
+              <bdi dir="ltr" className="login-invite-code text-[13px]">
                 {inviteCode}
               </bdi>
             </div>
@@ -151,39 +86,14 @@ export function DesktopShowcase() {
           {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
             <li key={title} className="flex items-start gap-3.5">
               <span
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-                style={{
-                  background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
-                  color: 'var(--fs-accent-text)',
-                  border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
-                }}
+                className="login-showcase-feature-icon size-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
                 aria-hidden="true"
               >
                 <Icon size={18} />
               </span>
               <div className="min-w-0">
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: 'var(--fs-heading)',
-                    margin: 0,
-                  }}
-                >
-                  {title}
-                </p>
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    lineHeight: 1.5,
-                    color: 'var(--fs-muted)',
-                    margin: '2px 0 0',
-                  }}
-                >
-                  {body}
-                </p>
+                <p className="login-showcase-feature-title">{title}</p>
+                <p className="login-showcase-feature-body">{body}</p>
               </div>
             </li>
           ))}
@@ -191,34 +101,10 @@ export function DesktopShowcase() {
       </div>
 
       {/* Tactile live-preview specimen card */}
-      <div
-        className="p-4 rounded-2xl"
-        style={{
-          background: 'var(--fs-surface)',
-          border: '1px solid var(--color-border)',
-          boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-strong)',
-        }}
-        aria-hidden="true"
-      >
+      <div className="login-specimen-card p-4 rounded-2xl" aria-hidden="true">
         <div className="flex items-center justify-between gap-3 mb-2.5">
-          <span
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13.5,
-              fontWeight: 700,
-              color: 'var(--fs-heading)',
-            }}
-          >
-            לחיצת חזה במוט · סט 3 מתוך 4
-          </span>
-          <span
-            className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0"
-            style={{
-              background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
-              color: 'var(--fs-accent-text)',
-            }}
-          >
+          <span className="login-specimen-title">לחיצת חזה במוט · סט 3 מתוך 4</span>
+          <span className="login-specimen-badge px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">
             <bdi dir="ltr" className="kinetic-number">
               +2.5
             </bdi>{' '}
@@ -227,88 +113,38 @@ export function DesktopShowcase() {
         </div>
 
         {/* RTL-safe progress bar */}
-        <div
-          className="w-full h-1.5 rounded-full overflow-hidden mb-3.5"
-          style={{ background: 'var(--fs-surface-2)' }}
-        >
-          <div
-            className="h-full w-full rounded-full"
-            style={{
-              background: 'linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2))',
-              transform: 'scaleX(0.75)',
-              transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
-            }}
-          />
+        <div className="login-specimen-track w-full h-1.5 rounded-full overflow-hidden mb-3.5">
+          <div className="login-specimen-fill h-full w-full rounded-full" />
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
-          <div
-            className="rounded-xl px-3 py-2.5"
-            style={{
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>משקל</div>
+          <div className="login-specimen-metric rounded-xl px-3 py-2.5">
+            <div className="login-specimen-metric-label">משקל</div>
             <div className="mt-0.5 flex items-baseline gap-1">
-              <span
-                dir="ltr"
-                className="kinetic-number"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 19,
-                  fontWeight: 700,
-                  color: 'var(--fs-heading)',
-                }}
-              >
+              <span dir="ltr" className="login-specimen-metric-value kinetic-number">
                 90
               </span>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>ק״ג</span>
+              <span className="login-specimen-metric-unit">ק״ג</span>
             </div>
           </div>
-          <div
-            className="rounded-xl px-3 py-2.5"
-            style={{
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>חזרות</div>
-            <div
-              dir="ltr"
-              className="kinetic-number mt-0.5"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 19,
-                fontWeight: 700,
-                color: 'var(--fs-heading)',
-              }}
-            >
+          <div className="login-specimen-metric rounded-xl px-3 py-2.5">
+            <div className="login-specimen-metric-label">חזרות</div>
+            <div dir="ltr" className="login-specimen-metric-value kinetic-number mt-0.5">
               8
             </div>
           </div>
-          <div
-            className="rounded-xl px-3 py-2.5"
-            style={{
-              background: 'var(--fs-surface-2)',
-              border: '1px solid var(--color-border)',
-            }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>1RM משוער</div>
+          <div className="login-specimen-metric rounded-xl px-3 py-2.5">
+            <div className="login-specimen-metric-label">
+              <bdi dir="ltr">1RM</bdi> משוער
+            </div>
             <div className="mt-0.5 flex items-baseline gap-1">
               <span
                 dir="ltr"
-                className="kinetic-number"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 19,
-                  fontWeight: 700,
-                  color: 'var(--fs-accent-text)',
-                }}
+                className="login-specimen-metric-value login-specimen-metric-value--accent kinetic-number"
               >
                 114
               </span>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fs-muted)' }}>ק״ג</span>
+              <span className="login-specimen-metric-unit">ק״ג</span>
             </div>
           </div>
         </div>

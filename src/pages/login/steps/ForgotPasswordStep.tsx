@@ -3,7 +3,7 @@
  */
 
 import { m } from 'framer-motion';
-import { AlertCircle, Check, ChevronRight, Mail } from 'lucide-react';
+import { Check, ChevronRight, Mail } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { Button } from '../../../components/ui/Button';
@@ -11,8 +11,11 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { authErrorMessage } from '../../../services/authErrors';
 import { resetPassword } from '../../../services/supabaseAuth';
 import { pageVariants, slideFromLeft, staggerContainer, staggerItem } from '../animations';
+import { AuthErrorBanner } from '../components/AuthErrorBanner';
+import { AuthStepHeader } from '../components/AuthStepHeader';
 import { GhostLink } from '../components/GhostLink';
 import { PrimaryActionRow } from '../components/PrimaryActionRow';
+import '../login.css';
 import type { ForgotPasswordFormData, ValidationErrors } from '../types';
 
 interface ForgotPasswordStepProps {
@@ -37,10 +40,10 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
     return Object.keys(newErrors).length === 0;
   }, [form]);
 
-  const handleSubmit = useCallback(
+  const handleResetSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!validate()) return;
+      if (loading || !validate()) return;
 
       setLoading(true);
       // finally: whatever happens below, the button must not keep spinning.
@@ -56,7 +59,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         setLoading(false);
       }
     },
-    [form, validate]
+    [loading, form, validate]
   );
 
   if (sent) {
@@ -72,30 +75,16 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           transition={
             reducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0, duration: 0.3 }
           }
-          className="flex items-center justify-center mb-5"
-          style={{
-            width: 72,
-            height: 72,
-            background: 'var(--fs-accent)',
-            borderRadius: 18,
-            boxShadow: 'var(--shadow-glow-accent)',
-          }}
+          className="login-step-badge login-step-badge--hero size-[72px] flex items-center justify-center mb-5"
         >
-          <Check size={34} style={{ color: 'var(--color-ink-on-accent)' }} aria-hidden="true" />
+          <Check size={34} aria-hidden="true" />
         </m.div>
 
         <m.h2
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.06 }}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: '26px',
-            letterSpacing: '-0.015em',
-            color: 'var(--fs-ink)',
-            marginBottom: '12px',
-          }}
+          className="login-step-title mb-3"
         >
           הקישור נשלח
         </m.h2>
@@ -104,34 +93,20 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.1 }}
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '15px',
-            color: 'var(--fs-muted)',
-            lineHeight: 1.6,
-          }}
+          className="login-confirm-lead m-0"
         >
           שלחנו קישור לאיפוס סיסמה אל
           <br />
-          <span
-            dir="ltr"
-            style={{ fontFamily: 'var(--font-mono)', color: 'var(--fs-ink)', fontWeight: 600 }}
-          >
+          <bdi dir="ltr" className="login-confirm-email">
             {form.email}
-          </span>
+          </bdi>
         </m.p>
 
         <m.p
           initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reducedMotion ? { duration: 0 } : { duration: 0.24, delay: 0.14 }}
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '14px',
-            color: 'var(--fs-muted)',
-            lineHeight: 1.5,
-            marginTop: '12px',
-          }}
+          className="login-confirm-hint mt-3 mb-0"
         >
           הקישור תקף לשעה. לא מוצאים אותו? הציצו בתיקיית הספאם.
         </m.p>
@@ -159,39 +134,14 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
         </GhostLink>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1">
+      <form onSubmit={handleResetSubmit} noValidate className="flex flex-col flex-1">
         <m.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
-          className="flex flex-col gap-5 px-5 py-5 flex-1"
+          className="flex flex-col gap-5 p-5 flex-1"
         >
-          <m.div variants={staggerItem}>
-            <h2
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: '26px',
-                color: 'var(--fs-ink)',
-                letterSpacing: '-0.015em',
-                lineHeight: 1.15,
-                margin: 0,
-              }}
-            >
-              שכחתם את הסיסמה?
-            </h2>
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '14px',
-                color: 'var(--fs-muted)',
-                marginTop: '8px',
-                lineHeight: 1.5,
-              }}
-            >
-              נשלח לכם קישור לאיפוס הסיסמה במייל
-            </p>
-          </m.div>
+          <AuthStepHeader title="שכחתם את הסיסמה?" subtitle="נשלח לכם קישור לאיפוס הסיסמה במייל" />
 
           <m.div variants={staggerItem}>
             <AnnualInput
@@ -211,33 +161,7 @@ export function ForgotPasswordStep({ onBack }: ForgotPasswordStepProps) {
             />
           </m.div>
 
-          {errors.general && (
-            <m.div
-              variants={staggerItem}
-              role="alert"
-              className="p-3.5 flex items-start gap-3"
-              style={{
-                background: 'var(--color-error-muted)',
-                border: '1px solid var(--color-error)',
-                borderRadius: 'var(--radius-lg)',
-              }}
-            >
-              <AlertCircle
-                size={16}
-                style={{ color: 'var(--color-error-fg)', flexShrink: 0 }}
-                aria-hidden="true"
-              />
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '14px',
-                  color: 'var(--color-error-fg)',
-                }}
-              >
-                {errors.general}
-              </p>
-            </m.div>
-          )}
+          {errors.general && <AuthErrorBanner message={errors.general} />}
         </m.div>
 
         <PrimaryActionRow>

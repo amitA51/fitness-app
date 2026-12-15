@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { useId } from 'react';
 import { useIsRTL } from '../../../hooks/useIsRTL';
+import '../settings.css';
 import { Divider } from './Divider';
 import { IconBox } from './IconBox';
 
@@ -62,16 +63,7 @@ export function SettingsSelect<T extends string>({
         >
           {label}
         </label>
-        <div
-          className="relative flex items-center gap-1.5"
-          style={{
-            minHeight: 36,
-            padding: '4px 10px',
-            borderRadius: 10,
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
+        <div className="settings-select-pill">
           <span
             aria-hidden="true"
             style={{
@@ -89,7 +81,7 @@ export function SettingsSelect<T extends string>({
             value={value}
             onChange={(e) => onChange(e.target.value as T)}
             aria-label={label}
-            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            className="absolute inset-0 opacity-0 size-full cursor-pointer"
           >
             {options.map((opt) => (
               <option key={opt.value} value={opt.value}>

@@ -19,6 +19,7 @@ import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import {
   type DeadLetterMutation,
+  discardDeadLetter,
   exportDeadLetters,
   listDeadLetters,
   retryAllDeadLetters,
@@ -77,8 +78,8 @@ export function UnsyncedChangesSection() {
     setBusy(true);
     try {
       const requeued = await retryAllDeadLetters();
-      await refresh();
       const remaining = await listDeadLetters();
+      setHeld(remaining);
       if (remaining.length === 0 && requeued > 0) {
         showToast('כל השינויים נשמרו בענן', 'success');
       } else if (remaining.length > 0) {
@@ -112,10 +113,7 @@ export function UnsyncedChangesSection() {
     setConfirmDiscardAll(false);
     setBusy(true);
     try {
-      const { discardDeadLetter } = await import('../../../services/offlineQueue');
-      for (const entry of held) {
-        await discardDeadLetter(entry.id);
-      }
+      await Promise.all(held.map((entry) => discardDeadLetter(entry.id)));
       await refresh();
       showToast('השינויים נמחקו מהמכשיר', 'success');
     } catch (err) {
@@ -143,7 +141,7 @@ export function UnsyncedChangesSection() {
         {allOwnerless ? 'שינויים שנוצרו ללא חשבון מחובר' : 'שינויים שלא נשמרו בענן'}
       </SectionLabel>
       <SettingsCard>
-        <div className="px-4 py-4">
+        <div className="p-4">
           <div className="flex items-start gap-2 mb-3">
             <AlertTriangle
               size={16}
@@ -188,7 +186,7 @@ export function UnsyncedChangesSection() {
                 }}
               >
                 <span style={{ color: 'var(--fs-ink)' }}>{describeMutation(entry.type)}</span>
-                <span dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                <span dir="ltr" style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
                   {new Date(entry.failedAt).toLocaleDateString('he-IL')}
                 </span>
               </li>

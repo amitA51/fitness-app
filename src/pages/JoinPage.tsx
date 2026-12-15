@@ -1,3 +1,4 @@
+import { AlertCircle, ShieldAlert, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -12,8 +13,8 @@ import {
   rememberInviteContinuation,
   rememberJoinedCoach,
 } from '../services/authContinuation';
-import { type AcceptResult, acceptInvite } from '../services/coach';
 import { peekLinkedCoach } from '../services/coach/invitePeek';
+import { type AcceptResult, acceptInvite } from '../services/coach/inviteService';
 import { withTimeout } from '../utils/withTimeout';
 import { inviteErrorMessage } from './coach/useAcceptInvite';
 
@@ -23,6 +24,32 @@ const ACCEPT_WAIT_MS = 15_000;
 
 function getCode(urlCode: string) {
   return urlCode || getPendingInviteCode() || '';
+}
+
+function JoinShell({ children }: { children: React.ReactNode }) {
+  return (
+    <main
+      id="main-content"
+      dir="rtl"
+      lang="he"
+      className="min-h-screen min-h-[100dvh] flex items-center justify-center px-5 py-8"
+      style={{ background: 'var(--fs-bg)' }}
+    >
+      <div
+        className="w-full flex flex-col items-center gap-4 text-center"
+        style={{
+          maxWidth: 420,
+          background: 'var(--fs-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 'var(--radius-asymmetric)',
+          boxShadow: 'var(--shadow-card)',
+          padding: '28px 24px',
+        }}
+      >
+        {children}
+      </div>
+    </main>
+  );
 }
 
 export default function JoinPage() {
@@ -42,9 +69,17 @@ export default function JoinPage() {
 
   if (status === 'loading') {
     return (
-      <div className="flex items-center justify-center min-h-screen min-h-[100dvh]" dir="rtl">
-        <LoadingSpinner />
-      </div>
+      <main
+        id="main-content"
+        className="flex items-center justify-center min-h-screen min-h-[100dvh]"
+        style={{ background: 'var(--fs-bg)' }}
+        dir="rtl"
+        lang="he"
+      >
+        <output aria-live="polite" aria-label="טוען הזמנה">
+          <LoadingSpinner />
+        </output>
+      </main>
     );
   }
 
@@ -62,16 +97,25 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
   const { clearGuest } = useAuth();
 
   return (
-    <div
-      className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
-      dir="rtl"
-    >
+    <JoinShell>
+      <div
+        aria-hidden="true"
+        className="flex items-center justify-center size-14"
+        style={{
+          borderRadius: 'var(--radius-asymmetric)',
+          background: 'var(--fs-accent)',
+          color: 'var(--color-ink-on-accent)',
+        }}
+      >
+        <UserPlus size={26} />
+      </div>
       <h1
         style={{
           fontFamily: 'var(--font-display)',
+          fontWeight: 600,
           fontSize: 22,
           color: 'var(--fs-ink)',
-          textAlign: 'center',
+          margin: 0,
         }}
       >
         הוזמנתם להתחבר למאמן
@@ -81,7 +125,6 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
           fontFamily: 'var(--font-body)',
           fontSize: 15,
           color: 'var(--fs-muted)',
-          textAlign: 'center',
           maxWidth: 360,
           lineHeight: 1.6,
           margin: 0,
@@ -94,7 +137,6 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
           fontFamily: 'var(--font-body)',
           fontSize: 13,
           color: 'var(--fs-muted)',
-          textAlign: 'center',
           maxWidth: 360,
           lineHeight: 1.6,
           margin: 0,
@@ -103,44 +145,144 @@ function SignInToJoin({ code, fromGuest }: { code: string; fromGuest: boolean })
         אחרי ההצטרפות המאמן יראה את האימונים, המשקל והתזונה שתתעדו, ויוכל לשלוח לכם תוכניות. אפשר
         להתנתק מהמאמן בכל רגע.
       </p>
-      <Button
-        variant="primary"
-        onClick={() => {
-          const redirect = rememberInviteContinuation(code);
-          navigate(`/login?next=${encodeURIComponent(redirect ?? '/join')}`);
-          // Leaving guest mode is what brings up the sign-in screen.
-          if (fromGuest) clearGuest();
-        }}
-      >
-        הרשמה / התחברות
-      </Button>
-      {fromGuest && (
-        <Button variant="ghost" onClick={() => navigate('/', { replace: true })}>
-          לא עכשיו
+      <div className="flex flex-col gap-2 w-full mt-2">
+        <Button
+          variant="primary"
+          fullWidth
+          onClick={() => {
+            const redirect = rememberInviteContinuation(code);
+            navigate(`/login?next=${encodeURIComponent(redirect ?? '/join')}`);
+            // Leaving guest mode is what brings up the sign-in screen.
+            if (fromGuest) clearGuest();
+          }}
+        >
+          הרשמה / התחברות
         </Button>
-      )}
-    </div>
+        {fromGuest && (
+          <Button variant="ghost" fullWidth onClick={() => navigate('/', { replace: true })}>
+            לא עכשיו
+          </Button>
+        )}
+      </div>
+    </JoinShell>
   );
 }
 
 function AuthenticatedJoinPage({ code }: { code: string }) {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { isCoach, loading: coachLoading } = useCoach();
-  const [busy, setBusy] = useState(false);
+
+  // Loading state while coach status resolves
+  if (coachLoading) {
+    return (
+      <main
+        id="main-content"
+        className="flex items-center justify-center min-h-screen min-h-[100dvh]"
+        style={{ background: 'var(--fs-bg)' }}
+        dir="rtl"
+        lang="he"
+      >
+        <output aria-live="polite" aria-label="בודקים את פרטי החשבון">
+          <LoadingSpinner />
+        </output>
+      </main>
+    );
+  }
+
+  // Coach account opened an invite link — explain instead of silently bouncing.
+  if (isCoach) {
+    return (
+      <JoinShell>
+        <div
+          aria-hidden="true"
+          className="flex items-center justify-center size-14"
+          style={{
+            borderRadius: 'var(--radius-asymmetric)',
+            background: 'var(--color-warning-muted)',
+            color: 'var(--fs-warn)',
+          }}
+        >
+          <ShieldAlert size={26} />
+        </div>
+        <h1
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 600,
+            fontSize: 22,
+            color: 'var(--fs-ink)',
+            margin: 0,
+          }}
+        >
+          חשבון מאמן לא יכול להתחבר למאמן אחר
+        </h1>
+        <p
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 15,
+            color: 'var(--fs-muted)',
+            lineHeight: 1.6,
+            margin: 0,
+          }}
+        >
+          ההזמנה הזו מיועדת למתאמנים. כדי לקבל אותה, יש להתחבר עם חשבון מתאמן.
+        </p>
+        <Button
+          variant="primary"
+          fullWidth
+          onClick={() => {
+            // A coach can never consume a trainee invite: drop the continuation
+            // so the router stops sending them back here.
+            clearInviteContinuation();
+            navigate('/coach', { replace: true });
+          }}
+        >
+          למרכז המאמן
+        </Button>
+      </JoinShell>
+    );
+  }
+
+  // No code at all
+  if (!code) {
+    return (
+      <JoinShell>
+        <p
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 16,
+            color: 'var(--fs-muted)',
+            margin: 0,
+          }}
+        >
+          לא נמצא קוד הזמנה
+        </p>
+        <Button
+          variant="ghost"
+          fullWidth
+          onClick={() => {
+            clearInviteContinuation();
+            navigate('/');
+          }}
+        >
+          חזרה
+        </Button>
+      </JoinShell>
+    );
+  }
+
+  return <TraineeInviteAcceptor key={code} code={code} />;
+}
+
+function TraineeInviteAcceptor({ code }: { code: string }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
-  const didRun = useRef(false);
   // The accept request still running, if any. A retry after a slow-server
   // timeout joins it instead of sending the same invite a second time.
   const pendingRef = useRef<Promise<AcceptResult> | null>(null);
   const joinedRef = useRef(false);
   const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   const handleResult = useCallback(
     async (res: AcceptResult) => {
@@ -177,13 +319,11 @@ function AuthenticatedJoinPage({ code }: { code: string }) {
     [navigate, user]
   );
 
-  // Single accept path, callable from both the auto-run effect and the retry CTA.
+  // Single accept path, callable from both the auto-run mount effect and retry CTA.
   // The spinner waits ACCEPT_WAIT_MS at most; after that the screen offers a
   // retry, and if the original request still lands while it is open, the join
   // completes on its own.
-  const runAccept = useCallback(async () => {
-    setError('');
-    setBusy(true);
+  const executeAccept = useCallback(async () => {
     if (!pendingRef.current) {
       const started: Promise<AcceptResult> = acceptInvite(code)
         .catch((): AcceptResult => ({ ok: false, error: 'server' }))
@@ -208,147 +348,90 @@ function AuthenticatedJoinPage({ code }: { code: string }) {
     }
   }, [code, handleResult]);
 
-  // Signed in: auto-accept. Coaches never auto-accept — a coach has no coach of
-  // their own (the edge function rejects them too; this is the friendly
-  // client-side gate for invite deep links).
   useEffect(() => {
-    if (coachLoading || isCoach) return;
-    if (code && !didRun.current) {
-      didRun.current = true;
-      void runAccept();
-    }
-  }, [code, coachLoading, isCoach, runAccept]);
-
-  // Loading state
-  if (coachLoading || busy) {
-    return (
-      <div className="flex items-center justify-center min-h-screen min-h-[100dvh]" dir="rtl">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
-  // Coach account opened an invite link — explain instead of silently bouncing.
-  if (isCoach) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
-        dir="rtl"
-      >
-        <h1
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 22,
-            color: 'var(--fs-ink)',
-          }}
-        >
-          חשבון מאמן לא יכול להתחבר למאמן אחר
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 15,
-            color: 'var(--fs-muted)',
-            textAlign: 'center',
-          }}
-        >
-          ההזמנה הזו מיועדת למתאמנים. כדי לקבל אותה, יש להתחבר עם חשבון מתאמן.
-        </p>
-        <Button
-          variant="primary"
-          onClick={() => {
-            // A coach can never consume a trainee invite: drop the continuation
-            // so the router stops sending them back here.
-            clearInviteContinuation();
-            navigate('/coach', { replace: true });
-          }}
-        >
-          למרכז המאמן
-        </Button>
-      </div>
-    );
-  }
-
-  // Error state (authenticated but invite failed)
-  if (error) {
-    const retry = () => {
-      didRun.current = false;
-      void runAccept();
+    mountedRef.current = true;
+    void executeAccept();
+    return () => {
+      mountedRef.current = false;
     };
+  }, [executeAccept]);
+
+  const handleRetry = () => {
+    setError('');
+    setBusy(true);
+    void executeAccept();
+  };
+
+  if (busy) {
     return (
-      <div
-        className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
+      <main
+        id="main-content"
+        className="flex items-center justify-center min-h-screen min-h-[100dvh]"
+        style={{ background: 'var(--fs-bg)' }}
         dir="rtl"
+        lang="he"
       >
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 16,
-            color: 'var(--color-error)',
-            textAlign: 'center',
-          }}
-        >
-          {error}
-        </p>
-        {code && (
-          <p
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-              color: 'var(--fs-muted)',
-            }}
-          >
-            קוד:{' '}
-            <bdi dir="ltr" style={{ letterSpacing: '-0.01em' }}>
-              {code}
-            </bdi>
-          </p>
-        )}
-        <div className="flex flex-col items-center gap-2 w-full max-w-xs">
-          <Button variant="primary" fullWidth onClick={retry}>
-            נסו שוב
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={() => {
-              // Abandoning the deep link must release the continuation, or the
-              // router keeps returning the user to this failing screen.
-              clearInviteContinuation();
-              navigate('/my-coach');
-            }}
-          >
-            להזין קוד ידנית
-          </Button>
-        </div>
-      </div>
+        <output aria-live="polite" aria-label="מאשרים את ההזמנה">
+          <LoadingSpinner />
+        </output>
+      </main>
     );
   }
 
-  // No code at all
   return (
-    <div
-      className="flex flex-col items-center justify-center min-h-screen min-h-[100dvh] gap-4 px-6"
-      dir="rtl"
-    >
+    <JoinShell>
+      <div
+        aria-hidden="true"
+        className="flex items-center justify-center size-14"
+        style={{
+          borderRadius: 'var(--radius-asymmetric)',
+          background: 'var(--color-error-muted)',
+          color: 'var(--color-error)',
+        }}
+      >
+        <AlertCircle size={26} />
+      </div>
       <p
+        role="alert"
         style={{
           fontFamily: 'var(--font-body)',
           fontSize: 16,
-          color: 'var(--fs-muted)',
+          color: 'var(--color-error)',
+          margin: 0,
         }}
       >
-        לא נמצא קוד הזמנה
+        {error}
       </p>
-      <Button
-        variant="ghost"
-        onClick={() => {
-          clearInviteContinuation();
-          navigate('/');
+      <p
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 12,
+          color: 'var(--fs-muted)',
+          margin: 0,
         }}
       >
-        חזרה
-      </Button>
-    </div>
+        קוד:{' '}
+        <bdi dir="ltr" style={{ letterSpacing: '-0.01em' }}>
+          {code}
+        </bdi>
+      </p>
+      <div className="flex flex-col items-center gap-2 w-full mt-2">
+        <Button variant="primary" fullWidth onClick={handleRetry}>
+          נסו שוב
+        </Button>
+        <Button
+          variant="ghost"
+          fullWidth
+          onClick={() => {
+            // Abandoning the deep link must release the continuation, or the
+            // router keeps returning the user to this failing screen.
+            clearInviteContinuation();
+            navigate('/my-coach');
+          }}
+        >
+          להזין קוד ידנית
+        </Button>
+      </div>
+    </JoinShell>
   );
 }

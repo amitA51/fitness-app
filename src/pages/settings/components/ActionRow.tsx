@@ -9,6 +9,7 @@
 
 import { ChevronLeft } from 'lucide-react';
 import type React from 'react';
+import '../settings.css';
 import { IconBox } from './IconBox';
 
 export function ActionRow({
@@ -23,25 +24,7 @@ export function ActionRow({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fs-accent)] hover:bg-[var(--fs-overlay-hover)] active:scale-[0.99] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        padding: '14px 16px',
-        minHeight: '52px',
-        border: 'none',
-        background: 'transparent',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        width: '100%',
-        textAlign: 'start',
-      }}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} className="settings-action-row">
       <IconBox>{icon}</IconBox>
       <span
         className="flex-1"

@@ -12,29 +12,12 @@ import { m } from 'framer-motion';
 import { useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { getPendingInviteCode, getPendingInviteRedirect } from '../../../services/authContinuation';
+import '../login.css';
 
 /** The stored invite code, only while a valid invite continuation is pending. */
 function pendingInvite(): string | null {
   return getPendingInviteRedirect() ? getPendingInviteCode() : null;
 }
-
-const taglineStyle = {
-  fontFamily: '"Bricolage Grotesque", var(--font-display)',
-  fontWeight: 700,
-  fontSize: '28px',
-  color: 'var(--fs-ink)',
-  letterSpacing: '-0.02em',
-  textWrap: 'balance' as const,
-} as const;
-
-const subStyle = {
-  fontFamily: 'var(--font-body)',
-  fontSize: '14px',
-  // fs-muted, not text-on-navy — this masthead sits on fs-bg, which is
-  // LIGHT in light mode (text-on-navy made the line invisible there)
-  color: 'var(--fs-muted)',
-  lineHeight: 1.5,
-} as const;
 
 export function Masthead() {
   const reducedMotion = useReducedMotion();
@@ -45,37 +28,12 @@ export function Masthead() {
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       transition={reducedMotion ? { duration: 0.1 } : { duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-      className="w-full px-5 pt-7 pb-5 text-center"
-      style={{
-        background: 'var(--fs-bg)',
-        paddingTop: 'max(28px, calc(env(safe-area-inset-top, 0px) + 18px))',
-      }}
+      className="login-masthead w-full px-5 pt-7 pb-5 text-center"
     >
       {/* FS Brand Mark */}
-      <div className="flex items-center justify-center gap-3 mb-3">
-        <div
-          className="w-13 h-13 flex items-center justify-center"
-          style={{
-            width: 52,
-            height: 52,
-            background: 'var(--fs-accent)',
-            borderRadius: 14,
-            boxShadow: 'var(--shadow-glow-accent), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-          }}
-        >
-          <span
-            style={{
-              fontFamily: '"Bricolage Grotesque", var(--font-display)',
-              fontWeight: 700,
-              fontSize: '25px',
-              // ink-on-accent, not fs-heading — fs-heading is near-white in dark
-              // mode and vanishes on the bright mint accent block
-              color: 'var(--color-ink-on-accent)',
-              lineHeight: 1,
-            }}
-          >
-            FS
-          </span>
+      <div className="flex items-center justify-center gap-3 mb-3" aria-hidden="true">
+        <div className="login-masthead-mark size-[52px] flex items-center justify-center">
+          <span className="login-masthead-monogram">FS</span>
         </div>
       </div>
 
@@ -87,16 +45,15 @@ export function Masthead() {
             ? { opacity: 1 }
             : { opacity: 1, scale: 1, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } }
         }
-        className="leading-snug m-0"
-        style={taglineStyle}
+        className="login-masthead-tagline leading-snug m-0"
       >
         {inviteCode ? (
           <>
-            קוד ההזמנה <span style={{ color: 'var(--fs-accent-text)' }}>מהמאמן</span> מחכה לכם.
+            קוד ההזמנה <span className="login-accent-text">מהמאמן</span> מחכה לכם.
           </>
         ) : (
           <>
-            כתבו סטים. ראו <span style={{ color: 'var(--fs-accent-text)' }}>התקדמות</span>.
+            כתבו סטים. ראו <span className="login-accent-text">התקדמות</span>.
           </>
         )}
       </m.p>
@@ -104,21 +61,18 @@ export function Masthead() {
       {/* Brief description */}
       {inviteCode ? (
         <>
-          <p className="mt-3 max-w-[300px] mx-auto" style={subStyle}>
+          <p className="login-masthead-sub mt-3 max-w-[300px] mx-auto">
             אחרי ההרשמה או הכניסה תחוברו למאמן אוטומטית, בלי להקליד שום קוד.
           </p>
-          <p className="mt-2" style={{ ...subStyle, fontSize: '13px' }}>
+          <p className="login-masthead-sub login-masthead-sub--code mt-2">
             קוד ההזמנה:{' '}
-            <bdi
-              dir="ltr"
-              style={{ fontFamily: 'var(--font-mono)', color: 'var(--fs-ink)', fontWeight: 600 }}
-            >
+            <bdi dir="ltr" className="login-invite-code">
               {inviteCode}
             </bdi>
           </p>
         </>
       ) : (
-        <p className="mt-3 max-w-[280px] mx-auto" style={subStyle}>
+        <p className="login-masthead-sub mt-3 max-w-[280px] mx-auto">
           רשמו אימונים, עקבו אחר משקלים וגלו איך הגוף שלכם מתפתח עם הזמן
         </p>
       )}

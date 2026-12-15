@@ -47,7 +47,7 @@ import { SignUpStep } from '../SignUpStep';
 const fillSignUp = async (password = 'Strong1234') => {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('שם מלא'), 'דנה כהן');
-  await user.type(screen.getByLabelText('דוא"ל'), 'dana@example.com');
+  await user.type(screen.getByLabelText('דוא״ל'), 'dana@example.com');
   await user.type(screen.getByLabelText('סיסמה'), password);
   await user.type(screen.getByLabelText('אישור סיסמה'), password);
   await user.click(screen.getByRole('button', { name: 'יצירת חשבון' }));
@@ -120,7 +120,7 @@ describe('SignInStep', () => {
         isSupabaseConfigured
       />
     );
-    await user.type(screen.getByLabelText('דוא"ל'), 'dana@example.com');
+    await user.type(screen.getByLabelText('דוא״ל'), 'dana@example.com');
     await user.type(screen.getByLabelText('סיסמה'), 'whatever1');
     await user.click(screen.getByRole('button', { name: 'התחברות' }));
   };
@@ -195,7 +195,7 @@ describe('SignInStep', () => {
         isSupabaseConfigured
       />
     );
-    await user.type(screen.getByLabelText('דוא"ל'), 'dana@example.com');
+    await user.type(screen.getByLabelText('דוא״ל'), 'dana@example.com');
     await user.type(screen.getByLabelText('סיסמה'), 'whatever1');
     const submit = screen.getByRole('button', { name: 'התחברות' });
     await user.click(submit);

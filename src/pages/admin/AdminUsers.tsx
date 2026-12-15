@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { ShieldCheck } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { Button } from '../../components/ui/Button';
 import { showToast } from '../../components/ui/GlobalToast';
 import { Input } from '../../components/ui/Input';
@@ -24,7 +24,7 @@ import {
 import CoachRequestsPanel from './CoachRequestsPanel';
 
 /** Service failure code to the user-facing Hebrew message. */
-export function adminErrorMessage(error: AdminErrorCode): string {
+function adminErrorMessage(error: AdminErrorCode): string {
   switch (error) {
     case 'not_admin':
       return 'אין לכם הרשאה לנהל משתמשים';
@@ -38,36 +38,77 @@ export function adminErrorMessage(error: AdminErrorCode): string {
 /** Keystroke-to-request delay, so typing a name is one search and not eight. */
 const SEARCH_DEBOUNCE_MS = 300;
 
+interface AdminUsersState {
+  query: string;
+  users: AdminUser[];
+  loading: boolean;
+  error: AdminErrorCode | null;
+  tick: number;
+  openFor: string | null;
+  businessName: string;
+  savingId: string | null;
+}
+
+type AdminUsersAction =
+  | { type: 'setQuery'; query: string }
+  | { type: 'reload' }
+  | { type: 'loaded'; users: AdminUser[] }
+  | { type: 'failed'; error: AdminErrorCode }
+  | { type: 'openForm'; userId: string; defaultBusinessName: string }
+  | { type: 'closeForm' }
+  | { type: 'setBusinessName'; businessName: string }
+  | { type: 'setSavingId'; savingId: string | null };
+
+const INITIAL_STATE: AdminUsersState = {
+  query: '',
+  users: [],
+  loading: true,
+  error: null,
+  tick: 0,
+  openFor: null,
+  businessName: '',
+  savingId: null,
+};
+
+function adminUsersReducer(state: AdminUsersState, action: AdminUsersAction): AdminUsersState {
+  switch (action.type) {
+    case 'setQuery':
+      return { ...state, query: action.query, loading: true };
+    case 'reload':
+      return { ...state, tick: state.tick + 1, loading: true };
+    case 'loaded':
+      return { ...state, users: action.users, error: null, loading: false };
+    case 'failed':
+      return { ...state, users: [], error: action.error, loading: false };
+    case 'openForm':
+      return { ...state, openFor: action.userId, businessName: action.defaultBusinessName };
+    case 'closeForm':
+      return { ...state, openFor: null, businessName: '' };
+    case 'setBusinessName':
+      return { ...state, businessName: action.businessName };
+    case 'setSavingId':
+      return { ...state, savingId: action.savingId };
+  }
+}
+
 export default function AdminUsers() {
-  const [query, setQuery] = useState('');
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<AdminErrorCode | null>(null);
-  const [tick, setTick] = useState(0);
+  const [state, dispatch] = useReducer(adminUsersReducer, INITIAL_STATE);
+  const { query, users, loading, error, tick, openFor, businessName, savingId } = state;
 
-  // Which row has its "set as coach" form open, plus that form's state.
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  const [businessName, setBusinessName] = useState('');
-  const [savingId, setSavingId] = useState<string | null>(null);
-
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const reload = useCallback(() => dispatch({ type: 'reload' }), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` is a re-run trigger, not a value the body reads (same pattern as coach/_shared useAsyncData)
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
 
     const timer = window.setTimeout(() => {
       void listAdminUsers(query).then((result) => {
         if (cancelled) return;
         if (result.ok) {
-          setUsers(result.data);
-          setError(null);
+          dispatch({ type: 'loaded', users: result.data });
         } else {
-          setUsers([]);
-          setError(result.error);
+          dispatch({ type: 'failed', error: result.error });
         }
-        setLoading(false);
       });
     }, SEARCH_DEBOUNCE_MS);
 
@@ -78,19 +119,21 @@ export default function AdminUsers() {
   }, [query, tick]);
 
   const openForm = (user: AdminUser) => {
-    setOpenFor(user.userId);
-    setBusinessName(user.displayName ?? '');
+    dispatch({
+      type: 'openForm',
+      userId: user.userId,
+      defaultBusinessName: user.displayName ?? '',
+    });
   };
 
   const closeForm = () => {
-    setOpenFor(null);
-    setBusinessName('');
+    dispatch({ type: 'closeForm' });
   };
 
   const confirmSetCoach = async (user: AdminUser) => {
-    setSavingId(user.userId);
+    dispatch({ type: 'setSavingId', savingId: user.userId });
     const result = await setUserAsCoach(user.userId, businessName);
-    setSavingId(null);
+    dispatch({ type: 'setSavingId', savingId: null });
 
     if (result.ok) {
       showToast('החשבון הוגדר כמאמן', 'success');
@@ -120,12 +163,12 @@ export default function AdminUsers() {
             size={20}
             aria-hidden="true"
             className="shrink-0"
-            style={{ color: 'var(--fs-muted)' }}
+            style={{ color: 'var(--fs-accent-text)' }}
           />
           <div className="flex-1 min-w-0">
             <h1
               style={{
-                fontFamily: 'var(--font-body)',
+                fontFamily: 'var(--font-display)',
                 fontSize: 20,
                 fontWeight: 700,
                 color: 'var(--fs-heading)',
@@ -147,25 +190,25 @@ export default function AdminUsers() {
           </div>
         </header>
 
-        <div className="px-5 py-5">
+        <main id="main-content" className="p-5">
           <CoachRequestsPanel onApproved={reload} />
 
           <Input
             label="חיפוש משתמש"
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => dispatch({ type: 'setQuery', query: e.target.value })}
             placeholder="שם או כתובת אימייל"
             autoComplete="off"
             className="mb-5"
           />
 
           {loading ? (
-            <div role="status" aria-busy="true" aria-label="טוען משתמשים" className="space-y-2">
+            <output aria-busy="true" aria-label="טוען משתמשים" className="block space-y-2">
               {[0, 1, 2, 3].map((row) => (
-                <SkeletonBox key={row} height={68} width="100%" />
+                <SkeletonBox key={row} height={68} width="100%" borderRadius="14px" />
               ))}
-            </div>
+            </output>
           ) : error ? (
             <div
               role="alert"
@@ -173,7 +216,9 @@ export default function AdminUsers() {
               style={{
                 padding: '20px 16px',
                 background: 'var(--fs-surface)',
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-asymmetric)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
               <p
@@ -215,8 +260,10 @@ export default function AdminUsers() {
                     className="px-4 py-3"
                     style={{
                       background: 'var(--fs-surface)',
-                      border: '1px solid var(--fs-surface-2)',
-                      marginBottom: 8,
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 'var(--radius-asymmetric)',
+                      boxShadow: 'var(--shadow-card)',
+                      marginBottom: 10,
                     }}
                   >
                     <div className="flex items-center gap-3">
@@ -238,7 +285,7 @@ export default function AdminUsers() {
                             className="block"
                             style={{
                               fontFamily: 'var(--font-mono)',
-                              fontSize: 11,
+                              fontSize: 12,
                               color: 'var(--fs-muted)',
                             }}
                           >
@@ -254,8 +301,9 @@ export default function AdminUsers() {
                             fontFamily: 'var(--font-body)',
                             fontSize: 12,
                             fontWeight: 600,
-                            color: 'var(--fs-muted)',
-                            border: '1px solid var(--fs-surface-2)',
+                            color: 'var(--fs-accent-text)',
+                            background: 'var(--fs-surface-2)',
+                            border: '1px solid var(--color-border)',
                             borderRadius: 'var(--radius-full)',
                           }}
                         >
@@ -284,7 +332,9 @@ export default function AdminUsers() {
                         <Input
                           label="שם העסק"
                           value={businessName}
-                          onChange={(e) => setBusinessName(e.target.value)}
+                          onChange={(e) =>
+                            dispatch({ type: 'setBusinessName', businessName: e.target.value })
+                          }
                           placeholder="לא חובה"
                           autoComplete="off"
                         />
@@ -314,7 +364,7 @@ export default function AdminUsers() {
               })}
             </ul>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );

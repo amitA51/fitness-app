@@ -2,6 +2,7 @@ import { ClipboardList, Ticket, UserRound } from 'lucide-react';
 import { Input } from '../../../components/ui/Input';
 import { ChoiceCard, StepFrame } from '../components/Choice';
 import { StepHeader } from '../components/ProgressDots';
+import '../onboarding.css';
 import type { OnboardingData } from '../types';
 
 interface WhoStepProps {
@@ -39,7 +40,14 @@ const PERSONAS = [
 export function WhoStep({ data, onChange, direction = 1 }: WhoStepProps) {
   return (
     <StepFrame direction={direction}>
-      <StepHeader title="ברוכים הבאים ל־SparkOS" subtitle="איך תשתמשו באפליקציה?" />
+      <StepHeader
+        title={
+          <>
+            ברוכים הבאים ל־<bdi dir="ltr">SparkOS</bdi>
+          </>
+        }
+        subtitle="איך תשתמשו באפליקציה?"
+      />
 
       <div className="flex-1 px-4 space-y-3 overflow-y-auto pb-4">
         {PERSONAS.map((p) => (
@@ -66,32 +74,14 @@ export function WhoStep({ data, onChange, direction = 1 }: WhoStepProps) {
               autoCorrect="off"
               spellCheck={false}
             />
-            <p
-              className="px-1"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                lineHeight: 1.5,
-                color: 'var(--fs-muted)',
-                margin: 0,
-              }}
-            >
-              אין לכם קוד עדיין? המשיכו בלעדיו — אפשר להצטרף למאמן גם אחר כך מהקישור שישלח.
+            <p className="onboarding-hint-text px-1">
+              אין לכם קוד עדיין? אפשר להמשיך בלעדיו ולהצטרף למאמן גם אחר כך מהקישור שיישלח.
             </p>
           </div>
         )}
 
         {data.persona === 'coach' && (
-          <p
-            className="px-1 pt-1"
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              lineHeight: 1.5,
-              color: 'var(--fs-muted)',
-              margin: 0,
-            }}
-          >
+          <p className="onboarding-hint-text px-1 pt-1">
             חשבון מאמן נפתח באישור הצוות. נשאל רק איך לקרוא לכם, ואת הבקשה לחשבון מאמן תוכלו לשלוח
             מההגדרות.
           </p>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StepFrame } from '../components/Choice';
 import { MobileInput } from '../components/MobileInput';
 import { StepHeader } from '../components/ProgressDots';
+import '../onboarding.css';
 import type { OnboardingData } from '../types';
 
 interface ProfileStepProps {
@@ -62,7 +63,7 @@ export function ProfileStep({ data, onChange, direction = 1 }: ProfileStepProps)
             type="number"
             value={data.weight}
             onChange={(val) => onChange({ weight: val as number })}
-            placeholder="—"
+            placeholder="-"
             label="משקל"
             unit="ק״ג"
             min={30}
@@ -75,7 +76,7 @@ export function ProfileStep({ data, onChange, direction = 1 }: ProfileStepProps)
             type="number"
             value={data.height}
             onChange={(val) => onChange({ height: val as number })}
-            placeholder="—"
+            placeholder="-"
             label="גובה"
             unit="ס״מ"
             min={100}
@@ -88,18 +89,9 @@ export function ProfileStep({ data, onChange, direction = 1 }: ProfileStepProps)
         {/* Health disclaimer at the point of body-data collection (D28). The
             app computes training loads from these numbers; it does not diagnose
             or replace professional guidance. */}
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 12,
-            lineHeight: 1.5,
-            color: 'var(--fs-muted)',
-            margin: 0,
-            padding: '0 4px',
-          }}
-        >
-          הנתונים משמשים לחישוב עומסי אימון ותזונה — האפליקציה אינה מהווה ייעוץ רפואי. עם מצב רפואי,
-          היוועצו ברופא לפני פעילות גופנית.
+        <p className="onboarding-disclaimer-text">
+          הנתונים משמשים לחישוב עומסי אימון ותזונה, ואינם מהווים ייעוץ רפואי. במקרה של מצב רפואי,
+          מומלץ להיוועץ ברופא לפני פעילות גופנית.
         </p>
       </div>
     </StepFrame>

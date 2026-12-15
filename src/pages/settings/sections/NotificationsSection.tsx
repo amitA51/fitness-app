@@ -3,7 +3,6 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
-import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
 import { useWorkoutReminderSchedule } from '../../../hooks/useWorkoutReminderSchedule';
 import { isPushSupported } from '../../../services/coach/pushService';
@@ -17,7 +16,8 @@ import {
 } from '../../../services/push/nativePush';
 import { isNativePlatform } from '../../../utils/platform';
 import { Divider } from '../components/Divider';
-import { SavedIndicator } from '../components/SavedIndicator';
+import { SettingsSectionHeader } from '../components/SettingsSectionHeader';
+import '../settings.css';
 
 interface Props {
   notificationConfig: NotificationConfig;
@@ -75,7 +75,7 @@ export function NotificationsSection({
 
   return (
     <div className="mb-5">
-      <SectionLabel trailing={<SavedIndicator saved={notificationsSaved} />}>התראות</SectionLabel>
+      <SettingsSectionHeader title="התראות" saved={notificationsSaved} />
       <SettingsCard>
         {/* Gates the missed-workout alert (checkMissedWorkouts) AND the on-device
             schedule (services/localRemindersSync). The nutrition-reminder toggle
@@ -125,10 +125,9 @@ export function NotificationsSection({
 
               {/* One row of seven equal columns: at 390px a wrapping flex row left
                   Saturday alone on a second line. */}
-              <div
-                className="grid gap-1.5"
+              <fieldset
+                className="settings-fieldset grid gap-1.5"
                 style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
-                role="group"
                 aria-label="ימי תזכורת"
               >
                 {REMINDER_DAYS.map((day) => {
@@ -140,31 +139,14 @@ export function NotificationsSection({
                       aria-pressed={active}
                       aria-label={day.label}
                       onClick={() => schedule.toggleDay(day.value)}
-                      className="focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:outline-none active:scale-[0.98] motion-reduce:active:scale-100 transition-[background-color,color,border-color,transform] duration-150"
-                      style={{
-                        minHeight: '44px',
-                        fontFamily: 'var(--font-body)',
-                        fontSize: '15px',
-                        fontWeight: 600,
-                        borderRadius: 12,
-                        cursor: 'pointer',
-                        border: active
-                          ? '1px solid var(--fs-edge)'
-                          : '1px solid var(--color-border-strong)',
-                        // The SELECTION pair, identical to the rest-time chips in
-                        // WorkoutPrefsSection one card above — a chip is a
-                        // selection, not a call to action, so it must not wear the
-                        // mint action fill.
-                        ...(active
-                          ? { background: 'var(--nav-pill-bg)', color: 'var(--nav-pill-text)' }
-                          : { background: 'transparent', color: 'var(--fs-ink)' }),
-                      }}
+                      className="settings-choice-chip settings-choice-chip--day focus-ring"
+                      style={{ minHeight: '44px' }}
                     >
                       {day.short}
                     </button>
                   );
                 })}
-              </div>
+              </fieldset>
             </div>
 
             <Divider />
@@ -180,17 +162,7 @@ export function NotificationsSection({
                 value={schedule.time}
                 aria-label="שעת התזכורת"
                 onChange={(event) => schedule.setTime(event.target.value)}
-                className="focus-ring"
-                style={{
-                  minHeight: '44px',
-                  padding: '0 12px',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '15px',
-                  borderRadius: 12,
-                  border: '1px solid var(--color-border-strong)',
-                  background: 'var(--fs-surface-2)',
-                  color: 'var(--fs-ink)',
-                }}
+                className="settings-time-input focus-ring"
               />
             </SettingsRow>
           </>
@@ -247,7 +219,8 @@ function RealtimePushRow({
     <div className="flex flex-col">
       <div className="flex items-start gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
         <div
-          className="w-8 h-8 flex items-center justify-center shrink-0 mt-0.5"
+          aria-hidden="true"
+          className="size-8 flex items-center justify-center shrink-0 mt-0.5"
           style={{
             background: 'var(--fs-surface-2)',
             color: 'var(--fs-heading)',

@@ -1,14 +1,4 @@
-import {
-  Bell,
-  ChevronLeft,
-  CloudCheck,
-  Crown,
-  Database,
-  Eye,
-  ShieldCheck,
-  User,
-  UserCircle,
-} from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PWAInstallCard } from '../components/pwa/PWAInstallCard';
@@ -21,6 +11,8 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { deleteAllUserData } from '../services/settingsService';
 import { logger } from '../utils/logger';
 import { AdvancedSection } from './progress/components/SectionCard';
+import { AccessibilityLinkCard } from './settings/components/AccessibilityLinkCard';
+import { SettingsDesktopSidebar } from './settings/components/SettingsDesktopSidebar';
 import { SettingsGroup } from './settings/components/SettingsGroup';
 import { useCloudSync } from './settings/hooks/useCloudSync';
 import { useSettingsState } from './settings/hooks/useSettingsState';
@@ -44,6 +36,7 @@ import { ThemeSection } from './settings/sections/ThemeSection';
 import { UnsyncedChangesSection } from './settings/sections/UnsyncedChangesSection';
 import { WeeklyReportSection } from './settings/sections/WeeklyReportSection';
 import { WorkoutPrefsSection } from './settings/sections/WorkoutPrefsSection';
+import './settings/settings.css';
 
 // ============================================================================
 // MAIN SETTINGS PAGE (thin orchestrator)
@@ -54,14 +47,6 @@ import { WorkoutPrefsSection } from './settings/sections/WorkoutPrefsSection';
 // Desktop (>= 1024px): clean two-column layout inside `.page-shell.page-shell--wide`
 // pairing a sticky category index beside the bounded settings column.
 
-const SETTINGS_NAV_GROUPS = [
-  { title: 'חשבון', icon: UserCircle },
-  { title: 'הפרופיל שלי', icon: User },
-  { title: 'אימון והתראות', icon: Bell },
-  { title: 'תצוגה ונגישות', icon: Eye },
-  { title: 'נתונים ופרטיות', icon: Database },
-] as const;
-
 export default function Settings() {
   const { hash, key: locationKey } = useLocation();
   const reducedMotion = useReducedMotion();
@@ -69,33 +54,6 @@ export default function Settings() {
   const cloudSync = useCloudSync();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [backupOpenSignal, setBackupOpenSignal] = useState(0);
-  const [activeCategory, setActiveCategory] = useState<string>(SETTINGS_NAV_GROUPS[0].title);
-
-  // Track which top-level SettingsGroup is closest to the top of the viewport on desktop.
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const elements: Array<{ title: string; el: HTMLElement }> = [];
-    for (const { title } of SETTINGS_NAV_GROUPS) {
-      const el = document.getElementById(`settings-group-${encodeURIComponent(title)}`);
-      if (el) elements.push({ title, el });
-    }
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        const first = visible[0];
-        if (!first) return;
-        const match = elements.find((item) => item.el === first.target);
-        if (match) setActiveCategory(match.title);
-      },
-      { rootMargin: '-12% 0px -68% 0px', threshold: 0 }
-    );
-    for (const { el } of elements) observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   const {
     signingOut,
@@ -158,129 +116,10 @@ export default function Settings() {
 
       <div className="page-shell page-shell--wide pt-6">
         <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
-          {/* Desktop sticky category outline (hidden on mobile; no extra h2 or aria-expanded) */}
-          <aside
-            aria-label="ניווט בקטגוריות ההגדרות"
-            className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 space-y-4"
-          >
-            <div
-              className="rounded-2xl p-3"
-              style={{
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--color-border)',
-                boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-              }}
-            >
-              <p
-                className="px-3 pt-1 pb-2 text-xs font-bold"
-                style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-hebrew)' }}
-              >
-                קטגוריות
-              </p>
-              <nav className="flex flex-col gap-0.5">
-                {SETTINGS_NAV_GROUPS.map(({ title, icon: Icon }) => {
-                  const isActive = activeCategory === title;
-                  return (
-                    <a
-                      key={title}
-                      href={`#settings-group-${encodeURIComponent(title)}`}
-                      onClick={() => setActiveCategory(title)}
-                      aria-current={isActive ? 'location' : undefined}
-                      className="relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--fs-overlay-hover)] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)]"
-                      style={{
-                        background: isActive
-                          ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
-                          : 'transparent',
-                        border: isActive
-                          ? '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)'
-                          : '1px solid transparent',
-                        color: isActive ? 'var(--fs-heading)' : 'var(--fs-ink-muted)',
-                        fontWeight: isActive ? 600 : 500,
-                        fontFamily: 'var(--font-hebrew)',
-                        minHeight: 44,
-                        textDecoration: 'none',
-                      }}
-                    >
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            insetInlineStart: 2,
-                            top: 9,
-                            bottom: 9,
-                            width: 3,
-                            borderRadius: 999,
-                            background: 'var(--fs-accent)',
-                          }}
-                        />
-                      )}
-                      <Icon
-                        size={16}
-                        aria-hidden="true"
-                        style={{
-                          color: isActive ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span>{title}</span>
-                    </a>
-                  );
-                })}
-              </nav>
-            </div>
-
-            <div
-              className="rounded-2xl p-4 space-y-2"
-              style={{
-                background: 'var(--fs-surface)',
-                border: '1px solid var(--color-border)',
-                boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-              }}
-            >
-              <div className="flex items-center gap-2">
-                {cloudConnected ? (
-                  <CloudCheck
-                    size={16}
-                    aria-hidden="true"
-                    style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-                  />
-                ) : (
-                  <ShieldCheck
-                    size={16}
-                    aria-hidden="true"
-                    style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
-                  />
-                )}
-                <span
-                  className="text-sm font-semibold"
-                  style={{ color: 'var(--fs-ink)', fontFamily: 'var(--font-hebrew)' }}
-                >
-                  {cloudConnected ? 'הסנכרון לענן פעיל' : 'מצב מקומי במכשיר'}
-                </span>
-              </div>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: 'var(--fs-muted)', fontFamily: 'var(--font-hebrew)' }}
-              >
-                {cloudConnected ? (
-                  cloudSync.pendingSyncCount > 0 ? (
-                    <>
-                      ממתינים לסנכרון:{' '}
-                      <span dir="ltr" className="kinetic-number">
-                        {cloudSync.pendingSyncCount}
-                      </span>{' '}
-                      שינויים.
-                    </>
-                  ) : (
-                    'כל האימונים וההגדרות מגובים בחשבון שלכם.'
-                  )
-                ) : (
-                  'הנתונים נשמרים מקומית. אפשר להתחבר או לייצא גיבוי JSON בכל עת.'
-                )}
-              </p>
-            </div>
-          </aside>
+          <SettingsDesktopSidebar
+            cloudConnected={cloudConnected}
+            pendingSyncCount={cloudSync.pendingSyncCount}
+          />
 
           {/* Main settings column — bounded by 8/9 cols so labels stay paired with controls */}
           <div className="lg:col-span-8 xl:col-span-9">
@@ -294,29 +133,17 @@ export default function Settings() {
               />
 
               {/* Admin-only: /paywall is an AdminGuard-ed scaffold. Never offer a
-                  row whose destination bounces the tapper straight back home. */}
+                  row whose destination bounces the tapper straight back home.
+                  Keep inline minHeight='44px' and exact aria-label (pinned by
+                  src/__tests__/settingsPaywallRow.test.tsx). */}
               {!appAdminLoading && isAppAdmin && (
                 <Link
                   to="/paywall"
-                  className="active:scale-[0.98] motion-reduce:active:scale-100 transition-[transform,background-color] duration-150 focus-ring"
+                  className="settings-paywall-link focus-ring"
                   aria-label="פרימיום — הצטרפות לרשימת ההמתנה"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    marginBottom: 20,
-                    padding: '14px 16px',
-                    minHeight: 44,
-                    background: 'color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface))',
-                    border:
-                      '1px solid color-mix(in srgb, var(--fs-accent) 55%, var(--color-border))',
-                    borderRadius: 'var(--radius-asymmetric)',
-                    boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-                    textDecoration: 'none',
-                  }}
+                  style={{ minHeight: '44px' }}
                 >
-                  <span style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span className="flex flex-col">
                     <span
                       style={{
                         fontFamily: 'var(--font-display)',
@@ -389,70 +216,7 @@ export default function Settings() {
             <SettingsGroup title="תצוגה ונגישות">
               <ThemeSection showLabel={false} />
               <PWAInstallCard />
-
-              {/* Direct /accessibility entry outside collapsed disclosures (IS 5568) */}
-              <Link
-                to="/accessibility"
-                className="active:scale-[0.98] motion-reduce:active:scale-100 hover:bg-[var(--fs-surface-2)] transition-[transform,background-color] duration-150 focus-ring"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  marginBottom: 20,
-                  padding: '14px 16px',
-                  minHeight: 52,
-                  background: 'var(--fs-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-asymmetric)',
-                  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-                  textDecoration: 'none',
-                }}
-              >
-                <span className="flex items-center gap-3 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
-                    style={{
-                      background: 'var(--fs-surface-2)',
-                      border: '1px solid var(--color-border)',
-                      color: 'var(--fs-accent-text)',
-                    }}
-                  >
-                    <Eye size={16} />
-                  </span>
-                  <span className="flex flex-col min-w-0">
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontWeight: 600,
-                        fontSize: 15,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      הצהרת נגישות
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 13,
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      התאמות נגישות, מקלדת ותקן ישראלי{' '}
-                      <span dir="ltr" className="kinetic-number">
-                        5568
-                      </span>
-                    </span>
-                  </span>
-                </span>
-                <ChevronLeft
-                  size={18}
-                  aria-hidden="true"
-                  className="ltr:rotate-180 shrink-0"
-                  style={{ color: 'var(--fs-muted)' }}
-                />
-              </Link>
+              <AccessibilityLinkCard />
 
               <AdvancedSection id="settings-display-advanced">
                 <GuidanceSection />

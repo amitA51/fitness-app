@@ -118,9 +118,9 @@ vi.mock('../../components/ui/ConfirmDialog', () => ({
     description: string;
   }) =>
     isOpen ? (
-      <div role="alertdialog" aria-label={title}>
+      <dialog open role="alertdialog" aria-label={title}>
         {description}
-      </div>
+      </dialog>
     ) : null,
 }));
 

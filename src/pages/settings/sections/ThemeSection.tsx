@@ -2,10 +2,9 @@ import { Contrast, Eye, Moon, Type } from 'lucide-react';
 import { EmberTideThemeSwitch } from '../../../components/ui/EmberTideThemeSwitch';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
-import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
 import { useSettings } from '../../../contexts/SettingsContext';
-import { SavedIndicator } from '../components/SavedIndicator';
+import { SettingsSectionHeader } from '../components/SettingsSectionHeader';
 import { useSavedFlash } from '../hooks/useAutosave';
 
 /**
@@ -44,9 +43,7 @@ export function ThemeSection({ showLabel = true }: { showLabel?: boolean }) {
 
   return (
     <div className="mb-5">
-      {showLabel && (
-        <SectionLabel trailing={<SavedIndicator saved={saved} />}>תצוגה ונגישות</SectionLabel>
-      )}
+      {showLabel && <SettingsSectionHeader title="תצוגה ונגישות" saved={saved} />}
       <SettingsCard>
         <SettingsRow
           icon={

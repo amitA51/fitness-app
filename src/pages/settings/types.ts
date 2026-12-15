@@ -102,11 +102,11 @@ export const DEFAULT_WORKOUT_PREFS: WorkoutPrefs = {
 };
 
 export const REST_TIME_OPTIONS = [
-  { value: 30, label: '30 שנ' },
-  { value: 60, label: '60 שנ' },
-  { value: 90, label: '90 שנ' },
-  { value: 120, label: '2 דק' },
-  { value: 180, label: '3 דק' },
+  { value: 30, num: 30, unit: 'שנ׳', label: '30 שנ׳' },
+  { value: 60, num: 60, unit: 'שנ׳', label: '60 שנ׳' },
+  { value: 90, num: 90, unit: 'שנ׳', label: '90 שנ׳' },
+  { value: 120, num: 2, unit: 'דק׳', label: '2 דק׳' },
+  { value: 180, num: 3, unit: 'דק׳', label: '3 דק׳' },
 ] as const;
 
 // ─── Autosave tuning ──────────────────────────────────────────────────────────

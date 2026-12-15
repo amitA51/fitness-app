@@ -1,6 +1,8 @@
 import { Check, ClipboardList, Clock, Dumbbell, Sparkles, Target } from 'lucide-react';
 import type { FirstWorkoutPick } from '../../../services/trainingProfile';
-import { cardioActivityConfig } from '../../../utils/cardio';
+import { cardioActivityConfig } from '../../../utils/cardio/activities';
+import { cn } from '../../../utils/styles';
+import '../onboarding.css';
 import type { OnboardingData, OnboardingStep, OnboardingStepId } from '../types';
 
 const STEP_LABELS: Record<OnboardingStepId, string> = {
@@ -55,35 +57,19 @@ export function OnboardingDesktopRail({
   return (
     <aside
       aria-label="התקדמות ההתאמה האישית"
-      className="hidden lg:flex lg:flex-col lg:justify-between p-7 rounded-3xl"
-      style={{
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--color-border)',
-        boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-      }}
+      className="onboarding-rail hidden lg:flex lg:flex-col lg:justify-between p-7 rounded-3xl"
     >
       <div className="space-y-6">
         {/* Brand header */}
         <div className="flex items-center gap-3">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: 'var(--fs-accent)', color: 'var(--color-ink-on-accent)' }}
-          >
+          <div className="onboarding-rail-brand-icon size-10 rounded-xl flex items-center justify-center shrink-0">
             <Dumbbell size={20} aria-hidden="true" />
           </div>
           <div>
-            <p
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 16,
-                color: 'var(--fs-heading)',
-                margin: 0,
-              }}
-            >
-              SparkOS
+            <p className="onboarding-rail-brand-title">
+              <bdi dir="ltr">SparkOS</bdi>
             </p>
-            <p style={{ fontSize: 12, color: 'var(--fs-muted)', margin: 0 }}>
+            <p className="onboarding-rail-brand-sub">
               {isCoachPersona ? 'הקמת פרופיל המאמן שלכם' : 'התאמת תוכנית האימונים שלכם'}
             </p>
           </div>
@@ -92,20 +78,11 @@ export function OnboardingDesktopRail({
         {/* RTL-safe desktop step progress bar */}
         <div
           aria-hidden="true"
-          className="w-full h-1.5 rounded-full overflow-hidden"
-          style={{
-            background: 'var(--fs-surface-2)',
-            border: '1px solid var(--color-border)',
-          }}
+          className="onboarding-progress-track w-full h-1.5 rounded-full overflow-hidden"
         >
           <div
-            className="h-full w-full rounded-full transition-transform duration-300 motion-reduce:transition-none"
-            style={{
-              background: 'linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2))',
-              transitionTimingFunction: 'var(--ease-spring-snappy)',
-              transform: `scaleX(${progressRatio})`,
-              transformOrigin: 'var(--progress-fill-origin-inline-start, 100% center)',
-            }}
+            className="onboarding-progress-fill h-full w-full rounded-full transition-transform duration-300 motion-reduce:transition-none"
+            style={{ transform: `scaleX(${progressRatio})` }}
           />
         </div>
 
@@ -117,45 +94,19 @@ export function OnboardingDesktopRail({
             return (
               <li
                 key={step.id}
-                className="relative flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"
-                style={{
-                  background: current
-                    ? 'color-mix(in srgb, var(--fs-accent) 12%, transparent)'
-                    : 'transparent',
-                  border: current
-                    ? '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)'
-                    : '1px solid transparent',
-                }}
-              >
-                {current && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      insetInlineStart: 2,
-                      top: 8,
-                      bottom: 8,
-                      width: 3,
-                      borderRadius: 999,
-                      background: 'var(--fs-accent)',
-                    }}
-                  />
+                aria-current={current ? 'step' : undefined}
+                className={cn(
+                  'onboarding-rail-step relative flex items-center gap-3 px-3 py-2 rounded-xl transition-colors',
+                  current && 'onboarding-rail-step--current'
                 )}
+              >
+                {current && <span aria-hidden="true" className="onboarding-rail-indicator" />}
                 <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                  style={{
-                    background: done
-                      ? 'var(--fs-accent)'
-                      : current
-                        ? 'var(--fs-heading)'
-                        : 'var(--fs-surface-2)',
-                    color: done
-                      ? 'var(--color-ink-on-accent)'
-                      : current
-                        ? 'var(--fs-surface)'
-                        : 'var(--fs-muted)',
-                    fontFamily: 'var(--font-mono)',
-                  }}
+                  className={cn(
+                    'onboarding-rail-badge size-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold',
+                    done && 'onboarding-rail-badge--done',
+                    current && 'onboarding-rail-badge--current'
+                  )}
                 >
                   {done ? (
                     <Check size={13} strokeWidth={3} aria-hidden="true" />
@@ -166,16 +117,11 @@ export function OnboardingDesktopRail({
                   )}
                 </span>
                 <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    fontWeight: current ? 700 : done ? 600 : 400,
-                    color: current
-                      ? 'var(--fs-heading)'
-                      : done
-                        ? 'var(--fs-ink)'
-                        : 'var(--fs-muted)',
-                  }}
+                  className={cn(
+                    'onboarding-rail-step-label',
+                    done && 'onboarding-rail-step-label--done',
+                    current && 'onboarding-rail-step-label--current'
+                  )}
                 >
                   {STEP_LABELS[step.id]}
                 </span>
@@ -186,41 +132,14 @@ export function OnboardingDesktopRail({
       </div>
 
       {/* Live tailored summary card */}
-      <div
-        className="p-4 rounded-2xl space-y-3 mt-6"
-        style={{
-          background: 'var(--fs-surface-2)',
-          border: '1px solid var(--color-border)',
-        }}
-      >
+      <div className="onboarding-rail-summary p-4 rounded-2xl space-y-3 mt-6">
         {isCoachPersona ? (
           <>
             <div className="flex items-center gap-2">
-              <ClipboardList
-                size={15}
-                style={{ color: 'var(--fs-accent-text)' }}
-                aria-hidden="true"
-              />
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--fs-heading)',
-                }}
-              >
-                פתיחת חשבון מאמן
-              </span>
+              <ClipboardList size={15} className="onboarding-rail-accent-icon" aria-hidden="true" />
+              <span className="onboarding-rail-summary-title">פתיחת חשבון מאמן</span>
             </div>
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 12,
-                color: 'var(--fs-muted)',
-                margin: 0,
-                lineHeight: 1.55,
-              }}
-            >
+            <p className="onboarding-rail-summary-copy">
               חשבונות מאמן נפתחים באישור הצוות. בסיום השלב הבא תוכלו לשלוח בקשה מההגדרות, ולהזמין
               מתאמנים לבניית תוכניות ומעקב.
             </p>
@@ -228,38 +147,21 @@ export function OnboardingDesktopRail({
         ) : (
           <>
             <div className="flex items-center gap-2">
-              <Sparkles size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--fs-heading)',
-                }}
-              >
-                האימון הראשון שלכם נבנה
-              </span>
+              <Sparkles size={15} className="onboarding-rail-accent-icon" aria-hidden="true" />
+              <span className="onboarding-rail-summary-title">האימון הראשון שלכם נבנה</span>
             </div>
 
             {hasSummary ? (
-              <div className="space-y-2 text-xs" style={{ color: 'var(--fs-ink)' }}>
+              <div className="onboarding-rail-summary-body space-y-2 text-xs">
                 {goalLabel && (
                   <div className="flex items-center gap-2">
-                    <Target
-                      size={13}
-                      style={{ color: 'var(--fs-accent-text)' }}
-                      aria-hidden="true"
-                    />
+                    <Target size={13} className="onboarding-rail-accent-icon" aria-hidden="true" />
                     <span>מטרה: {goalLabel}</span>
                   </div>
                 )}
                 {(data.daysPerWeek || data.sessionMinutes) && (
                   <div className="flex items-center gap-2">
-                    <Clock
-                      size={13}
-                      style={{ color: 'var(--fs-accent-text)' }}
-                      aria-hidden="true"
-                    />
+                    <Clock size={13} className="onboarding-rail-accent-icon" aria-hidden="true" />
                     <span>
                       {data.daysPerWeek ? (
                         <>
@@ -285,21 +187,16 @@ export function OnboardingDesktopRail({
                   <div className="flex items-center gap-2">
                     <Dumbbell
                       size={13}
-                      style={{ color: 'var(--fs-accent-text)' }}
+                      className="onboarding-rail-accent-icon"
                       aria-hidden="true"
                     />
                     <span>ציוד: {equipmentLabel}</span>
                   </div>
                 )}
                 {previewPick && (
-                  <div
-                    className="pt-2 mt-2"
-                    style={{ borderTop: '1px solid var(--color-separator)' }}
-                  >
-                    <span style={{ color: 'var(--fs-muted)', display: 'block', marginBottom: 2 }}>
-                      המלצה מותאמת:
-                    </span>
-                    <span style={{ fontWeight: 700, color: 'var(--fs-heading)' }}>
+                  <div className="onboarding-rail-pick-divider pt-2 mt-2">
+                    <span className="onboarding-rail-pick-eyebrow">המלצה מותאמת:</span>
+                    <span className="onboarding-rail-pick-name">
                       {previewPick.kind === 'cardio' ? (
                         cardioActivityConfig(previewPick.activity).label
                       ) : (
@@ -316,7 +213,7 @@ export function OnboardingDesktopRail({
                 )}
               </div>
             ) : (
-              <p style={{ fontSize: 12, color: 'var(--fs-muted)', margin: 0, lineHeight: 1.5 }}>
+              <p className="onboarding-rail-summary-copy">
                 ענו על כמה שאלות קצרות ונתאים לכם אימון פתיחה מדויק לציוד ולזמן שלכם.
               </p>
             )}

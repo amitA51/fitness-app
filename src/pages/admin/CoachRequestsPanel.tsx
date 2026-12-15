@@ -10,7 +10,7 @@
 // when the queue is empty, so the users list stays the screen's focus.
 // ============================================================================
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { showToast } from '../../components/ui/GlobalToast';
 import {
@@ -42,35 +42,44 @@ export default function CoachRequestsPanel({ onApproved }: CoachRequestsPanelPro
   const [error, setError] = useState<CoachRequestAdminError | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const aliveRef = useRef(true);
 
   const load = useCallback(async () => {
     const res = await listCoachRequests('pending');
-    if (res.ok) {
-      setRequests(res.data);
-      setError(null);
-    } else {
-      setRequests([]);
-      setError(res.error);
+    if (aliveRef.current) {
+      if (res.ok) {
+        setRequests(res.data);
+        setError(null);
+      } else {
+        setRequests([]);
+        setError(res.error);
+      }
+      setLoaded(true);
     }
-    setLoaded(true);
   }, []);
 
   useEffect(() => {
+    aliveRef.current = true;
     void load();
+    return () => {
+      aliveRef.current = false;
+    };
   }, [load]);
 
   const decide = async (request: AdminCoachRequest, approve: boolean) => {
     setBusyId(request.userId);
     const res = await decideCoachRequest(request.userId, approve);
-    setBusyId(null);
-    if (res.ok) {
-      showToast(approve ? 'הבקשה אושרה והחשבון הוגדר כמאמן' : 'הבקשה נדחתה', 'success');
-      if (approve) onApproved?.();
-    } else {
-      showToast(decideErrorMessage(res.error), 'error');
+    if (aliveRef.current) {
+      setBusyId(null);
+      if (res.ok) {
+        showToast(approve ? 'הבקשה אושרה והחשבון הוגדר כמאמן' : 'הבקשה נדחתה', 'success');
+        if (approve) onApproved?.();
+      } else {
+        showToast(decideErrorMessage(res.error), 'error');
+      }
+      // Reload either way: a request decided elsewhere also drops out of the list.
+      await load();
     }
-    // Reload either way: a request decided elsewhere also drops out of the list.
-    await load();
   };
 
   // Not applied yet, or the access failure the users list below already reports.
@@ -103,7 +112,7 @@ export default function CoachRequestsPanel({ onApproved }: CoachRequestsPanelPro
           const date = formatShortDate(r.createdAt);
           const busy = busyId === r.userId;
           return (
-            <li key={r.userId} style={{ ...boxStyle, marginBottom: 8 }}>
+            <li key={r.userId} style={{ ...boxStyle, marginBottom: 10 }}>
               <div style={{ fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600 }}>
                 <bdi style={{ color: 'var(--fs-ink)' }}>{r.businessName}</bdi>
               </div>
@@ -112,7 +121,7 @@ export default function CoachRequestsPanel({ onApproved }: CoachRequestsPanelPro
                 {date && (
                   <>
                     {' · '}
-                    <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    <span dir="ltr" className="kinetic-number">
                       {date}
                     </span>
                   </>
@@ -127,8 +136,14 @@ export default function CoachRequestsPanel({ onApproved }: CoachRequestsPanelPro
                 <a
                   href={`tel:${r.phone.replace(/[^0-9+]/g, '')}`}
                   dir="ltr"
-                  className="inline-flex items-center"
-                  style={{ ...monoStyle, minHeight: 44, color: 'var(--fs-accent)' }}
+                  className="focus-ring inline-flex items-center"
+                  style={{
+                    ...monoStyle,
+                    minHeight: 44,
+                    color: 'var(--fs-link)',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: 2,
+                  }}
                 >
                   {r.phone}
                 </a>
@@ -181,7 +196,7 @@ function PanelTitle({ count }: { count: number | null }) {
     <h2
       id="coach-requests-title"
       style={{
-        fontFamily: 'var(--font-body)',
+        fontFamily: 'var(--font-display)',
         fontSize: 16,
         fontWeight: 700,
         color: 'var(--fs-heading)',
@@ -192,7 +207,7 @@ function PanelTitle({ count }: { count: number | null }) {
       {count !== null && (
         <>
           {' '}
-          <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--fs-muted)' }}>
+          <span dir="ltr" className="kinetic-number" style={{ color: 'var(--fs-muted)' }}>
             ({count})
           </span>
         </>
@@ -203,8 +218,10 @@ function PanelTitle({ count }: { count: number | null }) {
 
 const boxStyle = {
   background: 'var(--fs-surface)',
-  border: '1px solid var(--fs-surface-2)',
-  padding: '12px 16px',
+  border: '1px solid var(--color-border)',
+  borderRadius: 'var(--radius-asymmetric)',
+  boxShadow: 'var(--shadow-card)',
+  padding: '14px 16px',
 } as const;
 
 const metaStyle = {
@@ -215,6 +232,6 @@ const metaStyle = {
 
 const monoStyle = {
   fontFamily: 'var(--font-mono)',
-  fontSize: 11,
+  fontSize: 12,
   color: 'var(--fs-muted)',
 } as const;

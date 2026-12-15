@@ -17,16 +17,17 @@ export function DataAboutSection() {
   return (
     <div className="text-center mt-2 mb-1" style={{ color: 'var(--fs-muted)' }}>
       <p
+        dir="ltr"
         style={{
           margin: 0,
           fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
+          fontSize: '12px',
           letterSpacing: '-0.01em',
         }}
       >
         SPARKOS FITNESS{APP_VERSION ? ` · v${APP_VERSION}` : ''}
       </p>
-      <p style={{ margin: '4px 0 0', fontFamily: 'var(--font-body)', fontSize: '11px' }}>
+      <p style={{ margin: '4px 0 0', fontFamily: 'var(--font-body)', fontSize: '12px' }}>
         בדיקת התנועה במצלמה מבוססת על IronM ועל MediaPipe של Google (קוד פתוח, Apache 2.0)
       </p>
     </div>

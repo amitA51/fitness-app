@@ -27,7 +27,8 @@ vi.mock('../../../../services/health/healthImport', () => ({
 const openExternalLink = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../../../../utils/externalLink', () => ({ openExternalLink }));
 
-import { HealthSection, importResultText } from '../HealthSection';
+import { HealthSection } from '../HealthSection';
+import { importResultText } from '../healthSectionUtils';
 
 const status = (over: Partial<HealthStatus> = {}): HealthStatus => ({
   platform: 'ios',

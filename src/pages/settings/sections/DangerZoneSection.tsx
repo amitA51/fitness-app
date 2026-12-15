@@ -1,5 +1,5 @@
 import { AlertCircle, Trash2, UserX } from 'lucide-react';
-import { useState } from 'react';
+import { useReducer } from 'react';
 import { AnnualInput } from '../../../components/ui/AnnualInput';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
@@ -12,49 +12,79 @@ interface Props {
   onDeleteAll: () => void;
 }
 
+interface DangerZoneState {
+  confirmDataOpen: boolean;
+  confirmAccountOpen: boolean;
+  emailInput: string;
+  deleting: boolean;
+  accountError: string | null;
+}
+
+type DangerZoneAction =
+  | { type: 'set_confirm_data'; open: boolean }
+  | { type: 'set_confirm_account'; open: boolean }
+  | { type: 'set_email'; value: string }
+  | { type: 'delete_start' }
+  | { type: 'delete_failed'; message: string }
+  | { type: 'delete_succeeded' };
+
+const INITIAL_STATE: DangerZoneState = {
+  confirmDataOpen: false,
+  confirmAccountOpen: false,
+  emailInput: '',
+  deleting: false,
+  accountError: null,
+};
+
+function dangerZoneReducer(state: DangerZoneState, action: DangerZoneAction): DangerZoneState {
+  switch (action.type) {
+    case 'set_confirm_data':
+      return { ...state, confirmDataOpen: action.open };
+    case 'set_confirm_account':
+      return { ...state, confirmAccountOpen: action.open };
+    case 'set_email':
+      return { ...state, emailInput: action.value, accountError: null };
+    case 'delete_start':
+      return { ...state, accountError: null, deleting: true };
+    case 'delete_failed':
+      return { ...state, deleting: false, accountError: action.message };
+    case 'delete_succeeded':
+      return { ...state, deleting: false, confirmAccountOpen: false };
+  }
+}
+
 /**
  * Privacy danger-zone. Two deliberately DIFFERENT destructive actions:
  *
- * 1. "מחיקת נתוני האימון" — what the old single button actually did: clears the
- *    device and the synced training tables, but keeps the account. The copy now
- *    says exactly that instead of promising permanent, total erasure.
- * 2. "מחיקת החשבון" — the real erasure path (services/accountService), gated by
- *    typing the account email. The server re-verifies that email against the
- *    caller's JWT before it deletes Storage objects and the auth.users row.
- *
- * Both keep the two-step shape (trigger, then {@link ConfirmDialog}) so the
- * shared modal's focus trap, Esc/backdrop dismissal and scroll lock apply.
+ * 1. "מחיקת נתוני האימון" — clears the device and synced training tables,
+ *    keeping the account.
+ * 2. "מחיקת החשבון" — full account erasure (services/accountService), gated by
+ *    typing the account email.
  */
 export function DangerZoneSection({ onDeleteAll }: Props) {
   const { user } = useAuth();
-  const [confirmDataOpen, setConfirmDataOpen] = useState(false);
-  const [confirmAccountOpen, setConfirmAccountOpen] = useState(false);
-  const [emailInput, setEmailInput] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  const [accountError, setAccountError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(dangerZoneReducer, INITIAL_STATE);
 
   const accountEmail = user?.email ?? '';
   const canDeleteAccount = accountEmail.length > 0;
   const emailMatches =
-    canDeleteAccount && emailInput.trim().toLowerCase() === accountEmail.toLowerCase();
+    canDeleteAccount && state.emailInput.trim().toLowerCase() === accountEmail.toLowerCase();
 
   const handleConfirmData = () => {
-    setConfirmDataOpen(false);
+    dispatch({ type: 'set_confirm_data', open: false });
     onDeleteAll();
   };
 
   const handleConfirmAccount = async () => {
-    setAccountError(null);
-    setDeleting(true);
-    const res = await deleteAccount(emailInput);
-    setDeleting(false);
+    dispatch({ type: 'delete_start' });
+    const res = await deleteAccount(state.emailInput);
 
     if (!res.ok) {
-      setAccountError(deleteAccountErrorMessage(res.error));
+      dispatch({ type: 'delete_failed', message: deleteAccountErrorMessage(res.error) });
       return;
     }
 
-    setConfirmAccountOpen(false);
+    dispatch({ type: 'delete_succeeded' });
     // The account no longer exists and the local mirror was wiped; a full reload
     // is the only honest way to drop every in-memory context.
     window.location.assign('/');
@@ -66,7 +96,7 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
 
       {/* ── 1. Training data only ── */}
       <SettingsCard>
-        <div className="px-4 py-4">
+        <div className="p-4">
           <p
             style={{
               fontFamily: 'var(--font-hebrew)',
@@ -91,7 +121,7 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
                 marginBottom: '12px',
               }}
             >
-              החשבון עצמו נשאר פעיל, ואפשר להתחיל מחדש מאותה כתובת דוא"ל.
+              החשבון עצמו נשאר פעיל, ואפשר להתחיל מחדש מאותה כתובת דוא״ל.
             </p>
           )}
           <div style={canDeleteAccount ? undefined : { marginTop: '12px' }}>
@@ -100,7 +130,7 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
               fullWidth
               shape="sharp"
               icon={<Trash2 size={16} aria-hidden="true" />}
-              onClick={() => setConfirmDataOpen(true)}
+              onClick={() => dispatch({ type: 'set_confirm_data', open: true })}
             >
               מחיקת נתוני האימון
             </Button>
@@ -108,13 +138,11 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
         </div>
       </SettingsCard>
 
-      {/* ── 2. Full account erasure — signed-in only. A guest has no account to
-             erase; this card used to render for them with nothing in it but a
-             sentence saying so. ── */}
+      {/* ── 2. Full account erasure — signed-in only. ── */}
       {canDeleteAccount && (
         <div className="mt-3">
           <SettingsCard>
-            <div className="px-4 py-4">
+            <div className="p-4">
               <p
                 style={{
                   fontFamily: 'var(--font-hebrew)',
@@ -134,25 +162,22 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
                   marginBottom: '12px',
                 }}
               >
-                לאישור, הקלידו את כתובת הדוא"ל של החשבון. מומלץ לייצא את הנתונים לפני המחיקה.
+                לאישור, הקלידו את כתובת הדוא״ל של החשבון. מומלץ לייצא את הנתונים לפני המחיקה.
               </p>
 
               <div className="mb-3">
                 <AnnualInput
-                  label={'כתובת הדוא"ל של החשבון'}
+                  label="כתובת הדוא״ל של החשבון"
                   type="email"
                   inputMode="email"
-                  value={emailInput}
-                  onChange={(val) => {
-                    setEmailInput(val);
-                    setAccountError(null);
-                  }}
+                  value={state.emailInput}
+                  onChange={(val) => dispatch({ type: 'set_email', value: val })}
                   placeholder={accountEmail}
                   autoComplete="off"
                 />
               </div>
 
-              {accountError && !confirmAccountOpen && (
+              {state.accountError && !state.confirmAccountOpen && (
                 <div
                   role="alert"
                   className="flex items-start gap-2 mb-3"
@@ -176,7 +201,7 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
                       margin: 0,
                     }}
                   >
-                    {accountError}
+                    {state.accountError}
                   </p>
                 </div>
               )}
@@ -185,9 +210,9 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
                 variant="danger"
                 fullWidth
                 shape="sharp"
-                disabled={!emailMatches || deleting}
+                disabled={!emailMatches || state.deleting}
                 icon={<UserX size={16} aria-hidden="true" />}
-                onClick={() => setConfirmAccountOpen(true)}
+                onClick={() => dispatch({ type: 'set_confirm_account', open: true })}
               >
                 מחיקת החשבון לצמיתות
               </Button>
@@ -197,7 +222,7 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
       )}
 
       <ConfirmDialog
-        isOpen={confirmDataOpen}
+        isOpen={state.confirmDataOpen}
         variant="danger"
         title="מחיקת נתוני האימון"
         description={
@@ -208,23 +233,23 @@ export function DangerZoneSection({ onDeleteAll }: Props) {
         confirmLabel="אשרו מחיקה"
         cancelLabel="ביטול"
         onConfirm={handleConfirmData}
-        onCancel={() => setConfirmDataOpen(false)}
+        onCancel={() => dispatch({ type: 'set_confirm_data', open: false })}
       />
 
       <ConfirmDialog
-        isOpen={confirmAccountOpen}
+        isOpen={state.confirmAccountOpen}
         variant="danger"
         title="מחיקת החשבון לצמיתות"
         description="כל המידע והחשבון עצמו יימחקו ולא ניתן לשחזר אותם. אם יש מנוי פעיל, בטלו אותו לפני המחיקה."
         confirmLabel="מחקו את החשבון"
         cancelLabel="ביטול"
-        isPending={deleting}
+        isPending={state.deleting}
         pendingLabel="מוחקים את החשבון..."
-        errorMessage={accountError ?? undefined}
+        errorMessage={state.accountError ?? undefined}
         onConfirm={() => void handleConfirmAccount()}
         onCancel={() => {
-          if (deleting) return;
-          setConfirmAccountOpen(false);
+          if (state.deleting) return;
+          dispatch({ type: 'set_confirm_account', open: false });
         }}
       />
     </div>

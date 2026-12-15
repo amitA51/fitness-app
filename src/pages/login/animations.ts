@@ -5,7 +5,8 @@
 
 const prefersReducedMotion =
   (typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('reduce-motion')) ||
+    (document.documentElement.classList.contains('reduce-motion') ||
+      document.documentElement.classList.contains('a11y-reduce-motion'))) ||
   (typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches);

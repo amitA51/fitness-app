@@ -15,7 +15,7 @@ import { saveOnboardingData, savePartialOnboardingData } from '../../../appOnboa
 import { hasSeenWelcome } from '../../../services/guidanceService';
 import { clearDatabase } from '../../../services/indexedDBCore';
 import OnboardingFlow from '../../OnboardingFlow';
-import { joinedLinePrefix } from '../components/JoinedCoachLine';
+import { joinedLinePrefix } from '../components/joinedCoachUtils';
 import type { JoinedCoach, OnboardingData } from '../types';
 
 function renderJoined(joinedCoach: JoinedCoach) {

@@ -1,6 +1,7 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import { type StravaCallError, finishStravaConnect } from '../../services/strava/stravaApi';
 import { rememberStravaLinked } from '../../services/strava/stravaSync';
 import { logger } from '../../utils/logger';
@@ -16,6 +17,13 @@ import { logger } from '../../utils/logger';
 
 type Outcome = 'working' | 'done' | 'cancelled' | StravaCallError;
 
+interface ParsedCallback {
+  initialOutcome: Outcome;
+  code: string | null;
+  state: string | null;
+  scope: string;
+}
+
 const FAILURE_TEXT: Partial<Record<Outcome, string>> = {
   cancelled: 'החיבור בוטל, כי לא אישרתם אותו ב-Strava.',
   scope:
@@ -26,8 +34,26 @@ const FAILURE_TEXT: Partial<Record<Outcome, string>> = {
 
 const GENERIC_FAILURE = 'החיבור נכשל. נסו שוב מההגדרות באפליקציה.';
 
+function parseCallbackParams(): ParsedCallback {
+  if (typeof window === 'undefined') {
+    return { initialOutcome: 'invalid', code: null, state: null, scope: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const state = params.get('state');
+  const scope = params.get('scope') ?? '';
+  if (params.get('error')) {
+    return { initialOutcome: 'cancelled', code: null, state: null, scope };
+  }
+  if (!code || !state) {
+    return { initialOutcome: 'invalid', code: null, state: null, scope };
+  }
+  return { initialOutcome: 'working', code, state, scope };
+}
+
 export default function StravaCallbackPage() {
-  const [outcome, setOutcome] = useState<Outcome>('working');
+  const [callbackData] = useState<ParsedCallback>(parseCallbackParams);
+  const [outcome, setOutcome] = useState<Outcome>(callbackData.initialOutcome);
   const started = useRef(false);
 
   useEffect(() => {
@@ -35,17 +61,14 @@ export default function StravaCallbackPage() {
     if (started.current) return;
     started.current = true;
 
-    const params = new URLSearchParams(window.location.search);
     // A reload must not resend a spent code.
     window.history.replaceState(null, '', window.location.pathname);
 
-    const code = params.get('code');
-    const state = params.get('state');
-    if (params.get('error') || !code || !state) {
-      setOutcome(params.get('error') ? 'cancelled' : 'invalid');
+    if (callbackData.initialOutcome !== 'working' || !callbackData.code || !callbackData.state) {
       return;
     }
-    finishStravaConnect(code, state, params.get('scope') ?? '')
+
+    finishStravaConnect(callbackData.code, callbackData.state, callbackData.scope)
       .then((res) => {
         if (res.ok) {
           rememberStravaLinked(true);
@@ -58,39 +81,57 @@ export default function StravaCallbackPage() {
         logger.sync.error('strava: finishing the connect failed', err);
         setOutcome('failed');
       });
-  }, []);
+  }, [callbackData]);
 
   const done = outcome === 'done';
   const Icon = done ? CheckCircle2 : XCircle;
 
   return (
     <main
+      id="main-content"
       dir="rtl"
-      className="min-h-screen min-h-[100dvh] flex items-center justify-center"
-      style={{ background: 'var(--fs-bg)', padding: 'var(--space-6, 24px)' }}
+      lang="he"
+      className="min-h-screen min-h-[100dvh] flex items-center justify-center px-5 py-8"
+      style={{ background: 'var(--fs-bg)' }}
     >
       <div
-        aria-live="polite"
+        className="w-full flex flex-col items-center gap-4 text-center"
         style={{
-          maxWidth: 380,
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          textAlign: 'center',
+          maxWidth: 400,
+          background: 'var(--fs-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 'var(--radius-asymmetric)',
+          boxShadow: 'var(--shadow-card)',
+          padding: '28px 24px',
         }}
       >
         {outcome === 'working' ? (
-          <p style={{ fontFamily: 'var(--font-hebrew)', fontSize: 17, color: 'var(--fs-ink)' }}>
-            מחברים את Strava…
-          </p>
+          <output aria-live="polite" className="flex flex-col items-center gap-3">
+            <LoadingSpinner />
+            <span
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 16,
+                fontWeight: 600,
+                color: 'var(--fs-ink)',
+              }}
+            >
+              מחברים את Strava…
+            </span>
+          </output>
         ) : (
           <>
-            <Icon
-              size={44}
+            <div
               aria-hidden="true"
-              style={{ margin: '0 auto', color: done ? 'var(--fs-accent)' : 'var(--color-error)' }}
-            />
+              className="flex items-center justify-center size-14"
+              style={{
+                borderRadius: 'var(--radius-asymmetric)',
+                background: done ? 'var(--fs-accent)' : 'var(--color-error-muted)',
+                color: done ? 'var(--color-ink-on-accent)' : 'var(--color-error)',
+              }}
+            >
+              <Icon size={28} />
+            </div>
             <h1
               style={{
                 fontFamily: 'var(--font-display)',
@@ -103,8 +144,9 @@ export default function StravaCallbackPage() {
               {done ? 'החיבור ל-Strava הצליח' : 'החיבור ל-Strava לא הצליח'}
             </h1>
             <p
+              role={done ? undefined : 'alert'}
               style={{
-                fontFamily: 'var(--font-hebrew)',
+                fontFamily: 'var(--font-body)',
                 fontSize: 15,
                 lineHeight: 1.6,
                 color: 'var(--fs-muted)',

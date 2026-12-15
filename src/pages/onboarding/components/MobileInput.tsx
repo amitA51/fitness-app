@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import { Input } from '../../../components/ui/Input';
 
 export interface MobileInputProps {
@@ -45,29 +45,33 @@ export const MobileInput = memo(function MobileInput({
   required,
   autoComplete,
 }: MobileInputProps) {
-  // Raw draft for number fields so partial input (empty, "1.", trailing dot) is
-  // never clobbered by eager parsing mid-typing. Committed on blur.
-  const [rawValue, setRawValue] = useState(value === '' ? '' : String(value));
-
-  // Sync external value changes (e.g. parent reset / restored draft).
-  useEffect(() => {
-    setRawValue(value === '' ? '' : String(value));
-  }, [value]);
+  // Raw draft while editing a number field so partial input (empty, "1.",
+  // trailing dot) is never clobbered mid-typing. Paired with the prop value at
+  // edit start so an external reset immediately overrides without a sync effect.
+  const [editing, setEditing] = useState<{
+    baseValue: string | number;
+    draft: string;
+  } | null>(null);
 
   if (type === 'number') {
+    const externalText = value === '' ? '' : String(value);
+    const displayedValue =
+      editing !== null && editing.baseValue === value ? editing.draft : externalText;
     const resolvedMode = inputMode ?? 'numeric';
-    const normalizedValue = rawValue.trim().replace(',', '.');
+    const normalizedValue = displayedValue.trim().replace(',', '.');
     return (
       <Input
         type="text"
+        dir={dir}
         inputMode={resolvedMode}
         pattern={resolvedMode === 'numeric' ? '[0-9]*' : '[0-9]*[.,]?[0-9]*'}
         step={step}
-        value={rawValue}
-        onChange={(e) => setRawValue(e.target.value)}
+        value={displayedValue}
+        onChange={(e) => setEditing({ baseValue: value, draft: e.target.value })}
         onBlur={() => {
           const parsed = normalizedValue === '' ? '' : Number(normalizedValue);
-          onChange(parsed === '' || Number.isNaN(parsed as number) ? '' : parsed);
+          setEditing(null);
+          onChange(parsed === '' || Number.isNaN(parsed) ? '' : parsed);
           onBlur?.();
         }}
         placeholder={placeholder}

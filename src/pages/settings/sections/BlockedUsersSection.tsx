@@ -3,32 +3,19 @@
 //
 // Lists the people the current user has blocked (listBlockedUsers) and lets
 // them unblock each one (unblockUser) with optimistic removal. Matches the
-// settings section-card idiom (SectionLabel + CARD_STYLE) used across Settings.
+// settings section-card idiom (SectionLabel + settings-surface-card).
 //
-// FAIL-SAFE-INERT: the service never throws — it returns safe defaults. An
-// empty list could mean "nobody blocked" OR "service unconfigured"; we treat
-// a successful empty result as the empty state and only show the error state
-// when the service signals a failure via the { error } envelope on a refetch.
-//
-// All four data states: loading / empty ("לא חסמת אף אחד") / error / success.
+// All four data states: loading / empty ("לא חסמתם אף אחד") / error / success.
 // RTL Hebrew-first. Fresh Steel / Obsidian design system.
 // ============================================================================
 
 import { Loader2, UserX } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { SectionLabel } from '../../../components/ui/SettingsSectionLabel';
 import { SkeletonBox } from '../../../components/ui/SkeletonLoader';
 import { listBlockedUsers, unblockUser } from '../../../services/community/communityService';
 import type { BlockedUser } from '../../../services/community/types';
-
-const CARD_STYLE: React.CSSProperties = {
-  background: 'var(--fs-surface)',
-  border: '1px solid var(--color-border)',
-  boxShadow: 'var(--shadow-card), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-  borderRadius: 'var(--radius-asymmetric)',
-  overflow: 'hidden',
-  padding: 20,
-};
+import '../settings.css';
 
 const HELPER_STYLE: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
@@ -48,55 +35,108 @@ const ROW_STYLE: React.CSSProperties = {
 
 type LoadState = 'loading' | 'error' | 'ready';
 
+interface BlockedState {
+  loadState: LoadState;
+  users: BlockedUser[];
+  pendingId: string | null;
+  rowError: string | null;
+}
+
+type BlockedAction =
+  | { type: 'load_start' }
+  | { type: 'load_success'; users: BlockedUser[] }
+  | { type: 'load_error' }
+  | { type: 'unblock_start'; userId: string }
+  | { type: 'unblock_done' }
+  | { type: 'unblock_error'; restore?: BlockedUser };
+
+const INITIAL_STATE: BlockedState = {
+  loadState: 'loading',
+  users: [],
+  pendingId: null,
+  rowError: null,
+};
+
+function blockedReducer(state: BlockedState, action: BlockedAction): BlockedState {
+  switch (action.type) {
+    case 'load_start':
+      return { ...state, loadState: 'loading', rowError: null };
+    case 'load_success':
+      return { ...state, loadState: 'ready', users: action.users };
+    case 'load_error':
+      return { ...state, loadState: 'error' };
+    case 'unblock_start':
+      return {
+        ...state,
+        pendingId: action.userId,
+        rowError: null,
+        users: state.users.filter((u) => u.userId !== action.userId),
+      };
+    case 'unblock_done':
+      return { ...state, pendingId: null };
+    case 'unblock_error':
+      return {
+        ...state,
+        pendingId: null,
+        users: action.restore ? [...state.users, action.restore] : state.users,
+        rowError: 'ביטול החסימה נכשל. נסו שוב.',
+      };
+  }
+}
+
 export function BlockedUsersSection() {
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [users, setUsers] = useState<BlockedUser[]>([]);
-  // id currently being unblocked → disables just that row's button.
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(blockedReducer, INITIAL_STATE);
+  const mountedRef = useRef(true);
 
   const load = useCallback(async () => {
-    setLoadState('loading');
-    setRowError(null);
+    dispatch({ type: 'load_start' });
     try {
       const list = await listBlockedUsers({ throwOnError: true });
-      setUsers(list);
-      setLoadState('ready');
+      if (mountedRef.current) dispatch({ type: 'load_success', users: list });
     } catch {
-      setLoadState('error');
+      if (mountedRef.current) dispatch({ type: 'load_error' });
     }
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    mountedRef.current = true;
+    void listBlockedUsers({ throwOnError: true })
+      .then((list) => {
+        if (mountedRef.current) dispatch({ type: 'load_success', users: list });
+      })
+      .catch(() => {
+        if (mountedRef.current) dispatch({ type: 'load_error' });
+      });
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleUnblock = useCallback(
     async (userId: string) => {
-      setPendingId(userId);
-      setRowError(null);
-      // Optimistic removal — snapshot first so we can restore on failure.
-      const removed = users.find((u) => u.userId === userId);
-      setUsers((prev) => prev.filter((u) => u.userId !== userId));
+      const removed = state.users.find((u) => u.userId === userId);
+      dispatch({ type: 'unblock_start', userId });
 
       const { error } = await unblockUser(userId);
-      setPendingId(null);
-      if (error) {
-        // Restore the row at its original position is overkill; re-appending keeps
-        // it visible so the user can retry. Order is not load-bearing here.
-        setUsers((prev) => (removed ? [...prev, removed] : prev));
-        setRowError('ביטול החסימה נכשל. נסו שוב.');
+      if (mountedRef.current) {
+        if (error) {
+          dispatch(
+            removed ? { type: 'unblock_error', restore: removed } : { type: 'unblock_error' }
+          );
+        } else {
+          dispatch({ type: 'unblock_done' });
+        }
       }
     },
-    [users]
+    [state.users]
   );
 
   // ── Loading ───────────────────────────────────────────────────────────────
-  if (loadState === 'loading') {
+  if (state.loadState === 'loading') {
     return (
       <div className="mb-5">
         <SectionLabel>משתמשים חסומים</SectionLabel>
-        <div style={CARD_STYLE} aria-busy="true">
+        <div className="settings-surface-card settings-surface-card--padded" aria-busy="true">
           <SkeletonBox height={44} width="100%" borderRadius="md" />
           <SkeletonBox height={44} width="100%" borderRadius="md" className="mt-3" />
         </div>
@@ -105,31 +145,18 @@ export function BlockedUsersSection() {
   }
 
   // ── Error ─────────────────────────────────────────────────────────────────
-  if (loadState === 'error') {
+  if (state.loadState === 'error') {
     return (
       <div className="mb-5">
         <SectionLabel>משתמשים חסומים</SectionLabel>
-        <div style={CARD_STYLE}>
+        <div className="settings-surface-card settings-surface-card--padded">
           <p role="alert" style={{ ...HELPER_STYLE, color: 'var(--color-error-fg)' }}>
             לא ניתן לטעון את רשימת החסומים כרגע.
           </p>
           <button
             type="button"
-            onClick={load}
-            className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{
-              marginTop: 12,
-              minHeight: 44,
-              padding: '10px 20px',
-              borderRadius: 12,
-              border: 'none',
-              background: 'var(--fs-accent)',
-              color: 'var(--color-ink-on-accent)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 14,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            onClick={() => void load()}
+            className="settings-accent-btn focus-ring mt-3"
           >
             נסו שוב
           </button>
@@ -139,29 +166,19 @@ export function BlockedUsersSection() {
   }
 
   // ── Empty ─────────────────────────────────────────────────────────────────
-  if (users.length === 0) {
+  if (state.users.length === 0) {
     return (
       <div className="mb-5">
         <SectionLabel>משתמשים חסומים</SectionLabel>
-        <div style={CARD_STYLE}>
-          <div
-            role="status"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 10,
-              padding: '16px 0',
-              textAlign: 'center',
-            }}
-          >
+        <div className="settings-surface-card settings-surface-card--padded">
+          <output className="settings-empty-status">
             <UserX
               size={32}
               aria-hidden="true"
               style={{ color: 'var(--fs-muted)', opacity: 0.5 }}
             />
             <p style={HELPER_STYLE}>לא חסמתם אף אחד</p>
-          </div>
+          </output>
         </div>
       </div>
     );
@@ -171,11 +188,11 @@ export function BlockedUsersSection() {
   return (
     <div className="mb-5">
       <SectionLabel>משתמשים חסומים</SectionLabel>
-      <div style={CARD_STYLE}>
+      <div className="settings-surface-card settings-surface-card--padded">
         <ul aria-label="רשימת משתמשים חסומים" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {users.map((user, index) => {
+          {state.users.map((user, index) => {
             const name = user.displayName ?? 'משתמש';
-            const isPending = pendingId === user.userId;
+            const isPending = state.pendingId === user.userId;
             return (
               <li
                 key={user.userId}
@@ -184,40 +201,15 @@ export function BlockedUsersSection() {
                   borderTop: index === 0 ? 'none' : '1px solid var(--color-border)',
                 }}
               >
-                <span
-                  style={{
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: 'var(--fs-ink)',
-                  }}
-                >
+                <span className="settings-list-name">
                   <bdi>{name}</bdi>
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleUnblock(user.userId)}
+                  onClick={() => void handleUnblock(user.userId)}
                   disabled={isPending}
                   aria-label={`ביטול חסימה של ${name}`}
-                  className="focus-ring active:scale-[0.98] motion-reduce:active:scale-100 inline-flex items-center gap-2 transition-[background-color,transform] duration-150"
-                  style={{
-                    flexShrink: 0,
-                    minHeight: 44,
-                    padding: '8px 16px',
-                    borderRadius: 999,
-                    border: '1px solid var(--color-border-strong)',
-                    background: 'var(--fs-bg)',
-                    color: 'var(--fs-ink)',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: isPending ? 'default' : 'pointer',
-                    opacity: isPending ? 0.6 : 1,
-                  }}
+                  className="settings-pill-btn focus-ring"
                 >
                   {isPending && (
                     <Loader2
@@ -233,12 +225,12 @@ export function BlockedUsersSection() {
           })}
         </ul>
 
-        {rowError && (
+        {state.rowError && (
           <p
             role="alert"
             style={{ ...HELPER_STYLE, color: 'var(--color-error-fg)', marginTop: 12 }}
           >
-            {rowError}
+            {state.rowError}
           </p>
         )}
       </div>

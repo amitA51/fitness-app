@@ -16,7 +16,9 @@ vi.mock('../../contexts/CoachContext', () => ({
 }));
 
 const acceptInvite = vi.fn();
-vi.mock('../../services/coach', () => ({ acceptInvite: (code: string) => acceptInvite(code) }));
+vi.mock('../../services/coach/inviteService', () => ({
+  acceptInvite: (code: string) => acceptInvite(code),
+}));
 vi.mock('../../services/analytics/funnel', () => ({ trackFunnel: vi.fn() }));
 
 const rememberInviteContinuation = vi.fn((code: string) => `/join?code=${code}`);

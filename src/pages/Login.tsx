@@ -23,6 +23,7 @@ import {
   markWelcomeSeen,
   shouldShowWelcome,
 } from './login/firstLaunch';
+import './login/login.css';
 import { ChoiceStep } from './login/steps/ChoiceStep';
 import { ForgotPasswordStep } from './login/steps/ForgotPasswordStep';
 import { SignInStep } from './login/steps/SignInStep';
@@ -112,13 +113,7 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen min-h-[100dvh] flex flex-col ambient-mesh ambient-mesh-strong"
-      // The cookie banner publishes its height while it is up; the page leaves
-      // that much room so the banner never sits over a submit button.
-      style={{
-        background: 'var(--fs-bg)',
-        minHeight: 'calc(100dvh - var(--fs-consent-banner-h, 0px))',
-      }}
+      className="login-shell min-h-screen min-h-[100dvh] flex flex-col ambient-mesh ambient-mesh-strong"
       dir="rtl"
       lang="he"
     >
@@ -129,28 +124,8 @@ export default function LoginPage() {
 
       {/* Brand lockup. Static accent dot — NOT an animated/lime "live" status
           dot (anti-slop: no blinking live indicators; lime is PR-only). */}
-      <div
-        className="absolute z-20 flex items-center gap-2"
-        style={{
-          top: 'max(12px, env(safe-area-inset-top, 12px))',
-          insetInlineEnd: '16px',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '10px',
-          letterSpacing: '-0.01em',
-          color: 'var(--fs-ink)',
-          pointerEvents: 'none',
-        }}
-        aria-hidden="true"
-      >
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: 'var(--fs-accent)',
-            flexShrink: 0,
-          }}
-        />
+      <div className="login-brand-corner absolute z-20 flex items-center gap-2" aria-hidden="true">
+        <span className="login-brand-dot" />
         <span dir="ltr">SparkOS</span>
       </div>
 
@@ -169,13 +144,7 @@ export default function LoginPage() {
           <DesktopShowcase />
         </div>
 
-        <div
-          className="flex-1 flex flex-col w-full border-t border-[var(--color-border)] lg:flex-none lg:col-span-6 lg:rounded-3xl lg:border lg:overflow-hidden lg:py-4"
-          style={{
-            background: 'var(--fs-surface)',
-            boxShadow: 'var(--shadow-elevated), inset 0 0.5px 0 var(--fs-surface-shine-subtle)',
-          }}
-        >
+        <div className="login-auth-card flex-1 flex flex-col w-full border-t border-[var(--color-border)] lg:flex-none lg:col-span-6 lg:rounded-3xl lg:border lg:overflow-hidden lg:py-4">
           <AnimatePresence mode="wait">
             {step === 'welcome' && (
               <WelcomeStep
@@ -218,56 +187,26 @@ export default function LoginPage() {
 
       {/* Footer — deliberate dark band (--fs-panel, NOT --fs-primary) with
           persistent IS 5568 accessibility statement + legal links + Alt+A trigger. */}
-      <footer
-        className="px-5 py-4 lg:py-5 text-center"
-        style={{
-          background: 'var(--fs-panel)',
-          paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
-        }}
-      >
+      <footer className="login-footer px-5 py-4 lg:py-5 text-center">
         <nav
           aria-label="קישורי נגישות ומשפט"
           className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2"
         >
           <Link
             to="/accessibility"
-            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
-            style={{
-              minHeight: 44,
-              minWidth: 44,
-              color: 'var(--color-ink-on-dark)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
+            className="login-footer-link focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
           >
             הצהרת נגישות
           </Link>
           <Link
             to="/legal/terms"
-            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
-            style={{
-              minHeight: 44,
-              minWidth: 44,
-              color: 'var(--color-ink-on-dark)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
+            className="login-footer-link focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
           >
             תנאי שימוש
           </Link>
           <Link
             to="/legal/privacy"
-            className="focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
-            style={{
-              minHeight: 44,
-              minWidth: 44,
-              color: 'var(--color-ink-on-dark)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
+            className="login-footer-link focus-ring inline-flex items-center px-2 transition-opacity hover:opacity-85 hover:underline underline-offset-4"
           >
             מדיניות פרטיות
           </Link>
@@ -275,18 +214,7 @@ export default function LoginPage() {
             type="button"
             onClick={openA11yWidget}
             aria-keyshortcuts="Alt+A"
-            className="focus-ring inline-flex items-center gap-1.5 px-2.5 transition-[opacity,transform] duration-150 hover:opacity-85 hover:underline underline-offset-4 active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{
-              minHeight: 44,
-              minWidth: 44,
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--color-ink-on-dark)',
-              fontFamily: 'var(--font-body)',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="login-footer-btn focus-ring inline-flex items-center gap-1.5 px-2.5 transition-[opacity,transform] duration-150 hover:opacity-85 hover:underline underline-offset-4 active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Accessibility size={15} aria-hidden="true" />
             <span>
@@ -294,14 +222,7 @@ export default function LoginPage() {
             </span>
           </button>
         </nav>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '12px',
-            color: 'rgba(var(--text-on-navy-rgb), 0.85)',
-            margin: 0,
-          }}
-        >
+        <p className="login-footer-copyright">
           <span dir="ltr">SparkOS</span> · יומן אימונים · 2026
         </p>
       </footer>

@@ -26,6 +26,19 @@ export function useCloudSync() {
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+  const messageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleClearSyncMessage = useCallback((ms: number) => {
+    if (messageTimerRef.current) clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = setTimeout(() => setSyncMessage(null), ms);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (messageTimerRef.current) clearTimeout(messageTimerRef.current);
+    },
+    []
+  );
 
   const loadLastSyncTime = useCallback(() => {
     try {
@@ -132,7 +145,7 @@ export function useCloudSync() {
     } finally {
       setIsSyncingUp(false);
       loadPendingCount();
-      setTimeout(() => setSyncMessage(null), 3000);
+      scheduleClearSyncMessage(3000);
     }
   };
 
@@ -162,7 +175,7 @@ export function useCloudSync() {
     } finally {
       setIsSyncingDown(false);
       loadPendingCount();
-      setTimeout(() => setSyncMessage(null), 3000);
+      scheduleClearSyncMessage(3000);
     }
   };
 
@@ -197,7 +210,7 @@ export function useCloudSync() {
     } finally {
       setIsSyncingAll(false);
       loadPendingCount();
-      setTimeout(() => setSyncMessage(null), 4000);
+      scheduleClearSyncMessage(4000);
     }
   };
 
