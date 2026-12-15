@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { memo } from 'react';
+import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
 
 interface DashboardQuickActionsProps {
@@ -52,6 +53,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   onQuickLogRecovery,
   hasRecoveryToday = true,
 }: DashboardQuickActionsProps) {
+  const isRTL = useIsRTL();
   const showQuickRecoveryLog = !hasRecoveryToday && Boolean(onQuickLogRecovery);
 
   const actions = [
@@ -155,9 +157,13 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       : []),
   ];
 
+  const edgeFadeClass = isRTL
+    ? '[mask-image:linear-gradient(to_right,transparent_0,black_28px,black_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_28px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]'
+    : '[mask-image:linear-gradient(to_left,transparent_0,black_28px,black_100%)] [-webkit-mask-image:linear-gradient(to_left,transparent_0,black_28px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]';
+
   return (
     <section
-      className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible"
+      className={`no-scrollbar flex items-center gap-2 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:flex-wrap lg:overflow-visible ${edgeFadeClass}`}
       style={{ scrollbarWidth: 'none' }}
       aria-label="פעולות מהירות"
     >
@@ -172,20 +178,30 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             color: accent ? 'var(--fs-heading)' : 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
             fontSize: 13.5,
-            fontWeight: accent ? 700 : 500,
+            fontWeight: accent ? 700 : 600,
+            lineHeight: 1.2,
             cursor: 'pointer',
             maxWidth: 240,
           }}
         >
           <Icon
             size={15}
+            strokeWidth={2}
             aria-hidden="true"
             style={{
               color: 'var(--fs-accent-text)',
               flexShrink: 0,
             }}
           />
-          <span className="truncate">{label}</span>
+          <span className="truncate">
+            {id === 'continue-last' && lastUsedTemplate ? (
+              <>
+                המשך: <bdi>{lastUsedTemplate.name}</bdi>
+              </>
+            ) : (
+              label
+            )}
+          </span>
         </button>
       ))}
     </section>

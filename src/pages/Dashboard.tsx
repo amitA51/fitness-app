@@ -32,6 +32,7 @@ import { WeekHero } from '../components/dashboard/WeekHero';
 import { WeeklyGrid } from '../components/dashboard/WeeklyGrid';
 import { WorkoutStreak } from '../components/dashboard/WorkoutStreak';
 import { computeHomeStats, headerSubtitle } from '../components/dashboard/homeStats';
+import type { DashboardInsight } from '../components/dashboard/insightPicker';
 import { pickDashboardInsight } from '../components/dashboard/insightPicker';
 import {
   coachHeaderLine,
@@ -40,6 +41,7 @@ import {
 } from '../components/dashboard/useCoachPlan';
 import { CoachMark } from '../components/guidance/CoachMark';
 import { showToast } from '../components/ui/GlobalToast';
+import { translateMuscle } from '../constants/muscleNames';
 import { useData } from '../contexts/DataContext';
 import { useFitnessInsights } from '../hooks/fitness/useFitnessInsights';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
@@ -282,6 +284,16 @@ export default function Dashboard() {
 
   const handleNavigate = useCallback((path: string) => navigate(path), [navigate]);
   const goToTemplates = useCallback(() => navigate('/templates'), [navigate]);
+  const handleSelectInsight = useCallback(
+    (insight: DashboardInsight) => {
+      if (insight.kind === 'neglected') {
+        navigate(`/templates?muscle=${encodeURIComponent(translateMuscle(insight.muscle))}`);
+        return;
+      }
+      goToStrength();
+    },
+    [navigate, goToStrength]
+  );
 
   const programSessionsPerWeek = useMemo(() => {
     const progress = getProgress();
@@ -354,7 +366,7 @@ export default function Dashboard() {
 
       <DashboardHeader hasSessionToday={hasSessionToday} subtitle={headerLine} />
 
-      <div className="page-shell page-shell--wide" style={{ paddingTop: 8 }}>
+      <div className="page-shell page-shell--wide" style={{ paddingTop: 12 }}>
         <div className="page-stack-loose">
           <TodaysWorkoutCard
             coachPlan={coachPlan}
@@ -367,7 +379,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={openStartSheet}
-                className="cta-ghost focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
+                className="cta-ghost transition-ui focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
                 aria-haspopup="dialog"
                 aria-expanded={isStartSheetOpen}
                 style={{ width: '100%', gap: 6 }}
@@ -399,9 +411,9 @@ export default function Dashboard() {
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 5,
+                        gap: 6,
                         alignSelf: 'start',
-                        padding: '2px 8px',
+                        padding: '3px 10px',
                         borderRadius: 9999,
                         background:
                           'color-mix(in srgb, var(--color-ink-on-accent) 12%, transparent)',
@@ -409,21 +421,24 @@ export default function Dashboard() {
                         fontFamily: 'var(--font-body)',
                         fontSize: 11.5,
                         fontWeight: 700,
-                        lineHeight: 1.3,
+                        lineHeight: 1.25,
+                        maxWidth: '100%',
                       }}
                     >
-                      <Activity size={12} aria-hidden="true" />
-                      מוכנות{' '}
-                      <span dir="ltr" className="kinetic-number">
-                        {trainingLoad.readinessScore}
+                      <Activity size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span className="truncate">
+                        מוכנות{' '}
+                        <span dir="ltr" className="kinetic-number">
+                          {trainingLoad.readinessScore}
+                        </span>
+                        {' · '}
+                        {CTA_READINESS_LABEL[trainingLoad.recommendation]}
                       </span>
-                      {' · '}
-                      {CTA_READINESS_LABEL[trainingLoad.recommendation]}
                     </span>
                   )}
                   <span
                     style={{
-                      fontFamily: 'var(--font-body)',
+                      fontFamily: 'var(--font-display)',
                       fontWeight: 700,
                       fontSize: 20,
                       letterSpacing: '-0.02em',
@@ -435,11 +450,10 @@ export default function Dashboard() {
                   <span
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: 600,
-                      letterSpacing: '-0.01em',
-                      opacity: 0.9,
-                      lineHeight: 1.3,
+                      color: 'color-mix(in srgb, var(--color-ink-on-accent) 82%, var(--fs-accent))',
+                      lineHeight: 1.35,
                     }}
                   >
                     {hasSessionToday
@@ -462,7 +476,12 @@ export default function Dashboard() {
                     flexShrink: 0,
                   }}
                 >
-                  <Play size={20} aria-hidden="true" />
+                  <Play
+                    size={18}
+                    fill="currentColor"
+                    aria-hidden="true"
+                    style={{ transform: 'translateX(1.5px)' }}
+                  />
                 </span>
               </button>
 
@@ -570,13 +589,14 @@ export default function Dashboard() {
                 <RecentPRsReadinessCard
                   allPRs={allPRs}
                   muscleGroups={muscleGroups}
+                  completedSessions={completedSessions}
                   onOpenStrength={goToStrength}
                   trainingLoad={trainingLoad}
                   todayRecoveryLog={todayRecoveryLog}
                   onLogRecovery={openRecoveryModal}
                 />
 
-                <InsightCard insight={dashboardInsight} />
+                <InsightCard insight={dashboardInsight} onSelect={handleSelectInsight} />
 
                 {!programActive && !hasCoachSchedule && <ProgramCard />}
 

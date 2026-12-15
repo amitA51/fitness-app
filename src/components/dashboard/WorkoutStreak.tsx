@@ -1,5 +1,5 @@
 import { m } from 'framer-motion';
-import { CalendarCheck, ShieldCheck } from 'lucide-react';
+import { CalendarCheck, Flame, ShieldCheck } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useCountUp } from '../../hooks/useCountUp';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -17,6 +17,7 @@ import {
   useRestDaysVersion,
 } from '../../utils/restDays';
 import { showToast } from '../ui/GlobalToast';
+import { DASHBOARD_SURFACE_CARD, TACTILE_PRESS } from './surfaceStyles';
 
 interface WorkoutStreakProps {
   sessions: WorkoutSession[];
@@ -133,21 +134,32 @@ export const WorkoutStreak = memo(function WorkoutStreak({
       <div
         role="status"
         aria-label={`אפשר לשמור על רצף של ${rescueState.rescuedStreak} ימים`}
-        className="fs-surface-card-soft"
+        className={DASHBOARD_SURFACE_CARD}
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
-          padding: '14px 16px',
+          gap: 12,
+          padding: '16px 18px',
           color: 'var(--fs-ink)',
         }}
       >
-        <div className="flex items-center gap-2">
-          <ShieldCheck
-            size={16}
+        <div className="flex items-center gap-2.5">
+          <span
             aria-hidden="true"
-            style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-          />
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 36,
+              height: 36,
+              borderRadius: 9999,
+              background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
+              color: 'var(--fs-accent-text)',
+              flexShrink: 0,
+            }}
+          >
+            <ShieldCheck size={18} strokeWidth={2} />
+          </span>
           <p
             style={{
               margin: 0,
@@ -168,15 +180,15 @@ export const WorkoutStreak = memo(function WorkoutStreak({
         <button
           type="button"
           onClick={handleRescueYesterday}
-          className="inline-flex items-center justify-center gap-2 w-full rounded-xl transition-colors active:scale-[0.98] focus-ring"
+          className={`inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
           style={{
             minHeight: 44,
-            padding: '10px 14px',
+            padding: '10px 16px',
             background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface))',
             border: '1px solid color-mix(in srgb, var(--fs-accent) 45%, var(--color-border))',
             color: 'var(--fs-heading)',
             fontFamily: 'var(--font-body)',
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 700,
             cursor: 'pointer',
           }}
@@ -199,17 +211,42 @@ export const WorkoutStreak = memo(function WorkoutStreak({
     <div
       role="status"
       aria-label={`רצף אימונים: ${streak.current} ימים`}
-      className="fs-surface-card-soft"
+      className={DASHBOARD_SURFACE_CARD}
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 10,
-        padding: '14px 16px',
+        gap: 12,
+        padding: '16px 18px',
         color: 'var(--fs-ink)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'baseline', gap: 6 }}>
+        <span
+          aria-hidden="true"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 40,
+            height: 40,
+            borderRadius: 9999,
+            background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
+            color: 'var(--fs-accent-text)',
+            flexShrink: 0,
+          }}
+        >
+          <Flame size={19} strokeWidth={2} />
+        </span>
+
+        <span
+          style={{
+            fontWeight: 500,
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            gap: 6,
+            minWidth: 0,
+          }}
+        >
           <m.span
             // The former GSAP tween started after the 0.6s count, glowed for one
             // DUR.base pass, then yoyoed out for another. This key intentionally
@@ -246,11 +283,10 @@ export const WorkoutStreak = memo(function WorkoutStreak({
               style={{
                 display: 'inline-block',
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(22px, 5vw, 28px)',
+                fontSize: 'clamp(24px, 5.5vw, 28px)',
                 fontWeight: 700,
                 lineHeight: 1,
                 letterSpacing: '-0.02em',
-                fontVariantNumeric: 'tabular-nums',
                 color: 'var(--fs-accent-text)',
               }}
             >
@@ -262,35 +298,38 @@ export const WorkoutStreak = memo(function WorkoutStreak({
               fontFamily: 'var(--font-body)',
               fontSize: 15,
               fontWeight: 600,
-              letterSpacing: '-0.01em',
+              color: 'var(--fs-ink)',
             }}
           >
             {streak.current === 1 ? 'יום ברצף' : 'ימים ברצף'}
           </span>
         </span>
+
         {streak.activeToday && (
           <span
             aria-label="פעיל היום"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 6,
-              marginInlineStart: 4,
-              padding: '4px 10px',
+              gap: 5,
+              padding: '3px 9px',
               borderRadius: 9999,
               background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
               color: 'var(--fs-accent-text)',
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 600,
+              lineHeight: 1.2,
+              flexShrink: 0,
             }}
           >
             <span
               aria-hidden="true"
               style={{
                 display: 'inline-block',
-                width: 7,
-                height: 7,
+                width: 6,
+                height: 6,
                 borderRadius: '50%',
                 background: 'var(--fs-accent)',
               }}
@@ -298,6 +337,7 @@ export const WorkoutStreak = memo(function WorkoutStreak({
             היום
           </span>
         )}
+
         {streak.best > streak.current && (
           <span
             style={{
@@ -305,7 +345,8 @@ export const WorkoutStreak = memo(function WorkoutStreak({
               color: 'var(--fs-muted)',
               fontSize: 13,
               fontFamily: 'var(--font-body)',
-              letterSpacing: '-0.01em',
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
             }}
           >
             שיא{' '}
@@ -313,7 +354,7 @@ export const WorkoutStreak = memo(function WorkoutStreak({
               ref={bestRef}
               className="kinetic-number"
               dir="ltr"
-              style={{ fontWeight: 600, color: 'var(--fs-ink)' }}
+              style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
             >
               {streak.best}
             </span>
@@ -325,15 +366,15 @@ export const WorkoutStreak = memo(function WorkoutStreak({
         <button
           type="button"
           onClick={handleMarkTodayRest}
-          className="inline-flex items-center justify-center gap-2 w-full rounded-xl transition-colors active:scale-[0.98] focus-ring"
+          className={`inline-flex items-center justify-center gap-2 w-full rounded-full focus-ring ${TACTILE_PRESS}`}
           style={{
             minHeight: 44,
-            padding: '8px 12px',
+            padding: '10px 14px',
             background: 'var(--fs-surface-2)',
             border: '1px solid var(--color-border)',
             color: 'var(--fs-ink)',
             fontFamily: 'var(--font-body)',
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 600,
             cursor: 'pointer',
           }}

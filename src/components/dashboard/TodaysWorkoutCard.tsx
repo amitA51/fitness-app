@@ -26,19 +26,23 @@ import { prepareTemplateForStart } from '../../services/supabaseSyncOrchestrator
 import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
 import { showToast } from '../ui/GlobalToast';
+import { DASHBOARD_SURFACE_CARD } from './surfaceStyles';
 import type { CoachPlan } from './useCoachPlan';
 
 function CardShell({ children }: { children: React.ReactNode }) {
   return (
-    <Card asymmetric role="region" aria-labelledby="todays-workout-title" style={{ padding: 20 }}>
+    <section
+      className={DASHBOARD_SURFACE_CARD}
+      aria-labelledby="todays-workout-title"
+      style={{ padding: 18 }}
+    >
       <h2
         id="todays-workout-title"
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 700,
-          fontSize: 16,
+          fontSize: 16.5,
           lineHeight: 1.2,
           color: 'var(--fs-ink)',
           margin: '0 0 12px',
@@ -46,8 +50,8 @@ function CardShell({ children }: { children: React.ReactNode }) {
       >
         האימון של היום
       </h2>
-      {children}
-    </Card>
+      <div style={{ display: 'grid', gap: 10 }}>{children}</div>
+    </section>
   );
 }
 
@@ -80,20 +84,21 @@ function ScheduledRow({ item, onStart, onSkip, onUndoSkip, isBusy, startError }:
   const title = item.title?.trim() || 'אימון';
 
   return (
-    <div style={{ marginBottom: 8 }}>
+    <div>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 12,
           padding: '12px 14px',
-          background: 'var(--fs-bg)',
-          border: '1px solid var(--fs-surface-2)',
-          borderRadius: 'var(--radius-md)',
+          background: 'var(--fs-surface-2)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 'var(--radius-lg)',
         }}
       >
         <div className="flex-1 min-w-0" style={{ opacity: isSkipped ? 0.65 : 1 }}>
           <div
+            className="truncate"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 15,
@@ -131,6 +136,7 @@ function ScheduledRow({ item, onStart, onSkip, onUndoSkip, isBusy, startError }:
           <Button
             variant="ghost"
             size="sm"
+            className="whitespace-nowrap"
             icon={<RotateCcw size={14} aria-hidden="true" />}
             isLoading={isBusy}
             onClick={() => onUndoSkip(item)}
@@ -143,6 +149,7 @@ function ScheduledRow({ item, onStart, onSkip, onUndoSkip, isBusy, startError }:
             <Button
               variant="ghost"
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => onSkip(item)}
               disabled={isBusy}
               aria-label={`דלגו על ${title}`}
@@ -152,7 +159,8 @@ function ScheduledRow({ item, onStart, onSkip, onUndoSkip, isBusy, startError }:
             <Button
               variant="primary"
               size="sm"
-              icon={<Play size={14} aria-hidden="true" className="rtl:-scale-x-100" />}
+              className="whitespace-nowrap"
+              icon={<Play size={14} fill="currentColor" aria-hidden="true" />}
               isLoading={isBusy}
               onClick={() => onStart(item)}
               aria-label={`התחילו את ${title}`}

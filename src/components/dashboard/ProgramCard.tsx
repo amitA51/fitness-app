@@ -22,7 +22,7 @@ import {
 } from '../../data/bbtProgramMetadata';
 import { onProgramProgressUpdated } from '../../services/dataEvents';
 import { TRAINING_DAYS, getProgress } from '../../services/programProgressService';
-import { Card } from '../ui/Card';
+import { DASHBOARD_SURFACE_CARD, TACTILE_PRESS } from './surfaceStyles';
 
 type ProgramView =
   | { kind: 'not-started'; totalWeeks: number; titleHe: string }
@@ -71,19 +71,6 @@ function computeProgramView(): ProgramView {
   };
 }
 
-const kicker = (text: string) => (
-  <span
-    style={{
-      fontFamily: 'var(--font-body)',
-      fontSize: 12,
-      fontWeight: 600,
-      color: 'var(--fs-accent-text)',
-    }}
-  >
-    {text}
-  </span>
-);
-
 export function ProgramCard() {
   const navigate = useNavigate();
   const [view, setView] = useState<ProgramView>(() => computeProgramView());
@@ -107,11 +94,10 @@ export function ProgramCard() {
   // ── Completed ─────────────────────────────────────────────────────────────
   if (view.kind === 'completed') {
     return (
-      <Card
-        asymmetric
-        role="region"
+      <section
+        className={DASHBOARD_SURFACE_CARD}
         aria-label="תוכנית האימון"
-        style={{ marginTop: 16, padding: 18 }}
+        style={{ padding: 18 }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span
@@ -122,20 +108,29 @@ export function ProgramCard() {
               justifyContent: 'center',
               width: 44,
               height: 44,
-              borderRadius: 12,
-              background: 'var(--fs-signal)',
+              borderRadius: 9999,
+              background: 'var(--fs-accent)',
               color: 'var(--color-ink-on-accent)',
               flexShrink: 0,
             }}
           >
-            <Trophy size={22} />
+            <Trophy size={20} strokeWidth={2} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            {kicker('הושלם')}
+            <span
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--fs-accent-text)',
+              }}
+            >
+              הושלם
+            </span>
             <div
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
+                fontWeight: 700,
                 fontSize: 17,
                 color: 'var(--fs-ink)',
                 lineHeight: 1.2,
@@ -152,7 +147,7 @@ export function ProgramCard() {
           <button
             type="button"
             onClick={goToProgram}
-            className="focus-ring active:scale-[0.98]"
+            className={`focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
             aria-label="פתיחת תוכנית האימון"
             style={{
               display: 'inline-flex',
@@ -166,7 +161,7 @@ export function ProgramCard() {
               fontFamily: 'var(--font-body)',
               fontSize: 13,
               fontWeight: 600,
-              color: 'var(--fs-accent-text)',
+              color: 'var(--fs-link)',
               flexShrink: 0,
             }}
           >
@@ -179,25 +174,26 @@ export function ProgramCard() {
             />
           </button>
         </div>
-      </Card>
+      </section>
     );
   }
 
   // ── Not started ───────────────────────────────────────────────────────────
   if (view.kind === 'not-started') {
     return (
-      <Card asymmetric noPadding style={{ marginTop: 16 }}>
+      <section className={`${DASHBOARD_SURFACE_CARD} magnetic-card`} style={{ padding: 0 }}>
         <button
           type="button"
           onClick={goToProgram}
-          className="focus-ring active:scale-[0.99]"
+          className={`focus-ring w-full ${TACTILE_PRESS}`}
           aria-label="התחלת תוכנית האימון בת 12 השבועות"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 16,
+            gap: 14,
             width: '100%',
-            padding: '18px 20px',
+            padding: '16px 18px',
+            borderRadius: 'var(--radius-2xl)',
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
@@ -211,22 +207,38 @@ export function ProgramCard() {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 48,
-              height: 48,
-              borderRadius: 14,
+              width: 44,
+              height: 44,
+              borderRadius: 9999,
               background: 'var(--fs-accent)',
               color: 'var(--color-ink-on-accent)',
               flexShrink: 0,
             }}
           >
-            <Sparkles size={24} />
+            <Sparkles size={20} strokeWidth={2} />
           </span>
-          <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
-            {kicker(`${view.totalWeeks} שבועות · 5 אימונים בשבוע`)}
+          <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-body)',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--fs-accent-text)',
+              }}
+            >
+              <span dir="ltr" className="kinetic-number">
+                {view.totalWeeks}
+              </span>{' '}
+              שבועות ·{' '}
+              <span dir="ltr" className="kinetic-number">
+                5
+              </span>{' '}
+              אימונים בשבוע
+            </span>
             <span
               style={{
                 fontFamily: 'var(--font-display)',
-                fontWeight: 600,
+                fontWeight: 700,
                 fontSize: 17,
                 color: 'var(--fs-ink)',
                 lineHeight: 1.2,
@@ -242,17 +254,17 @@ export function ProgramCard() {
                 lineHeight: 1.4,
               }}
             >
-              התקדמות מודרכת לפי RPE — התחילו את {view.titleHe}.
+              התקדמות מודרכת לפי <bdi dir="ltr">RPE</bdi> — התחילו את {view.titleHe}.
             </span>
           </span>
           <ChevronLeft
-            size={20}
+            size={18}
             aria-hidden="true"
             className="ltr:rotate-180"
             style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
           />
         </button>
-      </Card>
+      </section>
     );
   }
 
@@ -260,12 +272,7 @@ export function ProgramCard() {
   const progressRatio = Math.max(0, Math.min(1, view.pct / 100));
 
   return (
-    <Card
-      asymmetric
-      role="region"
-      aria-label="תוכנית האימון"
-      style={{ marginTop: 16, padding: 18 }}
-    >
+    <section className={DASHBOARD_SURFACE_CARD} aria-label="תוכנית האימון" style={{ padding: 18 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div
           style={{
@@ -277,16 +284,34 @@ export function ProgramCard() {
         >
           <span
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
               fontWeight: 700,
-              color: 'var(--fs-muted)',
+              color: 'var(--fs-accent-text)',
             }}
           >
-            <bdi dir="ltr">
+            תוכנית{' '}
+            <span dir="ltr" className="kinetic-number">
+              12
+            </span>{' '}
+            השבועות
+          </span>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11.5,
+              fontWeight: 700,
+              color: 'var(--fs-muted)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span dir="ltr" className="kinetic-number">
               {view.completedCount}/{view.totalDays}
-            </bdi>{' '}
-            · <span dir="ltr">{view.pct}%</span>
+            </span>{' '}
+            ·{' '}
+            <span dir="ltr" className="kinetic-number" style={{ color: 'var(--fs-ink)' }}>
+              {view.pct}%
+            </span>
           </span>
         </div>
 
@@ -294,16 +319,31 @@ export function ProgramCard() {
           <div
             style={{
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
+              fontWeight: 700,
               fontSize: 18,
               color: 'var(--fs-ink)',
               lineHeight: 1.2,
             }}
           >
-            שבוע {view.week} · {view.dayHe}
+            שבוע{' '}
+            <span dir="ltr" className="kinetic-number">
+              {view.week}
+            </span>{' '}
+            · {view.dayHe}
           </div>
-          <div style={{ color: 'var(--fs-muted)', fontSize: 13, marginTop: 2 }}>
-            {view.exerciseCount} תרגילים · {view.blockHe}
+          <div
+            style={{
+              fontFamily: 'var(--font-body)',
+              color: 'var(--fs-muted)',
+              fontSize: 13,
+              lineHeight: 1.4,
+              marginTop: 2,
+            }}
+          >
+            <span dir="ltr" className="kinetic-number">
+              {view.exerciseCount}
+            </span>{' '}
+            תרגילים · {view.blockHe}
           </div>
         </div>
 
@@ -338,7 +378,7 @@ export function ProgramCard() {
         <button
           type="button"
           onClick={goToProgram}
-          className="focus-ring active:scale-[0.98]"
+          className={`focus-ring whitespace-nowrap ${TACTILE_PRESS} [@media(hover:hover)]:hover:brightness-95`}
           aria-label="המשך לתוכנית האימון"
           style={{
             display: 'inline-flex',
@@ -346,15 +386,15 @@ export function ProgramCard() {
             justifyContent: 'center',
             gap: 6,
             width: '100%',
-            minHeight: 46,
-            padding: '12px 16px',
+            minHeight: 48,
+            padding: '12px 18px',
             background: 'var(--fs-accent)',
-            border: '2px solid var(--fs-accent)',
-            borderRadius: 'var(--radius-md)',
+            border: 'none',
+            borderRadius: 'var(--radius-full)',
             cursor: 'pointer',
             color: 'var(--color-ink-on-accent)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 600,
+            fontFamily: 'var(--font-body)',
+            fontWeight: 700,
             fontSize: 15,
           }}
         >
@@ -367,7 +407,7 @@ export function ProgramCard() {
           />
         </button>
       </div>
-    </Card>
+    </section>
   );
 }
 

@@ -13,6 +13,7 @@ import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
 import { Stagger, StaggerItem } from '../motion/Stagger';
 import { Sheet } from '../ui/Sheet';
+import { TACTILE_PRESS } from './surfaceStyles';
 
 interface StartWorkoutSheetProps {
   isOpen: boolean;
@@ -35,7 +36,7 @@ interface StartWorkoutSheetProps {
 
 interface StartOptionProps {
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   subtitle: string;
   /** Optional badge above the title (e.g. "מומלץ"). */
   badge?: string;
@@ -56,20 +57,33 @@ const StartOption = memo(function StartOption({
     <button
       type="button"
       onClick={onClick}
-      className="choice-row focus-ring"
+      className={`choice-row focus-ring ${TACTILE_PRESS}`}
       data-accent={accent ? 'true' : undefined}
     >
-      <span className="choice-row-icon" aria-hidden="true">
+      <span
+        className="choice-row-icon"
+        aria-hidden="true"
+        style={{
+          color: accent ? 'var(--color-ink-on-accent)' : 'var(--fs-accent-text)',
+        }}
+      >
         {icon}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3 }}>
         {badge && (
           <span
             style={{
+              display: 'inline-flex',
+              alignSelf: 'start',
+              padding: accent ? '2px 8px' : 0,
+              borderRadius: accent ? 'var(--radius-full)' : 0,
+              background: accent
+                ? 'color-mix(in srgb, var(--fs-accent) 16%, transparent)'
+                : 'transparent',
               fontFamily: 'var(--font-body)',
-              fontSize: 12,
-              fontWeight: 600,
-              letterSpacing: '-0.01em',
+              fontSize: 11.5,
+              fontWeight: 700,
+              lineHeight: 1.25,
               color: accent ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
             }}
           >
@@ -78,11 +92,11 @@ const StartOption = memo(function StartOption({
         )}
         <span
           style={{
-            fontFamily: 'var(--font-body)',
-            fontWeight: 600,
-            fontSize: 17,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 16.5,
+            lineHeight: 1.2,
             color: 'var(--fs-heading)',
-            letterSpacing: '-0.015em',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -94,8 +108,8 @@ const StartOption = memo(function StartOption({
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 13,
+            lineHeight: 1.35,
             color: 'var(--fs-muted)',
-            letterSpacing: '-0.01em',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -119,7 +133,7 @@ const StartOption = memo(function StartOption({
 
 /**
  * The single entry point for starting a workout from the dashboard.
- * First-run clarity: when there is no last-used template, "בחר תבנית" is the
+ * First-run clarity: when there is no last-used template, "בחרו תבנית מוכנה" is the
  * accent/recommended path. Empty workout is secondary.
  */
 export const StartWorkoutSheet = memo(function StartWorkoutSheet({
@@ -142,9 +156,8 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           fontFamily: 'var(--font-body)',
           fontSize: 14,
           lineHeight: 1.5,
-          letterSpacing: '-0.01em',
           color: 'var(--fs-muted)',
-          margin: '0 0 16px',
+          margin: '0 0 14px',
           textAlign: 'start',
         }}
       >
@@ -153,14 +166,18 @@ export const StartWorkoutSheet = memo(function StartWorkoutSheet({
           : 'מומלץ לבחור תבנית מוכנה עם תרגילים. אימון ריק מתאים אם אתם יודעים בדיוק מה תרצו.'}
       </p>
 
-      <Stagger stagger={0.05} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Stagger stagger={0.04} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {lastUsedTemplate && (
           <StaggerItem>
             <StartOption
               accent
               badge="מומלץ"
               icon={<RotateCcw size={20} strokeWidth={2} aria-hidden="true" />}
-              title={`המשך · ${lastUsedTemplate.name}`}
+              title={
+                <>
+                  המשך · <bdi>{lastUsedTemplate.name}</bdi>
+                </>
+              }
               subtitle="התבנית האחרונה שלכם"
               onClick={onContinueLast}
             />

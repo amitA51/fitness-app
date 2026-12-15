@@ -1,7 +1,8 @@
-import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronLeft, Footprints, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, memo } from 'react';
 import { UNIT_KM, formatKm } from '../../utils/cardio';
 import { SegmentedArcGauge } from '../atmospheric';
+import { TACTILE_PRESS } from './surfaceStyles';
 
 interface WeekHeroProps {
   /** Completed sessions in the current Sunday-based week. */
@@ -39,7 +40,7 @@ export const WeekHero = memo(function WeekHero({
       data-atmo="readiness"
       className="atmo-hero-card"
       aria-labelledby="week-hero-kicker"
-      style={{ display: 'grid', gap: 10 }}
+      style={{ display: 'grid', gap: 12 }}
     >
       {/* Top strip: pill badge + delta + history link */}
       <div className="flex items-center justify-between gap-2">
@@ -55,13 +56,18 @@ export const WeekHero = memo(function WeekHero({
                 alignItems: 'center',
                 gap: 4,
                 flexShrink: 0,
-                padding: '4px 9px',
-                borderRadius: 'var(--radius-pill)',
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-full)',
                 background: up ? 'rgba(var(--atmo-nutrition-rgb), 0.14)' : 'var(--atmo-control-bg)',
+                border: up
+                  ? '1px solid rgba(var(--atmo-nutrition-rgb), 0.28)'
+                  : '1px solid var(--atmo-control-border)',
                 color: up ? 'var(--atmo-nutrition-text)' : 'var(--fs-muted)',
                 fontFamily: 'var(--font-body)',
                 fontSize: 12,
                 fontWeight: 700,
+                lineHeight: 1.2,
+                whiteSpace: 'nowrap',
               }}
             >
               {up ? (
@@ -82,16 +88,26 @@ export const WeekHero = memo(function WeekHero({
           <button
             type="button"
             onClick={historyAction.onClick}
-            className="section-heading-action focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-            style={{ flexShrink: 0, minHeight: 44, color: 'var(--atmo-text)' }}
+            className={`section-heading-action focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
+            style={{
+              flexShrink: 0,
+              minHeight: 44,
+              paddingInline: 4,
+              color: 'var(--atmo-text)',
+            }}
           >
             {historyAction.label}
-            <ChevronLeft size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <ChevronLeft
+              size={15}
+              aria-hidden="true"
+              className="ltr:rotate-180"
+              style={{ flexShrink: 0 }}
+            />
           </button>
         )}
       </div>
 
-      {/* Center Segmented Radial Arc Gauge */}
+      {/* Center Segmented Radial Arc Gauge — keep sublabel concise inside the horseshoe opening so it never collides with lower arc ticks */}
       <SegmentedArcGauge
         progress={pct}
         compact
@@ -102,37 +118,63 @@ export const WeekHero = memo(function WeekHero({
           (distanceKm > 0 ? `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי` : '')
         }
         value={
-          <span className="inline-flex items-baseline gap-1">
+          <span className="inline-flex items-baseline gap-0.5">
             <span>{sessions}</span>
             {target !== null && (
-              <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--fs-muted)' }}>
+              <span
+                style={{
+                  fontSize: 21,
+                  fontWeight: 600,
+                  letterSpacing: '-0.02em',
+                  color: 'var(--fs-muted)',
+                }}
+              >
                 /{target}
               </span>
             )}
           </span>
         }
-        sublabel={
-          <>
-            {target !== null ? 'אימונים מהיעד השבועי' : 'אימונים הושלמו'}
-            {distanceKm > 0 && (
-              <>
-                {' · '}
-                <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
-                  {formatKm(distanceKm)}
-                </span>{' '}
-                {UNIT_KM}
-              </>
-            )}
-          </>
-        }
+        sublabel={target !== null ? 'אימונים השבוע' : 'אימונים הושלמו'}
       />
 
-      {/* Recessed 7-day strip tray */}
+      {/* Cardio distance pill below the arc baseline so it never crowds the radial ticks */}
+      {distanceKm > 0 && (
+        <div className="flex justify-center -mt-1">
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '3px 10px',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--atmo-control-bg)',
+              border: '1px solid var(--atmo-control-border)',
+              color: 'var(--fs-ink)',
+              fontFamily: 'var(--font-body)',
+              fontSize: 12,
+              fontWeight: 600,
+              lineHeight: 1.25,
+            }}
+          >
+            <Footprints
+              size={12}
+              aria-hidden="true"
+              style={{ color: 'var(--atmo-accent)', flexShrink: 0 }}
+            />
+            <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
+              {formatKm(distanceKm)}
+            </span>
+            <span style={{ color: 'var(--fs-muted)' }}>{UNIT_KM} אירובי השבוע</span>
+          </span>
+        </div>
+      )}
+
+      {/* Recessed 7-day strip tray — lean inline padding maximizes 7-cell tap width on 390px viewports */}
       {strip && (
         <div
           style={{
             borderRadius: 18,
-            padding: '10px 10px',
+            padding: '6px 3px',
             background: 'var(--atmo-tray-bg)',
             border: '1px solid var(--atmo-tray-border)',
           }}

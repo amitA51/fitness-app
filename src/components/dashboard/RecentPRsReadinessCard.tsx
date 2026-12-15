@@ -3,14 +3,16 @@ import { memo, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { translateMuscle } from '../../constants/muscleNames';
 import type { MuscleGroupLastTrained } from '../../hooks/fitness/insightsAggregator';
+import { computeMuscleRecovery } from '../../services/analytics/muscleRecovery';
 import type { RecoveryLog } from '../../services/bodyStatsService';
 import type {
   TrainingLoadRecommendation,
   TrainingLoadResult,
 } from '../../services/trainingLoadService';
-import type { PersonalRecord } from '../../types';
+import type { PersonalRecord, WorkoutSession } from '../../types';
 import { SegmentedArcGauge, SegmentedMiniTicks } from '../atmospheric';
-import { HoloSlabCard } from '../ui/HoloSlabCard';
+import { displayExerciseName } from './homeStats';
+import { DASHBOARD_SURFACE_CARD, TACTILE_PRESS } from './surfaceStyles';
 
 const RECOMMENDATION_SHORT_HE: Record<TrainingLoadRecommendation, string> = {
   push: 'מוכנים להעלות עומס',
@@ -22,6 +24,8 @@ const RECOMMENDATION_SHORT_HE: Record<TrainingLoadRecommendation, string> = {
 interface RecentPRsReadinessCardProps {
   allPRs: PersonalRecord[];
   muscleGroups: MuscleGroupLastTrained[];
+  /** Completed workout sessions used to derive the live per-muscle recovery strip. */
+  completedSessions?: WorkoutSession[];
   onOpenStrength: () => void;
   /** Deterministic training-load reading computed from local sessions + recovery logs. */
   trainingLoad?: TrainingLoadResult | null;
@@ -32,17 +36,43 @@ interface RecentPRsReadinessCardProps {
 }
 
 /**
- * Compact Dashboard card surfacing today's readiness badge, already-loaded PRs,
- * and both ready (>=3d) and recovering (0-1d) muscle groups.
+ * Unified Dashboard card for daily readiness, glanceable per-muscle recovery
+ * summary (1-tap jump to `/progress?tab=recovery`), genuine PR celebrations
+ * (`--fs-signal` lime reserved strictly for real PR badges), and 1-tap muscle
+ * template deep links (`/templates?muscle=...`).
+ *
+ * Container nesting stays <= 2 levels: the card shell itself carries the
+ * atmospheric glow when readiness is active, with recessed trays/rows inside.
  */
 export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
   allPRs,
   muscleGroups,
+  completedSessions,
   onOpenStrength,
   trainingLoad = null,
   todayRecoveryLog = null,
   onLogRecovery,
 }: RecentPRsReadinessCardProps) {
+  const muscleRecovery = useMemo(
+    () =>
+      completedSessions && completedSessions.length > 0
+        ? computeMuscleRecovery(completedSessions)
+        : null,
+    [completedSessions]
+  );
+
+  const topReadySummary = useMemo(() => {
+    if (!muscleRecovery) return null;
+    const names = muscleRecovery.readyToTrain.slice(0, 3).map((m) => m.nameHe);
+    return {
+      names,
+      label:
+        names.length > 0 ? `מוכנים היום: ${names.join(' · ')}` : 'מוכנות שרירים · יום התאוששות',
+      score: muscleRecovery.overallScore,
+      low: muscleRecovery.overallScore < 55,
+    };
+  }, [muscleRecovery]);
+
   const topPRs = useMemo(() => {
     const sorted = [...allPRs].sort((a, b) => {
       const timeDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
@@ -52,7 +82,7 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
     const seen = new Set<string>();
     const unique: PersonalRecord[] = [];
     for (const pr of sorted) {
-      const key = (pr.exerciseName.split('|')[0] ?? pr.exerciseName).trim().toLowerCase();
+      const key = displayExerciseName(pr.exerciseName).toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
       unique.push(pr);
@@ -100,8 +130,9 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
   const showLogRecoveryPrompt = !todayRecoveryLog && Boolean(onLogRecovery);
   const hasReadinessSection = showReadinessBadge || showLogRecoveryPrompt;
   const hasMusclesSection = readyMuscles.length > 0 || recoveringMuscles.length > 0;
+  const hasTopBlock = hasReadinessSection || Boolean(topReadySummary);
 
-  if (!hasReadinessSection && topPRs.length === 0 && !hasMusclesSection) return null;
+  if (!hasTopBlock && topPRs.length === 0 && !hasMusclesSection) return null;
 
   const isLowReadiness =
     trainingLoad?.recommendation === 'rest' || trainingLoad?.recommendation === 'deload';
@@ -109,26 +140,25 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
   return (
     <section
       aria-label="מוכנות יומית, שיאים ומוכנות שרירים"
-      className="fs-surface-card space-y-4"
-      style={{ padding: '18px 18px' }}
+      data-atmo={showReadinessBadge ? (isLowReadiness ? 'strength' : 'readiness') : undefined}
+      className={
+        showReadinessBadge ? 'atmo-hero-card space-y-4' : `${DASHBOARD_SURFACE_CARD} space-y-4`
+      }
+      style={showReadinessBadge ? undefined : { padding: 18 }}
     >
-      {hasReadinessSection && (
-        <div className="space-y-2.5">
+      {hasTopBlock && (
+        <div className="space-y-3">
           {showReadinessBadge && trainingLoad && (
-            <div
-              data-atmo={isLowReadiness ? 'strength' : 'readiness'}
-              className="atmo-hero-card"
-              style={{ padding: '14px 14px 12px', borderRadius: 20 }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="atmo-pill" style={{ padding: '3px 10px', fontSize: 11.5 }}>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="atmo-pill" style={{ padding: '4px 10px', fontSize: 12 }}>
                   <Activity size={12} aria-hidden="true" />
                   מוכנות
                 </span>
                 <span
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: 'var(--atmo-text)',
                   }}
@@ -146,24 +176,44 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
               />
 
               {todayRecoveryLog && (
-                <div className="atmo-kpi-tray mt-2" role="group" aria-label="מדדי התאוששות היום">
-                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                <div className="atmo-kpi-tray" role="group" aria-label="מדדי התאוששות היום">
+                  <div className="atmo-kpi-cell" style={{ padding: '10px 8px' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
                       שינה
                     </span>
                     <span
-                      dir="ltr"
-                      className="kinetic-number"
                       style={{
+                        display: 'inline-flex',
+                        alignItems: 'baseline',
+                        gap: 3,
                         fontFamily: 'var(--font-display)',
                         fontWeight: 700,
-                        fontSize: 14,
+                        fontSize: 14.5,
                         color: 'var(--fs-ink)',
+                        lineHeight: 1.15,
                       }}
                     >
-                      {todayRecoveryLog.sleepHours
-                        ? `${todayRecoveryLog.sleepHours}h`
-                        : `${todayRecoveryLog.sleepQuality}/5`}
+                      {todayRecoveryLog.sleepHours ? (
+                        <>
+                          <span dir="ltr" className="kinetic-number">
+                            {todayRecoveryLog.sleepHours}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-body)',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: 'var(--fs-muted)',
+                            }}
+                          >
+                            שע׳
+                          </span>
+                        </>
+                      ) : (
+                        <span dir="ltr" className="kinetic-number">
+                          {todayRecoveryLog.sleepQuality}/5
+                        </span>
+                      )}
                     </span>
                     <SegmentedMiniTicks
                       count={10}
@@ -175,8 +225,8 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                       color="var(--atmo-water-accent)"
                     />
                   </div>
-                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                  <div className="atmo-kpi-cell" style={{ padding: '10px 8px' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
                       אנרגיה
                     </span>
                     <span
@@ -185,8 +235,9 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                       style={{
                         fontFamily: 'var(--font-display)',
                         fontWeight: 700,
-                        fontSize: 14,
+                        fontSize: 14.5,
                         color: 'var(--fs-ink)',
+                        lineHeight: 1.15,
                       }}
                     >
                       {todayRecoveryLog.energyLevel}/5
@@ -198,8 +249,8 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                       delayMs={60}
                     />
                   </div>
-                  <div className="atmo-kpi-cell" style={{ padding: '9px 8px' }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fs-muted)' }}>
+                  <div className="atmo-kpi-cell" style={{ padding: '10px 8px' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--fs-muted)' }}>
                       רעננות
                     </span>
                     <span
@@ -208,8 +259,9 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                       style={{
                         fontFamily: 'var(--font-display)',
                         fontWeight: 700,
-                        fontSize: 14,
+                        fontSize: 14.5,
                         color: 'var(--fs-ink)',
+                        lineHeight: 1.15,
                       }}
                     >
                       {todayRecoveryLog.sorenessLevel}/5
@@ -226,11 +278,72 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
             </div>
           )}
 
+          {/* Glanceable Per-Muscle Readiness Summary Strip -> 1-tap to /progress?tab=recovery */}
+          {topReadySummary && (
+            <Link
+              to="/progress?tab=recovery"
+              aria-label={`התאוששות שרירים ${topReadySummary.score}%. ${topReadySummary.label}. למפת ההתאוששות`}
+              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
+              style={{
+                minHeight: 44,
+                background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface-2))',
+                border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, var(--color-border))',
+                color: 'var(--fs-ink)',
+                textDecoration: 'none',
+              }}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0 flex-1">
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 9999,
+                    background: topReadySummary.low ? 'var(--fs-warn)' : 'var(--fs-accent)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  className="truncate"
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--fs-ink)',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {topReadySummary.label}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 shrink-0">
+                <span
+                  dir="ltr"
+                  className="kinetic-number"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: topReadySummary.low ? 'var(--fs-warn)' : 'var(--fs-accent-text)',
+                  }}
+                >
+                  {topReadySummary.score}%
+                </span>
+                <ChevronLeft
+                  size={15}
+                  aria-hidden="true"
+                  className="ltr:rotate-180"
+                  style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+                />
+              </span>
+            </Link>
+          )}
+
           {showLogRecoveryPrompt && onLogRecovery && (
             <button
               type="button"
               onClick={onLogRecovery}
-              className="w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors hover:bg-[var(--fs-surface-2)] active:scale-[0.98] focus-ring"
+              className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
               style={{
                 minHeight: 44,
                 background: 'var(--fs-surface-2)',
@@ -271,17 +384,21 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
         <div
           className="space-y-2.5"
           style={{
-            paddingTop: hasReadinessSection ? 12 : 0,
-            borderTop: hasReadinessSection ? '1px solid var(--color-separator)' : 'none',
+            paddingTop: hasTopBlock ? 12 : 0,
+            borderTop: hasTopBlock ? '1px solid var(--color-separator)' : 'none',
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Trophy size={15} style={{ color: 'var(--fs-accent-text)' }} aria-hidden="true" />
+            <div className="flex items-center gap-2 min-w-0">
+              <Trophy
+                size={15}
+                style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                aria-hidden="true"
+              />
               <h3
                 style={{
                   fontFamily: 'var(--font-body)',
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: 700,
                   color: 'var(--fs-heading)',
                   margin: 0,
@@ -293,17 +410,18 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
             <button
               type="button"
               onClick={onOpenStrength}
-              className="inline-flex items-center gap-0.5 focus-ring"
+              className={`inline-flex items-center gap-0.5 focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
               style={{
                 background: 'none',
                 border: 'none',
-                padding: '4px 2px',
+                padding: '4px 4px',
                 minHeight: 44,
-                color: 'var(--fs-accent-text)',
+                color: 'var(--fs-link)',
                 fontFamily: 'var(--font-body)',
                 fontSize: 12.5,
                 fontWeight: 600,
                 cursor: 'pointer',
+                flexShrink: 0,
               }}
             >
               לכל השיאים
@@ -313,32 +431,50 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
 
           <div className="space-y-2">
             {topPRs.map((pr) => (
-              <HoloSlabCard
+              <div
                 key={pr.id}
-                foil="prism"
-                maxTilt={5}
-                className="rounded-xl"
+                className="flex items-center justify-between gap-3"
                 style={{
                   background: 'var(--fs-surface-2)',
-                  borderInlineEnd: '2.5px solid var(--fs-accent)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-lg)',
                   padding: '10px 12px',
                 }}
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '2px 7px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--fs-signal)',
+                      color: 'var(--color-on-mustard)',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      lineHeight: 1.25,
+                      flexShrink: 0,
+                    }}
+                  >
+                    שיא
+                  </span>
                   <span
                     className="truncate"
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: 600,
                       color: 'var(--fs-ink)',
                     }}
                   >
-                    {pr.exerciseName.split('|')[0]?.trim() || pr.exerciseName}
+                    <bdi>{displayExerciseName(pr.exerciseName)}</bdi>
                   </span>
+                </div>
+                <span className="inline-flex items-baseline gap-1 shrink-0">
                   <span
                     dir="ltr"
-                    className="kinetic-number holo-slab-float shrink-0"
+                    className="kinetic-number"
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontSize: 15,
@@ -348,8 +484,18 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                   >
                     {pr.weight} × {pr.reps}
                   </span>
-                </div>
-              </HoloSlabCard>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: 'var(--fs-muted)',
+                    }}
+                  >
+                    ק״ג
+                  </span>
+                </span>
+              </div>
             ))}
           </div>
         </div>
@@ -359,11 +505,9 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
         <div
           className="space-y-3"
           style={{
-            paddingTop: topPRs.length > 0 || hasReadinessSection ? 12 : 0,
+            paddingTop: topPRs.length > 0 || hasTopBlock ? 12 : 0,
             borderTop:
-              topPRs.length > 0 || hasReadinessSection
-                ? '1px solid var(--color-separator)'
-                : 'none',
+              topPRs.length > 0 || hasTopBlock ? '1px solid var(--color-separator)' : 'none',
           }}
         >
           {readyMuscles.length > 0 && (
@@ -371,13 +515,13 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
               <div className="flex items-center gap-2">
                 <ShieldCheck
                   size={15}
-                  style={{ color: 'var(--fs-accent-text)' }}
+                  style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
                   aria-hidden="true"
                 />
                 <h3
                   style={{
                     fontFamily: 'var(--font-body)',
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: 700,
                     color: 'var(--fs-heading)',
                     margin: 0,
@@ -386,17 +530,18 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                   שרירים מוכנים לאימון
                 </h3>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {readyMuscles.map((m) => (
                   <Link
                     key={m.label}
                     to={`/templates?muscle=${encodeURIComponent(m.label)}`}
                     aria-label={`בחירת תבנית ל${m.label} · ${m.daysSince} ימים מאז האימון האחרון`}
-                    className="inline-flex items-center gap-1.5 px-3 rounded-xl text-xs transition-colors active:scale-[0.98] focus-ring"
+                    className={`inline-flex items-center gap-1.5 px-3 rounded-full text-xs focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--fs-accent)]`}
                     style={{
                       minHeight: 44,
                       background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface-2))',
-                      border: '1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent)',
+                      border:
+                        '1px solid color-mix(in srgb, var(--fs-accent) 28%, var(--color-border))',
                       color: 'var(--fs-ink)',
                       fontFamily: 'var(--font-body)',
                       textDecoration: 'none',
@@ -419,7 +564,11 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
           {recoveringMuscles.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <Clock size={14} style={{ color: 'var(--fs-muted)' }} aria-hidden="true" />
+                <Clock
+                  size={14}
+                  style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+                  aria-hidden="true"
+                />
                 <h3
                   style={{
                     fontFamily: 'var(--font-body)',
@@ -436,9 +585,10 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
                 {recoveringMuscles.map((m) => (
                   <span
                     key={m.label}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs"
                     style={{
                       background: 'var(--fs-surface-2)',
+                      border: '1px solid var(--color-border)',
                       color: 'var(--fs-muted)',
                       fontFamily: 'var(--font-body)',
                     }}

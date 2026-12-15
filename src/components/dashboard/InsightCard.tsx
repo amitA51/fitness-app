@@ -1,4 +1,4 @@
-import { CalendarClock, TrendingUp } from 'lucide-react';
+import { CalendarClock, ChevronLeft, TrendingUp } from 'lucide-react';
 import { type ReactNode, memo } from 'react';
 import { translateMuscle } from '../../constants/muscleNames';
 import { InsightBanner } from '../atmospheric';
@@ -8,9 +8,11 @@ import type { DashboardInsight } from './insightPicker';
 
 interface InsightCardProps {
   insight: DashboardInsight | null;
+  /** Optional navigation handler making the insight actionable in 1 tap. */
+  onSelect?: (insight: DashboardInsight) => void;
 }
 
-export const InsightCard = memo(function InsightCard({ insight }: InsightCardProps) {
+export const InsightCard = memo(function InsightCard({ insight, onSelect }: InsightCardProps) {
   if (!insight) return null;
 
   let icon: ReactNode;
@@ -53,6 +55,18 @@ export const InsightCard = memo(function InsightCard({ insight }: InsightCardPro
         icon={icon}
         title={headline}
         subtitle={sub}
+        trailing={
+          onSelect ? (
+            <ChevronLeft
+              size={16}
+              aria-hidden="true"
+              className="ltr:rotate-180"
+              style={{ color: 'var(--fs-muted)' }}
+            />
+          ) : undefined
+        }
+        onClick={onSelect ? () => onSelect(insight) : undefined}
+        className={onSelect ? 'motion-reduce:active:scale-100' : ''}
         ariaLabel="תובנת אימון"
       />
     </FadeIn>

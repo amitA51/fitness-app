@@ -1,23 +1,19 @@
 // ============================================================================
 // LastWorkoutCard — "what did I last do", one tap from its full detail.
 // ============================================================================
-// The home screen knew the trainee's last session all along and never showed it.
-// This is the recap: what it was, when, how long, how much volume, and a PR
-// mention only when the already-aggregated records prove one — no extra lookup
-// is performed for it.
-//
 // The whole card is the link to `/detail/:id` (44px+ target, one obvious tap).
 // Chevron points toward the reading direction (left in RTL = forward), matching
 // the other dashboard rows. Lime --fs-signal appears ONLY on the PR chip, paired
-// with its documented ink token so it reads in both themes.
+// with its documented ink token so it reads in all theme modes.
 
-import { ChevronLeft } from 'lucide-react';
+import { Activity, ChevronLeft, Dumbbell, Trophy } from 'lucide-react';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { UNIT_KM, formatKm } from '../../utils/cardio';
 import { formatThousandsDecimal } from '../../utils/formatThousands';
 import { formatDuration } from '../../utils/workoutFormatters';
 import type { LastWorkoutRecap } from './homeStats';
+import { DASHBOARD_SURFACE_CARD, TACTILE_PRESS } from './surfaceStyles';
 
 interface LastWorkoutCardProps {
   recap: LastWorkoutRecap;
@@ -27,18 +23,16 @@ const statStyle: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
   fontSize: 13,
   fontWeight: 500,
-  letterSpacing: '-0.01em',
   color: 'var(--fs-muted)',
 };
 
 export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWorkoutCardProps) {
-  const prLabel =
-    recap.prCount === 1 ? 'שיא חדש' : recap.prCount > 1 ? `${recap.prCount} שיאים חדשים` : null;
+  const isCardioOnly = recap.distanceKm > 0 && recap.volume === 0;
 
   return (
     <Link
       to={`/detail/${recap.id}`}
-      className="fs-surface-card focus-ring active:scale-[0.99]"
+      className={`${DASHBOARD_SURFACE_CARD} magnetic-card focus-ring ${TACTILE_PRESS}`}
       aria-label={`האימון האחרון: ${recap.name}, ${recap.dateLabel}`}
       style={{
         display: 'flex',
@@ -49,41 +43,52 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
         color: 'inherit',
       }}
     >
+      <span
+        aria-hidden="true"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 40,
+          height: 40,
+          borderRadius: 9999,
+          background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
+          color: 'var(--fs-accent-text)',
+          flexShrink: 0,
+        }}
+      >
+        {isCardioOnly ? (
+          <Activity size={18} strokeWidth={2} />
+        ) : (
+          <Dumbbell size={18} strokeWidth={2} />
+        )}
+      </span>
+
       <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
         <span
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 10,
-            letterSpacing: '-0.01em',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 600,
             color: 'var(--fs-muted)',
+            lineHeight: 1.25,
           }}
         >
-          האימון האחרון
+          האימון האחרון · {recap.dateLabel}
         </span>
 
         <span
           style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 8,
-            flexWrap: 'wrap',
-            minWidth: 0,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 17,
+            lineHeight: 1.2,
+            letterSpacing: '-0.015em',
+            color: 'var(--fs-ink)',
+            overflowWrap: 'anywhere',
           }}
         >
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 17,
-              lineHeight: 1.2,
-              letterSpacing: '-0.015em',
-              color: 'var(--fs-ink)',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            <bdi>{recap.name}</bdi>
-          </span>
-          <span style={statStyle}>{recap.dateLabel}</span>
+          <bdi>{recap.name}</bdi>
         </span>
 
         <span
@@ -105,8 +110,12 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
           )}
           {recap.volume > 0 && (
             <span style={statStyle}>
-              <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-                {formatThousandsDecimal(recap.volume)}
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+              >
+                {formatThousandsDecimal(Math.round(recap.volume))}
               </span>{' '}
               ק״ג
             </span>
@@ -118,34 +127,50 @@ export const LastWorkoutCard = memo(function LastWorkoutCard({ recap }: LastWork
                   ·
                 </span>
               )}
-              <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{ fontWeight: 700, color: 'var(--fs-ink)' }}
+              >
                 {formatKm(recap.distanceKm)}
               </span>{' '}
               {UNIT_KM}
             </span>
           )}
-          {prLabel && (
+          {recap.prCount > 0 && (
             <span
+              className="inline-flex items-center gap-1"
               style={{
                 padding: '2px 8px',
-                borderRadius: 'var(--radius-pill)',
+                borderRadius: 'var(--radius-full)',
                 background: 'var(--fs-signal)',
                 color: 'var(--color-on-mustard)',
                 fontFamily: 'var(--font-body)',
-                fontSize: 12,
+                fontSize: 11.5,
                 fontWeight: 700,
-                letterSpacing: '-0.01em',
+                lineHeight: 1.3,
               }}
             >
-              {prLabel}
+              <Trophy size={11} strokeWidth={2.3} aria-hidden="true" />
+              {recap.prCount === 1 ? (
+                'שיא חדש'
+              ) : (
+                <>
+                  <span dir="ltr" className="kinetic-number">
+                    {recap.prCount}
+                  </span>{' '}
+                  שיאים חדשים
+                </>
+              )}
             </span>
           )}
         </span>
       </span>
 
       <ChevronLeft
-        size={20}
+        size={18}
         aria-hidden="true"
+        className="ltr:rotate-180"
         style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
       />
     </Link>

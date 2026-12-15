@@ -1,12 +1,4 @@
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ChevronLeft,
-  Dumbbell,
-  RefreshCw,
-  Sparkles,
-  UserPlus,
-} from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Dumbbell, RefreshCw, Sparkles, UserPlus } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Z_INDEX } from '../../constants/zIndex';
@@ -20,6 +12,7 @@ import { Button } from '../ui/Button';
 import { HoloSlabCard } from '../ui/HoloSlabCard';
 import { SkeletonBox } from '../ui/SkeletonLoader';
 import { StepPathTimeline } from '../ui/StepPathTimeline';
+import { DASHBOARD_SURFACE_CARD, TACTILE_PRESS } from './surfaceStyles';
 
 export const PullToRefreshIndicator = memo(function PullToRefreshIndicator({
   isPulling,
@@ -113,16 +106,12 @@ export const InsightErrorChip = memo(function InsightErrorChip({
   return (
     <div
       role="alert"
+      className={DASHBOARD_SURFACE_CARD}
       style={{
-        marginTop: 16,
         display: 'flex',
         alignItems: 'center',
         gap: 12,
         padding: '12px 16px',
-        background: 'var(--fs-surface)',
-        border: '1px solid var(--fs-surface-2)',
-        borderRadius: 'var(--radius-card)',
-        boxShadow: 'var(--shadow-card)',
       }}
     >
       <AlertTriangle
@@ -135,9 +124,9 @@ export const InsightErrorChip = memo(function InsightErrorChip({
           flex: 1,
           minWidth: 0,
           fontFamily: 'var(--font-body)',
-          fontSize: 13,
+          fontSize: 13.5,
           color: 'var(--fs-ink)',
-          lineHeight: 1.3,
+          lineHeight: 1.4,
         }}
       >
         {message}
@@ -145,7 +134,7 @@ export const InsightErrorChip = memo(function InsightErrorChip({
       <button
         type="button"
         onClick={onRetry}
-        className="focus-ring active:scale-[0.98]"
+        className={`focus-ring rounded-full whitespace-nowrap ${TACTILE_PRESS}`}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -159,7 +148,7 @@ export const InsightErrorChip = memo(function InsightErrorChip({
           fontFamily: 'var(--font-body)',
           fontSize: 13,
           fontWeight: 600,
-          color: 'var(--fs-accent-text)',
+          color: 'var(--fs-link)',
         }}
       >
         <RefreshCw size={14} aria-hidden="true" />
@@ -191,9 +180,9 @@ export const FirstRunHero = memo(function FirstRunHero({
       <HoloSlabCard
         foil="glass"
         maxTilt={3}
-        className="fs-surface-card-soft"
+        className={DASHBOARD_SURFACE_CARD}
         style={{
-          padding: '28px 22px',
+          padding: '24px 20px',
           borderRadius: 'var(--radius-2xl)',
         }}
       >
@@ -204,49 +193,51 @@ export const FirstRunHero = memo(function FirstRunHero({
             gap: 20,
           }}
         >
-          <span
-            aria-hidden="true"
-            className="glow-ring-orb"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 52,
-              height: 52,
-              borderRadius: 9999,
-              background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
-              color: 'var(--fs-accent-text)',
-            }}
-          >
-            <Sparkles size={24} strokeWidth={1.75} />
-          </span>
-          <div style={{ display: 'grid', gap: 8 }}>
-            <h2
+          <div style={{ display: 'grid', gap: 12 }}>
+            <span
+              aria-hidden="true"
+              className="glow-ring-orb"
               style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 600,
-                fontSize: 28,
-                lineHeight: 1.12,
-                letterSpacing: '-0.022em',
-                color: 'var(--fs-ink)',
-                margin: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 48,
+                height: 48,
+                borderRadius: 9999,
+                background: 'color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface))',
+                color: 'var(--fs-accent-text)',
               }}
             >
-              מה עושים עכשיו?
-            </h2>
-            <p
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: 15,
-                lineHeight: 1.47,
-                letterSpacing: '-0.01em',
-                color: 'var(--fs-muted)',
-                margin: 0,
-              }}
-            >
-              התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן התקדמות
-              השבוע, הרצף והתובנות.
-            </p>
+              <Sparkles size={22} strokeWidth={1.85} />
+            </span>
+
+            <div style={{ display: 'grid', gap: 6 }}>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 'clamp(24px, 6vw, 28px)',
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.02em',
+                  color: 'var(--fs-ink)',
+                  margin: 0,
+                }}
+              >
+                מה עושים עכשיו?
+              </h2>
+              <p
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 15,
+                  lineHeight: 1.5,
+                  color: 'var(--fs-muted)',
+                  margin: 0,
+                }}
+              >
+                התחילו באימון ראשון — מומלץ תבנית מוכנה עם תרגילים. אחרי שתסיימו יופיעו כאן התקדמות
+                השבוע, הרצף והתובנות.
+              </p>
+            </div>
           </div>
 
           <StepPathTimeline
@@ -260,59 +251,67 @@ export const FirstRunHero = memo(function FirstRunHero({
             }))}
           />
 
-          <button
-            type="button"
-            onClick={onStartTemplate}
-            className="start-workout-btn active:scale-[0.98] focus-ring"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              width: '100%',
-              minHeight: 56,
-              padding: '14px 22px',
-              marginTop: 0,
-            }}
-          >
-            <Dumbbell size={18} aria-hidden="true" strokeWidth={2} />
-            בחרו תבנית מוכנה
-          </button>
-
-          <button type="button" onClick={onStartEmpty} className="cta-secondary focus-ring">
-            התחילו בלי תבנית
-          </button>
-
-          <button
-            type="button"
-            onClick={onCardio}
-            className="cta-ghost focus-ring"
-            style={{ width: '100%' }}
-          >
-            ריצה, יוגה, פאדל ועוד
-            <ChevronLeft
-              size={14}
-              aria-hidden="true"
-              className="ltr:rotate-180"
-              style={{ flexShrink: 0 }}
-            />
-          </button>
-
-          {!hasCoach && (
-            <Link
-              to="/my-coach"
-              className="cta-ghost focus-ring"
-              style={{ width: '100%', textDecoration: 'none' }}
+          <div style={{ display: 'grid', gap: 10 }}>
+            <button
+              type="button"
+              onClick={onStartTemplate}
+              className="start-workout-btn focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                width: '100%',
+                minHeight: 56,
+                padding: '14px 22px',
+                marginTop: 0,
+              }}
             >
-              יש לכם קוד מאמן?
-              <ChevronLeft
-                size={14}
-                aria-hidden="true"
-                className="ltr:rotate-180"
-                style={{ flexShrink: 0 }}
-              />
-            </Link>
-          )}
+              <Dumbbell size={18} aria-hidden="true" strokeWidth={2} />
+              בחרו תבנית מוכנה
+            </button>
+
+            <button
+              type="button"
+              onClick={onStartEmpty}
+              className="cta-secondary focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
+            >
+              התחילו בלי תבנית
+            </button>
+
+            <div style={{ display: 'grid', gap: 2, paddingTop: 2 }}>
+              <button
+                type="button"
+                onClick={onCardio}
+                className={`cta-ghost focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
+                style={{ width: '100%', gap: 6 }}
+              >
+                ריצה, יוגה, פאדל ועוד
+                <ChevronLeft
+                  size={14}
+                  aria-hidden="true"
+                  className="ltr:rotate-180"
+                  style={{ flexShrink: 0 }}
+                />
+              </button>
+
+              {!hasCoach && (
+                <Link
+                  to="/my-coach"
+                  className={`cta-ghost focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
+                  style={{ width: '100%', gap: 6, textDecoration: 'none' }}
+                >
+                  יש לכם קוד מאמן?
+                  <ChevronLeft
+                    size={14}
+                    aria-hidden="true"
+                    className="ltr:rotate-180"
+                    style={{ flexShrink: 0 }}
+                  />
+                </Link>
+              )}
+            </div>
+          </div>
         </section>
       </HoloSlabCard>
     </FadeIn>
@@ -329,17 +328,35 @@ export const DashboardSkeleton = memo(function DashboardSkeleton({
       role="status"
       aria-busy="true"
       aria-label="טוען את מסך הבית"
-      style={{ margin: 0, display: 'grid', gap: 28 }}
+      className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
     >
-      <SkeletonBox height={236} borderRadius="var(--radius-2xl)" />
-      <SkeletonBox height={90} borderRadius="var(--radius-2xl)" />
-      <SkeletonBox height={54} borderRadius="var(--radius-2xl)" />
-      {hasTemplatesSection && (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <SkeletonBox height={22} width="28%" />
-          <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
+      <div className="flex flex-col gap-5 lg:col-span-8 min-w-0">
+        <SkeletonBox height={252} borderRadius="26px" />
+        <div className="grid grid-cols-2 gap-3">
+          <SkeletonBox height={164} borderRadius="22px" />
+          <SkeletonBox height={164} borderRadius="22px" />
         </div>
-      )}
+        <SkeletonBox height={86} borderRadius="var(--radius-2xl)" />
+        {hasTemplatesSection && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <SkeletonBox height={22} width="28%" />
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+              <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
+              <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
+              <SkeletonBox
+                height={64}
+                borderRadius="var(--radius-2xl)"
+                className="hidden lg:block"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
+        <SkeletonBox height={76} borderRadius="var(--radius-2xl)" />
+        <SkeletonBox height={196} borderRadius="var(--radius-2xl)" />
+        <SkeletonBox height={72} borderRadius="20px" />
+      </div>
     </div>
   );
 });
@@ -350,24 +367,26 @@ export const CoachIntentEntry = memo(function CoachIntentEntry() {
   if (isCoach) return null;
   if (!isGuest) return <CoachRequestCard />;
   return (
-    <section className="fs-surface-card" style={{ padding: 16 }}>
+    <section className={DASHBOARD_SURFACE_CARD} style={{ padding: 18 }}>
       <p
         style={{
           margin: 0,
           fontFamily: 'var(--font-hebrew)',
           fontSize: 15,
-          fontWeight: 600,
+          fontWeight: 700,
           color: 'var(--fs-ink)',
+          lineHeight: 1.3,
         }}
       >
         מאמנים? פותחים חשבון ומבקשים חשבון מאמן
       </p>
       <p
         style={{
-          margin: '4px 0 12px',
+          margin: '6px 0 14px',
           fontFamily: 'var(--font-hebrew)',
-          fontSize: 13,
+          fontSize: 13.5,
           color: 'var(--fs-muted)',
+          lineHeight: 1.45,
         }}
       >
         חשבון מאמן מאפשר להזמין מתאמנים ולעקוב אחרי האימונים שלהם.
@@ -416,12 +435,12 @@ export const FindCoachCard = memo(function FindCoachCard({
       <Link
         to="/my-coach"
         aria-label="התחברות למאמן"
-        className="fs-surface-card focus-ring active:scale-[0.99]"
+        className={`${DASHBOARD_SURFACE_CARD} magnetic-card focus-ring ${TACTILE_PRESS}`}
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
-          padding: '18px 20px',
+          gap: 14,
+          padding: '16px 18px',
           textDecoration: 'none',
           color: 'inherit',
         }}
@@ -432,23 +451,22 @@ export const FindCoachCard = memo(function FindCoachCard({
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             borderRadius: 9999,
-            background: 'color-mix(in srgb, var(--fs-accent) 16%, transparent)',
+            background: 'color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2))',
             color: 'var(--fs-accent-text)',
             flexShrink: 0,
           }}
         >
-          <UserPlus size={22} strokeWidth={1.75} />
+          <UserPlus size={20} strokeWidth={1.85} />
         </span>
-        <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
+        <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
           <span
             style={{
-              fontFamily: 'var(--font-body)',
-              fontWeight: 600,
-              fontSize: 17,
-              letterSpacing: '-0.015em',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: 16.5,
               color: 'var(--fs-ink)',
               lineHeight: 1.2,
             }}
@@ -458,17 +476,16 @@ export const FindCoachCard = memo(function FindCoachCard({
           <span
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 14,
+              fontSize: 13.5,
               color: 'var(--fs-muted)',
               lineHeight: 1.4,
-              letterSpacing: '-0.01em',
             }}
           >
             יש לכם קוד הזמנה ממאמן? התחברו כדי לקבל תוכניות ומעקב.
           </span>
         </span>
-        <ArrowLeft
-          size={20}
+        <ChevronLeft
+          size={18}
           aria-hidden="true"
           className="ltr:rotate-180"
           style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
@@ -492,7 +509,7 @@ export const SectionTitle = memo(function SectionTitle({
         <button
           type="button"
           onClick={action.onClick}
-          className="section-heading-action focus-ring"
+          className={`section-heading-action focus-ring whitespace-nowrap ${TACTILE_PRESS}`}
         >
           {action.label}
           <ChevronLeft

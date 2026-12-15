@@ -133,7 +133,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
           <button
             type="button"
             onClick={onPrevWeek}
-            className="active:scale-[0.96] transition-transform"
+            className="focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -141,7 +141,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               width: 44,
               height: 44,
               borderRadius: 14,
-              border: '1px solid var(--fs-surface-2)',
+              border: '1px solid var(--color-border)',
               background: 'var(--fs-surface)',
               cursor: 'pointer',
               color: 'var(--fs-ink)',
@@ -158,7 +158,6 @@ export const WeeklyGrid = memo(function WeeklyGrid({
                 fontWeight: 600,
                 fontSize: 15,
                 color: 'var(--fs-ink)',
-                letterSpacing: '-0.01em',
               }}
             >
               {weekLabel}
@@ -170,9 +169,10 @@ export const WeeklyGrid = memo(function WeeklyGrid({
                   fontSize: 11,
                   background: 'var(--fs-accent)',
                   color: 'var(--color-ink-on-accent)',
-                  padding: '2px 7px',
-                  fontWeight: 600,
-                  borderRadius: 4,
+                  padding: '2px 8px',
+                  fontWeight: 700,
+                  borderRadius: 'var(--radius-full)',
+                  lineHeight: 1.3,
                 }}
               >
                 היום
@@ -185,7 +185,7 @@ export const WeeklyGrid = memo(function WeeklyGrid({
               type="button"
               onClick={onNextWeek}
               disabled={weekOffset >= 0}
-              className="active:scale-[0.96] transition-transform"
+              className="focus-ring transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -193,11 +193,11 @@ export const WeeklyGrid = memo(function WeeklyGrid({
                 width: 44,
                 height: 44,
                 borderRadius: 14,
-                border: '1px solid var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
                 background: 'var(--fs-surface)',
                 cursor: weekOffset >= 0 ? 'not-allowed' : 'pointer',
                 color: 'var(--fs-ink)',
-                opacity: weekOffset >= 0 ? 0.3 : 1,
+                opacity: weekOffset >= 0 ? 0.35 : 1,
               }}
               aria-label="שבוע הבא"
             >
@@ -222,12 +222,15 @@ export const WeeklyGrid = memo(function WeeklyGrid({
           // and clips the last day. Allow columns to shrink below min-content.
           gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
           gap: 3,
+          padding: 2,
         }}
       >
         <span className="helio-week-trail" aria-hidden="true" />
         {days.map((day) => {
-          const classes = ['day-cell'];
+          const isPerfectWeek = days.every((d) => d.active);
+          const classes = ['day-cell', 'focus-ring', 'transition-ui'];
           if (day.active) classes.push('done');
+          if (isPerfectWeek && day.active) classes.push('perfect-week');
           if (day.isToday) classes.push('today');
           if (day.rest && !day.active) classes.push('rest');
 
@@ -275,7 +278,8 @@ export const WeeklyGrid = memo(function WeeklyGrid({
                 // width, which overflowed the row on narrow screens).
                 width: '100%',
                 aspectRatio: '1 / 1',
-                fontSize: day.isToday ? 16 : 14,
+                fontSize: day.isToday ? 15 : 14,
+                fontWeight: day.isToday || day.active ? 700 : 600,
                 // Fill and ink for every state live in `.day-cell*` — one source
                 // of truth. The only thing left inline is the today ring on an
                 // ALREADY-TRAINED cell: `.day-cell.today` draws its ring in
@@ -287,7 +291,43 @@ export const WeeklyGrid = memo(function WeeklyGrid({
                   : {}),
               }}
             >
-              {day.letter}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  lineHeight: 1,
+                }}
+              >
+                <span>{day.letter}</span>
+                {day.isToday ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 4,
+                      height: 4,
+                      borderRadius: 9999,
+                      background: day.active
+                        ? isPerfectWeek
+                          ? 'var(--color-ink-on-accent)'
+                          : 'var(--nav-pill-text)'
+                        : 'var(--fs-accent)',
+                    }}
+                  />
+                ) : day.rest && !day.active ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 4,
+                      height: 4,
+                      borderRadius: 9999,
+                      border: '1.5px solid currentColor',
+                    }}
+                  />
+                ) : null}
+              </span>
             </button>
           );
         })}

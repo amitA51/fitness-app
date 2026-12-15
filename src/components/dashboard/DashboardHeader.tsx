@@ -10,6 +10,7 @@ import { parseUserProfile } from '../../utils/validation';
 import { levelFromXp } from '../../utils/workoutLevels';
 import { getTotalXp } from '../../utils/xpStore';
 import { EmberTideThemeSwitch } from '../ui/EmberTideThemeSwitch';
+import { TACTILE_PRESS } from './surfaceStyles';
 
 interface DashboardHeaderProps {
   hasSessionToday?: boolean;
@@ -55,12 +56,12 @@ export const DashboardHeader = memo(function DashboardHeader({
 
   return (
     <header
-      className="glass-bar flex items-start justify-center"
+      className="glass-bar page-header-edge flex items-start justify-center"
       style={{
-        paddingTop: 'max(20px, var(--safe-block-start))',
+        paddingTop: 'max(16px, var(--safe-block-start))',
         paddingInlineStart: 'max(var(--content-padding), var(--safe-inline-start))',
         paddingInlineEnd: 'max(var(--content-padding), var(--safe-inline-end))',
-        paddingBottom: 16,
+        paddingBottom: 14,
         position: 'sticky',
         top: 0,
         zIndex: 20,
@@ -72,7 +73,7 @@ export const DashboardHeader = memo(function DashboardHeader({
         aria-hidden="true"
         initial={reduced ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
         style={{
           position: 'absolute',
           insetInlineStart: 0,
@@ -82,29 +83,40 @@ export const DashboardHeader = memo(function DashboardHeader({
           background: 'var(--color-separator)',
         }}
       />
-      <div className="page-header-inner items-start">
+      <div className="page-header-inner items-start gap-3">
         <div className="flex-1 min-w-0">
           <p
+            className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              fontWeight: 400,
+              fontWeight: 500,
               color: 'var(--fs-muted)',
               margin: 0,
               lineHeight: 1.35,
-              letterSpacing: '-0.01em',
             }}
           >
-            {todayFull}
+            <span>{todayFull}</span>
             {hasSessionToday && (
               <>
-                {' · '}
+                <span aria-hidden="true">·</span>
                 <span
+                  className="inline-flex items-center gap-1.5"
                   style={{
                     color: 'var(--fs-accent-text)',
                     fontWeight: 600,
                   }}
                 >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 9999,
+                      background: 'var(--fs-accent)',
+                      flexShrink: 0,
+                    }}
+                  />
                   פעיל היום
                 </span>
               </>
@@ -114,12 +126,12 @@ export const DashboardHeader = memo(function DashboardHeader({
           <h1
             style={{
               fontFamily: 'var(--font-display)',
-              fontWeight: 600,
-              fontSize: 28,
-              lineHeight: 1.12,
-              letterSpacing: '-0.022em',
+              fontWeight: 700,
+              fontSize: 'clamp(24px, 6vw, 30px)',
+              lineHeight: 1.15,
+              letterSpacing: '-0.02em',
               color: 'var(--fs-ink)',
-              margin: '4px 0 0',
+              margin: '3px 0 0',
             }}
           >
             {currentGreeting}
@@ -133,14 +145,11 @@ export const DashboardHeader = memo(function DashboardHeader({
           <p
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              letterSpacing: '-0.01em',
-              /* #8c8c8c muted was too dim on black for this micro-instruction;
-               ink at reduced weight keeps it legible without shouting. */
-              color: 'var(--fs-ink-muted)',
+              fontSize: 13.5,
+              color: 'var(--fs-muted)',
               fontWeight: 500,
-              opacity: 0.92,
-              margin: '6px 0 0',
+              lineHeight: 1.4,
+              margin: '4px 0 0',
             }}
           >
             {subtitle
@@ -150,14 +159,14 @@ export const DashboardHeader = memo(function DashboardHeader({
                 : 'היום: התחילו אימון מהכפתור למטה'}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0 mt-1">
+        <div className="flex items-center gap-2 shrink-0 pt-0.5">
           {settingsCtx && (
             <EmberTideThemeSwitch
               isDark={settingsCtx.settings.darkMode}
               onToggle={() =>
                 settingsCtx.updateSettings({ darkMode: !settingsCtx.settings.darkMode })
               }
-              size="sm"
+              size="md"
               label="מעבר בין מצב בהיר למצב כהה"
             />
           )}
@@ -168,46 +177,41 @@ export const DashboardHeader = memo(function DashboardHeader({
             <Link
               to="/progress"
               aria-label={`רמה ${level} · עוד ${intoNext} XP לרמה ${level + 1}`}
-              className="focus-ring flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] transition-colors hover:opacity-80 active:scale-95 rounded-full"
+              className={`focus-ring ${TACTILE_PRESS} inline-flex items-center justify-center gap-0.5 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full shrink-0 [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
+              style={{
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                textDecoration: 'none',
+              }}
             >
-              <span
+              <Zap
+                size={13}
+                strokeWidth={2.4}
                 aria-hidden="true"
+                style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+              />
+              <span
+                dir="ltr"
+                className="kinetic-number"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 3,
-                  width: 44,
-                  height: 44,
-                  borderRadius: 9999,
-                  background: 'var(--fs-surface-2)',
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  color: 'var(--fs-ink)',
                 }}
               >
-                <Zap size={13} strokeWidth={2.5} style={{ color: 'var(--fs-accent-text)' }} />
-                <span
-                  dir="ltr"
-                  className="kinetic-number"
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: 'var(--fs-ink)',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {level}
-                </span>
+                {level}
               </span>
             </Link>
           )}
           <Link
             to="/settings"
             aria-label="הגדרות"
-            className="focus-ring flex-shrink-0 flex lg:hidden items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] transition-colors hover:opacity-80 active:scale-95 rounded-full"
+            className={`focus-ring ${TACTILE_PRESS} shrink-0 flex lg:hidden items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
             style={{
               background: 'var(--fs-surface-2)',
-              borderRadius: 9999,
-              border: 'none',
+              border: '1px solid var(--color-border)',
             }}
           >
             <Settings size={18} style={{ color: 'var(--fs-ink)' }} aria-hidden="true" />

@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { useRunningCoach } from '../../hooks/useRunningCoach';
 import { daysLeftText } from '../../pages/cardio/coach/coachFormat';
 import { ActivityIcon } from '../cardio/ActivityIcon';
+import { TACTILE_PRESS } from './surfaceStyles';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -35,18 +36,39 @@ export const RunningNextRow = memo(function RunningNextRow() {
   return (
     <button
       type="button"
-      className="choice-row focus-ring"
+      className={`choice-row focus-ring ${TACTILE_PRESS}`}
       onClick={() => navigate('/cardio/coach')}
-      style={{ marginTop: 12 }}
     >
-      <span className="choice-row-icon" aria-hidden="true">
+      <span
+        className="choice-row-icon"
+        aria-hidden="true"
+        style={{ color: 'var(--fs-accent-text)' }}
+      >
         <ActivityIcon activity="run" />
       </span>
-      <span style={{ flex: 1, display: 'grid', gap: 2, textAlign: 'start' }}>
-        <span style={{ fontSize: 13, color: 'var(--fs-muted)' }}>{goalLine}</span>
-        <span style={{ fontWeight: 600, fontSize: 16, color: 'var(--fs-ink)' }}>{nextLine}</span>
+      <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2, textAlign: 'start' }}>
+        <span className="truncate" style={{ fontSize: 13, color: 'var(--fs-muted)' }}>
+          {goalLine}
+        </span>
+        <span
+          className="truncate"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 16,
+            lineHeight: 1.25,
+            color: 'var(--fs-ink)',
+          }}
+        >
+          {nextLine}
+        </span>
       </span>
-      <ChevronLeft size={20} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+      <ChevronLeft
+        size={18}
+        aria-hidden="true"
+        className="ltr:rotate-180"
+        style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+      />
     </button>
   );
 });
