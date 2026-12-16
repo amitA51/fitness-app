@@ -304,6 +304,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       (v: number) => onUpdateSet('weight', v),
       [onUpdateSet]
     );
+    const handleCommitGhostReps = useCallback((v: number) => onUpdateSet('reps', v), [onUpdateSet]);
 
     const handleLightHaptic = useCallback(() => haptics.impact('light'), [haptics]);
     const handleMediumHaptic = useCallback(() => haptics.impact('medium'), [haptics]);
@@ -640,6 +641,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
               onIncrementReps={handleIncrementReps}
               onDecrementReps={handleDecrementReps}
               onCommitGhostWeight={handleCommitGhostWeight}
+              onCommitGhostReps={handleCommitGhostReps}
               onCopyPreviousBoth={handleCopyPreviousBoth}
               onSelectCompletedSet={onEditSet ? handleSelectSetFromProgress : undefined}
               onOpenPlateCalc={onOpenPlateCalc}

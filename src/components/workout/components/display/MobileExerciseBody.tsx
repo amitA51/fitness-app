@@ -20,7 +20,6 @@ import type { SetEditUpdates } from '../../core/workoutTypes';
 import type { ProgressionSuggestion } from '../../hooks/useProgressionSuggestion';
 import ActionChip from '../ActionChip';
 import CardioSetInputs from '../CardioSetInputs';
-import { ConnectedSetTimeline } from '../ConnectedSetTimeline';
 import { InlineExerciseNote } from '../InlineExerciseNote';
 import { ProgressionChip } from '../ProgressionChip';
 import SetInputCard from '../SetInputCard';
@@ -79,6 +78,7 @@ export interface MobileExerciseBodyProps {
   onIncrementReps: () => void;
   onDecrementReps: () => void;
   onCommitGhostWeight: (value: number) => void;
+  onCommitGhostReps: (value: number) => void;
   onCopyPreviousBoth: () => void;
   onSelectCompletedSet?: ((setIndex: number) => void) | undefined;
   onOpenPlateCalc?: (() => void) | undefined;
@@ -142,8 +142,9 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
     onIncrementReps,
     onDecrementReps,
     onCommitGhostWeight,
+    onCommitGhostReps,
     onCopyPreviousBoth,
-    onSelectCompletedSet,
+    onSelectCompletedSet: _onSelectCompletedSet,
     onOpenPlateCalc,
     onOpenLoadCard,
     onApplySuggestion,
@@ -301,8 +302,8 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
 
             {activeIsWarmup && onSkipSet && <div className="h-3 shrink-0" />}
 
-            {/* Input cards — time + distance for cardio, seconds for a hold,
-                or the Connected Vertical Set Timeline for strength/bodyweight */}
+            {/* Input cards — time + distance for cardio; sculpted twin Weight & Reps
+                (or TimedHold) cards for strength, bodyweight & isometric holds */}
             {cardioActivity ? (
               <CardioSetInputs
                 key={currentSet.id}
@@ -315,7 +316,7 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
                 }}
                 onChange={handleDirectSetChange}
               />
-            ) : timedHold ? (
+            ) : (
               <div
                 className="grid gap-2.5"
                 style={{ gridTemplateColumns: showLoadCard ? '1fr 1fr' : '1fr' }}
@@ -338,38 +339,29 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
                     onOpenPlateCalc={onOpenPlateCalc}
                   />
                 )}
-                <TimedHoldInput
-                  key={currentSet.id}
-                  set={currentSet}
-                  previousSet={previousSet}
-                  onChange={handleDirectSetChange}
-                  showButtons={enableQuickRepsButtons}
-                />
+                {timedHold ? (
+                  <TimedHoldInput
+                    key={currentSet.id}
+                    set={currentSet}
+                    previousSet={previousSet}
+                    onChange={handleDirectSetChange}
+                    showButtons={enableQuickRepsButtons}
+                  />
+                ) : (
+                  <SetInputCard
+                    label="חזרות"
+                    value={currentSet.reps || 0}
+                    ghostValue={previousSet?.reps}
+                    showGhost={showGhostReps}
+                    incrementAmount={1}
+                    onTap={onTapReps}
+                    onIncrement={onIncrementReps}
+                    onDecrement={onDecrementReps}
+                    onCommitGhost={onCommitGhostReps}
+                    showButtons={enableQuickRepsButtons}
+                  />
+                )}
               </div>
-            ) : (
-              <ConnectedSetTimeline
-                exercise={exercise}
-                activeSetIndex={displaySetIndex}
-                currentSet={currentSet}
-                previousSet={previousSet}
-                showGhostWeight={showGhostWeight}
-                showGhostReps={showGhostReps}
-                showLoadCard={showLoadCard}
-                loadOptional={loadOptional}
-                weightIncrement={weightIncrement}
-                enableQuickWeightButtons={enableQuickWeightButtons}
-                enableQuickRepsButtons={enableQuickRepsButtons}
-                resolvedEquipment={resolvedEquipment}
-                onTapWeight={onTapWeight}
-                onTapReps={onTapReps}
-                onIncrementWeight={onIncrementWeight}
-                onDecrementWeight={onDecrementWeight}
-                onIncrementReps={onIncrementReps}
-                onDecrementReps={onDecrementReps}
-                onCopyPreviousBoth={canCopyPreviousBoth ? onCopyPreviousBoth : undefined}
-                onSelectCompletedSet={onSelectCompletedSet}
-                onOpenPlateCalc={onOpenPlateCalc}
-              />
             )}
 
             {!cardioActivity && loadOptional && !showLoadCard && (
@@ -392,10 +384,8 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
           </>
         )}
 
-        {/* 5C: Progression target & timed-hold previous-set strip on mobile.
-            ConnectedSetTimeline already owns the inline 1-tap "אימון קודם:" pill,
-            so this banner renders for timed holds or when a progression suggestion is active. */}
-        {!isExerciseComplete && ((timedHold && hasPreviousValue) || showSuggestion) && (
+        {/* 5C: Last-session previous-set reference (1-tap copy when empty) + progression target */}
+        {!isExerciseComplete && (hasPreviousValue || showSuggestion) && (
           <>
             <div
               className={`flex flex-col items-center rounded-[14px] ${
@@ -411,7 +401,7 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
                   showSuggestion ? 'min-h-[44px]' : ''
                 }`}
               >
-                {timedHold && hasPreviousValue && previousSet && (
+                {hasPreviousValue && previousSet && (
                   <>
                     <span
                       className="text-xs font-semibold tracking-[-0.01em]"
@@ -422,28 +412,89 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
                     >
                       אימון קודם:
                     </span>
-                    <span
-                      className="text-[13px] font-semibold tabular-nums"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      {previousSet.duration ? (
-                        <span dir="ltr" className="kinetic-number">
-                          {formatHold(previousSet.duration)}
-                        </span>
-                      ) : null}
-                      {previousSet.duration && previousSet.weight ? ' · ' : ''}
-                      {previousSet.weight ? (
-                        <>
+                    {timedHold ? (
+                      <span
+                        className="text-[13px] font-semibold tabular-nums"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {previousSet.duration ? (
                           <span dir="ltr" className="kinetic-number">
-                            {previousSet.weight}
-                          </span>{' '}
-                          ק״ג
-                        </>
-                      ) : null}
-                    </span>
+                            {formatHold(previousSet.duration)}
+                          </span>
+                        ) : null}
+                        {previousSet.duration && previousSet.weight ? ' · ' : ''}
+                        {previousSet.weight ? (
+                          <>
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.weight}
+                            </span>{' '}
+                            ק״ג
+                          </>
+                        ) : null}
+                      </span>
+                    ) : canCopyPreviousBoth ? (
+                      <button
+                        type="button"
+                        onClick={onCopyPreviousBoth}
+                        aria-label={`מילוי הסט מהאימון הקודם: ${
+                          previousSet.weight ? `${previousSet.weight} ק״ג כפול ` : ''
+                        }${previousSet.reps ?? 0} חזרות`}
+                        className="focus-ring touch-manipulation inline-flex items-center gap-1 min-h-[44px] -my-2 px-2 rounded-lg bg-transparent border-0 text-[13px] font-semibold tabular-nums cursor-pointer transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {previousSet.weight ? (
+                          <>
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.weight}
+                            </span>{' '}
+                            ק״ג
+                          </>
+                        ) : null}
+                        {previousSet.weight && previousSet.reps ? (
+                          <span aria-hidden="true">×</span>
+                        ) : null}
+                        {previousSet.reps ? (
+                          <>
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.reps}
+                            </span>{' '}
+                            חזרות
+                          </>
+                        ) : null}
+                      </button>
+                    ) : (
+                      <span
+                        className="text-[13px] font-semibold tabular-nums"
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          color: 'var(--fs-ink)',
+                        }}
+                      >
+                        {previousSet.weight ? (
+                          <>
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.weight}
+                            </span>{' '}
+                            ק״ג
+                          </>
+                        ) : null}
+                        {previousSet.weight && previousSet.reps ? ' × ' : ''}
+                        {previousSet.reps ? (
+                          <>
+                            <span dir="ltr" className="kinetic-number">
+                              {previousSet.reps}
+                            </span>{' '}
+                            חזרות
+                          </>
+                        ) : null}
+                      </span>
+                    )}
                   </>
                 )}
                 {showSuggestion && suggestion && (

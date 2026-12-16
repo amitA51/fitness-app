@@ -133,7 +133,7 @@ const SetInputCard = memo<SetInputCardProps>(
         type="button"
         onClick={handleDecrement}
         disabled={value <= 0}
-        className="h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
+        className="h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
         style={{
           background: 'var(--fs-surface-2)',
           border: '1px solid var(--color-border)',
@@ -152,7 +152,7 @@ const SetInputCard = memo<SetInputCardProps>(
       <button
         type="button"
         onClick={handleIncrement}
-        className="h-12 min-h-[48px] flex items-center justify-center rounded-full border-0 font-bold text-[22px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
+        className="h-12 min-h-[48px] flex items-center justify-center rounded-full border-0 font-bold text-[22px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
         style={{
           background: 'var(--fs-accent)',
           fontFamily: 'var(--font-body)',
@@ -184,7 +184,8 @@ const SetInputCard = memo<SetInputCardProps>(
       <div
         className="relative flex flex-col items-center overflow-hidden gap-1.5 px-3.5 pt-[18px] pb-3.5"
         style={{
-          background: 'var(--fs-surface)',
+          background:
+            'radial-gradient(120% 85% at 50% 0%, color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface)) 0%, var(--fs-surface) 68%)',
           border: '1px solid var(--color-border)',
           borderRadius: '22px 16px 22px 16px',
           boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
@@ -197,7 +198,7 @@ const SetInputCard = memo<SetInputCardProps>(
           type="button"
           onClick={handleTap}
           aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקישו לעריכה`}
-          className="flex flex-col items-center gap-1 w-full bg-transparent border-0 py-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
+          className="flex flex-col items-center gap-1 w-full bg-transparent border-0 py-0.5 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
         >
           {/* 1. Label (top) */}
           <span
