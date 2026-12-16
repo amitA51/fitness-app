@@ -21,6 +21,7 @@ export interface DashboardState {
   smartBuilderMounted: boolean;
   isRecoveryModalOpen: boolean;
   recoveryModalMounted: boolean;
+  recoveryModalOpenKey: number;
   reportedHasSchedule: boolean | null;
   coachPlanKey: number;
 }
@@ -47,6 +48,7 @@ const INITIAL_DASHBOARD_STATE: DashboardState = {
   smartBuilderMounted: false,
   isRecoveryModalOpen: false,
   recoveryModalMounted: false,
+  recoveryModalOpenKey: 0,
   reportedHasSchedule: null,
   coachPlanKey: 0,
 };
@@ -77,7 +79,12 @@ function dashboardReducer(state: DashboardState, action: DashboardAction): Dashb
     case 'close-smart-builder':
       return { ...state, isSmartBuilderOpen: false };
     case 'open-recovery-modal':
-      return { ...state, recoveryModalMounted: true, isRecoveryModalOpen: true };
+      return {
+        ...state,
+        recoveryModalMounted: true,
+        isRecoveryModalOpen: true,
+        recoveryModalOpenKey: state.recoveryModalOpenKey + 1,
+      };
     case 'close-recovery-modal':
       return { ...state, isRecoveryModalOpen: false };
     case 'set-schedule-reported':
@@ -169,12 +176,25 @@ export function useDashboardState(completedSessions: readonly WorkoutSession[], 
         date: toLocalDateStr(new Date()),
       });
       dispatch({ type: 'recovery-saved', log: saved });
-      showToast('דיווח ההתאוששות נשמר');
+      showToast('דיווח המוכנות נשמר');
     } catch (err) {
       logger.db.warn('Failed to save recovery log from dashboard', err);
-      showToast('שמירת דיווח ההתאוששות נכשלה. נסו שוב.', 'error');
+      showToast('שמירת דיווח המוכנות נכשלה. נסו שוב.', 'error');
+      throw err;
     }
   }, []);
+
+  const openStartSheet = useCallback(() => dispatch({ type: 'set-start-sheet', open: true }), []);
+  const closeStartSheet = useCallback(() => dispatch({ type: 'set-start-sheet', open: false }), []);
+  const openSmartBuilder = useCallback(() => dispatch({ type: 'open-smart-builder' }), []);
+  const closeSmartBuilder = useCallback(() => dispatch({ type: 'close-smart-builder' }), []);
+  const openRecoveryModal = useCallback(() => dispatch({ type: 'open-recovery-modal' }), []);
+  const closeRecoveryModal = useCallback(() => dispatch({ type: 'close-recovery-modal' }), []);
+  const handleScheduleChange = useCallback(
+    (hasSchedule: boolean) => dispatch({ type: 'set-schedule-reported', hasSchedule }),
+    []
+  );
+  const handleCoachScheduleChanged = useCallback(() => dispatch({ type: 'bump-coach-plan' }), []);
 
   return {
     state,
@@ -187,5 +207,13 @@ export function useDashboardState(completedSessions: readonly WorkoutSession[], 
     lastUsedTemplate,
     hasSessionToday,
     handleSaveRecovery,
+    openStartSheet,
+    closeStartSheet,
+    openSmartBuilder,
+    closeSmartBuilder,
+    openRecoveryModal,
+    closeRecoveryModal,
+    handleScheduleChange,
+    handleCoachScheduleChanged,
   };
 }

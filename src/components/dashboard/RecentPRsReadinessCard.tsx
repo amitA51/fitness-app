@@ -58,7 +58,8 @@ export const RecentPRsReadinessCard = memo(function RecentPRsReadinessCard({
 
   const showReadinessBadge = Boolean(trainingLoad?.hasRecoveryData);
   const showLogRecoveryPrompt = !todayRecoveryLog && Boolean(onLogRecovery);
-  const hasReadinessSection = showReadinessBadge || showLogRecoveryPrompt;
+  const hasReadinessSection =
+    showReadinessBadge || showLogRecoveryPrompt || Boolean(todayRecoveryLog && onLogRecovery);
   const hasMusclesSection = readyMuscles.length > 0 || recoveringMuscles.length > 0;
   const hasTopBlock = hasReadinessSection || Boolean(topReadySummary);
 

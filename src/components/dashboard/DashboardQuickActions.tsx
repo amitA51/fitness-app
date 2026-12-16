@@ -55,7 +55,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   hasRecoveryToday = true,
 }: DashboardQuickActionsProps) {
   const isRTL = useIsRTL();
-  const showQuickRecoveryLog = !hasRecoveryToday && Boolean(onQuickLogRecovery);
+  const hasQuickReadiness = Boolean(onQuickLogRecovery);
 
   const actions = [
     ...(lastUsedTemplate
@@ -113,13 +113,13 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           },
         ]
       : []),
-    ...(showQuickRecoveryLog && onQuickLogRecovery
+    ...(hasQuickReadiness && onQuickLogRecovery
       ? [
           {
             id: 'quick-recovery',
-            label: 'דיווח התאוששות',
+            label: hasRecoveryToday ? 'עדכון מוכנות' : 'דיווח מוכנות',
             icon: Heart,
-            accent: true,
+            accent: !hasRecoveryToday,
             onClick: onQuickLogRecovery,
           },
         ]
@@ -145,7 +145,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       accent: false,
       onClick: onOpenBodyStats,
     },
-    ...(!showQuickRecoveryLog
+    ...(!hasQuickReadiness
       ? [
           {
             id: 'recovery',

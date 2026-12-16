@@ -87,4 +87,41 @@ describe('DashboardQuickActions', () => {
       expect(btn.className).toContain('motion-reduce:active:scale-100');
     }
   });
+
+  it('shows "דיווח מוכנות" when unlogged and "עדכון מוכנות" when logged today, invoking onQuickLogRecovery', () => {
+    const onQuickLogRecovery = vi.fn();
+    const { rerender } = render(
+      <DashboardQuickActions
+        lastUsedTemplate={null}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onQuickLogRecovery={onQuickLogRecovery}
+        hasRecoveryToday={false}
+      />
+    );
+
+    const quickLogBtn = screen.getByRole('button', { name: 'דיווח מוכנות' });
+    fireEvent.click(quickLogBtn);
+    expect(onQuickLogRecovery).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <DashboardQuickActions
+        lastUsedTemplate={null}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onQuickLogRecovery={onQuickLogRecovery}
+        hasRecoveryToday={true}
+      />
+    );
+
+    const updateBtn = screen.getByRole('button', { name: 'עדכון מוכנות' });
+    fireEvent.click(updateBtn);
+    expect(onQuickLogRecovery).toHaveBeenCalledTimes(2);
+  });
 });

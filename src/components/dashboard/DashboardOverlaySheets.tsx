@@ -1,10 +1,10 @@
 import { Suspense, lazy, memo } from 'react';
 import type { RecoveryLog } from '../../services/bodyStatsService';
 import type { WorkoutTemplate } from '../../types';
+import { QuickReadinessSheet } from './QuickReadinessSheet';
 import { StartWorkoutSheet } from './StartWorkoutSheet';
 
 const SmartWorkoutBuilderSheet = lazy(() => import('../ai/SmartWorkoutBuilderSheet'));
-const AddRecoveryModal = lazy(() => import('../../pages/progress/modals/AddRecoveryModal'));
 
 export interface DashboardOverlaySheetsProps {
   isStartSheetOpen: boolean;
@@ -22,6 +22,8 @@ export interface DashboardOverlaySheetsProps {
   onTemplateSaved: () => void;
   recoveryModalMounted: boolean;
   isRecoveryModalOpen: boolean;
+  recoveryModalOpenKey: number;
+  todayRecoveryLog: RecoveryLog | null;
   onSaveRecovery: (entry: Omit<RecoveryLog, 'id' | 'createdAt'>) => Promise<void>;
   onCloseRecoveryModal: () => void;
 }
@@ -42,6 +44,8 @@ export const DashboardOverlaySheets = memo(function DashboardOverlaySheets({
   onTemplateSaved,
   recoveryModalMounted,
   isRecoveryModalOpen,
+  recoveryModalOpenKey,
+  todayRecoveryLog,
   onSaveRecovery,
   onCloseRecoveryModal,
 }: DashboardOverlaySheetsProps) {
@@ -70,13 +74,13 @@ export const DashboardOverlaySheets = memo(function DashboardOverlaySheets({
       )}
 
       {recoveryModalMounted && (
-        <Suspense fallback={null}>
-          <AddRecoveryModal
-            isOpen={isRecoveryModalOpen}
-            onSave={onSaveRecovery}
-            onClose={onCloseRecoveryModal}
-          />
-        </Suspense>
+        <QuickReadinessSheet
+          isOpen={isRecoveryModalOpen}
+          openKey={recoveryModalOpenKey}
+          initialLog={todayRecoveryLog}
+          onSave={onSaveRecovery}
+          onClose={onCloseRecoveryModal}
+        />
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
@@ -179,5 +179,53 @@ describe('RecentPRsReadinessCard', () => {
     const heroCards = container.querySelectorAll('.atmo-hero-card');
     expect(heroCards).toHaveLength(1);
     expect(heroCards[0]?.tagName).toBe('SECTION');
+  });
+
+  it('triggers onLogRecovery via "דיווח מוכנות היום" when unlogged and "עדכון מוכנות" when logged today', () => {
+    const onLogRecovery = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter>
+        <RecentPRsReadinessCard
+          allPRs={[]}
+          muscleGroups={[]}
+          completedSessions={[makeCompletedSession(4, 'חזה')]}
+          onOpenStrength={vi.fn()}
+          onLogRecovery={onLogRecovery}
+        />
+      </MemoryRouter>
+    );
+
+    const logBtn = screen.getByRole('button', { name: 'דיווח מוכנות היום' });
+    fireEvent.click(logBtn);
+    expect(onLogRecovery).toHaveBeenCalledTimes(1);
+
+    const todayDate = toLocalDateStr(new Date());
+    const todayCreatedAt = new Date().toISOString();
+    rerender(
+      <MemoryRouter>
+        <RecentPRsReadinessCard
+          allPRs={[]}
+          muscleGroups={[]}
+          completedSessions={[makeCompletedSession(4, 'חזה')]}
+          onOpenStrength={vi.fn()}
+          onLogRecovery={onLogRecovery}
+          todayRecoveryLog={{
+            id: 'rec-2',
+            date: todayDate,
+            sleepQuality: 4,
+            sleepHours: 7.5,
+            energyLevel: 4,
+            sorenessLevel: 4,
+            stressLevel: 4,
+            tightAreas: [],
+            createdAt: todayCreatedAt,
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    const updateBtn = screen.getByRole('button', { name: 'עדכון מוכנות' });
+    fireEvent.click(updateBtn);
+    expect(onLogRecovery).toHaveBeenCalledTimes(2);
   });
 });

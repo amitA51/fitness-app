@@ -73,6 +73,14 @@ export default function Dashboard() {
     lastUsedTemplate,
     hasSessionToday,
     handleSaveRecovery,
+    openStartSheet,
+    closeStartSheet,
+    openSmartBuilder,
+    closeSmartBuilder,
+    openRecoveryModal,
+    closeRecoveryModal,
+    handleScheduleChange,
+    handleCoachScheduleChanged,
   } = useDashboardState(completedSessions, todayKey);
 
   const { isPulling, isRefreshing, pullDistance, threshold, handlers } = usePullToRefresh({
@@ -81,15 +89,6 @@ export default function Dashboard() {
     },
     threshold: 80,
   });
-
-  const handleScheduleChange = useCallback(
-    (hasSchedule: boolean) => dispatch({ type: 'set-schedule-reported', hasSchedule }),
-    [dispatch]
-  );
-  const handleCoachScheduleChanged = useCallback(
-    () => dispatch({ type: 'bump-coach-plan' }),
-    [dispatch]
-  );
 
   const coachPlan = useCoachPlan(state.coachPlanKey);
   const hasCoachSchedule =
@@ -100,28 +99,6 @@ export default function Dashboard() {
   const coachLeadsToday = coachFocus.kind === 'today';
 
   const showFirstRunHero = !showSkeleton && !insightsError && !hasAnySession && !coachLeadsToday;
-
-  const openStartSheet = useCallback(
-    () => dispatch({ type: 'set-start-sheet', open: true }),
-    [dispatch]
-  );
-  const closeStartSheet = useCallback(
-    () => dispatch({ type: 'set-start-sheet', open: false }),
-    [dispatch]
-  );
-  const openSmartBuilder = useCallback(() => dispatch({ type: 'open-smart-builder' }), [dispatch]);
-  const closeSmartBuilder = useCallback(
-    () => dispatch({ type: 'close-smart-builder' }),
-    [dispatch]
-  );
-  const openRecoveryModal = useCallback(
-    () => dispatch({ type: 'open-recovery-modal' }),
-    [dispatch]
-  );
-  const closeRecoveryModal = useCallback(
-    () => dispatch({ type: 'close-recovery-modal' }),
-    [dispatch]
-  );
 
   const closeAndNavigate = useCallback(
     (path: string, navState?: Record<string, unknown>) => {
@@ -302,6 +279,7 @@ export default function Dashboard() {
               onGoToTemplates={goToTemplates}
               onReloadTemplates={loadTemplates}
               onNavigate={handleNavigate}
+              onOpenStartSheet={openStartSheet}
               onOpenRecoveryModal={openRecoveryModal}
               onSelectInsight={handleSelectInsight}
             />
@@ -324,6 +302,8 @@ export default function Dashboard() {
           onTemplateSaved={handleTemplateSaved}
           recoveryModalMounted={state.recoveryModalMounted}
           isRecoveryModalOpen={state.isRecoveryModalOpen}
+          recoveryModalOpenKey={state.recoveryModalOpenKey}
+          todayRecoveryLog={todayRecoveryLog}
           onSaveRecovery={handleSaveRecovery}
           onCloseRecoveryModal={closeRecoveryModal}
         />

@@ -1,4 +1,4 @@
-import { Activity, ChevronLeft, Heart } from 'lucide-react';
+import { Activity, ChevronLeft, Heart, SlidersHorizontal } from 'lucide-react';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import type { RecoveryLog } from '../../services/bodyStatsService';
@@ -104,6 +104,22 @@ export const ReadinessTelemetryBlock = memo(function ReadinessTelemetryBlock({
               </div>
             </fieldset>
           )}
+
+          {todayRecoveryLog && onLogRecovery && (
+            <button
+              type="button"
+              onClick={onLogRecovery}
+              className={`db-readiness-update-btn w-full inline-flex items-center justify-center gap-1.5 px-3 rounded-full focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
+            >
+              <SlidersHorizontal
+                size={14}
+                aria-hidden="true"
+                className="shrink-0"
+                style={{ color: 'var(--fs-accent-text)' }}
+              />
+              <span>עדכון מוכנות</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -138,6 +154,22 @@ export const ReadinessTelemetryBlock = memo(function ReadinessTelemetryBlock({
         </Link>
       )}
 
+      {!showReadinessBadge && todayRecoveryLog && onLogRecovery && (
+        <button
+          type="button"
+          onClick={onLogRecovery}
+          className={`db-readiness-update-btn w-full inline-flex items-center justify-center gap-1.5 px-3 rounded-full focus-ring ${TACTILE_PRESS} [@media(hover:hover)]:hover:border-[var(--color-border-strong)]`}
+        >
+          <SlidersHorizontal
+            size={14}
+            aria-hidden="true"
+            className="shrink-0"
+            style={{ color: 'var(--fs-accent-text)' }}
+          />
+          <span>עדכון מוכנות</span>
+        </button>
+      )}
+
       {showLogRecoveryPrompt && onLogRecovery && (
         <button
           type="button"
@@ -151,13 +183,7 @@ export const ReadinessTelemetryBlock = memo(function ReadinessTelemetryBlock({
               className="shrink-0"
               style={{ color: 'var(--fs-accent-text)' }}
             />
-            <span className="truncate">
-              דיווח התאוששות להיום (
-              <span dir="ltr" className="kinetic-number">
-                10
-              </span>{' '}
-              שנ׳)
-            </span>
+            <span className="truncate">דיווח מוכנות היום</span>
           </span>
           <ChevronLeft
             size={15}

@@ -7,6 +7,7 @@ import { DashboardBentoPair } from './DashboardBentoPair';
 import { CoachIntentEntry, FindCoachCard, InsightErrorChip, SectionTitle } from './DashboardCards';
 import { InsightCard } from './InsightCard';
 import { LastWorkoutCard } from './LastWorkoutCard';
+import { NextMilestoneCard } from './NextMilestoneCard';
 import { ProgramCard } from './ProgramCard';
 import { RecentPRsReadinessCard } from './RecentPRsReadinessCard';
 import { RunningNextRow } from './RunningNextRow';
@@ -42,6 +43,7 @@ interface DashboardContentGridProps {
   onGoToTemplates: () => void;
   onReloadTemplates: () => void;
   onNavigate: (path: string) => void;
+  onOpenStartSheet: () => void;
   onOpenRecoveryModal: () => void;
   onSelectInsight: (insight: DashboardInsight) => void;
 }
@@ -69,6 +71,7 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
   onGoToTemplates,
   onReloadTemplates,
   onNavigate,
+  onOpenStartSheet,
   onOpenRecoveryModal,
   onSelectInsight,
 }: DashboardContentGridProps) {
@@ -103,6 +106,16 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
           volumeDeltaPct={homeStats.volumeDeltaPct}
           weekDistanceKm={homeStats.weekDistanceKm}
           cardioFirst={cardioFirst}
+          onOpenStrength={onGoToStrength}
+          onOpenHistory={onGoToHistory}
+        />
+
+        <NextMilestoneCard
+          completedSessions={completedSessions}
+          allPRs={allPRs}
+          thisWeekSessions={homeStats.thisWeek}
+          weeklyTarget={homeStats.target}
+          onStartWorkout={onOpenStartSheet}
           onOpenStrength={onGoToStrength}
           onOpenHistory={onGoToHistory}
         />
