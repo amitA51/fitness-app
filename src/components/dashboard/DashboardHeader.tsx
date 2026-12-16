@@ -103,14 +103,16 @@ export const DashboardHeader = memo(function DashboardHeader({
         </div>
         <div className="flex items-center gap-2 shrink-0 pt-0.5">
           {settingsCtx && (
-            <EmberTideThemeSwitch
-              isDark={settingsCtx.settings.darkMode}
-              onToggle={() =>
-                settingsCtx.updateSettings({ darkMode: !settingsCtx.settings.darkMode })
-              }
-              size="md"
-              label="מעבר בין מצב בהיר למצב כהה"
-            />
+            <div className="lg:hidden">
+              <EmberTideThemeSwitch
+                isDark={settingsCtx.settings.darkMode}
+                onToggle={() =>
+                  settingsCtx.updateSettings({ darkMode: !settingsCtx.settings.darkMode })
+                }
+                size="md"
+                label="מעבר בין מצב בהיר למצב כהה"
+              />
+            </div>
           )}
           {/* Level chip — quiet ambient presence for the XP ladder (hidden until
             the first session awards XP). Links to Progress, where the full

@@ -112,18 +112,32 @@ describe('ConsistencyHeatmapCard', () => {
     expect(detailPill).toHaveTextContent('ק״ג');
     expect(detailPill).toHaveTextContent('שיא אישי');
 
-    // Interactive click on a rest day updates the detail pill to "יום מנוחה"
-    const restDayButton = screen.getByRole('button', { name: /13 אפריל.*יום מנוחה/ });
-    expect(restDayButton).toHaveAttribute('type', 'button');
-    fireEvent.click(restDayButton);
+    // Heatmap tiles use native radio inputs inside labels (single tab stop, zero 16x16 <button>s)
+    const restDayCell = screen.getByRole('radio', { name: /13 אפריל.*יום מנוחה/ });
+    expect(restDayCell).not.toBeChecked();
+    fireEvent.click(restDayCell);
+    expect(restDayCell).toBeChecked();
     expect(detailPill).toHaveTextContent('13 אפריל');
     expect(detailPill).toHaveTextContent('יום מנוחה');
 
-    // Keyboard focus on the earlier Back workout updates the detail pill
-    const backDayButton = screen.getByRole('button', { name: /8 אפריל/ });
-    fireEvent.focus(backDayButton);
+    // Keyboard focus & roving arrow navigation update the detail pill
+    const backDayCell = screen.getByRole('radio', { name: /8 אפריל/ });
+    fireEvent.focus(backDayCell);
     expect(detailPill).toHaveTextContent('8 אפריל');
     expect(detailPill).toHaveTextContent('6,200');
+
+    fireEvent.keyDown(backDayCell, { key: 'ArrowDown' });
+    expect(detailPill).toHaveTextContent('9 אפריל');
+
+    // Touch-friendly 44x44px day stepper buttons navigate days cleanly
+    const prevDayBtn = screen.getByRole('button', { name: 'יום קודם במפת ההתמדה' });
+    const nextDayBtn = screen.getByRole('button', { name: 'יום הבא במפת ההתמדה' });
+    fireEvent.click(prevDayBtn);
+    expect(detailPill).toHaveTextContent('8 אפריל');
+    fireEvent.click(nextDayBtn);
+    expect(detailPill).toHaveTextContent('9 אפריל');
+    // Only the two 44x44px stepper buttons exist as <button> inside the card
+    expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
   it('expands to 24 week columns on desktop viewports', () => {

@@ -131,37 +131,37 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.35 }}
-      className="magnetic-card glass-surface scrim-noise fs-accent-rail p-5"
+      transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+      className="magnetic-card glass-surface scrim-noise fs-accent-rail px-3 py-4 sm:p-5"
       style={{
         border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-card)',
       }}
     >
       {/* Header with navigation */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2 shrink-0">
           <span
             aria-hidden="true"
-            className="block size-2.5 rounded-sm"
+            className="block size-2.5 rounded-sm shrink-0"
             style={{ background: 'var(--fs-accent)' }}
           />
           <h3
-            className="font-semibold text-sm tracking-[-0.01em]"
+            className="font-semibold text-sm tracking-[-0.01em] whitespace-nowrap"
             style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
           >
             לוח אימונים
           </h3>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={goToPrevMonth}
             className={navBtnClass}
-            style={{ border: '1px solid var(--color-border-strong)' }}
+            style={{ border: '1px solid var(--color-border)' }}
             aria-label="חודש קודם"
           >
             {/* RTL: previous month points inline-start (right). */}
@@ -169,7 +169,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
           </button>
 
           <span
-            className="font-semibold text-[15px] tracking-[-0.01em] min-w-[132px] text-center"
+            className="font-semibold text-[15px] tracking-[-0.01em] min-w-[104px] sm:min-w-[132px] text-center whitespace-nowrap"
             style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
           >
             {HEBREW_MONTHS[month]} {year}
@@ -180,7 +180,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
             onClick={goToNextMonth}
             aria-label="החודש הבא"
             className={navBtnClass}
-            style={{ border: '1px solid var(--color-border-strong)' }}
+            style={{ border: '1px solid var(--color-border)' }}
           >
             {/* RTL: next month points inline-end (left). */}
             <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -189,21 +189,34 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
       </div>
 
       {/* Calendar grid */}
-      <div className="w-full" aria-label={`לוח אימונים — ${HEBREW_MONTHS[month]} ${year}`}>
-        <div className="grid grid-cols-7 gap-1 mb-2">
-          {HEBREW_DAYS.map((day) => (
-            <div
-              key={day}
-              className="text-center text-xs font-semibold tracking-[-0.01em] py-1"
-              style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
-            >
-              {day}
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-1">
+      <table
+        className="w-full border-separate"
+        style={{
+          tableLayout: 'fixed',
+          borderSpacing: '2px',
+          width: 'calc(100% + 4px)',
+          marginInline: -2,
+          marginBlock: -2,
+        }}
+        aria-label={`לוח אימונים — ${HEBREW_MONTHS[month]} ${year}`}
+      >
+        <thead>
+          <tr>
+            {HEBREW_DAYS.map((day) => (
+              <th
+                key={day}
+                scope="col"
+                className="text-center text-xs font-semibold tracking-[-0.01em] pt-1 pb-2"
+                style={{ fontFamily: 'var(--font-body)', color: 'var(--fs-muted)' }}
+              >
+                {day}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
           {weeks.map((week) => (
-            <div key={week[0]?.key ?? 'week'} className="grid grid-cols-7 gap-1">
+            <tr key={week[0]?.key ?? 'week'}>
               {week.map((dayData) => {
                 const count = dayData.date ? workoutCountByDay[dayData.date] || 0 : 0;
                 const intensity = count > 0 ? Math.min(count / maxWorkouts, 1) : 0;
@@ -251,19 +264,18 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                 );
 
                 return (
-                  <div
+                  <td
                     key={dayData.key}
-                    role="gridcell"
-                    tabIndex={-1}
                     aria-label={cellLabel}
                     aria-current={isToday ? 'date' : undefined}
+                    className="p-0 align-middle"
                   >
                     {sessionId ? (
                       <button
                         type="button"
                         onClick={() => navigate(`/detail/${sessionId}`)}
                         aria-label={cellLabel}
-                        className="relative w-full aspect-square min-h-9 flex items-center justify-center rounded-md cursor-pointer focus-ring transition-colors duration-150"
+                        className="relative w-full aspect-square min-h-11 flex items-center justify-center rounded-md cursor-pointer focus-ring transition-colors duration-150"
                         style={{
                           ...cellStyle,
                           opacity: dayData.isCurrentMonth ? 1 : 0.3,
@@ -273,7 +285,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                       </button>
                     ) : (
                       <div
-                        className="relative w-full aspect-square min-h-9 flex items-center justify-center rounded-md transition-colors duration-150"
+                        className="relative w-full aspect-square min-h-11 flex items-center justify-center rounded-md transition-colors duration-150"
                         style={{
                           ...cellStyle,
                           opacity: dayData.isCurrentMonth ? 1 : 0.3,
@@ -282,13 +294,13 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
                         {content}
                       </div>
                     )}
-                  </div>
+                  </td>
                 );
               })}
-            </div>
+            </tr>
           ))}
-        </div>
-      </div>
+        </tbody>
+      </table>
 
       {/* Legend */}
       <div
@@ -299,18 +311,18 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
         <div className="flex gap-1" aria-hidden="true">
           <div
             className="size-4 rounded-sm"
-            style={{ background: 'var(--fs-surface-2)', border: '1px solid var(--fs-edge)' }}
+            style={{ background: 'var(--fs-surface-2)', border: '1px solid var(--color-border)' }}
           />
           <div
             className="size-4 rounded-sm"
             style={{
               background: 'color-mix(in srgb, var(--fs-accent) 48%, var(--fs-surface))',
-              border: '1px solid var(--fs-edge)',
+              border: '1px solid var(--color-border)',
             }}
           />
           <div
             className="size-4 rounded-sm"
-            style={{ background: 'var(--fs-accent)', border: '1px solid var(--fs-edge)' }}
+            style={{ background: 'var(--fs-accent)', border: '1px solid var(--color-border)' }}
           />
         </div>
         <span>יותר</span>
@@ -319,7 +331,7 @@ const WorkoutCalendar: React.FC<WorkoutCalendarProps> = ({ sessions }) => {
       {/* Monthly stats */}
       <div
         className="mt-4 pt-3 flex items-center justify-between"
-        style={{ borderTop: '2px solid var(--fs-edge)' }}
+        style={{ borderTop: '1px solid var(--color-border)' }}
       >
         <span
           className="text-xs tracking-[-0.01em]"

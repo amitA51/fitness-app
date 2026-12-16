@@ -14,11 +14,15 @@ import { ReadinessReadingCard } from '../components/ReadinessReadingCard';
 import '../progress.css';
 import type { WeeklyRecoveryAverage } from '../types';
 import { RecoveryHistoryCard, RecoveryWeeklyAvgCard } from './RecoverySubCards';
-import { compareRecoveryNewestFirst, pickLatestRecoveryLog } from './recoveryHelpers';
+import {
+  compareRecoveryNewestFirst,
+  pickLatestRecoveryLog,
+  recoveryGaugeLabel,
+} from './recoveryHelpers';
 
 function ScoreCountUp({ value, color }: { value: number; color: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useCountUp(ref, value, { duration: 1.2 });
+  useCountUp(ref, value, { duration: 0.22 });
   return (
     <div
       ref={ref}
@@ -109,11 +113,11 @@ export const RecoveryTab = memo(function RecoveryTab({
                 progress={scorePct}
                 ariaLabel={`ציון התאוששות: ${scorePct}%`}
                 value={gaugeValue}
-                sublabel={recoveryScore.label}
+                sublabel={recoveryGaugeLabel(recoveryScore.score)}
               />
 
               <fieldset
-                className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3 pg-fieldset-reset"
+                className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3 pg-fieldset-reset pg-recovery-tray"
                 aria-label="פירוט התאוששות"
               >
                 <div className="atmo-kpi-cell px-3.5">
@@ -130,10 +134,10 @@ export const RecoveryTab = memo(function RecoveryTab({
                       {recoveryScore.sleepScore}%
                     </span>
                   )}
-                  <div className="pt-0.5">
+                  <div className="pt-0.5 pg-tick-meter">
                     <SegmentedMiniTicks
                       percent={recoveryScore.sleepScore}
-                      color="var(--atmo-water-accent)"
+                      color="var(--pg-tick-sleep)"
                       delayMs={0}
                     />
                   </div>
@@ -143,11 +147,11 @@ export const RecoveryTab = memo(function RecoveryTab({
                   <span dir="ltr" className="kinetic-number self-start pg-readiness-val">
                     {recoveryScore.energyScore}%
                   </span>
-                  <div className="pt-0.5">
+                  <div className="pt-0.5 pg-tick-meter">
                     <SegmentedMiniTicks
                       percent={recoveryScore.energyScore}
-                      color="var(--atmo-nutrition-accent)"
-                      delayMs={70}
+                      color="var(--pg-tick-energy)"
+                      delayMs={0}
                     />
                   </div>
                 </div>
@@ -156,11 +160,11 @@ export const RecoveryTab = memo(function RecoveryTab({
                   <span dir="ltr" className="kinetic-number self-start pg-readiness-val">
                     {recoveryScore.sorenessScore}%
                   </span>
-                  <div className="pt-0.5">
+                  <div className="pt-0.5 pg-tick-meter">
                     <SegmentedMiniTicks
                       percent={recoveryScore.sorenessScore}
-                      color="var(--atmo-strength-accent)"
-                      delayMs={140}
+                      color="var(--pg-tick-soreness)"
+                      delayMs={0}
                     />
                   </div>
                 </div>
@@ -169,11 +173,11 @@ export const RecoveryTab = memo(function RecoveryTab({
                   <span dir="ltr" className="kinetic-number self-start pg-readiness-val">
                     {recoveryScore.stressScore}%
                   </span>
-                  <div className="pt-0.5">
+                  <div className="pt-0.5 pg-tick-meter">
                     <SegmentedMiniTicks
                       percent={recoveryScore.stressScore}
-                      color="var(--atmo-readiness-accent)"
-                      delayMs={210}
+                      color="var(--pg-tick-stress)"
+                      delayMs={0}
                     />
                   </div>
                 </div>

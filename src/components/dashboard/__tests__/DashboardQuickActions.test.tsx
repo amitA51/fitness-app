@@ -124,4 +124,29 @@ describe('DashboardQuickActions', () => {
     fireEvent.click(updateBtn);
     expect(onQuickLogRecovery).toHaveBeenCalledTimes(2);
   });
+
+  it('uses compact "בנייה חכמה (AI)" label and hides desktop-sidebar duplicate links at lg+', () => {
+    render(
+      <DashboardQuickActions
+        lastUsedTemplate={sampleTemplate}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onOpenSmartBuilder={vi.fn()}
+        onOpenFormLab={vi.fn()}
+        onOpenExercises={vi.fn()}
+        onOpenAiCoach={vi.fn()}
+      />
+    );
+
+    const smartBtn = screen.getByRole('button', { name: 'בנייה חכמה (AI)' });
+    expect(smartBtn).toBeInTheDocument();
+    expect(smartBtn.className).not.toContain('lg:hidden');
+
+    for (const duplicateLabel of ['מעבדת טכניקה', 'ספריית תרגילים', 'מאמן AI']) {
+      expect(screen.getByRole('button', { name: duplicateLabel }).className).toContain('lg:hidden');
+    }
+  });
 });

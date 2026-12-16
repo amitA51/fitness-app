@@ -15,6 +15,8 @@ const WEEKS = 8;
 const MIN_COMPLETE_WEEKS = 2;
 /** Plot height in px — tall enough to read a difference, short enough to scan. */
 const PLOT_H = 72;
+/** Vertical headroom above the plot reserved for per-bar numeric counts (12px + gap). */
+const LABEL_SPACE = 20;
 
 /** Hebrew week-count with the dual form Israelis actually say. */
 function weeksLabel(n: number): string {
@@ -79,7 +81,7 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
         dir="ltr"
         aria-label={spoken}
         className="relative flex items-end gap-1.5 mt-3 mb-0 mx-0"
-        style={{ height: PLOT_H }}
+        style={{ height: PLOT_H + LABEL_SPACE }}
       >
         <figcaption className="sr-only">{spoken}</figcaption>
         {target !== null && (
@@ -95,27 +97,43 @@ export const WeeklyRhythmCard = memo(function WeeklyRhythmCard({
         {series.map((w) => {
           const hit = target !== null && w.count >= target;
           const height = Math.max(3, Math.round((w.count / max) * PLOT_H));
+          const countColor = w.isCurrent
+            ? 'var(--fs-accent-text)'
+            : hit
+              ? 'var(--fs-ink)'
+              : 'var(--fs-muted)';
           return (
             <div
               key={w.weekStart}
               aria-hidden="true"
-              className="flex-1 rounded-t-md rounded-b-[2px]"
-              style={{
-                height,
-                background: w.isCurrent
-                  ? highContrast
-                    ? 'transparent'
-                    : 'color-mix(in srgb, var(--fs-accent) 28%, transparent)'
-                  : hit
-                    ? 'var(--fs-accent)'
-                    : 'var(--fs-surface-2)',
-                border: w.isCurrent
-                  ? '1.5px dashed var(--fs-accent)'
-                  : highContrast
-                    ? '1px solid var(--color-border)'
-                    : 'none',
-              }}
-            />
+              className="flex-1 flex flex-col items-center justify-end gap-1 min-w-0"
+            >
+              <span
+                dir="ltr"
+                className="relative z-10 kinetic-number text-xs font-semibold leading-none px-0.5 rounded bg-[var(--fs-surface)]"
+                style={{ color: countColor }}
+              >
+                {w.count}
+              </span>
+              <div
+                className="w-full rounded-t-md rounded-b-[2px]"
+                style={{
+                  height,
+                  background: w.isCurrent
+                    ? highContrast
+                      ? 'transparent'
+                      : 'color-mix(in srgb, var(--fs-accent) 28%, transparent)'
+                    : hit
+                      ? 'var(--fs-accent)'
+                      : 'var(--fs-surface-2)',
+                  border: w.isCurrent
+                    ? '1.5px dashed var(--fs-accent)'
+                    : highContrast
+                      ? '1px solid var(--color-border)'
+                      : 'none',
+                }}
+              />
+            </div>
           );
         })}
       </figure>

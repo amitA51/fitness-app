@@ -37,6 +37,80 @@
   max-width: 100%;
 }
 
+/* Fresh Steel Light Mode: brighten the readiness pill on the mint CTA so dark ink pops cleanly (12.5:1) */
+:root:not(.dark):not(.high-contrast):not(.a11y-contrast-high) .db-start-cta-readiness {
+  background: rgba(255, 255, 255, 0.52);
+  color: #0e1a18;
+}
+
+.db-start-cta-context-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: rgba(7, 20, 18, 0.16);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+:root:not(.dark):not(.high-contrast):not(.a11y-contrast-high) .db-start-cta-context-chip {
+  background: rgba(255, 255, 255, 0.68);
+  color: #0e1a18;
+}
+
+/* Desktop (lg+): scope Start CTA into a focused contextual bento card instead of
+   a 940px neon-mint stripe duplicating the Desktop Sidebar's primary CTA button. */
+@media (min-width: 1024px) {
+  .db-start-cta-card.home-start-cta {
+    min-height: 74px;
+    padding-block: 14px;
+    padding-inline: 18px;
+    background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+    border: 1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+    color: var(--fs-ink);
+    box-shadow: var(--shadow-card);
+  }
+
+  .db-start-cta-card .db-start-cta-sub {
+    color: var(--fs-muted);
+  }
+
+  .db-start-cta-card .db-start-cta-orb {
+    background: var(--fs-accent);
+    color: var(--color-ink-on-accent);
+  }
+
+  .db-start-cta-card .db-start-cta-readiness,
+  :root:not(.dark):not(.high-contrast):not(.a11y-contrast-high)
+    .db-start-cta-card
+    .db-start-cta-readiness {
+    background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2));
+    border: 1px solid color-mix(in srgb, var(--fs-accent) 30%, var(--color-border));
+    color: var(--fs-ink);
+  }
+
+  .db-start-cta-card .db-start-cta-context-chip,
+  :root:not(.dark):not(.high-contrast):not(.a11y-contrast-high)
+    .db-start-cta-card
+    .db-start-cta-context-chip {
+    background: color-mix(in srgb, var(--atmo-strength-accent) 14%, var(--fs-surface-2));
+    border: 1px solid color-mix(in srgb, var(--atmo-strength-accent) 36%, var(--color-border));
+    color: var(--atmo-strength-text);
+  }
+
+  html.high-contrast .db-start-cta-card.home-start-cta,
+  html.a11y-contrast-high .db-start-cta-card.home-start-cta {
+    background: #000000;
+    border: 2px solid var(--fs-accent);
+    color: #ffffff;
+    box-shadow: none;
+  }
+}
+
 .db-start-cta-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -417,10 +491,22 @@
 }
 
 .db-week-tray {
-  border-radius: 18px;
-  padding: 6px 3px;
+  border-radius: 20px;
+  padding: 5px 3px;
   background: var(--atmo-tray-bg);
   border: 1px solid var(--atmo-tray-border);
+}
+
+/* On 390px viewports, lean inline padding guarantees all 7 day cells reach >= 44x48px */
+@media (max-width: 479px) {
+  .atmo-hero-card.db-week-hero {
+    padding-inline: 12px;
+  }
+
+  .db-week-tray {
+    margin-inline: -7px;
+    padding: 4px 2px;
+  }
 }
 
 /* ── WeeklyGrid ────────────────────────────────────────────────────────────── */
@@ -471,11 +557,19 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
-  padding: 2px;
+  padding: 0;
+}
+
+@media (min-width: 480px) {
+  .db-week-grid {
+    gap: 5px;
+    padding: 2px;
+  }
 }
 
 .db-week-cell {
   width: 100%;
+  min-height: 48px;
   aspect-ratio: 1 / 1;
   font-size: 14px;
   font-weight: 600;
@@ -954,6 +1048,21 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--atmo-text);
+}
+
+.db-readiness-load-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--atmo-strength-accent) 14%, var(--fs-surface-2));
+  border: 1px solid color-mix(in srgb, var(--atmo-strength-accent) 38%, var(--color-border));
+  color: var(--atmo-strength-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .db-readiness-kpi-cell {
@@ -1614,6 +1723,8 @@
 /* ── High Contrast & Reduced Motion Parity ─────────────────────────────────── */
 html.high-contrast .db-readiness-strip,
 html.a11y-contrast-high .db-readiness-strip,
+html.high-contrast .db-readiness-load-chip,
+html.a11y-contrast-high .db-readiness-load-chip,
 html.high-contrast .db-readiness-update-btn,
 html.a11y-contrast-high .db-readiness-update-btn,
 html.high-contrast .db-readiness-log-btn,

@@ -34,7 +34,7 @@ describe('WorkoutCalendar', () => {
     renderCalendar(sessions);
     // Current-month cells with a session carry ", N אימונים" in their aria-label.
     const workoutDays = screen
-      .getAllByRole('gridcell')
+      .getAllByRole('cell')
       .filter((cell) => /אימונים/.test(cell.getAttribute('aria-label') ?? ''));
     expect(workoutDays.length).toBe(2);
   });
@@ -42,8 +42,24 @@ describe('WorkoutCalendar', () => {
   it('renders no workout days for an empty history', () => {
     renderCalendar([]);
     const workoutDays = screen
-      .getAllByRole('gridcell')
+      .getAllByRole('cell')
       .filter((cell) => /אימונים/.test(cell.getAttribute('aria-label') ?? ''));
     expect(workoutDays.length).toBe(0);
+  });
+
+  it('uses refined 1px border divider and >= 44px min-height on workout day cells', () => {
+    const { container } = renderCalendar(sessions);
+    const statsLabel = screen.getByText('אימונים החודש');
+    const dividerRow = statsLabel.parentElement;
+    expect(dividerRow?.getAttribute('style') ?? '').toContain(
+      'border-top: 1px solid var(--color-border)'
+    );
+    expect(dividerRow?.getAttribute('style') ?? '').not.toContain('2px solid var(--fs-edge)');
+
+    const workoutBtns = container.querySelectorAll('tbody button');
+    expect(workoutBtns).toHaveLength(2);
+    for (const btn of workoutBtns) {
+      expect(btn.className).toContain('min-h-11');
+    }
   });
 });

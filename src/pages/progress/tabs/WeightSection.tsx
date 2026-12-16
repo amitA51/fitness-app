@@ -27,11 +27,11 @@ import { DEFAULT_RANGE, RANGE_DAYS, type RangeKey } from '../progressMetrics';
 import { WeightRecentHistoryCard } from './WeightRecentHistoryCard';
 
 const RANGE_OPTIONS: readonly SegmentOption<RangeKey>[] = [
-  { key: 'W', label: 'W' },
-  { key: 'M', label: 'M' },
-  { key: '3M', label: '3M' },
-  { key: '6M', label: '6M' },
-  { key: 'Y', label: 'Y' },
+  { key: 'W', label: 'שבוע' },
+  { key: 'M', label: 'חודש' },
+  { key: '3M', label: '3 חוד׳' },
+  { key: '6M', label: '6 חוד׳' },
+  { key: 'Y', label: 'שנה' },
 ];
 
 const RANGE_LABEL_HE: Record<RangeKey, string> = {
@@ -44,6 +44,16 @@ const RANGE_LABEL_HE: Record<RangeKey, string> = {
 
 const RECENT_LIMIT = 15;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Resolve BMI pill ink so warning/overweight uses `--atmo-strength-text`
+ * (5.25:1 on Light `--fs-surface-2`, 8.32:1 on Dark, 11.8:1 in HC) instead
+ * of raw `--fs-warn` (#e26e3f, 2.52:1 in Light Mode).
+ */
+function bmiCategoryTextColor(color: string): string {
+  if (color === 'var(--fs-warn)') return 'var(--atmo-strength-text)';
+  return color;
+}
 
 function rateGradeTextColor(grade: WeightRateGrade): string {
   if (grade === 'good') return 'var(--fs-accent-text)';
@@ -175,7 +185,11 @@ export const WeightSection = memo(function WeightSection({
                   </span>
                 </span>
                 {bmiCategory && (
-                  <span className="pg-bmi-cat-pill" style={{ color: bmiCategory.color }}>
+                  <span
+                    className="pg-bmi-cat-pill"
+                    data-tone={bmiCategory.color === 'var(--fs-warn)' ? 'warn' : undefined}
+                    style={{ color: bmiCategoryTextColor(bmiCategory.color) }}
+                  >
                     {bmiCategory.label}
                   </span>
                 )}

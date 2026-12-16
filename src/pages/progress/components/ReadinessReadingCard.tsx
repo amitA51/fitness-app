@@ -179,7 +179,7 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
         {/* Recessed 2x2 Recovery Signals Tray (sleep, energy, soreness, stress) */}
         {latestRecovery && (
           <fieldset
-            className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3 pg-fieldset-reset"
+            className="atmo-kpi-tray atmo-kpi-tray--2x2 mt-3 pg-fieldset-reset pg-recovery-tray"
             aria-label="מדדי התאוששות אחרונים"
           >
             <div className="atmo-kpi-cell px-3.5">
@@ -200,14 +200,14 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                   <span className="pg-readiness-denom">/5</span>
                 </div>
               )}
-              <div className="pt-0.5">
+              <div className="pt-0.5 pg-tick-meter">
                 <SegmentedMiniTicks
                   percent={
                     sleepHours !== null
                       ? sleepPct
                       : Math.round(((latestRecovery.sleepQuality - 1) / 4) * 100)
                   }
-                  color="var(--atmo-water-accent)"
+                  color="var(--pg-tick-sleep)"
                   delayMs={0}
                 />
               </div>
@@ -221,12 +221,8 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 </span>
                 <span className="pg-readiness-denom">/5</span>
               </div>
-              <div className="pt-0.5">
-                <SegmentedMiniTicks
-                  percent={energyPct}
-                  color="var(--atmo-nutrition-accent)"
-                  delayMs={70}
-                />
+              <div className="pt-0.5 pg-tick-meter">
+                <SegmentedMiniTicks percent={energyPct} color="var(--pg-tick-energy)" delayMs={0} />
               </div>
             </div>
 
@@ -238,11 +234,11 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 </span>
                 <span className="pg-readiness-denom">/5</span>
               </div>
-              <div className="pt-0.5">
+              <div className="pt-0.5 pg-tick-meter">
                 <SegmentedMiniTicks
                   percent={sorenessPct}
-                  color="var(--atmo-strength-accent)"
-                  delayMs={140}
+                  color="var(--pg-tick-soreness)"
+                  delayMs={0}
                 />
               </div>
             </div>
@@ -255,12 +251,8 @@ export const ReadinessReadingCard = memo(function ReadinessReadingCard({
                 </span>
                 <span className="pg-readiness-denom">/5</span>
               </div>
-              <div className="pt-0.5">
-                <SegmentedMiniTicks
-                  percent={stressPct}
-                  color="var(--atmo-readiness-accent)"
-                  delayMs={210}
-                />
+              <div className="pt-0.5 pg-tick-meter">
+                <SegmentedMiniTicks percent={stressPct} color="var(--pg-tick-stress)" delayMs={0} />
               </div>
             </div>
           </fieldset>

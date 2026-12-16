@@ -1,7 +1,10 @@
 import { translateMuscle } from '../../constants/muscleNames';
 import type { MuscleGroupLastTrained } from '../../hooks/fitness/insightsAggregator';
 import { computeMuscleRecovery } from '../../services/analytics/muscleRecovery';
-import type { TrainingLoadRecommendation } from '../../services/trainingLoadService';
+import type {
+  TrainingLoadRecommendation,
+  TrainingLoadResult,
+} from '../../services/trainingLoadService';
 import type { PersonalRecord, WorkoutSession } from '../../types';
 import { displayExerciseName } from './homeStats';
 
@@ -11,6 +14,21 @@ export const RECOMMENDATION_SHORT_HE: Record<TrainingLoadRecommendation, string>
   deload: 'מומלץ עומס קל יותר',
   rest: 'מומלץ יום מנוחה',
 };
+
+export const HIGH_LOAD_CONTEXT_LABEL = 'עומס שבועי גבוה';
+
+/**
+ * True when Home Readiness is pulled low by acute training volume (ACWR spike)
+ * even though recent sleep/recovery is solid (>= 65). Surfaces a concise context
+ * chip so users understand why Home Readiness differs from Sleep Recovery.
+ */
+export function isHighLoadLowReadiness(load: TrainingLoadResult): boolean {
+  const lowReadiness =
+    load.readinessScore < 50 || load.recommendation === 'deload' || load.recommendation === 'rest';
+  const highRecovery = load.recoveryScore !== null && load.recoveryScore >= 65;
+  const acuteLoadDriven = load.primaryConstraint === 'load_spike' || load.acuteChronicRatio >= 1.3;
+  return lowReadiness && highRecovery && acuteLoadDriven;
+}
 
 export interface TopReadySummary {
   names: string[];

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type RecoveryLog, getLegacyRecoveryScore } from '../../../../services/bodyStatsService';
 import { calculateTrainingLoad } from '../../../../services/trainingLoadService';
 import { RecoveryTab } from '../RecoveryTab';
-import { pickLatestRecoveryLog } from '../recoveryHelpers';
+import { pickLatestRecoveryLog, recoveryGaugeLabel } from '../recoveryHelpers';
 
 const makeLog = (overrides: Partial<RecoveryLog> = {}): RecoveryLog => ({
   id: 'rec-default',
@@ -136,5 +136,50 @@ describe('RecoveryTab', () => {
     expect(tray).toHaveTextContent('כאב שרירים');
     expect(tray).toHaveTextContent('לחץ');
     expect(tray).toHaveTextContent(`${score.stressScore}%`);
+    expect(tray.className).toContain('pg-recovery-tray');
+  });
+
+  it('aligns gauge sublabel with takeaway thresholds so score 75 reads מוכנות גבוהה (never בינונית)', () => {
+    expect(recoveryGaugeLabel(90)).toBe('מוכנות מצוינת');
+    expect(recoveryGaugeLabel(75)).toBe('מוכנות גבוהה');
+    expect(recoveryGaugeLabel(70)).toBe('מוכנות גבוהה');
+    expect(recoveryGaugeLabel(60)).toBe('מוכנות בינונית');
+    expect(recoveryGaugeLabel(30)).toBe('נדרשת מנוחה');
+
+    const today = makeLog({
+      id: 'today-75',
+      date: '2026-04-26',
+      sleepHours: 7.8,
+      sleepQuality: 4,
+      energyLevel: 4,
+      sorenessLevel: 4,
+      stressLevel: 4,
+    });
+    const score = getLegacyRecoveryScore(today);
+    expect(score.score).toBe(75);
+    const load = calculateTrainingLoad([], [today], {
+      now: new Date('2026-04-26T12:00:00.000Z'),
+    });
+
+    render(
+      <RecoveryTab
+        todayRecovery={today}
+        recoveryScore={score}
+        weeklyRecovery={{
+          avgSleep: 7.8,
+          avgEnergy: 4,
+          avgSoreness: 4,
+          avgStress: 4,
+          avgScore: 75,
+        }}
+        history={[today]}
+        trainingLoad={load}
+        onAdd={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/הגוף מוכן לאימון אינטנסיבי/)).toBeInTheDocument();
+    expect(screen.getAllByText('מוכנות גבוהה').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('בינונית')).toBeNull();
   });
 });

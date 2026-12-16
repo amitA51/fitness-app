@@ -6,6 +6,7 @@ import type {
   TrainingLoadResult,
 } from '../../services/trainingLoadService';
 import './dashboard.css';
+import { HIGH_LOAD_CONTEXT_LABEL, isHighLoadLowReadiness } from './readinessCardData';
 
 const CTA_READINESS_LABEL: Record<TrainingLoadRecommendation, string> = {
   push: 'מוכנים להעלות עומס',
@@ -51,45 +52,54 @@ export const DashboardStartCta = memo(function DashboardStartCta({
     );
   }
 
-  return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        onClick={onOpenStartSheet}
-        className="home-start-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-        aria-haspopup="dialog"
-        aria-expanded={isStartSheetOpen}
-        aria-label={hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
-      >
-        <span className="db-start-cta-body">
-          {todayRecoveryLog && trainingLoad.hasRecoveryData && (
-            <span className="db-start-cta-readiness">
-              <Activity size={12} aria-hidden="true" className="shrink-0" />
-              <span className="truncate">
-                מוכנות{' '}
-                <span dir="ltr" className="kinetic-number">
-                  {trainingLoad.readinessScore}
-                </span>
-                {' · '}
-                {CTA_READINESS_LABEL[trainingLoad.recommendation]}
-              </span>
-            </span>
-          )}
-          <span className="db-start-cta-title">
-            {hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
-          </span>
-          <span className="db-start-cta-sub">
-            {hasSessionToday
-              ? 'לחצו לבחירת תבנית או אימון ריק'
-              : 'תבנית מוכנה · בנייה חכמה · או אימון ריק'}
-          </span>
-        </span>
-        <span aria-hidden="true" className="glow-ring-orb db-start-cta-orb">
-          <Play size={18} fill="currentColor" aria-hidden="true" className="db-play-nudge" />
-        </span>
-      </button>
+  const showLoadContextChip = isHighLoadLowReadiness(trainingLoad);
 
-      {quickActions}
+  return (
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-center">
+      <div className="lg:col-span-5 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenStartSheet}
+          className="home-start-cta db-start-cta-card focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+          aria-haspopup="dialog"
+          aria-expanded={isStartSheetOpen}
+          aria-label={hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
+        >
+          <span className="db-start-cta-body">
+            {todayRecoveryLog && trainingLoad.hasRecoveryData && (
+              <span className="flex flex-wrap items-center gap-1.5 max-w-full">
+                <span className="db-start-cta-readiness">
+                  <Activity size={12} aria-hidden="true" className="shrink-0" />
+                  <span className="truncate">
+                    מוכנות{' '}
+                    <span dir="ltr" className="kinetic-number">
+                      {trainingLoad.readinessScore}
+                    </span>
+                    {' · '}
+                    {CTA_READINESS_LABEL[trainingLoad.recommendation]}
+                  </span>
+                </span>
+                {showLoadContextChip && (
+                  <span className="db-start-cta-context-chip">{HIGH_LOAD_CONTEXT_LABEL}</span>
+                )}
+              </span>
+            )}
+            <span className="db-start-cta-title">
+              {hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
+            </span>
+            <span className="db-start-cta-sub">
+              {hasSessionToday
+                ? 'לחצו לבחירת תבנית או אימון ריק'
+                : 'תבנית מוכנה · בנייה חכמה · או אימון ריק'}
+            </span>
+          </span>
+          <span aria-hidden="true" className="glow-ring-orb db-start-cta-orb">
+            <Play size={18} fill="currentColor" aria-hidden="true" className="db-play-nudge" />
+          </span>
+        </button>
+      </div>
+
+      {quickActions && <div className="lg:col-span-7 min-w-0">{quickActions}</div>}
     </div>
   );
 });

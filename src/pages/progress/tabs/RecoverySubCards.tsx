@@ -6,6 +6,7 @@ import { zoneColor } from '../../../utils/zoneColor';
 import { SectionCard } from '../components/SectionCard';
 import '../progress.css';
 import type { WeeklyRecoveryAverage } from '../types';
+import { recoveryGaugeLabel } from './recoveryHelpers';
 
 export const RecoveryWeeklyAvgCard = memo(function RecoveryWeeklyAvgCard({
   weeklyRecovery,
@@ -119,7 +120,9 @@ export const RecoveryHistoryCard = memo(function RecoveryHistoryCard({
                 })}
               </span>
               <div className="flex items-center gap-2.5">
-                <span className="text-xs font-semibold text-[var(--fs-muted)]">{score.label}</span>
+                <span className="text-xs font-semibold text-[var(--fs-muted)]">
+                  {recoveryGaugeLabel(score.score)}
+                </span>
                 <div
                   className="size-8 rounded-full flex items-center justify-center font-bold text-[13px] kinetic-number text-[var(--fs-ink)]"
                   dir="ltr"

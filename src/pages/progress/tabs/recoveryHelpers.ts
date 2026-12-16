@@ -20,3 +20,15 @@ export function pickLatestRecoveryLog(history: readonly RecoveryLog[]): Recovery
   }
   return newest;
 }
+
+/**
+ * Unified Hebrew recovery band label aligned strictly with the RecoveryTab
+ * takeaway thresholds (`>= 70` ready for intense training, `>= 45` moderate,
+ * `< 45` rest) so a score of 75 never reads "בינונית".
+ */
+export function recoveryGaugeLabel(score: number): string {
+  if (score >= 85) return 'מוכנות מצוינת';
+  if (score >= 70) return 'מוכנות גבוהה';
+  if (score >= 45) return 'מוכנות בינונית';
+  return 'נדרשת מנוחה';
+}

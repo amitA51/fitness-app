@@ -50,7 +50,7 @@ export const RunningNextRow = memo(function RunningNextRow() {
         <span className="truncate text-[13px]" style={{ color: 'var(--fs-muted)' }}>
           {goalLine}
         </span>
-        <span className="truncate db-running-title">{nextLine}</span>
+        <span className="line-clamp-2 db-running-title">{nextLine}</span>
       </span>
       <ChevronLeft
         size={18}

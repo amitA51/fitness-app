@@ -5,7 +5,12 @@ import type { RecoveryLog } from '../../services/bodyStatsService';
 import type { TrainingLoadResult } from '../../services/trainingLoadService';
 import { SegmentedArcGauge } from '../atmospheric/SegmentedArcGauge';
 import { SegmentedMiniTicks } from '../atmospheric/SegmentedMiniTicks';
-import { RECOMMENDATION_SHORT_HE, type TopReadySummary } from './readinessCardData';
+import {
+  HIGH_LOAD_CONTEXT_LABEL,
+  RECOMMENDATION_SHORT_HE,
+  type TopReadySummary,
+  isHighLoadLowReadiness,
+} from './readinessCardData';
 import { TACTILE_PRESS } from './surfaceStyles';
 
 interface ReadinessTelemetryBlockProps {
@@ -25,6 +30,8 @@ export const ReadinessTelemetryBlock = memo(function ReadinessTelemetryBlock({
   showLogRecoveryPrompt,
   onLogRecovery,
 }: ReadinessTelemetryBlockProps) {
+  const showLoadContextChip = Boolean(trainingLoad && isHighLoadLowReadiness(trainingLoad));
+
   return (
     <div className="space-y-3">
       {showReadinessBadge && trainingLoad && (
@@ -42,10 +49,16 @@ export const ReadinessTelemetryBlock = memo(function ReadinessTelemetryBlock({
           <SegmentedArcGauge
             progress={trainingLoad.readinessScore}
             compact
-            ariaLabel={`מוכנות ${trainingLoad.readinessScore} מתוך 100, ${RECOMMENDATION_SHORT_HE[trainingLoad.recommendation]}`}
+            ariaLabel={`מוכנות ${trainingLoad.readinessScore} מתוך 100, ${RECOMMENDATION_SHORT_HE[trainingLoad.recommendation]}${showLoadContextChip ? `, ${HIGH_LOAD_CONTEXT_LABEL}` : ''}`}
             value={trainingLoad.readinessScore}
             sublabel={todayRecoveryLog ? 'מבוסס על דיווח היום' : 'מבוסס על הדיווח האחרון'}
           />
+
+          {showLoadContextChip && (
+            <div className="flex justify-center -mt-1">
+              <span className="db-readiness-load-chip">{HIGH_LOAD_CONTEXT_LABEL}</span>
+            </div>
+          )}
 
           {todayRecoveryLog && (
             <fieldset className="atmo-kpi-tray border-0 m-0 p-0">

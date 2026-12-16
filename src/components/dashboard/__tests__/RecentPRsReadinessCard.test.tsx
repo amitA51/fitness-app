@@ -228,4 +228,52 @@ describe('RecentPRsReadinessCard', () => {
     fireEvent.click(updateBtn);
     expect(onLogRecovery).toHaveBeenCalledTimes(2);
   });
+
+  it('shows "עומס שבועי גבוה" context chip when readiness is low due to acute load spike while recovery >= 65', () => {
+    const todayDate = toLocalDateStr(new Date());
+    const todayCreatedAt = new Date().toISOString();
+    render(
+      <MemoryRouter>
+        <RecentPRsReadinessCard
+          allPRs={[]}
+          muscleGroups={[]}
+          completedSessions={[makeCompletedSession(4, 'חזה')]}
+          onOpenStrength={vi.fn()}
+          trainingLoad={{
+            readinessScore: 12,
+            readinessLabel: 'low',
+            recommendation: 'rest',
+            acuteLoad: 320,
+            chronicLoad: 120,
+            acuteChronicRatio: 2.67,
+            averageRPE: 8,
+            fatigueScore: 88,
+            muscles: [],
+            previousWeeklyVolume: 2000,
+            primaryConstraint: 'load_spike',
+            recoveryScore: 75,
+            weeklySessionCount: 4,
+            weeklyVolume: 7500,
+            volumeChangePercent: 275,
+            hasRpeData: true,
+            hasRecoveryData: true,
+            hasChronicBaseline: true,
+          }}
+          todayRecoveryLog={{
+            id: 'rec-spike',
+            date: todayDate,
+            sleepQuality: 4,
+            sleepHours: 7.8,
+            energyLevel: 4,
+            sorenessLevel: 4,
+            stressLevel: 4,
+            tightAreas: [],
+            createdAt: todayCreatedAt,
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('עומס שבועי גבוה')).toBeInTheDocument();
+  });
 });

@@ -73,9 +73,10 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
       ? [
           {
             id: 'smart-builder',
-            label: 'בניית אימון חכם (AI)',
+            label: 'בנייה חכמה (AI)',
             icon: Sparkles,
             accent: !lastUsedTemplate,
+            desktopHidden: false,
             onClick: onOpenSmartBuilder,
           },
         ]
@@ -87,6 +88,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             label: 'דיווח מוכנות',
             icon: Heart,
             accent: true,
+            desktopHidden: false,
             onClick: onQuickLogRecovery,
           },
         ]
@@ -98,6 +100,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             label: 'מעבדת טכניקה',
             icon: Camera,
             accent: false,
+            desktopHidden: true,
             onClick: onOpenFormLab,
           },
         ]
@@ -109,6 +112,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             label: 'ספריית תרגילים',
             icon: BookOpen,
             accent: false,
+            desktopHidden: true,
             onClick: onOpenExercises,
           },
         ]
@@ -120,6 +124,7 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             label: 'מאמן AI',
             icon: Bot,
             accent: false,
+            desktopHidden: true,
             onClick: onOpenAiCoach,
           },
         ]
@@ -170,40 +175,43 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   ];
 
   const edgeFadeClass = isRTL
-    ? '[mask-image:linear-gradient(to_right,transparent_0,black_28px,black_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_28px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]'
-    : '[mask-image:linear-gradient(to_left,transparent_0,black_28px,black_100%)] [-webkit-mask-image:linear-gradient(to_left,transparent_0,black_28px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]';
+    ? '[mask-image:linear-gradient(to_right,transparent_0,black_20px,black_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_20px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]'
+    : '[mask-image:linear-gradient(to_left,transparent_0,black_20px,black_100%)] [-webkit-mask-image:linear-gradient(to_left,transparent_0,black_20px,black_100%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]';
 
   return (
     <section
-      className={`no-scrollbar db-quick-actions-strip flex items-center gap-2 overflow-x-auto py-1 -my-1 ps-0.5 pe-6 -mx-0.5 lg:pe-0.5 lg:flex-wrap lg:overflow-visible ${edgeFadeClass}`}
+      className={`no-scrollbar db-quick-actions-strip flex items-center gap-2 overflow-x-auto py-1 -my-1 ps-0.5 pe-8 -mx-0.5 lg:pe-0.5 lg:flex-wrap lg:overflow-visible ${edgeFadeClass}`}
       aria-label="פעולות מהירות"
     >
-      {actions.map(({ id, label, icon: Icon, accent, onClick }) => (
-        <button
-          key={id}
-          type="button"
-          onClick={onClick}
-          className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent db-quick-action-pill--accent' : ''} db-quick-action-pill inline-flex items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
-          style={{ minHeight: 44 }}
-        >
-          <Icon
-            size={15}
-            strokeWidth={2}
-            aria-hidden="true"
-            className="shrink-0"
-            style={{ color: 'var(--fs-accent-text)' }}
-          />
-          <span className="truncate">
-            {id === 'continue-last' && lastUsedTemplate ? (
-              <>
-                המשך: <bdi>{lastUsedTemplate.name}</bdi>
-              </>
-            ) : (
-              label
-            )}
-          </span>
-        </button>
-      ))}
+      {actions.map(({ id, label, icon: Icon, accent, onClick, ...rest }) => {
+        const desktopHidden = 'desktopHidden' in rest && Boolean(rest.desktopHidden);
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={onClick}
+            className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent db-quick-action-pill--accent' : ''} db-quick-action-pill ${desktopHidden ? 'inline-flex lg:hidden' : 'inline-flex'} items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
+            style={{ minHeight: 44 }}
+          >
+            <Icon
+              size={15}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="shrink-0"
+              style={{ color: 'var(--fs-accent-text)' }}
+            />
+            <span className="truncate">
+              {id === 'continue-last' && lastUsedTemplate ? (
+                <>
+                  המשך: <bdi>{lastUsedTemplate.name}</bdi>
+                </>
+              ) : (
+                label
+              )}
+            </span>
+          </button>
+        );
+      })}
     </section>
   );
 });

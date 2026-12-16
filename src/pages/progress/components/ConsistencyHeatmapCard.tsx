@@ -2,8 +2,9 @@
 // ConsistencyHeatmapCard — 16w (mobile) / 24w (desktop) RTL training heatmap
 // ============================================================================
 
-import { CalendarDays, Trophy } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
+import type React from 'react';
+import { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import {
   HEATMAP_INTENSITY_LABEL_HE,
@@ -62,20 +63,86 @@ export const ConsistencyHeatmapCard = memo(function ConsistencyHeatmapCard({
     [sessions, prs, weeksCount, now]
   );
 
-  const dayLookup = useMemo(() => {
+  const { dayLookup, selectableDates } = useMemo(() => {
     const map = new Map<string, HeatmapDay>();
+    const dates: string[] = [];
     for (const week of heatmap.weeks) {
       for (const day of week.days) {
         map.set(day.date, day);
+        if (!day.isFuture) {
+          dates.push(day.date);
+        }
       }
     }
-    return map;
+    return { dayLookup: map, selectableDates: dates };
   }, [heatmap.weeks]);
 
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const selectedDate =
     pickedDate !== null && dayLookup.has(pickedDate) ? pickedDate : heatmap.defaultSelectedDate;
   const selectedDay = dayLookup.get(selectedDate) ?? null;
+  const selectedIndex = useMemo(
+    () => selectableDates.indexOf(selectedDate),
+    [selectableDates, selectedDate]
+  );
+
+  const radioGroupName = useId();
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const selectByIndex = useCallback(
+    (nextIndex: number, moveFocus: boolean) => {
+      const clamped = Math.max(0, Math.min(selectableDates.length - 1, nextIndex));
+      const nextDate = selectableDates[clamped];
+      if (!nextDate) return;
+      setPickedDate(nextDate);
+      if (moveFocus) {
+        const target = gridRef.current?.querySelector<HTMLInputElement>(
+          `input[data-date="${nextDate}"]`
+        );
+        target?.focus();
+      }
+    },
+    [selectableDates]
+  );
+
+  const handleCellKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>, date: string) => {
+      const idx = selectableDates.indexOf(date);
+      if (idx < 0) return;
+      let delta: number | null = null;
+      // Grid flows RTL: inline-start (right) is older, inline-end (left) is newer.
+      switch (e.key) {
+        case 'ArrowLeft':
+          delta = 7;
+          break;
+        case 'ArrowRight':
+          delta = -7;
+          break;
+        case 'ArrowDown':
+          delta = 1;
+          break;
+        case 'ArrowUp':
+          delta = -1;
+          break;
+        case 'Home':
+          e.preventDefault();
+          selectByIndex(0, true);
+          return;
+        case 'End':
+          e.preventDefault();
+          selectByIndex(selectableDates.length - 1, true);
+          return;
+        default:
+          return;
+      }
+      e.preventDefault();
+      selectByIndex(idx + delta, true);
+    },
+    [selectableDates, selectByIndex]
+  );
+
+  const canStepPrev = selectedIndex > 0;
+  const canStepNext = selectedIndex >= 0 && selectedIndex < selectableDates.length - 1;
 
   const spokenSummary = `מפת התמדה ל-${heatmap.weeksCount} השבועות האחרונים: ${heatmap.totalWorkouts} אימונים, רצף של ${heatmap.weeklyStreak} ${formatStreakUnitHe(heatmap.weeklyStreak)}`;
 
@@ -155,45 +222,55 @@ export const ConsistencyHeatmapCard = memo(function ConsistencyHeatmapCard({
             </div>
 
             {/* Week columns flowing RTL from inline-start (oldest) to inline-end (this week) */}
-            <div className="pg-hm-columns" data-cols={heatmap.weeksCount}>
-              {heatmap.weeks.map((week) => (
-                <div key={week.weekStart} className="pg-hm-week-col">
-                  <span className="pg-hm-month-label" aria-hidden="true">
-                    {week.monthLabel ?? ''}
-                  </span>
-                  {week.days.map((day) => {
-                    if (day.isFuture) {
+            <fieldset className="pg-fieldset-reset flex-1 min-w-0">
+              <legend className="sr-only">{spokenSummary}</legend>
+              <div ref={gridRef} className="pg-hm-columns" data-cols={heatmap.weeksCount}>
+                {heatmap.weeks.map((week) => (
+                  <div key={week.weekStart} className="pg-hm-week-col">
+                    <span className="pg-hm-month-label" aria-hidden="true">
+                      {week.monthLabel ?? ''}
+                    </span>
+                    {week.days.map((day) => {
+                      if (day.isFuture) {
+                        return (
+                          <span
+                            key={day.date}
+                            aria-hidden="true"
+                            className="pg-hm-cell pg-hm-cell--future"
+                            data-intensity="0"
+                          />
+                        );
+                      }
+                      const isSelected = day.date === selectedDate;
                       return (
-                        <span
+                        <label
                           key={day.date}
-                          aria-hidden="true"
-                          className="pg-hm-cell pg-hm-cell--future"
-                          data-intensity="0"
-                        />
+                          className="pg-hm-cell"
+                          data-intensity={day.intensity}
+                          data-selected={isSelected ? 'true' : undefined}
+                          data-today={day.isToday ? 'true' : undefined}
+                          data-pr={day.hasPR ? 'true' : undefined}
+                        >
+                          <input
+                            type="radio"
+                            name={radioGroupName}
+                            value={day.date}
+                            checked={isSelected}
+                            aria-label={buildCellAriaLabel(day)}
+                            data-date={day.date}
+                            onChange={() => setPickedDate(day.date)}
+                            onFocus={() => setPickedDate(day.date)}
+                            onKeyDown={(e) => handleCellKeyDown(e, day.date)}
+                            className="sr-only"
+                          />
+                          {day.hasPR && <span className="pg-hm-pr-dot" aria-hidden="true" />}
+                        </label>
                       );
-                    }
-                    const isSelected = day.date === selectedDate;
-                    return (
-                      <button
-                        key={day.date}
-                        type="button"
-                        aria-label={buildCellAriaLabel(day)}
-                        aria-pressed={isSelected}
-                        onClick={() => setPickedDate(day.date)}
-                        onFocus={() => setPickedDate(day.date)}
-                        className="pg-hm-cell focus-ring"
-                        data-intensity={day.intensity}
-                        data-selected={isSelected ? 'true' : undefined}
-                        data-today={day.isToday ? 'true' : undefined}
-                        data-pr={day.hasPR ? 'true' : undefined}
-                      >
-                        {day.hasPR && <span className="pg-hm-pr-dot" aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+                    })}
+                  </div>
+                ))}
+              </div>
+            </fieldset>
           </div>
 
           {/* Direction hint + legend */}
@@ -225,44 +302,66 @@ export const ConsistencyHeatmapCard = memo(function ConsistencyHeatmapCard({
           </div>
         </figure>
 
-        {/* Interactive day detail pill */}
+        {/* Interactive day detail pill + 44x44px touch-friendly day steppers */}
         {selectedDay && (
-          <output className="pg-hm-detail" aria-live="polite" aria-atomic="true">
-            <div className="pg-hm-detail-main">
-              <span className="pg-hm-detail-date">{selectedDay.dateLabelHe}</span>
-              <span className="pg-hm-detail-sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="pg-hm-detail-workout">{selectedDay.workoutLabel}</span>
-            </div>
+          <div className="pg-hm-detail-bar">
+            <button
+              type="button"
+              onClick={() => selectByIndex(selectedIndex - 1, false)}
+              disabled={!canStepPrev}
+              aria-label="יום קודם במפת ההתמדה"
+              className="pg-hm-step-btn focus-ring active:scale-[0.96] motion-reduce:active:scale-100"
+            >
+              <ChevronRight size={16} aria-hidden="true" className="ltr:rotate-180" />
+            </button>
 
-            <div className="pg-hm-detail-meta">
-              {selectedDay.workoutCount > 0 && selectedDay.volumeKg > 0 && (
-                <span className="pg-hm-detail-metric">
-                  <span dir="ltr" className="kinetic-number">
-                    {formatTonnageDigits(selectedDay.volumeKg)}
-                  </span>{' '}
-                  ק״ג
+            <output className="pg-hm-detail" aria-live="polite" aria-atomic="true">
+              <div className="pg-hm-detail-main">
+                <span className="pg-hm-detail-date">{selectedDay.dateLabelHe}</span>
+                <span className="pg-hm-detail-sep" aria-hidden="true">
+                  ·
                 </span>
-              )}
-              {selectedDay.workoutCount > 0 &&
-                selectedDay.volumeKg === 0 &&
-                selectedDay.durationMin > 0 && (
+                <span className="pg-hm-detail-workout">{selectedDay.workoutLabel}</span>
+              </div>
+
+              <div className="pg-hm-detail-meta">
+                {selectedDay.workoutCount > 0 && selectedDay.volumeKg > 0 && (
                   <span className="pg-hm-detail-metric">
                     <span dir="ltr" className="kinetic-number">
-                      {selectedDay.durationMin}
+                      {formatTonnageDigits(selectedDay.volumeKg)}
                     </span>{' '}
-                    דק׳
+                    ק״ג
                   </span>
                 )}
-              {selectedDay.hasPR && (
-                <span className="pg-hm-pr-pill">
-                  <Trophy size={12} aria-hidden="true" />
-                  {selectedDay.prCount > 1 ? `${selectedDay.prCount} שיאים` : 'שיא אישי'}
-                </span>
-              )}
-            </div>
-          </output>
+                {selectedDay.workoutCount > 0 &&
+                  selectedDay.volumeKg === 0 &&
+                  selectedDay.durationMin > 0 && (
+                    <span className="pg-hm-detail-metric">
+                      <span dir="ltr" className="kinetic-number">
+                        {selectedDay.durationMin}
+                      </span>{' '}
+                      דק׳
+                    </span>
+                  )}
+                {selectedDay.hasPR && (
+                  <span className="pg-hm-pr-pill">
+                    <Trophy size={12} aria-hidden="true" />
+                    {selectedDay.prCount > 1 ? `${selectedDay.prCount} שיאים` : 'שיא אישי'}
+                  </span>
+                )}
+              </div>
+            </output>
+
+            <button
+              type="button"
+              onClick={() => selectByIndex(selectedIndex + 1, false)}
+              disabled={!canStepNext}
+              aria-label="יום הבא במפת ההתמדה"
+              className="pg-hm-step-btn focus-ring active:scale-[0.96] motion-reduce:active:scale-100"
+            >
+              <ChevronLeft size={16} aria-hidden="true" className="ltr:rotate-180" />
+            </button>
+          </div>
         )}
       </section>
     </SectionCard>
