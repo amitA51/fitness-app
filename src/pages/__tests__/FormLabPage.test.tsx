@@ -9,6 +9,7 @@ import { FORM_CHECK_HISTORY_KEY, saveFormCheck } from '../../services/formCheck/
 import { SUPPORTED_EXERCISE_COUNT } from '../../services/formCheck/moves';
 import {
   clearPersonalCalibration,
+  readAllCalibrations,
   recordSetCalibration,
 } from '../../services/formCheck/personalCalibration';
 import { RULE } from '../../services/formCheck/rules';
@@ -403,4 +404,59 @@ describe('FormLabPage', () => {
     expect(within(browser).getAllByText('מכויל אישית').length).toBeGreaterThan(0);
     clearPersonalCalibration();
   }, 15_000);
+
+  it('filters exercise picker by calibrated exercises and resets single calibration from Practice Stage', () => {
+    clearPersonalCalibration();
+
+    // Without calibrations, the "מכויל אישית" quick filter chip is hidden
+    const emptyView = renderFormLab();
+    const emptyBrowser = screen.getByRole('region', { name: 'דפדפן תרגילים נתמכי מצלמה' });
+    expect(within(emptyBrowser).queryByRole('button', { name: 'מכויל אישית' })).toBeNull();
+    emptyView.unmount();
+
+    // Seed calibrations for squat and bench
+    recordSetCalibration('squat', {
+      restAngle: 170,
+      bottomAngle: 88,
+      avgEccentricMs: 1600,
+      avgConcentricMs: 900,
+      cleanReps: 5,
+    });
+    recordSetCalibration('bench', {
+      restAngle: 168,
+      bottomAngle: 46,
+      avgEccentricMs: 1400,
+      avgConcentricMs: 1000,
+      cleanReps: 5,
+    });
+
+    renderFormLab();
+
+    const stage = screen.getByRole('region', { name: 'תרגיל נבחר לתרגול' });
+    expect(within(stage).getByText('1.6↓ · 0.9↑')).toBeInTheDocument();
+
+    // Quick filter chip shows only calibrated exercises
+    const browser = screen.getByRole('region', { name: 'דפדפן תרגילים נתמכי מצלמה' });
+    const calFilterBtn = within(browser).getByRole('button', { name: 'מכויל אישית' });
+    expect(calFilterBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(calFilterBtn);
+    expect(calFilterBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(browser).getByText('Back Squat')).toBeInTheDocument();
+    expect(within(browser).getByText('Bench Press')).toBeInTheDocument();
+    expect(within(browser).queryByText('Plank')).not.toBeInTheDocument();
+
+    // Reset calibration for Squat directly from Practice Stage without affecting Bench
+    fireEvent.click(within(stage).getByRole('button', { name: 'איפוס כיול: סקוואט' }));
+
+    const remaining = readAllCalibrations();
+    expect(remaining.squat).toBeUndefined();
+    expect(remaining.bench).toBeDefined();
+    expect(within(stage).queryByText(/מכויל אישית/)).toBeNull();
+    expect(within(stage).queryByRole('button', { name: /איפוס כיול/ })).toBeNull();
+    expect(within(browser).queryByText('Back Squat')).not.toBeInTheDocument();
+    expect(within(browser).getByText('Bench Press')).toBeInTheDocument();
+
+    clearPersonalCalibration();
+  });
 });

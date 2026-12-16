@@ -51,12 +51,22 @@ html.reduce-motion .fc-hud-phase,
 html.reduce-motion .fc-hud-vbt,
 html.reduce-motion .fc-rep-detail-card,
 html.reduce-motion .fc-handsfree-toggle,
-html.reduce-motion .fc-handsfree-countdown {
+html.reduce-motion .fc-handsfree-countdown,
+html.a11y-reduce-motion .fc-btn-press,
+html.a11y-reduce-motion .fc-rest-bar-fill,
+html.a11y-reduce-motion .fl-trend-bar-fill,
+html.a11y-reduce-motion .fc-hud-framing,
+html.a11y-reduce-motion .fc-hud-phase,
+html.a11y-reduce-motion .fc-hud-vbt,
+html.a11y-reduce-motion .fc-rep-detail-card,
+html.a11y-reduce-motion .fc-handsfree-toggle,
+html.a11y-reduce-motion .fc-handsfree-countdown {
   transition: none;
   animation: none;
 }
 
-html.reduce-motion .fc-btn-press:active:not(:disabled) {
+html.reduce-motion .fc-btn-press:active:not(:disabled),
+html.a11y-reduce-motion .fc-btn-press:active:not(:disabled) {
   transform: none;
 }
 
@@ -251,6 +261,12 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
 .fc-pill-btn--replay {
   border: 1px solid color-mix(in srgb, var(--fs-accent) 55%, transparent);
   background: color-mix(in srgb, var(--fs-accent) 14%, rgba(255, 255, 255, 0.08));
+}
+
+.fc-pill-btn--share-done {
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 62%, transparent);
+  background: color-mix(in srgb, var(--fs-accent) 18%, rgba(255, 255, 255, 0.08));
+  color: var(--fs-accent);
 }
 
 .fc-pill-btn:disabled {
@@ -1900,6 +1916,59 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
   border-color: transparent;
 }
 
+.fl-cat-chip--calibrated:not(.fl-cat-chip--active) {
+  background: color-mix(in srgb, var(--fs-accent) 9%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 40%, var(--color-border-strong));
+  color: var(--fs-accent-text);
+}
+
+.fl-cal-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 4px;
+  padding-inline-start: 12px;
+  padding-inline-end: 6px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface-2));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 26%, var(--color-border));
+  color: var(--fs-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.fl-cal-strip-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fl-cal-reset-btn {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border-strong);
+  color: var(--fs-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fl-cal-reset-btn:hover {
+    background: var(--fs-surface-2);
+  }
+}
+
 .fl-ex-card {
   min-height: 108px;
   background: var(--fs-surface);
@@ -2288,7 +2357,13 @@ html.high-contrast .fc-rep-detail-card,
 html.high-contrast .fc-handsfree-toggle,
 html.high-contrast .fc-custom-match-card,
 html.high-contrast .fc-guide-mode-toggle,
-html.high-contrast .fc-guide-mistake-callout {
+html.high-contrast .fc-guide-mistake-callout,
+html.high-contrast .fl-cal-strip,
+html.high-contrast .fl-cal-reset-btn,
+html.high-contrast .fl-cat-chip--calibrated,
+html.a11y-contrast-high .fl-cal-strip,
+html.a11y-contrast-high .fl-cal-reset-btn,
+html.a11y-contrast-high .fl-cat-chip--calibrated {
   border-color: var(--fs-edge);
 }
 

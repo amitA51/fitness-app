@@ -1,11 +1,12 @@
 // FormLabPracticeStage — selected exercise header card, primary muscle pills,
 // partial-body capability & variation modifier chips, Live Camera / Gallery
 // Video launch CTAs, and 60 fps ExerciseFormGuide.
-import { Camera, Film, Lightbulb, Scan, SlidersHorizontal } from 'lucide-react';
-import { type RefObject, memo } from 'react';
+import { Camera, Film, Lightbulb, RotateCcw, Scan, SlidersHorizontal } from 'lucide-react';
+import { type RefObject, memo, useCallback } from 'react';
 import { MODIFIER_LABEL_HE } from '../../../services/formCheck/exerciseClassifier';
 import { EXERCISE_GUIDES, type ExerciseGuide } from '../../../services/formCheck/exerciseGuides';
 import type { PersonalCalibration } from '../../../services/formCheck/personalCalibration';
+import type { MoveKind } from '../../../services/formCheck/rules';
 import { ExerciseFormGuide } from '../ExerciseFormGuide';
 import {
   type OverlayTab,
@@ -22,6 +23,7 @@ interface FormLabPracticeStageProps {
   selectedCalibration?: PersonalCalibration | null;
   overlayOpen: boolean;
   onOpenOverlay: (tab: OverlayTab) => void;
+  onResetCalibration?: (kind: MoveKind) => void;
 }
 
 export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
@@ -32,11 +34,22 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
     selectedCalibration = null,
     overlayOpen,
     onOpenOverlay,
+    onResetCalibration,
   }) => {
     const selectedGuide = EXERCISE_GUIDES[selectedExercise.kind] as ExerciseGuide | undefined;
     const primaryMuscles = selectedGuide?.primaryMuscles ?? [];
     const visibleModifiers = selectedExercise.modifiers.slice(0, 3);
     const isScoreLow = selectedLatestScore !== null && selectedLatestScore < 70;
+    const calibratedTempoText =
+      selectedCalibration &&
+      selectedCalibration.typicalEccentricMs > 0 &&
+      selectedCalibration.typicalConcentricMs > 0
+        ? `${(selectedCalibration.typicalEccentricMs / 1000).toFixed(1)}↓ · ${(selectedCalibration.typicalConcentricMs / 1000).toFixed(1)}↑`
+        : null;
+
+    const handleResetCalibration = useCallback(() => {
+      onResetCalibration?.(selectedExercise.kind);
+    }, [onResetCalibration, selectedExercise.kind]);
 
     return (
       <section
@@ -158,6 +171,43 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
                 >
                   מדידת החזקה בשניות
                 </span>
+              )}
+            </div>
+          )}
+
+          {selectedCalibration && selectedCalibration.samples >= 1 && (
+            <div className="fl-cal-strip" aria-label="פרטי כיול אישי">
+              <div className="fl-cal-strip-info">
+                <SlidersHorizontal
+                  size={13}
+                  aria-hidden="true"
+                  style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+                />
+                {calibratedTempoText ? (
+                  <span>
+                    קצב אישי מכויל:{' '}
+                    <span
+                      dir="ltr"
+                      className="kinetic-number font-bold"
+                      style={{ color: 'var(--fs-ink)' }}
+                    >
+                      {calibratedTempoText}
+                    </span>
+                  </span>
+                ) : (
+                  <span>טווח תנועה מכויל לפי סטים נקיים</span>
+                )}
+              </div>
+              {onResetCalibration && (
+                <button
+                  type="button"
+                  onClick={handleResetCalibration}
+                  aria-label={`איפוס כיול: ${selectedExercise.hebrewName}`}
+                  className="fc-btn-press fl-cal-reset-btn fc-focus-ring"
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  <span>איפוס כיול</span>
+                </button>
               )}
             </div>
           )}

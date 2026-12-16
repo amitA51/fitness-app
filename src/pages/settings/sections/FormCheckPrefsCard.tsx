@@ -8,6 +8,7 @@ import {
   SwitchCamera,
   Timer,
   Volume2,
+  X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -15,6 +16,7 @@ import { SettingsCard } from '../../../components/ui/SettingsCard';
 import { SettingsRow } from '../../../components/ui/SettingsRow';
 import { SettingsToggle } from '../../../components/ui/SettingsToggle';
 import {
+  type PersonalCalibration,
   clearPersonalCalibration,
   readAllCalibrations,
 } from '../../../services/formCheck/personalCalibration';
@@ -23,6 +25,7 @@ import {
   readFormCheckPrefs,
   saveFormCheckPrefs,
 } from '../../../services/formCheck/prefs';
+import type { MoveKind } from '../../../services/formCheck/rules';
 import type { VoiceMode } from '../../../services/formCheck/voice';
 import { Divider } from '../components/Divider';
 import { IconBox } from '../components/IconBox';
@@ -50,6 +53,53 @@ const CAPTION_STYLE = {
 } as const;
 
 const ACCENT_ICON_STYLE = { color: 'var(--fs-accent-text)' } as const;
+
+/** Lightweight Hebrew titles matching EXERCISE_GUIDES[kind].titleHe without pulling 116 KB guide kinematics into Settings. */
+const CALIBRATION_KIND_TITLE_HE: Readonly<Record<MoveKind, string>> = {
+  squat: 'סקוואט',
+  jumpsquat: 'סקוואט קפיצה',
+  pushup: 'שכיבות סמיכה',
+  kneepush: 'שכיבות סמיכה על הברכיים',
+  rdl: 'דדליפט רומני',
+  deadlift: 'דדליפט',
+  goodmorning: 'בוקר טוב',
+  split: 'מכרעים וסקוואט מפוצל',
+  bridge: 'גשר ישבן והיפ ת׳ראסט',
+  plank: 'פלאנק',
+  sideplank: 'פלאנק צד',
+  press: 'לחיצת כתפיים מעל הראש',
+  raise: 'הרחקה לצדדים ולפנים',
+  shrugs: 'שרוגים',
+  curl: 'כפיפות מרפקים',
+  dip: 'מקבילים',
+  overhead: 'פשיטת מרפקים מעל הראש',
+  pullup: 'מתח',
+  row: 'חתירה הפוכה',
+  jacks: 'קפיצות ג׳ק',
+  calf: 'הרמת עקבים',
+  lateral: 'מכרע צידי וסקוואט קוזאק',
+  legraise: 'הרמת רגליים בשכיבה',
+  bench: 'לחיצת חזה',
+  bentrow: 'חתירה בהטיה',
+  kb: 'סווינג קטלבל',
+  slrdl: 'דדליפט רומני ברגל אחת',
+  hangraise: 'הרמת רגליים בתלייה',
+  upright: 'חתירה אנכית',
+  fly: 'הרחקה אחורית בהטיה',
+  kickback: 'קיק-בק ליד אחורית',
+  skull: 'לחיצה צרפתית',
+  pulldown: 'משיכת פולי עליון',
+  cablerow: 'חתירה בכבל בישיבה',
+  pushdown: 'פשיטת מרפקים בכבל',
+  facepull: 'פייס פול בכבל',
+  chestfly: 'פרפר חזה בכבל או מכונה',
+  legpress: 'לחיצת רגליים במכונה',
+  legext: 'פשיטת ברכיים במכונה',
+  legcurl: 'כפיפת ברכיים במכונה',
+  crunch: 'כפיפות בטן',
+  wallsit: 'ישיבת קיר איזומטרית',
+  hollowhold: 'החזקת סירה איזומטרית',
+};
 
 function FormCheckToggleRow({
   icon,
@@ -204,12 +254,22 @@ function VoiceAndCameraControls({
 }
 
 function PersonalCalibrationRow({
-  calibratedCount,
-  onReset,
+  calibrations,
+  onResetAll,
+  onResetKind,
 }: {
-  calibratedCount: number;
-  onReset: () => void;
+  calibrations: Partial<Record<MoveKind, PersonalCalibration>>;
+  onResetAll: () => void;
+  onResetKind: (kind: MoveKind) => void;
 }) {
+  const entries = Object.values(calibrations)
+    .filter((c): c is PersonalCalibration => Boolean(c))
+    .sort((a, b) => {
+      const diff = Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+      return Number.isFinite(diff) && diff !== 0 ? diff : a.kind.localeCompare(b.kind);
+    });
+  const calibratedCount = entries.length;
+
   return (
     <>
       <SettingsRow
@@ -224,22 +284,72 @@ function PersonalCalibrationRow({
         {calibratedCount > 0 ? (
           <button
             type="button"
-            onClick={onReset}
-            aria-label="איפוס כיול אישי"
+            onClick={onResetAll}
+            aria-label={calibratedCount > 1 ? 'איפוס הכל — כיול אישי' : 'איפוס כיול אישי'}
             className="settings-secondary-chip-btn focus-ring min-h-[44px]"
           >
             <RotateCcw size={14} aria-hidden="true" />
-            <span>איפוס</span>
+            <span>{calibratedCount > 1 ? 'איפוס הכל' : 'איפוס'}</span>
           </button>
         ) : null}
       </SettingsRow>
-      <div className="px-4 pb-4 -mt-1">
+      <div className={calibratedCount > 0 ? 'px-4 pb-3 -mt-1' : 'px-4 pb-4 -mt-1'}>
         <p style={CAPTION_STYLE}>
           {calibratedCount > 0
             ? 'טווח התנועה והקצב מותאמים אישית לפי סטים נקיים שנמדדו במכשיר.'
             : 'יישמר אוטומטית אחרי סט נקי'}
         </p>
       </div>
+      {entries.length > 0 && (
+        <ul
+          aria-label="תרגילים מכוילים אישית"
+          className="flex flex-wrap gap-2 list-none m-0 px-4 pb-4"
+        >
+          {entries.map((entry) => {
+            const title = CALIBRATION_KIND_TITLE_HE[entry.kind] ?? entry.kind;
+            return (
+              <li
+                key={entry.kind}
+                className="inline-flex items-center rounded-full ps-3.5 pe-0.5 text-xs font-semibold"
+                style={{
+                  background: 'color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface-2))',
+                  border:
+                    '1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border-strong))',
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5 py-1.5">
+                  <span className="font-bold">{title}</span>
+                  <span aria-hidden="true" style={{ color: 'var(--fs-muted)' }}>
+                    ·
+                  </span>
+                  <span style={{ color: 'var(--fs-muted)' }}>
+                    {entry.samples === 1 ? (
+                      'סט אחד'
+                    ) : (
+                      <>
+                        <span dir="ltr" className="kinetic-number">
+                          {entry.samples}
+                        </span>{' '}
+                        סטים
+                      </>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onResetKind(entry.kind)}
+                  aria-label={`הסרת כיול אישי: ${title}`}
+                  className="settings-icon-btn focus-ring min-h-[44px] min-w-[44px] rounded-full"
+                  style={{ color: 'var(--fs-muted)' }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -247,8 +357,8 @@ function PersonalCalibrationRow({
 /** Camera Form-Check Preferences — synced locally via readFormCheckPrefs / saveFormCheckPrefs */
 export function FormCheckPrefsCard() {
   const [formCheckPrefs, setFormCheckPrefs] = useState<FormCheckPrefs>(() => readFormCheckPrefs());
-  const [calibratedCount, setCalibratedCount] = useState<number>(
-    () => Object.keys(readAllCalibrations()).length
+  const [calibrations, setCalibrations] = useState<Partial<Record<MoveKind, PersonalCalibration>>>(
+    () => readAllCalibrations()
   );
   const { saved, flash } = useSavedFlash();
 
@@ -259,9 +369,15 @@ export function FormCheckPrefsCard() {
     flash();
   };
 
-  const handleResetCalibration = () => {
+  const handleResetAllCalibrations = () => {
     clearPersonalCalibration();
-    setCalibratedCount(0);
+    setCalibrations({});
+    flash();
+  };
+
+  const handleResetSingleCalibration = (kind: MoveKind) => {
+    clearPersonalCalibration(kind);
+    setCalibrations(readAllCalibrations());
     flash();
   };
 
@@ -360,8 +476,9 @@ export function FormCheckPrefsCard() {
         <Divider />
 
         <PersonalCalibrationRow
-          calibratedCount={calibratedCount}
-          onReset={handleResetCalibration}
+          calibrations={calibrations}
+          onResetAll={handleResetAllCalibrations}
+          onResetKind={handleResetSingleCalibration}
         />
       </SettingsCard>
     </div>

@@ -1,8 +1,8 @@
 /* ============================================================================
    Active Workout Studio — Tactile Micro-Interactions
    Scoped to src/components/workout/. Compositor-only (transform / opacity /
-   background-color / border-color / box-shadow / stroke-dashoffset), zero
-   `transition: all`, standardized `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`,
+   background-color / border-color / box-shadow / stroke-dashoffset), explicit
+   per-property transitions only, standardized `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`,
    tactile `:active` scale(0.97) press response, honors prefers-reduced-motion,
    in-app reduce-motion toggles, and @media (hover: hover) for pointer polish.
    ============================================================================ */

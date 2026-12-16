@@ -5,6 +5,7 @@ export interface ExercisesState {
   selectedMuscle: string;
   selectedEquipment: string;
   cameraOnly: boolean;
+  performedOnly: boolean;
   visibleCount: number;
   selectedExercise: CatalogItem | null;
 }
@@ -14,6 +15,7 @@ export type ExercisesAction =
   | { type: 'SET_MUSCLE'; muscleKey: string }
   | { type: 'SET_EQUIPMENT'; equipmentKey: string }
   | { type: 'TOGGLE_CAMERA_ONLY' }
+  | { type: 'TOGGLE_PERFORMED_ONLY' }
   | { type: 'RESET_FILTERS' }
   | { type: 'LOAD_MORE' }
   | { type: 'SELECT_EXERCISE'; item: CatalogItem }
@@ -25,6 +27,8 @@ export function initExercisesState(searchParams: URLSearchParams): ExercisesStat
     selectedMuscle: resolveInitialMuscle(searchParams.get('muscle')),
     selectedEquipment: 'all',
     cameraOnly: searchParams.get('camera') === '1' || searchParams.get('camera') === 'true',
+    performedOnly:
+      searchParams.get('performed') === '1' || searchParams.get('performed') === 'true',
     visibleCount: PAGE_SIZE,
     selectedExercise: null,
   };
@@ -40,6 +44,8 @@ export function exercisesReducer(state: ExercisesState, action: ExercisesAction)
       return { ...state, selectedEquipment: action.equipmentKey, visibleCount: PAGE_SIZE };
     case 'TOGGLE_CAMERA_ONLY':
       return { ...state, cameraOnly: !state.cameraOnly, visibleCount: PAGE_SIZE };
+    case 'TOGGLE_PERFORMED_ONLY':
+      return { ...state, performedOnly: !state.performedOnly, visibleCount: PAGE_SIZE };
     case 'RESET_FILTERS':
       return {
         ...state,
@@ -47,6 +53,7 @@ export function exercisesReducer(state: ExercisesState, action: ExercisesAction)
         selectedMuscle: 'all',
         selectedEquipment: 'all',
         cameraOnly: false,
+        performedOnly: false,
         visibleCount: PAGE_SIZE,
       };
     case 'LOAD_MORE':

@@ -4,7 +4,7 @@ import { BBT_PROGRAM_METADATA } from '../../data/bbtProgramMetadata';
 import { TRAINING_DAYS } from '../../services/programProgressService';
 import './program.css';
 
-const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 const TOTAL_DAYS = BBT_PROGRAM_METADATA.totalWeeks * TRAINING_DAYS.length;
 
 interface ProgramHeroHeaderProps {

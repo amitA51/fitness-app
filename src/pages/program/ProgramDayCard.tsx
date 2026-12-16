@@ -6,7 +6,27 @@ import {
   getExerciseOptions,
   restRangeHe,
 } from '../../services/programCatalogService';
+import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
+import { summarizeProgramDayVolume } from './programDaySummary';
 import './program.css';
+
+function VolumeCount({
+  count,
+  noun,
+}: {
+  count: number;
+  noun: (typeof HE_NOUNS)[keyof typeof HE_NOUNS];
+}) {
+  if (count === 1) return <>{pluralizeHe(1, noun)}</>;
+  return (
+    <>
+      <span dir="ltr" className="kinetic-number">
+        {count}
+      </span>{' '}
+      {noun.many}
+    </>
+  );
+}
 
 interface ProgramDayCardProps {
   day: BbtDay;
@@ -33,6 +53,8 @@ export function ProgramDayCard({
   onStart,
   onSwap,
 }: ProgramDayCardProps) {
+  const volume = summarizeProgramDayVolume(day.exercises);
+
   return (
     <div className="prog-day-card" data-current={isCurrent ? 'true' : undefined}>
       <button
@@ -51,10 +73,28 @@ export function ProgramDayCard({
         <div className="prog-day-card__heading">
           <div className="prog-day-card__title">{day.dayHe}</div>
           <div className="prog-day-card__sub">
-            <span dir="ltr" className="kinetic-number">
-              {day.exercises.length}
-            </span>{' '}
-            תרגילים{done ? ' · הושלם' : ''}
+            <VolumeCount count={volume.exerciseCount} noun={HE_NOUNS.exercise} />
+            {volume.totalSets > 0 && (
+              <>
+                {' · '}
+                <VolumeCount count={volume.totalSets} noun={HE_NOUNS.set} />
+              </>
+            )}
+            {volume.estimatedMinutes > 0 && (
+              <>
+                {' · '}
+                <span dir="ltr" className="kinetic-number">
+                  ~{volume.estimatedMinutes}
+                </span>{' '}
+                דק׳
+              </>
+            )}
+            {done && (
+              <>
+                {' · '}
+                <span className="prog-day-card__done">הושלם</span>
+              </>
+            )}
           </div>
         </div>
         <ChevronDown

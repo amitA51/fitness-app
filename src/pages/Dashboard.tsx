@@ -4,11 +4,10 @@
  * Deep analytics (consistency, muscle distribution, full history) live in Progress.
  */
 
-import { useCallback, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { COACH_INTENT_KEY } from '../appOnboarding';
 import { DashboardAlertStack } from '../components/dashboard/DashboardAlertStack';
-import { PullToRefreshIndicator } from '../components/dashboard/DashboardCards';
 import { DashboardContentGrid } from '../components/dashboard/DashboardContentGrid';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
 import { DashboardOverlaySheets } from '../components/dashboard/DashboardOverlaySheets';
@@ -35,6 +34,12 @@ import {
   leadsWithCardio,
 } from '../services/trainingProfile';
 import { toLocalDateStr } from '../utils/dateUtils';
+
+const LazyPullToRefreshIndicator = lazy(() =>
+  import('../components/dashboard/DashboardCards').then((m) => ({
+    default: m.PullToRefreshIndicator,
+  }))
+);
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -211,12 +216,16 @@ export default function Dashboard() {
       className="ambient-mesh ambient-mesh-soft db-page-root min-h-screen min-h-[100dvh]"
       {...handlers}
     >
-      <PullToRefreshIndicator
-        isPulling={isPulling}
-        isRefreshing={isRefreshing}
-        pullDistance={pullDistance}
-        threshold={threshold}
-      />
+      {(isPulling || isRefreshing) && (
+        <Suspense fallback={null}>
+          <LazyPullToRefreshIndicator
+            isPulling={isPulling}
+            isRefreshing={isRefreshing}
+            pullDistance={pullDistance}
+            threshold={threshold}
+          />
+        </Suspense>
+      )}
 
       <DashboardHeader hasSessionToday={hasSessionToday} subtitle={headerLine} />
 

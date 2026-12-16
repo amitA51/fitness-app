@@ -1,7 +1,7 @@
 // FormLabExercisePicker — searchable camera-supported exercise browser with
 // category filter chips, smart-match custom variation detection, and card grid.
 import { Camera, Check, Scan, Search, SearchX, SlidersHorizontal, Sparkles, X } from 'lucide-react';
-import { memo, useId, useMemo, useState } from 'react';
+import { Fragment, memo, useId, useMemo, useState } from 'react';
 import { MODIFIER_LABEL_HE } from '../../../services/formCheck/exerciseClassifier';
 import type { MoveKind } from '../../../services/formCheck/rules';
 import {
@@ -94,10 +94,12 @@ interface FormLabExercisePickerProps {
   filteredExercises: readonly SupportedExerciseItem[];
   latestScoreByCatalogName: ReadonlyMap<string, number>;
   calibratedKinds?: ReadonlySet<MoveKind>;
+  calibratedOnly?: boolean;
   searchQuery: string;
   activeCategory: FilterCategoryId;
   onSearchChange: (query: string) => void;
   onSelectCategory: (category: FilterCategoryId) => void;
+  onToggleCalibratedOnly?: () => void;
   onSelectExercise: (item: SupportedExerciseItem) => void;
   onResetFilters: () => void;
 }
@@ -110,20 +112,27 @@ export const FormLabExercisePicker = memo<FormLabExercisePickerProps>(
     filteredExercises,
     latestScoreByCatalogName,
     calibratedKinds,
+    calibratedOnly = false,
     searchQuery,
     activeCategory,
     onSearchChange,
     onSelectCategory,
+    onToggleCalibratedOnly,
     onSelectExercise,
     onResetFilters,
   }) => {
     const searchInputId = useId();
     const [extraPages, setExtraPages] = useState(0);
 
+    const hasCalibratedFilter = Boolean(
+      calibratedKinds && calibratedKinds.size > 0 && onToggleCalibratedOnly
+    );
     const trimmedQuery = searchQuery.trim();
     const normalizedQuery = trimmedQuery.toLowerCase();
     const visibleLimit =
-      trimmedQuery.length > 0 ? filteredExercises.length : INITIAL_PAGE_SIZE * (1 + extraPages);
+      trimmedQuery.length > 0 || calibratedOnly
+        ? filteredExercises.length
+        : INITIAL_PAGE_SIZE * (1 + extraPages);
     const visibleExercises = useMemo(
       () =>
         filteredExercises.length > visibleLimit
@@ -222,18 +231,30 @@ export const FormLabExercisePicker = memo<FormLabExercisePickerProps>(
           className="fc-fieldset-reset scroll-fade-end flex gap-2 overflow-x-auto pb-1 pe-7"
           style={{ scrollbarWidth: 'none' }}
         >
-          {FILTER_CATEGORIES.map((cat) => {
+          {FILTER_CATEGORIES.map((cat, idx) => {
             const isActive = activeCategory === cat.id;
             return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => onSelectCategory(cat.id)}
-                className={`fc-btn-press fl-cat-chip inline-flex items-center justify-center rounded-full whitespace-nowrap shrink-0 ${isActive ? 'fl-cat-chip--active' : ''}`.trim()}
-              >
-                {cat.label}
-              </button>
+              <Fragment key={cat.id}>
+                <button
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectCategory(cat.id)}
+                  className={`fc-btn-press fl-cat-chip inline-flex items-center justify-center rounded-full whitespace-nowrap shrink-0 ${isActive ? 'fl-cat-chip--active' : ''}`.trim()}
+                >
+                  {cat.label}
+                </button>
+                {idx === 0 && hasCalibratedFilter && (
+                  <button
+                    type="button"
+                    aria-pressed={calibratedOnly}
+                    onClick={onToggleCalibratedOnly}
+                    className={`fc-btn-press fl-cat-chip fl-cat-chip--calibrated inline-flex items-center justify-center gap-1.5 rounded-full whitespace-nowrap shrink-0 ${calibratedOnly ? 'fl-cat-chip--active' : ''}`.trim()}
+                  >
+                    <SlidersHorizontal size={13} aria-hidden="true" />
+                    <span>מכויל אישית</span>
+                  </button>
+                )}
+              </Fragment>
             );
           })}
         </fieldset>

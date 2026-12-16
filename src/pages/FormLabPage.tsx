@@ -29,6 +29,7 @@ import { useIsRTL } from '../hooks/useIsRTL';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   type PersonalCalibration,
+  clearPersonalCalibration,
   readAllCalibrations,
 } from '../services/formCheck/personalCalibration';
 import type { MoveKind } from '../services/formCheck/rules';
@@ -50,11 +51,13 @@ export function FormLabPage() {
   const [calibrations, setCalibrations] = useState<Partial<Record<MoveKind, PersonalCalibration>>>(
     () => readAllCalibrations()
   );
+  const [calibratedOnly, setCalibratedOnly] = useState(false);
 
   const calibratedKinds = useMemo<ReadonlySet<MoveKind>>(
     () => new Set(Object.keys(calibrations) as MoveKind[]),
     [calibrations]
   );
+  const effectiveCalibratedOnly = calibratedOnly && calibratedKinds.size > 0;
 
   // Selected exercise derives cleanly from ?exercise= deep link unless the user
   // explicitly picked another exercise for the current query parameter.
@@ -99,11 +102,12 @@ export function FormLabPage() {
   const filteredExercises = useMemo(() => {
     const tokens = state.searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return SUPPORTED_EXERCISES.filter((ex) => {
+      if (effectiveCalibratedOnly && !calibratedKinds.has(ex.kind)) return false;
       if (state.activeCategory !== 'all' && ex.category !== state.activeCategory) return false;
       if (tokens.length === 0) return true;
       return tokens.every((tok) => ex.searchText.includes(tok));
     });
-  }, [state.activeCategory, state.searchQuery]);
+  }, [calibratedKinds, effectiveCalibratedOnly, state.activeCategory, state.searchQuery]);
 
   const selectedLatestScore = latestScoreByCatalogName.get(selectedExercise.name) ?? null;
 
@@ -138,7 +142,25 @@ export function FormLabPage() {
     []
   );
 
-  const handleResetFilters = useCallback(() => dispatch({ type: 'RESET_FILTERS' }), []);
+  const handleResetFilters = useCallback(() => {
+    dispatch({ type: 'RESET_FILTERS' });
+    setCalibratedOnly(false);
+  }, []);
+
+  const handleToggleCalibratedOnly = useCallback(() => {
+    triggerHapticEffect('selection', 'light');
+    setCalibratedOnly((prev) => !prev);
+  }, []);
+
+  const handleResetCalibration = useCallback((kind: MoveKind) => {
+    triggerHapticEffect('selection', 'light');
+    clearPersonalCalibration(kind);
+    const next = readAllCalibrations();
+    setCalibrations(next);
+    if (Object.keys(next).length === 0) {
+      setCalibratedOnly(false);
+    }
+  }, []);
 
   const handleOpenOverlay = useCallback((tab: OverlayTab) => {
     triggerHapticEffect('impact', 'medium');
@@ -147,11 +169,19 @@ export function FormLabPage() {
 
   const handleCloseOverlay = useCallback(() => {
     dispatch({ type: 'CLOSE_OVERLAY' });
-    setCalibrations(readAllCalibrations());
+    const next = readAllCalibrations();
+    setCalibrations(next);
+    if (Object.keys(next).length === 0) {
+      setCalibratedOnly(false);
+    }
   }, []);
   const handleRefreshHistory = useCallback(() => {
     dispatch({ type: 'REFRESH_HISTORY' });
-    setCalibrations(readAllCalibrations());
+    const next = readAllCalibrations();
+    setCalibrations(next);
+    if (Object.keys(next).length === 0) {
+      setCalibratedOnly(false);
+    }
   }, []);
 
   const handlePracticeAgain = useCallback(
@@ -208,6 +238,7 @@ export function FormLabPage() {
                 selectedCalibration={calibrations[selectedExercise.kind] ?? null}
                 overlayOpen={state.overlayOpen}
                 onOpenOverlay={handleOpenOverlay}
+                onResetCalibration={handleResetCalibration}
               />
 
               <FormLabExercisePicker
@@ -215,10 +246,12 @@ export function FormLabPage() {
                 filteredExercises={filteredExercises}
                 latestScoreByCatalogName={latestScoreByCatalogName}
                 calibratedKinds={calibratedKinds}
+                calibratedOnly={effectiveCalibratedOnly}
                 searchQuery={state.searchQuery}
                 activeCategory={state.activeCategory}
                 onSearchChange={handleSearchChange}
                 onSelectCategory={handleSelectCategory}
+                onToggleCalibratedOnly={handleToggleCalibratedOnly}
                 onSelectExercise={handleSelectExercise}
                 onResetFilters={handleResetFilters}
               />

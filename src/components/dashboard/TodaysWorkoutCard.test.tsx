@@ -29,7 +29,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => mocks.navigate,
 }));
 vi.mock('../../services/supabaseAuth', () => ({ getCurrentUser: async () => ({ id: 'user-1' }) }));
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: async () => mocks.linkState,
 }));
 vi.mock('../../services/coach/realtime', () => ({

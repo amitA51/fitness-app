@@ -33,7 +33,7 @@ vi.mock('../../hooks/useIsAppAdmin', () => ({
 
 // The coach-link probe the chat entry reads (shared with the unread badge).
 let mockCoachIds: string[] = [];
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: async () => ({
     links: mockCoachIds.map((coachId) => ({ coachId, clientId: 'user-1' })),
     coachIds: mockCoachIds,

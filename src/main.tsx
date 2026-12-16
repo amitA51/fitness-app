@@ -15,7 +15,6 @@ import { RootErrorBoundary } from './errors/RootErrorBoundary';
 import { loadSentry } from './lib/sentryLazy';
 import { preventIosFocusZoom } from './platform/iosViewport';
 import { installNativeLifecycle, restoreLastRoute } from './platform/nativeLifecycle';
-import { initAI } from './services/ai/bootstrap';
 import { initOfflineSync } from './services/offlineQueue';
 import { initPWAInstallListener } from './services/pwaInstall';
 import { hasAnalyticsConsent, onTrackingConsentChange } from './services/tracking/trackingConsent';
@@ -212,7 +211,8 @@ window.addEventListener('error', (event) => {
   handleStaleChunkError();
 });
 
-initAI();
+// AI provider initializes lazily on first getAIProvider() call (src/services/ai/core.ts)
+// so the AI streaming/core stack stays out of the cold-boot entry chunk.
 
 // iOS zooms into any focused field under 16px; turn that off (iOS only).
 preventIosFocusZoom();

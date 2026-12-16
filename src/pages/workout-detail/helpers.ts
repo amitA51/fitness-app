@@ -9,7 +9,7 @@ import { resolveMuscleKey, translateMuscle } from '../../constants/muscleNames';
 import type { WorkoutExercise, WorkoutSession, WorkoutSet, WorkoutTemplate } from '../../types';
 import { cardioEffortOf, isCardioSession } from '../../utils/cardio/session';
 import { formatDuration, formatHebrewDate, formatVolume } from '../../utils/dateUtils';
-import { type ExerciseStats, computeSessionStats } from '../../utils/workoutMath';
+import { type ExerciseStats, computeSessionStats, oneRepMax } from '../../utils/workoutMath';
 
 /** Deterministic hidden scratch template ID used by "חזרה על האימון". */
 export const REPEAT_WORKOUT_TEMPLATE_ID = 'repeat-workout-session-scratch';
@@ -194,6 +194,41 @@ export function buildTemplatePayloadFromSession(
     timesUsed: 0,
     isFavorite: false,
   };
+}
+
+/** Upper rep bound for Epley e1RM display (above 15 reps the estimate loses accuracy). */
+const MAX_E1RM_REPS = 15;
+
+/**
+ * Derive an exercise's best estimated 1RM (rounded to whole kg) across completed
+ * working sets using the canonical Epley `oneRepMax` SSOT. Warmup, skipped,
+ * incomplete, zero-weight, or >15-rep sets are excluded.
+ */
+export function deriveBestExerciseE1RM(sets: readonly WorkoutSet[]): number | null {
+  let best = 0;
+  for (const set of sets) {
+    const isCompleted = set.isCompleted === true || Boolean(set.completedAt);
+    if (!isCompleted || set.isWarmup || set.skipped) continue;
+    const legs =
+      Array.isArray(set.segments) && set.segments.length > 0
+        ? set.segments
+        : [{ weight: set.weight, reps: set.reps }];
+    for (const leg of legs) {
+      const weight = typeof leg.weight === 'number' && Number.isFinite(leg.weight) ? leg.weight : 0;
+      const reps = typeof leg.reps === 'number' && Number.isFinite(leg.reps) ? leg.reps : 0;
+      if (weight > 0 && reps >= 1 && reps <= MAX_E1RM_REPS) {
+        const estimate = oneRepMax(weight, reps);
+        if (estimate > best) best = estimate;
+      }
+    }
+  }
+  return best > 0 ? Math.round(best) : null;
+}
+
+/** Format RPE compactly without trailing `.0` (e.g. `8`, `8.5`). */
+export function formatRpeValue(rpe: number): string {
+  const rounded = Math.round(rpe * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
 /**

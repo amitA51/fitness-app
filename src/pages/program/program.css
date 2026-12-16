@@ -73,6 +73,10 @@
   border-radius: var(--radius-full);
 }
 
+.prog-progress__fill:dir(rtl) {
+  background: linear-gradient(270deg, var(--fs-accent), var(--fs-accent-2));
+}
+
 .prog-timeline-wrap {
   margin-block-start: 14px;
 }
@@ -185,18 +189,19 @@
   justify-content: center;
   gap: 3px;
   touch-action: manipulation;
-  transition: transform 130ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
-    color 150ms ease;
+  transition: transform 130ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .prog-week-btn:hover {
+  .prog-week-btn:not([data-active="true"]):hover {
     background: var(--fs-surface-2);
+    border-color: var(--color-border-strong);
   }
 }
 
 .prog-week-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .prog-week-btn[data-completed="true"] {
@@ -237,6 +242,7 @@
   width: 100%;
   transform-origin: var(--progress-fill-origin-inline-start);
   background: var(--fs-accent);
+  transition: transform 200ms var(--ease-out);
 }
 
 .prog-week-btn[data-active="true"] .prog-week-btn__bar-fill {
@@ -353,7 +359,7 @@
   background: var(--fs-surface);
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  transition: border-color 150ms ease;
+  transition: border-color 150ms var(--ease-out);
 }
 
 .prog-day-card[data-current="true"] {
@@ -380,6 +386,17 @@
   cursor: pointer;
   text-align: start;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prog-day-card__trigger:hover {
+    background: var(--fs-overlay-hover);
+  }
+}
+
+.prog-day-card__trigger:active {
+  transform: scale(0.97);
 }
 
 .prog-day-card__icon {
@@ -412,9 +429,16 @@
 }
 
 .prog-day-card__sub {
+  margin-block-start: 2px;
   font-family: var(--font-body);
   color: var(--fs-muted);
   font-size: 13px;
+  line-height: 1.4;
+}
+
+.prog-day-card__done {
+  color: var(--fs-accent-text);
+  font-weight: 700;
 }
 
 .prog-day-card__chevron {
@@ -538,8 +562,15 @@
   background: var(--fs-surface);
   color: var(--fs-ink);
   touch-action: manipulation;
-  transition: transform 130ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
-    color 150ms ease;
+  transition: transform 130ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prog-swap-pill:not([aria-pressed="true"]):hover {
+    background: var(--fs-surface-2);
+    border-color: var(--color-border-strong);
+  }
 }
 
 .prog-swap-pill:active {
@@ -590,7 +621,8 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 130ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+  transition: transform 130ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms
+    var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -618,6 +650,8 @@ html.high-contrast .prog-complete-banner,
 html.a11y-contrast-high .prog-complete-banner,
 html.high-contrast .prog-day-card,
 html.a11y-contrast-high .prog-day-card,
+html.high-contrast .prog-skeleton-card,
+html.a11y-contrast-high .prog-skeleton-card,
 html.high-contrast .prog-error-card,
 html.a11y-contrast-high .prog-error-card,
 html.high-contrast .prog-exercise-item,
@@ -633,6 +667,11 @@ html.a11y-contrast-high .prog-tag {
   box-shadow: none;
 }
 
+html.high-contrast .prog-day-card__icon,
+html.a11y-contrast-high .prog-day-card__icon {
+  border: 1.5px solid var(--color-border);
+}
+
 html.high-contrast .prog-progress__track,
 html.a11y-contrast-high .prog-progress__track {
   background: var(--fs-surface);
@@ -641,10 +680,14 @@ html.a11y-contrast-high .prog-progress__track {
 
 html.high-contrast .prog-week-btn[data-active="true"],
 html.a11y-contrast-high .prog-week-btn[data-active="true"],
+html.high-contrast .prog-week-btn[data-current="true"],
+html.a11y-contrast-high .prog-week-btn[data-current="true"],
 html.high-contrast .prog-day-card[data-current="true"],
 html.a11y-contrast-high .prog-day-card[data-current="true"],
 html.high-contrast .prog-swap-pill[aria-pressed="true"],
-html.a11y-contrast-high .prog-swap-pill[aria-pressed="true"] {
+html.a11y-contrast-high .prog-swap-pill[aria-pressed="true"],
+html.high-contrast .prog-tag--accent,
+html.a11y-contrast-high .prog-tag--accent {
   border-color: var(--fs-accent);
 }
 
@@ -658,7 +701,9 @@ html.a11y-contrast-high .prog-reset-btn {
 
 @media (prefers-reduced-motion: reduce) {
   .prog-week-btn,
+  .prog-week-btn__bar-fill,
   .prog-day-card,
+  .prog-day-card__trigger,
   .prog-day-card__chevron,
   .prog-swap-pill,
   .prog-reset-btn {
@@ -666,19 +711,25 @@ html.a11y-contrast-high .prog-reset-btn {
   }
 
   .prog-week-btn:active,
+  .prog-day-card__trigger:active,
   .prog-swap-pill:active,
+  .prog-start-day-btn:active,
   .prog-reset-btn:active {
     transform: none;
   }
 }
 
 html.reduce-motion .prog-week-btn,
+html.reduce-motion .prog-week-btn__bar-fill,
 html.reduce-motion .prog-day-card,
+html.reduce-motion .prog-day-card__trigger,
 html.reduce-motion .prog-day-card__chevron,
 html.reduce-motion .prog-swap-pill,
 html.reduce-motion .prog-reset-btn,
 html.a11y-reduce-motion .prog-week-btn,
+html.a11y-reduce-motion .prog-week-btn__bar-fill,
 html.a11y-reduce-motion .prog-day-card,
+html.a11y-reduce-motion .prog-day-card__trigger,
 html.a11y-reduce-motion .prog-day-card__chevron,
 html.a11y-reduce-motion .prog-swap-pill,
 html.a11y-reduce-motion .prog-reset-btn {
@@ -686,10 +737,14 @@ html.a11y-reduce-motion .prog-reset-btn {
 }
 
 html.reduce-motion .prog-week-btn:active,
+html.reduce-motion .prog-day-card__trigger:active,
 html.reduce-motion .prog-swap-pill:active,
+html.reduce-motion .prog-start-day-btn:active,
 html.reduce-motion .prog-reset-btn:active,
 html.a11y-reduce-motion .prog-week-btn:active,
+html.a11y-reduce-motion .prog-day-card__trigger:active,
 html.a11y-reduce-motion .prog-swap-pill:active,
+html.a11y-reduce-motion .prog-start-day-btn:active,
 html.a11y-reduce-motion .prog-reset-btn:active {
   transform: none;
 }

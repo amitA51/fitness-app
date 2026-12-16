@@ -1,4 +1,4 @@
-import { Camera, RotateCcw, Search, X } from 'lucide-react';
+import { Camera, History, RotateCcw, Search, X } from 'lucide-react';
 import { memo, useId, useRef } from 'react';
 import { cn } from '../../utils/styles';
 import {
@@ -13,12 +13,15 @@ interface ExerciseFilterToolbarProps {
   selectedMuscle: string;
   selectedEquipment: string;
   cameraOnly: boolean;
+  performedOnly: boolean;
+  performedCount: number;
   filteredCount: number;
   hasActiveFilters: boolean;
   onSearchChange: (query: string) => void;
   onMuscleChange: (muscleKey: string) => void;
   onEquipmentChange: (equipmentKey: string) => void;
   onToggleCameraOnly: () => void;
+  onTogglePerformedOnly: () => void;
   onResetFilters: () => void;
 }
 
@@ -27,12 +30,15 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
   selectedMuscle,
   selectedEquipment,
   cameraOnly,
+  performedOnly,
+  performedCount,
   filteredCount,
   hasActiveFilters,
   onSearchChange,
   onMuscleChange,
   onEquipmentChange,
   onToggleCameraOnly,
+  onTogglePerformedOnly,
   onResetFilters,
 }: ExerciseFilterToolbarProps) {
   const searchInputId = useId();
@@ -73,7 +79,7 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
                 searchInputRef.current?.focus();
               }}
               aria-label="ניקוי החיפוש"
-              className="ex-search-clear inline-flex items-center justify-center active:scale-[0.98] motion-reduce:active:scale-100 transition-transform focus-ring"
+              className="ex-search-clear inline-flex items-center justify-center focus-ring"
             >
               <X size={17} aria-hidden="true" />
             </button>
@@ -81,29 +87,55 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
         </div>
       </div>
 
-      {/* Dedicated Camera-Supported Toggle + Active Results Summary */}
+      {/* Dedicated Camera-Supported + My History Toggles + Active Results Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onToggleCameraOnly}
-          aria-pressed={cameraOnly}
-          className={cn(
-            'ex-camera-toggle inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
-            cameraOnly && 'ex-camera-toggle--active'
-          )}
-        >
-          <Camera size={16} strokeWidth={2.2} aria-hidden="true" />
-          <span>נתמך במצלמה</span>
-          <span
-            dir="ltr"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleCameraOnly}
+            aria-pressed={cameraOnly}
             className={cn(
-              'ex-camera-badge kinetic-number rounded-full px-2 py-0.5 text-xs font-bold',
-              cameraOnly && 'ex-camera-badge--active'
+              'ex-camera-toggle inline-flex items-center justify-center gap-2 whitespace-nowrap focus-ring',
+              cameraOnly && 'ex-camera-toggle--active'
             )}
           >
-            {TOTAL_CAMERA_SUPPORTED}
-          </span>
-        </button>
+            <Camera size={16} strokeWidth={2.2} aria-hidden="true" />
+            <span>נתמך במצלמה</span>
+            <span
+              dir="ltr"
+              className={cn(
+                'ex-camera-badge kinetic-number rounded-full px-2 py-0.5 text-xs font-bold',
+                cameraOnly && 'ex-camera-badge--active'
+              )}
+            >
+              {TOTAL_CAMERA_SUPPORTED}
+            </span>
+          </button>
+
+          {performedCount > 0 && (
+            <button
+              type="button"
+              onClick={onTogglePerformedOnly}
+              aria-pressed={performedOnly}
+              className={cn(
+                'ex-performed-toggle inline-flex items-center justify-center gap-2 whitespace-nowrap focus-ring',
+                performedOnly && 'ex-performed-toggle--active'
+              )}
+            >
+              <History size={16} strokeWidth={2.2} aria-hidden="true" />
+              <span>בוצעו אצלי</span>
+              <span
+                dir="ltr"
+                className={cn(
+                  'ex-performed-badge kinetic-number rounded-full px-2 py-0.5 text-xs font-bold',
+                  performedOnly && 'ex-performed-badge--active'
+                )}
+              >
+                {performedCount}
+              </span>
+            </button>
+          )}
+        </div>
 
         <div className="flex items-center gap-2">
           <output aria-live="polite" className="ex-result-count text-xs font-semibold">
@@ -117,7 +149,7 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
             <button
               type="button"
               onClick={onResetFilters}
-              className="ex-reset-chip inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring"
+              className="ex-reset-chip inline-flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring"
             >
               <RotateCcw size={14} aria-hidden="true" />
               <span>איפוס סינון</span>
@@ -143,7 +175,7 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
                   onClick={() => onMuscleChange(chip.key)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'ex-filter-chip shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                    'ex-filter-chip shrink-0 inline-flex items-center justify-center whitespace-nowrap focus-ring',
                     isSelected && 'ex-filter-chip--selected'
                   )}
                 >
@@ -172,7 +204,7 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
                   onClick={() => onEquipmentChange(chip.key)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'ex-filter-chip ex-filter-chip--equipment shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                    'ex-filter-chip ex-filter-chip--equipment shrink-0 inline-flex items-center justify-center whitespace-nowrap focus-ring',
                     isSelected && 'ex-filter-chip--selected'
                   )}
                 >

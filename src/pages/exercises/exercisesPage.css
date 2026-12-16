@@ -9,7 +9,7 @@
 }
 
 .ex-page-content {
-  padding-top: 14px;
+  padding-block-start: 14px;
 }
 
 /* ---- Search & Filter Toolbar -------------------------------------------- */
@@ -59,6 +59,12 @@
   color: var(--fs-muted);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms
+    var(--ease-out);
+}
+
+.ex-search-clear:active {
+  transform: translateY(-50%) scale(0.95);
 }
 
 .ex-camera-toggle {
@@ -73,6 +79,8 @@
   background: color-mix(in srgb, var(--fs-accent) 11%, var(--fs-surface));
   color: var(--fs-accent-text);
   border: 1px solid color-mix(in srgb, var(--fs-accent) 36%, transparent);
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 .ex-camera-toggle--active {
@@ -87,6 +95,38 @@
 
 .ex-camera-badge--active {
   background: color-mix(in srgb, var(--color-ink-on-accent) 16%, transparent);
+}
+
+.ex-performed-toggle {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border);
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.ex-performed-toggle--active {
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  border-color: var(--nav-pill-bg);
+}
+
+.ex-performed-badge {
+  background: var(--fs-surface-2);
+  color: var(--fs-ink);
+}
+
+.ex-performed-badge--active {
+  background: color-mix(in srgb, var(--nav-pill-text) 16%, transparent);
+  color: var(--nav-pill-text);
 }
 
 .ex-result-count {
@@ -108,6 +148,8 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .ex-chip-fieldset {
@@ -135,6 +177,8 @@
   background: var(--fs-surface);
   color: var(--fs-ink);
   border: 1px solid var(--color-border);
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 .ex-filter-chip--equipment {
@@ -172,13 +216,53 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   box-shadow: var(--elevation-1);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 150ms var(--ease-out), border-color 150ms ease;
+  transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.ex-card:active {
+  transform: scale(0.98);
+}
+
+.ex-camera-toggle:active,
+.ex-performed-toggle:active,
+.ex-reset-chip:active,
+.ex-filter-chip:active,
+.ex-history-retry-btn:active,
+.ex-cue-empty-btn:active,
+.ex-cue-edit-btn:active,
+.ex-cue-btn:active {
+  transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ex-card:hover {
     transform: translateY(-2px);
     border-color: var(--color-border-strong);
+  }
+
+  .ex-search-clear:hover {
+    color: var(--fs-ink);
+    background-color: var(--fs-overlay-hover);
+  }
+
+  .ex-camera-toggle:not(.ex-camera-toggle--active):hover {
+    background-color: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+    border-color: color-mix(in srgb, var(--fs-accent) 52%, transparent);
+  }
+
+  .ex-performed-toggle:not(.ex-performed-toggle--active):hover,
+  .ex-filter-chip:not(.ex-filter-chip--selected):hover,
+  .ex-reset-chip:hover,
+  .ex-history-retry-btn:hover,
+  .ex-cue-edit-btn:hover,
+  .ex-cue-btn--ghost:hover {
+    background-color: var(--fs-overlay-hover);
+    border-color: var(--color-border-strong);
+  }
+
+  .ex-cue-empty-btn:hover {
+    border-color: var(--fs-accent);
+    color: var(--fs-ink);
   }
 }
 
@@ -221,7 +305,7 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
 }
 
 .ex-card-pr-strip {
-  border-top: 1px solid var(--color-separator);
+  border-block-start: 1px solid var(--color-separator);
 }
 
 .ex-card-pr-label {
@@ -250,7 +334,7 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
 /* ---- Detail Sheet Body -------------------------------------------------- */
 
 .ex-detail-body {
-  margin-top: -8px;
+  margin-block-start: -8px;
 }
 
 .ex-detail-en {
@@ -307,7 +391,7 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
 }
 
 .ex-detail-muscle-legend {
-  border-top: 1px solid var(--color-separator);
+  border-block-start: 1px solid var(--color-separator);
 }
 
 .ex-detail-legend-row {
@@ -351,6 +435,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   border: 1px solid var(--color-border);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .ex-history-kpi {
@@ -516,8 +602,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
 .ex-prog-footer {
   color: var(--fs-muted);
   font-family: var(--font-body);
-  border-top: 1px solid var(--color-separator);
-  padding-top: 8px;
+  border-block-start: 1px solid var(--color-separator);
+  padding-block-start: 8px;
 }
 
 .ex-prog-endpoint-val {
@@ -564,6 +650,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   font-family: var(--font-body);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms
+    var(--ease-out);
 }
 
 .ex-cue-edit-btn {
@@ -576,6 +664,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   font-family: var(--font-body);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .ex-cue-textarea {
@@ -600,6 +690,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   font-family: var(--font-body);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 
 .ex-cue-btn--primary {
@@ -658,13 +750,19 @@ html.high-contrast .ex-cue-btn,
 html.a11y-contrast-high .ex-cue-btn,
 html.high-contrast .ex-camera-toggle,
 html.a11y-contrast-high .ex-camera-toggle,
+html.high-contrast .ex-performed-toggle,
+html.a11y-contrast-high .ex-performed-toggle,
+html.high-contrast .ex-chip-camera,
+html.a11y-contrast-high .ex-chip-camera,
 html.high-contrast .ex-filter-chip,
 html.a11y-contrast-high .ex-filter-chip {
   border-width: 1.5px;
 }
 
 html.high-contrast .ex-camera-toggle:not(.ex-camera-toggle--active),
-html.a11y-contrast-high .ex-camera-toggle:not(.ex-camera-toggle--active) {
+html.a11y-contrast-high .ex-camera-toggle:not(.ex-camera-toggle--active),
+html.high-contrast .ex-chip-camera,
+html.a11y-contrast-high .ex-chip-camera {
   background: var(--fs-surface);
   border-color: var(--fs-accent);
 }
@@ -685,12 +783,84 @@ html.a11y-contrast-high .ex-filter-chip--equipment.ex-filter-chip--selected {
 /* ---- Reduced Motion ----------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .ex-card:hover {
+  .ex-card,
+  .ex-search-clear,
+  .ex-camera-toggle,
+  .ex-performed-toggle,
+  .ex-reset-chip,
+  .ex-filter-chip,
+  .ex-history-retry-btn,
+  .ex-cue-empty-btn,
+  .ex-cue-edit-btn,
+  .ex-cue-btn {
+    transition: none;
+  }
+
+  .ex-card:hover,
+  .ex-card:active,
+  .ex-camera-toggle:active,
+  .ex-performed-toggle:active,
+  .ex-reset-chip:active,
+  .ex-filter-chip:active,
+  .ex-history-retry-btn:active,
+  .ex-cue-empty-btn:active,
+  .ex-cue-edit-btn:active,
+  .ex-cue-btn:active {
     transform: none;
+  }
+
+  .ex-search-clear:active {
+    transform: translateY(-50%);
   }
 }
 
+html.reduce-motion .ex-card,
+html.a11y-reduce-motion .ex-card,
+html.reduce-motion .ex-search-clear,
+html.a11y-reduce-motion .ex-search-clear,
+html.reduce-motion .ex-camera-toggle,
+html.a11y-reduce-motion .ex-camera-toggle,
+html.reduce-motion .ex-performed-toggle,
+html.a11y-reduce-motion .ex-performed-toggle,
+html.reduce-motion .ex-reset-chip,
+html.a11y-reduce-motion .ex-reset-chip,
+html.reduce-motion .ex-filter-chip,
+html.a11y-reduce-motion .ex-filter-chip,
+html.reduce-motion .ex-history-retry-btn,
+html.a11y-reduce-motion .ex-history-retry-btn,
+html.reduce-motion .ex-cue-empty-btn,
+html.a11y-reduce-motion .ex-cue-empty-btn,
+html.reduce-motion .ex-cue-edit-btn,
+html.a11y-reduce-motion .ex-cue-edit-btn,
+html.reduce-motion .ex-cue-btn,
+html.a11y-reduce-motion .ex-cue-btn {
+  transition: none;
+}
+
 html.reduce-motion .ex-card:hover,
-html.a11y-reduce-motion .ex-card:hover {
+html.a11y-reduce-motion .ex-card:hover,
+html.reduce-motion .ex-card:active,
+html.a11y-reduce-motion .ex-card:active,
+html.reduce-motion .ex-camera-toggle:active,
+html.a11y-reduce-motion .ex-camera-toggle:active,
+html.reduce-motion .ex-performed-toggle:active,
+html.a11y-reduce-motion .ex-performed-toggle:active,
+html.reduce-motion .ex-reset-chip:active,
+html.a11y-reduce-motion .ex-reset-chip:active,
+html.reduce-motion .ex-filter-chip:active,
+html.a11y-reduce-motion .ex-filter-chip:active,
+html.reduce-motion .ex-history-retry-btn:active,
+html.a11y-reduce-motion .ex-history-retry-btn:active,
+html.reduce-motion .ex-cue-empty-btn:active,
+html.a11y-reduce-motion .ex-cue-empty-btn:active,
+html.reduce-motion .ex-cue-edit-btn:active,
+html.a11y-reduce-motion .ex-cue-edit-btn:active,
+html.reduce-motion .ex-cue-btn:active,
+html.a11y-reduce-motion .ex-cue-btn:active {
   transform: none;
+}
+
+html.reduce-motion .ex-search-clear:active,
+html.a11y-reduce-motion .ex-search-clear:active {
+  transform: translateY(-50%);
 }

@@ -21,8 +21,8 @@
 import { useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../services/coach/messageService';
-import { type UserTableChange, subscribeToUserTable } from '../services/coach/realtime';
+import { getCoachLinkState } from '../services/coach/coachLinkState';
+import type { UserTableChange } from '../services/coach/realtime';
 import {
   emitNutritionUpdated,
   emitTemplatesChanged,
@@ -179,10 +179,16 @@ export function useCloudDataReflection(): void {
       pending.set(table, entry);
     };
 
-    const subscribe = () => {
-      unsubscribers = REFLECTED_TABLES.map((table) =>
-        subscribeToUserTable(table, userId, onRowChange(table))
-      );
+    const subscribe = async (seq: number) => {
+      try {
+        const { subscribeToUserTable } = await import('../services/coach/realtime');
+        if (cancelled || seq !== syncSeq || unsubscribers) return;
+        unsubscribers = REFLECTED_TABLES.map((table) =>
+          subscribeToUserTable(table, userId, onRowChange(table))
+        );
+      } catch {
+        // Offline / chunk load failure — routine foreground pull still catches up.
+      }
     };
     const unsubscribe = () => {
       for (const stop of unsubscribers ?? []) stop();
@@ -197,7 +203,7 @@ export function useCloudDataReflection(): void {
       const link = await getCoachLinkState().catch(() => null);
       if (cancelled || seq !== syncSeq || link === null) return;
       const wanted = link.coachIds.length > 0;
-      if (wanted && !unsubscribers) subscribe();
+      if (wanted && !unsubscribers) await subscribe(seq);
       else if (!wanted && unsubscribers) unsubscribe();
     };
 

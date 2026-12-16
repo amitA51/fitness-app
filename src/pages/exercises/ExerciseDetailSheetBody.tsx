@@ -1,4 +1,4 @@
-import { Clock3 } from 'lucide-react';
+import { Clock3, SlidersHorizontal } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { MuscleMap } from '../../components/fitness/MuscleMap';
 import { ExerciseFormGuide } from '../../components/formCheck/ExerciseFormGuide';
@@ -9,6 +9,7 @@ import {
   translateMechanic,
 } from '../../constants/exerciseClassification';
 import { translateMuscle } from '../../constants/muscleNames';
+import { readPersonalCalibration } from '../../services/formCheck/personalCalibration';
 import { ExerciseCueNoteCard } from './ExerciseCueNoteCard';
 import { ExerciseHistorySection } from './ExerciseHistorySection';
 import { ExerciseProgressionChart } from './ExerciseProgressionChart';
@@ -84,6 +85,11 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
   const forceLabel = translateForce(item.raw.force);
   const levelLabel = translateLevel(item.raw.level);
   const restSeconds = item.raw.defaultRestTime;
+  const personalCalibration = useMemo(
+    () => (item.formCheckKind !== null ? readPersonalCalibration(item.formCheckKind) : null),
+    [item.formCheckKind]
+  );
+  const isCameraCalibrated = Boolean(personalCalibration && personalCalibration.samples >= 1);
 
   return (
     <div className="ex-detail-body flex flex-col gap-4" dir="rtl">
@@ -131,6 +137,12 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
                 </span>{' '}
                 שנ׳
               </span>
+            </span>
+          )}
+          {isCameraCalibrated && (
+            <span className="ex-chip-camera inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold">
+              <SlidersHorizontal size={12} strokeWidth={2.25} aria-hidden="true" />
+              <span>מכויל אישית במצלמה</span>
             </span>
           )}
         </div>

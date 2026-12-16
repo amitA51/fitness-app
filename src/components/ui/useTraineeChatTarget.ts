@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../../services/coach/messageService';
+import { getCoachLinkState } from '../../services/coach/coachLinkState';
 
 // Hash anchor MyCoach scrolls to when a trainee with multiple coaches taps the
 // "הודעות" entry — lands them on the coaches list so they can pick a thread.
@@ -22,10 +22,14 @@ export function useTraineeChatTarget(enabled: boolean): string | null {
     if (!enabled) return;
     let active = true;
 
+    const applyLink = (ids: readonly string[]) => {
+      setCoachIds((prev) => (prev.length === 0 && ids.length === 0 ? prev : ids));
+    };
+
     const handleLinkChange = () => {
       void getCoachLinkState()
         .then((link) => {
-          if (active && link) setCoachIds(link.coachIds);
+          if (active && link) applyLink(link.coachIds);
         })
         .catch(() => {
           /* offline / pre-migration — keep chat entry hidden */
@@ -34,7 +38,7 @@ export function useTraineeChatTarget(enabled: boolean): string | null {
 
     void getCoachLinkState()
       .then((link) => {
-        if (active && link) setCoachIds(link.coachIds);
+        if (active && link) applyLink(link.coachIds);
       })
       .catch(() => {
         /* offline / pre-migration — keep chat entry hidden */

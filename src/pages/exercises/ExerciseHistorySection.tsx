@@ -38,7 +38,7 @@ export const ExerciseHistorySection = memo(function ExerciseHistorySection({
           <button
             type="button"
             onClick={onRetrySessions}
-            className="ex-history-retry-btn shrink-0 px-3 text-xs font-semibold rounded-full active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
+            className="ex-history-retry-btn shrink-0 px-3 text-xs font-semibold rounded-full focus-ring"
           >
             נסו שוב
           </button>

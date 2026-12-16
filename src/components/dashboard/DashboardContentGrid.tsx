@@ -1,22 +1,61 @@
-import { memo } from 'react';
+import { Suspense, lazy, memo, useEffect, useMemo, useState } from 'react';
 import type { MuscleGroupLastTrained } from '../../hooks/fitness/insightsAggregator';
 import type { RecoveryLog } from '../../services/bodyStatsService';
 import type { TrainingLoadResult } from '../../services/trainingLoadService';
 import type { PersonalRecord, WorkoutSession, WorkoutTemplate } from '../../types';
+import { datedEfforts } from '../../utils/cardio/stats';
 import { DashboardBentoPair } from './DashboardBentoPair';
-import { CoachIntentEntry, FindCoachCard, InsightErrorChip, SectionTitle } from './DashboardCards';
+import { FindCoachCard, InsightErrorChip, SectionTitle } from './DashboardCorePrimitives';
 import { InsightCard } from './InsightCard';
 import { LastWorkoutCard } from './LastWorkoutCard';
 import { NextMilestoneCard } from './NextMilestoneCard';
 import { ProgramCard } from './ProgramCard';
 import { RecentPRsReadinessCard } from './RecentPRsReadinessCard';
-import { RunningNextRow } from './RunningNextRow';
 import { TemplateStrip } from './TemplateQuickStart';
 import { WeekHero } from './WeekHero';
 import { WeeklyGrid } from './WeeklyGrid';
 import { WorkoutStreak } from './WorkoutStreak';
 import type { HomeStats } from './homeStats';
 import type { DashboardInsight } from './insightPicker';
+
+const LazyCoachIntentEntry = lazy(() =>
+  import('./DashboardCards').then((m) => ({ default: m.CoachIntentEntry }))
+);
+const LazyRunningNextRow = lazy(() =>
+  import('./RunningNextRow').then((m) => ({ default: m.RunningNextRow }))
+);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RUNNING_GOAL_KEY = 'running_goal_v1';
+const RUNNING_GOAL_EVENT = 'running-goal-changed';
+
+function hasStoredRunningGoal(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(RUNNING_GOAL_KEY);
+    return Boolean(raw && raw !== 'null' && raw.trim().startsWith('{'));
+  } catch {
+    return false;
+  }
+}
+
+function useHasRunningGoal(): boolean {
+  const [hasGoal, setHasGoal] = useState(hasStoredRunningGoal);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sync = () => setHasGoal(hasStoredRunningGoal());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === RUNNING_GOAL_KEY) sync();
+    };
+    window.addEventListener(RUNNING_GOAL_EVENT, sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RUNNING_GOAL_EVENT, sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  return hasGoal;
+}
 
 const noop = () => {};
 
@@ -75,6 +114,26 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
   onOpenRecoveryModal,
   onSelectInsight,
 }: DashboardContentGridProps) {
+  const hasRunningGoal = useHasRunningGoal();
+  const hasRecentRuns = useMemo(() => {
+    const now = Date.now();
+    let count = 0;
+    for (const effort of datedEfforts(completedSessions)) {
+      if (effort.discipline === 'running' && effort.at <= now && now - effort.at <= 14 * DAY_MS) {
+        count += 1;
+        if (count >= 2) return true;
+      }
+    }
+    return false;
+  }, [completedSessions]);
+  const showRunningRow = hasRunningGoal || hasRecentRuns;
+
+  const runningRowNode = showRunningRow ? (
+    <Suspense fallback={null}>
+      <LazyRunningNextRow />
+    </Suspense>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
       {insightsError && (
@@ -143,9 +202,9 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
 
       {/* Secondary desktop rail (4/12): Plan, Streak, PRs & Readiness, Insight, Coach */}
       <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
-        {cardioFirst && <RunningNextRow />}
+        {cardioFirst && runningRowNode}
         {programActive && !hasCoachSchedule && <ProgramCard />}
-        {!cardioFirst && <RunningNextRow />}
+        {!cardioFirst && runningRowNode}
 
         <WorkoutStreak
           sessions={workoutSessions}
@@ -166,7 +225,13 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
 
         {!programActive && !hasCoachSchedule && <ProgramCard />}
 
-        {hasCoachIntent ? <CoachIntentEntry /> : <FindCoachCard coached={coached} />}
+        {hasCoachIntent ? (
+          <Suspense fallback={null}>
+            <LazyCoachIntentEntry />
+          </Suspense>
+        ) : (
+          <FindCoachCard coached={coached} />
+        )}
       </div>
     </div>
   );

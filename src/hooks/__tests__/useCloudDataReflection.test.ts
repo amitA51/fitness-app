@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }));
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: async () => mocks.linkState,
 }));
 vi.mock('../../services/coach/realtime', () => ({

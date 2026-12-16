@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { shareOrDownloadFormReportCard } from '../../../services/formCheck/formReportCard';
 import {
   clearPersonalCalibration,
   recordSetCalibration,
@@ -21,6 +22,11 @@ vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../services/formCheck/session')>()),
   startLiveCoach: vi.fn(() => Promise.reject(new Error('no camera in tests'))),
   analyseVideo: vi.fn(() => Promise.reject(new Error('no video in tests'))),
+}));
+
+vi.mock('../../../services/formCheck/formReportCard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/formCheck/formReportCard')>()),
+  shareOrDownloadFormReportCard: vi.fn(() => Promise.resolve('shared' as const)),
 }));
 
 const rep = (n: number, durationS: number, faults: RecordedRep['faults'] = []): RecordedRep => ({
@@ -528,9 +534,39 @@ describe('FormCheckOverlay', () => {
       fireEvent.click(screen.getByRole('button', { name: /חזרה 1/ }));
       const card1 = screen.getByRole('region', { name: 'פירוט חזרה 1' });
       expect(card1).toHaveTextContent('חזרה נקייה בלי הערות טכניקה.');
+
+      // 1-tap Shareable Form Report Card button appears on done debrief and lazy-exports report data.
+      vi.mocked(shareOrDownloadFormReportCard).mockClear();
+      vi.mocked(shareOrDownloadFormReportCard).mockResolvedValueOnce('shared');
+      const shareBtn = screen.getByRole('button', { name: 'שיתוף דוח' });
+      expect(shareOrDownloadFormReportCard).not.toHaveBeenCalled();
+
+      fireEvent.click(shareBtn);
+
+      await waitFor(() => {
+        expect(shareOrDownloadFormReportCard).toHaveBeenCalledTimes(1);
+      });
+      expect(shareOrDownloadFormReportCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exerciseName: 'לחיצת חזה',
+          cleanReps: 2,
+          judgedReps: 4,
+          totalReps: 4,
+          rirEstimateHe: 'קרוב לכישלון (0–1 RIR)',
+          rirZone: 'near-failure',
+          barPath: debriefResult.barPath,
+          takeawayHe: `${RULE.lockout.name} — ${RULE.lockout.cue}`,
+        })
+      );
+      expect(await screen.findByRole('button', { name: 'הדוח שותף' })).toBeTruthy();
     } finally {
       playSpy.mockRestore();
     }
+  });
+
+  it('hides the Share Report button on video pick phase before any clip is analysed', () => {
+    renderOverlay(true, 'video');
+    expect(screen.queryByRole('button', { name: /שיתוף דוח/ })).toBeNull();
   });
 
   it('closes from the header', () => {

@@ -62,7 +62,7 @@ vi.mock('../../services/bodyStatsService', () => ({
 vi.mock('../../services/dataEvents', () => ({ onWorkoutSaved: () => () => undefined }));
 vi.mock('../../services/supabaseAuth', () => ({ getCurrentUser: () => pending() }));
 vi.mock('../../services/coach/relationshipService', () => ({ listMyCoaches: () => pending() }));
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: () => pending(),
 }));
 vi.mock('../../services/coach/scheduleService', () => ({ getMySchedule: () => pending() }));

@@ -43,7 +43,7 @@
   justify-content: center;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), background-color 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -193,7 +193,11 @@
   gap: 8px;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), opacity 150ms ease;
+  transition: transform 140ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.wd-repeat-btn:not(:disabled):active {
+  transform: scale(0.97);
 }
 
 .wd-repeat-btn:disabled {
@@ -227,14 +231,14 @@
   touch-action: manipulation;
   transition:
     transform 140ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    opacity 150ms ease;
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 .wd-dock-btn:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .wd-dock-btn--template {
@@ -577,6 +581,7 @@
 .wd-best-set {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
   padding: 9px 12px;
@@ -584,6 +589,14 @@
   background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface-inset));
   border: 1px solid color-mix(in srgb, var(--fs-accent) 24%, var(--color-border));
   margin-block-end: 12px;
+}
+
+.wd-best-set__main {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .wd-best-set__label {
@@ -594,9 +607,27 @@
 }
 
 .wd-best-set__val {
-  margin-inline-start: auto;
   font-family: var(--font-body);
   font-size: 13px;
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.wd-e1rm-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border));
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-accent-text);
+  white-space: nowrap;
+}
+
+.wd-e1rm-pill__num {
   font-weight: 700;
   color: var(--fs-ink);
 }
@@ -613,9 +644,14 @@
 .wd-sets-head,
 .wd-sets-row {
   display: grid;
-  grid-template-columns: 0.7fr 1.15fr 0.9fr 1fr;
+  grid-template-columns: minmax(46px, 0.75fr) 1.1fr 0.85fr 0.95fr;
   align-items: center;
   gap: 6px;
+}
+
+.wd-sets-head--with-rpe,
+.wd-sets-row--with-rpe {
+  grid-template-columns: minmax(46px, 0.75fr) 1.05fr 0.65fr 0.85fr auto;
 }
 
 .wd-sets-head {
@@ -631,6 +667,11 @@
   font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.wd-sets-row--warmup .wd-sets-cell {
+  color: var(--fs-muted);
+  font-weight: 500;
 }
 
 .wd-sets-cell {
@@ -649,6 +690,44 @@
 .wd-sets-cell--muted {
   color: var(--fs-muted);
   font-weight: 500;
+}
+
+.wd-sets-cell--rpe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wd-warmup-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-warn) 14%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-warn) 38%, var(--color-border));
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fs-ink);
+  white-space: nowrap;
+}
+
+.wd-rpe-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--fs-ink);
+  white-space: nowrap;
 }
 
 /* ---- DetailSkeleton -------------------------------------------------------- */
@@ -708,10 +787,22 @@ html.a11y-contrast-high .wd-exercise-card--cardio,
 html.high-contrast .wd-best-set,
 html.a11y-contrast-high .wd-best-set,
 html.high-contrast .wd-sets-tray,
-html.a11y-contrast-high .wd-sets-tray {
+html.a11y-contrast-high .wd-sets-tray,
+html.high-contrast .wd-e1rm-pill,
+html.a11y-contrast-high .wd-e1rm-pill,
+html.high-contrast .wd-rpe-pill,
+html.a11y-contrast-high .wd-rpe-pill,
+html.high-contrast .wd-warmup-chip,
+html.a11y-contrast-high .wd-warmup-chip {
   border-width: 2px;
   border-color: var(--color-border);
   box-shadow: none;
+}
+
+html.high-contrast .wd-warmup-chip,
+html.a11y-contrast-high .wd-warmup-chip {
+  background: var(--fs-surface);
+  border-color: var(--fs-warn);
 }
 
 html.high-contrast .wd-breakdown-track,
@@ -738,6 +829,7 @@ html.a11y-contrast-high .wd-best-set {
   }
 
   .wd-back-btn:active,
+  .wd-repeat-btn:not(:disabled):active,
   .wd-dock-btn:not(:disabled):active {
     transform: none;
   }
@@ -753,8 +845,10 @@ html.a11y-reduce-motion .wd-dock-btn {
 }
 
 html.reduce-motion .wd-back-btn:active,
+html.reduce-motion .wd-repeat-btn:not(:disabled):active,
 html.reduce-motion .wd-dock-btn:not(:disabled):active,
 html.a11y-reduce-motion .wd-back-btn:active,
+html.a11y-reduce-motion .wd-repeat-btn:not(:disabled):active,
 html.a11y-reduce-motion .wd-dock-btn:not(:disabled):active {
   transform: none;
 }

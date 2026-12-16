@@ -22,12 +22,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../services/supabaseAuth', () => ({ getCurrentUser: async () => ({ id: 'user-1' }) }));
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: () => mocks.getCoachLinkState(),
-  getUnreadCount: (links: unknown) => mocks.getUnreadCount(links),
   invalidateCoachLinkStateIfNoLinks: () => mocks.invalidateCoachLinkStateIfNoLinks(),
   hasMessagingPeers: (s: { links: unknown[]; hasGroups: boolean }) =>
     s.links.length > 0 || s.hasGroups,
+}));
+vi.mock('../../services/coach/messageService', () => ({
+  getUnreadCount: (links: unknown) => mocks.getUnreadCount(links),
 }));
 vi.mock('../../services/coach/groupMessageService', () => ({
   getGroupUnreadCount: () => mocks.getGroupUnreadCount(),

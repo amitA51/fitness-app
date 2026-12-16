@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../../services/coach/messageService';
-import { type ScheduledWorkout, getMySchedule } from '../../services/coach/scheduleService';
+import { getCoachLinkState } from '../../services/coach/coachLinkState';
+import type { ScheduledWorkout } from '../../services/coach/scheduleService';
 import { toLocalDateStr } from '../../utils/dateUtils';
 import { logger } from '../../utils/logger';
 
@@ -36,6 +36,7 @@ export function useCoachPlan(refreshKey = 0): CoachPlan {
           now.getMonth(),
           now.getDate() + COACH_PLAN_LOOKAHEAD_DAYS - 1
         );
+        const { getMySchedule } = await import('../../services/coach/scheduleService');
         const rows = await getMySchedule(toLocalDateStr(now), toLocalDateStr(until));
         if (active) setPlan({ coached: true, rows });
       } catch (err) {

@@ -31,6 +31,8 @@ export function ExercisesPage() {
   const [state, dispatch] = useReducer(exercisesReducer, searchParams, initExercisesState);
 
   const historyById = useMemo(() => buildExerciseHistoryMap(sessions), [sessions]);
+  const performedCount = historyById.size;
+  const performedOnlyActive = state.performedOnly && performedCount > 0;
 
   const filteredExercises = useMemo(
     () =>
@@ -38,16 +40,25 @@ export function ExercisesPage() {
         state.searchQuery,
         state.selectedMuscle,
         state.selectedEquipment,
-        state.cameraOnly
+        state.cameraOnly,
+        performedOnlyActive ? historyById : null
       ),
-    [state.searchQuery, state.selectedMuscle, state.selectedEquipment, state.cameraOnly]
+    [
+      state.searchQuery,
+      state.selectedMuscle,
+      state.selectedEquipment,
+      state.cameraOnly,
+      performedOnlyActive,
+      historyById,
+    ]
   );
 
   const hasActiveFilters =
     Boolean(state.searchQuery.trim()) ||
     state.selectedMuscle !== 'all' ||
     state.selectedEquipment !== 'all' ||
-    state.cameraOnly;
+    state.cameraOnly ||
+    performedOnlyActive;
 
   const visibleExercises = useMemo(
     () => filteredExercises.slice(0, state.visibleCount),
@@ -70,6 +81,10 @@ export function ExercisesPage() {
 
   const handleToggleCameraOnly = useCallback(() => {
     dispatch({ type: 'TOGGLE_CAMERA_ONLY' });
+  }, []);
+
+  const handleTogglePerformedOnly = useCallback(() => {
+    dispatch({ type: 'TOGGLE_PERFORMED_ONLY' });
   }, []);
 
   const handleResetFilters = useCallback(() => {
@@ -167,12 +182,15 @@ export function ExercisesPage() {
           selectedMuscle={state.selectedMuscle}
           selectedEquipment={state.selectedEquipment}
           cameraOnly={state.cameraOnly}
+          performedOnly={performedOnlyActive}
+          performedCount={performedCount}
           filteredCount={filteredExercises.length}
           hasActiveFilters={hasActiveFilters}
           onSearchChange={handleSearchChange}
           onMuscleChange={handleMuscleChange}
           onEquipmentChange={handleEquipmentChange}
           onToggleCameraOnly={handleToggleCameraOnly}
+          onTogglePerformedOnly={handleTogglePerformedOnly}
           onResetFilters={handleResetFilters}
         />
 

@@ -932,9 +932,12 @@ export async function extractErrorDetails(error: unknown): Promise<ExtractedAIEr
 // Singleton provider + streaming helper
 // ----------------------------------------------------------------------------
 
-let currentProvider: AIProvider = new LocalFallbackProvider();
+let currentProvider: AIProvider | null = null;
 
 export function getAIProvider(): AIProvider {
+  if (currentProvider === null) {
+    currentProvider = isSupabaseConfigured() ? new RemoteProvider() : new LocalFallbackProvider();
+  }
   return currentProvider;
 }
 

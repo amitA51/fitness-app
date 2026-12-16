@@ -14,7 +14,6 @@ import {
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { PageLoader } from '../AppPageLoader';
 import { getPageAccent } from '../appPathMeta';
-import { NativePushTapBridge } from '../components/push/NativePushTapBridge';
 import BottomNav from '../components/ui/BottomNav';
 import { ToastContainer } from '../components/ui/GlobalToast';
 import { OfflineIndicator } from '../components/ui/OfflineIndicator';
@@ -30,6 +29,7 @@ import { useIsDesktop } from '../hooks/useMediaQuery';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useStravaAutoSync } from '../hooks/useStravaAutoSync';
 import { getPendingInviteRedirect } from '../services/authContinuation';
+import { getPlatform, isNativePlatform } from '../utils/platform';
 import { cn } from '../utils/styles';
 import { pageLoaderVariant, routeSlideOffset } from './routerHelpers';
 import { useNavigationAccessibility } from './useNavigationAccessibility';
@@ -48,6 +48,11 @@ const LazyKeyboardShortcutsModal = lazy(() =>
   }))
 );
 const LazyWelcomeGuideSheet = lazy(() => import('../components/guidance/WelcomeGuideSheet'));
+const LazyNativePushTapBridge = lazy(() =>
+  import('../components/push/NativePushTapBridge').then((mod) => ({
+    default: mod.NativePushTapBridge,
+  }))
+);
 
 const OPEN_SHORTCUTS_EVENT = 'sparkos:open-shortcuts';
 
@@ -108,6 +113,7 @@ export function AppShell({ RoutesView }: AppShellProps) {
 
   const { isGuest } = useAuth();
   const isDesktop = useIsDesktop();
+  const isIosNative = isNativePlatform() && getPlatform() === 'ios';
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [commandPaletteMounted, setCommandPaletteMounted] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -213,7 +219,11 @@ export function AppShell({ RoutesView }: AppShellProps) {
               >
                 <OfflineIndicator isGuest={isGuest} />
                 <ToastContainer />
-                <NativePushTapBridge />
+                {isIosNative && (
+                  <Suspense fallback={null}>
+                    <LazyNativePushTapBridge />
+                  </Suspense>
+                )}
                 <WelcomeGuideHost />
                 <div className="sr-only" aria-live="polite" aria-atomic="true">
                   {liveAnnouncement}

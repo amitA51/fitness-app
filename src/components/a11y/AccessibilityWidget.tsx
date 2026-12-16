@@ -14,43 +14,26 @@
 // ============================================================================
 
 import { Accessibility } from 'lucide-react';
-import { type JSX, useCallback, useEffect, useId, useState } from 'react';
+import { type JSX, Suspense, lazy, useCallback, useEffect, useId, useState } from 'react';
+import { useMountWhileOpen } from '../../hooks/useMountWhileOpen';
 import { useDismissible } from '../../platform/useDismissible';
 import {
   A11Y_WIDGET_OPEN_EVENT,
-  type ContrastMode,
-  type LineSpacingMode,
   applyA11yPrefsToDocument,
   getA11yPrefs,
   isAnyA11yPrefActive,
-  nextContrastMode,
-  nextLineSpacingMode,
-  nextTextSizePercent,
-  resetA11yPrefs,
-  setA11yPrefs,
   useA11yPrefs,
 } from '../../services/a11yPrefs';
-import { ModalOverlay } from '../ui/ModalOverlay';
-import { AccessibilityPanelBody } from './AccessibilityPanelBody';
 import './accessibility.css';
+
+const LazyAccessibilityModalHost = lazy(() =>
+  import('./AccessibilityModalHost').then((mod) => ({ default: mod.AccessibilityModalHost }))
+);
 
 export interface AccessibilityWidgetProps {
   /** Renders the floating corner trigger button (used on public screens). */
   showFloatingTrigger?: boolean;
 }
-
-const CONTRAST_LABELS: Record<ContrastMode, string> = {
-  off: 'רגיל',
-  high: 'גבוהה',
-  invert: 'היפוך צבעים',
-  mono: 'מונוכרום',
-};
-
-const LINE_SPACING_LABELS: Record<LineSpacingMode, string> = {
-  normal: 'רגיל',
-  '1.6': '1.6',
-  '2.0': '2.0',
-};
 
 export function AccessibilityWidget({
   showFloatingTrigger = false,
@@ -65,7 +48,12 @@ export function AccessibilityWidget({
     setOpen(false);
   }, []);
 
+  const handleToggleOpen = useCallback(() => {
+    setOpen((prev) => !prev);
+  }, []);
+
   const dismissKey = useDismissible(open, handleClose);
+  const panelMounted = useMountWhileOpen(open);
 
   // Safety net: ensure persisted preferences are reflected on <html> after mount
   // if the pre-hydration bootstrap script did not run (e.g. tests or private mode).
@@ -99,53 +87,6 @@ export function AccessibilityWidget({
 
   const anyActive = isAnyA11yPrefActive(prefs);
 
-  const handleToggleLinks = useCallback(() => {
-    const next = !prefs.links;
-    setA11yPrefs({ links: next });
-    setAnnouncement(`הדגשת קישורים: ${next ? 'פעיל' : 'כבוי'}`);
-  }, [prefs.links]);
-
-  const handleToggleHeadings = useCallback(() => {
-    const next = !prefs.headings;
-    setA11yPrefs({ headings: next });
-    setAnnouncement(`הדגשת כותרות: ${next ? 'פעיל' : 'כבוי'}`);
-  }, [prefs.headings]);
-
-  const handleToggleReadableFont = useCallback(() => {
-    const next = !prefs.readableFont;
-    setA11yPrefs({ readableFont: next });
-    setAnnouncement(`גופן קריא: ${next ? 'פעיל' : 'כבוי'}`);
-  }, [prefs.readableFont]);
-
-  const handleToggleReduceMotion = useCallback(() => {
-    const next = !prefs.reduceMotion;
-    setA11yPrefs({ reduceMotion: next });
-    setAnnouncement(`עצירת אנימציות: ${next ? 'פעיל' : 'כבוי'}`);
-  }, [prefs.reduceMotion]);
-
-  const handleCycleContrast = useCallback(() => {
-    const next = nextContrastMode(prefs.contrast);
-    setA11yPrefs({ contrast: next });
-    setAnnouncement(`ניגודיות: ${CONTRAST_LABELS[next]}`);
-  }, [prefs.contrast]);
-
-  const handleCycleTextSize = useCallback(() => {
-    const next = nextTextSizePercent(prefs.textSize);
-    setA11yPrefs({ textSize: next });
-    setAnnouncement(`גודל טקסט: ${next}%`);
-  }, [prefs.textSize]);
-
-  const handleCycleLineSpacing = useCallback(() => {
-    const next = nextLineSpacingMode(prefs.lineSpacing);
-    setA11yPrefs({ lineSpacing: next });
-    setAnnouncement(`מרווח שורות: ${LINE_SPACING_LABELS[next]}`);
-  }, [prefs.lineSpacing]);
-
-  const handleReset = useCallback(() => {
-    resetA11yPrefs();
-    setAnnouncement('הגדרות הנגישות אופסו לברירת המחדל');
-  }, []);
-
   return (
     <>
       {/* Live region rendered OUTSIDE the modal portal so screen-reader
@@ -158,7 +99,7 @@ export function AccessibilityWidget({
         <button
           id="a11y-widget-trigger"
           type="button"
-          onClick={() => setOpen((prev) => !prev)}
+          onClick={handleToggleOpen}
           aria-label="העדפות נגישות (Alt+A)"
           aria-expanded={open}
           aria-controls="a11y-widget-panel"
@@ -170,33 +111,19 @@ export function AccessibilityWidget({
         </button>
       )}
 
-      <ModalOverlay
-        isOpen={open}
-        onClose={handleClose}
-        variant="bottomSheet"
-        desktopMode="drawer"
-        desktopSize="sm"
-        ariaLabelledBy={titleId}
-        ariaDescribedBy={descId}
-      >
-        <AccessibilityPanelBody
-          prefs={prefs}
-          titleId={titleId}
-          descId={descId}
-          dismissKey={dismissKey}
-          contrastLabel={CONTRAST_LABELS[prefs.contrast]}
-          lineSpacingLabel={LINE_SPACING_LABELS[prefs.lineSpacing]}
-          onClose={handleClose}
-          onCycleContrast={handleCycleContrast}
-          onCycleTextSize={handleCycleTextSize}
-          onCycleLineSpacing={handleCycleLineSpacing}
-          onToggleLinks={handleToggleLinks}
-          onToggleHeadings={handleToggleHeadings}
-          onToggleReadableFont={handleToggleReadableFont}
-          onToggleReduceMotion={handleToggleReduceMotion}
-          onReset={handleReset}
-        />
-      </ModalOverlay>
+      {panelMounted && (
+        <Suspense fallback={null}>
+          <LazyAccessibilityModalHost
+            open={open}
+            prefs={prefs}
+            titleId={titleId}
+            descId={descId}
+            dismissKey={dismissKey}
+            onClose={handleClose}
+            onAnnounce={setAnnouncement}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

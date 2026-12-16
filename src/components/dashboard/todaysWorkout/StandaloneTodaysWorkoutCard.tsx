@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../../../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../../../services/coach/messageService';
+import { getCoachLinkState } from '../../../services/coach/coachLinkState';
 import { subscribeToUserTable } from '../../../services/coach/realtime';
 import { getTodaysScheduledWorkouts } from '../../../services/coach/scheduleService';
 import { getCurrentUser } from '../../../services/supabaseAuth';

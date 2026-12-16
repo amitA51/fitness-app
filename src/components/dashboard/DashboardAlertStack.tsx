@@ -1,11 +1,13 @@
-import { memo } from 'react';
+import { Suspense, lazy, memo } from 'react';
 import { CoachMark } from '../guidance/CoachMark';
-import {
-  CoachIntentEntry,
-  DashboardSkeleton,
-  FirstRunHero,
-  InsightErrorChip,
-} from './DashboardCards';
+import { DashboardSkeletonBase, InsightErrorChip } from './DashboardCorePrimitives';
+
+const LazyFirstRunHero = lazy(() =>
+  import('./DashboardCards').then((m) => ({ default: m.FirstRunHero }))
+);
+const LazyCoachIntentEntry = lazy(() =>
+  import('./DashboardCards').then((m) => ({ default: m.CoachIntentEntry }))
+);
 
 export interface DashboardAlertStackProps {
   showNoviceHint: boolean;
@@ -25,6 +27,8 @@ export interface DashboardAlertStackProps {
 /**
  * Status/onboarding stack for the dashboard: renders the novice coach mark,
  * first-load skeleton, empty-state insights error chip, or first-run hero.
+ * Conditional onboarding cards load lazily so returning users do not pay for
+ * `FirstRunHero`, `HoloSlabCard`, `StepPathTimeline`, or `CoachRequestCard`.
  */
 export const DashboardAlertStack = memo(function DashboardAlertStack({
   showNoviceHint,
@@ -49,20 +53,26 @@ export const DashboardAlertStack = memo(function DashboardAlertStack({
       )}
 
       {showSkeleton ? (
-        <DashboardSkeleton hasTemplatesSection={hasTemplatesSection} />
+        <DashboardSkeletonBase hasTemplatesSection={hasTemplatesSection} />
       ) : insightsError && !hasAnySession ? (
         <InsightErrorChip message={insightsError} onRetry={onRetryInsights} />
       ) : !hasAnySession ? (
         <>
-          {hasCoachIntent && <CoachIntentEntry />}
+          {hasCoachIntent && (
+            <Suspense fallback={null}>
+              <LazyCoachIntentEntry />
+            </Suspense>
+          )}
           {!coachLeadsToday && (
             <div className="lg:max-w-2xl lg:mx-auto w-full">
-              <FirstRunHero
-                onStartTemplate={onStartTemplate}
-                onStartEmpty={onStartEmpty}
-                onCardio={onCardio}
-                hasCoach={coached}
-              />
+              <Suspense fallback={null}>
+                <LazyFirstRunHero
+                  onStartTemplate={onStartTemplate}
+                  onStartEmpty={onStartEmpty}
+                  onCardio={onCardio}
+                  hasCoach={coached}
+                />
+              </Suspense>
             </div>
           )}
         </>

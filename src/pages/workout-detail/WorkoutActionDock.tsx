@@ -48,7 +48,7 @@ export function WorkoutActionDock({
           type="button"
           onClick={onRepeat}
           disabled={isRepeating}
-          className="btn-primary focus-ring active:scale-[0.98] motion-reduce:active:scale-100 wd-repeat-btn"
+          className="btn-primary focus-ring wd-repeat-btn"
         >
           <RotateCcw size={17} strokeWidth={2.25} aria-hidden="true" />
           <span>{isRepeating ? 'פותח אימון...' : 'חזרה על האימון'}</span>

@@ -16,7 +16,7 @@ export const ExerciseLibraryCard = memo<ExerciseLibraryCardProps>(({ item, histo
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="ex-card group flex flex-col justify-between gap-3 p-4 h-full text-start w-full active:scale-[0.98] motion-reduce:active:scale-100 focus-ring"
+      className="ex-card group flex flex-col justify-between gap-3 p-4 h-full text-start w-full focus-ring"
     >
       <div className="flex flex-col gap-2.5 w-full min-w-0">
         {/* Title row */}

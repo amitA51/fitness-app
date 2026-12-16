@@ -18,7 +18,7 @@ vi.mock('../../../hooks/useUnreadMessages', () => ({
   useUnreadMessages: () => 0,
 }));
 
-vi.mock('../../../services/coach/messageService', () => ({
+vi.mock('../../../services/coach/coachLinkState', () => ({
   getCoachLinkState: vi.fn().mockResolvedValue({ coachIds: [] }),
 }));
 

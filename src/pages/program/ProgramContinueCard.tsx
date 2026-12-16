@@ -1,6 +1,7 @@
 import { PartyPopper, Play } from 'lucide-react';
 import { BBT_PROGRAM_METADATA, getProgramDayMetadata } from '../../data/bbtProgramMetadata';
 import type { TrainingDay } from '../../services/programProgressService';
+import { HE_NOUNS, pluralizeHe } from '../../utils/pluralizeHe';
 import './program.css';
 
 interface ProgramContinueCardProps {
@@ -48,10 +49,17 @@ export function ProgramContinueCard({
           · {day.dayHe}
         </h2>
         <div className="prog-continue-card__meta">
-          <span className="kinetic-number" dir="ltr">
-            {day.exerciseCount}
-          </span>{' '}
-          תרגילים · {day.blockHe}
+          {day.exerciseCount === 1 ? (
+            pluralizeHe(1, HE_NOUNS.exercise)
+          ) : (
+            <>
+              <span className="kinetic-number" dir="ltr">
+                {day.exerciseCount}
+              </span>{' '}
+              {HE_NOUNS.exercise.many}
+            </>
+          )}{' '}
+          · {day.blockHe}
         </div>
       </div>
       <div className="prog-continue-card__cta-wrap">

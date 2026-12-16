@@ -158,7 +158,7 @@ export const ExerciseCueNoteCard = memo(function ExerciseCueNoteCard({
         <button
           type="button"
           onClick={handleStartEdit}
-          className="ex-cue-empty-btn focus-ring w-full text-start px-3.5 py-2.5 text-sm transition-colors"
+          className="ex-cue-empty-btn focus-ring w-full text-start px-3.5 py-2.5 text-sm"
         >
           הוסיפו כיוון מכונה או דגש טכני (למשל: מושב בגובה 4 · אחיזה צרה)
         </button>

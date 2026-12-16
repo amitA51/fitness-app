@@ -1,8 +1,9 @@
 // VideoAnalysisPanel — pick a clip of one set from the gallery; the same rules
 // as the live camera walk it frame by frame on the device.
-import { Bot, Film, ListChecks, RotateCcw, Square } from 'lucide-react';
+import { Bot, Check, Film, ListChecks, RotateCcw, Share2, Square } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { computeSetFormScore } from '../../services/formCheck/formScore';
+import type { FormReportCardData } from '../../services/formCheck/formReportCard';
+import { computeSetFormScore, faultPenalty } from '../../services/formCheck/formScore';
 import { faultsOf, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import { readFormCheckPrefs } from '../../services/formCheck/prefs';
@@ -10,8 +11,9 @@ import {
   computeVelocityFatigue,
   formCheckReport,
   resultLine,
+  tempoInsight,
 } from '../../services/formCheck/report';
-import type { MoveKind } from '../../services/formCheck/rules';
+import { type MoveKind, RULE, type RuleId, byRank } from '../../services/formCheck/rules';
 import {
   FormCheckError,
   type RecordedRep,
@@ -117,6 +119,194 @@ const VideoDebriefMetrics = memo<{ reps: readonly RecordedRep[] }>(({ reps }) =>
 
 VideoDebriefMetrics.displayName = 'VideoDebriefMetrics';
 
+type Phase = 'pick' | 'running' | 'done' | 'error';
+type ShareStatus = 'idle' | 'busy' | 'shared' | 'downloaded';
+
+function pickTopVideoFault(reps: readonly RecordedRep[]): RuleId | null {
+  const counts = new Map<RuleId, number>();
+  for (const r of reps) {
+    if (r.judged === false || r.unclear) continue;
+    for (const id of new Set<RuleId>(r.faults)) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  if (counts.size === 0) return null;
+  let bestId: RuleId | null = null;
+  let bestCount = -1;
+  for (const [id, n] of counts) {
+    if (
+      n > bestCount ||
+      (n === bestCount && bestId !== null && RULE[id].rank < RULE[bestId].rank)
+    ) {
+      bestId = id;
+      bestCount = n;
+    }
+  }
+  return bestId;
+}
+
+function buildVideoReportCardData(
+  result: VideoResult,
+  exerciseName: string,
+  hold: boolean,
+  total: number,
+  dateIso: string
+): FormReportCardData {
+  if (hold) {
+    const uniqueFaults = byRank([...new Set<RuleId>(result.cues.map((c) => c.id))]);
+    const deduction = uniqueFaults.reduce((sum, id) => sum + faultPenalty(id) * 0.6, 0);
+    const score = Math.round(Math.min(100, Math.max(0, 100 - deduction)));
+    const topId = uniqueFaults[0] ?? null;
+    const takeawayHe = topId
+      ? `${RULE[topId].name} — ${RULE[topId].cue}`
+      : 'החזקה יציבה ושליטה טובה לאורך כל הסט';
+    return {
+      exerciseName,
+      score,
+      holdSeconds: total,
+      tempoAvgS: null,
+      rirEstimateHe: null,
+      rirZone: null,
+      barPath: null,
+      takeawayHe,
+      date: dateIso,
+    };
+  }
+
+  const scoreData = computeSetFormScore(result.reps);
+  const tempo = tempoInsight(result.reps);
+  let judgedReps = 0;
+  let cleanReps = 0;
+  for (const r of result.reps) {
+    if (r.judged !== false && !r.unclear) {
+      judgedReps += 1;
+      if (r.faults.length === 0) cleanReps += 1;
+    }
+  }
+
+  const topFaultId = pickTopVideoFault(result.reps);
+  let takeawayHe: string;
+  if (topFaultId) {
+    const rule = RULE[topFaultId];
+    takeawayHe = `${rule.name} — ${rule.cue}`;
+  } else if (scoreData.score !== null && scoreData.score >= 90) {
+    takeawayHe = 'טכניקה נקייה ויציבה לאורך כל הסט';
+  } else if (scoreData.score !== null) {
+    takeawayHe = 'שליטה טובה בטווח התנועה — כדאי לשמור על קצב אחיד';
+  } else {
+    takeawayHe = 'נספר מהזווית שצולמה — צילום מהצד או מלפנים נותן ציון טכניקה מלא';
+  }
+
+  return {
+    exerciseName,
+    score: scoreData.score,
+    ...(judgedReps > 0 ? { cleanReps, judgedReps } : {}),
+    ...(result.reps.length > 0 ? { totalReps: result.reps.length } : {}),
+    tempoAvgS: scoreData.tempoAvgS,
+    avgEccentricS: scoreData.avgEccentricS,
+    avgConcentricS: scoreData.avgConcentricS,
+    rirEstimateHe: tempo?.rirEstimateHe ?? scoreData.rirEstimateHe ?? null,
+    rirZone: tempo?.rirZone ?? scoreData.rirZone ?? null,
+    barPath: result.barPath ?? null,
+    takeawayHe,
+    date: dateIso,
+  };
+}
+
+async function exportVideoReportCard(payload: FormReportCardData) {
+  const { shareOrDownloadFormReportCard } = await import('../../services/formCheck/formReportCard');
+  return shareOrDownloadFormReportCard(payload);
+}
+
+interface VideoActionBarProps {
+  phase: Phase;
+  hasResult: boolean;
+  total: number;
+  hold: boolean;
+  canLog: boolean;
+  filled: boolean;
+  hasAskCoach: boolean;
+  shareStatus: ShareStatus;
+  onStop: () => void;
+  onLog: () => void;
+  onShare: () => void;
+  onAskCoach: () => void;
+  onPickFile: () => void;
+}
+
+const VideoActionBar = memo<VideoActionBarProps>(
+  ({
+    phase,
+    hasResult,
+    total,
+    hold,
+    canLog,
+    filled,
+    hasAskCoach,
+    shareStatus,
+    onStop,
+    onLog,
+    onShare,
+    onAskCoach,
+    onPickFile,
+  }) => {
+    const shareDone = shareStatus === 'shared' || shareStatus === 'downloaded';
+    const shareLabel =
+      shareStatus === 'busy'
+        ? 'יוצר דוח...'
+        : shareStatus === 'shared'
+          ? 'הדוח שותף'
+          : shareStatus === 'downloaded'
+            ? 'הדוח הורד'
+            : 'שיתוף דוח';
+
+    return (
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {phase === 'running' && (
+          <PillButton onClick={onStop}>
+            <Square size={16} aria-hidden />
+            לעצור ולראות תוצאה
+          </PillButton>
+        )}
+        {phase === 'done' && total > 0 && canLog && (
+          <PillButton primary={!filled} disabled={filled} onClick={onLog}>
+            <ListChecks size={18} aria-hidden />
+            {filled ? 'נרשם בסט' : `לרשום ${total} ${hold ? 'שניות' : 'חזרות'} בסט`}
+          </PillButton>
+        )}
+        {phase === 'done' && hasResult && total > 0 && (
+          <PillButton
+            onClick={onShare}
+            disabled={shareStatus === 'busy'}
+            className={shareDone ? 'fc-pill-btn--share-done' : undefined}
+          >
+            {shareDone ? <Check size={18} aria-hidden /> : <Share2 size={18} aria-hidden />}
+            {shareLabel}
+          </PillButton>
+        )}
+        {phase === 'done' && hasResult && hasAskCoach && (
+          <PillButton onClick={onAskCoach}>
+            <Bot size={18} aria-hidden />
+            לשאול את המאמן
+          </PillButton>
+        )}
+        {phase !== 'running' && (
+          <PillButton primary={phase === 'pick'} onClick={onPickFile}>
+            {phase === 'pick' ? (
+              <Film size={18} aria-hidden />
+            ) : (
+              <RotateCcw size={18} aria-hidden />
+            )}
+            {phase === 'pick' ? 'בחירת סרטון' : 'סרטון אחר'}
+          </PillButton>
+        )}
+      </div>
+    );
+  }
+);
+
+VideoActionBar.displayName = 'VideoActionBar';
+
 interface VideoAnalysisPanelProps {
   exerciseName: string;
   kind: MoveKind;
@@ -125,8 +315,6 @@ interface VideoAnalysisPanelProps {
   onCount: (value: number) => void;
   onAskCoach?: (report: string) => void;
 }
-
-type Phase = 'pick' | 'running' | 'done' | 'error';
 
 export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
   ({ exerciseName, kind, canLog, onCount, onAskCoach }) => {
@@ -144,11 +332,18 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
     const [result, setResult] = useState<VideoResult | null>(null);
     const [selected, setSelected] = useState<number | null>(null);
     const [filled, setFilled] = useState(false);
+    const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+    const [completedAtIso, setCompletedAtIso] = useState('');
+    const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const release = useCallback(() => {
       generation.current += 1;
       runRef.current?.release();
       runRef.current = null;
+      if (shareTimerRef.current) {
+        clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = null;
+      }
     }, []);
     useEffect(() => release, [release]);
 
@@ -163,6 +358,8 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
         setResult(null);
         setSelected(null);
         setFilled(false);
+        setShareStatus('idle');
+        setCompletedAtIso('');
         setCount(0);
         setProgress(0);
         try {
@@ -199,9 +396,11 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
           const total = hold
             ? r.sets.reduce((n, s) => n + (s.mode === 'hold' ? s.seconds : 0), 0)
             : r.reps.length;
+          const finishedIso = new Date().toISOString();
+          setCompletedAtIso(finishedIso);
           if (total > 0) {
             saveFormCheck({
-              at: new Date().toISOString(),
+              at: finishedIso,
               exercise: exerciseName,
               source: 'video',
               reps: hold ? 0 : r.reps.length,
@@ -243,6 +442,53 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
         ? result.sets.reduce((n, s) => n + (s.mode === 'hold' ? s.seconds : 0), 0)
         : result.reps.length
       : 0;
+
+    const handleStop = useCallback(() => {
+      runRef.current?.stop();
+    }, []);
+
+    const handleLog = useCallback(() => {
+      onCount(total);
+      setFilled(true);
+    }, [onCount, total]);
+
+    const handleShare = useCallback(() => {
+      if (!result || total <= 0 || shareStatus === 'busy') return;
+      const gen = generation.current;
+      setShareStatus('busy');
+      const payload = buildVideoReportCardData(
+        result,
+        exerciseName,
+        hold,
+        total,
+        completedAtIso || new Date().toISOString()
+      );
+      void exportVideoReportCard(payload)
+        .then((outcome) => {
+          if (generation.current !== gen) return;
+          if (outcome === 'shared' || outcome === 'downloaded') {
+            setShareStatus(outcome);
+            if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+            shareTimerRef.current = setTimeout(() => {
+              if (generation.current === gen) setShareStatus('idle');
+            }, 2600);
+          } else {
+            setShareStatus('idle');
+          }
+        })
+        .catch(() => {
+          if (generation.current === gen) setShareStatus('idle');
+        });
+    }, [completedAtIso, exerciseName, hold, result, shareStatus, total]);
+
+    const handleAskCoach = useCallback(() => {
+      if (!result || !onAskCoach) return;
+      onAskCoach(formCheckReport(result, exerciseName));
+    }, [exerciseName, onAskCoach, result]);
+
+    const handlePickFile = useCallback(() => {
+      fileRef.current?.click();
+    }, []);
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0 }}>
@@ -357,43 +603,21 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {phase === 'running' && (
-            <PillButton onClick={() => runRef.current?.stop()}>
-              <Square size={16} aria-hidden />
-              לעצור ולראות תוצאה
-            </PillButton>
-          )}
-          {phase === 'done' && total > 0 && canLog && (
-            <PillButton
-              primary={!filled}
-              disabled={filled}
-              onClick={() => {
-                onCount(total);
-                setFilled(true);
-              }}
-            >
-              <ListChecks size={18} aria-hidden />
-              {filled ? 'נרשם בסט' : `לרשום ${total} ${hold ? 'שניות' : 'חזרות'} בסט`}
-            </PillButton>
-          )}
-          {phase === 'done' && result && onAskCoach && (
-            <PillButton onClick={() => onAskCoach(formCheckReport(result, exerciseName))}>
-              <Bot size={18} aria-hidden />
-              לשאול את המאמן
-            </PillButton>
-          )}
-          {phase !== 'running' && (
-            <PillButton primary={phase === 'pick'} onClick={() => fileRef.current?.click()}>
-              {phase === 'pick' ? (
-                <Film size={18} aria-hidden />
-              ) : (
-                <RotateCcw size={18} aria-hidden />
-              )}
-              {phase === 'pick' ? 'בחירת סרטון' : 'סרטון אחר'}
-            </PillButton>
-          )}
-        </div>
+        <VideoActionBar
+          phase={phase}
+          hasResult={result !== null}
+          total={total}
+          hold={hold}
+          canLog={canLog}
+          filled={filled}
+          hasAskCoach={Boolean(onAskCoach)}
+          shareStatus={shareStatus}
+          onStop={handleStop}
+          onLog={handleLog}
+          onShare={handleShare}
+          onAskCoach={handleAskCoach}
+          onPickFile={handlePickFile}
+        />
       </div>
     );
   }

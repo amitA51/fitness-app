@@ -454,13 +454,15 @@ export function filterAndSortCatalog(
   searchQuery: string,
   selectedMuscle: string,
   selectedEquipment: string,
-  cameraOnly: boolean
+  cameraOnly: boolean,
+  performedIds?: ReadonlySet<string> | ReadonlyMap<string, ExerciseHistorySummary> | null
 ): CatalogItem[] {
   const query = normalizeQuery(searchQuery);
 
   const matches: CatalogItem[] = [];
   for (const item of CATALOG_ITEMS) {
     if (cameraOnly && item.formCheckKind === null) continue;
+    if (performedIds && !performedIds.has(item.id)) continue;
     if (!matchesMuscleFilter(selectedMuscle, item.raw)) continue;
     if (selectedEquipment !== 'all' && item.equipmentKey !== selectedEquipment) continue;
     if (query && !item.searchableText.includes(query)) continue;

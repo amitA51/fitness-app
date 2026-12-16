@@ -10,9 +10,8 @@
 
 import { m } from 'framer-motion';
 import { BarChart2, Clock, Dumbbell, TrendingUp } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { WorkoutDebriefCard } from '../components/ai/WorkoutDebriefCard';
 import { WorkoutComparison } from '../components/fitness/WorkoutComparison';
 import EmptyState from '../components/ui/EmptyState';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -21,7 +20,6 @@ import { formatDuration, formatVolume } from '../utils/dateUtils';
 import { HE_NOUNS, pluralizeHe } from '../utils/pluralizeHe';
 import { computeSessionStats } from '../utils/workoutMath';
 import { type WorkoutShareStats, canNativeShareCard } from '../utils/workoutShareCard';
-import CardioDetail from './cardio/CardioDetail';
 import { DebriefErrorBoundary } from './workout-detail/DebriefErrorBoundary';
 import { DetailSkeleton } from './workout-detail/DetailSkeleton';
 import { ExerciseCard } from './workout-detail/ExerciseCard';
@@ -43,6 +41,13 @@ import { useWorkoutDetailActions } from './workout-detail/useWorkoutDetailAction
 import './workout-detail/workoutDetail.css';
 
 export { REPEAT_WORKOUT_TEMPLATE_ID };
+
+const CardioDetail = lazy(() => import('./cardio/CardioDetail'));
+const WorkoutDebriefCard = lazy(() =>
+  import('../components/ai/WorkoutDebriefCard').then((mod) => ({
+    default: mod.WorkoutDebriefCard ?? mod.default,
+  }))
+);
 
 const STAT_CLOCK_ICON = <Clock size={14} aria-hidden="true" />;
 const STAT_DUMBBELL_ICON = <Dumbbell size={14} aria-hidden="true" />;
@@ -120,7 +125,11 @@ export default function WorkoutDetail() {
 
   // A run / ride / swim has its own screen: distance, pace, splits, route.
   if (isCardioSession(session)) {
-    return <CardioDetail session={session} justSaved={justSaved} onBack={goBack} />;
+    return (
+      <Suspense fallback={<DetailSkeleton />}>
+        <CardioDetail session={session} justSaved={justSaved} onBack={goBack} />
+      </Suspense>
+    );
   }
 
   const { totalSets, totalReps } = sessionStats;
@@ -205,7 +214,9 @@ export default function WorkoutDetail() {
 
             {/* AI Post-Workout Debrief Card */}
             <DebriefErrorBoundary>
-              <WorkoutDebriefCard session={session} previousSession={previousSession} />
+              <Suspense fallback={null}>
+                <WorkoutDebriefCard session={session} previousSession={previousSession} />
+              </Suspense>
             </DebriefErrorBoundary>
 
             {/* Next-time insight & Notes */}

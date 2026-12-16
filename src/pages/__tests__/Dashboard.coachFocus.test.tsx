@@ -63,7 +63,7 @@ vi.mock('../../services/workoutDb', () => ({ getWorkoutTemplates: async () => []
 vi.mock('../../services/dataEvents', () => ({ onWorkoutSaved: () => () => undefined }));
 vi.mock('../../services/supabaseAuth', () => ({ getCurrentUser: () => pending() }));
 vi.mock('../../services/coach/relationshipService', () => ({ listMyCoaches: () => pending() }));
-vi.mock('../../services/coach/messageService', () => ({
+vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: async () => ({
     links: state.coachIds.map((coachId) => ({ coachId, clientId: 'me' })),
     coachIds: state.coachIds,
@@ -211,7 +211,7 @@ describe('Dashboard home decision for a coached trainee (T-165)', () => {
     renderHome();
 
     await waitFor(() => expect(getMySchedule).toHaveBeenCalled());
-    expect(screen.getByText('מה עושים עכשיו?')).toBeInTheDocument();
+    expect(await screen.findByText('מה עושים עכשיו?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /בחרו תבנית מוכנה/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'בחירת אימון אחר' })).toBeNull();
     expect(screen.getByTestId('masthead').textContent).toBe('');
@@ -231,7 +231,7 @@ describe('Dashboard home decision for a coached trainee (T-165)', () => {
     );
     // Everything else is the usual calm state, minus the coach-code link a
     // coached trainee has no use for.
-    expect(screen.getByText('מה עושים עכשיו?')).toBeInTheDocument();
+    expect(await screen.findByText('מה עושים עכשיו?')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /יש לכם קוד מאמן/ })).toBeNull();
   });
 
@@ -261,7 +261,7 @@ describe('Dashboard home decision for a coached trainee (T-165)', () => {
 
     await waitFor(() => expect(getMySchedule).toHaveBeenCalled());
     expect(screen.getByTestId('masthead').textContent).toBe('');
-    expect(screen.getByText('מה עושים עכשיו?')).toBeInTheDocument();
+    expect(await screen.findByText('מה עושים עכשיו?')).toBeInTheDocument();
   });
 
   it('not coached: unchanged, and the schedule is never read', async () => {

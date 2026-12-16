@@ -74,4 +74,35 @@ describe('FormCheckPrefsCard', () => {
     render(<FormCheckPrefsCard />);
     expect(screen.getByText('כיול אישי: תרגיל אחד')).toBeInTheDocument();
   });
+
+  it('displays per-exercise calibration chips and resets a single exercise without clearing others', async () => {
+    recordSetCalibration('bench', CLEAN_SAMPLE, '2026-12-15T10:00:00.000Z');
+    recordSetCalibration('bench', CLEAN_SAMPLE, '2026-12-16T10:00:00.000Z');
+    recordSetCalibration('squat', CLEAN_SAMPLE, '2026-12-14T10:00:00.000Z');
+
+    render(<FormCheckPrefsCard />);
+    expect(screen.getByText('כיול אישי: 2 תרגילים')).toBeInTheDocument();
+
+    const list = screen.getByRole('list', { name: 'תרגילים מכוילים אישית' });
+    expect(list).toHaveTextContent('לחיצת חזה');
+    expect(list).toHaveTextContent('2 סטים');
+    expect(list).toHaveTextContent('סקוואט');
+    expect(list).toHaveTextContent('סט אחד');
+
+    const removeBenchBtn = screen.getByRole('button', { name: 'הסרת כיול אישי: לחיצת חזה' });
+    expect(removeBenchBtn.className).toContain('min-h-[44px]');
+
+    await userEvent.click(removeBenchBtn);
+
+    const remaining = readAllCalibrations();
+    expect(remaining.bench).toBeUndefined();
+    expect(remaining.squat).toBeDefined();
+    expect(screen.getByText('כיול אישי: תרגיל אחד')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'הסרת כיול אישי: לחיצת חזה' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'הסרת כיול אישי: סקוואט' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'הסרת כיול אישי: סקוואט' }));
+    expect(Object.keys(readAllCalibrations())).toHaveLength(0);
+    expect(screen.getByText('יישמר אוטומטית אחרי סט נקי')).toBeInTheDocument();
+  });
 });

@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
-import { getGroupUnreadCount } from '../services/coach/groupMessageService';
 import {
   getCoachLinkState,
-  getUnreadCount,
   hasMessagingPeers,
   invalidateCoachLinkStateIfNoLinks,
-} from '../services/coach/messageService';
+} from '../services/coach/coachLinkState';
 import { getCurrentUser } from '../services/supabaseAuth';
 
 /**
@@ -32,8 +30,16 @@ const countFor = async (userId: string): Promise<number> => {
   if (!hasMessagingPeers(link)) return 0;
 
   const [direct, group] = await Promise.all([
-    link.links.length > 0 ? getUnreadCount(link.links).catch(() => 0) : 0,
-    link.hasGroups ? getGroupUnreadCount().catch(() => 0) : 0,
+    link.links.length > 0
+      ? import('../services/coach/messageService')
+          .then((m) => m.getUnreadCount(link.links))
+          .catch(() => 0)
+      : 0,
+    link.hasGroups
+      ? import('../services/coach/groupMessageService')
+          .then((m) => m.getGroupUnreadCount())
+          .catch(() => 0)
+      : 0,
   ]);
   return direct + group;
 };

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import type { AIContext } from '../../services/ai/contextBuilder';
+import type { FormCheckEntry } from '../../services/formCheck/history';
 import { type QuickPromptIcon, buildQuickPrompts } from './quickPrompts';
 import './ai-components.css';
 
@@ -26,6 +27,8 @@ export interface QuickPromptBarProps {
   context: AIContext | null;
   /** Optional stalled lift name (e.g. from progressAnswer / plateauDetector). */
   stalledExercise?: string | null;
+  /** Optional recent camera form checks (defaults to localStorage history). */
+  recentFormChecks?: readonly FormCheckEntry[] | null;
   /** Invoked when a chip is tapped. */
   onSelect: (prompt: string) => void;
   /** Disables interaction while a reply is streaming. */
@@ -44,7 +47,7 @@ function PromptChipIcon({ icon, priority }: { icon?: QuickPromptIcon; priority?:
     'aria-hidden': true as const,
     style: { color, flexShrink: 0 },
   };
-  if (priority || icon === 'signal') return <Sparkles {...props} />;
+  if (icon === 'signal' || (priority && !icon)) return <Sparkles {...props} />;
   switch (icon) {
     case 'form-check':
       return <Camera {...props} />;
@@ -64,14 +67,15 @@ function PromptChipIcon({ icon, priority }: { icon?: QuickPromptIcon; priority?:
 export const QuickPromptBar = memo(function QuickPromptBar({
   context,
   stalledExercise,
+  recentFormChecks,
   onSelect,
   disabled = false,
   layout = 'wrap',
   ariaLabel = 'שאלות מהירות למאמן',
 }: QuickPromptBarProps) {
   const prompts = useMemo(
-    () => buildQuickPrompts(context, stalledExercise),
-    [context, stalledExercise]
+    () => buildQuickPrompts(context, stalledExercise, recentFormChecks),
+    [context, stalledExercise, recentFormChecks]
   );
 
   const isScroll = layout === 'scroll';

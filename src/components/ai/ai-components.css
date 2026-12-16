@@ -159,8 +159,8 @@
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
-  transition: transform 140ms var(--ease-out), background-color 150ms ease, border-color 150ms ease,
-    opacity 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 
 .ai-btn-primary {
@@ -301,7 +301,7 @@
   font-size: 12px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), opacity 150ms ease;
+  transition: transform 140ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 
 .ai-answer-footer__btn:disabled {
@@ -363,7 +363,8 @@
   white-space: normal;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform
+    140ms var(--ease-out);
 }
 
 .ai-prompt-chip--priority {
@@ -388,6 +389,10 @@
 @media (hover: hover) and (pointer: fine) {
   .ai-prompt-chip:hover:not(:disabled) {
     background: var(--fs-surface-2);
+  }
+  .ai-prompt-chip--priority:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fs-accent) 20%, var(--fs-surface));
+    border-color: color-mix(in srgb, var(--fs-accent) 60%, var(--color-border));
   }
 }
 
@@ -557,7 +562,8 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform
+    140ms var(--ease-out);
 }
 
 .ai-builder-chip--selected {
@@ -704,7 +710,7 @@
   justify-content: center;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), background-color 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 .ai-builder-stepper-btn:disabled {
@@ -714,6 +720,12 @@
 
 .ai-builder-stepper-btn:active:not(:disabled) {
   transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-builder-stepper-btn:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
 }
 
 .ai-builder-remove-btn {
@@ -729,7 +741,8 @@
   flex-shrink: 0;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms
+    var(--ease-out);
 }
 
 .ai-builder-remove-btn:active {
@@ -762,7 +775,8 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform
+    140ms var(--ease-out);
 }
 
 .ai-coach-header-btn--primary {
@@ -797,11 +811,17 @@
   color: var(--fs-ink);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 140ms var(--ease-out), background-color 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 .ai-coach-icon-close:active {
   transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-coach-icon-close:hover {
+    background: var(--color-surface-hover);
+  }
 }
 
 .ai-coach-conv-list {
@@ -845,10 +865,21 @@
   gap: 2px;
   text-align: start;
   touch-action: manipulation;
+  transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
 .ai-coach-conv-select:disabled {
   cursor: not-allowed;
+}
+
+.ai-coach-conv-select:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-coach-conv-item:not(.ai-coach-conv-item--active) .ai-coach-conv-select:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
 }
 
 .ai-coach-conv-delete {
@@ -864,6 +895,8 @@
   cursor: pointer;
   opacity: 0.85;
   touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms
+    var(--ease-out), opacity 150ms var(--ease-out);
 }
 
 .ai-coach-conv-item--active .ai-coach-conv-delete {
@@ -873,6 +906,18 @@
 .ai-coach-conv-delete:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.ai-coach-conv-delete:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-coach-conv-delete:hover:not(:disabled) {
+    background: var(--color-error-muted);
+    color: var(--color-error-fg);
+    opacity: 1;
+  }
 }
 
 .ai-coach-gate-icon {
@@ -947,7 +992,8 @@
   text-align: start;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform
+    140ms var(--ease-out);
 }
 
 .ai-coach-starter-card:disabled {
@@ -1054,7 +1100,8 @@
   margin-block: -10px;
   margin-inline-end: -8px;
   touch-action: manipulation;
-  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 140ms
+    var(--ease-out);
 }
 
 .ai-coach-copy-btn--copied {
@@ -1099,7 +1146,7 @@
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
 .ai-coach-scroll-pill:active {
@@ -1196,10 +1243,23 @@ html.a11y-contrast-high .ai-prompt-chip,
 html.high-contrast .ai-builder-chip,
 html.a11y-contrast-high .ai-builder-chip,
 html.high-contrast .ai-builder-input,
-html.a11y-contrast-high .ai-builder-input {
+html.a11y-contrast-high .ai-builder-input,
+html.high-contrast .ai-builder-stepper-btn,
+html.a11y-contrast-high .ai-builder-stepper-btn,
+html.high-contrast .ai-coach-header-btn,
+html.a11y-contrast-high .ai-coach-header-btn,
+html.high-contrast .ai-coach-scroll-pill,
+html.a11y-contrast-high .ai-coach-scroll-pill,
+html.high-contrast .ai-coach-conv-item,
+html.a11y-contrast-high .ai-coach-conv-item {
   border-width: 2px;
   border-color: var(--fs-edge);
   box-shadow: none;
+}
+
+html.high-contrast .ai-prompt-chip--priority,
+html.a11y-contrast-high .ai-prompt-chip--priority {
+  border-color: var(--fs-accent);
 }
 
 html.high-contrast .ai-coach-telemetry,
@@ -1212,6 +1272,28 @@ html.a11y-contrast-high .ai-coach-telemetry {
    ---------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
+  .ai-btn-primary,
+  .ai-btn-secondary,
+  .ai-btn-outline,
+  .ai-btn-ghost,
+  .ai-btn-stop,
+  .ai-btn-refresh,
+  .ai-btn-link,
+  .ai-answer-footer__btn,
+  .ai-prompt-chip,
+  .ai-builder-chip,
+  .ai-builder-stepper-btn,
+  .ai-builder-remove-btn,
+  .ai-coach-header-btn,
+  .ai-coach-icon-close,
+  .ai-coach-conv-select,
+  .ai-coach-conv-delete,
+  .ai-coach-starter-card,
+  .ai-coach-copy-btn,
+  .ai-coach-scroll-pill {
+    transition: none;
+  }
+
   .ai-btn-primary:active,
   .ai-btn-secondary:active,
   .ai-btn-outline:active,
@@ -1226,11 +1308,54 @@ html.a11y-contrast-high .ai-coach-telemetry {
   .ai-builder-remove-btn:active,
   .ai-coach-header-btn:active,
   .ai-coach-icon-close:active,
+  .ai-coach-conv-select:active,
+  .ai-coach-conv-delete:active,
   .ai-coach-starter-card:active,
   .ai-coach-copy-btn:active,
   .ai-coach-scroll-pill:active {
     transform: none;
   }
+}
+
+html.reduce-motion .ai-btn-primary,
+html.a11y-reduce-motion .ai-btn-primary,
+html.reduce-motion .ai-btn-secondary,
+html.a11y-reduce-motion .ai-btn-secondary,
+html.reduce-motion .ai-btn-outline,
+html.a11y-reduce-motion .ai-btn-outline,
+html.reduce-motion .ai-btn-ghost,
+html.a11y-reduce-motion .ai-btn-ghost,
+html.reduce-motion .ai-btn-stop,
+html.a11y-reduce-motion .ai-btn-stop,
+html.reduce-motion .ai-btn-refresh,
+html.a11y-reduce-motion .ai-btn-refresh,
+html.reduce-motion .ai-btn-link,
+html.a11y-reduce-motion .ai-btn-link,
+html.reduce-motion .ai-answer-footer__btn,
+html.a11y-reduce-motion .ai-answer-footer__btn,
+html.reduce-motion .ai-prompt-chip,
+html.a11y-reduce-motion .ai-prompt-chip,
+html.reduce-motion .ai-builder-chip,
+html.a11y-reduce-motion .ai-builder-chip,
+html.reduce-motion .ai-builder-stepper-btn,
+html.a11y-reduce-motion .ai-builder-stepper-btn,
+html.reduce-motion .ai-builder-remove-btn,
+html.a11y-reduce-motion .ai-builder-remove-btn,
+html.reduce-motion .ai-coach-header-btn,
+html.a11y-reduce-motion .ai-coach-header-btn,
+html.reduce-motion .ai-coach-icon-close,
+html.a11y-reduce-motion .ai-coach-icon-close,
+html.reduce-motion .ai-coach-conv-select,
+html.a11y-reduce-motion .ai-coach-conv-select,
+html.reduce-motion .ai-coach-conv-delete,
+html.a11y-reduce-motion .ai-coach-conv-delete,
+html.reduce-motion .ai-coach-starter-card,
+html.a11y-reduce-motion .ai-coach-starter-card,
+html.reduce-motion .ai-coach-copy-btn,
+html.a11y-reduce-motion .ai-coach-copy-btn,
+html.reduce-motion .ai-coach-scroll-pill,
+html.a11y-reduce-motion .ai-coach-scroll-pill {
+  transition: none;
 }
 
 html.reduce-motion .ai-btn-primary:active,
@@ -1247,12 +1372,28 @@ html.reduce-motion .ai-btn-refresh:active,
 html.a11y-reduce-motion .ai-btn-refresh:active,
 html.reduce-motion .ai-btn-link:active,
 html.a11y-reduce-motion .ai-btn-link:active,
+html.reduce-motion .ai-answer-footer__btn:active,
+html.a11y-reduce-motion .ai-answer-footer__btn:active,
 html.reduce-motion .ai-prompt-chip:active,
 html.a11y-reduce-motion .ai-prompt-chip:active,
 html.reduce-motion .ai-builder-chip:active,
 html.a11y-reduce-motion .ai-builder-chip:active,
+html.reduce-motion .ai-builder-stepper-btn:active,
+html.a11y-reduce-motion .ai-builder-stepper-btn:active,
+html.reduce-motion .ai-builder-remove-btn:active,
+html.a11y-reduce-motion .ai-builder-remove-btn:active,
+html.reduce-motion .ai-coach-header-btn:active,
+html.a11y-reduce-motion .ai-coach-header-btn:active,
+html.reduce-motion .ai-coach-icon-close:active,
+html.a11y-reduce-motion .ai-coach-icon-close:active,
+html.reduce-motion .ai-coach-conv-select:active,
+html.a11y-reduce-motion .ai-coach-conv-select:active,
+html.reduce-motion .ai-coach-conv-delete:active,
+html.a11y-reduce-motion .ai-coach-conv-delete:active,
 html.reduce-motion .ai-coach-starter-card:active,
 html.a11y-reduce-motion .ai-coach-starter-card:active,
+html.reduce-motion .ai-coach-copy-btn:active,
+html.a11y-reduce-motion .ai-coach-copy-btn:active,
 html.reduce-motion .ai-coach-scroll-pill:active,
 html.a11y-reduce-motion .ai-coach-scroll-pill:active {
   transform: none;

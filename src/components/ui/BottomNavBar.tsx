@@ -1,15 +1,15 @@
 import { LayoutGroup } from 'framer-motion';
 import { MessageSquare, MoreHorizontal } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCoach } from '../../contexts/CoachContext';
 import { useScrollContainer } from '../../contexts/ScrollContainerContext';
+import { useMountWhileOpen } from '../../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { DUR, FRAMER_EASE } from '../../lib/motionTokens';
 import { triggerHapticEffect } from '../../utils/haptics';
 import { prefetchRoute } from '../../utils/routePrefetch';
-import { BottomNavMoreSheet } from './BottomNavMoreSheet';
 import { BottomNavTabVisual } from './BottomNavTabVisual';
 import {
   COACH_MAIN_TABS,
@@ -21,6 +21,10 @@ import {
   scrollMainToTop,
 } from './bottomNavData';
 import { useTraineeChatTarget } from './useTraineeChatTarget';
+
+const LazyBottomNavMoreSheet = lazy(() =>
+  import('./BottomNavMoreSheet').then((mod) => ({ default: mod.BottomNavMoreSheet }))
+);
 
 const TAB_CLASS =
   'relative flex flex-col items-center justify-center gap-0.5 w-full h-full min-h-[48px] transition-[color,transform] duration-150 ease-out active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fs-surface)] rounded-xl';
@@ -36,6 +40,7 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
   const { mainRef } = useScrollContainer();
   const unread = useUnreadMessages();
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreMounted = useMountWhileOpen(moreOpen);
   const reduced = useReducedMotion();
 
   const ulRef = useRef<HTMLUListElement>(null);
@@ -199,14 +204,18 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
         </LayoutGroup>
       </nav>
 
-      <BottomNavMoreSheet
-        isOpen={moreOpen}
-        onClose={handleCloseMore}
-        groups={moreGroups}
-        pathname={pathname}
-        unread={unread}
-        onNavigate={handleMoreNavigate}
-      />
+      {moreMounted && (
+        <Suspense fallback={null}>
+          <LazyBottomNavMoreSheet
+            isOpen={moreOpen}
+            onClose={handleCloseMore}
+            groups={moreGroups}
+            pathname={pathname}
+            unread={unread}
+            onNavigate={handleMoreNavigate}
+          />
+        </Suspense>
+      )}
     </>
   );
 });

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { onWorkoutSaved } from '../services/dataEvents';
-import { syncReminders } from '../services/localRemindersSync';
+import { isNativePlatform } from '../utils/platform';
 
 /**
  * Keeps the device's scheduled workout reminders in step with the saved config.
@@ -16,22 +16,36 @@ import { syncReminders } from '../services/localRemindersSync';
  * app stops being reminded rather than being nagged indefinitely. That is the
  * intended behaviour, not a gap.
  *
- * On web every call is a no-op (see `services/localRemindersSync`).
+ * On web every call is a no-op — guarded here before dynamically importing
+ * `localRemindersSync` so the native scheduler, `localReminders`, `restDays`,
+ * and `notificationService` stay out of the web cold-boot bundle.
  */
 export function useLocalReminderSync(): void {
   useEffect(() => {
-    void syncReminders();
+    if (!isNativePlatform()) return;
+
+    let active = true;
+    const runSync = () => {
+      void import('../services/localRemindersSync')
+        .then(({ syncReminders }) => {
+          if (active) void syncReminders();
+        })
+        .catch(() => undefined);
+    };
+
+    runSync();
 
     const offWorkoutSaved = onWorkoutSaved(() => {
-      void syncReminders();
+      runSync();
     });
 
     const onVisibilityChange = () => {
-      if (!document.hidden) void syncReminders();
+      if (!document.hidden) runSync();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      active = false;
       offWorkoutSaved();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };

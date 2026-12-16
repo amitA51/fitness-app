@@ -43,7 +43,6 @@ import {
   getJoinedCoach,
   getPendingInviteRedirect,
 } from './services/authContinuation';
-import { peekLinkedCoach } from './services/coach/invitePeek';
 
 // Hidden operator screen stays declared in AppRouter.tsx per the /admin security audit.
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
@@ -183,7 +182,8 @@ export function AppRouter() {
   useEffect(() => {
     if (!needsAccountCoachCheck || userId === null) return;
     let live = true;
-    void peekLinkedCoach({ checkPlan: true })
+    void import('./services/coach/invitePeek')
+      .then(({ peekLinkedCoach }) => peekLinkedCoach({ checkPlan: true }))
       .then((found) => {
         if (!live) return;
         setAccountCoach({

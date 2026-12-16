@@ -1,11 +1,25 @@
 // ============================================================================
 // TodaysWorkoutCard — trainee Dashboard card for the coach-scheduled day
 // Fresh Steel / Obsidian design system
+//
+// Both managed and standalone implementations live in lazy chunks so self-guided
+// trainees (not linked to a coach) never load the coach schedule UI on Home.
 // ============================================================================
 
-import { ManagedTodaysWorkoutCard } from './todaysWorkout/ManagedTodaysWorkoutCard';
-import { StandaloneTodaysWorkoutCard } from './todaysWorkout/StandaloneTodaysWorkoutCard';
+import { Suspense, lazy } from 'react';
 import type { CoachPlan } from './useCoachPlan';
+
+const LazyManagedTodaysWorkoutCard = lazy(() =>
+  import('./todaysWorkout/ManagedTodaysWorkoutCard').then((mod) => ({
+    default: mod.ManagedTodaysWorkoutCard,
+  }))
+);
+
+const LazyStandaloneTodaysWorkoutCard = lazy(() =>
+  import('./todaysWorkout/StandaloneTodaysWorkoutCard').then((mod) => ({
+    default: mod.StandaloneTodaysWorkoutCard,
+  }))
+);
 
 export interface TodaysWorkoutCardProps {
   /**
@@ -32,13 +46,20 @@ export function TodaysWorkoutCard({
   onScheduleChanged,
 }: TodaysWorkoutCardProps = {}) {
   if (coachPlan !== undefined) {
-    return <ManagedTodaysWorkoutCard coachPlan={coachPlan} onScheduleChanged={onScheduleChanged} />;
+    if (!coachPlan.coached) return null;
+    return (
+      <Suspense fallback={null}>
+        <LazyManagedTodaysWorkoutCard coachPlan={coachPlan} onScheduleChanged={onScheduleChanged} />
+      </Suspense>
+    );
   }
   return (
-    <StandaloneTodaysWorkoutCard
-      onHasScheduleChange={onHasScheduleChange}
-      onScheduleChanged={onScheduleChanged}
-    />
+    <Suspense fallback={null}>
+      <LazyStandaloneTodaysWorkoutCard
+        onHasScheduleChange={onHasScheduleChange}
+        onScheduleChanged={onScheduleChanged}
+      />
+    </Suspense>
   );
 }
 
