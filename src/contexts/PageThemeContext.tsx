@@ -86,38 +86,44 @@ interface PageThemeProviderProps {
   page: PageAccent;
 }
 
+function applyPageTheme(page: PageAccent): () => void {
+  const root = document.documentElement;
+  const colors = PAGE_THEMES[page];
+
+  const styles: [string, string][] = [
+    ['--accent-current', colors.primary],
+    ['--accent-current-hover', colors.primaryHover],
+    ['--accent-current-glow', colors.primaryGlow],
+    ['--dynamic-accent-start', colors.primary],
+    ['--dynamic-accent-glow', colors.primaryGlow],
+  ];
+
+  if (colors.gradient) {
+    styles.push(
+      ['--accent-gradient-from', colors.gradient.from],
+      ['--accent-gradient-to', colors.gradient.to],
+      ['--dynamic-accent-end', colors.gradient.to]
+    );
+  }
+
+  for (const [prop, val] of styles) {
+    root.style.setProperty(prop, val);
+  }
+
+  const pageClass = `page-${page}`;
+  if (!root.classList.contains(pageClass)) {
+    root.classList.remove(...PAGE_CLASSES);
+    root.classList.add(pageClass);
+  }
+
+  return () => {
+    root.classList.remove(pageClass);
+  };
+}
+
 export function PageThemeProvider({ children, page }: PageThemeProviderProps) {
   // Apply CSS variables for this page's accent - batch DOM mutations
-  React.useEffect(() => {
-    const root = document.documentElement;
-    const colors = PAGE_THEMES[page];
-
-    const styles: [string, string][] = [
-      ['--accent-current', colors.primary],
-      ['--accent-current-hover', colors.primaryHover],
-      ['--accent-current-glow', colors.primaryGlow],
-      ['--dynamic-accent-start', colors.primary],
-      ['--dynamic-accent-glow', colors.primaryGlow],
-    ];
-
-    if (colors.gradient) {
-      styles.push(
-        ['--accent-gradient-from', colors.gradient.from],
-        ['--accent-gradient-to', colors.gradient.to],
-        ['--dynamic-accent-end', colors.gradient.to]
-      );
-    }
-
-    for (const [prop, val] of styles) {
-      root.style.setProperty(prop, val);
-    }
-
-    const pageClass = `page-${page}`;
-    if (!root.classList.contains(pageClass)) {
-      root.classList.remove(...PAGE_CLASSES);
-      root.classList.add(pageClass);
-    }
-  }, [page]);
+  React.useEffect(() => applyPageTheme(page), [page]);
 
   return <>{children}</>;
 }

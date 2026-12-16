@@ -1,10 +1,8 @@
 // ActiveWorkout - Main workout component composing provider, pre-start, live studio & overlays
 import type React from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
 import type { PersonalItem, WorkoutSettings } from '../../types';
-import WorkoutLiveView from './active/WorkoutLiveView';
-import WorkoutPreStartView, { type WorkoutPreStartFlags } from './active/WorkoutPreStartView';
-import WorkoutSummaryView from './active/WorkoutSummaryView';
+import type { WorkoutPreStartFlags } from './active/WorkoutPreStartView';
 import { useWorkoutEffects } from './active/useWorkoutEffects';
 import { useWorkoutHandlers } from './active/useWorkoutHandlers';
 import { useWorkoutPreStart } from './active/useWorkoutPreStart';
@@ -17,6 +15,18 @@ import {
   useDisplaySettings,
   useWorkoutSettings,
 } from './hooks/useWorkoutSettings';
+
+const WorkoutLiveView = lazy(() => import('./active/WorkoutLiveView'));
+const WorkoutPreStartView = lazy(() => import('./active/WorkoutPreStartView'));
+const WorkoutSummaryView = lazy(() => import('./active/WorkoutSummaryView'));
+
+const WORKOUT_VIEW_FALLBACK = (
+  <div
+    className="fixed inset-0 z-overlay"
+    style={{ background: 'var(--fs-bg)' }}
+    aria-busy="true"
+  />
+);
 
 interface ActiveWorkoutProps {
   item: PersonalItem;
@@ -204,47 +214,55 @@ export const WorkoutContent: React.FC<{
   );
 
   if (showSummary && completedSession) {
-    return <WorkoutSummaryView completedSession={completedSession} onExit={onExit} />;
+    return (
+      <Suspense fallback={WORKOUT_VIEW_FALLBACK}>
+        <WorkoutSummaryView completedSession={completedSession} onExit={onExit} />
+      </Suspense>
+    );
   }
 
   if (preStart.planningMode || !derived.currentExercise || !derived.currentExercise.name?.trim()) {
     return (
-      <WorkoutPreStartView
-        flags={preStartFlags}
-        planDraft={preStart.planDraft}
-        workoutSettings={workoutSettings}
-        onStartPlan={preStart.handleStartPlan}
-        onCancelPlan={preStart.handleCancelPlan}
-        onChangeDefaultRestTime={handleChangeDefaultRestTime}
-        coachProgramTitle={preStart.coachProgram?.title ?? null}
-        onStartCoachProgram={preStart.handleStartCoachProgram}
-        programTitle={preStart.programDay?.title ?? null}
-        programSubtitle={preStart.programDay?.subtitle ?? null}
-        onStartProgram={preStart.handleStartProgram}
-        onStartWorkout={handleStartEmptyWorkout}
-        onCancelPreWorkout={handleCancelPreWorkout}
-        onSelectTemplate={preStart.handleSelectTemplate}
-        onAddExercise={handlers.handleAddExercise}
-        onAddExercises={handlers.handleAddExercises}
-        onCloseSelector={preStart.handleCloseSelectorSpendingIntent}
-        onOpenQuickForm={handlers.handleOpenQuickForm}
-        onCloseQuickForm={handlers.handleCloseQuickForm}
-        onPlanRequested={preStart.handlePlanRequested}
-      />
+      <Suspense fallback={WORKOUT_VIEW_FALLBACK}>
+        <WorkoutPreStartView
+          flags={preStartFlags}
+          planDraft={preStart.planDraft}
+          workoutSettings={workoutSettings}
+          onStartPlan={preStart.handleStartPlan}
+          onCancelPlan={preStart.handleCancelPlan}
+          onChangeDefaultRestTime={handleChangeDefaultRestTime}
+          coachProgramTitle={preStart.coachProgram?.title ?? null}
+          onStartCoachProgram={preStart.handleStartCoachProgram}
+          programTitle={preStart.programDay?.title ?? null}
+          programSubtitle={preStart.programDay?.subtitle ?? null}
+          onStartProgram={preStart.handleStartProgram}
+          onStartWorkout={handleStartEmptyWorkout}
+          onCancelPreWorkout={handleCancelPreWorkout}
+          onSelectTemplate={preStart.handleSelectTemplate}
+          onAddExercise={handlers.handleAddExercise}
+          onAddExercises={handlers.handleAddExercises}
+          onCloseSelector={preStart.handleCloseSelectorSpendingIntent}
+          onOpenQuickForm={handlers.handleOpenQuickForm}
+          onCloseQuickForm={handlers.handleCloseQuickForm}
+          onPlanRequested={preStart.handlePlanRequested}
+        />
+      </Suspense>
     );
   }
 
   return (
-    <WorkoutLiveView
-      currentExercise={derived.currentExercise}
-      workoutSettings={workoutSettings}
-      displayFlags={displayFlags}
-      handlers={handlers}
-      personalExerciseLibrary={personalExerciseLibrary}
-      nameSuggestions={nameSuggestions}
-      preStart={livePreStart}
-      finishFlow={finishFlow}
-    />
+    <Suspense fallback={WORKOUT_VIEW_FALLBACK}>
+      <WorkoutLiveView
+        currentExercise={derived.currentExercise}
+        workoutSettings={workoutSettings}
+        displayFlags={displayFlags}
+        handlers={handlers}
+        personalExerciseLibrary={personalExerciseLibrary}
+        nameSuggestions={nameSuggestions}
+        preStart={livePreStart}
+        finishFlow={finishFlow}
+      />
+    </Suspense>
   );
 };
 

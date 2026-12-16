@@ -31,11 +31,11 @@ export const PreWorkoutCtaDock: React.FC<PreWorkoutCtaDockProps> = ({
       paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
     }}
   >
-    <div className="w-full max-w-[480px] mx-auto">
+    <div className="w-full max-w-[480px] lg:max-w-5xl mx-auto lg:px-4 flex justify-center">
       <button
         type="button"
         onClick={onLaunch}
-        className="atmo-primary-cta focus-ring whitespace-nowrap"
+        className="atmo-primary-cta focus-ring whitespace-nowrap lg:max-w-[440px]"
       >
         <Play size={17} fill="currentColor" aria-hidden="true" className="shrink-0" />
         <span className="truncate">

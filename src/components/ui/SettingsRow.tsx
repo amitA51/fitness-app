@@ -14,7 +14,7 @@ export function SettingsRow({ icon, label, children, divider = true }: SettingsR
       <div className="flex items-center gap-3 ps-4 pe-4 py-3.5 min-h-[52px]">
         {icon && (
           <div
-            className="w-8 h-8 flex items-center justify-center shrink-0"
+            className="size-8 flex items-center justify-center shrink-0"
             style={{
               background: 'var(--fs-surface-2)',
               color: 'var(--fs-heading)',

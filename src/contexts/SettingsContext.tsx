@@ -190,23 +190,101 @@ const persistSettings = (settings: AppSettings): string | null => {
   }
 };
 
-export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<AppSettings>(() => {
-    const base = loadStoredSettings();
-    if (readStorageItem(A11Y_PREFS_STORAGE_KEY) !== null) {
-      const prefs = getA11yPrefs();
-      return {
-        ...base,
-        workoutSettings: {
-          ...base.workoutSettings,
-          highContrast: prefs.contrast === 'high',
-          largeText: prefs.textSize > 100,
-          reducedAnimations: prefs.reduceMotion,
-        },
-      };
+interface A11yMirroredFlags {
+  highContrast: boolean;
+  largeText: boolean;
+  reducedAnimations: boolean;
+}
+
+const loadInitialSettings = (): AppSettings => {
+  const base = loadStoredSettings();
+  if (readStorageItem(A11Y_PREFS_STORAGE_KEY) !== null) {
+    const prefs = getA11yPrefs();
+    return {
+      ...base,
+      workoutSettings: {
+        ...base.workoutSettings,
+        highContrast: prefs.contrast === 'high',
+        largeText: prefs.textSize > 100,
+        reducedAnimations: prefs.reduceMotion,
+      },
+    };
+  }
+  return base;
+};
+
+const readA11yFlagsFromSettings = (appSettings: AppSettings): A11yMirroredFlags => ({
+  highContrast: appSettings.workoutSettings.highContrast,
+  largeText: appSettings.workoutSettings.largeText,
+  reducedAnimations: appSettings.workoutSettings.reducedAnimations,
+});
+
+const mirrorWorkoutA11yChanges = (
+  mirroredRef: React.MutableRefObject<A11yMirroredFlags | null>,
+  updates: Partial<WorkoutSettings>
+): void => {
+  const prev = mirroredRef.current ?? readA11yFlagsFromSettings(loadInitialSettings());
+  const nextHighContrast = updates.highContrast ?? prev.highContrast;
+  const nextLargeText = updates.largeText ?? prev.largeText;
+  const nextReducedAnimations = updates.reducedAnimations ?? prev.reducedAnimations;
+
+  const currentPrefs = getA11yPrefs();
+  const patch: Partial<Omit<A11yPrefs, 'version'>> = {};
+
+  if (nextHighContrast !== prev.highContrast) {
+    if (nextHighContrast && currentPrefs.contrast !== 'high') {
+      patch.contrast = 'high';
+    } else if (!nextHighContrast && currentPrefs.contrast === 'high') {
+      patch.contrast = 'off';
     }
-    return base;
-  });
+  }
+  if (nextLargeText !== prev.largeText) {
+    if (nextLargeText && currentPrefs.textSize === 100) {
+      patch.textSize = 115;
+    } else if (!nextLargeText && currentPrefs.textSize !== 100) {
+      patch.textSize = 100;
+    }
+  }
+  if (
+    nextReducedAnimations !== prev.reducedAnimations &&
+    currentPrefs.reduceMotion !== nextReducedAnimations
+  ) {
+    patch.reduceMotion = nextReducedAnimations;
+  }
+
+  mirroredRef.current = {
+    highContrast: nextHighContrast,
+    largeText: nextLargeText,
+    reducedAnimations: nextReducedAnimations,
+  };
+
+  if (Object.keys(patch).length > 0) {
+    setA11yPrefs(patch);
+  }
+};
+
+const applyDocumentAppearance = (
+  highContrast: boolean,
+  largeText: boolean,
+  reducedAnimations: boolean,
+  darkMode: boolean
+): void => {
+  const latestPrefs = getA11yPrefs();
+  applyA11yPrefsToDocument(latestPrefs);
+  document.documentElement.classList.toggle(
+    'reduce-motion',
+    reducedAnimations || latestPrefs.reduceMotion
+  );
+  document.documentElement.classList.toggle(
+    'high-contrast',
+    highContrast || latestPrefs.contrast === 'high'
+  );
+  document.documentElement.classList.toggle('large-text', largeText || latestPrefs.textSize > 100);
+  document.documentElement.classList.toggle('dark', darkMode);
+};
+
+export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
 
   // Browser storage is cleared before a different auth identity is exposed.
   // Reset this provider's in-memory copy at the same point so stale settings
@@ -214,6 +292,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const mirrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipNextMirrorRef = useRef(false);
   const lastAdoptedRef = useRef<string | null>(null);
+  // Track the last accessibility booleans mirrored between Settings and the
+  // Regulation 35 `a11yPrefs` store so bi-directional syncing never loops.
+  const prevA11yMirroredRef = useRef<A11yMirroredFlags | null>(null);
 
   useEffect(() => {
     const resetForUserChange = () => {
@@ -222,6 +303,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         mirrorTimerRef.current = null;
       }
       skipNextMirrorRef.current = true;
+      prevA11yMirroredRef.current = {
+        highContrast: DEFAULT_WORKOUT_SETTINGS.highContrast,
+        largeText: DEFAULT_WORKOUT_SETTINGS.largeText,
+        reducedAnimations: DEFAULT_WORKOUT_SETTINGS.reducedAnimations,
+      };
       setSettings({ ...DEFAULT_SETTINGS, darkMode: systemPrefersDark() });
     };
     window.addEventListener('auth:local-data-cleared', resetForUserChange);
@@ -230,7 +316,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Keep state updaters pure (no side effects): React Strict Mode runs updaters
   // twice, which would double-write to localStorage. Persistence is handled by
-  // the effect below instead.
+  // the effect below instead, while `a11yPrefs` mirroring runs directly here.
   const updateSettings = useCallback((updates: Partial<AppSettings>) => {
     setSettings((prev) => ({
       ...prev,
@@ -240,6 +326,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...(updates.workoutSettings ?? {}),
       },
     }));
+    if (updates.workoutSettings) {
+      mirrorWorkoutA11yChanges(prevA11yMirroredRef, updates.workoutSettings);
+    }
   }, []);
 
   const updateWorkoutSettings = useCallback((updates: Partial<WorkoutSettings>) => {
@@ -252,6 +341,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         },
       })
     );
+    mirrorWorkoutA11yChanges(prevA11yMirroredRef, updates);
   }, []);
 
   // Persist whenever settings change, but skip the initial render so we don't
@@ -315,6 +405,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       lastWrittenRef.current = raw;
       lastAdoptedRef.current = JSON.stringify(merged);
       setSettings(merged);
+      mirrorWorkoutA11yChanges(prevA11yMirroredRef, merged.workoutSettings);
     };
 
     window.addEventListener('storage', adoptExternalWrite);
@@ -325,14 +416,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, []);
 
-  // Track the last accessibility booleans mirrored between Settings and the
-  // Regulation 35 `a11yPrefs` store so bi-directional syncing never loops.
-  const prevA11yMirroredRef = useRef({
-    highContrast: settings.workoutSettings.highContrast,
-    largeText: settings.workoutSettings.largeText,
-    reducedAnimations: settings.workoutSettings.reducedAnimations,
-  });
-
   // Initial reconciliation + live subscription from `a11yPrefs` -> Settings.
   useEffect(() => {
     const syncFromA11y = () => {
@@ -340,6 +423,12 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const nextHighContrast = prefs.contrast === 'high';
       const nextLargeText = prefs.textSize > 100;
       const nextReducedAnimations = prefs.reduceMotion;
+
+      prevA11yMirroredRef.current = {
+        highContrast: nextHighContrast,
+        largeText: nextLargeText,
+        reducedAnimations: nextReducedAnimations,
+      };
 
       setSettings((prev) => {
         const ws = prev.workoutSettings;
@@ -362,16 +451,17 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     };
 
+    const initialFlags = readA11yFlagsFromSettings(loadInitialSettings());
+    prevA11yMirroredRef.current = initialFlags;
     const hasStoredA11y = readStorageItem(A11Y_PREFS_STORAGE_KEY) !== null;
 
     if (hasStoredA11y) {
       applyA11yPrefsToDocument();
     } else {
-      const { highContrast, largeText, reducedAnimations } = prevA11yMirroredRef.current;
       const seedPatch: Partial<Omit<A11yPrefs, 'version'>> = {};
-      if (highContrast) seedPatch.contrast = 'high';
-      if (largeText) seedPatch.textSize = 115;
-      if (reducedAnimations) seedPatch.reduceMotion = true;
+      if (initialFlags.highContrast) seedPatch.contrast = 'high';
+      if (initialFlags.largeText) seedPatch.textSize = 115;
+      if (initialFlags.reducedAnimations) seedPatch.reduceMotion = true;
       if (Object.keys(seedPatch).length > 0) {
         setA11yPrefs(seedPatch);
       } else {
@@ -385,54 +475,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const { highContrast, largeText, reducedAnimations } = settings.workoutSettings;
   const { darkMode } = settings;
 
-  // Reflect Settings -> `a11yPrefs` and `<html>` classes.
+  // Reflect Settings -> `<html>` classes.
   useEffect(() => {
-    const prev = prevA11yMirroredRef.current;
-    const currentPrefs = getA11yPrefs();
-    const patch: Partial<Omit<A11yPrefs, 'version'>> = {};
-
-    if (highContrast !== prev.highContrast) {
-      if (highContrast && currentPrefs.contrast !== 'high') {
-        patch.contrast = 'high';
-      } else if (!highContrast && currentPrefs.contrast === 'high') {
-        patch.contrast = 'off';
-      }
-    }
-    if (largeText !== prev.largeText) {
-      if (largeText && currentPrefs.textSize === 100) {
-        patch.textSize = 115;
-      } else if (!largeText && currentPrefs.textSize !== 100) {
-        patch.textSize = 100;
-      }
-    }
-    if (
-      reducedAnimations !== prev.reducedAnimations &&
-      currentPrefs.reduceMotion !== reducedAnimations
-    ) {
-      patch.reduceMotion = reducedAnimations;
-    }
-
-    prevA11yMirroredRef.current = { highContrast, largeText, reducedAnimations };
-
-    if (Object.keys(patch).length > 0) {
-      setA11yPrefs(patch);
-    }
-
-    const latestPrefs = getA11yPrefs();
-    applyA11yPrefsToDocument(latestPrefs);
-    document.documentElement.classList.toggle(
-      'reduce-motion',
-      reducedAnimations || latestPrefs.reduceMotion
-    );
-    document.documentElement.classList.toggle(
-      'high-contrast',
-      highContrast || latestPrefs.contrast === 'high'
-    );
-    document.documentElement.classList.toggle(
-      'large-text',
-      largeText || latestPrefs.textSize > 100
-    );
-    document.documentElement.classList.toggle('dark', darkMode);
+    applyDocumentAppearance(highContrast, largeText, reducedAnimations, darkMode);
   }, [highContrast, largeText, reducedAnimations, darkMode]);
 
   // Sync haptics toggle to the shared utils/haptics module so legacy callers respect it.

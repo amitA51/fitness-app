@@ -1,9 +1,9 @@
 // Pre-start screens (PreWorkoutScreen + planning table + empty-start overlays)
 // extracted from ActiveWorkoutNew so the live workout shell stays lean.
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { ActiveExercise, Exercise, WorkoutSettings } from '../../../types';
 import OverlayLoader from '../components/ui/OverlayLoader';
-import PreWorkoutScreen from '../states/PreWorkoutScreen';
+import PreWorkoutScreen, { type PreWorkoutProgramBannerConfig } from '../states/PreWorkoutScreen';
 
 const ExerciseSelector = React.lazy(() => import('../ExerciseSelector'));
 const QuickExerciseForm = React.lazy(() => import('../QuickExerciseForm'));
@@ -65,6 +65,31 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
   onCloseQuickForm,
   onPlanRequested,
 }) => {
+  const coachProgramConfig = useMemo<PreWorkoutProgramBannerConfig | null>(
+    () =>
+      flags.hasCoachProgram
+        ? {
+            title: coachProgramTitle,
+            status: flags.isStartingCoachProgram ? 'starting' : 'idle',
+            onStart: onStartCoachProgram,
+          }
+        : null,
+    [flags.hasCoachProgram, flags.isStartingCoachProgram, coachProgramTitle, onStartCoachProgram]
+  );
+
+  const programConfig = useMemo<PreWorkoutProgramBannerConfig | null>(
+    () =>
+      flags.hasProgram
+        ? {
+            title: programTitle,
+            subtitle: programSubtitle,
+            status: flags.isStartingProgram ? 'starting' : 'idle',
+            onStart: onStartProgram,
+          }
+        : null,
+    [flags.hasProgram, flags.isStartingProgram, programTitle, programSubtitle, onStartProgram]
+  );
+
   if (flags.planningMode) {
     return (
       <React.Suspense fallback={<OverlayLoader />}>
@@ -88,15 +113,8 @@ const WorkoutPreStartView: React.FC<WorkoutPreStartViewProps> = ({
         oledMode={!!workoutSettings.oledMode}
         defaultRestTime={workoutSettings.defaultRestTime ?? 90}
         onChangeDefaultRestTime={onChangeDefaultRestTime}
-        coachProgramTitle={coachProgramTitle}
-        hasCoachProgram={flags.hasCoachProgram}
-        isStartingCoachProgram={flags.isStartingCoachProgram}
-        onStartCoachProgram={onStartCoachProgram}
-        hasProgram={flags.hasProgram}
-        programTitle={programTitle}
-        programSubtitle={programSubtitle}
-        isStartingProgram={flags.isStartingProgram}
-        onStartProgram={onStartProgram}
+        coachProgram={coachProgramConfig}
+        program={programConfig}
         onStartWorkout={onStartWorkout}
         onCancel={onCancelPreWorkout}
         onSelectTemplate={onSelectTemplate}

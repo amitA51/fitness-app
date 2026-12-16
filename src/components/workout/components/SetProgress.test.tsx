@@ -118,7 +118,7 @@ describe('SetProgress spine — fills from the reading start under RTL', () => {
         activeIsWarmup={false}
       />
     );
-    const spine = screen.getByRole('progressbar');
+    const spine = screen.getByTestId('set-progress-spine');
 
     // Assert — five segments, emitted in ascending index order, and NO direction
     // override of any kind. A flex row that inherits the document's `rtl` starts

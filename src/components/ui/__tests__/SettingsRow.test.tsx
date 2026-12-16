@@ -31,7 +31,7 @@ import { SettingsRow } from '../SettingsRow';
 
 /** SettingsRow's own icon tile — the outer 32x32 box, first in document order. */
 const tileOf = (container: HTMLElement): HTMLElement => {
-  const tile = container.querySelector<HTMLElement>('.w-8.h-8');
+  const tile = container.querySelector<HTMLElement>('.size-8');
   if (!tile) throw new Error('icon tile not found');
   return tile;
 };
@@ -121,7 +121,7 @@ describe('SettingsRow icon tile radius (the defect)', () => {
       </SettingsRow>
     );
 
-    const [outer, inner] = Array.from(container.querySelectorAll<HTMLElement>('.w-8.h-8'));
+    const [outer, inner] = Array.from(container.querySelectorAll<HTMLElement>('.size-8'));
     expect(inner).toBeTruthy();
     expect(outer?.style.borderRadius).toBe(inner?.style.borderRadius);
     expect(outer?.style.background).toBe(inner?.style.background);
@@ -138,7 +138,7 @@ describe('SettingsRow — everything else is unchanged', () => {
     );
 
     const tile = tileOf(container);
-    for (const cls of ['w-8', 'h-8', 'shrink-0', 'flex', 'items-center', 'justify-center']) {
+    for (const cls of ['size-8', 'shrink-0', 'flex', 'items-center', 'justify-center']) {
       expect(tile.classList.contains(cls)).toBe(true);
     }
     expect(tile.style.background).toBe('var(--fs-surface-2)');
@@ -193,7 +193,7 @@ describe('SettingsRow — everything else is unchanged', () => {
     );
 
     // No icon passed -> no tile at all, callers are not forced to wrap.
-    expect(container.querySelector('.w-8.h-8')).toBeNull();
+    expect(container.querySelector('.size-8')).toBeNull();
     expect(getByText('אימייל')).toBeTruthy();
     expect(getByText('value')).toBeTruthy();
   });

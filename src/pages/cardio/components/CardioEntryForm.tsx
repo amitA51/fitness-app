@@ -8,47 +8,24 @@
 // rate and calories sit in the form (our estimate is the calories placeholder);
 // max heart rate, incline and climb live behind "פרטים נוספים".
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { type FormEvent, memo, useId, useMemo, useState } from 'react';
-import type { CardioActivity, RunType } from '../../../types';
-import { RUN_TYPES, RUN_TYPE_LABELS, cardioActivityConfig } from '../../../utils/cardio/activities';
-import { UNIT_KM, UNIT_M, cardioPace, parseDecimal } from '../../../utils/cardio/format';
-import { estimateCardioCalories } from '../../../utils/cardio/math';
-import { toLocalDateStr } from '../../../utils/dateUtils';
+import { memo, useId } from 'react';
+import type { CardioActivity } from '../../../types';
+import { UNIT_KM, UNIT_M } from '../../../utils/cardio/format';
 import { ActivityPicker } from './ActivityPicker';
 import { DurationField } from './DurationField';
-import { type DurationParts, EMPTY_DURATION, durationPartsToSec } from './durationParts';
+import { CardioChoiceChips } from './entryForm/CardioChoiceChips';
+import { CardioMoreDetailsSection } from './entryForm/CardioMoreDetailsSection';
+import { CardioNumberField } from './entryForm/CardioNumberField';
+import { CardioWhenSection } from './entryForm/CardioWhenSection';
+import {
+  type CardioFormInitial,
+  type CardioFormValues,
+  EFFORT_LEVELS,
+  RUN_TYPE_OPTIONS,
+} from './entryForm/cardioEntryUtils';
+import { useCardioEntryFormState } from './entryForm/useCardioEntryFormState';
 
-/** Perceived effort, five plain steps mapped onto the 1–10 RPE scale. */
-const EFFORT_LEVELS: readonly { value: number; label: string }[] = [
-  { value: 2, label: 'קל מאוד' },
-  { value: 4, label: 'קל' },
-  { value: 6, label: 'בינוני' },
-  { value: 8, label: 'קשה' },
-  { value: 10, label: 'מקסימלי' },
-];
-
-export interface CardioFormValues {
-  /** End of the effort (date + time) — only collected with `showWhen`. */
-  endTime: Date | null;
-  durationSec: number;
-  distanceKm: number | null;
-  effort: number | null;
-  runType: RunType | null;
-  avgHr: number | null;
-  maxHr: number | null;
-  inclinePct: number | null;
-  elevationGainM: number | null;
-  calories: number | null;
-  notes: string;
-}
-
-export interface CardioFormInitial {
-  durationParts?: DurationParts;
-  /** Distance already measured (GPS), in km. */
-  distanceKm?: number | null;
-  elevationGainM?: number | null;
-}
+export type { CardioFormInitial, CardioFormValues };
 
 interface CardioEntryFormProps {
   activity: CardioActivity;
@@ -68,38 +45,6 @@ interface CardioEntryFormProps {
   secondary?: { label: string; onClick: () => void };
 }
 
-const nowTime = () => {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
-/** Typed distance in the activity's unit → km. */
-function distanceToKm(text: string, unit: 'km' | 'm'): number | null {
-  const n = parseDecimal(text);
-  if (n === null) return null;
-  return unit === 'm' ? n / 1000 : n;
-}
-
-/** Initial distance text in the activity's unit. */
-function distanceText(km: number | null | undefined, unit: 'km' | 'm'): string {
-  if (!km || km <= 0) return '';
-  return unit === 'm' ? String(Math.round(km * 1000)) : String(Number(km.toFixed(2)));
-}
-
-function optionalInt(text: string): number | null {
-  const n = parseDecimal(text);
-  return n === null ? null : Math.round(n);
-}
-
-interface Errors {
-  duration?: string;
-  distance?: string;
-  when?: string;
-  avgHr?: string;
-  maxHr?: string;
-  incline?: string;
-}
-
 export const CardioEntryForm = memo(function CardioEntryForm({
   activity,
   onActivityChange,
@@ -114,140 +59,16 @@ export const CardioEntryForm = memo(function CardioEntryForm({
   secondary,
 }: CardioEntryFormProps) {
   const uid = useId();
-  const config = cardioActivityConfig(activity);
-  const unit = config.distanceUnit;
-
-  const [todayMax] = useState(() => toLocalDateStr(new Date()));
-  const [date, setDate] = useState(() => toLocalDateStr(new Date()));
-  const [time, setTime] = useState(nowTime);
-  const [duration, setDuration] = useState<DurationParts>(initial?.durationParts ?? EMPTY_DURATION);
-  // Store distance together with the unit it was entered in so switching
-  // between km and metre activities (run → swim) converts cleanly on render
-  // with zero effects.
-  const [distanceState, setDistanceState] = useState<{ text: string; unit: 'km' | 'm' }>(() => ({
-    text: distanceText(initial?.distanceKm, unit),
-    unit,
-  }));
-  const [effort, setEffort] = useState<number | null>(null);
-  const [runType, setRunType] = useState<RunType | null>(null);
-  const [showMore, setShowMore] = useState(false);
-  const [avgHr, setAvgHr] = useState('');
-  const [maxHr, setMaxHr] = useState('');
-  const [incline, setIncline] = useState('');
-  const [elevation, setElevation] = useState(() =>
-    initial?.elevationGainM ? String(Math.round(initial.elevationGainM)) : ''
-  );
-  const [calories, setCalories] = useState('');
-  const [notes, setNotes] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
-
-  const distance =
-    distanceState.unit === unit
-      ? distanceState.text
-      : distanceText(distanceToKm(distanceState.text, distanceState.unit), unit);
-
-  const durationSec = durationPartsToSec(duration);
-  // A sport without distance never reads one, even if a run's distance was
-  // typed before switching to yoga.
-  const asksDistance = config.distance !== 'none';
-  const distanceKm = asksDistance ? distanceToKm(distance, unit) : null;
-  const pace = cardioPace(activity, distanceKm, durationSec);
-  const estimate = useMemo(
-    () =>
-      estimateCardioCalories({
-        activity,
-        durationSec,
-        distanceKm,
-        inclinePct: parseDecimal(incline),
-        elevationGainM: parseDecimal(elevation),
-        effort,
-        weightKg,
-      }),
-    [activity, durationSec, distanceKm, incline, elevation, effort, weightKg]
-  );
-
-  const distanceField = (
-    <div className="cardio-field">
-      <label className="cardio-label" htmlFor={`${uid}-dist`}>
-        מרחק{config.distance === 'main' ? '' : ' (לא חובה)'}
-      </label>
-      <div className="cardio-unit-input" dir="ltr">
-        <input
-          id={`${uid}-dist`}
-          className={`input${errors.distance ? ' input-error' : ''}`}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder={unit === 'm' ? '1500' : '5.0'}
-          value={distance}
-          aria-label={config.distance === 'main' ? 'מרחק' : 'מרחק (לא חובה)'}
-          aria-invalid={errors.distance ? true : undefined}
-          aria-describedby={errors.distance ? `${uid}-dist-err` : undefined}
-          onChange={(e) => {
-            setDistanceState({ text: e.target.value.replace(/[^\d.,]/g, ''), unit });
-            if (errors.distance) setErrors((er) => ({ ...er, distance: undefined }));
-          }}
-        />
-        <span className="cardio-unit">{unit === 'm' ? UNIT_M : UNIT_KM}</span>
-      </div>
-      {errors.distance && (
-        <p id={`${uid}-dist-err`} className="cardio-error" role="alert">
-          {errors.distance}
-        </p>
-      )}
-    </div>
-  );
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const next: Errors = {};
-    if (durationSec === null) next.duration = 'כמה זמן נמשכה הפעילות?';
-    else if (durationSec > 24 * 3600) next.duration = 'עד 24 שעות לפעילות אחת';
-    if (asksDistance && distance.trim() !== '' && distanceKm === null)
-      next.distance = 'המרחק לא תקין';
-    const hr = optionalInt(avgHr);
-    const hrMax = optionalInt(maxHr);
-    if (avgHr.trim() !== '' && (hr === null || hr < 30 || hr > 230))
-      next.avgHr = 'דופק בין 30 ל־230';
-    if (maxHr.trim() !== '' && (hrMax === null || hrMax < 30 || hrMax > 230))
-      next.maxHr = 'דופק בין 30 ל־230';
-    // 0% is a valid answer (a flat treadmill) — it just stores nothing.
-    const incText = incline.trim().replace(',', '.');
-    const incOk = incText === '' || (/^\d+(\.\d+)?$/.test(incText) && Number(incText) <= 40);
-    const inc = parseDecimal(incline);
-    if (!incOk) next.incline = 'שיפוע בין 0 ל־40';
-
-    let endTime: Date | null = null;
-    if (showWhen) {
-      endTime = new Date(`${date}T${time || '00:00'}`);
-      if (Number.isNaN(endTime.getTime())) next.when = 'התאריך או השעה לא תקינים';
-      else if (endTime.getTime() > Date.now() + 5 * 60 * 1000) next.when = 'השעה הזאת עוד לא הגיעה';
-    }
-
-    setErrors(next);
-    if (Object.keys(next).length > 0 || durationSec === null) {
-      // Open the drawer when the field that needs fixing lives inside it.
-      const optionalDistance = next.distance && config.distance === 'optional';
-      if (next.maxHr || next.incline || optionalDistance) setShowMore(true);
-      return;
-    }
-
-    onSubmit({
-      endTime,
-      durationSec,
-      distanceKm,
-      effort,
-      runType: config.runTypes ? runType : null,
-      avgHr: hr,
-      maxHr: hrMax,
-      inclinePct: config.incline ? inc : null,
-      elevationGainM: config.elevation ? parseDecimal(elevation) : null,
-      calories: optionalInt(calories),
-      notes,
-    });
-  };
+  const form = useCardioEntryFormState({
+    activity,
+    showWhen,
+    initial,
+    weightKg,
+    onSubmit,
+  });
 
   return (
-    <form onSubmit={submit} noValidate className="page-stack gap-5">
+    <form onSubmit={form.handleSubmit} noValidate className="page-stack gap-5">
       {onActivityChange && (
         <ActivityPicker
           value={activity}
@@ -259,178 +80,100 @@ export const CardioEntryForm = memo(function CardioEntryForm({
       )}
 
       {showWhen && (
-        <div className="cardio-field">
-          <div className="cardio-row">
-            <div className="cardio-field">
-              <label className="cardio-label" htmlFor={`${uid}-date`}>
-                תאריך
-              </label>
-              <input
-                id={`${uid}-date`}
-                type="date"
-                dir="ltr"
-                className={`input${errors.when ? ' input-error' : ''}`}
-                value={date}
-                max={todayMax}
-                aria-label="תאריך"
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="cardio-field">
-              <label className="cardio-label" htmlFor={`${uid}-time`}>
-                שעת סיום
-              </label>
-              <input
-                id={`${uid}-time`}
-                type="time"
-                dir="ltr"
-                className={`input${errors.when ? ' input-error' : ''}`}
-                value={time}
-                aria-label="שעת סיום"
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </div>
-          </div>
-          {errors.when && (
-            <p className="cardio-error" role="alert">
-              {errors.when}
-            </p>
-          )}
-        </div>
+        <CardioWhenSection
+          uid={uid}
+          date={form.date}
+          time={form.time}
+          todayMax={form.todayMax}
+          error={form.errors.when}
+          onChangeDate={form.handleChangeDate}
+          onChangeTime={form.handleChangeTime}
+        />
       )}
 
       <DurationField
         label="זמן"
-        value={duration}
-        onChange={(next) => {
-          setDuration(next);
-          // A fixed field stops shouting as soon as it is fixed, not on the next save.
-          if (errors.duration) setErrors((e) => ({ ...e, duration: undefined }));
-        }}
-        error={errors.duration}
+        value={form.duration}
+        onChange={form.handleChangeDuration}
+        error={form.errors.duration}
       />
 
-      {config.distance === 'main' && distanceField}
+      {form.config.distance === 'main' && (
+        <CardioNumberField
+          id={`${uid}-dist`}
+          label="מרחק"
+          unit={form.unit === 'm' ? UNIT_M : UNIT_KM}
+          value={form.distance}
+          onChange={form.handleChangeDistance}
+          error={form.errors.distance}
+          placeholder={form.unit === 'm' ? '1500' : '5.0'}
+          decimal
+        />
+      )}
 
-      {pace && (
+      {form.pace && (
         <div className="cardio-preview" aria-live="polite">
           <span>
-            {config.paceStyle === 'speed' ? 'מהירות' : 'קצב'}{' '}
+            {form.config.paceStyle === 'speed' ? 'מהירות' : 'קצב'}{' '}
             <strong dir="ltr" className="kinetic-number tabular-nums">
-              {pace.value}
+              {form.pace.value}
             </strong>{' '}
-            {pace.unit}
+            {form.pace.unit}
           </span>
         </div>
       )}
 
-      <fieldset className="cardio-field cardio-fieldset">
-        <legend className="cardio-label p-0 mb-1.5">כמה זה היה קשה?</legend>
-        <div className="cardio-chips">
-          {EFFORT_LEVELS.map((lvl) => (
-            <button
-              key={lvl.value}
-              type="button"
-              className="cardio-chip focus-ring"
-              aria-pressed={effort === lvl.value}
-              onClick={() => setEffort(effort === lvl.value ? null : lvl.value)}
-            >
-              {lvl.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <CardioChoiceChips
+        legend="כמה זה היה קשה?"
+        options={EFFORT_LEVELS}
+        selected={form.effort}
+        onSelect={form.setEffort}
+      />
 
-      {config.runTypes && (
-        <fieldset className="cardio-field cardio-fieldset">
-          <legend className="cardio-label p-0 mb-1.5">סוג הריצה (לא חובה)</legend>
-          <div className="cardio-chips">
-            {RUN_TYPES.map((rt) => (
-              <button
-                key={rt}
-                type="button"
-                className="cardio-chip focus-ring"
-                aria-pressed={runType === rt}
-                onClick={() => setRunType(runType === rt ? null : rt)}
-              >
-                {RUN_TYPE_LABELS[rt]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+      {form.config.runTypes && (
+        <CardioChoiceChips
+          legend="סוג הריצה (לא חובה)"
+          options={RUN_TYPE_OPTIONS}
+          selected={form.runType}
+          onSelect={form.setRunType}
+        />
       )}
 
       <div className="cardio-row">
-        <NumberField
+        <CardioNumberField
           id={`${uid}-hr`}
           label="דופק ממוצע (לא חובה)"
           unit="bpm"
-          value={avgHr}
-          onChange={setAvgHr}
-          error={errors.avgHr}
+          value={form.avgHr}
+          onChange={form.handleChangeAvgHr}
+          error={form.errors.avgHr}
         />
-        <NumberField
+        <CardioNumberField
           id={`${uid}-kcal`}
           label="קלוריות (לא חובה)"
           unit="קק״ל"
-          value={calories}
-          onChange={setCalories}
-          placeholder={estimate !== null ? String(estimate) : undefined}
-          hint={estimate !== null ? 'השאירו ריק ונשתמש בהערכה' : undefined}
+          value={form.calories}
+          onChange={form.setCalories}
+          placeholder={form.estimate !== null ? String(form.estimate) : undefined}
+          hint={form.estimate !== null ? 'השאירו ריק ונשתמש בהערכה' : undefined}
         />
       </div>
 
-      <div className="cardio-field">
-        <button
-          type="button"
-          className="cardio-more focus-ring"
-          aria-expanded={showMore}
-          aria-controls={`${uid}-more`}
-          onClick={() => setShowMore((v) => !v)}
-        >
-          פרטים נוספים
-          {showMore ? (
-            <ChevronUp size={18} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={18} aria-hidden="true" />
-          )}
-        </button>
-        {showMore && (
-          <div id={`${uid}-more`} className="page-stack gap-4">
-            {config.distance === 'optional' && distanceField}
-            <div className="cardio-row">
-              <NumberField
-                id={`${uid}-hrmax`}
-                label="דופק מרבי"
-                unit="bpm"
-                value={maxHr}
-                onChange={setMaxHr}
-                error={errors.maxHr}
-              />
-              {config.incline && (
-                <NumberField
-                  id={`${uid}-inc`}
-                  label="שיפוע"
-                  unit="%"
-                  value={incline}
-                  onChange={setIncline}
-                  error={errors.incline}
-                  decimal
-                />
-              )}
-              {config.elevation && (
-                <NumberField
-                  id={`${uid}-elev`}
-                  label="עלייה מצטברת"
-                  unit={UNIT_M}
-                  value={elevation}
-                  onChange={setElevation}
-                />
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <CardioMoreDetailsSection
+        uid={uid}
+        config={form.config}
+        isOpen={form.showMore}
+        distance={form.distance}
+        maxHr={form.maxHr}
+        incline={form.incline}
+        elevation={form.elevation}
+        errors={form.errors}
+        onToggleOpen={form.handleToggleMore}
+        onChangeDistance={form.handleChangeDistance}
+        onChangeMaxHr={form.handleChangeMaxHr}
+        onChangeIncline={form.handleChangeIncline}
+        onChangeElevation={form.setElevation}
+      />
 
       <div className="cardio-field">
         <label className="cardio-label" htmlFor={`${uid}-notes`}>
@@ -438,13 +181,13 @@ export const CardioEntryForm = memo(function CardioEntryForm({
         </label>
         <textarea
           id={`${uid}-notes`}
-          className="input"
+          className="input focus-ring"
           rows={2}
           maxLength={500}
           dir="auto"
-          value={notes}
+          value={form.notes}
           aria-label="הערות (לא חובה)"
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => form.setNotes(e.target.value)}
         />
       </div>
 
@@ -454,75 +197,23 @@ export const CardioEntryForm = memo(function CardioEntryForm({
             {saveError}
           </p>
         )}
-        <button type="submit" className="start-workout-btn focus-ring" disabled={saving}>
+        <button
+          type="submit"
+          className="start-workout-btn focus-ring touch-manipulation transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100"
+          disabled={saving}
+        >
           {saving ? 'שומרים…' : submitLabel}
         </button>
         {secondary && (
-          <button type="button" className="cta-ghost focus-ring" onClick={secondary.onClick}>
+          <button
+            type="button"
+            className="cta-ghost focus-ring touch-manipulation transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100"
+            onClick={secondary.onClick}
+          >
             {secondary.label}
           </button>
         )}
       </div>
     </form>
-  );
-});
-
-interface NumberFieldProps {
-  id: string;
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  decimal?: boolean;
-  placeholder?: string;
-  /** Muted line under the field (not shown while an error is). */
-  hint?: string;
-}
-
-const NumberField = memo(function NumberField({
-  id,
-  label,
-  unit,
-  value,
-  onChange,
-  error,
-  decimal = false,
-  placeholder,
-  hint,
-}: NumberFieldProps) {
-  const described = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
-  return (
-    <div className="cardio-field">
-      <label className="cardio-label" htmlFor={id}>
-        {label}
-      </label>
-      <div className="cardio-unit-input" dir="ltr">
-        <input
-          id={id}
-          className={`input${error ? ' input-error' : ''}`}
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          autoComplete="off"
-          value={value}
-          placeholder={placeholder}
-          aria-label={label}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={described}
-          onChange={(e) => onChange(e.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ''))}
-        />
-        <span className="cardio-unit">{unit}</span>
-      </div>
-      {error ? (
-        <p id={`${id}-err`} className="cardio-error" role="alert">
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <span id={`${id}-hint`} className="cardio-hint">
-            {hint}
-          </span>
-        )
-      )}
-    </div>
   );
 });

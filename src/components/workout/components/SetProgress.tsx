@@ -186,37 +186,31 @@ export const SetProgress = memo<SetProgressProps>(
         {/* Segmented spine. NO hardcoded `direction` — the spine inherits the
             document direction so segment 1 sits at the READING START and the
             fill advances the way the language is read (right→left in Hebrew).
-            When completed segments are tappable (onSelectSet), the read-only
-            progressbar status lives beside the interactive button group so
-            screen readers never encounter interactive controls inside a
-            presentational progressbar. */}
+            The native `<progress>` element carries the screen-reader status
+            alongside either the interactive button group or the visual spine
+            so assistive tech always reads a semantic progress indicator without
+            nesting interactive controls inside a progressbar. */}
+        <progress
+          value={completed}
+          max={total}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={completed}
+          aria-label={`התקדמות סטים, ${ariaText}`}
+          className="sr-only"
+        />
         {interactive ? (
-          <>
-            <progress
-              value={completed}
-              max={total}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={completed}
-              aria-label={`התקדמות סטים, ${ariaText}`}
-              className="sr-only"
-            />
-            <fieldset
-              aria-label="עריכת סטים שהושלמו"
-              className="border-0 m-0 p-0 min-w-0 flex items-center gap-[3px] flex-1"
-            >
-              {segments}
-            </fieldset>
-          </>
+          <fieldset
+            aria-label="עריכת סטים שהושלמו"
+            className="border-0 m-0 p-0 min-w-0 flex items-center gap-[3px] flex-1"
+          >
+            {segments}
+          </fieldset>
         ) : (
-          /* biome-ignore lint/a11y/useFocusableInteractive: custom segmented visual spine cannot use native <progress> (UA replaces children); read-only status indicator per WAI-ARIA APG. */
           <div
+            aria-hidden="true"
+            data-testid="set-progress-spine"
             style={{ display: 'flex', gap: 3, flex: 1 }}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={completed}
-            aria-label={`התקדמות סטים, ${ariaText}`}
           >
             {segments}
           </div>
