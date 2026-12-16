@@ -9,6 +9,7 @@ import type { RecoveryLog, getLegacyRecoveryScore } from '../../../services/body
 import type { TrainingLoadResult } from '../../../services/trainingLoadService';
 import type { WorkoutSession } from '../../../types';
 import type { Zone } from '../../../utils/zoneColor';
+import { DeloadAdvisorCard } from '../components/DeloadAdvisorCard';
 import { ReadinessReadingCard } from '../components/ReadinessReadingCard';
 import '../progress.css';
 import type { WeeklyRecoveryAverage } from '../types';
@@ -214,6 +215,13 @@ export const RecoveryTab = memo(function RecoveryTab({
           latestRecovery={latestRecovery}
         />
       </div>
+
+      {/* Smart Deload & Fatigue Advisor */}
+      <DeloadAdvisorCard
+        sessions={sessions ?? []}
+        trainingLoad={trainingLoad}
+        recoveryHistory={history}
+      />
 
       {/* Per-muscle anatomical recovery & fatigue heatmap */}
       <MuscleRecoveryHeatmap sessions={sessions} />

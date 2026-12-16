@@ -10,6 +10,7 @@ import { WorkoutHistory } from '../../../components/workout/history/WorkoutHisto
 import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { BigThreeCard } from '../components/BigThreeCard';
 import { ChartSummary } from '../components/ChartSummary';
+import { MuscleBalanceCard } from '../components/MuscleBalanceCard';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { type SegmentOption, SegmentedControl } from '../components/SegmentedControl';
 import { TrendChartCard } from '../components/TrendChartCard';
@@ -145,6 +146,8 @@ export const WorkoutsTab = memo(function WorkoutsTab({
         >
           <div className="flex flex-col gap-4 lg:col-span-5 lg:sticky lg:top-20 min-w-0">
             <WorkoutCalendar sessions={sessions} />
+
+            <MuscleBalanceCard sessions={sessions} />
 
             <AdvancedSection id="workouts-history-advanced" defaultOpenOnDesktop>
               <div className="flex flex-col gap-3">

@@ -25,6 +25,7 @@ import type { PersonalRecord, WorkoutSession } from '../../../types';
 import { formatVolume } from '../../../utils/dateUtils';
 import { weeklyTarget } from '../../../utils/trainingWeek';
 import type { Zone } from '../../../utils/zoneColor';
+import { ConsistencyHeatmapCard } from '../components/ConsistencyHeatmapCard';
 import { LevelCard } from '../components/LevelCard';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { StrengthSnapshotCard } from '../components/StrengthSnapshotCard';
@@ -391,6 +392,9 @@ export const OverviewTab = memo(function OverviewTab({
           trainingLoad={effectiveLoad}
         />
       </SafeAiCardBoundary>
+
+      {/* Training Consistency Heatmap (16w mobile / 24w desktop) */}
+      <ConsistencyHeatmapCard sessions={sessions} prs={prs} />
 
       {/* Row 2: Secondary trend / strength snapshot alongside Recent PRs on desktop */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
