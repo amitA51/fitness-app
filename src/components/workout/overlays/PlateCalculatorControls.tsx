@@ -127,25 +127,27 @@ export const TargetWeightControls = memo<TargetWeightControlsProps>(
         </button>
 
         <div
-          className="flex items-baseline justify-center gap-1.5 transition-colors focus-within:border-[var(--fs-accent)]"
+          className="flex items-center justify-center transition-colors focus-within:border-[var(--fs-accent)]"
           style={targetInputBoxStyle}
         >
-          <input
-            id={targetInputId}
-            type="number"
-            value={target}
-            onChange={onTargetInput}
-            inputMode="decimal"
-            step={0.5}
-            min={0}
-            aria-label={`משקל יעד (${unitLabel})`}
-            className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            style={{
-              ...targetInputBaseStyle,
-              width: `${Math.min(7, Math.max(3, String(target).length + 0.8))}ch`,
-            }}
-          />
-          <span style={{ ...mutedFieldLabelStyle, fontSize: 12.5 }}>{unitLabel}</span>
+          <span className="inline-flex items-baseline gap-1.5">
+            <input
+              id={targetInputId}
+              type="number"
+              value={target}
+              onChange={onTargetInput}
+              inputMode="decimal"
+              step={0.5}
+              min={0}
+              aria-label={`משקל יעד (${unitLabel})`}
+              className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              style={{
+                ...targetInputBaseStyle,
+                width: `${Math.min(7, Math.max(3, String(target).length + 0.8))}ch`,
+              }}
+            />
+            <span style={{ ...mutedFieldLabelStyle, fontSize: 12.5 }}>{unitLabel}</span>
+          </span>
         </div>
 
         <button
@@ -326,25 +328,27 @@ export const BarbellWeightSelector = memo<BarbellWeightSelectorProps>(
             −
           </button>
           <div
-            className="flex items-baseline justify-center gap-1 transition-colors focus-within:border-[var(--fs-accent)]"
+            className="flex items-center justify-center transition-colors focus-within:border-[var(--fs-accent)]"
             style={customBarInputBoxStyle}
           >
-            <input
-              id={barInputId}
-              type="number"
-              value={bar}
-              onChange={onBarInput}
-              inputMode="decimal"
-              step={0.5}
-              min={0}
-              aria-label={`משקל מוט (${unitLabel})`}
-              className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-              style={{
-                ...customBarInputBaseStyle,
-                width: `${Math.min(6, Math.max(3, String(bar).length + 0.8))}ch`,
-              }}
-            />
-            <span style={mutedFieldLabelStyle}>{unitLabel}</span>
+            <span className="inline-flex items-baseline gap-1">
+              <input
+                id={barInputId}
+                type="number"
+                value={bar}
+                onChange={onBarInput}
+                inputMode="decimal"
+                step={0.5}
+                min={0}
+                aria-label={`משקל מוט (${unitLabel})`}
+                className="focus-ring rounded-md kinetic-number [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                style={{
+                  ...customBarInputBaseStyle,
+                  width: `${Math.min(6, Math.max(3, String(bar).length + 0.8))}ch`,
+                }}
+              />
+              <span style={mutedFieldLabelStyle}>{unitLabel}</span>
+            </span>
           </div>
           <button
             type="button"
