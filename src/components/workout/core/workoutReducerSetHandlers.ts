@@ -286,6 +286,35 @@ export const setReducer = (draft: WorkoutState, action: WorkoutAction): void => 
       break;
     }
 
+    case 'PREPEND_WARMUP_SETS': {
+      if (!exercise) return;
+      const incoming = action.payload.sets;
+      if (!incoming || incoming.length === 0) return;
+
+      const existing = exercise.sets ?? [];
+      const isTimed = isTimedHoldExercise(exercise);
+      const completedWarmups = existing.filter((s) => s.isWarmup && Boolean(s.completedAt));
+      const nonWarmupSets = existing.filter((s) => !s.isWarmup);
+
+      const generatedWarmups: WorkoutSet[] = incoming.map((step, i) => {
+        const s = createEmptySet(i + 1, isTimed);
+        s.weight = Number.isFinite(step.weight) && step.weight > 0 ? step.weight : 0;
+        s.reps = isTimed
+          ? 0
+          : Number.isFinite(step.reps) && step.reps > 0
+            ? Math.round(step.reps)
+            : 1;
+        s.isWarmup = true;
+        return s;
+      });
+
+      exercise.sets = [...completedWarmups, ...generatedWarmups, ...nonWarmupSets].map((s, i) => ({
+        ...s,
+        setNumber: i + 1,
+      }));
+      break;
+    }
+
     case 'SKIP_SET': {
       if (!exercise) return;
       const sets = exercise.sets ?? [];

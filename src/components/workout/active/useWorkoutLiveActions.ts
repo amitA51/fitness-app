@@ -3,6 +3,7 @@
 import type React from 'react';
 import { useCallback, useRef } from 'react';
 import type { WorkoutSettings } from '../../../types';
+import { triggerHaptic } from '../../../utils/haptics';
 import { showToast } from '../../ui/GlobalToast';
 import type { useWorkoutDerived } from '../core/WorkoutContext';
 import { type IntervalResult, intervalResultEntry } from '../core/intervalTimer';
@@ -172,6 +173,22 @@ export function useWorkoutLiveActions({
     [handlers.handleDeleteSet, state.currentExerciseIndex]
   );
 
+  const handlePrependWarmupSets = useCallback(
+    (steps: ReadonlyArray<{ weight: number; reps: number }>) => {
+      if (steps.length === 0) return;
+      triggerHaptic('success');
+      dispatch({
+        type: 'PREPEND_WARMUP_SETS',
+        payload: { sets: steps.map((s) => ({ weight: s.weight, reps: s.reps })) },
+      });
+      showToast(
+        steps.length === 1 ? 'נוסף סט חימום אחד לתרגיל' : `נוספו ${steps.length} סטי חימום לתרגיל`,
+        { variant: 'success' }
+      );
+    },
+    [dispatch]
+  );
+
   const swipe = useSwipeNavigation({
     currentExerciseIndex: state.currentExerciseIndex,
     exercisesLength: state.exercises.length,
@@ -213,5 +230,6 @@ export function useWorkoutLiveActions({
     handleRateLastCompletedSet,
     handleSwapExercise,
     handleDeleteCurrentExerciseSet,
+    handlePrependWarmupSets,
   };
 }

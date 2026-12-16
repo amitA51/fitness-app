@@ -23,6 +23,7 @@ import { ExerciseSheets } from './display/ExerciseSheets';
 import { MobileExerciseBody } from './display/MobileExerciseBody';
 import { buildWorkoutTools } from './display/buildWorkoutTools';
 import type { ExerciseDisplayProps } from './display/types';
+import { useExercisePowerTools } from './display/useExercisePowerTools';
 
 export type { ExerciseDisplayProps } from './display/types';
 
@@ -56,6 +57,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
     onToggleTechnique,
     onOpenPlateCalc,
     onAddWarmupRamp,
+    onPrependWarmupSets,
     onSwapExercise,
     onOpenAICoach,
     equipment,
@@ -360,13 +362,33 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           ? previousSet?.reps
           : undefined;
 
+    const powerTools = useExercisePowerTools({
+      exercise,
+      currentSet,
+      previousSets,
+      resolvedEquipment,
+      effectiveWorkingWeight,
+      hasWarmups,
+      isExerciseComplete,
+      activeIsWarmup,
+      cardioActivity,
+      timedHold,
+      showCoachWeightMark,
+      onUpdateSet,
+      onPrependWarmupSets,
+      onAddWarmupRamp,
+      onLightHaptic: handleLightHaptic,
+    });
+
     const hasAnyTools = Boolean(
       (onToggleTechnique && !isExerciseComplete && !cardioActivity) ||
         (onUpdateRPE && !isExerciseComplete) ||
         (onUpdateSetSegments && currentSet.isDropSet) ||
         (completedSetsCount > 0 && onEditSet && !cardioActivity && !timedHold) ||
         canAddWarmupRamp ||
+        powerTools.canUseWarmupGenerator ||
         canUseOneRmCalc ||
+        powerTools.canUseRpeLoadCalc ||
         (onOpenPlateCalc && !cardioActivity && !loadOptional) ||
         (isInSuperset && onRemoveSuperset) ||
         onCreateSuperset ||
@@ -383,7 +405,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         timedHold,
         completedSetsCount,
         canAddWarmupRamp,
+        canUseWarmupGenerator: powerTools.canUseWarmupGenerator,
         canUseOneRmCalc,
+        canUseRpeLoadCalc: powerTools.canUseRpeLoadCalc,
         effectiveWorkingWeight,
         loadOptional,
         isInSuperset,
@@ -393,10 +417,12 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
         hasOnLogInterval: Boolean(onLogInterval),
         onToggleTechnique,
         onAddWarmupRamp,
+        onOpenWarmupSheet: powerTools.openWarmupSheet,
         onOpenPlateCalc,
         onRemoveSuperset,
         onCreateSuperset,
         onOpenRpePicker: handleOpenRpePicker,
+        onOpenRpeLoadSheet: powerTools.openRpeLoadSheet,
         onOpenDropSetSheet: handleOpenDropSetSheet,
         onOpenSetEditor: handleOpenSetEditor,
         onOpenOneRmCalc: handleOpenOneRmCalc,
@@ -413,7 +439,9 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       timedHold,
       completedSetsCount,
       canAddWarmupRamp,
+      powerTools.canUseWarmupGenerator,
       canUseOneRmCalc,
+      powerTools.canUseRpeLoadCalc,
       effectiveWorkingWeight,
       loadOptional,
       isInSuperset,
@@ -423,10 +451,12 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       onLogInterval,
       onToggleTechnique,
       onAddWarmupRamp,
+      powerTools.openWarmupSheet,
       onOpenPlateCalc,
       onRemoveSuperset,
       onCreateSuperset,
       handleOpenRpePicker,
+      powerTools.openRpeLoadSheet,
       handleOpenDropSetSheet,
       handleOpenSetEditor,
       handleOpenOneRmCalc,
@@ -502,6 +532,13 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           onRemoveSuperset={onRemoveSuperset}
           onOpenIntervalTimer={onLogInterval ? handleOpenIntervalTimer : undefined}
           onSelectSetFromProgress={canSelectProgressSet ? handleSelectSetFromProgress : undefined}
+          overloadGoal={powerTools.overloadGoal}
+          onOpenWarmupSheet={
+            powerTools.canUseWarmupGenerator ? powerTools.openWarmupSheet : undefined
+          }
+          onOpenRpeLoadSheet={
+            powerTools.canUseRpeLoadCalc ? powerTools.openRpeLoadSheet : undefined
+          }
         />
 
         {/* Scrollable set-logging panel — pan-x + pan-y lets descendant horizontal scrollers drag freely */}
@@ -665,6 +702,8 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           onUpdateSetSegments={onUpdateSetSegments}
           onSwapExercise={onSwapExercise}
           onLogInterval={onLogInterval}
+          warmupSheet={powerTools.warmupSheet}
+          rpeLoadSheet={powerTools.rpeLoadSheet}
         />
       </div>
     );

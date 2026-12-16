@@ -2,15 +2,30 @@
 // Renders exercise bilingual title, muscle group, coach-weight mark, PR badge,
 // desktop inline tool strip, program prescription, and segmented SetProgress spine.
 
-import { Calculator, Disc, Link2, Repeat, Sparkles, Timer, Unlink } from 'lucide-react';
+import {
+  Calculator,
+  Check,
+  Disc,
+  Flame,
+  Gauge,
+  Link2,
+  Repeat,
+  Sparkles,
+  Timer,
+  TrendingUp,
+  Unlink,
+} from 'lucide-react';
 import { memo } from 'react';
 import { translateMuscle } from '../../../../constants/muscleNames';
 import type { CardioActivity, Exercise } from '../../../../types';
 import type { SplitExerciseName } from '../../core/exerciseDisplayName';
+import { formatWeightNumber } from '../../overlays/plateCalculatorLogic';
 import ActionChip from '../ActionChip';
 import { PrescriptionBlock } from '../PrescriptionBlock';
 import { SetProgress } from '../SetProgress';
+import '../workout-micro.css';
 import { FormCheckChip } from './FormCheckChip';
+import type { OverloadGoalBanner } from './useExercisePowerTools';
 
 export interface ExerciseHeaderCardProps {
   exercise: Exercise;
@@ -44,6 +59,9 @@ export interface ExerciseHeaderCardProps {
   onRemoveSuperset?: ((exerciseId: string) => void) | undefined;
   onOpenIntervalTimer?: (() => void) | undefined;
   onSelectSetFromProgress?: ((setIndex: number) => void) | undefined;
+  overloadGoal?: OverloadGoalBanner | undefined;
+  onOpenWarmupSheet?: (() => void) | undefined;
+  onOpenRpeLoadSheet?: (() => void) | undefined;
 }
 
 export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
@@ -79,6 +97,9 @@ export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
     onRemoveSuperset,
     onOpenIntervalTimer,
     onSelectSetFromProgress,
+    overloadGoal,
+    onOpenWarmupSheet,
+    onOpenRpeLoadSheet,
   }) => (
     <div className="px-3.5 pt-3 lg:px-6 lg:pt-5 shrink-0" style={{ background: 'var(--fs-bg)' }}>
       <div
@@ -173,12 +194,87 @@ export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
               {prInfo}
             </span>
           )}
+          {overloadGoal && (
+            <button
+              type="button"
+              onClick={overloadGoal.onApply}
+              aria-pressed={overloadGoal.applied}
+              aria-label={
+                overloadGoal.applied
+                  ? `היעד הוחל לסט הנוכחי: ${overloadGoal.target.label}`
+                  : overloadGoal.target.ariaLabel
+              }
+              data-testid="overload-target-pill"
+              data-strategy={overloadGoal.target.strategy}
+              className={`workout-overload-pill focus-ring${
+                overloadGoal.applied ? ' workout-overload-pill--applied' : ''
+              }`}
+            >
+              <span className="workout-overload-pill-inner">
+                {overloadGoal.applied ? (
+                  <Check
+                    size={13}
+                    strokeWidth={2.8}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
+                ) : (
+                  <TrendingUp
+                    size={13}
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                    style={{ color: 'var(--fs-accent-text)' }}
+                  />
+                )}
+                <span className="workout-overload-pill-prefix">יעד היום:</span>
+                <span
+                  className="tabular-nums"
+                  style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                >
+                  {overloadGoal.target.targetWeight !== null ? (
+                    <>
+                      <span dir="ltr" className="kinetic-number">
+                        {formatWeightNumber(overloadGoal.target.targetWeight)}
+                      </span>{' '}
+                      ק״ג ×{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        {overloadGoal.target.targetReps}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span dir="ltr" className="kinetic-number">
+                        {overloadGoal.target.targetReps}
+                      </span>{' '}
+                      חזרות
+                    </>
+                  )}
+                </span>
+              </span>
+            </button>
+          )}
         </div>
 
-        {/* Desktop direct tool strip — surfaces plate calc, AI coach, swap, superset & timer inline */}
+        {/* Desktop direct tool strip — surfaces warmup, RPE, plate calc, AI coach, swap, superset & timer inline */}
         {isDesktop && (
           <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
             {showFormCheckChip && <FormCheckChip onClick={onOpenFormCheck} />}
+            {onOpenWarmupSheet && !isExerciseComplete && !cardioActivity && (
+              <ActionChip
+                icon={<Flame size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="סטי חימום"
+                onClick={onOpenWarmupSheet}
+                ariaLabel="מחשבון סטי חימום"
+              />
+            )}
+            {onOpenRpeLoadSheet && canUseOneRmCalc && (
+              <ActionChip
+                icon={<Gauge size={14} strokeWidth={2.5} aria-hidden="true" />}
+                label="עומס RPE"
+                onClick={onOpenRpeLoadSheet}
+                ariaLabel="מחשבון עומס לפי RPE ו-RIR"
+              />
+            )}
             {showAiChip && onOpenAICoach && (
               <ActionChip
                 icon={<Sparkles size={14} strokeWidth={2.5} aria-hidden="true" />}

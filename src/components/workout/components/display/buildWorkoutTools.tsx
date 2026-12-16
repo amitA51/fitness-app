@@ -6,6 +6,7 @@ import {
   Disc,
   Edit,
   Flame,
+  Gauge,
   Layers,
   Link2,
   Star,
@@ -26,7 +27,9 @@ export interface BuildWorkoutToolsParams {
   timedHold: boolean;
   completedSetsCount: number;
   canAddWarmupRamp: boolean;
+  canUseWarmupGenerator?: boolean | undefined;
   canUseOneRmCalc: boolean;
+  canUseRpeLoadCalc?: boolean | undefined;
   effectiveWorkingWeight: number;
   loadOptional: boolean;
   isInSuperset: boolean;
@@ -36,10 +39,12 @@ export interface BuildWorkoutToolsParams {
   hasOnLogInterval: boolean;
   onToggleTechnique?: ((technique: SetTechnique, value: boolean) => void) | undefined;
   onAddWarmupRamp?: ((workingWeight: number) => void) | undefined;
+  onOpenWarmupSheet?: (() => void) | undefined;
   onOpenPlateCalc?: (() => void) | undefined;
   onRemoveSuperset?: ((exerciseId: string) => void) | undefined;
   onCreateSuperset?: ((exerciseId: string) => void) | undefined;
   onOpenRpePicker: () => void;
+  onOpenRpeLoadSheet?: (() => void) | undefined;
   onOpenDropSetSheet: () => void;
   onOpenSetEditor: () => void;
   onOpenOneRmCalc: () => void;
@@ -56,7 +61,9 @@ export function buildWorkoutTools(params: BuildWorkoutToolsParams): WorkoutTool[
     timedHold,
     completedSetsCount,
     canAddWarmupRamp,
+    canUseWarmupGenerator,
     canUseOneRmCalc,
+    canUseRpeLoadCalc,
     effectiveWorkingWeight,
     loadOptional,
     isInSuperset,
@@ -66,10 +73,12 @@ export function buildWorkoutTools(params: BuildWorkoutToolsParams): WorkoutTool[
     hasOnLogInterval,
     onToggleTechnique,
     onAddWarmupRamp,
+    onOpenWarmupSheet,
     onOpenPlateCalc,
     onRemoveSuperset,
     onCreateSuperset,
     onOpenRpePicker,
+    onOpenRpeLoadSheet,
     onOpenDropSetSheet,
     onOpenSetEditor,
     onOpenOneRmCalc,
@@ -178,7 +187,19 @@ export function buildWorkoutTools(params: BuildWorkoutToolsParams): WorkoutTool[
     });
   }
 
-  if (canAddWarmupRamp && onAddWarmupRamp) {
+  if (canUseWarmupGenerator && onOpenWarmupSheet) {
+    list.push({
+      id: 'warmup-generator',
+      group: 'חימום',
+      icon: <Flame size={18} strokeWidth={2.2} aria-hidden="true" />,
+      label: 'מחשבון סטי חימום',
+      caption:
+        effectiveWorkingWeight > 0
+          ? `מדרגות חימום מדויקות מתוך ${effectiveWorkingWeight} ק״ג`
+          : 'סטנדרטי, כוח כבד או מהיר לפי הציוד',
+      onSelect: onOpenWarmupSheet,
+    });
+  } else if (canAddWarmupRamp && onAddWarmupRamp) {
     list.push({
       id: 'warmup-ramp',
       group: 'חימום',
@@ -186,6 +207,17 @@ export function buildWorkoutTools(params: BuildWorkoutToolsParams): WorkoutTool[
       label: 'חימום אוטומטי',
       caption: `מדרגות חימום מדויקות מתוך ${effectiveWorkingWeight} ק״ג`,
       onSelect: () => onAddWarmupRamp(effectiveWorkingWeight),
+    });
+  }
+
+  if (canUseRpeLoadCalc && onOpenRpeLoadSheet) {
+    list.push({
+      id: 'rpe-load-calc',
+      group: 'התרגיל',
+      icon: <Gauge size={18} strokeWidth={2.2} aria-hidden="true" />,
+      label: 'מחשבון עומס לפי RPE / RIR',
+      caption: 'חישוב משקל יעד לפי חזרות ו-RIR רצוי',
+      onSelect: onOpenRpeLoadSheet,
     });
   }
 

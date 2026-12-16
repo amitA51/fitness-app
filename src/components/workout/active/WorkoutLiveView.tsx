@@ -83,6 +83,7 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
     handleRateLastCompletedSet,
     handleSwapExercise,
     handleDeleteCurrentExerciseSet,
+    handlePrependWarmupSets,
   } = useWorkoutLiveActions({
     state,
     dispatch,
@@ -197,6 +198,7 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
             onRemoveSuperset={superset.handleRemoveSuperset}
             onToggleTechnique={handlers.handleToggleTechnique}
             onAddWarmupRamp={handlers.handleAddWarmupRamp}
+            onPrependWarmupSets={handlePrependWarmupSets}
             onOpenPlateCalc={handlers.handleOpenPlateCalc}
             onSwapExercise={handleSwapExercise}
             onOpenAICoach={handlers.handleOpenTutorial}

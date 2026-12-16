@@ -9,7 +9,9 @@ import type { Exercise, RpeTag, SetSegment, WorkoutSet } from '../../../../types
 import { cameraSetLabel } from '../../../formCheck/setLabel';
 import { ModalOverlay } from '../../../ui/ModalOverlay';
 import type { IntervalResult } from '../../core/intervalTimer';
+import type { SeedE1RMResult } from '../../core/rpeCalculator';
 import type { SwapLibraryMeta } from '../../core/workoutTypes';
+import type { WarmupSetPayload } from '../../overlays/WarmupSetsSheet';
 import type { WorkoutTool } from '../WorkoutToolsSheet';
 
 const AlternativesSheet = lazy(() => import('../AlternativesSheet'));
@@ -20,6 +22,30 @@ const SetEditBottomSheet = lazy(() => import('../SetEditBottomSheet'));
 const WorkoutToolsSheet = lazy(() => import('../WorkoutToolsSheet'));
 const FormCheckOverlay = lazy(() => import('../../../formCheck/FormCheckOverlay'));
 const OneRepMaxCalculatorSheet = lazy(() => import('../../../strength/OneRepMaxCalculatorSheet'));
+const WarmupSetsSheet = lazy(() => import('../../overlays/WarmupSetsSheet'));
+const RpeLoadSheet = lazy(() => import('../../overlays/RpeLoadSheet'));
+
+export interface WarmupSheetControl {
+  isOpen: boolean;
+  mounted: boolean;
+  initialWorkingWeight: number;
+  equipment?: string | undefined;
+  targetReps?: number | undefined;
+  hasExistingWarmups: boolean;
+  onClose: () => void;
+  onApplyWarmupSets: (sets: ReadonlyArray<WarmupSetPayload>) => void;
+}
+
+export interface RpeLoadSheetControl {
+  isOpen: boolean;
+  mounted: boolean;
+  seed: SeedE1RMResult;
+  equipment?: string | undefined;
+  initialTargetReps: number;
+  initialTargetRir: number;
+  onClose: () => void;
+  onApplyWeight?: ((weightKg: number) => void) | undefined;
+}
 
 export interface FormCheckWeightControl {
   value: number;
@@ -82,6 +108,8 @@ export interface ExerciseSheetsProps {
     | ((exerciseId: string, newName: string, libraryMeta?: SwapLibraryMeta) => void)
     | undefined;
   onLogInterval?: ((result: IntervalResult) => void) | undefined;
+  warmupSheet?: WarmupSheetControl | undefined;
+  rpeLoadSheet?: RpeLoadSheetControl | undefined;
 }
 
 export const ExerciseSheets = memo<ExerciseSheetsProps>(
@@ -138,6 +166,8 @@ export const ExerciseSheets = memo<ExerciseSheetsProps>(
     onUpdateSetSegments,
     onSwapExercise,
     onLogInterval,
+    warmupSheet,
+    rpeLoadSheet,
   }) => (
     <>
       {formCheckMounted && (
@@ -196,6 +226,36 @@ export const ExerciseSheets = memo<ExerciseSheetsProps>(
             initialWeight={oneRmInitialWeight}
             initialReps={oneRmInitialReps}
             exerciseName={exercise.name || undefined}
+          />
+        </Suspense>
+      )}
+
+      {warmupSheet?.mounted && (
+        <Suspense fallback={null}>
+          <WarmupSetsSheet
+            isOpen={warmupSheet.isOpen}
+            onClose={warmupSheet.onClose}
+            exerciseName={exercise.name || ''}
+            initialWorkingWeight={warmupSheet.initialWorkingWeight}
+            equipment={warmupSheet.equipment}
+            targetReps={warmupSheet.targetReps}
+            hasExistingWarmups={warmupSheet.hasExistingWarmups}
+            onApplyWarmupSets={warmupSheet.onApplyWarmupSets}
+          />
+        </Suspense>
+      )}
+
+      {rpeLoadSheet?.mounted && (
+        <Suspense fallback={null}>
+          <RpeLoadSheet
+            isOpen={rpeLoadSheet.isOpen}
+            onClose={rpeLoadSheet.onClose}
+            exerciseName={exercise.name || ''}
+            seed={rpeLoadSheet.seed}
+            equipment={rpeLoadSheet.equipment}
+            initialTargetReps={rpeLoadSheet.initialTargetReps}
+            initialTargetRir={rpeLoadSheet.initialTargetRir}
+            onApplyWeight={rpeLoadSheet.onApplyWeight}
           />
         </Suspense>
       )}

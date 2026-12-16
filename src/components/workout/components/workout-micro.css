@@ -166,3 +166,560 @@ html.reduce-motion .rest-timer-arc-digits,
 html.a11y-reduce-motion .rest-timer-arc-digits {
   transition: none;
 }
+
+/* ============================================================================
+   Active Workout Power Tools — WarmupSetsSheet, RpeLoadSheet & Overload Pill
+   Full 4-state Light / Obsidian Dark / High-Contrast / Reduced-Motion parity.
+   ============================================================================ */
+
+.wpt-hero {
+  background-color: var(--fs-panel);
+  background-image: radial-gradient(
+    ellipse 88% 76% at 85% 15%,
+    rgba(var(--fs-accent-rgb), 0.16) 0%,
+    transparent 70%
+  );
+  color: var(--color-ink-on-dark);
+  border: 1px solid var(--fs-border-on-dark);
+  border-radius: var(--radius-xl);
+  padding: 18px 20px;
+}
+
+.wpt-hero-kicker {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-text-on-dark);
+}
+
+.wpt-hero-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 46px;
+  line-height: 0.94;
+  letter-spacing: -0.03em;
+  color: var(--color-ink-on-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.wpt-hero-unit {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fs-text-on-dark);
+}
+
+.wpt-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 18%, transparent);
+  color: var(--fs-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wpt-hero-sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-ink-on-dark) 10%, transparent);
+  color: var(--fs-text-on-dark);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wpt-section-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fs-muted);
+  margin-block-end: 6px;
+  text-align: start;
+}
+
+.wpt-caption {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--fs-muted);
+}
+
+.wpt-seg-group {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 4px;
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.wpt-seg-group--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wpt-seg-group--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wpt-seg-btn {
+  min-block-size: 44px;
+  padding: 8px 8px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color
+    140ms var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.wpt-seg-btn--active {
+  background: var(--fs-surface);
+  color: var(--fs-heading);
+  border-color: color-mix(in srgb, var(--fs-accent) 48%, var(--color-border));
+  box-shadow: var(--elevation-1);
+}
+
+.wpt-stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wpt-step-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 120ms var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.wpt-step-btn--accent {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface-2));
+  border-color: color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+  color: var(--fs-accent-text);
+}
+
+.wpt-input-box {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 8px;
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+
+.wpt-input-box:focus-within {
+  border-color: var(--fs-accent);
+  box-shadow: 0 0 0 2px var(--fs-focus-ring);
+}
+
+.wpt-input {
+  inline-size: 100%;
+  max-inline-size: 84px;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--fs-heading);
+  direction: ltr;
+}
+
+.wpt-input:focus {
+  outline: 2px solid transparent;
+}
+
+.wpt-input-unit {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  flex-shrink: 0;
+}
+
+.wpt-warmup-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.wpt-warmup-badge {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--fs-warn) 16%, var(--fs-surface));
+  color: var(--fs-warn);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wpt-plate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wpt-empty-box {
+  padding: 18px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  text-align: center;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.wpt-reps-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.wpt-rep-btn {
+  min-block-size: 44px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform
+    100ms var(--ease-out);
+}
+
+.wpt-rep-btn--active {
+  background: var(--fs-accent);
+  border-color: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.wpt-rir-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.wpt-rir-btn {
+  min-block-size: 54px;
+  padding: 6px 4px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform
+    100ms var(--ease-out);
+}
+
+.wpt-rir-btn--active {
+  background: var(--fs-accent);
+  border-color: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+}
+
+.wpt-rir-sub {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.wpt-rir-btn--active .wpt-rir-sub {
+  color: var(--color-ink-on-accent);
+}
+
+.wpt-compare-row {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: start;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+
+.wpt-compare-row--active {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 52%, var(--color-border));
+}
+
+.wpt-primary-cta {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 10px 18px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 110ms var(--ease-out), filter 120ms var(--ease-out);
+}
+
+.wpt-primary-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wpt-primary-cta:active:not(:disabled),
+.wpt-step-btn:active,
+.wpt-rep-btn:active,
+.wpt-rir-btn:active,
+.wpt-seg-btn:active {
+  transform: scale(0.97);
+}
+
+/* Understated "Beat Last Time" progressive overload pill inside ExerciseHeaderCard */
+.workout-overload-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  margin-block: -9px;
+  padding-inline: 2px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.workout-overload-pill-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface-2));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 30%, var(--color-border));
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform
+    100ms var(--ease-out);
+}
+
+.workout-overload-pill--applied .workout-overload-pill-inner {
+  background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 52%, transparent);
+}
+
+.workout-overload-pill:active .workout-overload-pill-inner {
+  transform: scale(0.97);
+}
+
+.workout-overload-pill-prefix {
+  color: var(--fs-accent-text);
+  font-weight: 700;
+}
+
+/* Pointer-only desktop micro-hover */
+@media (hover: hover) and (pointer: fine) {
+  .wpt-step-btn:hover,
+  .wpt-rep-btn:hover:not(.wpt-rep-btn--active),
+  .wpt-rir-btn:hover:not(.wpt-rir-btn--active),
+  .wpt-compare-row:hover:not(.wpt-compare-row--active) {
+    border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+    background-color: var(--fs-surface);
+  }
+
+  .wpt-primary-cta:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+
+  .workout-overload-pill:hover .workout-overload-pill-inner {
+    border-color: color-mix(in srgb, var(--fs-accent) 52%, var(--color-border));
+    background: color-mix(in srgb, var(--fs-accent) 15%, var(--fs-surface));
+  }
+}
+
+/* High-Contrast parity */
+html.high-contrast .wpt-hero,
+html.a11y-contrast-high .wpt-hero {
+  background-image: none;
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .wpt-seg-group,
+html.a11y-contrast-high .wpt-seg-group,
+html.high-contrast .wpt-step-btn,
+html.a11y-contrast-high .wpt-step-btn,
+html.high-contrast .wpt-input-box,
+html.a11y-contrast-high .wpt-input-box,
+html.high-contrast .wpt-warmup-card,
+html.a11y-contrast-high .wpt-warmup-card,
+html.high-contrast .wpt-rep-btn,
+html.a11y-contrast-high .wpt-rep-btn,
+html.high-contrast .wpt-rir-btn,
+html.a11y-contrast-high .wpt-rir-btn,
+html.high-contrast .wpt-compare-row,
+html.a11y-contrast-high .wpt-compare-row,
+html.high-contrast .wpt-primary-cta,
+html.a11y-contrast-high .wpt-primary-cta,
+html.high-contrast .workout-overload-pill-inner,
+html.a11y-contrast-high .workout-overload-pill-inner {
+  border-width: 2px;
+  border-color: var(--color-border);
+}
+
+@media (prefers-contrast: more) {
+  .wpt-hero {
+    background-image: none;
+    border-width: 2px;
+  }
+
+  .wpt-seg-group,
+  .wpt-step-btn,
+  .wpt-input-box,
+  .wpt-warmup-card,
+  .wpt-rep-btn,
+  .wpt-rir-btn,
+  .wpt-compare-row,
+  .wpt-primary-cta,
+  .workout-overload-pill-inner {
+    border-width: 2px;
+  }
+}
+
+/* Reduced-Motion parity */
+@media (prefers-reduced-motion: reduce) {
+  .wpt-seg-btn,
+  .wpt-step-btn,
+  .wpt-input-box,
+  .wpt-rep-btn,
+  .wpt-rir-btn,
+  .wpt-compare-row,
+  .wpt-primary-cta,
+  .workout-overload-pill-inner {
+    transition: none;
+  }
+
+  .wpt-primary-cta:active:not(:disabled),
+  .wpt-step-btn:active,
+  .wpt-rep-btn:active,
+  .wpt-rir-btn:active,
+  .wpt-seg-btn:active,
+  .workout-overload-pill:active .workout-overload-pill-inner {
+    transform: none;
+  }
+}
+
+html.reduce-motion .wpt-seg-btn,
+html.a11y-reduce-motion .wpt-seg-btn,
+html.reduce-motion .wpt-step-btn,
+html.a11y-reduce-motion .wpt-step-btn,
+html.reduce-motion .wpt-input-box,
+html.a11y-reduce-motion .wpt-input-box,
+html.reduce-motion .wpt-rep-btn,
+html.a11y-reduce-motion .wpt-rep-btn,
+html.reduce-motion .wpt-rir-btn,
+html.a11y-reduce-motion .wpt-rir-btn,
+html.reduce-motion .wpt-compare-row,
+html.a11y-reduce-motion .wpt-compare-row,
+html.reduce-motion .wpt-primary-cta,
+html.a11y-reduce-motion .wpt-primary-cta,
+html.reduce-motion .workout-overload-pill-inner,
+html.a11y-reduce-motion .workout-overload-pill-inner {
+  transition: none;
+}
+
+html.reduce-motion .wpt-primary-cta:active:not(:disabled),
+html.a11y-reduce-motion .wpt-primary-cta:active:not(:disabled),
+html.reduce-motion .wpt-step-btn:active,
+html.a11y-reduce-motion .wpt-step-btn:active,
+html.reduce-motion .wpt-rep-btn:active,
+html.a11y-reduce-motion .wpt-rep-btn:active,
+html.reduce-motion .wpt-rir-btn:active,
+html.a11y-reduce-motion .wpt-rir-btn:active,
+html.reduce-motion .wpt-seg-btn:active,
+html.a11y-reduce-motion .wpt-seg-btn:active,
+html.reduce-motion .workout-overload-pill:active .workout-overload-pill-inner,
+html.a11y-reduce-motion .workout-overload-pill:active .workout-overload-pill-inner {
+  transform: none;
+}
