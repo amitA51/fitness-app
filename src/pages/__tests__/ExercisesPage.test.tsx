@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SUPPORTED_EXERCISE_COUNT } from '../../services/formCheck/moves';
 import type { WorkoutSession } from '../../types';
 import { ExercisesPage } from '../ExercisesPage';
 
@@ -11,7 +12,7 @@ vi.mock('../../contexts/DataContext', () => ({
 }));
 
 const BENCH_NAME = 'לחיצת חזה | Bench Press';
-const CABLE_FLY_NAME = 'פרפר בכבלים | Cable Fly';
+const STATIONARY_BIKE_NAME = 'אופני כושר | Stationary Bike';
 
 function makeBenchSessions(): WorkoutSession[] {
   return [
@@ -223,7 +224,7 @@ describe('ExercisesPage', () => {
     expect(within(listContainer).queryByText('שכיבות סמיכה')).not.toBeInTheDocument();
   });
 
-  it('filters strictly to the 122 camera-tracked exercises when camera toggle is pressed', () => {
+  it('filters strictly to the camera-tracked exercises when camera toggle is pressed', () => {
     renderExercisesPage();
 
     const cameraToggle = screen.getByRole('button', { name: /נתמך במצלמה/ });
@@ -231,7 +232,9 @@ describe('ExercisesPage', () => {
 
     fireEvent.click(cameraToggle);
     expect(cameraToggle).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('122 תרגילים תואמים');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `${SUPPORTED_EXERCISE_COUNT} תרגילים תואמים`
+    );
 
     const listContainer = screen.getByLabelText('רשימת תרגילים');
     const cards = within(listContainer).getAllByRole('button');
@@ -300,18 +303,18 @@ describe('ExercisesPage', () => {
     renderExercisesPage();
 
     const searchInput = screen.getByLabelText('חיפוש תרגיל');
-    fireEvent.change(searchInput, { target: { value: 'Cable Fly' } });
+    fireEvent.change(searchInput, { target: { value: 'Stationary Bike' } });
 
     const listContainer = screen.getByLabelText('רשימת תרגילים');
-    const flyCard = within(listContainer)
+    const bikeCard = within(listContainer)
       .getAllByRole('button')
-      .find((btn) => within(btn).queryByText('Cable Fly'));
-    expect(flyCard).toBeDefined();
-    expect(within(flyCard!).queryByText('בדיקת מצלמה')).not.toBeInTheDocument();
+      .find((btn) => within(btn).queryByText('Stationary Bike'));
+    expect(bikeCard).toBeDefined();
+    expect(within(bikeCard!).queryByText('בדיקת מצלמה')).not.toBeInTheDocument();
 
-    fireEvent.click(flyCard!);
+    fireEvent.click(bikeCard!);
 
-    const dialog = screen.getByRole('dialog', { name: 'פרפר בכבלים' });
+    const dialog = screen.getByRole('dialog', { name: 'אופני כושר' });
     expect(within(dialog).getByText('איך לבצע נכון')).toBeInTheDocument();
     expect(within(dialog).queryByText('מה המצלמה בודקת')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('img', { name: /שרירים בעבודה:/ })).toBeInTheDocument();
@@ -323,7 +326,7 @@ describe('ExercisesPage', () => {
     ).not.toBeInTheDocument();
 
     // Verify full catalog name matches expected non-camera exercise
-    expect(CABLE_FLY_NAME).toContain('Cable Fly');
+    expect(STATIONARY_BIKE_NAME).toContain('Stationary Bike');
 
     const startWorkoutBtn = within(dialog).getByRole('button', { name: 'התחלת אימון עם התרגיל' });
     fireEvent.click(startWorkoutBtn);

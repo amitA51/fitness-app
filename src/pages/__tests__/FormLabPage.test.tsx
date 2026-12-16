@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  PARTIAL_BODY_BADGE_HE,
+  SUPPORTED_EXERCISES,
+} from '../../components/formCheck/formLab/formLabCatalog';
 import { FORM_CHECK_HISTORY_KEY, saveFormCheck } from '../../services/formCheck/history';
 import { SUPPORTED_EXERCISE_COUNT } from '../../services/formCheck/moves';
 import { RULE } from '../../services/formCheck/rules';
@@ -88,15 +92,17 @@ describe('FormLabPage', () => {
     const header = container.querySelector('header[data-atmo="readiness"]') as HTMLElement;
     expect(header).not.toBeNull();
 
-    // Hero copy & supported exercise count badge
+    // Hero copy & dynamic supported exercise count badge (267+ catalog exercises)
     expect(screen.getByRole('heading', { level: 1, name: 'מעבדת טכניקה' })).toBeInTheDocument();
     expect(screen.getByText(/צילום חי או ניתוח סרטון מהגלריה/)).toBeInTheDocument();
-    expect(within(header).getByText(String(SUPPORTED_EXERCISE_COUNT))).toBeInTheDocument();
+    expect(SUPPORTED_EXERCISES.length).toBeGreaterThanOrEqual(SUPPORTED_EXERCISE_COUNT);
+    expect(within(header).getByText(String(SUPPORTED_EXERCISES.length))).toBeInTheDocument();
 
-    // Default Squat selection + interactive biomechanical guide
+    // Default Squat selection + partial-body capability badge + interactive biomechanical guide
     const stage = screen.getByRole('region', { name: 'תרגיל נבחר לתרגול' });
     expect(within(stage).getByRole('heading', { level: 2, name: 'סקוואט' })).toBeInTheDocument();
     expect(within(stage).getByText('Back Squat')).toBeInTheDocument();
+    expect(within(stage).getByText(PARTIAL_BODY_BADGE_HE.full)).toBeInTheDocument();
     expect(within(stage).getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeInTheDocument();
     expect(within(stage).getByText('איך לבצע נכון')).toBeInTheDocument();
 
@@ -164,6 +170,35 @@ describe('FormLabPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'איפוס חיפוש וסינון' }));
     expect(within(browser).getByText('Back Squat')).toBeInTheDocument();
   });
+
+  it('offers Smart-Match custom exercise card for custom gym variations and launches Practice Stage in 1 tap', async () => {
+    renderFormLab();
+
+    const searchInput = screen.getByLabelText('חיפוש תרגיל');
+    fireEvent.change(searchInput, { target: { value: 'סקוואט בולגרי עם משקולות יד' } });
+
+    const browser = screen.getByRole('region', { name: 'דפדפן תרגילים נתמכי מצלמה' });
+    expect(within(browser).getByText('זוהה אוטומטית')).toBeInTheDocument();
+    expect(within(browser).getByText('סקוואט בולגרי עם משקולות יד')).toBeInTheDocument();
+    expect(within(browser).getByText(/תבנית מעקב:/)).toBeInTheDocument();
+    expect(within(browser).getByText('משקולות יד')).toBeInTheDocument();
+
+    fireEvent.click(within(browser).getByRole('button', { name: 'תרגול במצלמה' }));
+
+    const stage = screen.getByRole('region', { name: 'תרגיל נבחר לתרגול' });
+    expect(
+      within(stage).getByRole('heading', { level: 2, name: 'סקוואט בולגרי עם משקולות יד' })
+    ).toBeInTheDocument();
+    expect(within(stage).getByText('משקולות יד')).toBeInTheDocument();
+    expect(within(stage).getByText(PARTIAL_BODY_BADGE_HE.full)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'הפעלת מצלמה חיה' }));
+    const liveOverlay = await screen.findByTestId('mock-form-check-overlay', undefined, {
+      timeout: 10000,
+    });
+    expect(liveOverlay).toHaveAttribute('data-exercise-name', 'סקוואט בולגרי עם משקולות יד');
+    expect(liveOverlay).toHaveAttribute('data-kind', 'split');
+  }, 15_000);
 
   it('opens FormCheckOverlay in live and gallery video modes and refreshes history on close', async () => {
     renderFormLab();
@@ -291,13 +326,15 @@ describe('FormLabPage', () => {
     expect(within(summaryRegion).getByText('דיוק ממוצע')).toBeInTheDocument();
     expect(within(summaryRegion).getByText('חזרות נקיות')).toBeInTheDocument();
 
-    // Per-exercise trend cards: Squat improving + depth fault; Push Up declining + sag fault
+    // Per-exercise trend cards: Squat improving + depth fault; Push Up declining + sag fault + fix drills
     expect(screen.getByText('במגמת שיפור')).toBeInTheDocument();
     expect(screen.getByText('דורש תשומת לב')).toBeInTheDocument();
     expect(screen.getByText(RULE.depth.name)).toBeInTheDocument();
     expect(screen.getByText(RULE.depth.why)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(RULE.depth.fix))).toBeInTheDocument();
     expect(screen.getByText(RULE.sag.name)).toBeInTheDocument();
     expect(screen.getByText(RULE.sag.why)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(RULE.sag.fix))).toBeInTheDocument();
 
     // GPU-scaled RTL accuracy bar uses logical inline-start transform origin token
     const squatBar = screen.getByTestId('trend-bar-סקוואט');

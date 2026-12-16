@@ -2,7 +2,13 @@
 import { getBUILT_IN_EXERCISES } from '../../../data/builtInExercises';
 import { searchAliasesFor } from '../../../data/exercises/searchAliases';
 import type { SetBarPathSummary } from '../../../services/formCheck/barPath';
-import { EXERCISE_GUIDES } from '../../../services/formCheck/exerciseGuides';
+import {
+  MODIFIER_LABEL_HE,
+  type VariationModifier,
+  classifyExercise,
+  extractVariationModifiers,
+} from '../../../services/formCheck/exerciseClassifier';
+import { EXERCISE_GUIDES, type ExerciseGuide } from '../../../services/formCheck/exerciseGuides';
 import type { FormReportCardData } from '../../../services/formCheck/formReportCard';
 import {
   type ExerciseFormTrend,
@@ -17,6 +23,7 @@ import {
   slowdownOf,
 } from '../../../services/formCheck/report';
 import { type CameraView, type MoveKind, RULE } from '../../../services/formCheck/rules';
+import type { PartialBodyPreference } from '../../../services/formCheck/visibilityScope';
 
 export type OverlayTab = 'live' | 'video';
 export type LabTab = 'practice' | 'history';
@@ -31,6 +38,10 @@ export interface SupportedExerciseItem {
   readonly kind: MoveKind;
   readonly view: CameraView;
   readonly hold: boolean;
+  readonly partialBody: PartialBodyPreference;
+  readonly modifiers: readonly VariationModifier[];
+  readonly customCueHe?: string | null;
+  readonly isCustom?: boolean;
   readonly searchText: string;
 }
 
@@ -85,6 +96,87 @@ export const VIEW_TAG_HE: Record<CameraView, string> = {
   any: 'צד או חזית',
 };
 
+export const PARTIAL_BODY_BADGE_HE: Readonly<Record<PartialBodyPreference, string>> = {
+  upper: 'פלג עליון',
+  lower: 'פלג תחתון',
+  full: 'גוף מלא / 3D',
+};
+
+const FALLBACK_KIND_TITLE_HE: Partial<Record<MoveKind, string>> = {
+  pulldown: 'משיכת פולי עליון',
+  cablerow: 'חתירה בכבל בישיבה',
+  pushdown: 'פשיטת מרפקים בכבל',
+  facepull: 'פייס פול',
+  chestfly: 'פרפר לחזה',
+  legpress: 'לחיצת רגליים',
+  legext: 'פשיטת ברכיים במכונה',
+  legcurl: 'כפיפת ברכיים במכונה',
+  crunch: 'כפיפות בטן',
+  wallsit: 'סקוואט קיר',
+  hollowhold: 'החזקת סירה',
+};
+
+/** Safe Hebrew template title for any MoveKind, falling back cleanly if a guide is pending. */
+export function guideTitleForKind(kind: MoveKind): string {
+  const guide = EXERCISE_GUIDES[kind] as ExerciseGuide | undefined;
+  return guide?.titleHe ?? FALLBACK_KIND_TITLE_HE[kind] ?? kind;
+}
+
+function categoryOfKind(kind: MoveKind): Exclude<FilterCategoryId, 'all'> | 'other' {
+  switch (kind) {
+    case 'squat':
+    case 'jumpsquat':
+    case 'rdl':
+    case 'deadlift':
+    case 'goodmorning':
+    case 'split':
+    case 'bridge':
+    case 'calf':
+    case 'lateral':
+    case 'kb':
+    case 'slrdl':
+    case 'legpress':
+    case 'legext':
+    case 'legcurl':
+    case 'wallsit':
+      return 'legs';
+    case 'pushup':
+    case 'kneepush':
+    case 'bench':
+    case 'dip':
+    case 'chestfly':
+      return 'chest';
+    case 'pullup':
+    case 'row':
+    case 'bentrow':
+    case 'pulldown':
+    case 'cablerow':
+      return 'back';
+    case 'press':
+    case 'raise':
+    case 'shrugs':
+    case 'upright':
+    case 'fly':
+    case 'facepull':
+      return 'shoulders';
+    case 'curl':
+    case 'overhead':
+    case 'kickback':
+    case 'skull':
+    case 'pushdown':
+      return 'arms';
+    case 'plank':
+    case 'sideplank':
+    case 'legraise':
+    case 'hangraise':
+    case 'crunch':
+    case 'hollowhold':
+      return 'core';
+    default:
+      return 'other';
+  }
+}
+
 export const TREND_META: Record<
   TrendDirection,
   { readonly label: string; readonly tone: 'good' | 'neutral' | 'attention' }
@@ -125,6 +217,36 @@ function categoryOfMuscleGroup(muscleGroup: string): Exclude<FilterCategoryId, '
   }
 }
 
+const FLAGSHIP_ENGLISH_ORDER: Readonly<Record<string, number>> = Object.fromEntries(
+  [
+    'back squat',
+    'bench press',
+    'deadlift',
+    'lat pulldown',
+    'pull-up',
+    'overhead press',
+    'seated cable row',
+    'romanian deadlift',
+    'push-up',
+    'plank',
+    'dumbbell bicep curl',
+    'tricep pushdown',
+    'leg press',
+    'bulgarian split squat',
+    'barbell row',
+    'face pull',
+    'cable fly',
+    'lateral raise',
+    'hip thrust',
+    'dips',
+    'leg extension',
+    'lying leg curl',
+    'wall sit',
+    'hollow body hold',
+    'crunch',
+  ].map((name, idx) => [name, idx])
+);
+
 function buildSupportedCatalog(): readonly SupportedExerciseItem[] {
   const seen = new Set<string>();
   const items: SupportedExerciseItem[] = [];
@@ -142,15 +264,17 @@ function buildSupportedCatalog(): readonly SupportedExerciseItem[] {
     const englishName = englishPart(rawName);
     const category = categoryOfMuscleGroup(muscleGroup);
     const setup = KIND_SETUP[kind];
-    const guide = EXERCISE_GUIDES[kind];
+    const guide = EXERCISE_GUIDES[kind] as ExerciseGuide | undefined;
     const aliases = searchAliasesFor(rawName);
+    const modifiers = extractVariationModifiers(rawName);
 
     const searchText = [
       rawName,
       hebrewName,
       englishName,
       ...aliases,
-      ...guide.primaryMuscles,
+      ...(guide?.primaryMuscles ?? []),
+      ...modifiers.map((m) => MODIFIER_LABEL_HE[m]),
       CATEGORY_LABEL_HE[category],
       VIEW_TAG_HE[setup.view],
     ]
@@ -166,10 +290,17 @@ function buildSupportedCatalog(): readonly SupportedExerciseItem[] {
       kind,
       view: setup.view,
       hold: setup.hold,
+      partialBody: setup.partialBody,
+      modifiers,
       searchText,
     });
   }
-  return items;
+  const DEFAULT_RANK = 10_000;
+  return [...items].sort((a, b) => {
+    const ra = FLAGSHIP_ENGLISH_ORDER[a.englishName.toLowerCase()] ?? DEFAULT_RANK;
+    const rb = FLAGSHIP_ENGLISH_ORDER[b.englishName.toLowerCase()] ?? DEFAULT_RANK;
+    return ra - rb;
+  });
 }
 
 export const SUPPORTED_EXERCISES: readonly SupportedExerciseItem[] = buildSupportedCatalog();
@@ -177,6 +308,30 @@ export const SUPPORTED_EXERCISES: readonly SupportedExerciseItem[] = buildSuppor
 export const DEFAULT_EXERCISE: SupportedExerciseItem =
   SUPPORTED_EXERCISES.find((ex) => ex.englishName.toLowerCase() === 'back squat') ??
   (SUPPORTED_EXERCISES[0] as SupportedExerciseItem);
+
+/** Build a synthetic camera-ready item from any custom Hebrew/English exercise query. */
+export function createCustomSupportedItem(rawQuery: string): SupportedExerciseItem | null {
+  const trimmed = rawQuery.trim();
+  if (trimmed.length < 2) return null;
+  const cls = classifyExercise(trimmed);
+  if (!cls) return null;
+  const setup = KIND_SETUP[cls.kind];
+  return {
+    name: trimmed,
+    hebrewName: trimmed,
+    englishName: '',
+    muscleGroup: '',
+    category: categoryOfKind(cls.kind),
+    kind: cls.kind,
+    view: setup.view,
+    hold: setup.hold,
+    partialBody: setup.partialBody,
+    modifiers: cls.modifiers,
+    customCueHe: cls.customCueHe,
+    isCustom: true,
+    searchText: trimmed.toLowerCase(),
+  };
+}
 
 export function findCatalogExercise(raw: string | null | undefined): SupportedExerciseItem | null {
   if (!raw) return null;

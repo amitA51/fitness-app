@@ -5,12 +5,19 @@ import { FRAMING_READINGS } from '../../../services/formCheck/framing';
 import { readFormCheckHistory } from '../../../services/formCheck/history';
 import { readFormCheckPrefs } from '../../../services/formCheck/prefs';
 import type { RecordedClip } from '../../../services/formCheck/recorder';
+import { RULE, type RuleId } from '../../../services/formCheck/rules';
 import type { CoachCallbacks, LiveTelemetry } from '../../../services/formCheck/session';
 import type { RestControls } from '../../workout/core/WorkoutContext';
 import { CameraRest } from '../CameraRest';
 import { LiveCameraPanel } from '../LiveCameraPanel';
 import { formatRest, restSecondsLeft } from '../cameraRestUtils';
-import { AUTO_SAVE_MS, RESUME_MS, nextExerciseLine } from '../liveCameraUtils';
+import {
+  AUTO_SAVE_MS,
+  type LiveTelemetryV4,
+  PARTIAL_BODY_SETUP_HE,
+  RESUME_MS,
+  nextExerciseLine,
+} from '../liveCameraUtils';
 
 // A fake camera: the test plays the analyser's events through the callbacks.
 const coach = vi.hoisted(() => ({
@@ -79,10 +86,10 @@ vi.mock('../../../services/formCheck/session', async (importOriginal) => ({
   }),
 }));
 
-const rep = (n: number, startedAt: number): FormEvent => ({
+const rep = (n: number, startedAt: number, faults: RuleId[] = []): FormEvent => ({
   type: 'rep',
   n,
-  faults: [],
+  faults,
   detail: '',
   startedAt,
   durationMs: 1500,
@@ -774,5 +781,103 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     // Unmounting always disposes every recorder cleanly.
     unmount();
     expect(recorderMock.instances[1]?.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows partial-body capability chip, variation modifier chips, hands-free toggle, and 3-2-1 countdown overlay', async () => {
+    render(
+      <LiveCameraPanel
+        exerciseName="לחיצת חזה בשיפוע חיובי עם משקולות יד"
+        kind="bench"
+        canLog
+        onCount={vi.fn()}
+        onCompleteSet={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    // Partial-body reassurance for upper-body bench press
+    expect(screen.getByText(PARTIAL_BODY_SETUP_HE.upper)).toBeTruthy();
+
+    // Detected variation modifier chips & custom cue
+    expect(screen.getByText('שיפוע חיובי')).toBeTruthy();
+    expect(screen.getByText('משקולות יד')).toBeTruthy();
+    expect(screen.getByText(/לצלם מהצד כדי לראות את זווית המרפקים והשיפוע/)).toBeTruthy();
+
+    // Hands-free opt-in toggle
+    const handsFreeBtn = screen.getByRole('button', { name: /התחלה אוטומטית/ });
+    expect(handsFreeBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(handsFreeBtn);
+    expect(handsFreeBtn.getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+    });
+    expect(coach.lastOpts).toMatchObject({ handsFree: true });
+
+    // Centered glass countdown overlay appears for 3, 2, 1 and clears on null
+    const telemetry3: LiveTelemetryV4 = {
+      depth: null,
+      peakDepth: null,
+      primaryAngleDeg: null,
+      primaryJointHe: 'מרפק',
+      activeFaults: [],
+      view: 'side',
+      framingReady: true,
+      rear: false,
+      handsFreeCountdownSec: 3,
+    };
+    act(() => {
+      coach.callbacks?.onTelemetry?.(telemetry3);
+    });
+    expect(screen.getByText('מתחילים בעוד')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+
+    act(() => {
+      coach.callbacks?.onTelemetry?.({ ...telemetry3, handsFreeCountdownSec: null });
+    });
+    expect(screen.queryByText('מתחילים בעוד')).toBeNull();
+  });
+
+  it('pairs rep faults with actionable fix drills inside SetReplaySheet', async () => {
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    recorderMock.supported = true;
+    recorderMock.nextClip = makeClip('blob:https://sparkos.local/fault-clip');
+
+    try {
+      render(
+        <LiveCameraPanel
+          exerciseName="סקוואט"
+          kind="squat"
+          canLog
+          onCount={vi.fn()}
+          onCompleteSet={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'הקלטת הסט' }));
+      emit(rep(1, 0), rep(2, 2000, ['depth']));
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'עצירת הקלטת הסט' }));
+      });
+      fireEvent.click(screen.getByRole('button', { name: /צפייה ב־Replay/ }));
+
+      // Top fault's fix drill renders for the faulted rep automatically
+      expect(screen.getByText(/איך לתקן בסט הבא:/)).toBeTruthy();
+      expect(screen.getByText(new RegExp(RULE.depth.fix))).toBeTruthy();
+
+      // Selecting clean rep 1 hides the fault drill; selecting rep 2 brings it back
+      fireEvent.click(screen.getByRole('button', { name: /חזרה 1/ }));
+      expect(screen.queryByText(/איך לתקן בסט הבא:/)).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: /חזרה 2/ }));
+      expect(screen.getByText(new RegExp(RULE.depth.fix))).toBeTruthy();
+    } finally {
+      playSpy.mockRestore();
+    }
   });
 });

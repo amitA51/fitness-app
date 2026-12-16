@@ -3,6 +3,7 @@
 // Constants, reducer, and pure helpers live in `liveCameraUtils.ts` for Fast Refresh.
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
+import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
 import { type SetPlace, liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import {
@@ -34,9 +35,12 @@ import { accentColor, cueText } from './formCheckHelpers';
 import { BigCount, CueBubble, Stage } from './formCheckUi';
 import {
   AUTO_SAVE_MS,
+  type CoachVisualOptionsV4,
   FINISH_DEBOUNCE_MS,
+  type FormCheckPrefsV4,
   INITIAL_LIVE_SESSION_STATE,
   type LiveCue,
+  type LiveTelemetryV4,
   MAX_BACKDATE_S,
   MIN_AUTO_REPS,
   NEXT_UP_MS,
@@ -474,26 +478,28 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       stop();
       const gen = generation.current;
       const watching = latest.current.kind;
-      const currentPrefs = prefsRef.current;
+      const currentPrefs = prefsRef.current as FormCheckPrefsV4;
+      const startOpts: Parameters<typeof startLiveCoach>[0] & { handsFree?: boolean } = {
+        video,
+        canvas,
+        kind: watching,
+        color: accentColor(),
+        voiceMode: currentPrefs.voice,
+        rear: currentPrefs.rear,
+        showSkeleton: currentPrefs.showSkeleton,
+        showAngles: currentPrefs.showAngles,
+        showGhost: currentPrefs.showGhost,
+        showBarPath: currentPrefs.showBarPath,
+        handsFree: Boolean(currentPrefs.handsFree),
+        callbacks: {
+          onStatus: (text) => dispatch({ type: 'SET_STATUS', status: text }),
+          onEvent: handleEvent,
+          onTelemetry: (t) => dispatch({ type: 'SET_TELEMETRY', telemetry: t }),
+        },
+        isCancelled: () => generation.current !== gen,
+      };
       try {
-        const coach = await startLiveCoach({
-          video,
-          canvas,
-          kind: watching,
-          color: accentColor(),
-          voiceMode: currentPrefs.voice,
-          rear: currentPrefs.rear,
-          showSkeleton: currentPrefs.showSkeleton,
-          showAngles: currentPrefs.showAngles,
-          showGhost: currentPrefs.showGhost,
-          showBarPath: currentPrefs.showBarPath,
-          callbacks: {
-            onStatus: (text) => dispatch({ type: 'SET_STATUS', status: text }),
-            onEvent: handleEvent,
-            onTelemetry: (t) => dispatch({ type: 'SET_TELEMETRY', telemetry: t }),
-          },
-          isCancelled: () => generation.current !== gen,
-        });
+        const coach = await startLiveCoach(startOpts);
         if (generation.current !== gen) {
           coach.stop();
           return;
@@ -583,6 +589,18 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       coachRef.current?.setVisuals?.({ showBarPath: next });
     }, [updatePrefs]);
 
+    const handleToggleHandsFree = useCallback(() => {
+      const cur = prefsRef.current as FormCheckPrefsV4;
+      const next = !cur.handsFree;
+      const updated = { ...cur, handsFree: next } as FormCheckPrefsV4;
+      prefsRef.current = updated;
+      setPrefs(updated);
+      saveFormCheckPrefs({ handsFree: next } as Partial<FormCheckPrefs>);
+      (coachRef.current?.setVisuals as ((opts: CoachVisualOptionsV4) => void) | undefined)?.({
+        handsFree: next,
+      });
+    }, []);
+
     const handleFlipCamera = useCallback(async () => {
       const coach = coachRef.current;
       if (!coach || flippingRef.current) return;
@@ -637,6 +655,12 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
     const sayLine = useCallback((text: string) => coachRef.current?.voice.say(text, true), []);
     const running = session.phase === 'running';
     const restOverlayActive = Boolean(running && rest?.rest.active && !session.autoSave);
+    const handsFree = Boolean((prefs as FormCheckPrefsV4).handsFree);
+    const hasGuide = Boolean(kind && EXERCISE_GUIDES[kind]);
+    const countdownSec =
+      (session.telemetry as LiveTelemetryV4 | null)?.handsFreeCountdownSec ?? null;
+    const showCountdown =
+      running && (countdownSec === 3 || countdownSec === 2 || countdownSec === 1);
 
     return (
       <div
@@ -670,9 +694,19 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               onToggleRecord={handleToggleRecord}
             />
           )}
-          {running && kind && prefs.showDemoPip && !restOverlayActive && (
+          {running && kind && hasGuide && prefs.showDemoPip && !restOverlayActive && (
             <div style={{ position: 'absolute', insetInlineStart: 12, bottom: 72, zIndex: 2 }}>
               <ExerciseFormGuide kind={kind} mode="pip" onClose={handleCloseDemoPip} />
+            </div>
+          )}
+          {showCountdown && (
+            <div className="fc-handsfree-countdown-wrap">
+              <output aria-live="assertive" aria-atomic="true" className="fc-handsfree-countdown">
+                <span className="fc-handsfree-countdown-label">מתחילים בעוד</span>
+                <span dir="ltr" className="kinetic-number fc-handsfree-countdown-digit">
+                  {countdownSec}
+                </span>
+              </output>
             </div>
           )}
           <CueBubble cue={running ? session.cue : null} />
@@ -686,6 +720,9 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               error={session.error}
               kind={kind}
               setup={setup}
+              exerciseName={exerciseName}
+              handsFree={handsFree}
+              onToggleHandsFree={handleToggleHandsFree}
               guideExpanded={session.guideExpanded}
               onToggleGuide={handleToggleGuide}
             />

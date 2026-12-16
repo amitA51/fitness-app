@@ -1,7 +1,7 @@
 // SetReplaySheet — dark-stage bottom sheet for instant local replay of a
 // freshly recorded set clip. Keyed on clip.url so rep selection and playback
 // speed reset declaratively without effect cascades.
-import { Bot, Download, ShieldCheck, X } from 'lucide-react';
+import { Bot, Download, Lightbulb, ShieldCheck, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { computeSetFormScore } from '../../services/formCheck/formScore';
 import { RULE, type RuleId } from '../../services/formCheck/rules';
@@ -181,6 +181,15 @@ const SetReplaySheetBody = memo<SheetBodyProps>(
           ? 'var(--fs-accent)'
           : INK;
 
+    const activeRep = useMemo(() => {
+      if (selectedRep !== null) {
+        return reps.find((r) => r.n === selectedRep) ?? null;
+      }
+      return reps.find((r) => r.faults.length > 0) ?? null;
+    }, [reps, selectedRep]);
+    const activeTopFault = activeRep?.faults[0] ?? null;
+    const activeFaultRule = activeTopFault ? RULE[activeTopFault] : null;
+
     const durationS = clip.durationMs / 1000;
 
     return (
@@ -356,6 +365,24 @@ const SetReplaySheetBody = memo<SheetBodyProps>(
               trace={trace}
               duration={durationS > 0 ? durationS : undefined}
             />
+            {activeRep && activeFaultRule?.fix && (
+              <div className="fc-fix-drill fc-fix-drill--stage">
+                <Lightbulb size={14} strokeWidth={2.2} aria-hidden className="fc-fix-drill-icon" />
+                <div className="fc-fix-drill-body">
+                  <span className="fc-fix-drill-meta">
+                    חזרה{' '}
+                    <span dir="ltr" className="kinetic-number">
+                      {activeRep.n}
+                    </span>{' '}
+                    · {activeFaultRule.name}
+                  </span>
+                  <span>
+                    <strong className="fc-fix-drill-label">איך לתקן בסט הבא:</strong>{' '}
+                    {activeFaultRule.fix}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

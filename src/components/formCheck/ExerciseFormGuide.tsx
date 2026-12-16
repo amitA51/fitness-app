@@ -2,7 +2,7 @@
 // 32 MoveKind families. Renders a 60 fps SVG kinematic figure with prime-mover
 // highlights, target joint angle arcs, phone-placement guidance, and a compact
 // floating Picture-in-Picture mode for live camera sets.
-import { Camera, Pause, Play } from 'lucide-react';
+import { AlertTriangle, Camera, CheckCircle2, Pause, Play } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
@@ -16,6 +16,8 @@ import {
   buildCycleTimeline,
   buildMotionTrailPath,
   buildRecentTailPath,
+  fixTipForRule,
+  getMistakeDemo,
   pickTrailJoint,
   sampleTimeline,
 } from './exerciseGuideKinematics';
@@ -53,24 +55,31 @@ const ExerciseFormGuideInner = memo<InnerProps>(
     reducedMotion,
   }) => {
     const guide = EXERCISE_GUIDES[kind];
-    const timeline = useMemo(() => buildCycleTimeline(guide.phases), [guide.phases]);
+    const mistakeDemo = useMemo(() => getMistakeDemo(guide), [guide]);
+
+    // Keyed by `${kind}-${reducedMotion}` on the wrapper so state resets cleanly without effects.
+    const [viewMode, setViewMode] = useState<'correct' | 'mistake'>('correct');
+    const isMistakeMode = mode === 'full' && viewMode === 'mistake' && mistakeDemo !== null;
+    const activeTone: 'correct' | 'mistake' = isMistakeMode ? 'mistake' : 'correct';
+    const activePhases = isMistakeMode ? mistakeDemo.phases : guide.phases;
+
+    const timeline = useMemo(() => buildCycleTimeline(activePhases), [activePhases]);
 
     const firstFocusIdx = useMemo(() => {
-      const idx = guide.phases.findIndex((p) => Boolean(p.focusJoint));
+      const idx = activePhases.findIndex((p) => Boolean(p.focusJoint));
       return idx >= 0 ? idx : 0;
-    }, [guide.phases]);
+    }, [activePhases]);
 
-    const guideFocusJoint = guide.phases[firstFocusIdx]?.focusJoint;
+    const guideFocusJoint = activePhases[firstFocusIdx]?.focusJoint;
     const floorY = useMemo(
-      () => guide.phases.find((p) => p.floorY !== undefined)?.floorY,
-      [guide.phases]
+      () => activePhases.find((p) => p.floorY !== undefined)?.floorY,
+      [activePhases]
     );
     const benchRect = useMemo(
-      () => guide.phases.find((p) => p.benchRect !== undefined)?.benchRect,
-      [guide.phases]
+      () => activePhases.find((p) => p.benchRect !== undefined)?.benchRect,
+      [activePhases]
     );
 
-    // Keyed by `${kind}:${reducedMotion}` on the wrapper so state resets cleanly without effects.
     const [playing, setPlaying] = useState<boolean>(() => !reducedMotion);
     const [playbackRate, setPlaybackRate] = useState<0.5 | 1>(1);
     const [manualPhaseIdx, setManualPhaseIdx] = useState<number>(() =>
@@ -79,12 +88,12 @@ const ExerciseFormGuideInner = memo<InnerProps>(
     const [elapsedMs, setElapsedMs] = useState<number>(0);
 
     const trailJoint = useMemo(
-      () => pickTrailJoint(guide.phases, guideFocusJoint),
-      [guide.phases, guideFocusJoint]
+      () => pickTrailJoint(activePhases, guideFocusJoint),
+      [activePhases, guideFocusJoint]
     );
     const trailTrackPath = useMemo(
-      () => (trailJoint ? buildMotionTrailPath(guide.phases, timeline, trailJoint) : null),
-      [guide.phases, timeline, trailJoint]
+      () => (trailJoint ? buildMotionTrailPath(activePhases, timeline, trailJoint) : null),
+      [activePhases, timeline, trailJoint]
     );
 
     // 60 fps requestAnimationFrame loop (strictly skipped under reduced motion or pause).
@@ -108,17 +117,30 @@ const ExerciseFormGuideInner = memo<InnerProps>(
       setPlaybackRate((prev) => (prev === 1 ? 0.5 : 1));
     }, []);
 
+    const selectViewMode = useCallback(
+      (next: 'correct' | 'mistake') => {
+        if (next === viewMode) return;
+        const nextPhases = next === 'mistake' && mistakeDemo ? mistakeDemo.phases : guide.phases;
+        const nextFocus = nextPhases.findIndex((p) => Boolean(p.focusJoint));
+        const safeFocus = nextFocus >= 0 ? nextFocus : 0;
+        setViewMode(next);
+        setElapsedMs(0);
+        setManualPhaseIdx(reducedMotion || !playing ? safeFocus : 0);
+      },
+      [viewMode, mistakeDemo, guide.phases, reducedMotion, playing]
+    );
+
     const trailTailPath = useMemo(() => {
       if (!trailJoint || !playing || reducedMotion || mode === 'pip') return null;
-      return buildRecentTailPath(guide.phases, timeline, trailJoint, elapsedMs);
-    }, [trailJoint, playing, reducedMotion, mode, guide.phases, timeline, elapsedMs]);
+      return buildRecentTailPath(activePhases, timeline, trailJoint, elapsedMs);
+    }, [trailJoint, playing, reducedMotion, mode, activePhases, timeline, elapsedMs]);
 
     const pose: FramePose = useMemo(() => {
       if (playing && !reducedMotion) {
-        return sampleTimeline(guide.phases, timeline, elapsedMs);
+        return sampleTimeline(activePhases, timeline, elapsedMs);
       }
-      const safeIdx = Math.min(manualPhaseIdx, guide.phases.length - 1);
-      const p = guide.phases[safeIdx] ?? guide.phases[0];
+      const safeIdx = Math.min(manualPhaseIdx, activePhases.length - 1);
+      const p = activePhases[safeIdx] ?? activePhases[0];
       if (!p) {
         throw new Error('ExerciseGuide requires at least one phase');
       }
@@ -129,9 +151,9 @@ const ExerciseFormGuideInner = memo<InnerProps>(
         focusPhase: p.focusJoint ? p : null,
         focusOpacity: p.focusJoint ? 1 : 0,
       };
-    }, [playing, reducedMotion, guide.phases, timeline, elapsedMs, manualPhaseIdx]);
+    }, [playing, reducedMotion, activePhases, timeline, elapsedMs, manualPhaseIdx]);
 
-    const currentPhase = guide.phases[pose.activeIdx] ?? guide.phases[0];
+    const currentPhase = activePhases[pose.activeIdx] ?? activePhases[0];
 
     const selectPhase = useCallback(
       (idx: number) => {
@@ -145,7 +167,7 @@ const ExerciseFormGuideInner = memo<InnerProps>(
 
     const togglePlay = useCallback(() => {
       if (reducedMotion) {
-        setManualPhaseIdx((prev) => (prev + 1) % guide.phases.length);
+        setManualPhaseIdx((prev) => (prev + 1) % activePhases.length);
         return;
       }
       setPlaying((prev) => {
@@ -157,7 +179,12 @@ const ExerciseFormGuideInner = memo<InnerProps>(
         }
         return !prev;
       });
-    }, [reducedMotion, guide.phases.length, manualPhaseIdx, pose.activeIdx, timeline.segments]);
+    }, [reducedMotion, activePhases.length, manualPhaseIdx, pose.activeIdx, timeline.segments]);
+
+    const mistakeFixTip = useMemo(
+      () => (mistakeDemo ? fixTipForRule(mistakeDemo.ruleId) : ''),
+      [mistakeDemo]
+    );
 
     if (!currentPhase) return null;
 
@@ -263,10 +290,68 @@ const ExerciseFormGuideInner = memo<InnerProps>(
           <div
             style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10, minWidth: 0 }}
           >
-            <div className={`fc-guide-viewport ${compact ? 'fc-guide-viewport--compact' : ''}`}>
+            {!compact && mistakeDemo && (
+              <fieldset
+                aria-label="מצב תצוגת הדגמה"
+                className={`fc-fieldset-reset fc-guide-mode-toggle ${isStage ? 'fc-guide-mode-toggle--stage' : ''}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectViewMode('correct')}
+                  aria-pressed={!isMistakeMode}
+                  style={{ minHeight: 44 }}
+                  className={[
+                    'fc-btn-press fc-guide-mode-btn',
+                    compact ? 'fc-guide-mode-btn--compact' : '',
+                    isStage ? 'fc-guide-mode-btn--stage' : '',
+                    !isMistakeMode ? 'fc-guide-mode-btn--active-correct' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <CheckCircle2 size={14} aria-hidden />
+                  <span>ביצוע נכון</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectViewMode('mistake')}
+                  aria-pressed={isMistakeMode}
+                  style={{ minHeight: 44 }}
+                  className={[
+                    'fc-btn-press fc-guide-mode-btn',
+                    compact ? 'fc-guide-mode-btn--compact' : '',
+                    isStage ? 'fc-guide-mode-btn--stage' : '',
+                    isMistakeMode ? 'fc-guide-mode-btn--active-mistake' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <AlertTriangle size={14} aria-hidden />
+                  <span>טעות נפוצה</span>
+                </button>
+              </fieldset>
+            )}
+
+            <div
+              className={`fc-guide-viewport ${compact ? 'fc-guide-viewport--compact' : ''}`}
+              style={
+                isMistakeMode
+                  ? {
+                      background:
+                        'radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--fs-warn) 20%, var(--fs-rubber)) 0%, var(--fs-rubber) 78%)',
+                      borderColor:
+                        'color-mix(in srgb, var(--fs-warn) 48%, rgba(255, 255, 255, 0.14))',
+                    }
+                  : undefined
+              }
+            >
               {!hideHeader && (
                 <span className="fc-guide-view-badge">
-                  <Camera size={12} aria-hidden style={{ color: 'var(--fs-accent)' }} />
+                  <Camera
+                    size={12}
+                    aria-hidden
+                    style={{ color: isMistakeMode ? 'var(--fs-warn)' : 'var(--fs-accent)' }}
+                  />
                   {VIEW_BADGE_HE[guide.view]}
                 </span>
               )}
@@ -310,6 +395,7 @@ const ExerciseFormGuideInner = memo<InnerProps>(
                   focusOpacity={pose.focusOpacity}
                   trailTrackPath={trailTrackPath}
                   trailTailPath={trailTailPath}
+                  tone={activeTone}
                 />
               </div>
 
@@ -325,13 +411,21 @@ const ExerciseFormGuideInner = memo<InnerProps>(
               >
                 <span
                   className={`fc-guide-phase-pill ${pose.focusPhase ? 'fc-guide-phase-pill--focus' : ''}`}
+                  style={
+                    isMistakeMode && pose.focusPhase
+                      ? { borderColor: 'color-mix(in srgb, var(--fs-warn) 58%, transparent)' }
+                      : undefined
+                  }
                 >
                   <span>{currentPhase.labelHe}</span>
                   {currentPhase.targetAngleDeg !== undefined && (
                     <span
                       dir="ltr"
                       className="kinetic-number"
-                      style={{ color: 'var(--fs-accent)', fontWeight: 700 }}
+                      style={{
+                        color: isMistakeMode ? 'var(--fs-warn)' : 'var(--fs-accent)',
+                        fontWeight: 700,
+                      }}
                     >
                       {currentPhase.targetAngleDeg}°
                     </span>
@@ -340,12 +434,56 @@ const ExerciseFormGuideInner = memo<InnerProps>(
               </div>
             </div>
 
-            <PhaseTimelineStrip
-              phases={guide.phases}
-              activeIdx={pose.activeIdx}
-              isStage={isStage}
-              onSelectPhase={selectPhase}
-            />
+            {isMistakeMode && mistakeDemo && (
+              <div
+                aria-live="polite"
+                aria-atomic="true"
+                className={[
+                  'fc-guide-mistake-callout',
+                  compact ? 'fc-guide-mistake-callout--compact' : '',
+                  isStage ? 'fc-guide-mistake-callout--stage' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <AlertTriangle
+                  size={15}
+                  strokeWidth={2.3}
+                  aria-hidden
+                  style={{
+                    color: isStage ? 'var(--fs-warn)' : 'var(--atmo-strength-text)',
+                    flexShrink: 0,
+                    marginTop: 2,
+                  }}
+                />
+                <p style={{ margin: 0, minWidth: 0 }}>
+                  <strong
+                    style={{
+                      fontWeight: 700,
+                      color: isStage ? 'var(--fs-warn)' : 'var(--atmo-strength-text)',
+                    }}
+                  >
+                    {mistakeDemo.labelHe}
+                  </strong>
+                  {mistakeFixTip && (
+                    <>
+                      <span aria-hidden> · </span>
+                      <span>תיקון: {mistakeFixTip}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {!compact && (
+              <PhaseTimelineStrip
+                phases={activePhases}
+                activeIdx={pose.activeIdx}
+                isStage={isStage}
+                tone={activeTone}
+                onSelectPhase={selectPhase}
+              />
+            )}
           </div>
 
           <ExerciseGuideDetails guide={guide} compact={compact} isStage={isStage} />

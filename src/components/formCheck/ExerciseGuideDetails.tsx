@@ -1,10 +1,10 @@
 // ExerciseGuideDetails — interactive phase strip, phone placement guidance,
-// 3-step execution checklist, and camera-checked mistake chips.
+// 3-step execution checklist, and camera-checked mistake items with fix tips.
 import { AlertTriangle, Smartphone } from 'lucide-react';
 import { memo } from 'react';
 import type { ExerciseGuide, ExercisePhase } from '../../services/formCheck/exerciseGuides';
 import { RULE } from '../../services/formCheck/rules';
-import { HEIGHT_LABEL_HE, VIEW_BADGE_HE } from './exerciseGuideKinematics';
+import { HEIGHT_LABEL_HE, VIEW_BADGE_HE, fixTipForRule } from './exerciseGuideKinematics';
 import { INK } from './formCheckHelpers';
 
 /** Render Hebrew distance like "2–3 מ׳" with LTR-isolated numerals so RTL never flips it. */
@@ -32,11 +32,12 @@ interface PhaseTimelineStripProps {
   phases: readonly ExercisePhase[];
   activeIdx: number;
   isStage: boolean;
+  tone?: 'correct' | 'mistake';
   onSelectPhase: (idx: number) => void;
 }
 
 export const PhaseTimelineStrip = memo<PhaseTimelineStripProps>(
-  ({ phases, activeIdx, isStage, onSelectPhase }) => (
+  ({ phases, activeIdx, isStage, tone = 'correct', onSelectPhase }) => (
     <fieldset aria-label="שלבי התנועה" className="fc-guide-phase-bar scroll-fade-end">
       {phases.map((phase, idx) => {
         const active = idx === activeIdx;
@@ -54,6 +55,15 @@ export const PhaseTimelineStrip = memo<PhaseTimelineStripProps>(
             onClick={() => onSelectPhase(idx)}
             aria-pressed={active}
             className={cls}
+            style={
+              active && tone === 'mistake'
+                ? {
+                    background: 'var(--fs-warn)',
+                    borderColor: 'var(--fs-warn)',
+                    color: 'var(--color-ink-on-accent)',
+                  }
+                : undefined
+            }
           >
             <span dir="ltr" className="kinetic-number fc-guide-phase-idx">
               {idx + 1}
@@ -202,7 +212,7 @@ export const ExerciseGuideDetails = memo<ExerciseGuideDetailsProps>(
           </ol>
         </div>
 
-        {/* What the camera checks (mistake badges from RULE) */}
+        {/* What the camera checks (fault title + concise actionable fix tip) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h4
             style={{
@@ -221,24 +231,62 @@ export const ExerciseGuideDetails = memo<ExerciseGuideDetailsProps>(
               padding: 0,
               listStyle: 'none',
               display: 'flex',
-              flexWrap: 'wrap',
-              gap: 6,
+              flexDirection: 'column',
+              gap: 8,
             }}
           >
-            {guide.mistakes.map((ruleId) => {
+            {guide.mistakes.slice(0, 3).map((ruleId) => {
               const rule = RULE[ruleId];
+              if (!rule) return null;
+              const fixTip = fixTipForRule(ruleId);
+              const warnAccent = isStage ? 'var(--fs-warn)' : 'var(--atmo-strength-text)';
               return (
                 <li
                   key={ruleId}
-                  className={`fc-guide-mistake-chip ${isStage ? 'fc-guide-mistake-chip--stage' : ''}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '8px 11px',
+                    borderRadius: 'var(--radius-md)',
+                    background: isStage
+                      ? 'color-mix(in srgb, var(--fs-warn) 12%, rgba(255, 255, 255, 0.04))'
+                      : 'color-mix(in srgb, var(--fs-warn) 10%, var(--fs-surface-2))',
+                    border: isStage
+                      ? '1px solid color-mix(in srgb, var(--fs-warn) 34%, transparent)'
+                      : '1px solid color-mix(in srgb, var(--fs-warn) 28%, var(--color-border))',
+                  }}
                 >
                   <AlertTriangle
-                    size={13}
+                    size={14}
                     strokeWidth={2.3}
                     aria-hidden
-                    style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
+                    style={{ color: warnAccent, flexShrink: 0, marginTop: 2 }}
                   />
-                  <span>{rule.name}</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 700,
+                        lineHeight: 1.35,
+                        color: inkPrimary,
+                      }}
+                    >
+                      {rule.name}
+                    </span>
+                    {fixTip && (
+                      <span
+                        style={{
+                          fontSize: 12.5,
+                          lineHeight: 1.4,
+                          color: inkMuted,
+                        }}
+                      >
+                        <strong style={{ fontWeight: 700, color: warnAccent }}>איך לתקן: </strong>
+                        {fixTip}
+                      </span>
+                    )}
+                  </div>
                 </li>
               );
             })}

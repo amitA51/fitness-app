@@ -10,6 +10,7 @@ import {
   Minimize2,
   MoveHorizontal,
   PictureInPicture2,
+  Scan,
   Spline,
   Sun,
   SunDim,
@@ -25,8 +26,14 @@ import type { FramingReading } from '../../services/formCheck/framing';
 import type { LightingReading, SignalBars } from '../../services/formCheck/lighting';
 import { type MoveKind, PRIMARY_ANGLE_JOINTS } from '../../services/formCheck/rules';
 import type { LiveTelemetry } from '../../services/formCheck/session';
+import {
+  COVERAGE_BADGE_HE,
+  COVERAGE_DETAIL_HE,
+  type CoverageMode,
+} from '../../services/formCheck/visibilityScope';
 import { gradeFromScore } from './cameraReviewUtils';
 import { INK } from './formCheckHelpers';
+import type { LiveTelemetryV4 } from './liveCameraUtils';
 import './formCheck.css';
 
 const SYMMETRY_WARN_BELOW = 82;
@@ -39,6 +46,10 @@ export interface FormCheckHudBarProps {
   view?: ViewVote | null;
   /** True when the analyser is counting in 3D / count-only mode. */
   countOnly?: boolean;
+  /** Stabilized body coverage mode detected in frame ('full' | 'upper_only' | 'lower_only' | 'single_side_*' | 'minimal'). */
+  coverageMode?: CoverageMode | null;
+  /** True when active 3D oblique-angle biomechanical coaching is engaged. */
+  oblique3d?: boolean;
   /** True when the trainee's key joints are clearly framed. */
   framingReady?: boolean;
   /** Live primary joint angle in degrees. */
@@ -147,6 +158,8 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     telemetry = null,
     view,
     countOnly = false,
+    coverageMode,
+    oblique3d,
     framingReady,
     primaryAngleDeg,
     primaryJointHe,
@@ -175,7 +188,11 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     className,
   }) => {
     const reducedMotion = useReducedMotion();
+    const telemetryV4 = telemetry as LiveTelemetryV4 | null;
     const resolvedView = view !== undefined ? view : (telemetry?.view ?? null);
+    const resolvedCoverage =
+      coverageMode !== undefined ? coverageMode : (telemetryV4?.coverageMode ?? null);
+    const resolvedOblique3d = oblique3d !== undefined ? oblique3d : Boolean(telemetryV4?.oblique3d);
     const resolvedFraming =
       framingReady !== undefined ? framingReady : (telemetry?.framingReady ?? false);
     const resolvedAngleDeg =
@@ -199,7 +216,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       return { score: res.score, grade: res.grade };
     }, [liveScore, reps]);
 
-    const is3d = countOnly || resolvedView === 'slant';
+    const is3d = resolvedOblique3d || countOnly || resolvedView === 'slant';
     const viewLabel = is3d
       ? '3D'
       : resolvedView === 'side'
@@ -210,19 +227,23 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             ? 'ממוסגר'
             : 'מזהה גוף';
 
-    const viewAriaLabel = is3d
-      ? 'מעקב תלת־ממד — ספירה בלבד'
-      : resolvedView === 'side'
-        ? resolvedFraming
-          ? 'זווית צילום: צד, גוף ממוסגר'
-          : 'זווית צילום: צד'
-        : resolvedView === 'front'
+    const viewAriaLabel = resolvedOblique3d
+      ? 'מעקב תלת־ממדי 3D פעיל בזווית אלכסונית'
+      : is3d
+        ? 'מעקב תלת־ממד — ספירה בלבד'
+        : resolvedView === 'side'
           ? resolvedFraming
-            ? 'זווית צילום: חזית, גוף ממוסגר'
-            : 'זווית צילום: חזית'
-          : resolvedFraming
-            ? 'הגוף ממוסגר ומוכן'
-            : 'מחפש גוף בתמונה';
+            ? 'זווית צילום: צד, גוף ממוסגר'
+            : 'זווית צילום: צד'
+          : resolvedView === 'front'
+            ? resolvedFraming
+              ? 'זווית צילום: חזית, גוף ממוסגר'
+              : 'זווית צילום: חזית'
+            : resolvedFraming
+              ? 'הגוף ממוסגר ומוכן'
+              : 'מחפש גוף בתמונה';
+
+    const showCoveragePill = resolvedCoverage !== null && resolvedCoverage !== 'minimal';
 
     const jointName =
       primaryAngleJointHe ??
@@ -257,13 +278,23 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
         <div
           className={`fc-hud-telemetry-row ${layout === 'overlay' ? 'fc-hud-telemetry-row--overlay' : ''}`.trim()}
         >
-          <span aria-label={viewAriaLabel} className="fc-hud-pill">
+          <span
+            aria-label={viewAriaLabel}
+            className={`fc-hud-pill ${resolvedOblique3d ? 'fc-hud-pill--oblique3d' : ''}`.trim()}
+          >
             <span
               aria-hidden
-              className={`fc-hud-dot ${resolvedFraming ? 'fc-hud-dot--ready' : ''}`.trim()}
+              className={`fc-hud-dot ${resolvedFraming || resolvedOblique3d ? 'fc-hud-dot--ready' : ''}`.trim()}
             />
             {is3d ? (
-              <span dir="ltr" className="kinetic-number" style={{ fontWeight: 700 }}>
+              <span
+                dir="ltr"
+                className="kinetic-number"
+                style={{
+                  fontWeight: 700,
+                  color: resolvedOblique3d ? 'var(--fs-accent)' : undefined,
+                }}
+              >
                 3D
               </span>
             ) : (
@@ -281,6 +312,22 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             )}
             {resolvedSignalBars != null && <SignalBarsGlyph bars={resolvedSignalBars} />}
           </span>
+
+          {showCoveragePill && resolvedCoverage && (
+            <span
+              data-coverage-mode={resolvedCoverage}
+              aria-label={COVERAGE_DETAIL_HE[resolvedCoverage]}
+              className="fc-hud-pill fc-coverage-pill"
+            >
+              <Scan
+                size={12}
+                strokeWidth={2.4}
+                aria-hidden
+                style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+              />
+              <span>{COVERAGE_BADGE_HE[resolvedCoverage]}</span>
+            </span>
+          )}
 
           {roundedSymmetry !== null && (
             <span

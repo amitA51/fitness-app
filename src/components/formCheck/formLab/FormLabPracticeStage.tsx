@@ -1,10 +1,17 @@
 // FormLabPracticeStage — selected exercise header card, primary muscle pills,
-// Live Camera / Gallery Video launch CTAs, and 60 fps ExerciseFormGuide.
-import { Camera, Film } from 'lucide-react';
+// partial-body capability & variation modifier chips, Live Camera / Gallery
+// Video launch CTAs, and 60 fps ExerciseFormGuide.
+import { Camera, Film, Lightbulb, Scan } from 'lucide-react';
 import { type RefObject, memo } from 'react';
-import { EXERCISE_GUIDES } from '../../../services/formCheck/exerciseGuides';
+import { MODIFIER_LABEL_HE } from '../../../services/formCheck/exerciseClassifier';
+import { EXERCISE_GUIDES, type ExerciseGuide } from '../../../services/formCheck/exerciseGuides';
 import { ExerciseFormGuide } from '../ExerciseFormGuide';
-import { type OverlayTab, type SupportedExerciseItem, VIEW_TAG_HE } from './formLabCatalog';
+import {
+  type OverlayTab,
+  PARTIAL_BODY_BADGE_HE,
+  type SupportedExerciseItem,
+  VIEW_TAG_HE,
+} from './formLabCatalog';
 import '../formCheck.css';
 
 interface FormLabPracticeStageProps {
@@ -17,7 +24,9 @@ interface FormLabPracticeStageProps {
 
 export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
   ({ stageRef, selectedExercise, selectedLatestScore, overlayOpen, onOpenOverlay }) => {
-    const selectedGuide = EXERCISE_GUIDES[selectedExercise.kind];
+    const selectedGuide = EXERCISE_GUIDES[selectedExercise.kind] as ExerciseGuide | undefined;
+    const primaryMuscles = selectedGuide?.primaryMuscles ?? [];
+    const visibleModifiers = selectedExercise.modifiers.slice(0, 3);
     const isScoreLow = selectedLatestScore !== null && selectedLatestScore < 70;
 
     return (
@@ -62,6 +71,21 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
                 <span>{VIEW_TAG_HE[selectedExercise.view]}</span>
               </span>
 
+              <span
+                aria-label={`טווח צילום נתמך: ${PARTIAL_BODY_BADGE_HE[selectedExercise.partialBody]}`}
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-ink)' }}
+              >
+                <Scan size={13} aria-hidden="true" style={{ color: 'var(--fs-accent-text)' }} />
+                <span>{PARTIAL_BODY_BADGE_HE[selectedExercise.partialBody]}</span>
+              </span>
+
+              {visibleModifiers.map((mod) => (
+                <span key={mod} className="fc-modifier-chip">
+                  {MODIFIER_LABEL_HE[mod]}
+                </span>
+              ))}
+
               {selectedLatestScore !== null && (
                 <span
                   aria-label={`ציון טכניקה אחרון: ${selectedLatestScore} אחוז`}
@@ -87,28 +111,42 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="שרירים עיקריים">
-            {selectedGuide.primaryMuscles.map((muscle) => (
-              <span
-                key={muscle}
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
-                style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-ink)' }}
-              >
-                {muscle}
-              </span>
-            ))}
-            {selectedExercise.hold && (
-              <span
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
-                style={{
-                  background: 'color-mix(in srgb, var(--atmo-readiness-accent) 14%, transparent)',
-                  color: 'var(--atmo-readiness-text)',
-                }}
-              >
-                מדידת החזקה בשניות
-              </span>
-            )}
-          </div>
+          {(primaryMuscles.length > 0 || selectedExercise.hold) && (
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="שרירים עיקריים">
+              {primaryMuscles.map((muscle) => (
+                <span
+                  key={muscle}
+                  className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                  style={{ background: 'var(--fs-surface-2)', color: 'var(--fs-ink)' }}
+                >
+                  {muscle}
+                </span>
+              ))}
+              {selectedExercise.hold && (
+                <span
+                  className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                  style={{
+                    background: 'color-mix(in srgb, var(--atmo-readiness-accent) 14%, transparent)',
+                    color: 'var(--atmo-readiness-text)',
+                  }}
+                >
+                  מדידת החזקה בשניות
+                </span>
+              )}
+            </div>
+          )}
+
+          {selectedExercise.customCueHe && (
+            <p className="fc-fix-drill fc-fix-drill--card">
+              <Lightbulb
+                size={13}
+                strokeWidth={2.2}
+                aria-hidden="true"
+                className="fc-fix-drill-icon"
+              />
+              <span>{selectedExercise.customCueHe}</span>
+            </p>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
             <button
@@ -135,9 +173,9 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
 
         {overlayOpen ? (
           <div aria-hidden="true" style={{ minHeight: 540 }} />
-        ) : (
+        ) : selectedGuide ? (
           <ExerciseFormGuide kind={selectedExercise.kind} hideHeader mode="full" surface="card" />
-        )}
+        ) : null}
       </section>
     );
   }

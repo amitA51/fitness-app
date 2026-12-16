@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { saveFormCheck } from '../../../services/formCheck/history';
+import { RULE } from '../../../services/formCheck/rules';
 import { CameraReviewCard } from '../CameraReviewCard';
 
 beforeEach(() => localStorage.clear());
@@ -39,6 +40,8 @@ describe('CameraReviewCard', () => {
     expect(screen.getByText('8 · 6')).toBeTruthy();
     expect(screen.getByText('12 מתוך 14 חזרות בלי הערות')).toBeTruthy();
     expect(screen.getByText('לא עמוק — 2 חזרות (סט 2)')).toBeTruthy();
+    expect(screen.getByText(/איך לתקן:/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(RULE.depth.fix))).toBeTruthy();
     expect(screen.getByText(/בסט האחרון החזרות האטו ב־45% — קרוב לכישלון/)).toBeTruthy();
     // Upgraded Form Accuracy Score badge + RTL progressbar
     const bar = screen.getByRole('progressbar', {
@@ -79,6 +82,7 @@ describe('CameraReviewCard', () => {
     expect(screen.getByText('נקייה')).toBeTruthy();
     expect(screen.getByText('40%')).toBeTruthy();
     expect(screen.getByText('לשיפור')).toBeTruthy();
+    expect(screen.getByText(new RegExp(RULE.valgus.fix))).toBeTruthy();
 
     const squatBar = screen.getByRole('progressbar', {
       name: 'ציון טכניקה לסקוואט',

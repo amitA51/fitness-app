@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   Download,
+  Lightbulb,
   Minus,
   RotateCcw,
   Share2,
@@ -333,6 +334,20 @@ const HistoryExerciseCard = memo<HistoryExerciseCardProps>(
               >
                 {topFaultRule.why}
               </p>
+              {topFaultRule.fix && (
+                <div className="fc-fix-drill fc-fix-drill--card">
+                  <Lightbulb
+                    size={14}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                    className="fc-fix-drill-icon"
+                  />
+                  <span>
+                    <strong className="fc-fix-drill-label">איך לתקן בסט הבא:</strong>{' '}
+                    {topFaultRule.fix}
+                  </span>
+                </div>
+              )}
             </div>
           ) : score !== null ? (
             <div

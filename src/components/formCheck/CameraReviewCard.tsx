@@ -3,13 +3,14 @@
 // how many reps had no remark, recurring faults, last-set tempo, Bar Path plot,
 // and 1-tap shareable 4:5 Obsidian Form Report Card.
 // Pure scoring helpers live in `cameraReviewUtils.ts` for clean Fast Refresh.
-import { Camera, Check, CircleAlert, Download, Share2, Timer } from 'lucide-react';
+import { Camera, Check, CircleAlert, Download, Lightbulb, Share2, Timer } from 'lucide-react';
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   canNativeShareFormCard,
   shareOrDownloadFormReportCard,
 } from '../../services/formCheck/formReportCard';
 import type { FormCheckEntry } from '../../services/formCheck/history';
+import { RULE } from '../../services/formCheck/rules';
 import {
   type ExerciseReview,
   checksDuring,
@@ -44,6 +45,30 @@ function Line({ icon, tone, children }: { icon: ReactNode; tone: string; childre
         {icon}
       </span>
       <span>{children}</span>
+    </li>
+  );
+}
+
+function FaultLine({ text, fix }: { text: string; fix: string }) {
+  return (
+    <li className="fc-review-fault-item">
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: 'var(--fs-ink)' }}>
+        <span
+          aria-hidden
+          style={{ color: 'var(--fs-warn)', flexShrink: 0, marginTop: 2, display: 'inline-flex' }}
+        >
+          <CircleAlert size={15} strokeWidth={2.4} />
+        </span>
+        <span>{text}</span>
+      </div>
+      {fix && (
+        <p className="fc-fix-drill">
+          <Lightbulb size={13} strokeWidth={2.2} aria-hidden className="fc-fix-drill-icon" />
+          <span>
+            <strong className="fc-fix-drill-label">איך לתקן:</strong> {fix}
+          </span>
+        </p>
+      )}
     </li>
   );
 }
@@ -182,9 +207,7 @@ function ExerciseBlock({
           </Line>
         )}
         {review.faults.slice(0, 3).map((f) => (
-          <Line key={f.id} icon={<CircleAlert size={15} strokeWidth={2.4} />} tone="var(--fs-warn)">
-            {faultText(review, f)}
-          </Line>
+          <FaultLine key={f.id} text={faultText(review, f)} fix={RULE[f.id].fix} />
         ))}
         {countOnly && (
           <Line icon={<Camera size={15} strokeWidth={2.2} />} tone="var(--fs-muted)">

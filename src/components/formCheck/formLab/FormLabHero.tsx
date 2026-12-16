@@ -1,8 +1,7 @@
 // FormLabHero — atmospheric deep-teal readiness header & RTL segmented tab bar.
 import { Activity, Camera, History, ShieldCheck } from 'lucide-react';
 import { type KeyboardEvent, memo, useCallback, useRef } from 'react';
-import { SUPPORTED_EXERCISE_COUNT } from '../../../services/formCheck/moves';
-import { LAB_TABS, type LabTab, arrowTabIndex } from './formLabCatalog';
+import { LAB_TABS, type LabTab, SUPPORTED_EXERCISES, arrowTabIndex } from './formLabCatalog';
 import '../formCheck.css';
 
 interface FormLabHeroProps {
@@ -44,7 +43,7 @@ export const FormLabHero = memo<FormLabHeroProps>(
                 <ShieldCheck size={14} aria-hidden="true" />
                 <span>
                   <span dir="ltr" className="kinetic-number">
-                    {SUPPORTED_EXERCISE_COUNT}
+                    {SUPPORTED_EXERCISES.length}
                   </span>{' '}
                   תרגילים נתמכים
                 </span>

@@ -1,11 +1,38 @@
 // Pure constants, option lists, types, and reducer for LiveCameraPanel.
 import type { SetEvent } from '../../services/formCheck/analyser';
 import { KIND_SETUP } from '../../services/formCheck/moves';
+import type { FormCheckPrefs } from '../../services/formCheck/prefs';
 import type { RecordedClip } from '../../services/formCheck/recorder';
 import type { MoveKind } from '../../services/formCheck/rules';
-import type { LiveTelemetry, RecordedRep } from '../../services/formCheck/session';
+import type {
+  CoachVisualOptions,
+  LiveTelemetry,
+  RecordedRep,
+} from '../../services/formCheck/session';
+import type { CoverageMode, PartialBodyPreference } from '../../services/formCheck/visibilityScope';
 import type { VoiceMode } from '../../services/formCheck/voice';
 import { VIEW_LABEL } from './formCheckHelpers';
+
+/** Forward-compatible V4 extensions while parallel session/prefs updates land. */
+export type LiveTelemetryV4 = LiveTelemetry & {
+  readonly coverageMode?: CoverageMode | null;
+  readonly oblique3d?: boolean;
+  readonly handsFreeCountdownSec?: 3 | 2 | 1 | null;
+};
+
+export type FormCheckPrefsV4 = FormCheckPrefs & {
+  readonly handsFree?: boolean;
+};
+
+export type CoachVisualOptionsV4 = CoachVisualOptions & {
+  readonly handsFree?: boolean;
+};
+
+export const PARTIAL_BODY_SETUP_HE: Readonly<Record<PartialBodyPreference, string>> = {
+  upper: 'עובד גם בצילום פלג גוף עליון בלבד',
+  lower: 'עובד גם בצילום פלג גוף תחתון בלבד',
+  full: 'תומך בגוף מלא, פרופיל צד וזווית אלכסונית 3D',
+};
 
 export const CUE_MS = 1800;
 /** How long "התרגיל הבא: …" stays on the picture after the workout moves on. */

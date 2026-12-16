@@ -1,9 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EXERCISE_GUIDES, STICK_JOINT_KEYS } from '../../../services/formCheck/exerciseGuides';
+import { type FormRule, RULE, RULES } from '../../../services/formCheck/rules';
 import type { RecordedRep } from '../../../services/formCheck/session';
 import { ExerciseFormGuide } from '../ExerciseFormGuide';
 import { FormCheckHudBar } from '../FormCheckHudBar';
 import { type RecordedClip, SetReplaySheet } from '../SetReplaySheet';
+import {
+  type MistakeDemoSpec,
+  fixTipForRule,
+  getMistakeDemo,
+  synthesizeMistakeDemo,
+} from '../exerciseGuideKinematics';
 
 const makeRep = (
   n: number,
@@ -116,6 +124,158 @@ describe('ExerciseFormGuide', () => {
     expect(closeBtn.style.height).toBe('44px');
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'טעות נפוצה' })).toBeNull();
+  });
+
+  it('toggles between Correct Form and Common Mistake with warn tone, callout, fix tips, and kind-change reset', () => {
+    const { container, rerender } = render(<ExerciseFormGuide kind="squat" mode="full" />);
+
+    const correctBtn = screen.getByRole('button', { name: 'ביצוע נכון' });
+    const mistakeBtn = screen.getByRole('button', { name: 'טעות נפוצה' });
+    expect(correctBtn.getAttribute('type')).toBe('button');
+    expect(mistakeBtn.getAttribute('type')).toBe('button');
+    expect(correctBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(mistakeBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(correctBtn.style.minHeight).toBe('44px');
+    expect(mistakeBtn.style.minHeight).toBe('44px');
+
+    // Actionable "איך לתקן" tips appear inline under "מה המצלמה בודקת"
+    expect(screen.getAllByText(/איך לתקן:/).length).toBe(3);
+    expect(screen.getByText(fixTipForRule('valgus'))).toBeTruthy();
+
+    // Switch to Common Mistake view
+    fireEvent.click(mistakeBtn);
+    expect(correctBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(mistakeBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const svg = screen.getByRole('img', { name: 'הדגמת טעות נפוצה: סקוואט' });
+    expect(svg.getAttribute('data-tone')).toBe('mistake');
+    expect(screen.getByText(`תיקון: ${fixTipForRule('valgus')}`)).toBeTruthy();
+
+    // Selecting the mistake focus phase renders the dashed amber attention halo
+    fireEvent.click(screen.getByRole('button', { name: /נקודת הטעות/ }));
+    expect(container.querySelector('[data-mistake-halo="true"]')).not.toBeNull();
+
+    // Changing kind resets view mode cleanly back to "ביצוע נכון"
+    rerender(<ExerciseFormGuide kind="pushup" mode="full" />);
+    expect(screen.getByRole('button', { name: 'ביצוע נכון' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'טעות נפוצה' }).getAttribute('aria-pressed')).toBe(
+      'false'
+    );
+    expect(screen.getByRole('img', { name: 'הדגמת תנועה של שכיבות סמיכה' })).toBeTruthy();
+  });
+
+  it('jumps directly to the mistake focus keyframe with dashed warn halo under reduced motion', () => {
+    document.documentElement.classList.add('reduce-motion');
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
+
+    const { container } = render(<ExerciseFormGuide kind="pushup" mode="full" />);
+    fireEvent.click(screen.getByRole('button', { name: 'טעות נפוצה' }));
+
+    expect(rafSpy).not.toHaveBeenCalled();
+    const mistakePhaseBtn = screen.getByRole('button', { name: /נקודת הטעות/ });
+    expect(mistakePhaseBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('[data-mistake-halo="true"]')).not.toBeNull();
+    expect(screen.getByText(`תיקון: ${fixTipForRule('sag')}`)).toBeTruthy();
+  });
+});
+
+describe('exerciseGuideKinematics mistake synthesis & fix tips', () => {
+  it('synthesizes valid, bounded, visibly distinct mistake demos for all exercise guides', () => {
+    for (const guide of Object.values(EXERCISE_GUIDES)) {
+      const demo = getMistakeDemo(guide);
+      expect(demo, `missing mistakeDemo for ${guide.kind}`).not.toBeNull();
+      if (!demo) continue;
+
+      expect(demo.ruleId).toBe(guide.mistakes[0]);
+      expect(demo.labelHe.length).toBeGreaterThan(0);
+      expect(demo.phases.length).toBe(guide.phases.length);
+      expect(demo.phases.some((p) => Boolean(p.focusJoint))).toBe(true);
+
+      let maxDelta = 0;
+      for (let i = 0; i < demo.phases.length; i++) {
+        const mPhase = demo.phases[i]!;
+        const cPhase = guide.phases[i]!;
+        for (const key of STICK_JOINT_KEYS) {
+          const mp = mPhase.joints[key];
+          const cp = cPhase.joints[key];
+          expect(Number.isFinite(mp.x)).toBe(true);
+          expect(Number.isFinite(mp.y)).toBe(true);
+          expect(mp.x).toBeGreaterThanOrEqual(4);
+          expect(mp.x).toBeLessThanOrEqual(96);
+          expect(mp.y).toBeGreaterThanOrEqual(4);
+          expect(mp.y).toBeLessThanOrEqual(96);
+          const d = Math.hypot(mp.x - cp.x, mp.y - cp.y);
+          if (d > maxDelta) maxDelta = d;
+        }
+      }
+      expect(maxDelta, `mistake pose too close to correct pose for ${guide.kind}`).toBeGreaterThan(
+        2.5
+      );
+    }
+  });
+
+  it('prefers explicit guide.mistakeDemo when authored and applies biomechanical fault distortions', () => {
+    const squat = EXERCISE_GUIDES.squat;
+    const customSpec: MistakeDemoSpec = {
+      ruleId: 'depth',
+      labelHe: 'הדגמה מותאמת',
+      phases: squat.phases,
+    };
+    const customGuide = { ...squat, mistakeDemo: customSpec };
+    expect(getMistakeDemo(customGuide)).toBe(customSpec);
+
+    // Sag drops hips visibly downward on plank
+    const plankSag = synthesizeMistakeDemo(EXERCISE_GUIDES.plank, 'sag')!;
+    expect(
+      plankSag.phases[1]!.joints.hipL.y - EXERCISE_GUIDES.plank.phases[1]!.joints.hipL.y
+    ).toBeGreaterThanOrEqual(9);
+
+    // Pike lifts hips visibly upward on pushup
+    const pushupPike = synthesizeMistakeDemo(EXERCISE_GUIDES.pushup, 'pike')!;
+    expect(
+      EXERCISE_GUIDES.pushup.phases[2]!.joints.hipL.y - pushupPike.phases[2]!.joints.hipL.y
+    ).toBeGreaterThanOrEqual(9);
+
+    // Depth attenuates squat displacement from phase 0 by ~50%
+    const squatDepth = synthesizeMistakeDemo(squat, 'depth')!;
+    const correctDrop = squat.phases[2]!.joints.hipL.y - squat.phases[0]!.joints.hipL.y;
+    const mistakeDrop = squatDepth.phases[2]!.joints.hipL.y - squatDepth.phases[0]!.joints.hipL.y;
+    expect(mistakeDrop / correctDrop).toBeCloseTo(0.5, 1);
+
+    // Valgus pulls bilateral knees inward on jump squat
+    const js = EXERCISE_GUIDES.jumpsquat;
+    const jsValgus = synthesizeMistakeDemo(js, 'valgus')!;
+    const correctSpan = Math.abs(js.phases[1]!.joints.kneeR.x - js.phases[1]!.joints.kneeL.x);
+    const mistakeSpan = Math.abs(
+      jsValgus.phases[1]!.joints.kneeR.x - jsValgus.phases[1]!.joints.kneeL.x
+    );
+    expect(mistakeSpan).toBeLessThan(correctSpan * 0.6);
+
+    // Shrug elevates shoulders toward head on lateral raise
+    const raise = EXERCISE_GUIDES.raise;
+    const raiseShrug = synthesizeMistakeDemo(raise, 'shrug')!;
+    expect(raiseShrug.phases[2]!.joints.shoulderR.y).toBeLessThan(
+      raise.phases[2]!.joints.shoulderR.y - 3
+    );
+
+    // Bar drift pushes wrists and barLine forward on RDL
+    const rdl = EXERCISE_GUIDES.rdl;
+    const rdlBar = synthesizeMistakeDemo(rdl, 'bar')!;
+    expect(rdlBar.phases[2]!.joints.wristL.x).toBeGreaterThan(rdl.phases[2]!.joints.wristL.x + 6);
+    expect(rdlBar.phases[2]!.barLine!.x1).toBeGreaterThan(rdl.phases[2]!.barLine!.x1 + 6);
+  });
+
+  it('returns actionable Hebrew fix tip for every RULE entry', () => {
+    for (const rule of RULES) {
+      const tip = fixTipForRule(rule.id);
+      const expected =
+        (RULE[rule.id] as FormRule & { readonly fix?: string }).fix?.trim() || RULE[rule.id].why;
+      expect(tip.length).toBeGreaterThan(0);
+      expect(tip).toBe(expected);
+    }
   });
 });
 

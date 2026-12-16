@@ -34,6 +34,7 @@ export interface KinematicFigureProps {
   trailTrackPath?: string | null;
   trailTailPath?: string | null;
   mini?: boolean;
+  tone?: 'correct' | 'mistake';
 }
 
 export const KinematicFigure = memo<KinematicFigureProps>(
@@ -49,10 +50,13 @@ export const KinematicFigure = memo<KinematicFigureProps>(
     trailTrackPath = null,
     trailTailPath = null,
     mini = false,
+    tone = 'correct',
   }) => {
     const uid = useId().replace(/:/g, '');
     const glowId = `efg-glow-${uid}`;
     const shadowGradId = `efg-shadow-${uid}`;
+    const isMistake = tone === 'mistake';
+    const accentColor = isMistake ? 'var(--fs-warn)' : 'var(--fs-accent)';
     const bilateral = isBilateralPose(guide, joints);
     const floorShadow = useMemo(
       () => (floorY !== undefined ? computeFloorShadow(joints, floorY) : null),
@@ -109,7 +113,10 @@ export const KinematicFigure = memo<KinematicFigureProps>(
         width="100%"
         height="100%"
         role="img"
-        aria-label={`הדגמת תנועה של ${guide.titleHe}`}
+        aria-label={
+          isMistake ? `הדגמת טעות נפוצה: ${guide.titleHe}` : `הדגמת תנועה של ${guide.titleHe}`
+        }
+        data-tone={tone}
         style={{ display: 'block', overflow: 'visible' }}
       >
         <defs>
@@ -154,7 +161,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
                 y1={floorY}
                 x2={78}
                 y2={floorY}
-                stroke="var(--fs-accent)"
+                stroke={accentColor}
                 strokeOpacity={0.34}
                 strokeWidth={1.15}
                 strokeLinecap="round"
@@ -168,7 +175,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
             <path
               d={trailTrackPath}
               fill="none"
-              stroke="var(--fs-accent)"
+              stroke={accentColor}
               strokeOpacity={0.26}
               strokeWidth={1.15}
               strokeDasharray="1.8 2.1"
@@ -179,7 +186,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
               <path
                 d={trailTailPath}
                 fill="none"
-                stroke="var(--fs-accent)"
+                stroke={accentColor}
                 strokeOpacity={0.74}
                 strokeWidth={1.8}
                 strokeLinecap="round"
@@ -250,11 +257,11 @@ export const KinematicFigure = memo<KinematicFigureProps>(
 
         {angleArc && activeFocusPhase?.targetAngleDeg && (
           <g aria-hidden opacity={focusOpacity}>
-            <path d={angleArc.wedgePath} fill="var(--fs-accent)" fillOpacity={0.18} />
+            <path d={angleArc.wedgePath} fill={accentColor} fillOpacity={0.18} />
             <path
               d={angleArc.arcPath}
               fill="none"
-              stroke="var(--fs-accent)"
+              stroke={accentColor}
               strokeWidth={1.35}
               strokeDasharray="2.2 1.6"
               strokeLinecap="round"
@@ -266,7 +273,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
               height={10.4}
               rx={5.2}
               fill="rgba(7, 20, 18, 0.88)"
-              stroke="var(--fs-accent)"
+              stroke={accentColor}
               strokeWidth={0.7}
             />
             <text
@@ -274,7 +281,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
               y={angleArc.label.y + 0.6}
               textAnchor="middle"
               dominantBaseline="central"
-              fill="var(--fs-accent)"
+              fill={accentColor}
               fontSize={5.8}
               fontWeight={700}
               fontFamily="var(--font-mono)"
@@ -320,7 +327,7 @@ export const KinematicFigure = memo<KinematicFigureProps>(
 
         <g
           aria-hidden
-          stroke="var(--fs-accent)"
+          stroke={accentColor}
           strokeWidth={3.1 * strokeScale}
           strokeLinecap="round"
           filter={`url(#${glowId})`}
@@ -372,15 +379,29 @@ export const KinematicFigure = memo<KinematicFigureProps>(
                   cx={p.x}
                   cy={p.y}
                   r={4.4 * strokeScale}
-                  fill="var(--fs-accent)"
+                  fill={accentColor}
                   fillOpacity={0.26 * focusOpacity}
+                />
+              )}
+              {isMistake && isFocus && focusOpacity > 0.1 && (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={7.2 * strokeScale}
+                  fill="none"
+                  stroke="var(--fs-warn)"
+                  strokeOpacity={0.92 * focusOpacity}
+                  strokeWidth={1.15 * strokeScale}
+                  strokeDasharray="2.2 1.8"
+                  strokeLinecap="round"
+                  data-mistake-halo="true"
                 />
               )}
               <circle
                 cx={p.x}
                 cy={p.y}
                 r={(isFocus ? 2.35 : 1.6) * strokeScale}
-                fill={isFocus ? 'var(--fs-accent)' : 'var(--fs-rubber)'}
+                fill={isFocus ? accentColor : 'var(--fs-rubber)'}
                 stroke={
                   isFocus
                     ? 'var(--color-ink-on-dark)'
