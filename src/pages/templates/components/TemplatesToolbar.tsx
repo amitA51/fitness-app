@@ -1,5 +1,5 @@
 import { AnimatePresence, m } from 'framer-motion';
-import { Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Layers, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { memo } from 'react';
 import { cn } from '../../../utils/styles';
 import { SegmentedControl } from '../../progress/components/SegmentedControl';
@@ -22,6 +22,7 @@ interface TemplatesToolbarProps {
   quickMuscleChips: readonly QuickMuscleChip[];
   reduced: boolean;
   onOpenSmartBuilder: () => void;
+  onOpenStarterPacks: () => void;
   onOpenCreateModal: () => void;
   onViewModeChange: (next: TemplateViewMode) => void;
   onQueryChange: (next: string) => void;
@@ -38,6 +39,7 @@ export const TemplatesToolbar = memo(function TemplatesToolbar({
   quickMuscleChips,
   reduced,
   onOpenSmartBuilder,
+  onOpenStarterPacks,
   onOpenCreateModal,
   onViewModeChange,
   onQueryChange,
@@ -46,24 +48,32 @@ export const TemplatesToolbar = memo(function TemplatesToolbar({
   return (
     <m.div variants={reduced ? undefined : itemVariants} className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          className={
-            totalCount > 0
-              ? 'grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5'
-              : 'flex items-center gap-2.5'
-          }
-        >
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <m.button
             type="button"
             whileTap={reduced ? undefined : { scale: 0.98 }}
             onClick={onOpenSmartBuilder}
-            className="btn-primary tpl-toolbar-action-btn focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className={cn(
+              'btn-primary tpl-toolbar-action-btn focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap',
+              totalCount > 0 && 'col-span-2 sm:col-span-1'
+            )}
             aria-label="בנייה חכמה של אימון בעזרת AI"
           >
             <Sparkles size={16} strokeWidth={2.25} aria-hidden="true" />
             <span>
               בנייה חכמה · <bdi dir="ltr">AI</bdi>
             </span>
+          </m.button>
+
+          <m.button
+            type="button"
+            whileTap={reduced ? undefined : { scale: 0.98 }}
+            onClick={onOpenStarterPacks}
+            className="cta-secondary tpl-toolbar-action-btn focus-ring sm:!w-auto px-3.5 sm:px-4 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            aria-label="חבילות אימון מוכנות"
+          >
+            <Layers size={16} strokeWidth={2.15} aria-hidden="true" />
+            <span>חבילות מוכנות</span>
           </m.button>
 
           {totalCount > 0 && (

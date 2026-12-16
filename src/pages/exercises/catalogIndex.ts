@@ -46,6 +46,14 @@ export interface LoggedSetRecord {
   readonly rpe: number | null;
 }
 
+export interface ExerciseProgressionPoint {
+  readonly sessionId: string;
+  readonly date: string;
+  readonly e1RM: number;
+  readonly bestWeight: number;
+  readonly bestReps: number;
+}
+
 export interface ExerciseHistorySummary {
   readonly bestWeighted: {
     readonly weight: number;
@@ -53,13 +61,21 @@ export interface ExerciseHistorySummary {
     readonly e1RM: number;
     readonly date: string;
   } | null;
+  readonly maxWeight: {
+    readonly weight: number;
+    readonly reps: number;
+    readonly date: string;
+  } | null;
   readonly bestReps: { readonly reps: number; readonly date: string } | null;
   readonly bestDuration: { readonly duration: number; readonly date: string } | null;
   readonly recentSets: readonly LoggedSetRecord[];
   readonly sessionCount: number;
+  readonly totalSets: number;
+  readonly progression: readonly ExerciseProgressionPoint[];
 }
 
 export const PAGE_SIZE = 36;
+const MAX_PROGRESSION_POINTS = 16;
 const HAS_HEBREW_RE = /[\u0590-\u05FF]/;
 
 export const MUSCLE_FILTER_CHIPS: ReadonlyArray<{ readonly key: string; readonly label: string }> =
@@ -245,10 +261,13 @@ export function buildExerciseHistoryMap(
     string,
     {
       bestWeighted: ExerciseHistorySummary['bestWeighted'];
+      maxWeight: ExerciseHistorySummary['maxWeight'];
       bestReps: ExerciseHistorySummary['bestReps'];
       bestDuration: ExerciseHistorySummary['bestDuration'];
       recentSets: LoggedSetRecord[];
       sessionIds: Set<string>;
+      totalSets: number;
+      sessionBestById: Map<string, ExerciseProgressionPoint>;
     }
   >();
 
@@ -267,10 +286,13 @@ export function buildExerciseHistoryMap(
       if (!entry) {
         entry = {
           bestWeighted: null,
+          maxWeight: null,
           bestReps: null,
           bestDuration: null,
           recentSets: [],
           sessionIds: new Set<string>(),
+          totalSets: 0,
+          sessionBestById: new Map<string, ExerciseProgressionPoint>(),
         };
         acc.set(catalogId, entry);
       }
@@ -289,6 +311,8 @@ export function buildExerciseHistoryMap(
         let setTopWeight = 0;
         let setTopReps = 0;
         let setTopE1RM = 0;
+        let setHeaviestWeight = 0;
+        let setHeaviestReps = 0;
 
         for (const leg of legs) {
           const w = typeof leg.weight === 'number' && Number.isFinite(leg.weight) ? leg.weight : 0;
@@ -299,6 +323,10 @@ export function buildExerciseHistoryMap(
               setTopWeight = w;
               setTopReps = r;
               setTopE1RM = e1RM;
+            }
+            if (w > setHeaviestWeight || (w === setHeaviestWeight && r > setHeaviestReps)) {
+              setHeaviestWeight = w;
+              setHeaviestReps = r;
             }
           }
         }
@@ -314,6 +342,25 @@ export function buildExerciseHistoryMap(
             ? set.weight
             : 0;
 
+        if (setTopE1RM > 0 || rawReps > 0 || duration > 0) {
+          entry.totalSets += 1;
+        }
+
+        if (setHeaviestWeight > 0) {
+          const currentMax = entry.maxWeight;
+          if (
+            !currentMax ||
+            setHeaviestWeight > currentMax.weight ||
+            (setHeaviestWeight === currentMax.weight && setHeaviestReps > currentMax.reps)
+          ) {
+            entry.maxWeight = {
+              weight: setHeaviestWeight,
+              reps: setHeaviestReps,
+              date,
+            };
+          }
+        }
+
         if (setTopE1RM > 0) {
           const current = entry.bestWeighted;
           if (
@@ -327,6 +374,21 @@ export function buildExerciseHistoryMap(
               e1RM: setTopE1RM,
               date,
             };
+          }
+
+          const existingPoint = entry.sessionBestById.get(session.id);
+          if (
+            !existingPoint ||
+            setTopE1RM > existingPoint.e1RM ||
+            (setTopE1RM === existingPoint.e1RM && setTopWeight > existingPoint.bestWeight)
+          ) {
+            entry.sessionBestById.set(session.id, {
+              sessionId: session.id,
+              date,
+              e1RM: setTopE1RM,
+              bestWeight: setTopWeight,
+              bestReps: setTopReps,
+            });
           }
         } else if (rawReps > 0) {
           if (!entry.bestReps || rawReps > entry.bestReps.reps) {
@@ -354,12 +416,21 @@ export function buildExerciseHistoryMap(
 
   const result = new Map<string, ExerciseHistorySummary>();
   for (const [id, entry] of acc) {
+    const progressionNewest = Array.from(entry.sessionBestById.values()).slice(
+      0,
+      MAX_PROGRESSION_POINTS
+    );
+    progressionNewest.reverse();
+
     result.set(id, {
       bestWeighted: entry.bestWeighted,
+      maxWeight: entry.maxWeight,
       bestReps: entry.bestReps,
       bestDuration: entry.bestDuration,
       recentSets: entry.recentSets,
       sessionCount: entry.sessionIds.size,
+      totalSets: entry.totalSets,
+      progression: progressionNewest,
     });
   }
   return result;

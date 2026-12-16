@@ -15,6 +15,7 @@ import { getPersonalExercises } from '../../../services/workoutDb';
 import type { PersonalExercise, WorkoutTemplate } from '../../../types';
 import { cn } from '../../../utils/styles';
 import type { TemplateExerciseInput } from '../types';
+import { MuscleCoverageStrip } from './MuscleCoverageStrip';
 import { TemplateExerciseDraftRow } from './TemplateExerciseDraftRow';
 import { TemplateExercisePickerPanel } from './TemplateExercisePickerPanel';
 import {
@@ -223,14 +224,17 @@ export function CreateTemplateModal({ template, onClose, onCreate }: CreateTempl
         </AnimatePresence>
 
         {state.exercises.length > 0 && (
-          <div className="tpl-duration-summary">
-            <span className="tpl-duration-label">זמן משוער</span>
-            <span className="tpl-duration-value">
-              <span dir="ltr" className="kinetic-number">
-                ~{estimatedMinutes}
-              </span>{' '}
-              דק׳
-            </span>
+          <div className="flex flex-col gap-3">
+            <MuscleCoverageStrip exercises={state.exercises} variant="builder" />
+            <div className="tpl-duration-summary">
+              <span className="tpl-duration-label">זמן משוער</span>
+              <span className="tpl-duration-value">
+                <span dir="ltr" className="kinetic-number">
+                  ~{estimatedMinutes}
+                </span>{' '}
+                דק׳
+              </span>
+            </div>
           </div>
         )}
 

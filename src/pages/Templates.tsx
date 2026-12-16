@@ -12,6 +12,7 @@ import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../types';
 import { CreateTemplateModal } from './templates/components/CreateTemplateModal';
+import { StarterPacksSheet } from './templates/components/StarterPacksSheet';
 import { TemplateList } from './templates/components/TemplateList';
 import { ErrorState, LoadingState } from './templates/components/TemplateStates';
 import { TemplateWalletStack } from './templates/components/TemplateWalletStack';
@@ -54,8 +55,11 @@ function readInitialTipDismissed(): boolean {
 export default function Templates() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reduced = useReducedMotion() ?? false;
-  const [showSmartBuilder, setShowSmartBuilder] = useState(false);
+  const [activeSheet, setActiveSheet] = useState<'none' | 'smartBuilder' | 'starterPacks'>('none');
+  const showSmartBuilder = activeSheet === 'smartBuilder';
+  const showStarterPacks = activeSheet === 'starterPacks';
   const smartBuilderMounted = useMountWhileOpen(showSmartBuilder);
+  const starterPacksMounted = useMountWhileOpen(showStarterPacks);
 
   const {
     templates,
@@ -199,7 +203,12 @@ export default function Templates() {
     [filteredFavorites, filteredRegular]
   );
 
-  const openSmartBuilder = useCallback(() => setShowSmartBuilder(true), []);
+  const openSmartBuilder = useCallback(() => setActiveSheet('smartBuilder'), []);
+  const openStarterPacks = useCallback(() => setActiveSheet('starterPacks'), []);
+  const closeActiveSheet = useCallback(() => setActiveSheet('none'), []);
+  const handleStarterPackTemplatesAdded = useCallback(() => {
+    void loadTemplates();
+  }, [loadTemplates]);
   const openCreateModal = useCallback(() => setShowCreateModal(true), [setShowCreateModal]);
   const closeTemplateModal = useCallback(() => {
     setShowCreateModal(false);
@@ -231,6 +240,7 @@ export default function Templates() {
             quickMuscleChips={quickMuscleChips}
             reduced={reduced}
             onOpenSmartBuilder={openSmartBuilder}
+            onOpenStarterPacks={openStarterPacks}
             onOpenCreateModal={openCreateModal}
             onViewModeChange={handleViewModeChange}
             onQueryChange={setQuery}
@@ -288,11 +298,20 @@ export default function Templates() {
         )}
       </AnimatePresence>
 
+      {starterPacksMounted && (
+        <StarterPacksSheet
+          isOpen={showStarterPacks}
+          existingTemplates={templates}
+          onClose={closeActiveSheet}
+          onTemplatesAdded={handleStarterPackTemplatesAdded}
+        />
+      )}
+
       {smartBuilderMounted && (
         <React.Suspense fallback={null}>
           <SmartWorkoutBuilderSheet
             isOpen={showSmartBuilder}
-            onClose={() => setShowSmartBuilder(false)}
+            onClose={closeActiveSheet}
             onTemplateSaved={() => {
               void loadTemplates();
             }}

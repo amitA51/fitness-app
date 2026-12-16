@@ -9,7 +9,9 @@ import {
   translateMechanic,
 } from '../../constants/exerciseClassification';
 import { translateMuscle } from '../../constants/muscleNames';
+import { ExerciseCueNoteCard } from './ExerciseCueNoteCard';
 import { ExerciseHistorySection } from './ExerciseHistorySection';
+import { ExerciseProgressionChart } from './ExerciseProgressionChart';
 import {
   type CatalogItem,
   type ExerciseHistorySummary,
@@ -210,11 +212,19 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
         </div>
       </section>
 
-      {/* Personal History & Stats */}
+      {/* Personal Equipment & Form Cue Note (localStorage-backed) */}
+      <ExerciseCueNoteCard exerciseKey={item.name} exerciseLabel={item.hebrewName} />
+
+      {/* Personal History, KPI Strip & e1RM Progression Sparkline */}
       <ExerciseHistorySection
         history={history}
         sessionsError={sessionsError}
         onRetrySessions={onRetrySessions}
+        progressionSlot={
+          history ? (
+            <ExerciseProgressionChart history={history} exerciseName={item.hebrewName} />
+          ) : undefined
+        }
       />
     </div>
   );

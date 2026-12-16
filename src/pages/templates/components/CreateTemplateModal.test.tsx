@@ -207,4 +207,39 @@ describe('CreateTemplateModal', () => {
       },
     ]);
   });
+
+  it('updates live muscle coverage strip as exercises are added and removed', async () => {
+    const user = userEvent.setup();
+    render(<CreateTemplateModal onClose={vi.fn()} onCreate={vi.fn()} />);
+
+    expect(screen.queryByText('כיסוי שרירים באימון')).not.toBeInTheDocument();
+
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
+    });
+    await act(async () => {
+      await user.click(await screen.findByRole('button', { name: /Bench Press/ }));
+    });
+
+    expect(screen.getByText('כיסוי שרירים באימון')).toBeInTheDocument();
+    expect(screen.getByLabelText('כיסוי קבוצות שרירים: חזה')).toBeInTheDocument();
+    expect(screen.getByText('1/6')).toBeInTheDocument();
+
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
+    });
+    await act(async () => {
+      await user.click(await screen.findByRole('button', { name: /Squat/ }));
+    });
+
+    expect(screen.getByLabelText('כיסוי קבוצות שרירים: חזה, רגליים')).toBeInTheDocument();
+    expect(screen.getByText('2/6')).toBeInTheDocument();
+
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: /הסרת Bench Press/ }));
+    });
+
+    expect(screen.getByLabelText('כיסוי קבוצות שרירים: רגליים')).toBeInTheDocument();
+    expect(screen.getByText('1/6')).toBeInTheDocument();
+  });
 });
