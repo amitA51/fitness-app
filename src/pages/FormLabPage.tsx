@@ -5,7 +5,7 @@
 // exercises, study 60 fps kinematic guides, and review device-local form
 // accuracy trends & recurring faults. Fresh Steel / Obsidian / HC tokens only.
 
-import { Suspense, lazy, useCallback, useMemo, useReducer, useRef } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FormLabExercisePicker } from '../components/formCheck/formLab/FormLabExercisePicker';
 import { FormLabHero } from '../components/formCheck/formLab/FormLabHero';
@@ -27,6 +27,11 @@ import {
 } from '../components/formCheck/formLab/formLabCatalog';
 import { useIsRTL } from '../hooks/useIsRTL';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import {
+  type PersonalCalibration,
+  readAllCalibrations,
+} from '../services/formCheck/personalCalibration';
+import type { MoveKind } from '../services/formCheck/rules';
 import { triggerHapticEffect } from '../utils/haptics';
 import '../components/formCheck/formCheck.css';
 
@@ -42,6 +47,14 @@ export function FormLabPage() {
 
   const exerciseParam = searchParams.get('exercise');
   const [state, dispatch] = useReducer(formLabReducer, undefined, createInitialFormLabState);
+  const [calibrations, setCalibrations] = useState<Partial<Record<MoveKind, PersonalCalibration>>>(
+    () => readAllCalibrations()
+  );
+
+  const calibratedKinds = useMemo<ReadonlySet<MoveKind>>(
+    () => new Set(Object.keys(calibrations) as MoveKind[]),
+    [calibrations]
+  );
 
   // Selected exercise derives cleanly from ?exercise= deep link unless the user
   // explicitly picked another exercise for the current query parameter.
@@ -132,8 +145,14 @@ export function FormLabPage() {
     dispatch({ type: 'OPEN_OVERLAY', tab });
   }, []);
 
-  const handleCloseOverlay = useCallback(() => dispatch({ type: 'CLOSE_OVERLAY' }), []);
-  const handleRefreshHistory = useCallback(() => dispatch({ type: 'REFRESH_HISTORY' }), []);
+  const handleCloseOverlay = useCallback(() => {
+    dispatch({ type: 'CLOSE_OVERLAY' });
+    setCalibrations(readAllCalibrations());
+  }, []);
+  const handleRefreshHistory = useCallback(() => {
+    dispatch({ type: 'REFRESH_HISTORY' });
+    setCalibrations(readAllCalibrations());
+  }, []);
 
   const handlePracticeAgain = useCallback(
     (group: ExerciseHistoryGroup) => {
@@ -186,6 +205,7 @@ export function FormLabPage() {
                 stageRef={stageRef}
                 selectedExercise={selectedExercise}
                 selectedLatestScore={selectedLatestScore}
+                selectedCalibration={calibrations[selectedExercise.kind] ?? null}
                 overlayOpen={state.overlayOpen}
                 onOpenOverlay={handleOpenOverlay}
               />
@@ -194,6 +214,7 @@ export function FormLabPage() {
                 selectedExerciseName={selectedExercise.name}
                 filteredExercises={filteredExercises}
                 latestScoreByCatalogName={latestScoreByCatalogName}
+                calibratedKinds={calibratedKinds}
                 searchQuery={state.searchQuery}
                 activeCategory={state.activeCategory}
                 onSearchChange={handleSearchChange}

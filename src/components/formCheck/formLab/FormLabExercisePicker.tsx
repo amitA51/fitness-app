@@ -1,8 +1,9 @@
 // FormLabExercisePicker — searchable camera-supported exercise browser with
 // category filter chips, smart-match custom variation detection, and card grid.
-import { Camera, Check, Scan, Search, SearchX, Sparkles, X } from 'lucide-react';
+import { Camera, Check, Scan, Search, SearchX, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { memo, useId, useMemo, useState } from 'react';
 import { MODIFIER_LABEL_HE } from '../../../services/formCheck/exerciseClassifier';
+import type { MoveKind } from '../../../services/formCheck/rules';
 import {
   FILTER_CATEGORIES,
   type FilterCategoryId,
@@ -92,6 +93,7 @@ interface FormLabExercisePickerProps {
   selectedExerciseName: string;
   filteredExercises: readonly SupportedExerciseItem[];
   latestScoreByCatalogName: ReadonlyMap<string, number>;
+  calibratedKinds?: ReadonlySet<MoveKind>;
   searchQuery: string;
   activeCategory: FilterCategoryId;
   onSearchChange: (query: string) => void;
@@ -107,6 +109,7 @@ export const FormLabExercisePicker = memo<FormLabExercisePickerProps>(
     selectedExerciseName,
     filteredExercises,
     latestScoreByCatalogName,
+    calibratedKinds,
     searchQuery,
     activeCategory,
     onSearchChange,
@@ -366,6 +369,18 @@ export const FormLabExercisePicker = memo<FormLabExercisePickerProps>(
                         />
                         <span>{VIEW_TAG_HE[ex.view]}</span>
                       </span>
+                      {calibratedKinds?.has(ex.kind) && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                          style={{
+                            background: 'color-mix(in srgb, var(--fs-accent) 13%, transparent)',
+                            color: 'var(--fs-accent-text)',
+                          }}
+                        >
+                          <SlidersHorizontal size={11} aria-hidden="true" />
+                          <span>מכויל אישית</span>
+                        </span>
+                      )}
                       {ex.hold && (
                         <span
                           className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"

@@ -102,6 +102,14 @@ export function useNutritionData() {
   const [loadError, setLoadError] = useState(false);
 
   const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const activeDate = isToday ? todayStr() : selectedDate;
   const coachTarget = coachGoals !== null;
@@ -173,6 +181,7 @@ export function useNutritionData() {
     for (const e of entries) {
       byDate.set(e.date, (byDate.get(e.date) ?? 0) + e.amountMl);
     }
+    if (!mountedRef.current) return;
     setWaterHistory(dates.map((d) => ({ date: d, total: Math.max(0, byDate.get(d) ?? 0) })));
   }, []);
 
@@ -187,6 +196,7 @@ export function useNutritionData() {
         dateToUse,
         dateToUse
       );
+      if (!mountedRef.current) return;
       if (sessions.some((s) => s.status !== 'cancelled')) {
         setAutoDayType('training');
         return;
@@ -196,6 +206,7 @@ export function useNutritionData() {
     }
     try {
       const scheduled = await getMySchedule(dateToUse, dateToUse);
+      if (!mountedRef.current) return;
       if (scheduled.some((item) => item.status !== 'skipped')) {
         setAutoDayType('training');
         return;
@@ -203,6 +214,7 @@ export function useNutritionData() {
     } catch {
       /* offline / guest */
     }
+    if (!mountedRef.current) return;
     setAutoDayType('rest');
   }, [selectedDate, isToday]);
 
@@ -215,6 +227,7 @@ export function useNutritionData() {
       void loadData();
     });
     return () => {
+      loadSeqRef.current += 1;
       window.removeEventListener('water-updated', loadWaterHistory);
       unsubscribeNutrition();
     };

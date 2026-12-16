@@ -9,9 +9,9 @@ import AnimatedCheckmark from '../components/AnimatedCheckmark';
 import ExerciseNav from '../components/ExerciseNav';
 import { splitExerciseName } from '../core/exerciseDisplayName';
 import type { SupersetGroup } from '../core/workoutTypes';
-import WorkoutBottomBarDesktop, {
-  type WorkoutBottomBarDesktopFlags,
-} from './WorkoutBottomBarDesktop';
+import type { WorkoutBottomBarDesktopFlags } from './WorkoutBottomBarDesktop';
+
+const WorkoutBottomBarDesktop = React.lazy(() => import('./WorkoutBottomBarDesktop'));
 
 /**
  * Cooldown lock after logging a set: instant 0ms commit on first tap, while
@@ -156,16 +156,25 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
 
   if (isDesktop) {
     return (
-      <WorkoutBottomBarDesktop
-        flags={desktopFlags}
-        nextExIndex={nextExIndex}
-        nextIncompleteAnyName={nextIncompleteAnyName}
-        nextIncompleteAfterName={nextIncompleteAfterName}
-        completeLabel={completeLabel}
-        onCompleteSet={handleCompleteSetGuarded}
-        onGoToNextExercise={goToNextExercise}
-        onFinishWorkout={handleFinishGuarded}
-      />
+      <React.Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="w-full flex-shrink-0 h-[71px] bg-[var(--fs-bg)] border-t border-[var(--color-separator)]"
+          />
+        }
+      >
+        <WorkoutBottomBarDesktop
+          flags={desktopFlags}
+          nextExIndex={nextExIndex}
+          nextIncompleteAnyName={nextIncompleteAnyName}
+          nextIncompleteAfterName={nextIncompleteAfterName}
+          completeLabel={completeLabel}
+          onCompleteSet={handleCompleteSetGuarded}
+          onGoToNextExercise={goToNextExercise}
+          onFinishWorkout={handleFinishGuarded}
+        />
+      </React.Suspense>
     );
   }
 

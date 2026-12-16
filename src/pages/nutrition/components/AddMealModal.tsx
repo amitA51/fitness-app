@@ -1,8 +1,9 @@
 import { useCountUp } from '@/hooks/useCountUp';
+import { useMountWhileOpen } from '@/hooks/useMountWhileOpen';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { m } from 'framer-motion';
 import { Barcode, Sparkles } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { Sheet } from '../../../components/ui/Sheet';
 import { isBarcodeScanSupported } from '../../../services/barcodeFood';
 import { calcMacroTotals } from '../../../services/nutritionService';
@@ -10,12 +11,17 @@ import type { FoodItem, MealType } from '../../../types';
 import { useSearchFoods } from '../hooks/useSearchFoods';
 import '../nutrition.css';
 import { cacheCustomFoods, getRecentFoods } from '../recentFoods';
-import { AiMealParser } from './AiMealParser';
-import { BarcodeScanner } from './BarcodeScanner';
 import { FoodSearchResultsList } from './add-meal/FoodSearchResultsList';
 import { SelectedFoodsSection } from './add-meal/SelectedFoodsSection';
 import { FoodSearchInput } from './shared/FoodSearchInput';
 import { MealTypeSelector } from './shared/MealTypeSelector';
+
+const AiMealParser = lazy(() =>
+  import('./AiMealParser').then((mod) => ({ default: mod.AiMealParser }))
+);
+const BarcodeScanner = lazy(() =>
+  import('./BarcodeScanner').then((mod) => ({ default: mod.BarcodeScanner }))
+);
 
 interface AddMealModalProps {
   /** Whether the sheet is open. */
@@ -113,6 +119,8 @@ export const AddMealModal = memo(function AddMealModal({
   const foods = useSearchFoods(searchQuery);
   const recentFoods = useMemo(() => (isOpen ? getRecentFoods() : []), [isOpen]);
   const [ui, dispatch] = useReducer(modalUiReducer, INITIAL_UI_STATE);
+  const scannerOpen = isOpen && ui.showScanner;
+  const scannerMounted = useMountWhileOpen(scannerOpen);
 
   useEffect(() => {
     let active = true;
@@ -292,7 +300,9 @@ export const AddMealModal = memo(function AddMealModal({
           </div>
 
           {ui.showAiParser ? (
-            <AiMealParser onAddFoods={handleAiFoodsAdd} onClose={handleCloseAiParser} />
+            <Suspense fallback={null}>
+              <AiMealParser onAddFoods={handleAiFoodsAdd} onClose={handleCloseAiParser} />
+            </Suspense>
           ) : null}
 
           <FoodSearchResultsList
@@ -305,12 +315,16 @@ export const AddMealModal = memo(function AddMealModal({
         </div>
       </Sheet>
 
-      <BarcodeScanner
-        isOpen={isOpen && ui.showScanner}
-        onClose={handleCloseScanner}
-        cameraSupported={ui.cameraSupported}
-        onAdd={handleBarcodeAdd}
-      />
+      {scannerMounted ? (
+        <Suspense fallback={null}>
+          <BarcodeScanner
+            isOpen={scannerOpen}
+            onClose={handleCloseScanner}
+            cameraSupported={ui.cameraSupported}
+            onAdd={handleBarcodeAdd}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 });

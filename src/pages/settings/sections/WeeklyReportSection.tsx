@@ -13,11 +13,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { SettingsCard } from '../../../components/ui/SettingsCard';
-import {
-  copyToClipboard,
-  generateWeeklyReport,
-  shareReport,
-} from '../../../services/exportService';
 import { logger } from '../../../utils/logger';
 import { ActionRow } from '../components/ActionRow';
 import '../settings.css';
@@ -49,6 +44,7 @@ export function WeeklyReportSection({
     if (busy) return;
     setBusy(true);
     try {
+      const { generateWeeklyReport } = await import('../../../services/exportService');
       const report = await generateWeeklyReport();
       setWeeklyReport(report);
       showToast('הדוח נוצר בהצלחה');
@@ -62,6 +58,7 @@ export function WeeklyReportSection({
 
   const handleCopy = async () => {
     if (!weeklyReport) return;
+    const { copyToClipboard } = await import('../../../services/exportService');
     const ok = await copyToClipboard(weeklyReport);
     if (!ok) {
       showToast('ההעתקה נכשלה', 'error');
@@ -74,6 +71,7 @@ export function WeeklyReportSection({
 
   const handleShare = async () => {
     if (!weeklyReport) return;
+    const { shareReport } = await import('../../../services/exportService');
     const ok = await shareReport(weeklyReport);
     if (!ok) {
       showToast('השיתוף נכשל', 'error');

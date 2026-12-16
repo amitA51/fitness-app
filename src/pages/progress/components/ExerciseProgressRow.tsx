@@ -96,7 +96,11 @@ export const ExerciseProgressRow = memo(function ExerciseProgressRow({
         </span>
       </span>
 
-      <ChevronLeft size={18} aria-hidden="true" className="text-[var(--fs-muted)] shrink-0" />
+      <ChevronLeft
+        size={18}
+        aria-hidden="true"
+        className="text-[var(--fs-muted)] shrink-0 ltr:rotate-180"
+      />
     </button>
   );
 });

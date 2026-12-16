@@ -1,10 +1,11 @@
 // FormLabPracticeStage — selected exercise header card, primary muscle pills,
 // partial-body capability & variation modifier chips, Live Camera / Gallery
 // Video launch CTAs, and 60 fps ExerciseFormGuide.
-import { Camera, Film, Lightbulb, Scan } from 'lucide-react';
+import { Camera, Film, Lightbulb, Scan, SlidersHorizontal } from 'lucide-react';
 import { type RefObject, memo } from 'react';
 import { MODIFIER_LABEL_HE } from '../../../services/formCheck/exerciseClassifier';
 import { EXERCISE_GUIDES, type ExerciseGuide } from '../../../services/formCheck/exerciseGuides';
+import type { PersonalCalibration } from '../../../services/formCheck/personalCalibration';
 import { ExerciseFormGuide } from '../ExerciseFormGuide';
 import {
   type OverlayTab,
@@ -18,12 +19,20 @@ interface FormLabPracticeStageProps {
   stageRef: RefObject<HTMLElement | null>;
   selectedExercise: SupportedExerciseItem;
   selectedLatestScore: number | null;
+  selectedCalibration?: PersonalCalibration | null;
   overlayOpen: boolean;
   onOpenOverlay: (tab: OverlayTab) => void;
 }
 
 export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
-  ({ stageRef, selectedExercise, selectedLatestScore, overlayOpen, onOpenOverlay }) => {
+  ({
+    stageRef,
+    selectedExercise,
+    selectedLatestScore,
+    selectedCalibration = null,
+    overlayOpen,
+    onOpenOverlay,
+  }) => {
     const selectedGuide = EXERCISE_GUIDES[selectedExercise.kind] as ExerciseGuide | undefined;
     const primaryMuscles = selectedGuide?.primaryMuscles ?? [];
     const visibleModifiers = selectedExercise.modifiers.slice(0, 3);
@@ -85,6 +94,23 @@ export const FormLabPracticeStage = memo<FormLabPracticeStageProps>(
                   {MODIFIER_LABEL_HE[mod]}
                 </span>
               ))}
+
+              {selectedCalibration && selectedCalibration.samples >= 1 && (
+                <span
+                  aria-label={`מכויל אישית לפי ${selectedCalibration.samples === 1 ? 'סט אחד' : `${selectedCalibration.samples} סטים`}`}
+                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                  style={{
+                    background: 'color-mix(in srgb, var(--fs-accent) 14%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--fs-accent) 34%, transparent)',
+                    color: 'var(--fs-accent-text)',
+                  }}
+                >
+                  <SlidersHorizontal size={12} aria-hidden="true" />
+                  <span>
+                    {`מכויל אישית (${selectedCalibration.samples === 1 ? 'סט אחד' : `${selectedCalibration.samples} סטים`})`}
+                  </span>
+                </span>
+              )}
 
               {selectedLatestScore !== null && (
                 <span

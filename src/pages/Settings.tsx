@@ -1,5 +1,5 @@
 import { Crown } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PWAInstallCard } from '../components/pwa/PWAInstallCard';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -18,25 +18,50 @@ import { useCloudSync } from './settings/hooks/useCloudSync';
 import { useSettingsState } from './settings/hooks/useSettingsState';
 import { useSignOutGuard } from './settings/hooks/useSignOutGuard';
 import { AccountSection } from './settings/sections/AccountSection';
-import { BackupSection } from './settings/sections/BackupSection';
-import { BlockedUsersSection } from './settings/sections/BlockedUsersSection';
-import { CloudSyncDirectional } from './settings/sections/CloudSyncDirectional';
-import { CloudSyncSection } from './settings/sections/CloudSyncSection';
 import { CoachSection } from './settings/sections/CoachSection';
-import { DangerZoneSection } from './settings/sections/DangerZoneSection';
 import { DataAboutSection } from './settings/sections/DataAboutSection';
-import { GuidanceSection } from './settings/sections/GuidanceSection';
 import { HealthSection } from './settings/sections/HealthSection';
-import { LegalLinksSection } from './settings/sections/LegalLinksSection';
 import { NotificationsSection } from './settings/sections/NotificationsSection';
-import { ProfileEditSection } from './settings/sections/ProfileEditSection';
 import { ProfileSection } from './settings/sections/ProfileSection';
-import { StravaSection } from './settings/sections/StravaSection';
 import { ThemeSection } from './settings/sections/ThemeSection';
 import { UnsyncedChangesSection } from './settings/sections/UnsyncedChangesSection';
 import { WeeklyReportSection } from './settings/sections/WeeklyReportSection';
 import { WorkoutPrefsSection } from './settings/sections/WorkoutPrefsSection';
 import './settings/settings.css';
+
+// Lazy-load sections housed inside collapsed disclosures or conditional integrations
+// so guests and everyday Settings visits skip backup/danger/Strava/public-profile code.
+const BackupSection = lazy(() =>
+  import('./settings/sections/BackupSection').then((m) => ({ default: m.BackupSection }))
+);
+const BlockedUsersSection = lazy(() =>
+  import('./settings/sections/BlockedUsersSection').then((m) => ({
+    default: m.BlockedUsersSection,
+  }))
+);
+const CloudSyncDirectional = lazy(() =>
+  import('./settings/sections/CloudSyncDirectional').then((m) => ({
+    default: m.CloudSyncDirectional,
+  }))
+);
+const CloudSyncSection = lazy(() =>
+  import('./settings/sections/CloudSyncSection').then((m) => ({ default: m.CloudSyncSection }))
+);
+const DangerZoneSection = lazy(() =>
+  import('./settings/sections/DangerZoneSection').then((m) => ({ default: m.DangerZoneSection }))
+);
+const GuidanceSection = lazy(() =>
+  import('./settings/sections/GuidanceSection').then((m) => ({ default: m.GuidanceSection }))
+);
+const LegalLinksSection = lazy(() =>
+  import('./settings/sections/LegalLinksSection').then((m) => ({ default: m.LegalLinksSection }))
+);
+const ProfileEditSection = lazy(() =>
+  import('./settings/sections/ProfileEditSection').then((m) => ({ default: m.ProfileEditSection }))
+);
+const StravaSection = lazy(() =>
+  import('./settings/sections/StravaSection').then((m) => ({ default: m.StravaSection }))
+);
 
 // ============================================================================
 // MAIN SETTINGS PAGE (thin orchestrator)
@@ -95,7 +120,7 @@ export default function Settings() {
     return () => window.cancelAnimationFrame(rafId);
   }, [hash, backupOpenSignal, reducedMotion]);
 
-  const handleDeleteAllData = async () => {
+  const handleDeleteAllData = useCallback(async () => {
     setDeleteError(null);
     try {
       await deleteAllUserData();
@@ -104,7 +129,16 @@ export default function Settings() {
       logger.app.error('handleDeleteAllData: deleteAllUserData threw', err);
       setDeleteError('מחיקת הנתונים נכשלה. ייתכן שחלק מהנתונים לא נמחקו — נסו שוב.');
     }
-  };
+  }, []);
+
+  const handleConfirmSignOut = useCallback(() => {
+    setShowSignOutConfirm(false);
+    void performSignOut();
+  }, [setShowSignOutConfirm, performSignOut]);
+
+  const handleCancelSignOut = useCallback(() => {
+    setShowSignOutConfirm(false);
+  }, [setShowSignOutConfirm]);
 
   return (
     <div
@@ -187,7 +221,9 @@ export default function Settings() {
 
               {signedIn && (
                 <AdvancedSection id="settings-public-profile" label="פרופיל ציבורי">
-                  <ProfileEditSection />
+                  <Suspense fallback={null}>
+                    <ProfileEditSection />
+                  </Suspense>
                 </AdvancedSection>
               )}
             </SettingsGroup>
@@ -210,7 +246,11 @@ export default function Settings() {
                 signedIn={signedIn}
               />
 
-              {isSupabaseConfigured() && cloudConnected && <StravaSection />}
+              {isSupabaseConfigured() && cloudConnected && (
+                <Suspense fallback={null}>
+                  <StravaSection />
+                </Suspense>
+              )}
               <HealthSection />
             </SettingsGroup>
 
@@ -221,7 +261,9 @@ export default function Settings() {
               <AccessibilityLinkCard />
 
               <AdvancedSection id="settings-display-advanced">
-                <GuidanceSection />
+                <Suspense fallback={null}>
+                  <GuidanceSection />
+                </Suspense>
               </AdvancedSection>
             </SettingsGroup>
 
@@ -242,67 +284,69 @@ export default function Settings() {
                 defaultOpen={openBackupOnLoad}
                 openSignal={backupOpenSignal}
               >
-                {isSupabaseConfigured() && signedIn && (
-                  <>
-                    <CloudSyncSection
-                      cloudConnected={cloudConnected}
-                      busy={syncBusy}
-                      isSyncingAll={cloudSync.isSyncingAll}
-                      syncMessage={cloudSync.syncMessage}
-                      pendingSyncCount={cloudSync.pendingSyncCount}
-                      lastSyncTime={cloudSync.lastSyncTime}
-                      onSyncAll={cloudSync.handleSyncAll}
-                    />
-                    <CloudSyncDirectional
-                      cloudConnected={cloudConnected}
-                      busy={syncBusy}
-                      isSyncingUp={cloudSync.isSyncingUp}
-                      isSyncingDown={cloudSync.isSyncingDown}
-                      onSyncToCloud={cloudSync.handleSyncToCloud}
-                      onPullFromCloud={cloudSync.handlePullFromCloud}
-                    />
-                  </>
-                )}
+                <Suspense fallback={null}>
+                  {isSupabaseConfigured() && signedIn && (
+                    <>
+                      <CloudSyncSection
+                        cloudConnected={cloudConnected}
+                        busy={syncBusy}
+                        isSyncingAll={cloudSync.isSyncingAll}
+                        syncMessage={cloudSync.syncMessage}
+                        pendingSyncCount={cloudSync.pendingSyncCount}
+                        lastSyncTime={cloudSync.lastSyncTime}
+                        onSyncAll={cloudSync.handleSyncAll}
+                      />
+                      <CloudSyncDirectional
+                        cloudConnected={cloudConnected}
+                        busy={syncBusy}
+                        isSyncingUp={cloudSync.isSyncingUp}
+                        isSyncingDown={cloudSync.isSyncingDown}
+                        onSyncToCloud={cloudSync.handleSyncToCloud}
+                        onPullFromCloud={cloudSync.handlePullFromCloud}
+                      />
+                    </>
+                  )}
 
-                <div id="backup" className="scroll-mt-24">
-                  <SectionLabel>גיבוי לקובץ</SectionLabel>
-                  <BackupSection signedIn={signedIn} />
-                </div>
+                  <div id="backup" className="scroll-mt-24">
+                    <SectionLabel>גיבוי לקובץ</SectionLabel>
+                    <BackupSection signedIn={signedIn} />
+                  </div>
 
-                {signedIn && <BlockedUsersSection />}
+                  {signedIn && <BlockedUsersSection />}
 
-                <div>
-                  <SectionLabel>משפטי ופרטיות</SectionLabel>
-                  <LegalLinksSection />
-                </div>
+                  <div>
+                    <SectionLabel>משפטי ופרטיות</SectionLabel>
+                    <LegalLinksSection />
+                  </div>
 
-                <div
-                  aria-hidden="true"
-                  style={{
-                    height: 1,
-                    background: 'var(--color-border)',
-                    margin: '8px 0',
-                  }}
-                />
-
-                <DangerZoneSection onDeleteAll={handleDeleteAllData} />
-
-                {deleteError && (
-                  <p
-                    role="alert"
+                  <div
+                    aria-hidden="true"
                     style={{
-                      fontFamily: 'var(--font-hebrew)',
-                      fontSize: '14px',
-                      color: 'var(--color-error-fg)',
-                      marginTop: '-12px',
-                      marginBottom: '20px',
-                      paddingInline: '4px',
-                      lineHeight: 1.5,
+                      height: 1,
+                      background: 'var(--color-border)',
+                      margin: '8px 0',
                     }}
-                  >
-                    {deleteError}
-                  </p>
-                )}
+                  />
+
+                  <DangerZoneSection onDeleteAll={handleDeleteAllData} />
+
+                  {deleteError && (
+                    <p
+                      role="alert"
+                      style={{
+                        fontFamily: 'var(--font-hebrew)',
+                        fontSize: '14px',
+                        color: 'var(--color-error-fg)',
+                        marginTop: '-12px',
+                        marginBottom: '20px',
+                        paddingInline: '4px',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {deleteError}
+                    </p>
+                  )}
+                </Suspense>
               </AdvancedSection>
             </SettingsGroup>
 
@@ -318,11 +362,8 @@ export default function Settings() {
         description={signOutDescription}
         confirmLabel="התנתקות"
         cancelLabel="ביטול"
-        onConfirm={() => {
-          setShowSignOutConfirm(false);
-          void performSignOut();
-        }}
-        onCancel={() => setShowSignOutConfirm(false)}
+        onConfirm={handleConfirmSignOut}
+        onCancel={handleCancelSignOut}
       />
     </div>
   );

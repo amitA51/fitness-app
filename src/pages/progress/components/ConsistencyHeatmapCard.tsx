@@ -346,7 +346,16 @@ export const ConsistencyHeatmapCard = memo(function ConsistencyHeatmapCard({
                 {selectedDay.hasPR && (
                   <span className="pg-hm-pr-pill">
                     <Trophy size={12} aria-hidden="true" />
-                    {selectedDay.prCount > 1 ? `${selectedDay.prCount} שיאים` : 'שיא אישי'}
+                    {selectedDay.prCount > 1 ? (
+                      <>
+                        <span dir="ltr" className="kinetic-number">
+                          {selectedDay.prCount}
+                        </span>{' '}
+                        שיאים
+                      </>
+                    ) : (
+                      'שיא אישי'
+                    )}
                   </span>
                 )}
               </div>

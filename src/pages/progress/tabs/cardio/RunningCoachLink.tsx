@@ -18,7 +18,7 @@ export function RunningCoachLink() {
         <ActivityIcon activity="run" />
       </span>
       <span className="pc-coach-link-label">מאמן הריצה</span>
-      <ChevronLeft size={20} aria-hidden="true" className="pc-chevron" />
+      <ChevronLeft size={20} aria-hidden="true" className="pc-chevron ltr:rotate-180" />
     </button>
   );
 }

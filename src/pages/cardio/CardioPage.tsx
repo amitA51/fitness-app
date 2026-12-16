@@ -112,7 +112,12 @@ export default function CardioPage() {
                     {cardioActivityConfig(pending).label} · לחצו כדי להמשיך או לסיים
                   </span>
                 </span>
-                <ChevronLeft size={20} aria-hidden="true" style={{ color: 'var(--fs-muted)' }} />
+                <ChevronLeft
+                  size={20}
+                  aria-hidden="true"
+                  className="ltr:rotate-180 shrink-0"
+                  style={{ color: 'var(--fs-muted)' }}
+                />
               </button>
             )}
 
@@ -164,7 +169,7 @@ export default function CardioPage() {
                   }
                 >
                   גרפים ושיאים
-                  <ChevronLeft size={14} aria-hidden="true" />
+                  <ChevronLeft size={14} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
                 </button>
               </div>
 
@@ -245,6 +250,7 @@ export default function CardioPage() {
               <ChevronLeft
                 size={20}
                 aria-hidden="true"
+                className="ltr:rotate-180"
                 style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
               />
             </button>

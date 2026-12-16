@@ -1,10 +1,15 @@
 import { Suspense, lazy, memo } from 'react';
+import { useMountWhileOpen } from '../../hooks/useMountWhileOpen';
 import type { RecoveryLog } from '../../services/bodyStatsService';
 import type { WorkoutTemplate } from '../../types';
-import { QuickReadinessSheet } from './QuickReadinessSheet';
-import { StartWorkoutSheet } from './StartWorkoutSheet';
 
 const SmartWorkoutBuilderSheet = lazy(() => import('../ai/SmartWorkoutBuilderSheet'));
+const StartWorkoutSheet = lazy(() =>
+  import('./StartWorkoutSheet').then((m) => ({ default: m.StartWorkoutSheet }))
+);
+const QuickReadinessSheet = lazy(() =>
+  import('./QuickReadinessSheet').then((m) => ({ default: m.QuickReadinessSheet }))
+);
 
 export interface DashboardOverlaySheetsProps {
   isStartSheetOpen: boolean;
@@ -49,19 +54,25 @@ export const DashboardOverlaySheets = memo(function DashboardOverlaySheets({
   onSaveRecovery,
   onCloseRecoveryModal,
 }: DashboardOverlaySheetsProps) {
+  const startSheetMounted = useMountWhileOpen(isStartSheetOpen);
+
   return (
     <>
-      <StartWorkoutSheet
-        isOpen={isStartSheetOpen}
-        onClose={onCloseStartSheet}
-        lastUsedTemplate={lastUsedTemplate}
-        onContinueLast={onContinueLast}
-        onPickTemplate={onPickTemplate}
-        onEmptyWorkout={onEmptyWorkout}
-        onCardio={onCardio}
-        onSmartBuilder={onSmartBuilder}
-        onAiCoach={onAiCoach}
-      />
+      {startSheetMounted && (
+        <Suspense fallback={null}>
+          <StartWorkoutSheet
+            isOpen={isStartSheetOpen}
+            onClose={onCloseStartSheet}
+            lastUsedTemplate={lastUsedTemplate}
+            onContinueLast={onContinueLast}
+            onPickTemplate={onPickTemplate}
+            onEmptyWorkout={onEmptyWorkout}
+            onCardio={onCardio}
+            onSmartBuilder={onSmartBuilder}
+            onAiCoach={onAiCoach}
+          />
+        </Suspense>
+      )}
 
       {smartBuilderMounted && (
         <Suspense fallback={null}>
@@ -74,13 +85,15 @@ export const DashboardOverlaySheets = memo(function DashboardOverlaySheets({
       )}
 
       {recoveryModalMounted && (
-        <QuickReadinessSheet
-          isOpen={isRecoveryModalOpen}
-          openKey={recoveryModalOpenKey}
-          initialLog={todayRecoveryLog}
-          onSave={onSaveRecovery}
-          onClose={onCloseRecoveryModal}
-        />
+        <Suspense fallback={null}>
+          <QuickReadinessSheet
+            isOpen={isRecoveryModalOpen}
+            openKey={recoveryModalOpenKey}
+            initialLog={todayRecoveryLog}
+            onSave={onSaveRecovery}
+            onClose={onCloseRecoveryModal}
+          />
+        </Suspense>
       )}
     </>
   );

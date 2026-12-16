@@ -30,7 +30,7 @@ export const StrengthPRBoardCard = memo(function StrengthPRBoardCard({
         type="button"
         onClick={() => setIsPRBoardOpen((o) => !o)}
         aria-expanded={isPRBoardOpen}
-        className="focus-ring flex items-center justify-between w-full min-h-[44px] bg-transparent border-0 p-0 cursor-pointer rounded-lg"
+        className="pg-pr-board-trigger focus-ring"
         style={{ marginBottom: isPRBoardOpen ? 12 : 0 }}
       >
         <div className="flex items-baseline gap-2">
@@ -68,17 +68,11 @@ export const StrengthPRBoardCard = memo(function StrengthPRBoardCard({
                 {(showAllPRs ? prBoard : prBoard.slice(0, PR_BOARD_COLLAPSED)).map((entry, i) => (
                   <div
                     key={entry.exerciseName}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px]"
-                    style={{
-                      background:
-                        i === 0
-                          ? 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))'
-                          : 'var(--fs-surface-2)',
-                    }}
+                    className={`pg-pr-board-row${i === 0 ? ' pg-pr-board-row--top' : ''}`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="text-xs font-bold w-6 shrink-0"
+                        className="kinetic-number text-xs font-bold w-6 shrink-0"
                         style={{
                           fontFamily: 'var(--font-mono)',
                           color: i === 0 ? 'var(--fs-accent-text)' : 'var(--fs-muted)',
@@ -91,7 +85,7 @@ export const StrengthPRBoardCard = memo(function StrengthPRBoardCard({
                         {exerciseLabel(entry.exerciseName)}
                       </span>
                     </div>
-                    <div className="flex items-baseline gap-1 shrink-0">
+                    <div className="flex items-baseline gap-1.5 shrink-0">
                       <span
                         className="kinetic-number text-lg font-semibold text-[var(--fs-ink)]"
                         dir="ltr"
@@ -108,7 +102,7 @@ export const StrengthPRBoardCard = memo(function StrengthPRBoardCard({
                       </span>
                       <span
                         dir="ltr"
-                        className="text-xs font-semibold text-[var(--fs-muted)] ms-1"
+                        className="kinetic-number text-xs font-semibold text-[var(--fs-muted)] ms-1"
                         style={{ fontFamily: 'var(--font-mono)' }}
                       >
                         {entry.weight}×{entry.reps}
@@ -122,13 +116,16 @@ export const StrengthPRBoardCard = memo(function StrengthPRBoardCard({
                   type="button"
                   onClick={() => setShowAllPRs((v) => !v)}
                   aria-expanded={showAllPRs}
-                  className="pg-pr-expand-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+                  className="pg-pr-expand-btn focus-ring"
                 >
                   {showAllPRs ? (
                     'הצגת פחות'
                   ) : (
                     <>
-                      הצגת הכל · <span dir="ltr">+{prBoard.length - PR_BOARD_COLLAPSED}</span>
+                      הצגת הכל ·{' '}
+                      <span dir="ltr" className="kinetic-number">
+                        +{prBoard.length - PR_BOARD_COLLAPSED}
+                      </span>
                     </>
                   )}
                 </button>

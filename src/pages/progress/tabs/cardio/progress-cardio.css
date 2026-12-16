@@ -669,7 +669,7 @@
   width: 100%;
   border-radius: inherit;
   transform-origin: var(--progress-fill-origin-inline-start);
-  transition: transform 0.35s var(--ease-out);
+  transition: transform 260ms var(--ease-out);
 }
 
 .pc-pol-panel {
@@ -798,7 +798,7 @@
   border-radius: inherit;
   background: var(--fs-accent);
   transform-origin: var(--progress-fill-origin-inline-start);
-  transition: transform 0.35s var(--ease-out);
+  transition: transform 260ms var(--ease-out);
 }
 
 /* ---- RecordsCard ----------------------------------------------------------- */

@@ -1,11 +1,5 @@
 import { Flame, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
-import { Component, type ReactNode, memo, useMemo, useRef, useState } from 'react';
-import { PlateauActionSheet } from '../../../components/ai/PlateauActionSheet';
-import { WeeklyDebriefCard } from '../../../components/ai/WeeklyDebriefCard';
-import { ConsistencyScore } from '../../../components/insights/ConsistencyScore';
-import { MuscleBalanceInsight } from '../../../components/insights/MuscleBalanceInsight';
-import { MuscleDistribution } from '../../../components/insights/MuscleDistribution';
-import { MuscleVolumeLandmarks } from '../../../components/insights/MuscleVolumeLandmarks';
+import { Component, type ReactNode, Suspense, lazy, memo, useMemo, useRef, useState } from 'react';
 import { VerdictLine } from '../../../components/insights/VerdictLine';
 import { HeroStat } from '../../../components/ui/HeroStat';
 import { useCountUp } from '../../../hooks/useCountUp';
@@ -26,7 +20,6 @@ import { formatVolume } from '../../../utils/dateUtils';
 import { weeklyTarget } from '../../../utils/trainingWeek';
 import type { Zone } from '../../../utils/zoneColor';
 import { ConsistencyHeatmapCard } from '../components/ConsistencyHeatmapCard';
-import { LevelCard } from '../components/LevelCard';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { StrengthSnapshotCard } from '../components/StrengthSnapshotCard';
 import { WeeklyRhythmCard } from '../components/WeeklyRhythmCard';
@@ -45,6 +38,40 @@ import {
 } from '../progressMetrics';
 import { exerciseLabel } from '../strengthFormat';
 import { OverviewEmptyState, OverviewRecentPRsCard } from './OverviewSections';
+
+// Lazy-load AI sheets/cards and below-the-fold Advanced analytics so initial
+// Progress Overview renders its hero, heatmap, rhythm, and PRs with a lean chunk.
+const PlateauActionSheet = lazy(() =>
+  import('../../../components/ai/PlateauActionSheet').then((m) => ({
+    default: m.PlateauActionSheet,
+  }))
+);
+const WeeklyDebriefCard = lazy(() =>
+  import('../../../components/ai/WeeklyDebriefCard').then((m) => ({ default: m.WeeklyDebriefCard }))
+);
+const MuscleVolumeLandmarks = lazy(() =>
+  import('../../../components/insights/MuscleVolumeLandmarks').then((m) => ({
+    default: m.MuscleVolumeLandmarks,
+  }))
+);
+const LevelCard = lazy(() =>
+  import('../components/LevelCard').then((m) => ({ default: m.LevelCard }))
+);
+const ConsistencyScore = lazy(() =>
+  import('../../../components/insights/ConsistencyScore').then((m) => ({
+    default: m.ConsistencyScore,
+  }))
+);
+const MuscleDistribution = lazy(() =>
+  import('../../../components/insights/MuscleDistribution').then((m) => ({
+    default: m.MuscleDistribution,
+  }))
+);
+const MuscleBalanceInsight = lazy(() =>
+  import('../../../components/insights/MuscleBalanceInsight').then((m) => ({
+    default: m.MuscleBalanceInsight,
+  }))
+);
 
 /**
  * Isolates AI cards that depend on AuthProvider so isolated unit tests rendering
@@ -201,10 +228,12 @@ function DeltaChip({ delta, format }: { delta: StatDelta; format: (v: number) =>
   );
 }
 
+const EMPTY_RECOVERY_LOGS: RecoveryLog[] = [];
+
 export const OverviewTab = memo(function OverviewTab({
   sessions,
   prs,
-  recoveryHistory = [],
+  recoveryHistory = EMPTY_RECOVERY_LOGS,
   trainingLoad: trainingLoadProp,
 }: {
   sessions: WorkoutSession[];
@@ -386,11 +415,13 @@ export const OverviewTab = memo(function OverviewTab({
       </div>
 
       <SafeAiCardBoundary>
-        <WeeklyDebriefCard
-          sessions={sessions}
-          recoveryLogs={recoveryHistory}
-          trainingLoad={effectiveLoad}
-        />
+        <Suspense fallback={null}>
+          <WeeklyDebriefCard
+            sessions={sessions}
+            recoveryLogs={recoveryHistory}
+            trainingLoad={effectiveLoad}
+          />
+        </Suspense>
       </SafeAiCardBoundary>
 
       {/* Training Consistency Heatmap (16w mobile / 24w desktop) */}
@@ -414,24 +445,28 @@ export const OverviewTab = memo(function OverviewTab({
         defaultOpenOnDesktop
         contentClassName="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start"
       >
-        <div className="lg:col-span-2 min-w-0">
-          <MuscleVolumeLandmarks sessions={sessions} />
-        </div>
-        <LevelCard />
-        <ConsistencyScore sessions={sessions} />
-        <MuscleDistribution sessions={sessions} />
-        <MuscleBalanceInsight sessions={sessions} />
+        <Suspense fallback={null}>
+          <div className="lg:col-span-2 min-w-0">
+            <MuscleVolumeLandmarks sessions={sessions} />
+          </div>
+          <LevelCard />
+          <ConsistencyScore sessions={sessions} />
+          <MuscleDistribution sessions={sessions} />
+          <MuscleBalanceInsight sessions={sessions} />
+        </Suspense>
       </AdvancedSection>
 
       {activeAlert && (
         <SafeAiCardBoundary>
-          <PlateauActionSheet
-            isOpen={Boolean(activeAlert)}
-            onClose={() => setActiveAlert(null)}
-            alert={activeAlert}
-            sessions={sessions}
-            trainingLoad={effectiveLoad}
-          />
+          <Suspense fallback={null}>
+            <PlateauActionSheet
+              isOpen={Boolean(activeAlert)}
+              onClose={() => setActiveAlert(null)}
+              alert={activeAlert}
+              sessions={sessions}
+              trainingLoad={effectiveLoad}
+            />
+          </Suspense>
         </SafeAiCardBoundary>
       )}
     </div>

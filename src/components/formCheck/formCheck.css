@@ -29,6 +29,9 @@
   .fc-rest-bar-fill,
   .fl-trend-bar-fill,
   .fc-hud-framing,
+  .fc-hud-phase,
+  .fc-hud-vbt,
+  .fc-rep-detail-card,
   .fc-handsfree-toggle,
   .fc-handsfree-countdown {
     transition: none;
@@ -44,6 +47,9 @@ html.reduce-motion .fc-btn-press,
 html.reduce-motion .fc-rest-bar-fill,
 html.reduce-motion .fl-trend-bar-fill,
 html.reduce-motion .fc-hud-framing,
+html.reduce-motion .fc-hud-phase,
+html.reduce-motion .fc-hud-vbt,
+html.reduce-motion .fc-rep-detail-card,
 html.reduce-motion .fc-handsfree-toggle,
 html.reduce-motion .fc-handsfree-countdown {
   transition: none;
@@ -370,6 +376,48 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
   font-size: 11.5px;
   padding: 0 9px;
   gap: 4px;
+}
+
+.fc-hud-phase {
+  min-width: 68px;
+  justify-content: center;
+  font-weight: 700;
+  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms
+    cubic-bezier(0.23, 1, 0.32, 1), opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fc-hud-phase--eccentric {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--color-ink-on-dark);
+}
+
+.fc-hud-phase--concentric {
+  background: color-mix(in srgb, var(--fs-accent) 18%, rgba(10, 14, 15, 0.78));
+  border-color: color-mix(in srgb, var(--fs-accent) 56%, transparent);
+  color: var(--fs-accent);
+}
+
+.fc-hud-vbt {
+  font-weight: 700;
+  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms
+    cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fc-hud-vbt--reserve {
+  background: color-mix(in srgb, var(--fs-accent) 16%, rgba(10, 14, 15, 0.78));
+  border-color: color-mix(in srgb, var(--fs-accent) 48%, transparent);
+  color: var(--fs-accent);
+}
+
+.fc-hud-vbt--moderate {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--color-ink-on-dark);
+}
+
+.fc-hud-vbt--near-failure {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.68);
+  color: #fbbf24;
 }
 
 .fc-hud-dot {
@@ -1165,9 +1213,11 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
 
 .fc-live-setup--guided {
   justify-content: flex-start;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 5px;
+  padding: 8px 12px 24px;
   text-align: start;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
 }
 
 .fc-live-banner {
@@ -1265,6 +1315,203 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
   padding: 20px;
   color: var(--color-ink-on-dark);
   text-align: center;
+}
+
+/* ---- Pro Video Debrief Strip & Selected Rep Detail Card ---- */
+
+.fc-video-debrief {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  max-height: 52dvh;
+  min-height: 0;
+  padding-block-end: 8px;
+}
+
+.fc-debrief-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .fc-debrief-strip {
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  }
+}
+
+.fc-debrief-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-ink-on-dark);
+  text-align: start;
+}
+
+.fc-debrief-chip--accent {
+  background: color-mix(in srgb, var(--fs-accent) 12%, rgba(255, 255, 255, 0.05));
+  border-color: color-mix(in srgb, var(--fs-accent) 36%, transparent);
+}
+
+.fc-debrief-chip--accent .fc-debrief-chip-value {
+  color: var(--fs-accent);
+}
+
+.fc-debrief-chip--warn {
+  background: color-mix(in srgb, var(--fs-warn) 14%, rgba(255, 255, 255, 0.05));
+  border-color: color-mix(in srgb, var(--fs-warn) 44%, transparent);
+}
+
+.fc-debrief-chip--warn .fc-debrief-chip-value {
+  color: var(--fs-warn);
+}
+
+.fc-debrief-chip--amber {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.52);
+}
+
+.fc-debrief-chip--amber .fc-debrief-chip-value {
+  color: #fbbf24;
+}
+
+.fc-debrief-chip-label {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-debrief-chip-value {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fc-rep-detail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-xl);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 32%, rgba(255, 255, 255, 0.14));
+  color: var(--color-ink-on-dark);
+  text-align: start;
+  transition: border-color 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms
+    cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.fc-rep-detail-card--fault {
+  border-color: color-mix(in srgb, var(--fs-warn) 44%, rgba(255, 255, 255, 0.14));
+}
+
+.fc-rep-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fc-rep-detail-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fc-rep-detail-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.fc-rep-detail-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fc-rep-detail-badge--ok {
+  background: color-mix(in srgb, var(--fs-accent) 16%, transparent);
+  color: var(--fs-accent);
+}
+
+.fc-rep-detail-badge--warn {
+  background: color-mix(in srgb, var(--fs-warn) 18%, transparent);
+  color: var(--fs-warn);
+}
+
+.fc-rep-detail-tempo {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fs-accent);
+  white-space: nowrap;
+}
+
+.fc-rep-detail-measure {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.fc-rep-detail-faults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-rep-detail-fault-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fc-rep-detail-fault-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fc-rep-detail-fault-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--fs-warn);
+  line-height: 1.3;
+}
+
+.fc-rep-detail-fault-why {
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0.84;
+}
+
+.fc-rep-detail-clean {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fs-accent);
+  font-weight: 600;
 }
 
 /* ---- Exercise Form Guide (ExerciseFormGuide / Pip / Details) ---- */
@@ -1787,6 +2034,24 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
   line-height: 1.3;
 }
 
+.fc-calibration-chip {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 18%, rgba(255, 255, 255, 0.05));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 42%, transparent);
+  color: var(--color-ink-on-dark);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 .fc-variation-cue {
   margin: 0;
   display: flex;
@@ -1993,6 +2258,8 @@ html.reduce-motion .fc-btn-press:active:not(:disabled) {
 
 html.high-contrast .fc-big-count,
 html.high-contrast .fc-hud-pill,
+html.high-contrast .fc-hud-phase,
+html.high-contrast .fc-hud-vbt,
 html.high-contrast .fc-hud-icon-btn,
 html.high-contrast .fc-rest-card,
 html.high-contrast .fc-guide-pip,
@@ -2015,6 +2282,9 @@ html.high-contrast .fc-share-report-btn,
 html.high-contrast .fc-fix-drill,
 html.high-contrast .fc-modifier-chip,
 html.high-contrast .fc-partial-body-chip,
+html.high-contrast .fc-calibration-chip,
+html.high-contrast .fc-debrief-chip,
+html.high-contrast .fc-rep-detail-card,
 html.high-contrast .fc-handsfree-toggle,
 html.high-contrast .fc-custom-match-card,
 html.high-contrast .fc-guide-mode-toggle,

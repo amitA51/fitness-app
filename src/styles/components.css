@@ -502,7 +502,8 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
   font-family: var(--font-sans);
   font-size: 16px;
   color: var(--color-text);
-  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast)
+    var(--ease-out);
 }
 
 .input::placeholder {
@@ -556,7 +557,7 @@ html.a11y-reduce-motion .btn-danger:active:not(:disabled) {
   inset: 0;
   border-radius: var(--radius-full);
   background-color: var(--color-surface-input);
-  transition: background-color var(--duration-fast);
+  transition: background-color var(--duration-fast) var(--ease-out);
   cursor: pointer;
 }
 

@@ -1,11 +1,16 @@
 // VideoAnalysisPanel — pick a clip of one set from the gallery; the same rules
 // as the live camera walk it frame by frame on the device.
 import { Bot, Film, ListChecks, RotateCcw, Square } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { computeSetFormScore } from '../../services/formCheck/formScore';
 import { faultsOf, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
 import { readFormCheckPrefs } from '../../services/formCheck/prefs';
-import { formCheckReport, resultLine } from '../../services/formCheck/report';
+import {
+  computeVelocityFatigue,
+  formCheckReport,
+  resultLine,
+} from '../../services/formCheck/report';
 import type { MoveKind } from '../../services/formCheck/rules';
 import {
   FormCheckError,
@@ -15,10 +20,102 @@ import {
   type VideoRun,
   analyseVideo,
 } from '../../services/formCheck/session';
+import { BarPathPlot } from './BarPathPlot';
 import { RepTimeline } from './RepTimeline';
 import { INK, accentColor } from './formCheckHelpers';
 import { BigCount, PillButton, Stage } from './formCheckUi';
 import './formCheck.css';
+
+const VideoDebriefMetrics = memo<{ reps: readonly RecordedRep[] }>(({ reps }) => {
+  const scoreData = useMemo(() => computeSetFormScore(reps), [reps]);
+  const fatigue = useMemo(() => (reps.length >= 4 ? computeVelocityFatigue(reps) : null), [reps]);
+  const { judgedCount, cleanCount } = useMemo(() => {
+    let judged = 0;
+    let clean = 0;
+    for (const r of reps) {
+      if (r.judged !== false && !r.unclear) {
+        judged += 1;
+        if (r.faults.length === 0) clean += 1;
+      }
+    }
+    return { judgedCount: judged, cleanCount: clean };
+  }, [reps]);
+
+  const tempoValue =
+    scoreData.avgEccentricS !== null && scoreData.avgConcentricS !== null
+      ? `${scoreData.avgEccentricS.toFixed(1)}↓ · ${scoreData.avgConcentricS.toFixed(1)}↑`
+      : scoreData.tempoAvgS !== null
+        ? `${scoreData.tempoAvgS.toFixed(1)}″`
+        : null;
+
+  const scoreToneCls =
+    scoreData.grade === 'work'
+      ? 'fc-debrief-chip--warn'
+      : scoreData.score !== null
+        ? 'fc-debrief-chip--accent'
+        : '';
+
+  const fatigueToneCls =
+    fatigue?.zone === 'near-failure'
+      ? 'fc-debrief-chip--amber'
+      : fatigue?.zone === 'reserve'
+        ? 'fc-debrief-chip--accent'
+        : '';
+
+  const fatigueShortValue = fatigue
+    ? fatigue.zone === 'near-failure'
+      ? `−${fatigue.velocityLossPct}% · 0–1 RIR`
+      : fatigue.zone === 'moderate'
+        ? `−${fatigue.velocityLossPct}% · 1–2 RIR`
+        : fatigue.velocityLossPct > 0
+          ? `−${fatigue.velocityLossPct}% · 3+ RIR`
+          : 'קצב יציב'
+    : null;
+
+  return (
+    <div dir="rtl" aria-label="מדדי ניתוח הסט" className="fc-debrief-strip">
+      <div className={`fc-debrief-chip ${scoreToneCls}`.trim()}>
+        <span className="fc-debrief-chip-label">ציון טכניקה</span>
+        <span dir="ltr" className="kinetic-number fc-debrief-chip-value">
+          {scoreData.score !== null ? `${scoreData.score}%` : '—'}
+        </span>
+      </div>
+
+      {judgedCount > 0 && (
+        <div className="fc-debrief-chip">
+          <span className="fc-debrief-chip-label">חזרות נקיות</span>
+          <span dir="ltr" className="kinetic-number fc-debrief-chip-value">
+            {`${cleanCount}/${judgedCount}`}
+          </span>
+        </div>
+      )}
+
+      {tempoValue && (
+        <div className="fc-debrief-chip">
+          <span className="fc-debrief-chip-label">קצב ממוצע</span>
+          <span dir="ltr" className="kinetic-number fc-debrief-chip-value">
+            {tempoValue}
+          </span>
+        </div>
+      )}
+
+      {fatigue && fatigueShortValue && (
+        <div className={`fc-debrief-chip ${fatigueToneCls}`.trim()}>
+          <span className="fc-debrief-chip-label">אובדן מהירות / RIR</span>
+          {fatigueShortValue === 'קצב יציב' ? (
+            <span className="fc-debrief-chip-value">{fatigueShortValue}</span>
+          ) : (
+            <span dir="ltr" className="kinetic-number fc-debrief-chip-value">
+              {fatigueShortValue}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+
+VideoDebriefMetrics.displayName = 'VideoDebriefMetrics';
 
 interface VideoAnalysisPanelProps {
   exerciseName: string;
@@ -114,6 +211,10 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
               ...(!hold && r.barPath ? { barPath: r.barPath } : {}),
             });
           }
+          if (!hold && r.reps.length > 0) {
+            const firstAttention = r.reps.find((rep) => rep.faults.length > 0) ?? r.reps[0];
+            if (firstAttention) setSelected(firstAttention.n);
+          }
           setPhase('done');
         } catch (err) {
           if (generation.current !== gen) return;
@@ -131,7 +232,10 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
       setSelected(rep.n);
       if (!video) return;
       video.currentTime = Math.max(0, rep.startAt - 0.3);
-      void video.play().catch(() => undefined);
+      const playRes = video.play?.();
+      if (playRes && typeof playRes.catch === 'function') {
+        void playRes.catch(() => undefined);
+      }
     };
 
     const total = result
@@ -225,7 +329,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
         )}
 
         {phase === 'done' && result && (
-          <>
+          <div className="fc-video-debrief">
             <p
               role="status"
               style={{
@@ -238,6 +342,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
             >
               {resultLine(result)}
             </p>
+            {!hold && result.reps.length > 0 && <VideoDebriefMetrics reps={result.reps} />}
             {!hold && (
               <RepTimeline
                 reps={result.reps}
@@ -245,9 +350,11 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
                 onSelect={jumpTo}
                 trace={result.trace}
                 duration={result.seconds}
+                showSelectedDetail
               />
             )}
-          </>
+            {!hold && result.barPath && <BarPathPlot summary={result.barPath} variant="stage" />}
+          </div>
         )}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

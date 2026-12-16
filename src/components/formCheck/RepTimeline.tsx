@@ -1,9 +1,10 @@
 // RepTimeline — one chip per counted rep (number, duration/tempo split, fault),
-// an optional movement trace for analysed clips, and a concise RIR/tempo readout.
-import { AlertTriangle, Check } from 'lucide-react';
+// an optional movement trace for analysed clips, a concise RIR/tempo readout,
+// and an optional Selected Rep Detail Card with actionable coaching drills.
+import { AlertTriangle, Check, Lightbulb } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { tempoInsight } from '../../services/formCheck/report';
-import { RULE } from '../../services/formCheck/rules';
+import { RULE, type RuleId } from '../../services/formCheck/rules';
 import type { RecordedRep } from '../../services/formCheck/session';
 import './formCheck.css';
 
@@ -15,6 +16,8 @@ interface RepTimelineProps {
   trace?: readonly { t: number; v: number }[];
   /** Clip length in seconds, for the trace's x axis. */
   duration?: number;
+  /** When true and `selected` matches a rep, renders RepDetailCard directly beneath the timeline. */
+  showSelectedDetail?: boolean;
 }
 
 const TRACE_H = 56;
@@ -89,9 +92,129 @@ function Trace({
   );
 }
 
+export const RepDetailCard = memo<{ rep: RecordedRep }>(({ rep }) => {
+  const uniqueFaults = useMemo<RuleId[]>(() => {
+    const seen = new Set<RuleId>();
+    const out: RuleId[] = [];
+    for (const id of rep.faults) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    return out;
+  }, [rep.faults]);
+
+  const eccMs = rep.eccentricMs;
+  const conMs = rep.concentricMs;
+  const hasSplit =
+    typeof eccMs === 'number' && typeof conMs === 'number' && (eccMs > 0 || conMs > 0);
+  const tempoLabel = hasSplit
+    ? `${(eccMs / 1000).toFixed(1)}↓ · ${(conMs / 1000).toFixed(1)}↑`
+    : `${rep.durationS.toFixed(1)}″`;
+
+  const statusText =
+    uniqueFaults.length > 0
+      ? uniqueFaults.length === 1
+        ? 'הערה אחת'
+        : `${uniqueFaults.length} הערות`
+      : !rep.judged
+        ? 'ספירה בלבד'
+        : rep.unclear
+          ? 'לא נראה בבירור'
+          : 'חזרה נקייה';
+
+  return (
+    <section
+      dir="rtl"
+      aria-label={`פירוט חזרה ${rep.n}`}
+      className={`fc-rep-detail-card ${uniqueFaults.length > 0 ? 'fc-rep-detail-card--fault' : ''}`.trim()}
+    >
+      <div className="fc-rep-detail-header">
+        <div className="fc-rep-detail-title-row">
+          {uniqueFaults.length > 0 ? (
+            <AlertTriangle
+              size={15}
+              strokeWidth={2.4}
+              aria-hidden
+              style={{ color: 'var(--fs-warn)', flexShrink: 0 }}
+            />
+          ) : (
+            <Check
+              size={15}
+              strokeWidth={2.8}
+              aria-hidden
+              style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+            />
+          )}
+          <span className="fc-rep-detail-title">{`חזרה ${rep.n}`}</span>
+          <span
+            className={`fc-rep-detail-badge ${
+              uniqueFaults.length > 0 ? 'fc-rep-detail-badge--warn' : 'fc-rep-detail-badge--ok'
+            }`}
+          >
+            {statusText}
+          </span>
+        </div>
+        <span dir="ltr" className="kinetic-number fc-rep-detail-tempo">
+          {tempoLabel}
+        </span>
+      </div>
+
+      {rep.detail && <p className="fc-rep-detail-measure">{rep.detail}</p>}
+
+      {uniqueFaults.length > 0 ? (
+        <ul className="fc-rep-detail-faults">
+          {uniqueFaults.map((id) => {
+            const rule = RULE[id];
+            return (
+              <li key={id} className="fc-rep-detail-fault-item">
+                <div className="fc-rep-detail-fault-head">
+                  <span className="fc-rep-detail-fault-name">{rule.name}</span>
+                  <span className="fc-rep-detail-fault-why">{`סיבה נפוצה: ${rule.why}`}</span>
+                </div>
+                <div className="fc-fix-drill fc-fix-drill--stage">
+                  <Lightbulb
+                    size={14}
+                    strokeWidth={2.2}
+                    aria-hidden
+                    className="fc-fix-drill-icon"
+                  />
+                  <div className="fc-fix-drill-body">
+                    <span>
+                      <strong className="fc-fix-drill-label">איך לתקן:</strong> {rule.fix}
+                    </span>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="fc-rep-detail-clean">
+          {!rep.judged
+            ? 'החזרה נספרה בלבד — הטכניקה לא נבדקה מהזווית הזו.'
+            : rep.unclear
+              ? 'חלק מהחזרה לא נראה בבירור, לכן לא נבדקו הערות טכניקה.'
+              : 'חזרה נקייה בלי הערות טכניקה.'}
+        </p>
+      )}
+    </section>
+  );
+});
+
+RepDetailCard.displayName = 'RepDetailCard';
+
 export const RepTimeline = memo<RepTimelineProps>(
-  ({ reps, selected, onSelect, trace, duration }) => {
+  ({ reps, selected, onSelect, trace, duration, showSelectedDetail = false }) => {
     const tempo = useMemo(() => tempoInsight(reps), [reps]);
+    const selectedRep = useMemo(
+      () =>
+        showSelectedDetail && selected != null
+          ? (reps.find((r) => r.n === selected) ?? null)
+          : null,
+      [reps, selected, showSelectedDetail]
+    );
     if (!reps.length) return null;
 
     const rirZoneCls =
@@ -221,6 +344,8 @@ export const RepTimeline = memo<RepTimelineProps>(
             </p>
           </div>
         )}
+
+        {selectedRep && <RepDetailCard rep={selectedRep} />}
       </div>
     );
   }

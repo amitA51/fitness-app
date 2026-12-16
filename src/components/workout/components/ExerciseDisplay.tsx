@@ -2,7 +2,7 @@
 // Orchestrates ExerciseHeaderCard, DesktopExerciseBody / MobileExerciseBody,
 // and lazy-loaded ExerciseSheets.
 
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useHapticFeedback } from '../../../hooks/useHapticFeedback';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useMountWhileOpen } from '../../../hooks/useMountWhileOpen';
@@ -17,13 +17,16 @@ import { usePreviousSetData } from '../hooks/usePreviousSetData';
 import { useProgressionSuggestion } from '../hooks/useProgressionSuggestion';
 import { useWeightTypoGuard } from '../hooks/useWeightTypoGuard';
 import type { WorkoutTool } from './WorkoutToolsSheet';
-import { DesktopExerciseBody } from './display/DesktopExerciseBody';
 import { ExerciseHeaderCard } from './display/ExerciseHeaderCard';
 import { ExerciseSheets } from './display/ExerciseSheets';
 import { MobileExerciseBody } from './display/MobileExerciseBody';
 import { buildWorkoutTools } from './display/buildWorkoutTools';
 import type { ExerciseDisplayProps } from './display/types';
 import { useExercisePowerTools } from './display/useExercisePowerTools';
+
+const DesktopExerciseBody = lazy(() =>
+  import('./display/DesktopExerciseBody').then((mod) => ({ default: mod.DesktopExerciseBody }))
+);
 
 export type { ExerciseDisplayProps } from './display/types';
 
@@ -504,6 +507,17 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
 
     const parsedName = useMemo(() => splitExerciseName(exercise.name), [exercise.name]);
     const canSelectProgressSet = Boolean(onEditSet && !cardioActivity && !timedHold);
+    const anySheetMounted =
+      formCheckMounted ||
+      toolsSheetMounted ||
+      (canUseOneRmCalc && oneRmCalcMounted) ||
+      Boolean(powerTools.warmupSheet.mounted) ||
+      Boolean(powerTools.rpeLoadSheet.mounted) ||
+      (Boolean(onLogInterval) && intervalTimerMounted) ||
+      (Boolean(onEditSet) && setEditorMounted) ||
+      (Boolean(onUpdateRPE) && rpePickerMounted) ||
+      (Boolean(onUpdateSetSegments) && dropSetSheetMounted) ||
+      (Boolean(onSwapExercise) && alternativesMounted);
 
     return (
       <div
@@ -557,43 +571,45 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           style={{ touchAction: 'pan-x pan-y' }}
         >
           {isDesktop && !cardioActivity && !timedHold && onEditSet ? (
-            <DesktopExerciseBody
-              exercise={exercise}
-              displaySetIndex={displaySetIndex}
-              currentSet={currentSet}
-              previousSet={previousSet}
-              previousSets={previousSets}
-              showGhostValues={showGhostValues}
-              hasPreviousValue={hasPreviousValue}
-              canCopyPreviousBoth={canCopyPreviousBoth}
-              showSuggestion={showSuggestion}
-              suggestion={suggestion}
-              suggestionApplied={suggestionApplied}
-              suggestionAppliedAll={suggestionAppliedAll}
-              remainingWorkingSetsCount={remainingWorkingIndices.length}
-              isExerciseComplete={isExerciseComplete}
-              workingCompleted={workingCompleted}
-              workingTotal={workingTotal}
-              hasNextExercise={hasNextExercise}
-              loadOptional={loadOptional}
-              showLoadCard={showLoadCard}
-              weightIncrement={weightIncrement}
-              resolvedEquipment={resolvedEquipment}
-              onCopyPreviousBoth={handleCopyPreviousBoth}
-              onApplySuggestion={handleApplySuggestion}
-              onApplySuggestionAll={handleApplySuggestionAll}
-              onOpenLoadColumn={handleOpenLoad}
-              onUpdateSet={onUpdateSet}
-              onEditSet={onEditSet}
-              onCompleteSet={onCompleteSet}
-              onAddSet={onAddSet}
-              onDeleteSet={onDeleteSet}
-              onUndo={onUndo}
-              onSkipSet={onSkipSet}
-              onToggleTechnique={onToggleTechnique}
-              onAddWarmupRamp={onAddWarmupRamp}
-              onNextExercise={onNextExercise}
-            />
+            <Suspense fallback={<div className="w-full min-h-[260px]" aria-hidden="true" />}>
+              <DesktopExerciseBody
+                exercise={exercise}
+                displaySetIndex={displaySetIndex}
+                currentSet={currentSet}
+                previousSet={previousSet}
+                previousSets={previousSets}
+                showGhostValues={showGhostValues}
+                hasPreviousValue={hasPreviousValue}
+                canCopyPreviousBoth={canCopyPreviousBoth}
+                showSuggestion={showSuggestion}
+                suggestion={suggestion}
+                suggestionApplied={suggestionApplied}
+                suggestionAppliedAll={suggestionAppliedAll}
+                remainingWorkingSetsCount={remainingWorkingIndices.length}
+                isExerciseComplete={isExerciseComplete}
+                workingCompleted={workingCompleted}
+                workingTotal={workingTotal}
+                hasNextExercise={hasNextExercise}
+                loadOptional={loadOptional}
+                showLoadCard={showLoadCard}
+                weightIncrement={weightIncrement}
+                resolvedEquipment={resolvedEquipment}
+                onCopyPreviousBoth={handleCopyPreviousBoth}
+                onApplySuggestion={handleApplySuggestion}
+                onApplySuggestionAll={handleApplySuggestionAll}
+                onOpenLoadColumn={handleOpenLoad}
+                onUpdateSet={onUpdateSet}
+                onEditSet={onEditSet}
+                onCompleteSet={onCompleteSet}
+                onAddSet={onAddSet}
+                onDeleteSet={onDeleteSet}
+                onUndo={onUndo}
+                onSkipSet={onSkipSet}
+                onToggleTechnique={onToggleTechnique}
+                onAddWarmupRamp={onAddWarmupRamp}
+                onNextExercise={onNextExercise}
+              />
+            </Suspense>
           ) : (
             <MobileExerciseBody
               exercise={exercise}
@@ -660,62 +676,64 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           )}
         </div>
 
-        <ExerciseSheets
-          exercise={exercise}
-          displaySetIndex={displaySetIndex}
-          currentSet={currentSet}
-          weightIncrement={weightIncrement}
-          activeIsWarmup={activeIsWarmup}
-          isExerciseComplete={isExerciseComplete}
-          warmupCompleted={warmupCompleted}
-          warmupTotal={warmupTotal}
-          workingCompleted={workingCompleted}
-          workingTotal={workingTotal}
-          hasNextExercise={hasNextExercise}
-          timedHold={timedHold}
-          canUseOneRmCalc={canUseOneRmCalc}
-          oneRmInitialWeight={oneRmInitialWeight}
-          oneRmInitialReps={oneRmInitialReps}
-          formCheckKind={formCheckKind}
-          formCheckWeight={formCheckWeight}
-          tools={tools}
-          showFormCheck={showFormCheck}
-          formCheckMounted={formCheckMounted}
-          onCloseFormCheck={handleCloseFormCheck}
-          showToolsSheet={showToolsSheet}
-          toolsSheetMounted={toolsSheetMounted}
-          onCloseToolsSheet={handleCloseToolsSheet}
-          showOneRmCalc={showOneRmCalc}
-          oneRmCalcMounted={oneRmCalcMounted}
-          onCloseOneRmCalc={handleCloseOneRmCalc}
-          showIntervalTimer={showIntervalTimer}
-          intervalTimerMounted={intervalTimerMounted}
-          onCloseIntervalTimer={handleCloseIntervalTimer}
-          showSetEditor={showSetEditor}
-          setEditorMounted={setEditorMounted}
-          editTargetSetIndex={editTargetSetIndex}
-          onCloseSetEditor={handleCloseSetEditor}
-          showRPEPicker={showRPEPicker}
-          rpePickerMounted={rpePickerMounted}
-          onCloseRPEPicker={handleCloseRPEPicker}
-          showDropSetSheet={showDropSetSheet}
-          dropSetSheetMounted={dropSetSheetMounted}
-          onCloseDropSetSheet={handleCloseDropSetSheet}
-          showAlternatives={showAlternatives}
-          alternativesMounted={alternativesMounted}
-          onCloseAlternatives={handleCloseAlternatives}
-          onUpdateSet={onUpdateSet}
-          onCompleteSet={onCompleteSet}
-          onNextExercise={onNextExercise}
-          onEditSet={onEditSet}
-          onUpdateRPE={onUpdateRPE}
-          onUpdateRpeTag={onUpdateRpeTag}
-          onUpdateSetSegments={onUpdateSetSegments}
-          onSwapExercise={onSwapExercise}
-          onLogInterval={onLogInterval}
-          warmupSheet={powerTools.warmupSheet}
-          rpeLoadSheet={powerTools.rpeLoadSheet}
-        />
+        {anySheetMounted && (
+          <ExerciseSheets
+            exercise={exercise}
+            displaySetIndex={displaySetIndex}
+            currentSet={currentSet}
+            weightIncrement={weightIncrement}
+            activeIsWarmup={activeIsWarmup}
+            isExerciseComplete={isExerciseComplete}
+            warmupCompleted={warmupCompleted}
+            warmupTotal={warmupTotal}
+            workingCompleted={workingCompleted}
+            workingTotal={workingTotal}
+            hasNextExercise={hasNextExercise}
+            timedHold={timedHold}
+            canUseOneRmCalc={canUseOneRmCalc}
+            oneRmInitialWeight={oneRmInitialWeight}
+            oneRmInitialReps={oneRmInitialReps}
+            formCheckKind={formCheckKind}
+            formCheckWeight={formCheckWeight}
+            tools={tools}
+            showFormCheck={showFormCheck}
+            formCheckMounted={formCheckMounted}
+            onCloseFormCheck={handleCloseFormCheck}
+            showToolsSheet={showToolsSheet}
+            toolsSheetMounted={toolsSheetMounted}
+            onCloseToolsSheet={handleCloseToolsSheet}
+            showOneRmCalc={showOneRmCalc}
+            oneRmCalcMounted={oneRmCalcMounted}
+            onCloseOneRmCalc={handleCloseOneRmCalc}
+            showIntervalTimer={showIntervalTimer}
+            intervalTimerMounted={intervalTimerMounted}
+            onCloseIntervalTimer={handleCloseIntervalTimer}
+            showSetEditor={showSetEditor}
+            setEditorMounted={setEditorMounted}
+            editTargetSetIndex={editTargetSetIndex}
+            onCloseSetEditor={handleCloseSetEditor}
+            showRPEPicker={showRPEPicker}
+            rpePickerMounted={rpePickerMounted}
+            onCloseRPEPicker={handleCloseRPEPicker}
+            showDropSetSheet={showDropSetSheet}
+            dropSetSheetMounted={dropSetSheetMounted}
+            onCloseDropSetSheet={handleCloseDropSetSheet}
+            showAlternatives={showAlternatives}
+            alternativesMounted={alternativesMounted}
+            onCloseAlternatives={handleCloseAlternatives}
+            onUpdateSet={onUpdateSet}
+            onCompleteSet={onCompleteSet}
+            onNextExercise={onNextExercise}
+            onEditSet={onEditSet}
+            onUpdateRPE={onUpdateRPE}
+            onUpdateRpeTag={onUpdateRpeTag}
+            onUpdateSetSegments={onUpdateSetSegments}
+            onSwapExercise={onSwapExercise}
+            onLogInterval={onLogInterval}
+            warmupSheet={powerTools.warmupSheet}
+            rpeLoadSheet={powerTools.rpeLoadSheet}
+          />
+        )}
       </div>
     );
   }

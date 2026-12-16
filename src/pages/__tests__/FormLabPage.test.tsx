@@ -7,6 +7,10 @@ import {
 } from '../../components/formCheck/formLab/formLabCatalog';
 import { FORM_CHECK_HISTORY_KEY, saveFormCheck } from '../../services/formCheck/history';
 import { SUPPORTED_EXERCISE_COUNT } from '../../services/formCheck/moves';
+import {
+  clearPersonalCalibration,
+  recordSetCalibration,
+} from '../../services/formCheck/personalCalibration';
 import { RULE } from '../../services/formCheck/rules';
 import FormLabPage from '../FormLabPage';
 
@@ -369,4 +373,34 @@ describe('FormLabPage', () => {
     expect(coachDest.dataset.prefill).toContain('שכיבות סמיכה');
     expect(coachDest.dataset.prefill).toContain(RULE.sag.name);
   });
+
+  it('surfaces personal calibration badges on the Practice Stage and exercise picker and refreshes on overlay close', async () => {
+    clearPersonalCalibration();
+    renderFormLab();
+
+    const stage = screen.getByRole('region', { name: 'תרגיל נבחר לתרגול' });
+    expect(within(stage).queryByText(/מכויל אישית/)).toBeNull();
+
+    // Open overlay, record a personal calibration during the session, then close
+    fireEvent.click(screen.getByRole('button', { name: 'הפעלת מצלמה חיה' }));
+    await screen.findByTestId('mock-form-check-overlay', undefined, { timeout: 10000 });
+
+    recordSetCalibration('squat', {
+      restAngle: 170,
+      bottomAngle: 88,
+      avgEccentricMs: 1400,
+      avgConcentricMs: 950,
+      cleanReps: 5,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'סגירת שכבת מצלמה' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('mock-form-check-overlay')).not.toBeInTheDocument();
+    });
+
+    expect(within(stage).getByText('מכויל אישית (סט אחד)')).toBeInTheDocument();
+    const browser = screen.getByRole('region', { name: 'דפדפן תרגילים נתמכי מצלמה' });
+    expect(within(browser).getAllByText('מכויל אישית').length).toBeGreaterThan(0);
+    clearPersonalCalibration();
+  }, 15_000);
 });

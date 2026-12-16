@@ -41,6 +41,7 @@ import {
 import { COUNT_JOINT, type CountedRep, type Point3, createJointCounter } from './jointCounter';
 import { type AnyKind, type Flag, type Joints, RUN_FRAMES, buildKind } from './kinds';
 import { KIND_SETUP } from './moves';
+import type { PersonalCalibration, SetCalibrationSample } from './personalCalibration';
 import { createDescentTracker, createMedian3, meetsMinExcursion } from './repSignal';
 import {
   FAULT_JOINTS,
@@ -71,6 +72,8 @@ import {
 
 export type { ViewVote } from './tracking';
 export type { CoverageMode } from './visibilityScope';
+
+export type MovementPhase = 'idle' | 'eccentric' | 'concentric';
 
 /** Still after reps for this long → the set is over. */
 export const SET_IDLE_MS = 12_000;
@@ -298,6 +301,10 @@ export interface Analyser {
   readonly coverageMode: CoverageMode;
   /** True when 3D oblique-angle fallback / 3D world-angle coaching is actively engaged. */
   readonly oblique3d: boolean;
+  /** Live movement phase during an active rep set (null before start or on holds). */
+  readonly movementPhase: MovementPhase | null;
+  /** Clean-rep ROM & tempo summary captured when the most recent set finished, or null. */
+  readonly lastSetCalibration: SetCalibrationSample | null;
 }
 
 /** The gauge stops here: deeper than this reads as "plenty". */
@@ -361,14 +368,23 @@ interface ObliqueRepState {
   said: Set<RuleId>;
 }
 
+interface RepCalSample {
+  readonly restAngle: number;
+  readonly bottomAngle: number;
+  readonly eccentricMs: number;
+  readonly concentricMs: number;
+}
+
 const MISSING: Landmark = { x: 0, y: 0, visibility: 0 };
 
 export function createAnalyser(opts: {
   width: number;
   height: number;
   kind: MoveKind;
+  calibration?: PersonalCalibration | null | undefined;
 }): Analyser {
   const { kind } = opts;
+  const calibration = opts.calibration ?? null;
   const g = createGeometry(opts.width, opts.height);
   const { ang, lean, horiz, dist, line, H } = g;
   const setup = KIND_SETUP[kind];
@@ -397,18 +413,49 @@ export function createAnalyser(opts: {
   const scopeStabilizer = createScopeStabilizer(500);
   const jc = !HOLD ? createJointCounter(COUNT_JOINT[kind]) : null;
   const cycleMedian = createMedian3();
+  const squatMedian = createMedian3();
+  const raiseMedian = createMedian3();
   const descentTracker = createDescentTracker();
+
+  const seededRestRef = (k: AnyKind | null): number | null => {
+    if (!calibration || calibration.kind !== kind || calibration.samples < 1) return null;
+    const r = calibration.restAngle;
+    if (!Number.isFinite(r)) return null;
+    if (k) {
+      const compatible = k.rest === 'low' ? r < k.enter : r > k.enter;
+      if (!compatible) return null;
+      const band = Math.abs(k.back - k.enter);
+      if (band >= 10 && (r < 0 || r > 180)) return null;
+      return r;
+    }
+    if (kind === 'squat' || kind === 'jumpsquat') {
+      return r > 120 && r <= 180 ? r : null;
+    }
+    if (kind === 'raise') {
+      return r < -0.25 && r >= -1.5 ? r : null;
+    }
+    if (kind === 'shrugs') {
+      return r > 0.88 && r <= 1.5 ? r : null;
+    }
+    return null;
+  };
 
   // ---- mutable per-set state (reset by fresh()) ----
   let reps = 0;
   let phase: 'up' | 'down' = 'up';
   let enterStreak = 0;
   let exitStreak = 0;
+  let sqEnterStreak = 0;
+  let sqExitStreak = 0;
+  let raiseEnterStreak = 0;
+  let raiseExitStreak = 0;
   let rep: RepWrap | null = null;
   let squatRep: SquatRep | null = null;
   let raiseRep: RaiseRep | null = null;
   let faultsByRep: RuleId[][] = [];
   let unclearByRep: boolean[] = [];
+  let calByRep: (RepCalSample | null)[] = [];
+  let lastSetCalibration: SetCalibrationSample | null = null;
   let view: ViewVote | null = null;
   let started = false;
   let ready = 0;
@@ -421,6 +468,8 @@ export function createAnalyser(opts: {
   let oblique3d = false;
   let anyJudgedInSet = false;
   let jcWasResting = true;
+  let jcFar = 0;
+  let jcTurned = false;
   let preRepMaxElbow3d = 0;
   let obliqueRep: ObliqueRepState | null = null;
   let currentScope: VisibilityScope | null = null;
@@ -476,13 +525,21 @@ export function createAnalyser(opts: {
     phase = 'up';
     enterStreak = 0;
     exitStreak = 0;
+    sqEnterStreak = 0;
+    sqExitStreak = 0;
+    raiseEnterStreak = 0;
+    raiseExitStreak = 0;
     cycleMedian.reset();
+    squatMedian.reset();
+    raiseMedian.reset();
     descentTracker.reset();
     rep = null;
     squatRep = null;
     raiseRep = null;
     faultsByRep = [];
     unclearByRep = [];
+    calByRep = [];
+    if (!keepView) lastSetCalibration = null;
     view = null;
     started = false;
     ear = null;
@@ -491,6 +548,8 @@ export function createAnalyser(opts: {
     oblique3d = false;
     anyJudgedInSet = false;
     jcWasResting = true;
+    jcFar = 0;
+    jcTurned = false;
     preRepMaxElbow3d = 0;
     obliqueRep = null;
     if (!keepView) {
@@ -526,7 +585,7 @@ export function createAnalyser(opts: {
     lastSeen = 0;
     lastStatus = '';
     peak = null;
-    restRef = null;
+    restRef = seededRestRef(K);
     hold = 0;
     holdFrom = null;
     offSince = null;
@@ -591,6 +650,7 @@ export function createAnalyser(opts: {
 
   const endSet = (out: FormEvent[]) => {
     if (HOLD) {
+      lastSetCalibration = null;
       const seconds = Math.round(hold);
       if (seconds) {
         out.push({
@@ -603,6 +663,31 @@ export function createAnalyser(opts: {
       }
     } else if (reps) {
       const drop = TRIM.includes(kind) ? trimEdges(repLog, K?.rest === 'low') : [];
+      let calCount = 0;
+      let sumRest = 0;
+      let sumBottom = 0;
+      let sumEcc = 0;
+      let sumConc = 0;
+      for (let i = 0; i < calByRep.length; i++) {
+        if (drop.includes(i)) continue;
+        const c = calByRep[i];
+        if (!c) continue;
+        calCount += 1;
+        sumRest += c.restAngle;
+        sumBottom += c.bottomAngle;
+        sumEcc += c.eccentricMs;
+        sumConc += c.concentricMs;
+      }
+      lastSetCalibration =
+        calCount > 0
+          ? {
+              restAngle: Math.round((sumRest / calCount) * 10) / 10,
+              bottomAngle: Math.round((sumBottom / calCount) * 10) / 10,
+              avgEccentricMs: Math.round(sumEcc / calCount),
+              avgConcentricMs: Math.round(sumConc / calCount),
+              cleanReps: calCount,
+            }
+          : null;
       const kept = reps - drop.length;
       const faults = faultsByRep.filter((_, i) => !drop.includes(i)).map((f) => [...f]);
       const unclearReps = unclearByRep.filter((u, i) => u && !drop.includes(i)).length;
@@ -619,6 +704,8 @@ export function createAnalyser(opts: {
         repUnclear: unclearByRep.filter((_, i) => !drop.includes(i)),
         ...(drop.length ? { dropped: drop.map((i) => i + 1) } : {}),
       });
+    } else {
+      lastSetCalibration = null;
     }
     fresh(true);
   };
@@ -715,7 +802,8 @@ export function createAnalyser(opts: {
     judged = true,
     far: number | null = null,
     extremeAt: number | null = null,
-    minRepMs = MIN_REP_MS
+    minRepMs = MIN_REP_MS,
+    calRestAngle: number | null = null
   ): boolean => {
     phase = 'up';
     const duration = t - repStartAt;
@@ -749,6 +837,25 @@ export function createAnalyser(opts: {
             return { eccentricMs, concentricMs };
           })()
         : null;
+    if (
+      !unclear &&
+      judged &&
+      faults.length === 0 &&
+      calRestAngle != null &&
+      far != null &&
+      split != null &&
+      Number.isFinite(calRestAngle) &&
+      Number.isFinite(far)
+    ) {
+      calByRep.push({
+        restAngle: calRestAngle,
+        bottomAngle: far,
+        eccentricMs: split.eccentricMs,
+        concentricMs: split.concentricMs,
+      });
+    } else {
+      calByRep.push(null);
+    }
     out.push({
       type: 'rep',
       n: reps,
@@ -1003,6 +1110,10 @@ export function createAnalyser(opts: {
       blockedSince = null;
       enterStreak = 0;
       exitStreak = 0;
+      sqEnterStreak = 0;
+      sqExitStreak = 0;
+      raiseEnterStreak = 0;
+      raiseExitStreak = 0;
       if (rep) rep.turnStreak = 0;
       metric = null;
       symmetrySmooth = null;
@@ -1339,6 +1450,24 @@ export function createAnalyser(opts: {
 
     const canJudge3d = oblique3d && OBLIQUE_3D_KINDS.has(kind);
     const restingNow = jc?.resting ?? true;
+    const jcLow = COUNT_JOINT[kind].rest === 'low';
+
+    if (jcWasResting && !restingNow) {
+      jcFar = metric ?? 0;
+      jcTurned = false;
+    }
+    if (!restingNow && metric != null) {
+      if (jcLow) {
+        if (metric > jcFar) jcFar = metric;
+        else if (metric < jcFar - 8) jcTurned = true;
+      } else {
+        if (metric < jcFar) jcFar = metric;
+        else if (metric > jcFar + 8) jcTurned = true;
+      }
+    }
+    if (restingNow || counted) {
+      jcTurned = false;
+    }
 
     // Bench rests with arms extended ('high'): remember pre-rep top extension before descent.
     if (
@@ -1368,6 +1497,7 @@ export function createAnalyser(opts: {
       reps += 1;
       lastRepAt = t;
       repLog.push({ start: counted.startedAt, t, far: 0 });
+      calByRep.push(null);
       if (canJudge3d && r?.hasData) {
         const { flags, detail } = judgeObliqueRep(r);
         const faults = byRank(clean(flags));
@@ -1492,26 +1622,24 @@ export function createAnalyser(opts: {
       r.farAt = t;
       r.turnStreak = 0;
     }
-    if (!k.fast) {
-      if (k.live) {
-        const liveFlags = k.live(r.state);
-        if (!r.unclear) {
-          const active = clean(liveFlags);
-          if (active.length) markFaults(active, t);
-        }
-        cue(out, r, liveFlags, t);
+    if (!k.fast && k.live) {
+      const liveFlags = k.live(r.state);
+      if (!r.unclear) {
+        const active = clean(liveFlags);
+        if (active.length) markFaults(active, t);
       }
-      const turn = k.turn ?? 10;
-      if (!r.turned) {
-        if (low ? v < r.far - turn : v > r.far + turn) {
-          r.turnStreak += 1;
-          if (r.turnStreak >= 2) {
-            r.turned = true;
-            cue(out, r, k.judge(r.state), t);
-          }
-        } else {
-          r.turnStreak = 0;
+      cue(out, r, liveFlags, t);
+    }
+    const turn = k.turn ?? 10;
+    if (!r.turned) {
+      if (low ? v < r.far - turn : v > r.far + turn) {
+        r.turnStreak += 1;
+        if (r.turnStreak >= (k.fast ? 1 : 2)) {
+          r.turned = true;
+          if (!k.fast) cue(out, r, k.judge(r.state), t);
         }
+      } else {
+        r.turnStreak = 0;
       }
     }
     if (low ? v < returnLine(k, r.far) : v > returnLine(k, r.far)) {
@@ -1538,6 +1666,8 @@ export function createAnalyser(opts: {
           currentRepPeakDepth = null;
           return;
         }
+        const calRest =
+          restRef != null && (low ? restRef < k.enter : restRef > k.enter) ? restRef : null;
         const clear = finishRep(
           out,
           r.unclear ? [] : k.judge(state),
@@ -1547,7 +1677,8 @@ export function createAnalyser(opts: {
           true,
           r.far,
           r.farAt,
-          k.fast ? MIN_REP_MS : CONTROLLED_MIN_REP_MS
+          k.fast ? MIN_REP_MS : CONTROLLED_MIN_REP_MS,
+          calRest
         );
         if (clear && k.amount) amounts.push(k.amount(state));
       }
@@ -1688,6 +1819,8 @@ export function createAnalyser(opts: {
     const seen = RAISE_NEED.every((i) => ok(lm[i]));
     account(t, seen);
     if (!seen) {
+      raiseEnterStreak = 0;
+      raiseExitStreak = 0;
       missed(t);
       if (stuck(t, out)) return out;
       if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -1707,7 +1840,8 @@ export function createAnalyser(opts: {
     const earNow =
       (((at(lm, 11).y - at(lm, 7).y + (at(lm, 12).y - at(lm, 8).y)) / 2) * H) /
       dist(at(lm, 11), at(lm, 12));
-    metric = kind === 'shrugs' ? earNow : lift;
+    const smoothMetric = raiseMedian.push(kind === 'shrugs' ? earNow : lift);
+    metric = smoothMetric;
     if (!started) {
       if (views.share('front') < VIEW_AGREE) {
         readyHeld(false, t);
@@ -1734,28 +1868,44 @@ export function createAnalyser(opts: {
       );
     }
     const baseEar = ear ?? earNow;
-    if (kind === 'shrugs') return shrugs(earNow, baseEar, t, out);
+    if (kind === 'shrugs') return shrugs(smoothMetric, baseEar, t, out);
+    const v = smoothMetric;
     if (phase === 'up') {
-      if (lift < -0.6) ear = baseEar * 0.95 + earNow * 0.05; // drift with rest
-      if (lift > -0.25) {
-        phase = 'down';
-        repStartAt = t;
-        raiseRep = {
-          top: lift,
-          shrugRun: 0,
-          shrug: false,
-          min: 1,
-          turned: false,
-          said: new Set(),
-          unclear: false,
-          extremeAt: t,
-        };
+      if (v < -0.6) ear = baseEar * 0.95 + earNow * 0.05; // drift with rest
+      peak = peak == null ? v : Math.min(peak, v);
+      if (reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        raiseEnterStreak = 0;
+      } else if (v > -0.25) {
+        raiseEnterStreak += 1;
+        if (raiseEnterStreak >= 2) {
+          if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
+          raiseEnterStreak = 0;
+          raiseExitStreak = 0;
+          phase = 'down';
+          repStartAt = t;
+          raiseRep = {
+            top: v,
+            shrugRun: 0,
+            shrug: false,
+            min: 1,
+            turned: false,
+            said: new Set(),
+            unclear: false,
+            extremeAt: t,
+          };
+          peak = null;
+        }
+      } else {
+        raiseEnterStreak = 0;
       }
     } else if (raiseRep) {
       const r = raiseRep;
-      if (lift > r.top) {
-        r.top = lift;
+      if (v > r.top) {
+        r.top = v;
         r.extremeAt = t;
+      }
+      if (!r.turned && v < r.top - 0.08) {
+        r.turned = true;
       }
       r.min = Math.min(r.min, earNow / baseEar);
       r.shrugRun = earNow < baseEar * RULE.shrug.limit ? r.shrugRun + 1 : 0;
@@ -1764,22 +1914,32 @@ export function createAnalyser(opts: {
         if (!r.unclear) markFaults(['shrug'], t);
       }
       cue(out, r, [r.shrug && 'shrug'], t);
-      if (lift < -0.6) {
-        // Also a shrug: the shoulders came up clearly more than in this set's
-        // first reps (the usual pattern as the set gets hard).
-        const base = kindContext.base();
-        const creeping = base != null && base - r.min > (RULE.shrug.rise ?? 1);
-        const clear = finishRep(
-          out,
-          r.unclear ? [] : [(r.shrug || creeping) && 'shrug'],
-          `הרמה עד ${Math.round((1 + r.top) * 100)}% מגובה הכתף`,
-          t,
-          r.unclear,
-          true,
-          null,
-          r.extremeAt
-        );
-        if (clear) amounts.push(r.min);
+      if (v < -0.6) {
+        raiseExitStreak += 1;
+        if (raiseExitStreak >= 2) {
+          raiseExitStreak = 0;
+          raiseEnterStreak = 0;
+          raiseRep = null;
+          // Also a shrug: the shoulders came up clearly more than in this set's
+          // first reps (the usual pattern as the set gets hard).
+          const base = kindContext.base();
+          const creeping = base != null && base - r.min > (RULE.shrug.rise ?? 1);
+          const clear = finishRep(
+            out,
+            r.unclear ? [] : [(r.shrug || creeping) && 'shrug'],
+            `הרמה עד ${Math.round((1 + r.top) * 100)}% מגובה הכתף`,
+            t,
+            r.unclear,
+            true,
+            r.top,
+            r.extremeAt,
+            MIN_REP_MS,
+            restRef ?? -0.9
+          );
+          if (clear) amounts.push(r.min);
+        }
+      } else {
+        raiseExitStreak = 0;
       }
     }
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -1791,19 +1951,31 @@ export function createAnalyser(opts: {
     const ratio = earNow / baseEar;
     if (phase === 'up') {
       if (ratio > 0.95) ear = baseEar * 0.95 + earNow * 0.05;
-      if (ratio < 0.88) {
-        phase = 'down';
-        repStartAt = t;
-        raiseRep = {
-          top: 0,
-          shrugRun: 0,
-          shrug: false,
-          min: ratio,
-          turned: false,
-          said: new Set(),
-          unclear: false,
-          extremeAt: t,
-        };
+      peak = peak == null ? ratio : Math.max(peak, ratio);
+      if (reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        raiseEnterStreak = 0;
+      } else if (ratio < 0.88) {
+        raiseEnterStreak += 1;
+        if (raiseEnterStreak >= 2) {
+          if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
+          raiseEnterStreak = 0;
+          raiseExitStreak = 0;
+          phase = 'down';
+          repStartAt = t;
+          raiseRep = {
+            top: 0,
+            shrugRun: 0,
+            shrug: false,
+            min: ratio,
+            turned: false,
+            said: new Set(),
+            unclear: false,
+            extremeAt: t,
+          };
+          peak = null;
+        }
+      } else {
+        raiseEnterStreak = 0;
       }
     } else if (raiseRep) {
       const r = raiseRep;
@@ -1816,16 +1988,26 @@ export function createAnalyser(opts: {
         cue(out, r, [r.min > RULE.shrugLow.limit && 'shrugLow'], t);
       }
       if (ratio > 0.95) {
-        finishRep(
-          out,
-          r.unclear ? [] : [r.min > RULE.shrugLow.limit && 'shrugLow'],
-          `בשיא נשאר ${Math.round(r.min * 100)}% מהמרחק אוזן–כתף`,
-          t,
-          r.unclear,
-          true,
-          null,
-          r.extremeAt
-        );
+        raiseExitStreak += 1;
+        if (raiseExitStreak >= 2) {
+          raiseExitStreak = 0;
+          raiseEnterStreak = 0;
+          raiseRep = null;
+          finishRep(
+            out,
+            r.unclear ? [] : [r.min > RULE.shrugLow.limit && 'shrugLow'],
+            `בשיא נשאר ${Math.round(r.min * 100)}% מהמרחק אוזן–כתף`,
+            t,
+            r.unclear,
+            true,
+            r.min,
+            r.extremeAt,
+            MIN_REP_MS,
+            restRef ?? 1
+          );
+        }
+      } else {
+        raiseExitStreak = 0;
       }
     }
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -1869,6 +2051,8 @@ export function createAnalyser(opts: {
     if (countOnly && !legsBack(evenSide || oddSide, t, out)) return squatCountOnly(lm, t, out);
     account(t, evenSide || oddSide || partialAnkleCropped);
     if (!evenSide && !oddSide && !partialAnkleCropped) {
+      sqEnterStreak = 0;
+      sqExitStreak = 0;
       missed(t);
       // Gyms rarely leave room to film head to toe. With shoulders and hips
       // clearly in frame for a steady second, fall back to counting by how far
@@ -1879,6 +2063,9 @@ export function createAnalyser(opts: {
         if (t - upperSince >= COUNT_ONLY_AFTER_MS) {
           countOnly = true;
           started = true;
+          squatMedian.reset();
+          sqEnterStreak = 0;
+          sqExitStreak = 0;
           view = vote === 'slant' ? 'front' : vote;
           out.push({ type: 'start', view });
           status(out, 'רואה רק את פלג הגוף העליון — סופר חזרות בלי בדיקת עומק');
@@ -1960,6 +2147,9 @@ export function createAnalyser(opts: {
     standHipY = null;
     standStance = null;
     hipStill.reset();
+    squatMedian.reset();
+    sqEnterStreak = 0;
+    sqExitStreak = 0;
     if (started) {
       view = settled;
       status(out, settled === 'side' ? 'מהצד: בודק עומק ונטייה' : 'מלפנים: בודק ברכיים');
@@ -1976,6 +2166,8 @@ export function createAnalyser(opts: {
     const upperSeen = upperBodyVisible(lm);
     account(t, upperSeen);
     if (!upperSeen) {
+      sqEnterStreak = 0;
+      sqExitStreak = 0;
       missed(t);
       status(out, notClear());
       if (reps && lastSeen && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -2007,42 +2199,67 @@ export function createAnalyser(opts: {
         standTorso = standTorso == null ? torsoNow : standTorso * 0.9 + torsoNow * 0.1;
       }
     }
-    const drop = (shY - (standShY ?? shY)) / (standTorso || 1);
+    const rawDrop = (shY - (standShY ?? shY)) / (standTorso || 1);
+    const drop = squatMedian.push(rawDrop);
     metric = drop;
     if (phase === 'up') {
-      if (drop > COUNT_ONLY_ENTER) {
-        phase = 'down';
-        repStartAt = t;
-        maxShDrop = drop;
-        squatRep = {
-          minKnee: 180,
-          deep: true,
-          leanBottom: 0,
-          turned: false,
-          said: new Set(),
-          unclear: false,
-          valgus: false,
-          maxDrop: drop,
-          extremeAt: t,
-        };
+      if (reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        sqEnterStreak = 0;
+      } else if (drop > COUNT_ONLY_ENTER) {
+        sqEnterStreak += 1;
+        if (sqEnterStreak >= 2) {
+          sqEnterStreak = 0;
+          sqExitStreak = 0;
+          phase = 'down';
+          repStartAt = t;
+          maxShDrop = drop;
+          squatRep = {
+            minKnee: 180,
+            deep: true,
+            leanBottom: 0,
+            turned: false,
+            said: new Set(),
+            unclear: false,
+            valgus: false,
+            maxDrop: drop,
+            extremeAt: t,
+          };
+        }
+      } else {
+        sqEnterStreak = 0;
       }
     } else {
       if (drop > maxShDrop) {
         maxShDrop = drop;
-        if (squatRep) squatRep.extremeAt = t;
+        if (squatRep) {
+          squatRep.maxDrop = drop;
+          squatRep.extremeAt = t;
+        }
+      }
+      if (squatRep && !squatRep.turned && drop < maxShDrop - 0.05) {
+        squatRep.turned = true;
       }
       if (drop < COUNT_ONLY_BACK) {
-        finishRep(
-          out,
-          [],
-          `הכתפיים ירדו ${Math.round(maxShDrop * 100)}% מאורך הגו`,
-          t,
-          // Timing stays valid even if a frame or two was missed; nothing is judged.
-          false,
-          false,
-          null,
-          squatRep?.extremeAt ?? null
-        );
+        sqExitStreak += 1;
+        if (sqExitStreak >= 2) {
+          sqExitStreak = 0;
+          sqEnterStreak = 0;
+          const extremeAt = squatRep?.extremeAt ?? null;
+          squatRep = null;
+          finishRep(
+            out,
+            [],
+            `הכתפיים ירדו ${Math.round(maxShDrop * 100)}% מאורך הגו`,
+            t,
+            // Timing stays valid even if a frame or two was missed; nothing is judged.
+            false,
+            false,
+            null,
+            extremeAt
+          );
+        }
+      } else {
+        sqExitStreak = 0;
       }
     }
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
@@ -2058,7 +2275,8 @@ export function createAnalyser(opts: {
       : (pick(lm, ['s', 'h', 'k', 'a'], t, [], true) ??
         take(lm, ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]) ? 'l' : 'r'));
     const { s: sh, h: hip, k: knee, a: ank } = j;
-    const knA = noAnkles ? estimateKneeFromThigh(hip, knee) : ang(hip, knee, ank);
+    const rawKnA = noAnkles ? estimateKneeFromThigh(hip, knee) : ang(hip, knee, ank);
+    const knA = squatMedian.push(rawKnA);
     metric = knA;
     const lk = lean(sh, hip);
     const leg = noAnkles ? dist(hip, knee) * 2 : dist(hip, knee) + dist(knee, ank);
@@ -2072,7 +2290,16 @@ export function createAnalyser(opts: {
     // up to 11% of the leg length at the bottom of a squat — as much as a real
     // lift. A cue that is wrong half the time teaches nothing.
     if (phase === 'up') {
-      if (knA < 120) {
+      peak = peak == null ? knA : Math.max(peak, knA);
+      if (reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        sqEnterStreak = 0;
+        return;
+      }
+      sqEnterStreak = rawKnA < 120 ? sqEnterStreak + 1 : 0;
+      if (knA < 120 && sqEnterStreak >= 2) {
+        if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
+        sqEnterStreak = 0;
+        sqExitStreak = 0;
         phase = 'down';
         repStartAt = t;
         currentRepPeakDepth = depth;
@@ -2087,6 +2314,7 @@ export function createAnalyser(opts: {
           maxDrop: 0,
           extremeAt: t,
         };
+        peak = null;
       }
       return;
     }
@@ -2102,9 +2330,9 @@ export function createAnalyser(opts: {
       r.extremeAt = t;
     }
     if ((hip.y - knee.y) * H > -RULE.depth.limit * leg) r.deep = true;
-    if (kind !== 'jumpsquat') {
-      if (!r.turned && knA > r.minKnee + 10) {
-        r.turned = true;
+    if (!r.turned && knA > r.minKnee + 10) {
+      r.turned = true;
+      if (kind !== 'jumpsquat') {
         cue(out, r, [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean'], t);
       }
     }
@@ -2113,7 +2341,11 @@ export function createAnalyser(opts: {
       r.unclear || kind === 'jumpsquat'
         ? []
         : [!r.deep && 'depth', r.leanBottom > RULE.lean.limit && 'lean'];
-    if (knA > 160) {
+    sqExitStreak = rawKnA > 160 ? sqExitStreak + 1 : 0;
+    if (knA > 160 && sqExitStreak >= 2) {
+      sqExitStreak = 0;
+      sqEnterStreak = 0;
+      squatRep = null;
       finishRep(
         out,
         flags,
@@ -2121,8 +2353,10 @@ export function createAnalyser(opts: {
         t,
         r.unclear,
         true,
-        null,
-        r.extremeAt
+        r.minKnee,
+        r.extremeAt,
+        MIN_REP_MS,
+        restRef ?? 175
       );
     }
   }
@@ -2144,7 +2378,8 @@ export function createAnalyser(opts: {
       if (standHipY == null || hipY < standHipY) standHipY = hipY;
       else if (still) standHipY = standHipY * 0.9 + hipY * 0.1;
     }
-    const drop = (hipY - (standHipY ?? hipY)) / (leg || 1);
+    const rawDrop = (hipY - (standHipY ?? hipY)) / (leg || 1);
+    const drop = squatMedian.push(rawDrop);
     metric = drop;
     const kneeW = Math.abs(at(lm, P.lk).x - at(lm, P.rk).x);
     const ankW = Math.abs(at(lm, P.la).x - at(lm, P.ra).x);
@@ -2154,21 +2389,32 @@ export function createAnalyser(opts: {
       // reads ~0.6 before any squat. Knees caving = well under it.
       if (drop < 0.05)
         standStance = standStance == null ? stance : standStance * 0.8 + stance * 0.2;
+      if (reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        sqEnterStreak = 0;
+        return;
+      }
       if (drop > 0.25) {
-        phase = 'down';
-        repStartAt = t;
-        squatRep = {
-          minKnee: 180,
-          deep: true,
-          leanBottom: 0,
-          turned: false,
-          said: new Set(),
-          unclear: false,
-          valgus: false,
-          maxDrop: drop,
-          extremeAt: t,
-        };
-        valgusRun = 0;
+        sqEnterStreak += 1;
+        if (sqEnterStreak >= 2) {
+          sqEnterStreak = 0;
+          sqExitStreak = 0;
+          phase = 'down';
+          repStartAt = t;
+          squatRep = {
+            minKnee: 180,
+            deep: true,
+            leanBottom: 0,
+            turned: false,
+            said: new Set(),
+            unclear: false,
+            valgus: false,
+            maxDrop: drop,
+            extremeAt: t,
+          };
+          valgusRun = 0;
+        }
+      } else {
+        sqEnterStreak = 0;
       }
       return;
     }
@@ -2177,6 +2423,9 @@ export function createAnalyser(opts: {
     if (drop > r.maxDrop) {
       r.maxDrop = drop;
       r.extremeAt = t;
+    }
+    if (!r.turned && drop < r.maxDrop - 0.04) {
+      r.turned = true;
     }
     valgusRun = standStance != null && stance < standStance * RULE.valgus.limit ? valgusRun + 1 : 0;
     // Knees caving can hurt: say it during the rep, even on jump squats.
@@ -2188,16 +2437,24 @@ export function createAnalyser(opts: {
       }
     }
     if (drop < 0.08) {
-      finishRep(
-        out,
-        r.unclear ? [] : [r.valgus && 'valgus'],
-        `האגן ירד ${Math.round(r.maxDrop * 100)}% מאורך הרגל`,
-        t,
-        r.unclear,
-        true,
-        null,
-        r.extremeAt
-      );
+      sqExitStreak += 1;
+      if (sqExitStreak >= 2) {
+        sqExitStreak = 0;
+        sqEnterStreak = 0;
+        squatRep = null;
+        finishRep(
+          out,
+          r.unclear ? [] : [r.valgus && 'valgus'],
+          `האגן ירד ${Math.round(r.maxDrop * 100)}% מאורך הרגל`,
+          t,
+          r.unclear,
+          true,
+          null,
+          r.extremeAt
+        );
+      }
+    } else {
+      sqExitStreak = 0;
     }
   }
 
@@ -2245,6 +2502,19 @@ export function createAnalyser(opts: {
     },
     get oblique3d(): boolean {
       return oblique3d;
+    },
+    get movementPhase(): MovementPhase | null {
+      if (!started || HOLD) return null;
+      if (anyMode) {
+        if (!jc || jc.resting) return 'idle';
+        return jcTurned ? 'concentric' : 'eccentric';
+      }
+      if (phase === 'up') return 'idle';
+      const turned = rep?.turned ?? squatRep?.turned ?? raiseRep?.turned ?? false;
+      return turned ? 'concentric' : 'eccentric';
+    },
+    get lastSetCalibration(): SetCalibrationSample | null {
+      return lastSetCalibration;
     },
   };
 }

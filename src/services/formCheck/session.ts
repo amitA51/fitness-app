@@ -42,6 +42,12 @@ import {
 } from './lighting';
 import { KIND_SETUP } from './moves';
 import { createAngleSmoother, createLandmarkSmoother } from './oneEuroFilter';
+import {
+  type PersonalCalibration,
+  type SetCalibrationSample,
+  readPersonalCalibration,
+  recordSetCalibration,
+} from './personalCalibration';
 import { type PoseModel, type PoseModelQuality, loadPoseModel } from './poseModel';
 import {
   FAULT_BONES,
@@ -1334,6 +1340,40 @@ export interface LiveTelemetry {
   readonly oblique3d?: boolean;
   /** Current hands-free countdown second (3 | 2 | 1), or null when not counting down. */
   readonly handsFreeCountdownSec?: 3 | 2 | 1 | null;
+  /** Live concentric/eccentric movement phase from the analyser, or null when inactive/hold. */
+  readonly movementPhase?: 'idle' | 'eccentric' | 'concentric' | null;
+}
+
+type LiveMovementPhase = 'idle' | 'eccentric' | 'concentric';
+
+type AnalyserV6Options = Parameters<typeof createAnalyser>[0] & {
+  calibration?: PersonalCalibration | null;
+};
+
+type AnalyserV6 = ReturnType<typeof createAnalyser> & {
+  readonly coverageMode?: CoverageMode | null;
+  readonly oblique3d?: boolean;
+  readonly movementPhase?: LiveMovementPhase | null;
+  readonly lastSetCalibration?: SetCalibrationSample | null;
+};
+
+function createCalibratedAnalyser(width: number, height: number, kind: MoveKind): AnalyserV6 {
+  const calibration = readPersonalCalibration(kind);
+  const factory = createAnalyser as (opts: AnalyserV6Options) => AnalyserV6;
+  return factory({ width, height, kind, calibration });
+}
+
+function recordCalibrationIfRepSet(
+  events: readonly FormEvent[],
+  activeKind: MoveKind | null,
+  analyser: AnalyserV6 | null
+): void {
+  if (!activeKind || !analyser) return;
+  const sample = analyser.lastSetCalibration ?? null;
+  if (!sample) return;
+  if (events.some((e) => e.type === 'set' && e.mode === 'reps')) {
+    recordSetCalibration(activeKind, sample);
+  }
 }
 
 export interface CoachVisualOptions {
@@ -1535,7 +1575,8 @@ export async function startLiveCoach(opts: {
     mirror: !isRear,
     handsFree: Boolean(opts.handsFree),
   };
-  let analyser: ReturnType<typeof createAnalyser> | null = null;
+  let analyser: AnalyserV6 | null = null;
+  let lastMovementPhase: LiveMovementPhase | null = null;
   let watching: MoveKind | null = kind;
   let running = true;
   let flipping = false;
@@ -1694,12 +1735,6 @@ export async function startLiveCoach(opts: {
     if (!force && now - lastTelemetryAt < TELEMETRY_INTERVAL_MS) return;
     lastTelemetryAt = now;
     const current = watching;
-    const analyserV4 = analyser as
-      | (ReturnType<typeof createAnalyser> & {
-          readonly coverageMode?: CoverageMode | null;
-          readonly oblique3d?: boolean;
-        })
-      | null;
     on.onTelemetry({
       depth: analyser?.depth ?? null,
       peakDepth: analyser?.peakDepth ?? null,
@@ -1714,9 +1749,10 @@ export async function startLiveCoach(opts: {
       signalBars: lastSignalBars,
       lighting: lastLighting,
       framing: lastFraming,
-      coverageMode: analyserV4?.coverageMode ?? null,
-      oblique3d: Boolean(analyserV4?.oblique3d),
+      coverageMode: analyser?.coverageMode ?? null,
+      oblique3d: Boolean(analyser?.oblique3d),
       handsFreeCountdownSec: lastHandsFreeCountdownSec,
+      movementPhase: analyser?.movementPhase ?? null,
     });
   };
 
@@ -1738,7 +1774,7 @@ export async function startLiveCoach(opts: {
         }
       }
       if (!analyser && canvas.width && canvas.height) {
-        analyser = createAnalyser({ width: canvas.width, height: canvas.height, kind: current });
+        analyser = createCalibratedAnalyser(canvas.width, canvas.height, current);
       }
       const now = performance.now();
       let lm: readonly Landmark[] | null;
@@ -1775,6 +1811,10 @@ export async function startLiveCoach(opts: {
         barPathTracer.push(visualLm ?? lm, current, now);
       }
       const events = enrichBarPathEvents(rawEvents, current);
+      recordCalibrationIfRepSet(events, current, analyser);
+      const curMovementPhase = analyser?.movementPhase ?? null;
+      const phaseChanged = curMovementPhase !== lastMovementPhase;
+      lastMovementPhase = curMovementPhase;
       const rawAngle = gateState.armed ? (analyser?.primaryAngleDeg ?? null) : null;
       let smoothAngleDeg: number | null = null;
       if (rawAngle != null) {
@@ -1802,7 +1842,11 @@ export async function startLiveCoach(opts: {
       draw(visualLm, depth, painterState);
       depthBeep(depth);
       emit(events);
-      emitTelemetry(now, smoothAngleDeg, lastHandsFreeCountdownSec !== prevCountdownSec);
+      emitTelemetry(
+        now,
+        smoothAngleDeg,
+        lastHandsFreeCountdownSec !== prevCountdownSec || phaseChanged
+      );
       frames += 1;
       if (now - fpsAt >= 1000) {
         on.onFps?.(Math.round((frames * 1000) / (now - fpsAt)));
@@ -1825,6 +1869,8 @@ export async function startLiveCoach(opts: {
     finishSet() {
       const rawEvents = analyser ? analyser.endSet() : [];
       const events = enrichBarPathEvents(rawEvents, watching);
+      recordCalibrationIfRepSet(events, watching, analyser);
+      lastMovementPhase = analyser?.movementPhase ?? null;
       handsFreeGate.reset();
       lastHandsFreeCountdownSec = null;
       wasHandsFreeArmed = handsFreeGate.state.armed;
@@ -1835,6 +1881,7 @@ export async function startLiveCoach(opts: {
       // A fresh analyser: the new exercise starts from its own start position.
       watching = next;
       analyser = null;
+      lastMovementPhase = null;
       deepBeeped = false;
       voice.offset = 0;
       landmarkSmoother.reset();
@@ -1961,6 +2008,7 @@ export async function startLiveCoach(opts: {
       running = false;
       pendingFlipRear = null;
       lastTime = -1;
+      lastMovementPhase = null;
       lightingSampler.reset();
       barPathTracer.reset();
       framingDetector.reset();
@@ -2165,7 +2213,7 @@ export async function analyseVideo(opts: {
   const end = Math.min(Number.isFinite(video.duration) ? video.duration : VIDEO_MAX_S, VIDEO_MAX_S);
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
-  const analyser = createAnalyser({ width: video.videoWidth, height: video.videoHeight, kind });
+  const analyser = createCalibratedAnalyser(video.videoWidth, video.videoHeight, kind);
   const rec = createRecorder(kind);
   const draw = createPainter(canvas, opts.color);
   const warnColor = resolveWarnColor();
@@ -2196,7 +2244,9 @@ export async function analyseVideo(opts: {
     video.onended = null;
     video.onloadedmetadata = null;
     video.onerror = null;
-    rec.add(analyser.endSet(), Math.max(last, 0));
+    const endEvents = analyser.endSet();
+    recordCalibrationIfRepSet(endEvents, kind, analyser);
+    rec.add(endEvents, Math.max(last, 0));
     // Clear the last skeleton: the clip is replayed rep by rep afterwards.
     draw(null);
     resolveDone(rec.result());
@@ -2228,6 +2278,7 @@ export async function analyseVideo(opts: {
         const repPath = barPathTracer.extractRep(e.startedAt, e.startedAt + e.durationMs, aspect);
         return repPath ? { ...e, barPath: repPath } : e;
       });
+      recordCalibrationIfRepSet(events, kind, analyser);
       const rawAngle = analyser.primaryAngleDeg;
       const smoothAngleDeg =
         rawAngle != null ? Math.round(angleSmoother.filter(rawAngle, at * 1000)) : null;

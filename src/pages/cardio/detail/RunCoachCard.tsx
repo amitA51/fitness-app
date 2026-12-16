@@ -75,7 +75,7 @@ export function RunCoachCard({
         </h2>
         <Link to="/cardio/coach" className="run-coach-link focus-ring">
           לכל ההמלצות
-          <ChevronLeft size={16} aria-hidden="true" />
+          <ChevronLeft size={16} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
         </Link>
       </div>
 

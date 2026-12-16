@@ -178,7 +178,7 @@ export const ExerciseDetail = memo(function ExerciseDetail({
             aria-label="חזרה לרשימת התרגילים"
             className="pg-back-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           >
-            <ArrowRight size={16} aria-hidden="true" />
+            <ArrowRight size={16} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
             כל התרגילים
           </button>
         </div>

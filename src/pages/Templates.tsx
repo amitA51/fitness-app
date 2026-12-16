@@ -11,8 +11,6 @@ import { translateMuscle } from '../constants/muscleNames';
 import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../types';
-import { CreateTemplateModal } from './templates/components/CreateTemplateModal';
-import { StarterPacksSheet } from './templates/components/StarterPacksSheet';
 import { TemplateList } from './templates/components/TemplateList';
 import { ErrorState, LoadingState } from './templates/components/TemplateStates';
 import { TemplateWalletStack } from './templates/components/TemplateWalletStack';
@@ -30,6 +28,16 @@ import { useTemplates } from './templates/hooks/useTemplates';
 import type { TemplateViewMode } from './templates/types';
 import './templates/templates.css';
 
+const CreateTemplateModal = React.lazy(() =>
+  import('./templates/components/CreateTemplateModal').then((mod) => ({
+    default: mod.CreateTemplateModal,
+  }))
+);
+const StarterPacksSheet = React.lazy(() =>
+  import('./templates/components/StarterPacksSheet').then((mod) => ({
+    default: mod.StarterPacksSheet,
+  }))
+);
 const SmartWorkoutBuilderSheet = React.lazy(() =>
   import('../components/ai/SmartWorkoutBuilderSheet').then((mod) => ({
     default: mod.SmartWorkoutBuilderSheet,
@@ -289,22 +297,26 @@ export default function Templates() {
 
       <AnimatePresence>
         {(showCreateModal || editingTemplate) && (
-          <CreateTemplateModal
-            key={editingTemplate?.id ?? 'new-template'}
-            template={editingTemplate ?? undefined}
-            onClose={closeTemplateModal}
-            onCreate={editingTemplate ? handleUpdate : handleCreate}
-          />
+          <React.Suspense fallback={null}>
+            <CreateTemplateModal
+              key={editingTemplate?.id ?? 'new-template'}
+              template={editingTemplate ?? undefined}
+              onClose={closeTemplateModal}
+              onCreate={editingTemplate ? handleUpdate : handleCreate}
+            />
+          </React.Suspense>
         )}
       </AnimatePresence>
 
       {starterPacksMounted && (
-        <StarterPacksSheet
-          isOpen={showStarterPacks}
-          existingTemplates={templates}
-          onClose={closeActiveSheet}
-          onTemplatesAdded={handleStarterPackTemplatesAdded}
-        />
+        <React.Suspense fallback={null}>
+          <StarterPacksSheet
+            isOpen={showStarterPacks}
+            existingTemplates={templates}
+            onClose={closeActiveSheet}
+            onTemplatesAdded={handleStarterPackTemplatesAdded}
+          />
+        </React.Suspense>
       )}
 
       {smartBuilderMounted && (

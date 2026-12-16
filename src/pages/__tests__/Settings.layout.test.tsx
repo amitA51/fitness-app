@@ -186,6 +186,9 @@ describe('Settings · the data disclosure', () => {
   it('holds backup, legal and the danger zone, danger zone last', async () => {
     renderSettings();
     await openDataDisclosure();
+    await screen.findByTestId('backup');
+    await screen.findByTestId('legal');
+    await screen.findByTestId('danger');
 
     const panel = document.getElementById('settings-data-advanced-panel') as HTMLElement;
     const ids = Array.from(panel.querySelectorAll('[data-testid]')).map((el) =>
@@ -235,6 +238,12 @@ describe('Settings · signed in', () => {
     expect(screen.queryByTestId('sync')).toBeNull();
 
     await openDataDisclosure();
+    await screen.findByTestId('sync');
+    await screen.findByTestId('sync-directional');
+    await screen.findByTestId('backup');
+    await screen.findByTestId('blocked');
+    await screen.findByTestId('legal');
+    await screen.findByTestId('danger');
 
     const panel = document.getElementById('settings-data-advanced-panel') as HTMLElement;
     const ids = Array.from(panel.querySelectorAll('[data-testid]')).map((el) =>
@@ -249,13 +258,13 @@ describe('Settings · signed in', () => {
     const trigger = screen.getByRole('button', { name: 'פרופיל ציבורי' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(trigger);
-    expect(screen.getByTestId('public-profile')).toBeInTheDocument();
+    expect(await screen.findByTestId('public-profile')).toBeInTheDocument();
   });
 
-  it('shows Strava at top level when the cloud is reachable', () => {
+  it('shows Strava at top level when the cloud is reachable', async () => {
     renderSettings();
 
-    expect(screen.getByTestId('strava')).toBeInTheDocument();
+    expect(await screen.findByTestId('strava')).toBeInTheDocument();
     expect(screen.getByTestId('notifications')).toHaveAttribute('data-signed-in', 'true');
   });
 });

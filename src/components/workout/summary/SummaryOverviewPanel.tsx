@@ -1,7 +1,9 @@
 import { m } from 'framer-motion';
 import { Zap } from 'lucide-react';
-import React from 'react';
+import React, { useMemo } from 'react';
+import { resolveMuscleKey, translateMuscle } from '../../../constants/muscleNames';
 import type { WorkoutSession } from '../../../types';
+import { HE_NOUNS, pluralizeHe } from '../../../utils/pluralizeHe';
 import type { WorkoutShareStats } from '../../../utils/workoutShareCard';
 import { WorkoutDebriefCard } from '../../ai/WorkoutDebriefCard';
 import { MuscleMap } from '../../fitness/MuscleMap';
@@ -28,6 +30,45 @@ const RATING_FEEDBACK = [
   'אימון מעולה!',
   'אימון אגדי!',
 ] as const;
+
+interface SessionMuscleSetRow {
+  label: string;
+  sets: number;
+}
+
+/**
+ * Aggregates completed working sets per canonical Hebrew muscle group for the
+ * post-workout RP volume snapshot. Strictly excludes warmup sets, skipped sets,
+ * and cardio/untagged exercises so counts agree with the summary totals.
+ */
+function computeSessionMuscleSets(
+  exercises: WorkoutSession['exercises'] | undefined
+): SessionMuscleSetRow[] {
+  if (!exercises || exercises.length === 0) return [];
+  const counts = new Map<string, number>();
+
+  for (const ex of exercises) {
+    if (ex.trackingType === 'cardio') continue;
+    const rawMuscle = resolveMuscleKey(ex);
+    if (!rawMuscle || rawMuscle.toLowerCase() === 'cardio') continue;
+
+    let workingSets = 0;
+    for (const set of ex.sets ?? []) {
+      if (set.isWarmup || set.skipped) continue;
+      if (set.completedAt || set.isCompleted) {
+        workingSets += 1;
+      }
+    }
+    if (workingSets <= 0) continue;
+
+    const label = translateMuscle(rawMuscle);
+    counts.set(label, (counts.get(label) ?? 0) + workingSets);
+  }
+
+  return Array.from(counts.entries())
+    .map(([label, sets]) => ({ label, sets }))
+    .sort((a, b) => b.sets - a.sets || a.label.localeCompare(b.label, 'he'));
+}
 
 interface SummaryOverviewPanelProps {
   panelId: string;
@@ -78,6 +119,11 @@ const SummaryOverviewPanel: React.FC<SummaryOverviewPanelProps> = ({
 }) => {
   const progressRatio = Math.min(1, Math.max(0, levelSpan > 0 ? intoLevel / levelSpan : 0));
   const progressPercent = Math.round(progressRatio * 100);
+  const muscleVolumeRows = useMemo(
+    () => computeSessionMuscleSets(session.exercises),
+    [session.exercises]
+  );
+  const muscleVolumeScaleMax = muscleVolumeRows.reduce((max, row) => Math.max(max, row.sets), 4);
 
   return (
     <m.div
@@ -148,7 +194,7 @@ const SummaryOverviewPanel: React.FC<SummaryOverviewPanelProps> = ({
                       transformOrigin: 'var(--progress-fill-origin-inline-start)',
                       transition: reduced
                         ? 'none'
-                        : 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
+                        : 'transform 0.6s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))',
                     }}
                   />
                 </div>
@@ -178,7 +224,7 @@ const SummaryOverviewPanel: React.FC<SummaryOverviewPanelProps> = ({
                   aria-label={r.label}
                   aria-pressed={selected}
                   title={r.label}
-                  className="focus-ring flex-1 max-w-[56px] h-12 grid place-items-center rounded-[14px] text-[19px] font-bold cursor-pointer [font-family:var(--font-display)] transition-[background-color,border-color,transform,color,box-shadow] duration-150 active:scale-95"
+                  className="focus-ring flex-1 max-w-[56px] h-12 grid place-items-center rounded-[14px] text-[19px] font-bold cursor-pointer [font-family:var(--font-display)] transition-[background-color,border-color,transform,color,box-shadow] duration-150 active:scale-[0.97] motion-reduce:active:scale-100"
                   style={{
                     color: selected ? 'var(--color-ink-on-accent)' : 'var(--fs-heading)',
                     background: selected ? 'var(--fs-accent)' : 'var(--fs-surface-2)',
@@ -228,6 +274,63 @@ const SummaryOverviewPanel: React.FC<SummaryOverviewPanelProps> = ({
             </span>
             <MuscleMap primary={workedMuscles} />
           </div>
+        )}
+
+        {muscleVolumeRows.length > 0 && (
+          <section
+            aria-label="נפח אימון לפי שריר"
+            data-testid="summary-muscle-volume"
+            className="flex flex-col gap-3 px-4 py-3.5 bg-[var(--fs-surface)] border border-[var(--fs-surface-2)] rounded-[var(--radius-inset)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold tracking-[-0.01em] text-[var(--fs-muted)] text-start [font-family:var(--font-body)]">
+                נפח אימון לפי שריר
+              </span>
+              <span className="text-xs font-medium text-[var(--fs-muted)] [font-family:var(--font-body)]">
+                סטי עבודה
+              </span>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              {muscleVolumeRows.map((row) => {
+                const ratio = Math.min(1, Math.max(0.08, row.sets / muscleVolumeScaleMax));
+                return (
+                  <div key={row.label} className="flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--fs-ink)] truncate [font-family:var(--font-body)]">
+                        {row.label}
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="kinetic-number tabular-nums text-[14px] font-bold text-[var(--fs-heading)] shrink-0 [font-family:var(--font-display)]"
+                      >
+                        {row.sets}
+                      </span>
+                    </div>
+                    <div className="relative h-1.5 w-full">
+                      <progress
+                        value={row.sets}
+                        max={muscleVolumeScaleMax}
+                        aria-label={`${row.label}: ${pluralizeHe(row.sets, HE_NOUNS.set)}`}
+                        className="sr-only"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="w-full h-full rounded-full overflow-hidden bg-[var(--fs-surface-2)]"
+                      >
+                        <div
+                          className="summary-muscle-bar-fill w-full h-full rounded-full bg-[var(--fs-accent)]"
+                          style={{
+                            transform: `scaleX(${ratio})`,
+                            transition: reduced ? 'none' : undefined,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {stats.exerciseStats.length > 0 && (

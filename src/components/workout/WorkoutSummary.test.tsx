@@ -98,6 +98,55 @@ describe('WorkoutSummary — muscles-worked recap', () => {
     // Give the async summary effects a tick to settle, then assert absence.
     expect(await screen.findByText('איך היה האימון?')).toBeInTheDocument();
     expect(screen.queryByText('שרירים שעבדו')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('summary-muscle-volume')).not.toBeInTheDocument();
+  });
+
+  it('renders the RP muscle-volume breakdown card with working sets only, excluding warmups and cardio', async () => {
+    renderSummary(
+      makeSession([
+        {
+          ...makeExercise('bench', 'Bench Press', 'Chest'),
+          sets: [
+            { ...makeSet(1, 10, 40), isWarmup: true },
+            makeSet(2, 8, 80),
+            makeSet(3, 8, 80),
+            { ...makeSet(4, 8, 80), skipped: true },
+          ],
+        },
+        {
+          ...makeExercise('fly', 'Cable Fly', 'Chest'),
+          sets: [makeSet(1, 12, 20), makeSet(2, 12, 20)],
+        },
+        {
+          ...makeExercise('squat', 'Squat', 'Legs'),
+          sets: [makeSet(1, 5, 100)],
+        },
+        {
+          ...makeExercise('run', 'Treadmill', 'Cardio'),
+          trackingType: 'cardio',
+          sets: [makeSet(1, 1, 0)],
+        },
+      ])
+    );
+
+    const card = await screen.findByTestId('summary-muscle-volume');
+    expect(card).toHaveTextContent('נפח אימון לפי שריר');
+    expect(card).toHaveTextContent('סטי עבודה');
+
+    // Chest: 2 (bench working) + 2 (fly working) = 4 working sets; warmup + skipped excluded
+    const chestProgress = screen.getByRole('progressbar', { name: 'חזה: 4 סטים' });
+    expect(chestProgress).toHaveAttribute('value', '4');
+
+    // Legs: 1 working set uses Hebrew singular "סט אחד"
+    const legsProgress = screen.getByRole('progressbar', { name: 'רגליים: סט אחד' });
+    expect(legsProgress).toHaveAttribute('value', '1');
+
+    // Cardio is excluded from muscle working-set breakdown
+    expect(screen.queryByRole('progressbar', { name: /קרדיו/ })).not.toBeInTheDocument();
+
+    // Tabular kinetic numerals render isolated as LTR
+    const numerals = card.querySelectorAll('.kinetic-number[dir="ltr"]');
+    expect(Array.from(numerals).map((el) => el.textContent)).toEqual(['4', '1']);
   });
 });
 

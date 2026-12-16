@@ -3,17 +3,16 @@
 // ============================================================================
 
 import { Dumbbell } from 'lucide-react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WorkoutCalendar from '../../../components/workout/WorkoutCalendar';
 import { WorkoutHistory } from '../../../components/workout/history/WorkoutHistory';
 import type { PersonalRecord, WorkoutSession } from '../../../types';
-import { BigThreeCard } from '../components/BigThreeCard';
 import { ChartSummary } from '../components/ChartSummary';
 import { MuscleBalanceCard } from '../components/MuscleBalanceCard';
+import { ProgressSkeleton } from '../components/ProgressSkeleton';
 import { AdvancedSection, SectionCard } from '../components/SectionCard';
 import { type SegmentOption, SegmentedControl } from '../components/SegmentedControl';
-import { TrendChartCard } from '../components/TrendChartCard';
 import '../progress.css';
 import {
   DEFAULT_RANGE,
@@ -23,8 +22,19 @@ import {
   sliceByRangeDays,
 } from '../progressMetrics';
 import type { WorkoutsSubTab } from '../types';
-import { CardioSection } from './CardioSection';
-import { StrengthSection } from './StrengthSection';
+
+const BigThreeCard = lazy(() =>
+  import('../components/BigThreeCard').then((m) => ({ default: m.BigThreeCard }))
+);
+const CardioSection = lazy(() =>
+  import('./CardioSection').then((m) => ({ default: m.CardioSection }))
+);
+const StrengthSection = lazy(() =>
+  import('./StrengthSection').then((m) => ({ default: m.StrengthSection }))
+);
+const TrendChartCard = lazy(() =>
+  import('../components/TrendChartCard').then((m) => ({ default: m.TrendChartCard }))
+);
 
 const RANGE_OPTIONS: readonly SegmentOption<RangeKey>[] = [
   { key: 'W', label: 'W' },
@@ -170,11 +180,13 @@ export const WorkoutsTab = memo(function WorkoutsTab({
                       >
                         {volumeSentence}
                       </ChartSummary>
-                      <TrendChartCard
-                        title="מגמת נפח"
-                        data={volumeData}
-                        ariaLabel="מגמת נפח האימונים לאורך זמן"
-                      />
+                      <Suspense fallback={null}>
+                        <TrendChartCard
+                          title="מגמת נפח"
+                          data={volumeData}
+                          ariaLabel="מגמת נפח האימונים לאורך זמן"
+                        />
+                      </Suspense>
                     </div>
                   ) : (
                     <div className="pg-volume-empty">
@@ -229,7 +241,9 @@ export const WorkoutsTab = memo(function WorkoutsTab({
           aria-labelledby="workouts-sub-tab-cardio"
           className="flex flex-col gap-4"
         >
-          <CardioSection sessions={sessions} />
+          <Suspense fallback={<ProgressSkeleton />}>
+            <CardioSection sessions={sessions} />
+          </Suspense>
         </div>
       ) : (
         <div
@@ -238,14 +252,16 @@ export const WorkoutsTab = memo(function WorkoutsTab({
           aria-labelledby="workouts-sub-tab-strength"
           className="flex flex-col gap-4"
         >
-          <BigThreeCard sessions={sessions} onSelect={openExercise} hideHeaderCalculator />
+          <Suspense fallback={<ProgressSkeleton />}>
+            <BigThreeCard sessions={sessions} onSelect={openExercise} hideHeaderCalculator />
 
-          <StrengthSection
-            key={pick.token}
-            sessions={sessions}
-            prs={prs}
-            initialSelected={pick.exercise}
-          />
+            <StrengthSection
+              key={pick.token}
+              sessions={sessions}
+              prs={prs}
+              initialSelected={pick.exercise}
+            />
+          </Suspense>
         </div>
       )}
     </div>

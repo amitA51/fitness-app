@@ -36,7 +36,7 @@ export function RecordsCard({ records }: { records: CardioRecords }) {
                     {formatClock(r.seconds)}
                   </strong>
                   <span className="pc-record-date">{formatHebrewDate(r.date)}</span>
-                  <ChevronLeft size={16} aria-hidden="true" className="pc-chevron" />
+                  <ChevronLeft size={16} aria-hidden="true" className="pc-chevron ltr:rotate-180" />
                 </span>
               </button>
             </li>
@@ -58,7 +58,7 @@ export function RecordsCard({ records }: { records: CardioRecords }) {
                   {UNIT_KM}
                 </strong>
                 <span className="pc-record-date">{formatHebrewDate(longest.date)}</span>
-                <ChevronLeft size={16} aria-hidden="true" className="pc-chevron" />
+                <ChevronLeft size={16} aria-hidden="true" className="pc-chevron ltr:rotate-180" />
               </span>
             </button>
           </li>

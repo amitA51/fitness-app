@@ -12,7 +12,12 @@
 // ============================================================================
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../components/nutrition/WaterTracker', () => ({
+  WaterTracker: () => null,
+}));
+
 import NutritionPage from '../Nutrition';
 
 /** Visual order of the tablist, right-to-left in Hebrew. */

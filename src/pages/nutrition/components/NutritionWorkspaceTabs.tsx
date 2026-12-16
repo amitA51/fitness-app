@@ -1,16 +1,21 @@
 import { AnimatePresence, m } from 'framer-motion';
 import { BookOpen, Clock, Search } from 'lucide-react';
 import type React from 'react';
-import { memo, useCallback, useMemo } from 'react';
+import { Suspense, lazy, memo, useCallback, useMemo } from 'react';
 import { useIsRTL } from '../../../hooks/useIsRTL';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { MealPreset, SavedMealTemplate } from '../../../services/nutritionService';
 import type { FoodItem, MealEntry, MealType } from '../../../types';
 import { arrowKeyTargetIndex } from '../../progress/components/SegmentedControl';
-import { FoodLibrary } from './FoodLibrary';
 import { EmptyMealState, GroupedMealLog, MealLogSkeleton } from './MealLog';
-import { NutritionPresetsTab } from './NutritionPresetsTab';
 import { ProteinDistributionCard } from './ProteinDistributionCard';
+
+const FoodLibrary = lazy(() =>
+  import('./FoodLibrary').then((mod) => ({ default: mod.FoodLibrary }))
+);
+const NutritionPresetsTab = lazy(() =>
+  import('./NutritionPresetsTab').then((mod) => ({ default: mod.NutritionPresetsTab }))
+);
 
 export type MealTab = 'log' | 'library' | 'presets';
 
@@ -27,6 +32,9 @@ interface NutritionWorkspaceTabsProps {
   loadError: boolean;
   todayEntries: MealEntry[];
   proteinGoal: number;
+  remainingCalories?: number;
+  remainingProtein?: number;
+  isToday?: boolean;
   latestWeightKg: number | null;
   hasYesterdayMeals: boolean;
   filteredFoods: FoodItem[];
@@ -53,6 +61,9 @@ export const NutritionWorkspaceTabs = memo(function NutritionWorkspaceTabs({
   loadError,
   todayEntries,
   proteinGoal,
+  remainingCalories,
+  remainingProtein,
+  isToday = true,
   latestWeightKg,
   hasYesterdayMeals,
   filteredFoods,
@@ -174,13 +185,15 @@ export const NutritionWorkspaceTabs = memo(function NutritionWorkspaceTabs({
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={panelTransition}
             >
-              <FoodLibrary
-                foods={filteredFoods}
-                onAddFood={onLibraryAdd}
-                searchQuery={searchQuery}
-                onSearchChange={onSearchChange}
-                isLoading={isLoading}
-              />
+              <Suspense fallback={<MealLogSkeleton />}>
+                <FoodLibrary
+                  foods={filteredFoods}
+                  onAddFood={onLibraryAdd}
+                  searchQuery={searchQuery}
+                  onSearchChange={onSearchChange}
+                  isLoading={isLoading}
+                />
+              </Suspense>
             </m.div>
           ) : null}
 
@@ -195,13 +208,18 @@ export const NutritionWorkspaceTabs = memo(function NutritionWorkspaceTabs({
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={panelTransition}
             >
-              <NutritionPresetsTab
-                savedTemplates={savedTemplates}
-                presets={presets}
-                onSelectSavedTemplate={onSelectSavedTemplate}
-                onDeleteSavedTemplate={onDeleteSavedTemplate}
-                onSelectPreset={onSelectPreset}
-              />
+              <Suspense fallback={<MealLogSkeleton />}>
+                <NutritionPresetsTab
+                  savedTemplates={savedTemplates}
+                  presets={presets}
+                  {...(remainingCalories !== undefined ? { remainingCalories } : {})}
+                  {...(remainingProtein !== undefined ? { remainingProtein } : {})}
+                  isToday={isToday}
+                  onSelectSavedTemplate={onSelectSavedTemplate}
+                  onDeleteSavedTemplate={onDeleteSavedTemplate}
+                  onSelectPreset={onSelectPreset}
+                />
+              </Suspense>
             </m.div>
           ) : null}
         </AnimatePresence>

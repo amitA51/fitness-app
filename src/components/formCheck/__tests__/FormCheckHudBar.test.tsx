@@ -111,4 +111,111 @@ describe('FormCheckHudBar', () => {
     expect(actionsRow.style.flexWrap).toBe('nowrap');
     expect(actionsRow.querySelectorAll('button')).toHaveLength(6);
   });
+
+  it('renders zero-jitter movement phase pill for eccentric/concentric and hides on idle/null', () => {
+    const { rerender } = render(<FormCheckHudBar {...baseProps({ movementPhase: 'idle' })} />);
+    expect(document.querySelector('[data-movement-phase]')).toBeNull();
+
+    rerender(<FormCheckHudBar {...baseProps({ movementPhase: 'eccentric' })} />);
+    const eccPill = screen.getByLabelText('שלב תנועה: ירידה');
+    expect(eccPill).toHaveTextContent('ירידה');
+    expect(eccPill).toHaveAttribute('data-movement-phase', 'eccentric');
+    expect(eccPill.className).toContain('fc-hud-phase--eccentric');
+
+    rerender(
+      <FormCheckHudBar
+        {...baseProps({
+          telemetry: {
+            depth: 0.4,
+            peakDepth: 1.0,
+            primaryAngleDeg: 112,
+            primaryJointHe: 'ברך',
+            activeFaults: [],
+            view: 'side',
+            framingReady: true,
+            rear: false,
+            movementPhase: 'concentric',
+          },
+        })}
+      />
+    );
+    const conPill = screen.getByLabelText('שלב תנועה: עלייה');
+    expect(conPill).toHaveTextContent('עלייה');
+    expect(conPill).toHaveAttribute('data-movement-phase', 'concentric');
+    expect(conPill.className).toContain('fc-hud-phase--concentric');
+  });
+
+  it('renders live VBT fatigue pill only at >= 4 reps with reserve, moderate, and near-failure styling', () => {
+    const makeRep = (eccentricMs: number, concentricMs: number) => ({
+      faults: [] as const,
+      durationS: (eccentricMs + concentricMs) / 1000,
+      eccentricMs,
+      concentricMs,
+      unclear: false,
+      judged: true,
+    });
+
+    // Fewer than 4 reps: hidden.
+    const { rerender } = render(
+      <FormCheckHudBar
+        {...baseProps({
+          reps: [makeRep(1500, 1000), makeRep(1500, 1000), makeRep(1500, 1100)],
+        })}
+      />
+    );
+    expect(document.querySelector('[data-vbt-zone]')).toBeNull();
+
+    // Steady tempo (< 15% slowdown): mint reserve pill.
+    rerender(
+      <FormCheckHudBar
+        {...baseProps({
+          reps: [
+            makeRep(1500, 1000),
+            makeRep(1500, 1000),
+            makeRep(1500, 1020),
+            makeRep(1500, 1040),
+          ],
+        })}
+      />
+    );
+    const reservePill = document.querySelector('[data-vbt-zone="reserve"]') as HTMLElement;
+    expect(reservePill).not.toBeNull();
+    expect(reservePill).toHaveTextContent('קצב יציב');
+    expect(reservePill.className).toContain('fc-hud-vbt--reserve');
+
+    // Moderate velocity loss (~20%): 1-2 RIR pill.
+    rerender(
+      <FormCheckHudBar
+        {...baseProps({
+          reps: [
+            makeRep(1500, 1000),
+            makeRep(1500, 1000),
+            makeRep(1500, 1200),
+            makeRep(1500, 1200),
+          ],
+        })}
+      />
+    );
+    const moderatePill = document.querySelector('[data-vbt-zone="moderate"]') as HTMLElement;
+    expect(moderatePill).not.toBeNull();
+    expect(moderatePill).toHaveTextContent('−20% · 1–2 RIR');
+
+    // Near failure (>= 30%): amber 0-1 RIR pill.
+    rerender(
+      <FormCheckHudBar
+        {...baseProps({
+          reps: [
+            makeRep(1500, 1000),
+            makeRep(1500, 1000),
+            makeRep(1500, 1350),
+            makeRep(1500, 1450),
+          ],
+        })}
+      />
+    );
+    const nearFailPill = document.querySelector('[data-vbt-zone="near-failure"]') as HTMLElement;
+    expect(nearFailPill).not.toBeNull();
+    expect(nearFailPill).toHaveTextContent('−40% · 0–1 RIR');
+    expect(nearFailPill.className).toContain('fc-hud-vbt--near-failure');
+  });
 });

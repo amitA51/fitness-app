@@ -473,8 +473,11 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         back: -0.8,
         ready: (j) => {
           const a = dist(j.s, j.e) + dist(j.e, j.w);
-          arm = arm == null ? a : arm * 0.8 + a * 0.2;
-          return lean(j.s, j.h) > 45 && lift(j) < -0.8;
+          const refArm = arm ?? a;
+          const liftNow = ((j.s.y - j.w.y) * H) / (refArm || 1);
+          const isReady = lean(j.s, j.h) > 45 && liftNow < -0.8;
+          if (isReady) arm = arm == null ? a : arm * 0.8 + a * 0.2;
+          return isReady;
         },
         metric: lift,
         start: () => ({ top: -1, torso: newSpan() }),
@@ -519,7 +522,7 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         rest: 'high',
         enter: 120,
         back: 155,
-        ready: (j) => elbow(j) > STRAIGHT + 5 && horiz(j.s, j.h) < 30 && j.w.y < j.s.y,
+        ready: (j) => elbow(j) > STRAIGHT + 5 && horiz(j.s, j.h) < 48 && j.w.y < j.s.y,
         metric: elbow,
         start: (_j, _peak, descentStartAt) => ({
           minElbow: 180,
@@ -645,10 +648,12 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         enter: 0.025,
         back: 0.012,
         ready: (j) => {
+          const straight = ang(j.h, j.k, j.a) > 160;
+          if (!straight) return false;
           const v = lift(j);
           const still = base != null && Math.abs(v - base) < 0.01;
           base = base == null ? v : base * 0.8 + v * 0.2;
-          return ang(j.h, j.k, j.a) > 160 && still;
+          return still;
         },
         metric: (j) => lift(j) - (base ?? 0),
         start: () => ({ max: 0 }),
@@ -743,16 +748,19 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         enter: 0.2,
         back: 0.08,
         ready: (j) => {
-          const now = { y: mid(j).y, leg: (leg(j.l) + leg(j.r)) / 2, torso: torso(j) };
-          base =
-            base == null
-              ? now
-              : {
-                  y: base.y * 0.8 + now.y * 0.2,
-                  leg: base.leg * 0.8 + now.leg * 0.2,
-                  torso: base.torso * 0.8 + now.torso * 0.2,
-                };
-          return Math.min(ang(j.l.h, j.l.k, j.l.a), ang(j.r.h, j.r.k, j.r.a)) > 155;
+          const isReady = Math.min(ang(j.l.h, j.l.k, j.l.a), ang(j.r.h, j.r.k, j.r.a)) > 155;
+          if (isReady) {
+            const now = { y: mid(j).y, leg: (leg(j.l) + leg(j.r)) / 2, torso: torso(j) };
+            base =
+              base == null
+                ? now
+                : {
+                    y: base.y * 0.8 + now.y * 0.2,
+                    leg: base.leg * 0.8 + now.leg * 0.2,
+                    torso: base.torso * 0.8 + now.torso * 0.2,
+                  };
+          }
+          return isReady;
         },
         metric: (j) => ((mid(j).y - (base?.y ?? 0)) * H) / (base?.leg || 1),
         start: () => ({ drop: 0, torso: 1, inward: 0 }),
@@ -949,8 +957,9 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         back: 145,
         target: RULE.curlShort.limit,
         ready: (j) => {
-          baseHipY = baseHipY == null ? j.h.y : baseHipY * 0.8 + j.h.y * 0.2;
-          return knee(j) > 135;
+          const isReady = knee(j) > 135;
+          if (isReady) baseHipY = baseHipY == null ? j.h.y : baseHipY * 0.8 + j.h.y * 0.2;
+          return isReady;
         },
         metric: knee,
         start: () => ({ minKnee: 180, hipRun: 0, hipBad: false }),

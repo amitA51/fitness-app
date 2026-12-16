@@ -118,7 +118,7 @@ export default function RunningCoachPage() {
           >
             <TrendingUp size={15} aria-hidden="true" />
             גרפים
-            <ChevronLeft size={14} aria-hidden="true" />
+            <ChevronLeft size={14} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
           </button>
         }
       />

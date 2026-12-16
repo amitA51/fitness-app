@@ -9,10 +9,15 @@ import {
   Scale,
   Sparkles,
 } from 'lucide-react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { useIsRTL } from '../../hooks/useIsRTL';
 import type { WorkoutTemplate } from '../../types';
 import './dashboard.css';
+import { type LatestFormCheckBadge, readLatestFormCheckBadge } from './latestFormCheck';
+
+function withHebrewIn(label: string): string {
+  return `${/^[\u0590-\u05FF]/.test(label) ? 'ב' : 'ב-'}${label}`;
+}
 
 interface DashboardQuickActionsProps {
   lastUsedTemplate: WorkoutTemplate | null;
@@ -33,6 +38,8 @@ interface DashboardQuickActionsProps {
   onQuickLogRecovery?: () => void;
   /** Whether today's recovery check-in has already been logged. */
   hasRecoveryToday?: boolean;
+  /** Optional override for the latest Form Lab check badge (defaults to reading local history). */
+  latestFormCheck?: LatestFormCheckBadge | null;
 }
 
 /**
@@ -53,9 +60,19 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
   onOpenExercises,
   onQuickLogRecovery,
   hasRecoveryToday = true,
+  latestFormCheck: latestFormCheckProp,
 }: DashboardQuickActionsProps) {
   const isRTL = useIsRTL();
   const hasQuickReadiness = Boolean(onQuickLogRecovery);
+  const latestFormCheck = useMemo(
+    () =>
+      latestFormCheckProp !== undefined
+        ? latestFormCheckProp
+        : onOpenFormLab
+          ? readLatestFormCheckBadge()
+          : null,
+    [latestFormCheckProp, onOpenFormLab]
+  );
 
   const actions = [
     ...(lastUsedTemplate
@@ -100,7 +117,12 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
             label: 'מעבדת טכניקה',
             icon: Camera,
             accent: false,
-            desktopHidden: true,
+            // Surface on desktop too when a recent Form Score exists so it's glanceable in 1 tap.
+            desktopHidden: !latestFormCheck,
+            formBadge: latestFormCheck,
+            ariaLabel: latestFormCheck
+              ? `מעבדת טכניקה · ציון אחרון ${latestFormCheck.score}% ${withHebrewIn(latestFormCheck.exercise)}`
+              : undefined,
             onClick: onOpenFormLab,
           },
         ]
@@ -185,11 +207,14 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
     >
       {actions.map(({ id, label, icon: Icon, accent, onClick, ...rest }) => {
         const desktopHidden = 'desktopHidden' in rest && Boolean(rest.desktopHidden);
+        const formBadge = 'formBadge' in rest ? rest.formBadge : null;
+        const ariaLabel = 'ariaLabel' in rest ? rest.ariaLabel : undefined;
         return (
           <button
             key={id}
             type="button"
             onClick={onClick}
+            aria-label={ariaLabel}
             className={`liquid-glass-pill ${accent ? 'liquid-glass-pill--accent db-quick-action-pill--accent' : ''} db-quick-action-pill ${desktopHidden ? 'inline-flex lg:hidden' : 'inline-flex'} items-center gap-2 shrink-0 px-3.5 rounded-full whitespace-nowrap focus-ring active:scale-[0.98] motion-reduce:active:scale-100`}
             style={{ minHeight: 44 }}
           >
@@ -209,6 +234,15 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
                 label
               )}
             </span>
+            {formBadge ? (
+              <span
+                dir="ltr"
+                className="kinetic-number db-quick-score-badge"
+                data-grade={formBadge.grade}
+              >
+                {formBadge.score}%
+              </span>
+            ) : null}
           </button>
         );
       })}

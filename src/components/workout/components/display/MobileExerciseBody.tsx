@@ -13,18 +13,31 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { CardioActivity, Exercise, WorkoutSet } from '../../../../types';
 import { formatHold } from '../../core/exerciseModes';
 import type { SetEditUpdates } from '../../core/workoutTypes';
 import type { ProgressionSuggestion } from '../../hooks/useProgressionSuggestion';
 import ActionChip from '../ActionChip';
-import CardioSetInputs from '../CardioSetInputs';
 import { InlineExerciseNote } from '../InlineExerciseNote';
 import { ProgressionChip } from '../ProgressionChip';
 import SetInputCard from '../SetInputCard';
-import TimedHoldInput from '../TimedHoldInput';
 import { FormCheckChip } from './FormCheckChip';
+
+const CardioSetInputs = lazy(() => import('../CardioSetInputs'));
+const TimedHoldInput = lazy(() => import('../TimedHoldInput'));
+
+const CARDIO_INPUTS_FALLBACK = <div className="min-h-[168px]" aria-hidden="true" />;
+const TIMED_HOLD_FALLBACK = <div className="min-h-[140px]" aria-hidden="true" />;
 
 // Symmetric edge fade mask when the horizontal chip row genuinely overflows so a
 // Hebrew label at the clip edge fades out instead of being sliced mid-letter.
@@ -195,6 +208,14 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
       [displaySetIndex, onEditSet]
     );
 
+    const cardioTarget = useMemo(
+      () => ({
+        durationSec: exercise.targetDurationSec,
+        distanceKm: exercise.targetDistanceKm,
+      }),
+      [exercise.targetDurationSec, exercise.targetDistanceKm]
+    );
+
     return (
       <>
         {isExerciseComplete ? (
@@ -305,17 +326,16 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
             {/* Input cards — time + distance for cardio; sculpted twin Weight & Reps
                 (or TimedHold) cards for strength, bodyweight & isometric holds */}
             {cardioActivity ? (
-              <CardioSetInputs
-                key={currentSet.id}
-                activity={cardioActivity}
-                set={currentSet}
-                previousSet={previousSet}
-                target={{
-                  durationSec: exercise.targetDurationSec,
-                  distanceKm: exercise.targetDistanceKm,
-                }}
-                onChange={handleDirectSetChange}
-              />
+              <Suspense fallback={CARDIO_INPUTS_FALLBACK}>
+                <CardioSetInputs
+                  key={currentSet.id}
+                  activity={cardioActivity}
+                  set={currentSet}
+                  previousSet={previousSet}
+                  target={cardioTarget}
+                  onChange={handleDirectSetChange}
+                />
+              </Suspense>
             ) : (
               <div
                 className="grid gap-2.5"
@@ -340,13 +360,15 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
                   />
                 )}
                 {timedHold ? (
-                  <TimedHoldInput
-                    key={currentSet.id}
-                    set={currentSet}
-                    previousSet={previousSet}
-                    onChange={handleDirectSetChange}
-                    showButtons={enableQuickRepsButtons}
-                  />
+                  <Suspense fallback={TIMED_HOLD_FALLBACK}>
+                    <TimedHoldInput
+                      key={currentSet.id}
+                      set={currentSet}
+                      previousSet={previousSet}
+                      onChange={handleDirectSetChange}
+                      showButtons={enableQuickRepsButtons}
+                    />
+                  </Suspense>
                 ) : (
                   <SetInputCard
                     label="חזרות"

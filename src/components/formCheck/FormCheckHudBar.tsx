@@ -3,6 +3,8 @@
 // front-view symmetry badge, joint angle readout, live form score, lighting
 // warning pill, and 44x44 quick toggles.
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckCircle2,
   DraftingCompass,
@@ -24,6 +26,7 @@ import type { ViewVote } from '../../services/formCheck/analyser';
 import { type SetFormRepInput, computeSetFormScore } from '../../services/formCheck/formScore';
 import type { FramingReading } from '../../services/formCheck/framing';
 import type { LightingReading, SignalBars } from '../../services/formCheck/lighting';
+import { computeVelocityFatigue } from '../../services/formCheck/report';
 import { type MoveKind, PRIMARY_ANGLE_JOINTS } from '../../services/formCheck/rules';
 import type { LiveTelemetry } from '../../services/formCheck/session';
 import {
@@ -72,6 +75,8 @@ export interface FormCheckHudBarProps {
   lighting?: LightingReading | null;
   /** Optional debounced real-time smart framing & distance reading from framing.ts. */
   framing?: FramingReading | null;
+  /** Live eccentric / concentric / idle movement phase from the analyser. */
+  movementPhase?: 'idle' | 'eccentric' | 'concentric' | null;
   /** Demo PiP toggle state & handler. */
   showDemoPip: boolean;
   onToggleDemoPip: () => void;
@@ -171,6 +176,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     signalBars,
     lighting,
     framing,
+    movementPhase,
     showDemoPip,
     onToggleDemoPip,
     showGhost = false,
@@ -204,6 +210,8 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       signalBars !== undefined ? signalBars : (telemetry?.signalBars ?? null);
     const resolvedLighting = lighting !== undefined ? lighting : (telemetry?.lighting ?? null);
     const resolvedFramingReading = framing !== undefined ? framing : (telemetry?.framing ?? null);
+    const resolvedMovementPhase =
+      movementPhase !== undefined ? movementPhase : (telemetry?.movementPhase ?? null);
 
     const computed = useMemo(() => {
       if (liveScore !== undefined) {
@@ -215,6 +223,11 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       const res = computeSetFormScore(reps);
       return { score: res.score, grade: res.grade };
     }, [liveScore, reps]);
+
+    const vbtFatigue = useMemo(() => {
+      if (!reps || reps.length < 4) return null;
+      return computeVelocityFatigue(reps);
+    }, [reps]);
 
     const is3d = resolvedOblique3d || countOnly || resolvedView === 'slant';
     const viewLabel = is3d
@@ -268,6 +281,21 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
 
     const showFramingPill =
       resolvedFramingReading != null && (!resolvedFramingReading.isOptimal || !resolvedFraming);
+
+    const showPhasePill =
+      resolvedMovementPhase === 'eccentric' || resolvedMovementPhase === 'concentric';
+    const vbtZoneCls =
+      vbtFatigue?.zone === 'near-failure'
+        ? 'fc-hud-vbt--near-failure'
+        : vbtFatigue?.zone === 'reserve'
+          ? 'fc-hud-vbt--reserve'
+          : 'fc-hud-vbt--moderate';
+    const vbtRirShort =
+      vbtFatigue?.zone === 'near-failure'
+        ? '0–1 RIR'
+        : vbtFatigue?.zone === 'moderate'
+          ? '1–2 RIR'
+          : '3+ RIR';
 
     const rootCls = [layout === 'overlay' ? 'fc-hud-overlay' : 'fc-hud-inline', className ?? '']
       .filter(Boolean)
@@ -376,6 +404,57 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
               <span dir="ltr" className="kinetic-number">
                 {computed.score}%
               </span>
+            </span>
+          )}
+
+          {showPhasePill && (
+            <span
+              data-movement-phase={resolvedMovementPhase}
+              aria-label={
+                resolvedMovementPhase === 'eccentric' ? 'שלב תנועה: ירידה' : 'שלב תנועה: עלייה'
+              }
+              className={`fc-hud-pill fc-hud-phase ${
+                resolvedMovementPhase === 'concentric'
+                  ? 'fc-hud-phase--concentric'
+                  : 'fc-hud-phase--eccentric'
+              }`}
+            >
+              {resolvedMovementPhase === 'eccentric' ? (
+                <>
+                  <ArrowDown size={12} strokeWidth={2.6} aria-hidden style={{ flexShrink: 0 }} />
+                  <span>ירידה</span>
+                </>
+              ) : (
+                <>
+                  <ArrowUp
+                    size={12}
+                    strokeWidth={2.6}
+                    aria-hidden
+                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                  />
+                  <span>עלייה</span>
+                </>
+              )}
+            </span>
+          )}
+
+          {vbtFatigue && (
+            <span
+              data-vbt-zone={vbtFatigue.zone}
+              aria-label={
+                vbtFatigue.velocityLossPct > 0
+                  ? `אובדן מהירות ${vbtFatigue.velocityLossPct} אחוז, ${vbtFatigue.rirEstimateHe}`
+                  : `קצב יציב, ${vbtFatigue.rirEstimateHe}`
+              }
+              className={`fc-hud-pill fc-hud-vbt ${vbtZoneCls}`}
+            >
+              {vbtFatigue.zone === 'reserve' ? (
+                <span>קצב יציב</span>
+              ) : (
+                <span dir="ltr" className="kinetic-number">
+                  {`−${vbtFatigue.velocityLossPct}% · ${vbtRirShort}`}
+                </span>
+              )}
             </span>
           )}
         </div>

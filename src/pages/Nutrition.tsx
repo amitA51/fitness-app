@@ -1,6 +1,6 @@
 import { m } from 'framer-motion';
 import { CloudOff, Plus } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useMemo } from 'react';
 import { CoachMark } from '../components/guidance/CoachMark';
 import { Stagger, StaggerItem } from '../components/motion/Stagger';
 import { WaterTracker } from '../components/nutrition/WaterTracker';
@@ -10,18 +10,26 @@ import { SkeletonBox } from '../components/ui/SkeletonLoader';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { MealPreset, SavedMealTemplate } from '../services/nutritionService';
 import type { MealType } from '../types';
-import { AddMealModal } from './nutrition/components/AddMealModal';
 import { CalorieHero } from './nutrition/components/CalorieHero';
 import { DailyPacingBanner } from './nutrition/components/DailyPacingBanner';
 import { DateNavigator } from './nutrition/components/DateNavigator';
-import { GoalsEditor } from './nutrition/components/GoalsEditor';
-import { NutritionTrendChart } from './nutrition/components/NutritionTrendChart';
+import { NutritionSheetsHost } from './nutrition/components/NutritionSheetsHost';
 import { NutritionWorkspaceTabs } from './nutrition/components/NutritionWorkspaceTabs';
 import { ProteinGoalCard } from './nutrition/components/ProteinGoalCard';
-import { WaterHistoryChart } from './nutrition/components/WaterHistoryChart';
 import { useNutritionData } from './nutrition/hooks/useNutritionData';
 import './nutrition/nutrition.css';
 import { AdvancedSection } from './progress/components/SectionCard';
+
+const NutritionTrendChart = lazy(() =>
+  import('./nutrition/components/NutritionTrendChart').then((m) => ({
+    default: m.NutritionTrendChart,
+  }))
+);
+const WaterHistoryChart = lazy(() =>
+  import('./nutrition/components/WaterHistoryChart').then((m) => ({
+    default: m.WaterHistoryChart,
+  }))
+);
 
 export default function NutritionPage() {
   const shouldReduceMotion = useReducedMotion();
@@ -201,6 +209,8 @@ export default function NutritionPage() {
                   <DailyPacingBanner
                     calories={todayMacros.calories}
                     calorieGoal={macroGoals.calories}
+                    protein={todayMacros.protein}
+                    proteinGoal={macroGoals.protein}
                     isToday={isToday}
                   />
                 </StaggerItem>
@@ -236,6 +246,15 @@ export default function NutritionPage() {
               loadError={loadError}
               todayEntries={todayEntries}
               proteinGoal={macroGoals.protein}
+              remainingCalories={Math.max(
+                0,
+                macroGoals.calories - Math.round(todayMacros.calories || 0)
+              )}
+              remainingProtein={Math.max(
+                0,
+                Math.round(macroGoals.protein || 0) - Math.round(todayMacros.protein || 0)
+              )}
+              isToday={isToday}
               latestWeightKg={latestWeightKg}
               hasYesterdayMeals={hasYesterdayMeals}
               filteredFoods={filteredFoods}
@@ -256,8 +275,10 @@ export default function NutritionPage() {
             />
 
             <AdvancedSection id="nutrition-history" label="7 הימים האחרונים">
-              <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
-              <WaterHistoryChart waterHistory={waterHistory} />
+              <Suspense fallback={null}>
+                <NutritionTrendChart summary={weeklySummary} calorieGoal={macroGoals.calories} />
+                <WaterHistoryChart waterHistory={waterHistory} />
+              </Suspense>
             </AdvancedSection>
           </div>
         </div>
@@ -274,8 +295,8 @@ export default function NutritionPage() {
           <Plus size={24} strokeWidth={2.5} aria-hidden="true" />
         </m.button>
 
-        <AddMealModal
-          isOpen={showAddMeal}
+        <NutritionSheetsHost
+          showAddMeal={showAddMeal}
           isEditing={editingEntry !== null}
           selectedMealType={selectedMealType}
           onMealTypeChange={setSelectedMealType}
@@ -285,19 +306,16 @@ export default function NutritionPage() {
           onServingsChange={handleServingsChange}
           onSetServings={handleSetServings}
           onSaveAsTemplate={handleSaveBasketAsTemplate}
-          onSave={handleSaveMeal}
-          onClose={handleCloseModal}
+          onSaveMeal={handleSaveMeal}
+          onCloseMealModal={handleCloseModal}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-        />
-
-        <GoalsEditor
-          isOpen={showGoalsEditor}
-          goals={macroGoals}
+          showGoalsEditor={showGoalsEditor}
+          macroGoals={macroGoals}
           goalsConfig={localGoalsConfig}
           coachTarget={coachTarget}
-          onSave={handleSaveGoals}
-          onClose={handleCloseGoalsEditor}
+          onSaveGoals={handleSaveGoals}
+          onCloseGoalsEditor={handleCloseGoalsEditor}
         />
       </div>
     </div>

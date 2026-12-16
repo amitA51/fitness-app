@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { saveFormCheck } from '../../../services/formCheck/history';
 import type { WorkoutTemplate } from '../../../types';
 import { DashboardQuickActions } from '../DashboardQuickActions';
 
@@ -16,6 +17,10 @@ const sampleTemplate: WorkoutTemplate = {
 };
 
 describe('DashboardQuickActions', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it('renders 1-tap Form Lab and Exercise Library pills and invokes their handlers', () => {
     const onOpenFormLab = vi.fn();
     const onOpenExercises = vi.fn();
@@ -148,5 +153,47 @@ describe('DashboardQuickActions', () => {
     for (const duplicateLabel of ['מעבדת טכניקה', 'ספריית תרגילים', 'מאמן AI']) {
       expect(screen.getByRole('button', { name: duplicateLabel }).className).toContain('lg:hidden');
     }
+  });
+
+  it('surfaces latest Form Lab technique score badge from local history on mobile & desktop', () => {
+    saveFormCheck({
+      at: new Date().toISOString(),
+      exercise: 'סקוואט',
+      source: 'live',
+      reps: 5,
+      result: '5 חזרות נקיות',
+      faults: [],
+      repFaults: [[], [], [], [], []],
+      judged: true,
+    });
+
+    const onOpenFormLab = vi.fn();
+    render(
+      <DashboardQuickActions
+        lastUsedTemplate={sampleTemplate}
+        onContinueLast={vi.fn()}
+        onEmptyWorkout={vi.fn()}
+        onCardio={vi.fn()}
+        onOpenBodyStats={vi.fn()}
+        onOpenRecovery={vi.fn()}
+        onOpenFormLab={onOpenFormLab}
+      />
+    );
+
+    const formLabBtn = screen.getByRole('button', {
+      name: 'מעבדת טכניקה · ציון אחרון 100% בסקוואט',
+    });
+    expect(formLabBtn).toBeInTheDocument();
+    expect(formLabBtn.className).not.toContain('lg:hidden');
+
+    const badge = formLabBtn.querySelector('.db-quick-score-badge');
+    expect(badge).not.toBeNull();
+    expect(badge).toHaveAttribute('dir', 'ltr');
+    expect(badge).toHaveAttribute('data-grade', 'elite');
+    expect(badge?.className).toContain('kinetic-number');
+    expect(badge).toHaveTextContent('100%');
+
+    fireEvent.click(formLabBtn);
+    expect(onOpenFormLab).toHaveBeenCalledTimes(1);
   });
 });

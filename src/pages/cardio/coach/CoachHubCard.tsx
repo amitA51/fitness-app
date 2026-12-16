@@ -37,6 +37,7 @@ export function CoachHubCard() {
       <ChevronLeft
         size={20}
         aria-hidden="true"
+        className="ltr:rotate-180"
         style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
       />
     </button>

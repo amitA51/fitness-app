@@ -1,5 +1,5 @@
-import { Bookmark, Sparkles, Trash2 } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { Bookmark, Check, Sparkles, Trash2 } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../../components/ui/Card';
 import {
   MEAL_TYPE_LABELS,
@@ -18,6 +18,42 @@ interface MealPresetCardProps {
 }
 
 const fmt1 = (value: number): string => String(Math.round((value || 0) * 10) / 10);
+
+function suggestDefaultMealType(): MealType {
+  const hour = new Date().getHours();
+  if (hour < 11) return 'breakfast';
+  if (hour < 16) return 'lunch';
+  if (hour < 21) return 'dinner';
+  return 'snack';
+}
+
+function quickAddMealLabel(mealType: MealType): string {
+  if (mealType === 'pre-workout' || mealType === 'post-workout') {
+    return `הוספה · ${MEAL_TYPE_LABELS[mealType]}`;
+  }
+  if (mealType === 'snack') return 'הוספה כחטיף';
+  return `הוספה ל${MEAL_TYPE_LABELS[mealType]}`;
+}
+
+function useQuickAddedFlash() {
+  const [justAdded, setJustAdded] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    []
+  );
+
+  const flashAdded = useCallback(() => {
+    setJustAdded(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setJustAdded(false), 1400);
+  }, []);
+
+  return { justAdded, flashAdded };
+}
 
 function MacroChipsRow({ macros }: { macros: MacroNutrients }) {
   return (
@@ -52,6 +88,17 @@ export const MealPresetCard = memo(function MealPresetCard({
   onSelect,
 }: MealPresetCardProps) {
   const [showMealSelect, setShowMealSelect] = useState(false);
+  const { justAdded, flashAdded } = useQuickAddedFlash();
+  const defaultMealType = useMemo(() => suggestDefaultMealType(), []);
+
+  const handleQuickAdd = useCallback(
+    (mealType: MealType) => {
+      onSelect(mealType);
+      setShowMealSelect(false);
+      flashAdded();
+    },
+    [onSelect, flashAdded]
+  );
 
   const resolvedFoods = useMemo<FoodItem[]>(() => {
     const byId = new Map<string, FoodItem>();
@@ -122,22 +169,34 @@ export const MealPresetCard = memo(function MealPresetCard({
       </div>
 
       {showMealSelect ? (
-        <MealTypeSelector
-          layout="wrap"
-          onSelect={(m) => {
-            onSelect(m);
-            setShowMealSelect(false);
-          }}
-        />
+        <MealTypeSelector selected={defaultMealType} layout="wrap" onSelect={handleQuickAdd} />
       ) : (
-        <button
-          type="button"
-          onClick={() => setShowMealSelect(true)}
-          className="nut-preset-cta focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
-        >
-          <Sparkles size={13} aria-hidden="true" />
-          הוספה מהירה
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handleQuickAdd(defaultMealType)}
+            className={`nut-preset-cta focus-ring flex-1${justAdded ? ' nut-preset-cta--added' : ''}`}
+          >
+            {justAdded ? (
+              <>
+                <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                נוסף ליומן
+              </>
+            ) : (
+              <>
+                <Sparkles size={13} aria-hidden="true" />
+                {quickAddMealLabel(defaultMealType)}
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowMealSelect(true)}
+            className="nut-preset-secondary-btn focus-ring"
+          >
+            שינוי סוג
+          </button>
+        </div>
       )}
     </Card>
   );
@@ -156,7 +215,17 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
   onDelete,
 }: SavedMealTemplateCardProps) {
   const [showMealSelect, setShowMealSelect] = useState(false);
+  const { justAdded, flashAdded } = useQuickAddedFlash();
   const macros = useMemo(() => calcMacroTotals(template.foods), [template.foods]);
+
+  const handleQuickAdd = useCallback(
+    (mealType: MealType) => {
+      onSelect(mealType);
+      setShowMealSelect(false);
+      flashAdded();
+    },
+    [onSelect, flashAdded]
+  );
 
   return (
     <Card variant="elevated" asymmetric className="magnetic-card" style={{ padding: 20 }}>
@@ -241,25 +310,31 @@ export const SavedMealTemplateCard = memo(function SavedMealTemplateCard({
         <MealTypeSelector
           selected={template.defaultMealType}
           layout="wrap"
-          onSelect={(m) => {
-            onSelect(m);
-            setShowMealSelect(false);
-          }}
+          onSelect={handleQuickAdd}
         />
       ) : (
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => onSelect(template.defaultMealType)}
-            className="nut-preset-cta focus-ring flex-1 active:scale-[0.98] motion-reduce:active:scale-100"
+            onClick={() => handleQuickAdd(template.defaultMealType)}
+            className={`nut-preset-cta focus-ring flex-1${justAdded ? ' nut-preset-cta--added' : ''}`}
           >
-            <Sparkles size={13} aria-hidden="true" />
-            הוספה ל{MEAL_TYPE_LABELS[template.defaultMealType]}
+            {justAdded ? (
+              <>
+                <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                נוסף ליומן
+              </>
+            ) : (
+              <>
+                <Sparkles size={13} aria-hidden="true" />
+                {quickAddMealLabel(template.defaultMealType)}
+              </>
+            )}
           </button>
           <button
             type="button"
             onClick={() => setShowMealSelect(true)}
-            className="nut-preset-secondary-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
+            className="nut-preset-secondary-btn focus-ring"
           >
             שינוי סוג
           </button>

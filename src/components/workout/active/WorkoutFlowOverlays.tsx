@@ -104,111 +104,129 @@ const WorkoutFlowOverlays: React.FC<WorkoutFlowOverlaysProps> = ({
   pickers,
   flowModals,
   tutorial,
-}) => (
-  <>
-    {finishConfirm.open && (
-      <React.Suspense fallback={null}>
-        <ConfirmExitOverlay
-          isOpen={finishConfirm.open}
-          intent={finishConfirm.intent}
-          workoutStats={finishConfirm.workoutStats}
-          onConfirm={finishConfirm.onConfirm}
-          onCancel={finishConfirm.onCancel}
-          onCooldown={finishConfirm.onCooldown}
-          isSaving={finishConfirm.saving}
-          saveError={finishConfirm.saveError}
-          shortSessionAsk={finishConfirm.shortSessionAsk ?? false}
-          onProceedWithSave={finishConfirm.onResolveShortSession}
-        />
-      </React.Suspense>
-    )}
+}) => {
+  const anyFlowOpen =
+    finishConfirm.open ||
+    finishConfirm.saving ||
+    drawer.open ||
+    pickers.selectorOpen ||
+    pickers.quickFormOpen ||
+    flowModals.goalOpen ||
+    flowModals.warmupOpen ||
+    flowModals.cooldownOpen ||
+    (tutorial.open && Boolean(tutorial.exercise));
 
-    {drawer.open && (
-      <React.Suspense fallback={null}>
-        <ExerciseReorder
-          exercises={drawer.exercises}
-          currentIndex={drawer.currentExerciseIndex}
-          onReorder={drawer.onReorder}
-          onSelectExercise={drawer.onSelectExercise}
-          onDeleteExercise={drawer.onRemoveExercise}
-          onEditSet={drawer.onEditSet}
-          onDeleteSet={drawer.onDeleteSet}
-          supersetGroups={drawer.supersetGroups}
-          onCreateSupersetGroup={drawer.onCreateSupersetGroup}
-          onClose={drawer.onClose}
-        />
-      </React.Suspense>
-    )}
+  if (!anyFlowOpen) return null;
 
-    {pickers.selectorOpen && (
-      <React.Suspense fallback={null}>
-        <ExerciseSelector
-          isOpen={true}
-          onSelect={pickers.onAddExercise}
-          onSelectMany={pickers.onAddExercises}
-          onClose={pickers.onCloseSelector}
-          onCreateNew={pickers.onOpenQuickForm}
-          goal={pickers.defaultWorkoutGoal}
-        />
-      </React.Suspense>
-    )}
-
-    {pickers.quickFormOpen && (
-      <React.Suspense fallback={null}>
-        <QuickExerciseForm onAdd={pickers.onAddExercise} onClose={pickers.onCloseQuickForm} />
-      </React.Suspense>
-    )}
-
-    {flowModals.goalOpen && (
-      <React.Suspense fallback={null}>
-        <WorkoutGoalSelector onSelect={flowModals.onGoalSelect} onClose={flowModals.onCloseGoal} />
-      </React.Suspense>
-    )}
-
-    {flowModals.warmupOpen && (
-      <React.Suspense fallback={null}>
-        <WarmupCooldownFlow
-          type="warmup"
-          onComplete={flowModals.onWarmupComplete}
-          onSkip={flowModals.onWarmupSkip}
-        />
-      </React.Suspense>
-    )}
-
-    {flowModals.cooldownOpen && (
-      <React.Suspense fallback={null}>
-        <WarmupCooldownFlow
-          type="cooldown"
-          onComplete={flowModals.onCooldownComplete}
-          onSkip={flowModals.onCooldownSkip}
-        />
-      </React.Suspense>
-    )}
-
-    {tutorial.open && tutorial.exercise && (
-      <OverlayErrorBoundary fallbackLabel="המדריך לא נפתח" onDismiss={tutorial.onClose}>
+  return (
+    <>
+      {finishConfirm.open && (
         <React.Suspense fallback={null}>
-          <ExerciseTutorial
-            isOpen={true}
-            exerciseName={tutorial.exercise}
-            customNotes={tutorial.customNotes}
-            primaryMuscle={tutorial.primaryMuscle}
-            secondaryMuscles={tutorial.secondaryMuscles}
-            mechanic={tutorial.mechanic}
-            force={tutorial.force}
-            level={tutorial.level}
-            equipment={tutorial.equipment}
-            instructions={tutorial.instructions}
-            note={tutorial.note}
-            onSaveNote={tutorial.onSaveNote}
-            onClose={tutorial.onClose}
+          <ConfirmExitOverlay
+            isOpen={finishConfirm.open}
+            intent={finishConfirm.intent}
+            workoutStats={finishConfirm.workoutStats}
+            onConfirm={finishConfirm.onConfirm}
+            onCancel={finishConfirm.onCancel}
+            onCooldown={finishConfirm.onCooldown}
+            isSaving={finishConfirm.saving}
+            saveError={finishConfirm.saveError}
+            shortSessionAsk={finishConfirm.shortSessionAsk ?? false}
+            onProceedWithSave={finishConfirm.onResolveShortSession}
           />
         </React.Suspense>
-      </OverlayErrorBoundary>
-    )}
+      )}
 
-    {finishConfirm.saving && <OverlayLoader />}
-  </>
-);
+      {drawer.open && (
+        <React.Suspense fallback={null}>
+          <ExerciseReorder
+            exercises={drawer.exercises}
+            currentIndex={drawer.currentExerciseIndex}
+            onReorder={drawer.onReorder}
+            onSelectExercise={drawer.onSelectExercise}
+            onDeleteExercise={drawer.onRemoveExercise}
+            onEditSet={drawer.onEditSet}
+            onDeleteSet={drawer.onDeleteSet}
+            supersetGroups={drawer.supersetGroups}
+            onCreateSupersetGroup={drawer.onCreateSupersetGroup}
+            onClose={drawer.onClose}
+          />
+        </React.Suspense>
+      )}
+
+      {pickers.selectorOpen && (
+        <React.Suspense fallback={null}>
+          <ExerciseSelector
+            isOpen={true}
+            onSelect={pickers.onAddExercise}
+            onSelectMany={pickers.onAddExercises}
+            onClose={pickers.onCloseSelector}
+            onCreateNew={pickers.onOpenQuickForm}
+            goal={pickers.defaultWorkoutGoal}
+          />
+        </React.Suspense>
+      )}
+
+      {pickers.quickFormOpen && (
+        <React.Suspense fallback={null}>
+          <QuickExerciseForm onAdd={pickers.onAddExercise} onClose={pickers.onCloseQuickForm} />
+        </React.Suspense>
+      )}
+
+      {flowModals.goalOpen && (
+        <React.Suspense fallback={null}>
+          <WorkoutGoalSelector
+            onSelect={flowModals.onGoalSelect}
+            onClose={flowModals.onCloseGoal}
+          />
+        </React.Suspense>
+      )}
+
+      {flowModals.warmupOpen && (
+        <React.Suspense fallback={null}>
+          <WarmupCooldownFlow
+            type="warmup"
+            onComplete={flowModals.onWarmupComplete}
+            onSkip={flowModals.onWarmupSkip}
+          />
+        </React.Suspense>
+      )}
+
+      {flowModals.cooldownOpen && (
+        <React.Suspense fallback={null}>
+          <WarmupCooldownFlow
+            type="cooldown"
+            onComplete={flowModals.onCooldownComplete}
+            onSkip={flowModals.onCooldownSkip}
+          />
+        </React.Suspense>
+      )}
+
+      {tutorial.open && tutorial.exercise && (
+        <OverlayErrorBoundary fallbackLabel="המדריך לא נפתח" onDismiss={tutorial.onClose}>
+          <React.Suspense fallback={null}>
+            <ExerciseTutorial
+              isOpen={true}
+              exerciseName={tutorial.exercise}
+              customNotes={tutorial.customNotes}
+              primaryMuscle={tutorial.primaryMuscle}
+              secondaryMuscles={tutorial.secondaryMuscles}
+              mechanic={tutorial.mechanic}
+              force={tutorial.force}
+              level={tutorial.level}
+              equipment={tutorial.equipment}
+              instructions={tutorial.instructions}
+              note={tutorial.note}
+              onSaveNote={tutorial.onSaveNote}
+              onClose={tutorial.onClose}
+            />
+          </React.Suspense>
+        </OverlayErrorBoundary>
+      )}
+
+      {finishConfirm.saving && <OverlayLoader />}
+    </>
+  );
+};
 
 export default React.memo(WorkoutFlowOverlays);

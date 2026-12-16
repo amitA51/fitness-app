@@ -3,7 +3,7 @@ import type React from 'react';
 /** A single row inside a settings card */
 interface SettingsRowProps {
   icon?: React.ReactNode;
-  label: string;
+  label: React.ReactNode;
   children: React.ReactNode;
   divider?: boolean;
 }

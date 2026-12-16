@@ -9,12 +9,14 @@ import {
   Lightbulb,
   Scan,
   ShieldCheck,
+  SlidersHorizontal,
   Timer,
 } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { MODIFIER_LABEL_HE, classifyExercise } from '../../services/formCheck/exerciseClassifier';
 import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
 import type { KindSetup } from '../../services/formCheck/moves';
+import { readPersonalCalibration } from '../../services/formCheck/personalCalibration';
 import {
   POSE_DOWNLOAD_MB_BY_QUALITY,
   type PoseModelQuality,
@@ -63,6 +65,7 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
       () => (exerciseName ? classifyExercise(exerciseName) : null),
       [exerciseName]
     );
+    const calibration = useMemo(() => (kind ? readPersonalCalibration(kind) : null), [kind]);
     const visibleModifiers = classification?.modifiers.slice(0, 3) ?? [];
     const customCueHe = classification?.customCueHe ?? null;
 
@@ -113,6 +116,20 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
                   />
                   <span>{PARTIAL_BODY_SETUP_HE[setup.partialBody]}</span>
                 </p>
+
+                {calibration && calibration.samples >= 1 && (
+                  <p className="fc-calibration-chip">
+                    <SlidersHorizontal
+                      size={13}
+                      strokeWidth={2.2}
+                      aria-hidden
+                      style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                    />
+                    <span>
+                      {`מכויל אישית (${calibration.samples === 1 ? 'סט אחד' : `${calibration.samples} סטים`})`}
+                    </span>
+                  </p>
+                )}
 
                 {visibleModifiers.length > 0 && (
                   <div

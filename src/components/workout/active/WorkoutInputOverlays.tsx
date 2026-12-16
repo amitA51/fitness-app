@@ -57,45 +57,49 @@ const WorkoutInputOverlays: React.FC<WorkoutInputOverlaysProps> = ({
   onClosePlateCalc,
   currentSetWeight,
   onApplyPlateWeight,
-}) => (
-  <>
-    {/* Numpad — only mounted while open */}
-    {numpad.isOpen && (
-      <React.Suspense fallback={null}>
-        <NumpadOverlay
-          isOpen={numpad.isOpen}
-          target={numpad.target}
-          value={numpad.value}
-          onInput={onNumpadInput}
-          onSetValue={onNumpadSetValue}
-          onDelete={onNumpadDelete}
-          onSubmit={onNumpadSubmit}
-          onSubmitAdvance={onNumpadSubmitAdvance}
-          onClear={onNumpadClear}
-          onClose={onCloseNumpad}
-          exerciseName={exerciseName}
-          previousValue={previousValue}
-          lastWorkoutValue={lastWorkoutValue}
-          currentValue={currentValue}
-          recentValues={recentValues}
-          equipment={equipment}
-          onOpenPlateCalc={onOpenPlateCalcFromNumpad}
-        />
-      </React.Suspense>
-    )}
+}) => {
+  if (!numpad.isOpen && !showPlateCalc) return null;
 
-    {/* Plate Calculator — only mounted while open */}
-    {showPlateCalc && (
-      <React.Suspense fallback={null}>
-        <PlateCalculatorOverlay
-          isOpen={showPlateCalc}
-          onClose={onClosePlateCalc}
-          initialTarget={currentSetWeight}
-          onApplyWeight={onApplyPlateWeight}
-        />
-      </React.Suspense>
-    )}
-  </>
-);
+  return (
+    <>
+      {/* Numpad — only mounted while open */}
+      {numpad.isOpen && (
+        <React.Suspense fallback={null}>
+          <NumpadOverlay
+            isOpen={numpad.isOpen}
+            target={numpad.target}
+            value={numpad.value}
+            onInput={onNumpadInput}
+            onSetValue={onNumpadSetValue}
+            onDelete={onNumpadDelete}
+            onSubmit={onNumpadSubmit}
+            onSubmitAdvance={onNumpadSubmitAdvance}
+            onClear={onNumpadClear}
+            onClose={onCloseNumpad}
+            exerciseName={exerciseName}
+            previousValue={previousValue}
+            lastWorkoutValue={lastWorkoutValue}
+            currentValue={currentValue}
+            recentValues={recentValues}
+            equipment={equipment}
+            onOpenPlateCalc={onOpenPlateCalcFromNumpad}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Plate Calculator — only mounted while open */}
+      {showPlateCalc && (
+        <React.Suspense fallback={null}>
+          <PlateCalculatorOverlay
+            isOpen={showPlateCalc}
+            onClose={onClosePlateCalc}
+            initialTarget={currentSetWeight}
+            onApplyWeight={onApplyPlateWeight}
+          />
+        </React.Suspense>
+      )}
+    </>
+  );
+};
 
 export default React.memo(WorkoutInputOverlays);

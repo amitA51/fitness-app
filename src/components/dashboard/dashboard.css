@@ -425,6 +425,34 @@
   font-weight: 700;
 }
 
+.db-quick-score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  background: color-mix(in srgb, var(--fs-accent) 18%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+  color: var(--fs-accent-text);
+  flex-shrink: 0;
+}
+
+.db-quick-score-badge[data-grade="solid"] {
+  background: color-mix(in srgb, var(--atmo-readiness-accent) 16%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--atmo-readiness-accent) 38%, var(--color-border));
+  color: var(--atmo-readiness-text);
+}
+
+.db-quick-score-badge[data-grade="work"] {
+  background: color-mix(in srgb, var(--atmo-strength-accent) 16%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--atmo-strength-accent) 42%, var(--color-border));
+  color: var(--atmo-strength-text);
+}
+
 /* ── DashboardBentoPair ────────────────────────────────────────────────────── */
 .db-bento-chevron {
   color: var(--atmo-text);
@@ -528,6 +556,12 @@
   background: var(--fs-surface);
   cursor: pointer;
   color: var(--fs-ink);
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
+}
+
+.db-week-nav-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .db-week-nav-btn:disabled {
@@ -747,6 +781,12 @@
   font-size: 13.5px;
   color: var(--fs-ink);
   font-weight: 700;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
+}
+
+.db-template-more-btn:active {
+  transform: scale(0.97);
 }
 
 /* ── StartWorkoutSheet ─────────────────────────────────────────────────────── */
@@ -907,7 +947,7 @@
   background: linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2));
   border-radius: var(--radius-full);
   transform-origin: var(--progress-fill-origin-inline-start);
-  transition: transform 0.35s var(--ease-out);
+  transition: transform 260ms var(--ease-out);
 }
 
 .db-program-cta {
@@ -926,6 +966,11 @@
   font-family: var(--font-body);
   font-weight: 700;
   font-size: 15px;
+  transition: transform 140ms var(--ease-out), filter 150ms var(--ease-out);
+}
+
+.db-program-cta:active {
+  transform: scale(0.97);
 }
 
 /* ── WorkoutStreak ─────────────────────────────────────────────────────────── */
@@ -1489,6 +1534,12 @@
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.db-qr-pill:active {
+  transform: scale(0.97);
 }
 
 .db-qr-pill--active {
@@ -1530,6 +1581,11 @@
   border: 1px solid var(--color-border);
   color: var(--fs-ink);
   cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.db-qr-step-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .db-qr-step-btn:disabled {
@@ -1572,12 +1628,18 @@
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), opacity 150ms
+    var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .db-qr-save-btn:hover:not(:disabled) {
     background: var(--btn-primary-bg-hover);
   }
+}
+
+.db-qr-save-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .db-qr-save-btn:disabled {
@@ -1695,7 +1757,7 @@
   border-radius: var(--radius-full);
   background: linear-gradient(90deg, var(--fs-accent), var(--fs-accent-2));
   transform-origin: var(--progress-fill-origin-inline-start);
-  transition: transform 0.35s var(--ease-out);
+  transition: transform 260ms var(--ease-out);
 }
 
 .db-milestone-sub {
@@ -1754,7 +1816,9 @@ html.a11y-contrast-high .db-qr-step-btn,
 html.high-contrast .db-milestone-row,
 html.a11y-contrast-high .db-milestone-row,
 html.high-contrast .db-milestone-pct-badge,
-html.a11y-contrast-high .db-milestone-pct-badge {
+html.a11y-contrast-high .db-milestone-pct-badge,
+html.high-contrast .db-quick-score-badge,
+html.a11y-contrast-high .db-quick-score-badge {
   border-width: 2px;
   border-color: var(--color-border);
 }
@@ -1773,8 +1837,23 @@ html.a11y-contrast-high .db-qr-save-btn {
 @media (prefers-reduced-motion: reduce) {
   .db-program-fill,
   .db-qr-meter-fill,
-  .db-milestone-fill {
+  .db-milestone-fill,
+  .db-week-nav-btn,
+  .db-template-more-btn,
+  .db-program-cta,
+  .db-qr-pill,
+  .db-qr-step-btn,
+  .db-qr-save-btn {
     transition: none;
+  }
+
+  .db-week-nav-btn:active:not(:disabled),
+  .db-template-more-btn:active,
+  .db-program-cta:active,
+  .db-qr-pill:active,
+  .db-qr-step-btn:active:not(:disabled),
+  .db-qr-save-btn:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -1783,6 +1862,33 @@ html.a11y-reduce-motion .db-program-fill,
 html.reduce-motion .db-qr-meter-fill,
 html.a11y-reduce-motion .db-qr-meter-fill,
 html.reduce-motion .db-milestone-fill,
-html.a11y-reduce-motion .db-milestone-fill {
+html.a11y-reduce-motion .db-milestone-fill,
+html.reduce-motion .db-week-nav-btn,
+html.a11y-reduce-motion .db-week-nav-btn,
+html.reduce-motion .db-template-more-btn,
+html.a11y-reduce-motion .db-template-more-btn,
+html.reduce-motion .db-program-cta,
+html.a11y-reduce-motion .db-program-cta,
+html.reduce-motion .db-qr-pill,
+html.a11y-reduce-motion .db-qr-pill,
+html.reduce-motion .db-qr-step-btn,
+html.a11y-reduce-motion .db-qr-step-btn,
+html.reduce-motion .db-qr-save-btn,
+html.a11y-reduce-motion .db-qr-save-btn {
   transition: none;
+}
+
+html.reduce-motion .db-week-nav-btn:active:not(:disabled),
+html.a11y-reduce-motion .db-week-nav-btn:active:not(:disabled),
+html.reduce-motion .db-template-more-btn:active,
+html.a11y-reduce-motion .db-template-more-btn:active,
+html.reduce-motion .db-program-cta:active,
+html.a11y-reduce-motion .db-program-cta:active,
+html.reduce-motion .db-qr-pill:active,
+html.a11y-reduce-motion .db-qr-pill:active,
+html.reduce-motion .db-qr-step-btn:active:not(:disabled),
+html.a11y-reduce-motion .db-qr-step-btn:active:not(:disabled),
+html.reduce-motion .db-qr-save-btn:active:not(:disabled),
+html.a11y-reduce-motion .db-qr-save-btn:active:not(:disabled) {
+  transform: none;
 }

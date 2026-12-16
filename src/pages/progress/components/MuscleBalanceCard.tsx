@@ -174,7 +174,7 @@ export const MuscleBalanceCard = memo(function MuscleBalanceCard({
                   className="pg-mb-action-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
                 >
                   <span>{report.recommendedAction.ctaLabelHe}</span>
-                  <ChevronLeft size={16} aria-hidden="true" />
+                  <ChevronLeft size={16} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
                 </button>
               )}
             </div>
@@ -188,7 +188,7 @@ export const MuscleBalanceCard = memo(function MuscleBalanceCard({
               className="pg-mb-action-btn focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <span>לספריית התרגילים</span>
-              <ChevronLeft size={16} aria-hidden="true" />
+              <ChevronLeft size={16} aria-hidden="true" className="ltr:rotate-180 shrink-0" />
             </button>
           </div>
         )}

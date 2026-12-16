@@ -1,7 +1,9 @@
 /* ============================================================================
    Active Workout Studio — Tactile Micro-Interactions
    Scoped to src/components/workout/. Compositor-only (transform / opacity /
-   stroke-dashoffset), fast 180-240ms ease-out, honors prefers-reduced-motion,
+   background-color / border-color / box-shadow / stroke-dashoffset), zero
+   `transition: all`, standardized `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`,
+   tactile `:active` scale(0.97) press response, honors prefers-reduced-motion,
    in-app reduce-motion toggles, and @media (hover: hover) for pointer polish.
    ============================================================================ */
 
@@ -49,11 +51,11 @@
 .workout-check-path--draw {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: workout-check-draw 210ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: workout-check-draw 210ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
 }
 
 .workout-check-badge--just-completed {
-  animation: workout-check-settle 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: workout-check-settle 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
 
 .workout-mint-pulse-ring {
@@ -62,11 +64,34 @@
   border-radius: 9999px;
   border: 2px solid var(--fs-accent);
   pointer-events: none;
-  animation: workout-mint-ring-pulse 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: workout-mint-ring-pulse 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
 }
 
 .workout-commit-pulse {
-  animation: workout-commit-glow 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: workout-commit-glow 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+/* Interactive workout row, chip & stepper transitions + tactile press response */
+.workout-desktop-row {
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.workout-action-chip {
+  transition: transform 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color
+    150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 150ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 150ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.workout-stepper-pill-btn {
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.workout-action-chip:active:not(:disabled),
+.workout-stepper-pill-btn:active:not(:disabled),
+.workout-share-download-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 /* Pointer-only desktop micro-hover lifts (never sticks on touch screens) */
@@ -83,18 +108,26 @@
   .workout-stepper-pill-btn:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--atmo-strength-accent) 14%, transparent);
   }
+
+  .workout-share-download-btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+    background-color: var(--fs-surface-2);
+  }
 }
 
 /* WorkoutSharePreview direct-download action button */
 .workout-share-download-btn {
   min-width: 44px;
   min-height: 44px;
-  background: var(--fs-surface);
+  background-color: var(--fs-surface);
   border: 1px solid var(--color-border);
   color: var(--fs-heading);
   font-family: var(--font-body);
   font-size: 13px;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color
+    150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 150ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .workout-share-download-btn:disabled {
@@ -110,7 +143,7 @@
   letter-spacing: -0.035em;
   color: var(--fs-ink);
   font-variant-numeric: tabular-nums;
-  transition: color 200ms ease;
+  transition: color 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .rest-timer-arc-digits--final {
@@ -119,6 +152,12 @@
 
 .rest-timer-arc-digits--reduced {
   transition: none;
+}
+
+/* Post-workout summary muscle-volume progress fill (GPU scaleX, RTL-aware origin) */
+.summary-muscle-bar-fill {
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 420ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 /* Honor OS reduced-motion and in-app accessibility toggle */
@@ -138,8 +177,19 @@
     display: none;
   }
 
-  .rest-timer-arc-digits {
+  .workout-desktop-row,
+  .workout-action-chip,
+  .workout-stepper-pill-btn,
+  .workout-share-download-btn,
+  .rest-timer-arc-digits,
+  .summary-muscle-bar-fill {
     transition: none;
+  }
+
+  .workout-action-chip:active:not(:disabled),
+  .workout-stepper-pill-btn:active:not(:disabled),
+  .workout-share-download-btn:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -162,9 +212,28 @@ html.a11y-reduce-motion .workout-mint-pulse-ring {
   display: none;
 }
 
+html.reduce-motion .workout-desktop-row,
+html.a11y-reduce-motion .workout-desktop-row,
+html.reduce-motion .workout-action-chip,
+html.a11y-reduce-motion .workout-action-chip,
+html.reduce-motion .workout-stepper-pill-btn,
+html.a11y-reduce-motion .workout-stepper-pill-btn,
+html.reduce-motion .workout-share-download-btn,
+html.a11y-reduce-motion .workout-share-download-btn,
 html.reduce-motion .rest-timer-arc-digits,
-html.a11y-reduce-motion .rest-timer-arc-digits {
+html.a11y-reduce-motion .rest-timer-arc-digits,
+html.reduce-motion .summary-muscle-bar-fill,
+html.a11y-reduce-motion .summary-muscle-bar-fill {
   transition: none;
+}
+
+html.reduce-motion .workout-action-chip:active:not(:disabled),
+html.a11y-reduce-motion .workout-action-chip:active:not(:disabled),
+html.reduce-motion .workout-stepper-pill-btn:active:not(:disabled),
+html.a11y-reduce-motion .workout-stepper-pill-btn:active:not(:disabled),
+html.reduce-motion .workout-share-download-btn:active:not(:disabled),
+html.a11y-reduce-motion .workout-share-download-btn:active:not(:disabled) {
+  transform: none;
 }
 
 /* ============================================================================
@@ -282,8 +351,12 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   font-weight: 700;
   cursor: pointer;
   text-align: center;
-  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color
-    140ms var(--ease-out), transform 100ms var(--ease-out);
+  transition:
+    background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-seg-btn--active {
@@ -315,7 +388,9 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 120ms var(--ease-out), transform 100ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-step-btn--accent {
@@ -336,7 +411,8 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   background: var(--color-surface-input);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  transition: border-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 140ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-input-box:focus-within {
@@ -444,8 +520,10 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform
-    100ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), color 140ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-rep-btn--active {
@@ -477,8 +555,10 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform
-    100ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), color 140ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-rir-btn--active {
@@ -512,7 +592,9 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   gap: 10px;
   cursor: pointer;
   text-align: start;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-compare-row--active {
@@ -537,7 +619,9 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   gap: 8px;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 110ms var(--ease-out), filter 120ms var(--ease-out);
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 140ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 160ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .wpt-primary-cta:disabled {
@@ -549,7 +633,8 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
 .wpt-step-btn:active,
 .wpt-rep-btn:active,
 .wpt-rir-btn:active,
-.wpt-seg-btn:active {
+.wpt-seg-btn:active,
+.wpt-compare-row:active {
   transform: scale(0.97);
 }
 
@@ -581,8 +666,9 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform
-    100ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color
+    140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .workout-overload-pill--applied .workout-overload-pill-inner {
@@ -610,12 +696,13 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   }
 
   .wpt-primary-cta:hover:not(:disabled) {
-    filter: brightness(0.96);
+    opacity: 0.94;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--fs-accent) 28%, transparent);
   }
 
   .workout-overload-pill:hover .workout-overload-pill-inner {
     border-color: color-mix(in srgb, var(--fs-accent) 52%, var(--color-border));
-    background: color-mix(in srgb, var(--fs-accent) 15%, var(--fs-surface));
+    background-color: color-mix(in srgb, var(--fs-accent) 15%, var(--fs-surface));
   }
 }
 
@@ -685,6 +772,7 @@ html.a11y-contrast-high .workout-overload-pill-inner {
   .wpt-rep-btn:active,
   .wpt-rir-btn:active,
   .wpt-seg-btn:active,
+  .wpt-compare-row:active,
   .workout-overload-pill:active .workout-overload-pill-inner {
     transform: none;
   }
@@ -719,6 +807,8 @@ html.reduce-motion .wpt-rir-btn:active,
 html.a11y-reduce-motion .wpt-rir-btn:active,
 html.reduce-motion .wpt-seg-btn:active,
 html.a11y-reduce-motion .wpt-seg-btn:active,
+html.reduce-motion .wpt-compare-row:active,
+html.a11y-reduce-motion .wpt-compare-row:active,
 html.reduce-motion .workout-overload-pill:active .workout-overload-pill-inner,
 html.a11y-reduce-motion .workout-overload-pill:active .workout-overload-pill-inner {
   transform: none;

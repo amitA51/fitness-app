@@ -414,7 +414,13 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: transform 140ms var(--ease-out), filter 150ms ease;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms
+    var(--ease-out), filter 150ms var(--ease-out);
+}
+
+.nut-preset-cta--added {
+  background-color: var(--fs-accent);
+  color: var(--color-ink-on-accent);
 }
 
 .nut-preset-secondary-btn {
@@ -428,6 +434,45 @@
   font-weight: 600;
   border: 1px solid var(--color-border);
   cursor: pointer;
+  white-space: nowrap;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nut-preset-secondary-btn:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.nut-presets-budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.nut-presets-budget-values {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fs-ink);
+  font-weight: 700;
+}
+
+.nut-presets-budget-sep {
+  color: var(--fs-muted);
+  font-weight: 400;
 }
 
 /* ── FoodLibrary ── */
@@ -546,6 +591,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .nut-stepper-input {
@@ -674,6 +721,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .nut-food-row {
@@ -808,6 +857,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  transition: transform 140ms var(--ease-out), filter 150ms var(--ease-out);
 }
 
 .nut-switch-track {
@@ -1099,7 +1149,35 @@
   padding-inline: 6px;
 }
 
+.nut-desktop-cta:active,
+.nut-tab:active,
+.nut-nav-circle:active,
+.nut-nav-arrow:active:not(:disabled),
+.nut-hero-goals-btn:active,
+.nut-meal-chip:active,
+.nut-copy-yesterday-btn:active,
+.nut-preset-cta:active,
+.nut-preset-secondary-btn:active,
+.nut-library-add-btn:active,
+.nut-sheet-cta:active:not(:disabled),
+.nut-stepper-btn:active:not(:disabled),
+.nut-ai-toggle-btn:active,
+.nut-barcode-trigger-btn:active,
+.nut-barcode-search-btn:active:not(:disabled),
+.nut-mult-chip:active,
+.nut-autocalc-btn:active,
+.nut-rest-suggest-btn:active,
+.nut-ai-primary-btn:active:not(:disabled),
+.nut-ai-add-all-btn:active:not(:disabled),
+.nut-ai-example-chip:active:not(:disabled),
+.nut-ai-icon-btn:active,
+.nut-ai-mult-pill:active {
+  transform: scale(0.97);
+}
+
 /* ── High-Contrast 4-State Parity ── */
+html.high-contrast .nut-presets-budget,
+html.a11y-contrast-high .nut-presets-budget,
 html.high-contrast .nut-chart-card,
 html.a11y-contrast-high .nut-chart-card,
 html.high-contrast .nut-library-card,
@@ -1144,17 +1222,67 @@ html.a11y-contrast-high .nut-sheet-cta {
   .nut-meal-chip,
   .nut-copy-yesterday-btn,
   .nut-preset-cta,
+  .nut-preset-secondary-btn,
   .nut-library-add-btn,
   .nut-sheet-cta,
+  .nut-stepper-btn,
+  .nut-ai-toggle-btn,
+  .nut-barcode-trigger-btn,
+  .nut-autocalc-btn,
   .nut-switch-track,
   .nut-switch-knob {
     transition: none;
+  }
+
+  .nut-desktop-cta:active,
+  .nut-tab:active,
+  .nut-nav-circle:active,
+  .nut-nav-arrow:active:not(:disabled),
+  .nut-hero-goals-btn:active,
+  .nut-meal-chip:active,
+  .nut-copy-yesterday-btn:active,
+  .nut-preset-cta:active,
+  .nut-preset-secondary-btn:active,
+  .nut-library-add-btn:active,
+  .nut-sheet-cta:active:not(:disabled),
+  .nut-stepper-btn:active:not(:disabled),
+  .nut-ai-toggle-btn:active,
+  .nut-barcode-trigger-btn:active,
+  .nut-barcode-search-btn:active:not(:disabled),
+  .nut-mult-chip:active,
+  .nut-autocalc-btn:active,
+  .nut-rest-suggest-btn:active,
+  .nut-ai-primary-btn:active:not(:disabled),
+  .nut-ai-add-all-btn:active:not(:disabled),
+  .nut-ai-example-chip:active:not(:disabled),
+  .nut-ai-icon-btn:active,
+  .nut-ai-mult-pill:active {
+    transform: none;
   }
 }
 
 html.reduce-motion .nut-switch-knob,
 html.a11y-reduce-motion .nut-switch-knob,
 html.reduce-motion .nut-tab,
-html.a11y-reduce-motion .nut-tab {
+html.a11y-reduce-motion .nut-tab,
+html.reduce-motion .nut-preset-cta,
+html.a11y-reduce-motion .nut-preset-cta,
+html.reduce-motion .nut-preset-secondary-btn,
+html.a11y-reduce-motion .nut-preset-secondary-btn {
   transition: none;
+}
+
+html.reduce-motion .nut-desktop-cta:active,
+html.a11y-reduce-motion .nut-desktop-cta:active,
+html.reduce-motion .nut-tab:active,
+html.a11y-reduce-motion .nut-tab:active,
+html.reduce-motion .nut-preset-cta:active,
+html.a11y-reduce-motion .nut-preset-cta:active,
+html.reduce-motion .nut-preset-secondary-btn:active,
+html.a11y-reduce-motion .nut-preset-secondary-btn:active,
+html.reduce-motion .nut-library-add-btn:active,
+html.a11y-reduce-motion .nut-library-add-btn:active,
+html.reduce-motion .nut-sheet-cta:active:not(:disabled),
+html.a11y-reduce-motion .nut-sheet-cta:active:not(:disabled) {
+  transform: none;
 }

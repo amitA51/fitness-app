@@ -67,7 +67,7 @@ export const DateNavigator = memo(function DateNavigator({
           style={TOUCH_TARGET_STYLE}
           className="nut-nav-arrow focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
         >
-          <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
+          <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" className="ltr:rotate-180" />
         </button>
 
         <time
@@ -88,7 +88,7 @@ export const DateNavigator = memo(function DateNavigator({
           style={TOUCH_TARGET_STYLE}
           className="nut-nav-arrow focus-ring inline-flex items-center justify-center rounded-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100"
         >
-          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" className="ltr:rotate-180" />
         </button>
       </nav>
 
