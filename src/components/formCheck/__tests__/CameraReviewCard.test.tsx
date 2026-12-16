@@ -120,4 +120,49 @@ describe('CameraReviewCard', () => {
     const { container } = render(<CameraReviewCard startTime={START} endTime={END} />);
     expect(container.innerHTML).toBe('');
   });
+
+  it('renders BarPathPlot and a shareable Form Report Card button when barPath data exists', () => {
+    saveFormCheck({
+      at: '2026-12-14T10:12:00Z',
+      exercise: 'דדליפט | Deadlift',
+      source: 'live',
+      reps: 5,
+      result: '5 חזרות, כולן טובות',
+      faults: [],
+      repFaults: [[], [], [], [], []],
+      repS: [2.0, 2.1, 2.1, 2.2, 2.4],
+      judged: true,
+      unclear: 0,
+      barPath: {
+        anchor: 'torso',
+        firstRep: {
+          points: [
+            { x: 0.5, y: 0.62 },
+            { x: 0.51, y: 0.34 },
+            { x: 0.5, y: 0.62 },
+          ],
+          horizontalDriftPct: 4.5,
+          straightnessScore: 95,
+        },
+        lastRep: {
+          points: [
+            { x: 0.5, y: 0.62 },
+            { x: 0.55, y: 0.36 },
+            { x: 0.51, y: 0.61 },
+          ],
+          horizontalDriftPct: 16.0,
+          straightnessScore: 82,
+        },
+        avgHorizontalDriftPct: 10.3,
+        avgStraightnessScore: 89,
+        repCount: 5,
+      },
+    });
+
+    render(<CameraReviewCard startTime={START} endTime={END} />);
+    expect(
+      screen.getByRole('img', { name: /גרף מסלול תנועה המשווה חזרה 1 מול חזרה אחרונה/ })
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /דוח טכניקה לדדליפט/ })).toBeTruthy();
+  });
 });

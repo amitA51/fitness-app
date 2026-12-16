@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormEvent } from '../../../services/formCheck/analyser';
+import { FRAMING_READINGS } from '../../../services/formCheck/framing';
 import { readFormCheckHistory } from '../../../services/formCheck/history';
 import { readFormCheckPrefs } from '../../../services/formCheck/prefs';
 import type { RecordedClip } from '../../../services/formCheck/recorder';
@@ -654,6 +655,52 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     fireEvent.click(hideGhostBtn);
     expect(coach.setVisuals).toHaveBeenCalledWith({ showGhost: false });
     expect(readFormCheckPrefs().showGhost).toBe(false);
+  });
+
+  it('toggles live Bar Path overlay via setVisuals, persists pref, and renders smart framing pill', async () => {
+    await openCamera();
+
+    expect(coach.lastOpts).toMatchObject({ showBarPath: false });
+    const barPathBtn = screen.getByRole('button', { name: 'הצגת מסלול התנועה' });
+    expect(barPathBtn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(barPathBtn);
+    expect(coach.setVisuals).toHaveBeenCalledWith({ showBarPath: true });
+    expect(readFormCheckPrefs().showBarPath).toBe(true);
+
+    const hideBarPathBtn = screen.getByRole('button', { name: 'הסתרת מסלול התנועה' });
+    expect(hideBarPathBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // Live smart framing pill transitions from amber too_close to mint optimal
+    act(() => {
+      coach.callbacks?.onTelemetry?.({
+        depth: null,
+        peakDepth: null,
+        primaryAngleDeg: null,
+        primaryJointHe: 'ברך',
+        activeFaults: [],
+        view: 'side',
+        framingReady: false,
+        rear: false,
+        framing: FRAMING_READINGS.too_close,
+      });
+    });
+    expect(screen.getByText('התרחקו צעד אחורה')).toBeTruthy();
+
+    act(() => {
+      coach.callbacks?.onTelemetry?.({
+        depth: null,
+        peakDepth: null,
+        primaryAngleDeg: null,
+        primaryJointHe: 'ברך',
+        activeFaults: [],
+        view: 'side',
+        framingReady: false,
+        rear: false,
+        framing: FRAMING_READINGS.optimal,
+      });
+    });
+    expect(screen.getByText('מיקום מושלם')).toBeTruthy();
   });
 
   it('flips camera mid-session via flipCamera, saves rear pref, and keeps set rep count intact', async () => {

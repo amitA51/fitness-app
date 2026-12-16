@@ -4,8 +4,13 @@
 // warning pill, and 44x44 quick toggles.
 import {
   Check,
+  CheckCircle2,
   DraftingCompass,
+  Maximize2,
+  Minimize2,
+  MoveHorizontal,
   PictureInPicture2,
+  Spline,
   Sun,
   SunDim,
   SwitchCamera,
@@ -16,6 +21,7 @@ import { type ReactNode, memo, useMemo } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ViewVote } from '../../services/formCheck/analyser';
 import { type SetFormRepInput, computeSetFormScore } from '../../services/formCheck/formScore';
+import type { FramingReading } from '../../services/formCheck/framing';
 import type { LightingReading, SignalBars } from '../../services/formCheck/lighting';
 import { type MoveKind, PRIMARY_ANGLE_JOINTS } from '../../services/formCheck/rules';
 import type { LiveTelemetry } from '../../services/formCheck/session';
@@ -53,12 +59,17 @@ export interface FormCheckHudBarProps {
   signalBars?: SignalBars | null;
   /** Optional live ambient lighting reading from lighting.ts. */
   lighting?: LightingReading | null;
+  /** Optional debounced real-time smart framing & distance reading from framing.ts. */
+  framing?: FramingReading | null;
   /** Demo PiP toggle state & handler. */
   showDemoPip: boolean;
   onToggleDemoPip: () => void;
   /** Optional target posture ghost overlay toggle state & handler (opt-in). */
   showGhost?: boolean;
   onToggleGhost?: () => void;
+  /** Optional live bar-path / joint trajectory trail toggle state & handler (opt-in). */
+  showBarPath?: boolean;
+  onToggleBarPath?: () => void;
   /** Joint angles / skeleton visibility toggle state & handler. */
   showAngles: boolean;
   onToggleAngles: () => void;
@@ -146,10 +157,13 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     symmetryPct,
     signalBars,
     lighting,
+    framing,
     showDemoPip,
     onToggleDemoPip,
     showGhost = false,
     onToggleGhost,
+    showBarPath = false,
+    onToggleBarPath,
     showAngles,
     onToggleAngles,
     rearCamera,
@@ -172,6 +186,7 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     const resolvedSignalBars =
       signalBars !== undefined ? signalBars : (telemetry?.signalBars ?? null);
     const resolvedLighting = lighting !== undefined ? lighting : (telemetry?.lighting ?? null);
+    const resolvedFramingReading = framing !== undefined ? framing : (telemetry?.framing ?? null);
 
     const computed = useMemo(() => {
       if (liveScore !== undefined) {
@@ -229,6 +244,9 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
       resolvedLighting != null &&
       (resolvedLighting.quality === 'dark' || resolvedLighting.quality === 'overexposed') &&
       Boolean(resolvedLighting.hintHe);
+
+    const showFramingPill =
+      resolvedFramingReading != null && (!resolvedFramingReading.isOptimal || !resolvedFraming);
 
     const rootCls = [layout === 'overlay' ? 'fc-hud-overlay' : 'fc-hud-inline', className ?? '']
       .filter(Boolean)
@@ -334,6 +352,16 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </HudIconButton>
           )}
 
+          {onToggleBarPath && (
+            <HudIconButton
+              label={showBarPath ? 'הסתרת מסלול התנועה' : 'הצגת מסלול התנועה'}
+              pressed={showBarPath}
+              onClick={onToggleBarPath}
+            >
+              <Spline size={18} strokeWidth={2.1} aria-hidden />
+            </HudIconButton>
+          )}
+
           <HudIconButton
             label={showAngles ? 'הסתרת זוויות ושלד' : 'הצגת זוויות ושלד'}
             pressed={showAngles}
@@ -367,6 +395,52 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </HudIconButton>
           )}
         </div>
+
+        {showFramingPill && resolvedFramingReading && (
+          <output
+            aria-live="polite"
+            data-framing-status={resolvedFramingReading.status}
+            className={`fc-hud-pill fc-hud-framing ${
+              resolvedFramingReading.isOptimal
+                ? 'fc-hud-framing--optimal'
+                : 'fc-hud-framing--adjust'
+            }`}
+          >
+            {resolvedFramingReading.status === 'optimal' && (
+              <CheckCircle2
+                size={14}
+                strokeWidth={2.3}
+                aria-hidden
+                style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+              />
+            )}
+            {resolvedFramingReading.status === 'too_close' && (
+              <Minimize2
+                size={14}
+                strokeWidth={2.3}
+                aria-hidden
+                style={{ color: '#f59e0b', flexShrink: 0 }}
+              />
+            )}
+            {resolvedFramingReading.status === 'too_far' && (
+              <Maximize2
+                size={14}
+                strokeWidth={2.3}
+                aria-hidden
+                style={{ color: '#f59e0b', flexShrink: 0 }}
+              />
+            )}
+            {resolvedFramingReading.status === 'off_center' && (
+              <MoveHorizontal
+                size={14}
+                strokeWidth={2.3}
+                aria-hidden
+                style={{ color: '#f59e0b', flexShrink: 0 }}
+              />
+            )}
+            <span>{resolvedFramingReading.labelHe}</span>
+          </output>
+        )}
 
         {showLightingWarning && resolvedLighting?.hintHe && (
           <output aria-live="polite" className="fc-hud-pill fc-hud-lighting">

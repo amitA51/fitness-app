@@ -109,6 +109,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
               seconds: hold ? total : undefined,
               result: resultLine(r),
               faults: faultsOf(hold ? [r.cues.map((c) => c.id)] : r.reps.map((x) => x.faults)),
+              ...(!hold && r.barPath ? { barPath: r.barPath } : {}),
             });
           }
           setPhase('done');

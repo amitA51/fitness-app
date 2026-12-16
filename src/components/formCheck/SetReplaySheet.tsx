@@ -7,6 +7,7 @@ import { computeSetFormScore } from '../../services/formCheck/formScore';
 import { RULE, type RuleId } from '../../services/formCheck/rules';
 import type { RecordedRep } from '../../services/formCheck/session';
 import { ModalOverlay } from '../ui/ModalOverlay';
+import { BarPathPlot } from './BarPathPlot';
 import { RepTimeline } from './RepTimeline';
 import { INK, hebrewOf } from './formCheckHelpers';
 import { PillButton } from './formCheckUi';
@@ -340,6 +341,8 @@ const SetReplaySheetBody = memo<SheetBodyProps>(
             </div>
           </div>
         </div>
+
+        <BarPathPlot reps={reps} variant="stage" />
 
         {reps.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

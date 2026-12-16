@@ -11,6 +11,7 @@
 import { logger } from '../../utils/logger';
 import { safeJsonParseOr } from '../../utils/safeJson';
 import type { SetEvent } from './analyser';
+import { type SetBarPathSummary, sanitizeSetBarPathSummary } from './barPath';
 import { RULE, type RuleId, holdSummary, summary } from './rules';
 
 export const FORM_CHECK_HISTORY_KEY = 'form_check_history_v1';
@@ -48,6 +49,8 @@ export interface FormCheckEntry {
   readonly set?: number;
   /** Live sets: a warm-up set (not counted as a set of the exercise). */
   readonly warmup?: boolean;
+  /** Compact downsampled bar-path / joint trajectory summary (Rep 1 vs Final Rep). */
+  readonly barPath?: SetBarPathSummary;
 }
 
 /** Which set of the workout a live check belongs to. */
@@ -80,16 +83,21 @@ export function readFormCheckHistory(): FormCheckEntry[] {
   const parsed = safeJsonParseOr<unknown>(stored, []);
   if (!Array.isArray(parsed)) return [];
   const known = (id: unknown): id is RuleId => typeof id === 'string' && id in RULE;
-  return parsed.filter(isEntry).map((e) => ({
-    ...e,
-    faults: e.faults.filter(known),
-    repFaults: Array.isArray(e.repFaults)
-      ? e.repFaults.map((f) => (Array.isArray(f) ? f.filter(known) : []))
-      : undefined,
-    repS: Array.isArray(e.repS) ? e.repS.filter((s) => typeof s === 'number') : undefined,
-    set: typeof e.set === 'number' && e.set > 0 ? e.set : undefined,
-    warmup: e.warmup === true ? true : undefined,
-  }));
+  return parsed.filter(isEntry).map((e) => {
+    const { barPath: rawBarPath, ...rest } = e;
+    const barPath = sanitizeSetBarPathSummary(rawBarPath);
+    return {
+      ...rest,
+      faults: e.faults.filter(known),
+      repFaults: Array.isArray(e.repFaults)
+        ? e.repFaults.map((f) => (Array.isArray(f) ? f.filter(known) : []))
+        : undefined,
+      repS: Array.isArray(e.repS) ? e.repS.filter((s) => typeof s === 'number') : undefined,
+      set: typeof e.set === 'number' && e.set > 0 ? e.set : undefined,
+      warmup: e.warmup === true ? true : undefined,
+      ...(barPath ? { barPath } : {}),
+    };
+  });
 }
 
 /**
@@ -169,6 +177,34 @@ export function liveSetEntry(
   const durations = reps.flatMap((p) => p.repMs ?? []);
   const unclearRep = reps.flatMap((p) => p.repMs?.map((_, i) => p.repUnclear?.[i] === true) ?? []);
   const clearS = durations.length === count ? durations.filter((_, i) => !unclearRep[i]) : [];
+  const barPaths = reps.map((p) => p.barPath).filter((bp): bp is SetBarPathSummary => bp != null);
+  let mergedBarPath: SetBarPathSummary | undefined;
+  if (barPaths.length === 1) {
+    mergedBarPath = barPaths[0];
+  } else if (barPaths.length > 1) {
+    const firstBp = barPaths[0];
+    const lastBp = barPaths[barPaths.length - 1];
+    if (firstBp && lastBp) {
+      let totalRepCount = 0;
+      let driftWeighted = 0;
+      let straightWeighted = 0;
+      for (const bp of barPaths) {
+        const w = Math.max(1, bp.repCount);
+        totalRepCount += w;
+        driftWeighted += bp.avgHorizontalDriftPct * w;
+        straightWeighted += bp.avgStraightnessScore * w;
+      }
+      const tailRep = lastBp.lastRep ?? lastBp.firstRep;
+      mergedBarPath = {
+        anchor: firstBp.anchor,
+        firstRep: firstBp.firstRep,
+        ...(tailRep ? { lastRep: tailRep } : {}),
+        avgHorizontalDriftPct: Math.round((driftWeighted / totalRepCount) * 10) / 10,
+        avgStraightnessScore: Math.round(straightWeighted / totalRepCount),
+        repCount: totalRepCount,
+      };
+    }
+  }
   return {
     at,
     exercise,
@@ -180,6 +216,7 @@ export function liveSetEntry(
     ...(clearS.length ? { repS: clearS.map((ms) => Math.round(ms / 100) / 10) } : {}),
     judged,
     unclear,
+    ...(mergedBarPath ? { barPath: mergedBarPath } : {}),
     ...where,
   };
 }

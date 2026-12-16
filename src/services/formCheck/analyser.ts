@@ -18,6 +18,7 @@
 // rep timeline; the idea, not the code).
 // ============================================================================
 
+import type { RepBarPathSummary, SetBarPathSummary } from './barPath';
 import {
   BODY_POINTS,
   type JointKey,
@@ -166,6 +167,8 @@ export interface RepEvent {
   readonly unclear: boolean;
   /** False when only counted (legs out of frame): technique was not checked. */
   readonly judged: boolean;
+  /** Optional downsampled bar-path / joint trajectory summary for this rep (populated by session). */
+  readonly barPath?: RepBarPathSummary;
 }
 
 export type SetEvent =
@@ -185,6 +188,8 @@ export type SetEvent =
       readonly unclear?: number;
       /** Per kept rep: partly out of view (aligned with `faults`). */
       readonly repUnclear?: boolean[];
+      /** Optional compact set bar-path summary (Rep 1 vs Final Rep, populated by session). */
+      readonly barPath?: SetBarPathSummary;
     }
   | {
       readonly type: 'set';

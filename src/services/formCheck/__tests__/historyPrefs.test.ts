@@ -132,6 +132,49 @@ describe('form check history', () => {
       faultsOfSet({ type: 'set', mode: 'reps', reps: 2, faults: [['heel'], ['depth']], text: '' })
     ).toEqual(['depth', 'heel']);
   });
+
+  it('persists compact barPath summaries through liveSetEntry and sanitizes corrupt entries', () => {
+    const bp = {
+      anchor: 'torso' as const,
+      firstRep: {
+        points: [
+          { x: 0.5, y: 0.3 },
+          { x: 0.51, y: 0.6 },
+        ],
+        horizontalDriftPct: 4.2,
+        straightnessScore: 95,
+      },
+      lastRep: {
+        points: [
+          { x: 0.5, y: 0.3 },
+          { x: 0.55, y: 0.59 },
+        ],
+        horizontalDriftPct: 16.4,
+        straightnessScore: 81,
+      },
+      avgHorizontalDriftPct: 10.3,
+      avgStraightnessScore: 88,
+      repCount: 4,
+    };
+    const ev: SetEvent = {
+      type: 'set',
+      mode: 'reps',
+      reps: 4,
+      faults: [[], [], [], []],
+      text: '4 חזרות, כולן טובות',
+      barPath: bp,
+    };
+    const saved = liveSetEntry('סקוואט', '2026-12-16T10:00:00Z', [ev]);
+    expect(saved?.barPath).toEqual(bp);
+    if (saved) saveFormCheck(saved);
+    expect(readFormCheckHistory()[0]?.barPath).toEqual(bp);
+
+    localStorage.setItem(
+      FORM_CHECK_HISTORY_KEY,
+      JSON.stringify([{ ...saved, barPath: { anchor: 'bad' } }])
+    );
+    expect(readFormCheckHistory()[0]?.barPath).toBeUndefined();
+  });
 });
 
 describe('form check preferences', () => {
@@ -144,6 +187,7 @@ describe('form check preferences', () => {
       showAngles: true,
       showDemoPip: true,
       showGhost: false,
+      showBarPath: false,
     });
   });
 
@@ -156,6 +200,7 @@ describe('form check preferences', () => {
       showAngles: false,
       showDemoPip: false,
       showGhost: true,
+      showBarPath: true,
     });
     expect(readFormCheckPrefs()).toEqual({
       voice: 'mute',
@@ -165,6 +210,7 @@ describe('form check preferences', () => {
       showAngles: false,
       showDemoPip: false,
       showGhost: true,
+      showBarPath: true,
     });
     localStorage.setItem(
       'form_check_prefs_v1',
@@ -176,6 +222,7 @@ describe('form check preferences', () => {
         showAngles: null,
         showDemoPip: 'off',
         showGhost: 'on',
+        showBarPath: 'yes',
       })
     );
     expect(readFormCheckPrefs()).toEqual({
@@ -186,6 +233,7 @@ describe('form check preferences', () => {
       showAngles: true,
       showDemoPip: true,
       showGhost: false,
+      showBarPath: false,
     });
   });
 
@@ -199,6 +247,7 @@ describe('form check preferences', () => {
       showAngles: true,
       showDemoPip: true,
       showGhost: false,
+      showBarPath: false,
     });
   });
 });

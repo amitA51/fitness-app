@@ -1,9 +1,14 @@
 // CameraReviewCard — on the workout summary: what the camera saw, per exercise.
 // Sets and reps it counted, Form Accuracy Score % with an RTL-aware visual bar,
-// how many reps had no remark, recurring faults, and last-set tempo.
+// how many reps had no remark, recurring faults, last-set tempo, Bar Path plot,
+// and 1-tap shareable 4:5 Obsidian Form Report Card.
 // Pure scoring helpers live in `cameraReviewUtils.ts` for clean Fast Refresh.
-import { Camera, Check, CircleAlert, Timer } from 'lucide-react';
-import { type ReactNode, memo, useMemo } from 'react';
+import { Camera, Check, CircleAlert, Download, Share2, Timer } from 'lucide-react';
+import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  canNativeShareFormCard,
+  shareOrDownloadFormReportCard,
+} from '../../services/formCheck/formReportCard';
 import type { FormCheckEntry } from '../../services/formCheck/history';
 import {
   type ExerciseReview,
@@ -14,7 +19,13 @@ import {
   reviewChecks,
   tempoText,
 } from '../../services/formCheck/workoutReview';
-import { GRADE_LABEL_HE, exerciseAccuracyScore } from './cameraReviewUtils';
+import { BarPathPlot } from './BarPathPlot';
+import {
+  GRADE_LABEL_HE,
+  buildReviewReportCardData,
+  exerciseAccuracyScore,
+  latestBarPathOf,
+} from './cameraReviewUtils';
 import { hebrewOf } from './formCheckHelpers';
 import './formCheck.css';
 
@@ -51,8 +62,44 @@ function ExerciseBlock({
   const tempo = tempoText(review);
   const countOnly = countOnlyText(review);
   const accuracy = useMemo(() => exerciseAccuracyScore(review, entries), [review, entries]);
+  const barPath = useMemo(() => latestBarPathOf(entries), [entries]);
+  const canNativeShare = useMemo(() => canNativeShareFormCard(), []);
+  const [exportStatus, setExportStatus] = useState<'idle' | 'busy' | 'shared' | 'downloaded'>(
+    'idle'
+  );
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const title = hebrewOf(review.exercise);
   const isWork = accuracy?.grade === 'work';
+
+  useEffect(
+    () => () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    },
+    []
+  );
+
+  const handleShareReport = useCallback(async () => {
+    if (exportStatus === 'busy') return;
+    setExportStatus('busy');
+    const payload = buildReviewReportCardData(review, entries, accuracy);
+    const result = await shareOrDownloadFormReportCard(payload);
+    if (result === 'shared' || result === 'downloaded') {
+      setExportStatus(result);
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => setExportStatus('idle'), 2600);
+    } else {
+      setExportStatus('idle');
+    }
+  }, [accuracy, entries, exportStatus, review]);
+
+  const shareLabel =
+    exportStatus === 'shared'
+      ? 'הדוח שותף'
+      : exportStatus === 'downloaded'
+        ? 'הדוח הורד'
+        : canNativeShare
+          ? 'שיתוף דוח טכניקה'
+          : 'הורדת דוח טכניקה';
 
   return (
     <div className={`fc-review-block ${separated ? 'fc-review-block--separated' : ''}`.trim()}>
@@ -150,6 +197,25 @@ function ExerciseBlock({
           </Line>
         )}
       </ul>
+
+      {barPath && <BarPathPlot summary={barPath} variant="card" />}
+
+      <div className="fc-review-actions">
+        <button
+          type="button"
+          onClick={() => void handleShareReport()}
+          disabled={exportStatus === 'busy'}
+          aria-label={`${canNativeShare ? 'שיתוף' : 'הורדת'} דוח טכניקה ל${title}`}
+          className="fc-btn-press fc-share-report-btn"
+        >
+          {canNativeShare ? (
+            <Share2 size={15} aria-hidden="true" />
+          ) : (
+            <Download size={15} aria-hidden="true" />
+          )}
+          <span>{shareLabel}</span>
+        </button>
+      </div>
     </div>
   );
 }

@@ -17,12 +17,22 @@ import {
   createAnalyser,
 } from './analyser';
 import {
+  type BarPathLiveRing,
+  type RepBarPathSummary,
+  type SetBarPathSummary,
+  barPathAnchorMode,
+  createBarPathTracer,
+  drawLiveBarPath,
+  summarizeSetBarPath,
+} from './barPath';
+import {
   EXERCISE_GUIDES,
   type Point2D,
   STICK_BONES,
   STICK_JOINT_KEYS,
   type StickJointKey,
 } from './exerciseGuides';
+import { type FramingReading, type FramingStatus, createFramingDetector } from './framing';
 import { BONES, DOTS, type Landmark, P } from './geometry';
 import {
   type LightingReading,
@@ -56,6 +66,8 @@ const IDLE_FRAME_MS = 90;
 const TELEMETRY_INTERVAL_MS = 100;
 /** Fallback warning accent (matches --fs-warn in light mode) when CSS token is unavailable. */
 const DEFAULT_WARN_COLOR = '#e26e3f';
+/** Warm amber accent for live framing corner brackets while adjusting distance/centering. */
+const FRAMING_AMBER_COLOR = '#f59e0b';
 /** Upper-body-only families whose framing brackets check torso + arms instead of full legs. */
 const UPPER_FRAMING_KINDS: ReadonlySet<MoveKind> = new Set(['raise', 'shrugs', 'pullup']);
 const FLOOR_GHOST_KINDS: ReadonlySet<MoveKind> = new Set([
@@ -455,19 +467,28 @@ function isBodyAlignedForFraming(
   return [11, 23, 25, 27].every(seen) || [12, 24, 26, 28].every(seen);
 }
 
-/** Pre-set viewfinder corner brackets: mint when framed, soft white while adjusting. */
+/** Pre-set viewfinder corner brackets: amber while adjusting, mint green when optimal. */
 function drawFramingBrackets(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   aligned: boolean,
-  color: string
+  color: string,
+  framingStatus?: FramingStatus | null
 ) {
   const padX = Math.max(18, W * 0.08);
   const padY = Math.max(18, H * 0.07);
   const arm = Math.max(24, Math.min(W, H) * 0.085);
+  let strokeColor: string;
+  if (framingStatus === 'optimal') {
+    strokeColor = color;
+  } else if (framingStatus != null) {
+    strokeColor = FRAMING_AMBER_COLOR;
+  } else {
+    strokeColor = aligned ? color : 'rgba(255,255,255,0.45)';
+  }
   ctx.save();
-  ctx.strokeStyle = aligned ? color : 'rgba(255,255,255,0.45)';
+  ctx.strokeStyle = strokeColor;
   ctx.lineWidth = Math.max(2.5, Math.min(W, H) / 160);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -626,10 +647,18 @@ export interface PainterFrameState {
   readonly peakDepth?: number | null;
   readonly primaryAngleDeg?: number | null;
   readonly framingReady?: boolean;
+  /** Debounced smart framing status for dynamic amber -> mint corner brackets. */
+  readonly framingStatus?: FramingStatus | null;
   readonly showSkeleton?: boolean;
   readonly showAngles?: boolean;
   /** Project translucent dashed target-posture alignment ghost on canvas. */
   readonly showGhost?: boolean;
+  /** Draw glowing live bar-path / joint trajectory trail on canvas. */
+  readonly showBarPath?: boolean;
+  /** Pre-allocated zero-GC ring buffer view for bar-path trail rendering. */
+  readonly barPathRing?: BarPathLiveRing | null;
+  /** Current frame timestamp (ms) used to fade the live bar-path trail. */
+  readonly nowMs?: number;
   readonly mirror?: boolean;
   readonly warnColor?: string;
 }
@@ -677,8 +706,18 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
     if (!W || !H) return;
 
     const warnColor = state?.warnColor ?? DEFAULT_WARN_COLOR;
-    if (state?.framingReady === false) {
-      drawFramingBrackets(ctx, W, H, isBodyAlignedForFraming(lm, state.kind), color);
+    const showBrackets =
+      state?.framingReady === false ||
+      (state?.framingStatus != null && state.framingStatus !== 'optimal');
+    if (showBrackets) {
+      drawFramingBrackets(
+        ctx,
+        W,
+        H,
+        isBodyAlignedForFraming(lm, state?.kind),
+        color,
+        state?.framingStatus
+      );
     }
     if (!lm) {
       smoothGhostAnchor = null;
@@ -818,6 +857,17 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
       }
     }
 
+    if (state?.showBarPath && state.barPathRing && state.barPathRing.count >= 2) {
+      drawLiveBarPath(
+        ctx,
+        W,
+        H,
+        state.barPathRing,
+        state.nowMs ?? state.barPathRing.lastTimestampMs,
+        color
+      );
+    }
+
     if (state?.showAngles !== false && state?.primaryAngleDeg != null && state?.kind) {
       const triple = pickPrimaryTriple(lm, state.kind);
       const arcColor = triple && faultJoints.has(triple[1]) ? warnColor : color;
@@ -852,12 +902,15 @@ export interface LiveTelemetry {
   readonly signalBars?: SignalBars;
   /** Zero-cost ~2 Hz ambient lighting assessment from the live video feed. */
   readonly lighting?: LightingReading | null;
+  /** Debounced (~600 ms) real-time smart framing & distance reading (~4 Hz). */
+  readonly framing?: FramingReading | null;
 }
 
 export interface CoachVisualOptions {
   readonly showSkeleton?: boolean;
   readonly showAngles?: boolean;
   readonly showGhost?: boolean;
+  readonly showBarPath?: boolean;
   readonly mirror?: boolean;
 }
 
@@ -898,10 +951,11 @@ export async function startLiveCoach(opts: {
   voiceMode: VoiceMode;
   /** Use the rear camera (someone else films). */
   rear?: boolean;
-  /** Initial visual overlay toggles (all default on except showGhost; mirror defaults to `!rear`). */
+  /** Initial visual overlay toggles (all default on except showGhost/showBarPath; mirror defaults to `!rear`). */
   showSkeleton?: boolean;
   showAngles?: boolean;
   showGhost?: boolean;
+  showBarPath?: boolean;
   warnColor?: string;
   callbacks?: CoachCallbacks;
   /** True once the caller no longer wants the camera (screen closed mid-load). */
@@ -1026,13 +1080,18 @@ export async function startLiveCoach(opts: {
   const landmarkSmoother = createLandmarkSmoother();
   const angleSmoother = createAngleSmoother();
   const lightingSampler = createLightingSampler();
+  const barPathTracer = createBarPathTracer();
+  const framingDetector = createFramingDetector();
   let lastLighting: LightingReading | null = null;
+  let lastFraming: FramingReading | null = null;
+  let setRepPaths: Array<RepBarPathSummary | null> = [];
   let lastPoseConfidence = 0;
   let lastSignalBars: SignalBars = 0;
   let visuals = {
     showSkeleton: opts.showSkeleton ?? true,
     showAngles: opts.showAngles ?? true,
     showGhost: opts.showGhost ?? false,
+    showBarPath: opts.showBarPath ?? false,
     mirror: !isRear,
   };
   let analyser: ReturnType<typeof createAnalyser> | null = null;
@@ -1048,9 +1107,13 @@ export async function startLiveCoach(opts: {
     peakDepth: number | null;
     primaryAngleDeg: number | null;
     framingReady: boolean;
+    framingStatus: FramingStatus | null;
     showSkeleton: boolean;
     showAngles: boolean;
     showGhost: boolean;
+    showBarPath: boolean;
+    barPathRing: BarPathLiveRing | null;
+    nowMs: number;
     mirror: boolean;
     warnColor: string;
   } = {
@@ -1059,9 +1122,13 @@ export async function startLiveCoach(opts: {
     peakDepth: null,
     primaryAngleDeg: null,
     framingReady: false,
+    framingStatus: null,
     showSkeleton: visuals.showSkeleton,
     showAngles: visuals.showAngles,
     showGhost: visuals.showGhost,
+    showBarPath: visuals.showBarPath,
+    barPathRing: null,
+    nowMs: 0,
     mirror: visuals.mirror,
     warnColor,
   };
@@ -1092,6 +1159,37 @@ export async function startLiveCoach(opts: {
     if (!running) return;
     if (hasRvfc) vfc = video.requestVideoFrameCallback(loop);
     else raf = requestAnimationFrame(loop);
+  };
+
+  const enrichBarPathEvents = (
+    events: readonly FormEvent[],
+    activeKind: MoveKind | null
+  ): FormEvent[] => {
+    if (!activeKind || events.length === 0) return [...events];
+    const aspect = canvas.height > 0 && canvas.width > 0 ? canvas.width / canvas.height : 1;
+    const out: FormEvent[] = [];
+    for (const e of events) {
+      if (e.type === 'rep') {
+        const repPath = barPathTracer.extractRep(e.startedAt, e.startedAt + e.durationMs, aspect);
+        setRepPaths.push(repPath);
+        out.push(repPath ? { ...e, barPath: repPath } : e);
+      } else if (e.type === 'set' && e.mode === 'reps') {
+        const droppedSet = new Set(e.dropped ?? []);
+        const kept: RepBarPathSummary[] = [];
+        for (let i = 0; i < setRepPaths.length; i++) {
+          if (droppedSet.has(i + 1)) continue;
+          const rp = setRepPaths[i];
+          if (rp) kept.push(rp);
+        }
+        setRepPaths = [];
+        const setBarPath = summarizeSetBarPath(kept, barPathAnchorMode(activeKind));
+        out.push(setBarPath ? { ...e, barPath: setBarPath } : e);
+      } else {
+        if (e.type === 'set') setRepPaths = [];
+        out.push(e);
+      }
+    }
+    return out;
   };
 
   const emit = (events: readonly FormEvent[]) => {
@@ -1164,6 +1262,7 @@ export async function startLiveCoach(opts: {
       poseConfidence: lastPoseConfidence,
       signalBars: lastSignalBars,
       lighting: lastLighting,
+      framing: lastFraming,
     });
   };
 
@@ -1196,13 +1295,16 @@ export async function startLiveCoach(opts: {
         on.onStatus?.('זיהוי התנועה נעצר. אפשר לסגור ולנסות שוב.');
         return;
       }
-      const events = analyser ? analyser.step(lm, now, model.world) : [];
-      if (import.meta.env.DEV) devTrace(now, lm, model.world, events);
+      const rawEvents = analyser ? analyser.step(lm, now, model.world) : [];
+      if (import.meta.env.DEV) devTrace(now, lm, model.world, rawEvents);
       lastLighting = lightingSampler.sample(video, now);
+      lastFraming = framingDetector.update(lm, current, now);
       const signal = computePoseConfidence(lm, current);
       lastPoseConfidence = signal.confidence;
       lastSignalBars = signal.bars;
       const visualLm = lm ? landmarkSmoother.smooth(lm, now) : null;
+      barPathTracer.push(visualLm ?? lm, current, now);
+      const events = enrichBarPathEvents(rawEvents, current);
       const rawAngle = analyser?.primaryAngleDeg ?? null;
       let smoothAngleDeg: number | null = null;
       if (rawAngle != null) {
@@ -1216,9 +1318,13 @@ export async function startLiveCoach(opts: {
       painterState.peakDepth = analyser?.peakDepth ?? null;
       painterState.primaryAngleDeg = smoothAngleDeg;
       painterState.framingReady = analyser?.framingReady ?? false;
+      painterState.framingStatus = lastFraming?.status ?? null;
       painterState.showSkeleton = visuals.showSkeleton;
       painterState.showAngles = visuals.showAngles;
       painterState.showGhost = visuals.showGhost;
+      painterState.showBarPath = visuals.showBarPath;
+      painterState.barPathRing = visuals.showBarPath ? barPathTracer.liveRing : null;
+      painterState.nowMs = now;
       painterState.mirror = visuals.mirror;
       draw(visualLm, depth, painterState);
       depthBeep(depth);
@@ -1241,7 +1347,8 @@ export async function startLiveCoach(opts: {
       return analyser?.reps ?? 0;
     },
     finishSet() {
-      const events = analyser ? analyser.endSet() : [];
+      const rawEvents = analyser ? analyser.endSet() : [];
+      const events = enrichBarPathEvents(rawEvents, watching);
       emit(events);
       return (events.find((e) => e.type === 'set') as SetEvent | undefined) ?? null;
     },
@@ -1253,6 +1360,10 @@ export async function startLiveCoach(opts: {
       voice.offset = 0;
       landmarkSmoother.reset();
       angleSmoother.reset();
+      barPathTracer.reset();
+      framingDetector.reset();
+      lastFraming = null;
+      setRepPaths = [];
       lastTelemetryAt = 0;
       lastActive = performance.now();
       draw(null);
@@ -1327,7 +1438,10 @@ export async function startLiveCoach(opts: {
           landmarkSmoother.reset();
           angleSmoother.reset();
           lightingSampler.reset();
+          barPathTracer.reset();
+          framingDetector.reset();
           lastLighting = null;
+          lastFraming = null;
           lastTelemetryAt = 0;
           lastActive = performance.now();
           if (hasRvfc) video.cancelVideoFrameCallback(vfc);
@@ -1350,6 +1464,7 @@ export async function startLiveCoach(opts: {
         showSkeleton: next.showSkeleton ?? visuals.showSkeleton,
         showAngles: next.showAngles ?? visuals.showAngles,
         showGhost: next.showGhost ?? visuals.showGhost,
+        showBarPath: next.showBarPath ?? visuals.showBarPath,
         mirror: next.mirror ?? visuals.mirror,
       };
     },
@@ -1358,6 +1473,10 @@ export async function startLiveCoach(opts: {
       pendingFlipRear = null;
       lastTime = -1;
       lightingSampler.reset();
+      barPathTracer.reset();
+      framingDetector.reset();
+      lastFraming = null;
+      setRepPaths = [];
       cancelAnimationFrame(raf);
       if (hasRvfc) video.cancelVideoFrameCallback(vfc);
       document.removeEventListener('visibilitychange', onVisible);
@@ -1388,6 +1507,8 @@ export interface RecordedRep {
   readonly unclear: boolean;
   /** False for count-only reps (technique not checked). */
   readonly judged: boolean;
+  /** Optional downsampled bar-path / joint trajectory summary for this rep. */
+  readonly barPath?: RepBarPathSummary;
 }
 
 export interface VideoResult {
@@ -1403,6 +1524,8 @@ export interface VideoResult {
   readonly lastStatus: string;
   /** The counted signal over time (for the movement timeline). */
   readonly trace: { t: number; v: number }[];
+  /** Optional compact bar-path summary (Rep 1 vs Final Rep) for the analysed clip. */
+  readonly barPath?: SetBarPathSummary;
 }
 
 /** Accumulates analyser events into a per-clip result (pure, testable). */
@@ -1454,13 +1577,20 @@ export function createRecorder(kind: MoveKind) {
       add(events, at);
     },
     add,
-    result: (): VideoResult => ({
-      ...r,
-      reps: [...r.reps],
-      cues: [...r.cues],
-      sets: [...r.sets],
-      trace: [...r.trace],
-    }),
+    result: (): VideoResult => {
+      const repPaths = r.reps
+        .map((rep) => rep.barPath)
+        .filter((bp): bp is RepBarPathSummary => bp != null);
+      const barPath = summarizeSetBarPath(repPaths, barPathAnchorMode(kind));
+      return {
+        ...r,
+        reps: [...r.reps],
+        cues: [...r.cues],
+        sets: [...r.sets],
+        trace: [...r.trace],
+        ...(barPath ? { barPath } : {}),
+      };
+    },
   };
 }
 
@@ -1473,6 +1603,7 @@ function toRecorded(e: RepEvent, n: number, at: number): RecordedRep {
     durationS,
     ...(e.eccentricMs != null ? { eccentricMs: e.eccentricMs } : {}),
     ...(e.concentricMs != null ? { concentricMs: e.concentricMs } : {}),
+    ...(e.barPath ? { barPath: e.barPath } : {}),
     faults: e.faults,
     detail: e.detail,
     unclear: e.unclear,
@@ -1546,6 +1677,9 @@ export async function analyseVideo(opts: {
   const warnColor = resolveWarnColor();
   const landmarkSmoother = createLandmarkSmoother();
   const angleSmoother = createAngleSmoother();
+  const barPathTracer = createBarPathTracer();
+  const aspect =
+    video.videoHeight > 0 && video.videoWidth > 0 ? video.videoWidth / video.videoHeight : 1;
   const t0 = performance.now();
   let finished = false;
   let last = -1;
@@ -1592,8 +1726,14 @@ export async function analyseVideo(opts: {
         finish();
         return;
       }
-      const events = analyser.step(lm, at * 1000, model.world);
+      const rawEvents = analyser.step(lm, at * 1000, model.world);
       const visualLm = lm ? landmarkSmoother.smooth(lm, at * 1000) : null;
+      barPathTracer.push(visualLm ?? lm, kind, at * 1000);
+      const events = rawEvents.map((e) => {
+        if (e.type !== 'rep') return e;
+        const repPath = barPathTracer.extractRep(e.startedAt, e.startedAt + e.durationMs, aspect);
+        return repPath ? { ...e, barPath: repPath } : e;
+      });
       const rawAngle = analyser.primaryAngleDeg;
       const smoothAngleDeg =
         rawAngle != null ? Math.round(angleSmoother.filter(rawAngle, at * 1000)) : null;

@@ -1,7 +1,9 @@
 // Pure catalog, search, history aggregation, and state reducer for FormLabPage.
 import { getBUILT_IN_EXERCISES } from '../../../data/builtInExercises';
 import { searchAliasesFor } from '../../../data/exercises/searchAliases';
+import type { SetBarPathSummary } from '../../../services/formCheck/barPath';
 import { EXERCISE_GUIDES } from '../../../services/formCheck/exerciseGuides';
+import type { FormReportCardData } from '../../../services/formCheck/formReportCard';
 import {
   type ExerciseFormTrend,
   type TrendDirection,
@@ -9,6 +11,11 @@ import {
 } from '../../../services/formCheck/formScore';
 import { type FormCheckEntry, readFormCheckHistory } from '../../../services/formCheck/history';
 import { KIND_SETUP, formCheckKindFor } from '../../../services/formCheck/moves';
+import {
+  TEMPO_MIN_REPS,
+  estimateRirFromSlowdown,
+  slowdownOf,
+} from '../../../services/formCheck/report';
 import { type CameraView, type MoveKind, RULE } from '../../../services/formCheck/rules';
 
 export type OverlayTab = 'live' | 'video';
@@ -223,6 +230,70 @@ export function buildCoachQuestion(group: ExerciseHistoryGroup): string {
     return `בדקתי את הטכניקה שלי ב${titleHe} במעבדת הטכניקה${scorePart}. איך להמשיך לשפר יציבות וטווח תנועה בתרגיל הזה?`;
   }
   return `בדקתי את הביצוע שלי ב${titleHe} במעבדת הטכניקה. אילו דגשי טכניקה חשובים כדאי לבדוק בסט הבא?`;
+}
+
+/** Latest bar-path trajectory summary stored across an exercise's history group, or null. */
+export function latestGroupBarPath(group: ExerciseHistoryGroup): SetBarPathSummary | null {
+  let best: { readonly ts: number; readonly bp: SetBarPathSummary } | null = null;
+  for (const e of group.entries) {
+    if (!e.barPath || e.barPath.firstRep.points.length < 2) continue;
+    const ts = Date.parse(e.at);
+    const safeTs = Number.isFinite(ts) ? ts : 0;
+    if (!best || safeTs >= best.ts) {
+      best = { ts: safeTs, bp: e.barPath };
+    }
+  }
+  return best?.bp ?? null;
+}
+
+/** Build shareable 4:5 Obsidian Form Report Card payload for an exercise history card. */
+export function buildHistoryReportCardData(group: ExerciseHistoryGroup): FormReportCardData {
+  const { titleHe, englishName, trend, entries, latestAt } = group;
+  const latestEntry = [...entries].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const repS = latestEntry?.repS?.filter((s) => Number.isFinite(s) && s > 0) ?? [];
+  const tempoAvgS =
+    repS.length > 0
+      ? Math.round((repS.reduce((a, b) => a + b, 0) / repS.length) * 100) / 100
+      : null;
+  const rir =
+    repS.length >= TEMPO_MIN_REPS
+      ? estimateRirFromSlowdown(Math.max(0, Math.round(slowdownOf(repS) * 100)))
+      : null;
+
+  const cleanReps =
+    trend.judgedReps > 0 && trend.cleanRepRate !== null
+      ? Math.round(trend.cleanRepRate * trend.judgedReps)
+      : undefined;
+
+  let takeawayHe: string;
+  if (trend.topFault) {
+    const rule = RULE[trend.topFault.id];
+    takeawayHe = `${rule.name} — ${rule.cue}`;
+  } else if (trend.latestScore !== null && trend.latestScore >= 90) {
+    takeawayHe = 'טכניקה נקייה ויציבה — המשיכו כך גם במשקלי העבודה הבאים';
+  } else if (trend.latestScore !== null) {
+    takeawayHe = 'שמרו על קצב אחיד ושליטה מלאה לאורך כל טווח התנועה';
+  } else {
+    takeawayHe = 'נספר מהזווית שצולמה — צלמו מהצד או מלפנים לקבלת ציון טכניקה';
+  }
+
+  return {
+    exerciseName: englishName ? `${titleHe} | ${englishName}` : titleHe,
+    score: trend.latestScore,
+    ...(cleanReps !== undefined && trend.judgedReps > 0
+      ? { cleanReps, judgedReps: trend.judgedReps }
+      : {}),
+    ...(latestEntry && !latestEntry.reps && (latestEntry.seconds ?? 0) > 0
+      ? { holdSeconds: latestEntry.seconds }
+      : {}),
+    ...(latestEntry && latestEntry.reps > 0 ? { totalReps: latestEntry.reps } : {}),
+    tempoAvgS,
+    rirEstimateHe: rir?.rirEstimateHe ?? null,
+    rirZone: rir?.zone ?? null,
+    barPath: latestGroupBarPath(group),
+    takeawayHe,
+    date: latestAt,
+  };
 }
 
 export function arrowTabIndex(

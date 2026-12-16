@@ -22,6 +22,8 @@ export interface FormCheckPrefs {
   readonly showDemoPip: boolean;
   /** Project the translucent target-posture alignment ghost on the live camera canvas (opt-in). */
   readonly showGhost: boolean;
+  /** Draw the live glowing bar-path / joint trajectory trail on the camera canvas (opt-in). */
+  readonly showBarPath: boolean;
 }
 
 const DEFAULTS: FormCheckPrefs = {
@@ -32,6 +34,7 @@ const DEFAULTS: FormCheckPrefs = {
   showAngles: true,
   showDemoPip: true,
   showGhost: false,
+  showBarPath: false,
 };
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
@@ -52,6 +55,7 @@ export function readFormCheckPrefs(): FormCheckPrefs {
     showAngles: typeof raw.showAngles === 'boolean' ? raw.showAngles : DEFAULTS.showAngles,
     showDemoPip: typeof raw.showDemoPip === 'boolean' ? raw.showDemoPip : DEFAULTS.showDemoPip,
     showGhost: typeof raw.showGhost === 'boolean' ? raw.showGhost : DEFAULTS.showGhost,
+    showBarPath: typeof raw.showBarPath === 'boolean' ? raw.showBarPath : DEFAULTS.showBarPath,
   };
 }
 

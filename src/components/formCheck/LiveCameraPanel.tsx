@@ -332,6 +332,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               durationS: e.durationMs / 1000,
               ...(e.eccentricMs != null ? { eccentricMs: e.eccentricMs } : {}),
               ...(e.concentricMs != null ? { concentricMs: e.concentricMs } : {}),
+              ...(e.barPath ? { barPath: e.barPath } : {}),
               faults: e.faults,
               detail: e.detail,
               unclear: e.unclear,
@@ -485,6 +486,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           showSkeleton: currentPrefs.showSkeleton,
           showAngles: currentPrefs.showAngles,
           showGhost: currentPrefs.showGhost,
+          showBarPath: currentPrefs.showBarPath,
           callbacks: {
             onStatus: (text) => dispatch({ type: 'SET_STATUS', status: text }),
             onEvent: handleEvent,
@@ -574,6 +576,13 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       coachRef.current?.setVisuals?.({ showGhost: next });
     }, [updatePrefs]);
 
+    const handleToggleBarPath = useCallback(() => {
+      const cur = prefsRef.current;
+      const next = !cur.showBarPath;
+      updatePrefs({ ...cur, showBarPath: next });
+      coachRef.current?.setVisuals?.({ showBarPath: next });
+    }, [updatePrefs]);
+
     const handleFlipCamera = useCallback(async () => {
       const coach = coachRef.current;
       if (!coach || flippingRef.current) return;
@@ -649,11 +658,13 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               rearCamera={prefs.rear}
               showDemoPip={prefs.showDemoPip}
               showGhost={prefs.showGhost}
+              showBarPath={prefs.showBarPath}
               showAngles={prefs.showAngles}
               canRecord={recordingSupported}
               recording={session.isRecording}
               onToggleDemoPip={handleToggleDemoPip}
               onToggleGhost={handleToggleGhost}
+              onToggleBarPath={handleToggleBarPath}
               onToggleAngles={handleToggleAngles}
               onFlipCamera={handleFlipCamera}
               onToggleRecord={handleToggleRecord}
