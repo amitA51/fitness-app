@@ -34,6 +34,7 @@ import { PacesCard } from './coach/PacesCard';
 import { TipsSection } from './coach/TipsSection';
 import { WeekCard } from './coach/WeekCard';
 import { GoalSheet } from './components/GoalSheet';
+import { PaceCalculatorSheet } from './components/PaceCalculatorSheet';
 import './cardio.css';
 import './coach/coach.css';
 
@@ -68,11 +69,12 @@ function CoachSkeleton() {
 
 export default function RunningCoachPage() {
   const navigate = useNavigate();
-  const { isFirstLoad, error, refreshData } = useData();
+  const { sessions, isFirstLoad, error, refreshData } = useData();
   // Omit fixed `now` so useRunningCoach's midnight rollover refreshes overnight tabs.
   const coach = useRunningCoach();
   const now = new Date();
   const [goalSheet, setGoalSheet] = useState<'edit' | 'new' | null>(null);
+  const [calcOpen, setCalcOpen] = useState(false);
 
   const goBack = useCallback(() => {
     const idx = (window.history.state as { idx?: number } | null)?.idx;
@@ -310,6 +312,7 @@ export default function RunningCoachPage() {
                   reference={coach.reference}
                   hrMax={coach.hrMax}
                   now={now}
+                  onOpenCalculator={() => setCalcOpen(true)}
                 />
               </div>
 
@@ -328,6 +331,13 @@ export default function RunningCoachPage() {
         isOpen={goalSheet !== null}
         onClose={() => setGoalSheet(null)}
         goal={goalSheet === 'edit' ? coach.goal : null}
+      />
+
+      <PaceCalculatorSheet
+        key={calcOpen ? 'calc-open' : 'calc-closed'}
+        isOpen={calcOpen}
+        onClose={() => setCalcOpen(false)}
+        sessions={sessions}
       />
     </div>
   );

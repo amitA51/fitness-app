@@ -115,6 +115,12 @@ describe('RunningCoachPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'מטרה חדשה' }));
     expect(screen.getByRole('dialog', { name: 'מטרה חדשה' })).toBeInTheDocument();
   });
+
+  it('opens the Pace Calculator sheet in one tap from the Running Coach', () => {
+    renderAt('/cardio/coach');
+    fireEvent.click(screen.getByRole('button', { name: /מחשבון קצב ומרוצים/ }));
+    expect(screen.getByRole('dialog', { name: 'מחשבון קצב ומרוצים' })).toBeInTheDocument();
+  });
 });
 
 describe('the coach card on /cardio', () => {
@@ -131,6 +137,13 @@ describe('the coach card on /cardio', () => {
 
     fireEvent.click(card);
     expect(screen.getByRole('heading', { name: 'הריצה הראשונה' })).toBeInTheDocument();
+  });
+
+  it('opens the Pace Calculator and renders the Gear Tracker card on /cardio', () => {
+    renderAt('/cardio');
+    expect(screen.getByRole('region', { name: 'מעקב נעלי ריצה' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /מחשבון קצב ומרוצים/ }));
+    expect(screen.getByRole('dialog', { name: 'מחשבון קצב ומרוצים' })).toBeInTheDocument();
   });
 
   it('counts only completed sessions in the week line', () => {

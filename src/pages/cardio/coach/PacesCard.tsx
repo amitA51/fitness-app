@@ -1,6 +1,7 @@
 // "הקצבים שלכם" — the five personal pace bands, where they come from, and the
 // easy heart-rate ceiling.
 
+import { Calculator } from 'lucide-react';
 import type { PaceBand, PaceBandId, PaceReference } from '../../../services/running/paceBands';
 import { UNIT_KM, formatClock, formatKm } from '../../../utils/cardio/format';
 import { EASY_HR_TOP, hebrewDayMonth, paceRangeText } from './coachFormat';
@@ -19,9 +20,10 @@ interface PacesCardProps {
   reference: PaceReference | null;
   hrMax: { hrMax: number; measured: boolean } | null;
   now: Date;
+  onOpenCalculator?: () => void;
 }
 
-export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
+export function PacesCard({ bands, reference, hrMax, now, onOpenCalculator }: PacesCardProps) {
   return (
     <section className="rc-card" aria-labelledby="rc-paces-h">
       <h2 id="rc-paces-h" className="rc-title">
@@ -86,6 +88,17 @@ export function PacesCard({ bands, reference, hrMax, now }: PacesCardProps) {
           </span>
           {hrMax.measured ? '.' : ' (לפי הגיל, הערכה שעלולה לטעות ב-10 פעימות לכל כיוון).'}
         </p>
+      )}
+
+      {onOpenCalculator && (
+        <button
+          type="button"
+          className="cta-secondary focus-ring min-h-[44px]"
+          onClick={onOpenCalculator}
+        >
+          <Calculator size={16} aria-hidden="true" />
+          מחשבון קצב ומרוצים
+        </button>
       )}
     </section>
   );

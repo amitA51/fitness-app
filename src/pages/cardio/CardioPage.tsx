@@ -4,7 +4,7 @@
 // Desktop uses a balanced 12-col wide split: activity tile grid + CTAs on
 // inline-start; weekly cardio KPIs + Running Coach hub on inline-end.
 
-import { Activity, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
+import { Activity, Calculator, ChevronLeft, Clock, Flame, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SegmentedArcGauge } from '../../components/atmospheric/SegmentedArcGauge';
@@ -18,6 +18,8 @@ import { UNIT_KM, formatKm } from '../../utils/cardio/format';
 import { loggedActivities, weeklyCardio } from '../../utils/cardio/stats';
 import { CoachHubCard } from './coach/CoachHubCard';
 import { ActivityPicker } from './components/ActivityPicker';
+import { GearTrackerCard } from './components/GearTrackerCard';
+import { PaceCalculatorSheet } from './components/PaceCalculatorSheet';
 import { pendingLiveActivity } from './live/useLiveTracker';
 import './cardio.css';
 
@@ -40,6 +42,7 @@ export default function CardioPage() {
   const week = useWeekCardio();
   const top = useMemo(() => mostUsedActivities(loggedActivities(sessions)), [sessions]);
   const [pending, setPending] = useState(pendingLiveActivity);
+  const [calcOpen, setCalcOpen] = useState(false);
 
   // Re-check pending live activity whenever the tab/app regains focus or
   // localStorage changes so finishing or discarding a run clears the banner.
@@ -222,9 +225,41 @@ export default function CardioPage() {
             </section>
 
             <CoachHubCard />
+
+            <button
+              type="button"
+              className="cardio-tool-trigger focus-ring"
+              onClick={() => setCalcOpen(true)}
+            >
+              <span className="cardio-tool-trigger-icon" aria-hidden="true">
+                <Calculator size={20} />
+              </span>
+              <span className="flex-1 grid gap-0.5 min-w-0">
+                <span className="font-bold text-[16px]" style={{ color: 'var(--fs-heading)' }}>
+                  מחשבון קצב ומרוצים
+                </span>
+                <span className="text-xs" style={{ color: 'var(--fs-muted)' }}>
+                  תחזית ריגל, אזורי אימון ופיצולי קצב
+                </span>
+              </span>
+              <ChevronLeft
+                size={20}
+                aria-hidden="true"
+                style={{ color: 'var(--fs-muted)', flexShrink: 0 }}
+              />
+            </button>
+
+            <GearTrackerCard sessions={sessions} />
           </div>
         </div>
       </div>
+
+      <PaceCalculatorSheet
+        key={calcOpen ? 'open' : 'closed'}
+        isOpen={calcOpen}
+        onClose={() => setCalcOpen(false)}
+        sessions={sessions}
+      />
     </div>
   );
 }

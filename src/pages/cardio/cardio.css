@@ -1091,3 +1091,476 @@ html.a11y-contrast-high .cardio-split-bar {
 .cardio-split-row[data-best="true"] .cardio-split-bar > span {
   background: var(--fs-accent);
 }
+
+/* ---- pace calculator & race predictor ------------------------------------- */
+
+.cardio-tool-trigger {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--fs-ink);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+html.dark .cardio-tool-trigger {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-tool-trigger:hover {
+    background: var(--color-surface-hover);
+    border-color: color-mix(in srgb, var(--fs-accent) 44%, var(--color-border));
+  }
+}
+
+.cardio-tool-trigger:active {
+  transform: scale(0.985);
+}
+
+.cardio-tool-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+  color: var(--fs-accent-text);
+}
+
+.cardio-calc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-xl);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.cardio-calc-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform
+    140ms var(--ease-out);
+}
+
+.cardio-calc-tab[aria-selected="true"] {
+  background: var(--fs-surface);
+  color: var(--fs-heading);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.cardio-calc-tab:active {
+  transform: scale(0.98);
+}
+
+.cardio-calc-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 32%, var(--color-border));
+}
+
+.cardio-vdot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cardio-pred-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardio-pred-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-xl);
+  background: var(--fs-surface-inset);
+  border: 1px solid var(--color-border);
+}
+
+.cardio-pred-row[data-reference="true"] {
+  background: color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface));
+  border-color: color-mix(in srgb, var(--fs-accent) 48%, var(--color-border));
+}
+
+.cardio-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-xl);
+  background: var(--fs-surface-inset);
+  border: 1px solid var(--color-border);
+  border-inline-start-width: 4px;
+}
+
+.cardio-zone-row[data-tone="easy"] {
+  border-inline-start-color: var(--fs-accent);
+}
+
+.cardio-zone-row[data-tone="marathon"] {
+  border-inline-start-color: var(--fs-accent-2);
+}
+
+.cardio-zone-row[data-tone="threshold"] {
+  border-inline-start-color: var(--atmo-amber-accent);
+}
+
+.cardio-zone-row[data-tone="interval"] {
+  border-inline-start-color: var(--fs-warn);
+}
+
+.cardio-zone-row[data-tone="repetition"] {
+  border-inline-start-color: var(--atmo-rose-accent);
+}
+
+.cardio-splits-scroll {
+  max-height: 296px;
+  overflow-y: auto;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface-inset);
+  overscroll-behavior: contain;
+}
+
+.cardio-splits-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--fs-ink);
+}
+
+.cardio-splits-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  background: var(--fs-surface-2);
+  color: var(--fs-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: start;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cardio-splits-table td {
+  padding: 9px 12px;
+  border-top: 1px solid var(--color-separator);
+}
+
+.cardio-splits-table tr[data-finish="true"] td {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  font-weight: 700;
+}
+
+.cardio-splits-table tr[data-halfway="true"] td {
+  background: color-mix(in srgb, var(--fs-accent-2) 10%, var(--fs-surface));
+}
+
+.cardio-split-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface);
+  color: var(--fs-link);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-split-mini-btn:hover {
+    background: var(--color-surface-hover);
+    border-color: color-mix(in srgb, var(--fs-accent) 44%, var(--color-border));
+  }
+}
+
+.cardio-split-mini-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---- running shoes / gear mileage tracker --------------------------------- */
+
+.cardio-gear-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .cardio-gear-card {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cardio-gear-bar {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  overflow: hidden;
+}
+
+.cardio-gear-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fs-accent);
+  transform-origin: var(--progress-fill-origin-inline-start);
+  transition: transform 280ms var(--ease-out), background-color 200ms ease;
+}
+
+.cardio-gear-bar-fill[data-status="warn"] {
+  background: var(--atmo-amber-accent);
+}
+
+.cardio-gear-bar-fill[data-status="replace"] {
+  background: var(--fs-warn);
+}
+
+.cardio-gear-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cardio-gear-badge[data-status="good"] {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  color: var(--fs-accent-text);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border));
+}
+
+.cardio-gear-badge[data-status="warn"] {
+  background: color-mix(in srgb, var(--atmo-amber-accent) 16%, var(--fs-surface));
+  color: var(--atmo-amber-text);
+  border: 1px solid color-mix(in srgb, var(--atmo-amber-accent) 44%, var(--color-border));
+}
+
+.cardio-gear-badge[data-status="replace"] {
+  background: color-mix(in srgb, var(--color-error) 14%, var(--fs-surface));
+  color: var(--color-error-fg);
+  border: 1px solid color-mix(in srgb, var(--color-error) 42%, var(--color-border));
+}
+
+.cardio-gear-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--fs-surface-inset);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-gear-action-btn:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+.cardio-gear-action-btn:active {
+  transform: scale(0.98);
+}
+
+.cardio-gear-retired-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--fs-surface-inset);
+  border: 1px solid var(--color-border);
+}
+
+/* ---- 4-state High Contrast overrides for Pace Calculator & Gear Tracker --- */
+
+html.high-contrast .cardio-tool-trigger,
+html.a11y-contrast-high .cardio-tool-trigger,
+html.high-contrast .cardio-gear-card,
+html.a11y-contrast-high .cardio-gear-card,
+html.high-contrast .cardio-pred-row,
+html.a11y-contrast-high .cardio-pred-row,
+html.high-contrast .cardio-zone-row,
+html.a11y-contrast-high .cardio-zone-row,
+html.high-contrast .cardio-calc-summary,
+html.a11y-contrast-high .cardio-calc-summary,
+html.high-contrast .cardio-gear-retired-row,
+html.a11y-contrast-high .cardio-gear-retired-row,
+html.high-contrast .cardio-splits-scroll,
+html.a11y-contrast-high .cardio-splits-scroll {
+  background: var(--fs-surface);
+  border-width: 2px;
+  box-shadow: none;
+}
+
+html.high-contrast .cardio-calc-tabs,
+html.a11y-contrast-high .cardio-calc-tabs {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .cardio-calc-tab[aria-selected="true"],
+html.a11y-contrast-high .cardio-calc-tab[aria-selected="true"] {
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  border-color: var(--nav-pill-bg);
+  box-shadow: none;
+}
+
+html.high-contrast .cardio-tool-trigger-icon,
+html.a11y-contrast-high .cardio-tool-trigger-icon,
+html.high-contrast .cardio-vdot-pill,
+html.a11y-contrast-high .cardio-vdot-pill,
+html.high-contrast .cardio-split-mini-btn,
+html.a11y-contrast-high .cardio-split-mini-btn,
+html.high-contrast .cardio-gear-action-btn,
+html.a11y-contrast-high .cardio-gear-action-btn {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .cardio-gear-bar,
+html.a11y-contrast-high .cardio-gear-bar {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+}
+
+html.high-contrast .cardio-gear-bar-fill[data-status="replace"],
+html.a11y-contrast-high .cardio-gear-bar-fill[data-status="replace"] {
+  background: var(--color-error);
+}
+
+html.high-contrast .cardio-gear-badge,
+html.a11y-contrast-high .cardio-gear-badge {
+  background: var(--fs-surface);
+  border-width: 2px;
+}
+
+html.high-contrast .cardio-splits-table tr[data-finish="true"] td,
+html.a11y-contrast-high .cardio-splits-table tr[data-finish="true"] td,
+html.high-contrast .cardio-splits-table tr[data-halfway="true"] td,
+html.a11y-contrast-high .cardio-splits-table tr[data-halfway="true"] td {
+  background: var(--fs-surface-2);
+}
+
+/* ---- Reduced motion for Pace Calculator & Gear Tracker -------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .cardio-tool-trigger,
+  .cardio-calc-tab,
+  .cardio-split-mini-btn,
+  .cardio-gear-bar-fill,
+  .cardio-gear-action-btn {
+    transition: none;
+  }
+  .cardio-tool-trigger:active,
+  .cardio-calc-tab:active,
+  .cardio-split-mini-btn:active,
+  .cardio-gear-action-btn:active {
+    transform: none;
+  }
+}
+
+html.reduce-motion .cardio-tool-trigger,
+html.reduce-motion .cardio-calc-tab,
+html.reduce-motion .cardio-split-mini-btn,
+html.reduce-motion .cardio-gear-bar-fill,
+html.reduce-motion .cardio-gear-action-btn,
+html.a11y-reduce-motion .cardio-tool-trigger,
+html.a11y-reduce-motion .cardio-calc-tab,
+html.a11y-reduce-motion .cardio-split-mini-btn,
+html.a11y-reduce-motion .cardio-gear-bar-fill,
+html.a11y-reduce-motion .cardio-gear-action-btn {
+  transition: none;
+}
+
+html.reduce-motion .cardio-tool-trigger:active,
+html.reduce-motion .cardio-calc-tab:active,
+html.reduce-motion .cardio-split-mini-btn:active,
+html.reduce-motion .cardio-gear-action-btn:active,
+html.a11y-reduce-motion .cardio-tool-trigger:active,
+html.a11y-reduce-motion .cardio-calc-tab:active,
+html.a11y-reduce-motion .cardio-split-mini-btn:active,
+html.a11y-reduce-motion .cardio-gear-action-btn:active {
+  transform: none;
+}
