@@ -204,8 +204,8 @@ describe('DeloadAdvisorCard', () => {
     );
 
     expect(screen.getByText('מומלץ שבוע דילואד (-35% נפח)')).toBeInTheDocument();
-    expect(screen.getByText('הורדת נפח ב-35%–40%')).toBeInTheDocument();
-    expect(screen.getByText('שמירה על משקלי עבודה קלים ב-10%–15%')).toBeInTheDocument();
-    expect(screen.getByText('טווח RIR 3–4')).toBeInTheDocument();
+    expect(screen.getByText(/הורדת נפח ב-.*35%–40%/)).toBeInTheDocument();
+    expect(screen.getByText(/שמירה על משקלי עבודה קלים ב-.*10%–15%/)).toBeInTheDocument();
+    expect(screen.getByText(/טווח RIR .*3–4/)).toBeInTheDocument();
   });
 });

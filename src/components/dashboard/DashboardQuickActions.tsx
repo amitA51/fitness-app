@@ -80,6 +80,17 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           },
         ]
       : []),
+    ...(hasQuickReadiness && onQuickLogRecovery && !hasRecoveryToday
+      ? [
+          {
+            id: 'quick-recovery',
+            label: 'דיווח מוכנות',
+            icon: Heart,
+            accent: true,
+            onClick: onQuickLogRecovery,
+          },
+        ]
+      : []),
     ...(onOpenFormLab
       ? [
           {
@@ -113,13 +124,13 @@ export const DashboardQuickActions = memo(function DashboardQuickActions({
           },
         ]
       : []),
-    ...(hasQuickReadiness && onQuickLogRecovery
+    ...(hasQuickReadiness && onQuickLogRecovery && hasRecoveryToday
       ? [
           {
             id: 'quick-recovery',
-            label: hasRecoveryToday ? 'עדכון מוכנות' : 'דיווח מוכנות',
+            label: 'עדכון מוכנות',
             icon: Heart,
-            accent: !hasRecoveryToday,
+            accent: false,
             onClick: onQuickLogRecovery,
           },
         ]

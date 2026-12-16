@@ -362,6 +362,14 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
           ? previousSet?.reps
           : undefined;
 
+    const baselineWeight = (currentSet.weight ?? 0) || (previousSet?.weight ?? 0);
+    const hasLowReadinessLoadCut =
+      showSuggestion &&
+      suggestion !== null &&
+      typeof suggestion.weight === 'number' &&
+      baselineWeight > 0 &&
+      suggestion.weight < baselineWeight;
+
     const powerTools = useExercisePowerTools({
       exercise,
       currentSet,
@@ -374,6 +382,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
       cardioActivity,
       timedHold,
       showCoachWeightMark,
+      suppressOverloadGoal: hasLowReadinessLoadCut,
       onUpdateSet,
       onPrependWarmupSets,
       onAddWarmupRamp,

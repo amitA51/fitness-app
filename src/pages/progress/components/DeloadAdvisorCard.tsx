@@ -33,6 +33,13 @@ function StatusIcon({ status }: { status: DeloadAdvisorStatus }) {
   }
 }
 
+const BIDI_RANGE_RE = /(\d+%?–\d+%?)/g;
+
+/** Wrap numeric ranges in Unicode LRI/PDI isolates so RTL text never flips 35%–40%. */
+function isolateBidiRanges(text: string): string {
+  return text.replace(BIDI_RANGE_RE, '\u2066$1\u2069');
+}
+
 export const DeloadAdvisorCard = memo(function DeloadAdvisorCard({
   sessions,
   trainingLoad,
@@ -158,8 +165,10 @@ export const DeloadAdvisorCard = memo(function DeloadAdvisorCard({
                         {index + 1}
                       </span>
                       <div className="pg-dl-step-body">
-                        <span className="pg-dl-step-title">{step.titleHe}</span>
-                        <span className="pg-dl-step-detail">{step.detailHe}</span>
+                        <span className="pg-dl-step-title">{isolateBidiRanges(step.titleHe)}</span>
+                        <span className="pg-dl-step-detail">
+                          {isolateBidiRanges(step.detailHe)}
+                        </span>
                       </div>
                     </li>
                   ))}

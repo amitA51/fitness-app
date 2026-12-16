@@ -222,13 +222,9 @@ const QuickReadinessSheetContent = memo(function QuickReadinessSheetContent({
               <div className="db-qr-preview-title">{band.title}</div>
               <div className="db-qr-preview-cue">{band.cue}</div>
             </div>
-            <div className="db-qr-score-badge">
-              <span dir="ltr" className="kinetic-number db-qr-score-num">
-                {previewScore.overall}
-              </span>
-              <span dir="ltr" className="kinetic-number db-qr-score-denom">
-                /100
-              </span>
+            <div dir="ltr" className="db-qr-score-badge">
+              <span className="kinetic-number db-qr-score-num">{previewScore.overall}</span>
+              <span className="kinetic-number db-qr-score-denom">/100</span>
             </div>
           </div>
 

@@ -219,15 +219,17 @@ export const ExerciseProgressionChart = memo(function ExerciseProgressionChart({
           <div className="ex-prog-footer flex items-center justify-between gap-2 text-xs">
             <span>
               התחלה: {fmtDate(delta.first.date) || delta.first.date} ·{' '}
-              <span className="ex-prog-endpoint-val kinetic-number font-semibold">
-                {`${formatWeight(delta.first.e1RM)} ק״ג`}
-              </span>
+              <span dir="ltr" className="ex-prog-endpoint-val kinetic-number font-semibold">
+                {formatWeight(delta.first.e1RM)}
+              </span>{' '}
+              <span className="ex-prog-endpoint-val font-semibold">ק״ג</span>
             </span>
             <span>
               אחרון: {fmtDate(delta.latest.date) || delta.latest.date} ·{' '}
-              <span className="ex-prog-endpoint-val kinetic-number font-semibold">
-                {`${formatWeight(delta.latest.e1RM)} ק״ג`}
-              </span>
+              <span dir="ltr" className="ex-prog-endpoint-val kinetic-number font-semibold">
+                {formatWeight(delta.latest.e1RM)}
+              </span>{' '}
+              <span className="ex-prog-endpoint-val font-semibold">ק״ג</span>
             </span>
           </div>
         </div>

@@ -53,7 +53,7 @@ export function DurationTriplet({
   return (
     <fieldset className="cardio-field cardio-fieldset">
       <legend className="cardio-label p-0 mb-1.5">{legend}</legend>
-      <div className="cardio-duration">
+      <div dir="ltr" className="cardio-duration">
         {TRIPLET_SPECS.map((spec, index) => (
           <div key={spec.key} className="contents">
             {index > 0 && (

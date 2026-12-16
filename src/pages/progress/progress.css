@@ -914,7 +914,7 @@
 
 .pg-hm-cell[data-selected="true"] {
   border-color: var(--fs-ink);
-  box-shadow: 0 0 0 1.5px var(--fs-surface), 0 0 0 3px var(--fs-ink);
+  box-shadow: 0 0 0 1px var(--fs-surface), 0 0 0 2px var(--fs-ink);
   z-index: 1;
 }
 
@@ -926,8 +926,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .pg-hm-cell:not(.pg-hm-cell--future):hover {
-    transform: scale(1.12);
+  .pg-hm-cell:not(.pg-hm-cell--future):not([data-selected="true"]):hover {
+    transform: scale(1.1);
     border-color: var(--fs-ink);
     z-index: 2;
   }

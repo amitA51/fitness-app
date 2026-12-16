@@ -53,6 +53,8 @@ export interface UseExercisePowerToolsParams {
   cardioActivity: CardioActivity | null;
   timedHold: boolean;
   showCoachWeightMark: boolean;
+  /** Suppresses upward overload chip when a low-readiness load-reduction banner is active. */
+  suppressOverloadGoal?: boolean | undefined;
   onUpdateSet: (field: 'weight' | 'reps', value: number) => void;
   onPrependWarmupSets?: ((sets: ReadonlyArray<WarmupSetPayload>) => void) | undefined;
   onAddWarmupRamp?: ((workingWeight: number) => void) | undefined;
@@ -71,6 +73,7 @@ export function useExercisePowerTools({
   cardioActivity,
   timedHold,
   showCoachWeightMark,
+  suppressOverloadGoal = false,
   onUpdateSet,
   onPrependWarmupSets,
   onAddWarmupRamp,
@@ -158,7 +161,8 @@ export function useExercisePowerTools({
       activeIsWarmup ||
       cardioActivity ||
       timedHold ||
-      showCoachWeightMark
+      showCoachWeightMark ||
+      suppressOverloadGoal
     ) {
       return null;
     }
@@ -174,6 +178,7 @@ export function useExercisePowerTools({
     cardioActivity,
     timedHold,
     showCoachWeightMark,
+    suppressOverloadGoal,
     previousSets,
     resolvedEquipment,
     exercise.name,

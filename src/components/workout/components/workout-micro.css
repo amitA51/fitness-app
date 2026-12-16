@@ -329,7 +329,7 @@ html.a11y-reduce-motion .rest-timer-arc-digits {
   min-inline-size: 0;
   min-block-size: 44px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
   gap: 4px;
   padding-inline: 8px;

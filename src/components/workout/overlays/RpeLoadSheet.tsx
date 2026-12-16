@@ -182,10 +182,8 @@ const RpeLoadSheetBody = memo<RpeLoadSheetBodyProps>(
         <div className="wpt-hero" data-testid="rpe-hero-card">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="wpt-hero-kicker truncate">{displayName} · עומס מומלץ לסט</span>
-            <span className="wpt-hero-badge" data-testid="rpe-hero-pct">
-              <span dir="ltr" className="kinetic-number">
-                {Math.round(result.percentage)}%
-              </span>
+            <span dir="ltr" className="wpt-hero-badge" data-testid="rpe-hero-pct">
+              <span className="kinetic-number">{Math.round(result.percentage)}%</span>
               <span>1RM</span>
             </span>
           </div>

@@ -121,13 +121,13 @@ export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
           }}
         />
 
-        {/* Row 1: Exercise name + muscle pill + coach weight + PR badge */}
+        {/* Row 1: Exercise name + muscle pill + PR badge (protected width so title never crushes on 390px) */}
         <div
-          className={`flex items-center justify-between flex-wrap gap-2 ${
-            isDesktop ? 'mb-2.5' : 'mb-2'
+          className={`flex items-start justify-between gap-2 ${
+            showCoachWeightMark || overloadGoal ? 'mb-1.5' : isDesktop ? 'mb-2.5' : 'mb-2'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <div className="min-w-0 flex flex-col">
               <span
                 className={`truncate min-w-0 font-bold leading-[1.15] tracking-[-0.02em] ${
@@ -166,20 +166,6 @@ export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
               </span>
             )}
           </div>
-          {showCoachWeightMark && (
-            <span
-              data-testid="coach-weight-mark"
-              className="shrink-0 px-2.5 py-[3px] rounded-full text-xs font-bold tracking-[-0.01em] whitespace-nowrap"
-              style={{
-                background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
-                border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
-                fontFamily: 'var(--font-body)',
-                color: 'var(--fs-link)',
-              }}
-            >
-              משקל מהמאמן
-            </span>
-          )}
           {prInfo && (
             <span
               dir="rtl"
@@ -194,66 +180,86 @@ export const ExerciseHeaderCard = memo<ExerciseHeaderCardProps>(
               {prInfo}
             </span>
           )}
-          {overloadGoal && (
-            <button
-              type="button"
-              onClick={overloadGoal.onApply}
-              aria-pressed={overloadGoal.applied}
-              aria-label={
-                overloadGoal.applied
-                  ? `היעד הוחל לסט הנוכחי: ${overloadGoal.target.label}`
-                  : overloadGoal.target.ariaLabel
-              }
-              data-testid="overload-target-pill"
-              data-strategy={overloadGoal.target.strategy}
-              className={`workout-overload-pill focus-ring${
-                overloadGoal.applied ? ' workout-overload-pill--applied' : ''
-              }`}
-            >
-              <span className="workout-overload-pill-inner">
-                {overloadGoal.applied ? (
-                  <Check
-                    size={13}
-                    strokeWidth={2.8}
-                    aria-hidden="true"
-                    style={{ color: 'var(--fs-accent-text)' }}
-                  />
-                ) : (
-                  <TrendingUp
-                    size={13}
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                    style={{ color: 'var(--fs-accent-text)' }}
-                  />
-                )}
-                <span className="workout-overload-pill-prefix">יעד היום:</span>
-                <span
-                  className="tabular-nums"
-                  style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
-                >
-                  {overloadGoal.target.targetWeight !== null ? (
-                    <>
-                      <span dir="ltr" className="kinetic-number">
-                        {formatWeightNumber(overloadGoal.target.targetWeight)}
-                      </span>{' '}
-                      ק״ג ×{' '}
-                      <span dir="ltr" className="kinetic-number">
-                        {overloadGoal.target.targetReps}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span dir="ltr" className="kinetic-number">
-                        {overloadGoal.target.targetReps}
-                      </span>{' '}
-                      חזרות
-                    </>
-                  )}
-                </span>
-              </span>
-            </button>
-          )}
         </div>
+
+        {/* Row 1b: Coach prescribed mark + progressive overload micro-target chip */}
+        {(showCoachWeightMark || overloadGoal) && (
+          <div className={`flex items-center flex-wrap gap-2 ${isDesktop ? 'mb-2.5' : 'mb-2'}`}>
+            {showCoachWeightMark && (
+              <span
+                data-testid="coach-weight-mark"
+                className="shrink-0 px-2.5 py-[3px] rounded-full text-xs font-bold tracking-[-0.01em] whitespace-nowrap"
+                style={{
+                  background: 'color-mix(in srgb, var(--fs-accent) 12%, var(--fs-surface))',
+                  border: '1px solid color-mix(in srgb, var(--fs-accent) 26%, transparent)',
+                  fontFamily: 'var(--font-body)',
+                  color: 'var(--fs-link)',
+                }}
+              >
+                משקל מהמאמן
+              </span>
+            )}
+            {overloadGoal && (
+              <button
+                type="button"
+                onClick={overloadGoal.onApply}
+                aria-pressed={overloadGoal.applied}
+                aria-label={
+                  overloadGoal.applied
+                    ? `היעד הוחל לסט הנוכחי: ${overloadGoal.target.label}`
+                    : overloadGoal.target.ariaLabel
+                }
+                data-testid="overload-target-pill"
+                data-strategy={overloadGoal.target.strategy}
+                className={`workout-overload-pill focus-ring${
+                  overloadGoal.applied ? ' workout-overload-pill--applied' : ''
+                }`}
+              >
+                <span className="workout-overload-pill-inner">
+                  {overloadGoal.applied ? (
+                    <Check
+                      size={13}
+                      strokeWidth={2.8}
+                      aria-hidden="true"
+                      style={{ color: 'var(--fs-accent-text)' }}
+                    />
+                  ) : (
+                    <TrendingUp
+                      size={13}
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                      style={{ color: 'var(--fs-accent-text)' }}
+                    />
+                  )}
+                  <span className="workout-overload-pill-prefix">יעד היום:</span>
+                  <span
+                    className="tabular-nums"
+                    style={{ fontFamily: 'var(--font-display)', color: 'var(--fs-heading)' }}
+                  >
+                    {overloadGoal.target.targetWeight !== null ? (
+                      <>
+                        <span dir="ltr" className="kinetic-number">
+                          {formatWeightNumber(overloadGoal.target.targetWeight)}
+                        </span>{' '}
+                        ק״ג ×{' '}
+                        <span dir="ltr" className="kinetic-number">
+                          {overloadGoal.target.targetReps}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span dir="ltr" className="kinetic-number">
+                          {overloadGoal.target.targetReps}
+                        </span>{' '}
+                        חזרות
+                      </>
+                    )}
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Desktop direct tool strip — surfaces warmup, RPE, plate calc, AI coach, swap, superset & timer inline */}
         {isDesktop && (
