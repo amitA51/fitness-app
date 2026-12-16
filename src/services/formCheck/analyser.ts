@@ -41,6 +41,7 @@ import {
 import { COUNT_JOINT, type CountedRep, type Point3, createJointCounter } from './jointCounter';
 import { type AnyKind, type Flag, type Joints, RUN_FRAMES, buildKind } from './kinds';
 import { KIND_SETUP } from './moves';
+import { createDescentTracker, createMedian3, meetsMinExcursion } from './repSignal';
 import {
   FAULT_JOINTS,
   type MoveKind,
@@ -93,8 +94,12 @@ const READY_FRAMES = 3;
  * closed.
  */
 const RETURN_SHARE = 0.75;
-/** A "rep" faster than this was jitter, not a rep. */
+/** A "rep" faster than this was jitter, not a rep (fast/bespoke moves). */
 const MIN_REP_MS = 250;
+/** Controlled resistance movements must last at least this long to count as a rep. */
+const CONTROLLED_MIN_REP_MS = 450;
+/** Cooldown after a controlled rep completes before entering the next rep. */
+const REFRACTORY_MS = 250;
 /**
  * A rep counts as "not seen clearly" (faults not judged) only when the
  * joints were lost for this long in one go, or for this share of the rep.
@@ -112,7 +117,17 @@ const VIEW_AGREE = 0.7;
 /** Families counted from any camera angle; their side-view faults are judged only side-on. */
 const ANY_VIEW: readonly MoveKind[] = ['curl'];
 /** Families whose first/last rep may be picking up / putting down the weight. */
-const TRIM: readonly MoveKind[] = ['curl'];
+const TRIM: readonly MoveKind[] = [
+  'curl',
+  'bench',
+  'press',
+  'bentrow',
+  'skull',
+  'pulldown',
+  'cablerow',
+  'pushdown',
+  'fly',
+];
 const LANDMARK_COUNT = 33;
 /** Count-only squats: shoulder drop, in standing torso lengths, to enter/leave a rep. */
 const COUNT_ONLY_ENTER = 0.4;
@@ -302,6 +317,7 @@ interface RepWrap {
   far: number;
   farAt: number;
   turned: boolean;
+  turnStreak: number;
   said: Set<RuleId>;
   unclear: boolean;
 }
@@ -359,6 +375,7 @@ export function createAnalyser(opts: {
   const HOLD = setup.hold;
   const partialPref = setup.partialBody;
   const BESPOKE = kind === 'squat' || kind === 'jumpsquat' || kind === 'raise' || kind === 'shrugs';
+  const SUPINE = kind === 'bench' || kind === 'skull';
   const anyView = ANY_VIEW.includes(kind);
   // How much each rep of this set moved (e.g. curl body swing): the first
   // reps are the trainee's own baseline for "more than usual".
@@ -379,10 +396,14 @@ export function createAnalyser(opts: {
   const views = createViewVote();
   const scopeStabilizer = createScopeStabilizer(500);
   const jc = !HOLD ? createJointCounter(COUNT_JOINT[kind]) : null;
+  const cycleMedian = createMedian3();
+  const descentTracker = createDescentTracker();
 
   // ---- mutable per-set state (reset by fresh()) ----
   let reps = 0;
   let phase: 'up' | 'down' = 'up';
+  let enterStreak = 0;
+  let exitStreak = 0;
   let rep: RepWrap | null = null;
   let squatRep: SquatRep | null = null;
   let raiseRep: RaiseRep | null = null;
@@ -453,6 +474,10 @@ export function createAnalyser(opts: {
   const fresh = (keepView: boolean) => {
     reps = 0;
     phase = 'up';
+    enterStreak = 0;
+    exitStreak = 0;
+    cycleMedian.reset();
+    descentTracker.reset();
     rep = null;
     squatRep = null;
     raiseRep = null;
@@ -689,7 +714,8 @@ export function createAnalyser(opts: {
     unclearSoFar: boolean,
     judged = true,
     far: number | null = null,
-    extremeAt: number | null = null
+    extremeAt: number | null = null,
+    minRepMs = MIN_REP_MS
   ): boolean => {
     phase = 'up';
     const duration = t - repStartAt;
@@ -697,7 +723,7 @@ export function createAnalyser(opts: {
     missMs = 0;
     missSince = null;
     // Too quick to be a real rep: a jitter spike crossed both thresholds.
-    if (duration < MIN_REP_MS) {
+    if (duration < minRepMs) {
       currentRepPeakDepth = null;
       return false;
     }
@@ -760,6 +786,33 @@ export function createAnalyser(opts: {
   /** Clearly seen, just past the bottom edge of the picture (≤ BOTTOM_SLACK). */
   const justBelow = (p: Landmark | undefined): boolean =>
     !!p && p.visibility >= 0.5 && p.y >= 0.99 && p.y < 1 + BOTTOM_SLACK && p.x > 0.01 && p.x < 0.99;
+
+  /** Standing upright (torso > 65° from horizontal with shoulder & hip clearly visible). */
+  const isStandingUpright = (lm: readonly Landmark[]): boolean => {
+    const uprightSide = (sIdx: number, hIdx: number): boolean => {
+      const s = lm[sIdx];
+      const h = lm[hIdx];
+      return ok(s, 0.65) && ok(h, 0.65) && horiz(s, h) > 65;
+    };
+    return uprightSide(P.ls, P.lh) || uprightSide(P.rs, P.rh);
+  };
+
+  /**
+   * Every visible arm has the wrist well below the shoulder (walking/standing
+   * with arms hanging down rather than lying supine holding weight overhead).
+   */
+  const armsHangingDown = (lm: readonly Landmark[]): boolean => {
+    const sideDown = (sIdx: number, wIdx: number): boolean | null => {
+      const s = lm[sIdx];
+      const w = lm[wIdx];
+      if (!ok(s) || !ok(w)) return null;
+      return w.y - s.y > 0.08;
+    };
+    const l = sideDown(P.ls, SIDE_INDEX.l.w);
+    const r = sideDown(P.rs, SIDE_INDEX.r.w);
+    if (l === null && r === null) return false;
+    return l !== false && r !== false;
+  };
 
   const take = (lm: readonly Landmark[], s: 'l' | 'r'): SideJoints => {
     const idx = SIDE_INDEX[s];
@@ -947,6 +1000,10 @@ export function createAnalyser(opts: {
       currentScope = scopeStabilizer.update(rawScopeNow, t);
       lastLm = null;
       lastWorld = null;
+      blockedSince = null;
+      enterStreak = 0;
+      exitStreak = 0;
+      if (rep) rep.turnStreak = 0;
       metric = null;
       symmetrySmooth = null;
       missed(t);
@@ -976,7 +1033,10 @@ export function createAnalyser(opts: {
     currentScope = scopeStabilizer.update(rawScopeNow, t);
     primaryAngleDeg = measurePrimaryAngle(lm);
     // Fed on every frame, so it knows the start position by the time it's needed.
-    const counted = jc ? jc.push(lm, world, t) : null;
+    // For supine moves (bench/skull), ignore upright walking / hanging-arm frames so
+    // walking to the bench never counts a phantom 3D rep.
+    const suppressJc = SUPINE && (isStandingUpright(lm) || (!anyMode && armsHangingDown(lm)));
+    const counted = jc && !suppressJc ? jc.push(lm, world, t) : null;
     if (anyMode) {
       symmetrySmooth = null;
       return anyAngle(lm, world, counted, t, out);
@@ -1003,6 +1063,9 @@ export function createAnalyser(opts: {
     const { j, hollowHasAnkle } = pickWithPartialFallback(lm, need, front, t);
     account(t, !!j);
     if (!j) {
+      enterStreak = 0;
+      exitStreak = 0;
+      if (rep) rep.turnStreak = 0;
       missed(t);
       if (stuck(t, out)) return out;
       if (HOLD && started && hold) {
@@ -1083,10 +1146,14 @@ export function createAnalyser(opts: {
    * engages 3D oblique form coaching (`oblique3d = true`) instead of silent count-only.
    */
   function stuck(t: number, out: FormEvent[]): boolean {
-    if (!jc || anyMode) return false;
+    if (!jc || anyMode || reps > 0) return false;
     if (started && (phase !== 'up' || !jc.resting)) return false;
+    if (!jc.seen || (SUPINE && lastLm && (isStandingUpright(lastLm) || armsHangingDown(lastLm)))) {
+      blockedSince = null;
+      return false;
+    }
     blockedSince ??= t;
-    if (t - blockedSince < ANY_ANGLE_AFTER_MS || !jc.seen) return false;
+    if (t - blockedSince < ANY_ANGLE_AFTER_MS) return false;
     anyMode = true;
     jcWasResting = jc.resting;
     const w3 = jc.smoothWorld ?? lastWorld;
@@ -1243,8 +1310,9 @@ export function createAnalyser(opts: {
       case 'bench':
       case 'pushdown': {
         const id: RuleId = kind === 'pushdown' ? 'pushShort' : 'lockout';
+        const minLockoutDeg = kind === 'pushdown' ? 155 : 142;
         return {
-          flags: [r.maxElbowDeg > 0 && r.maxElbowDeg < 155 && id],
+          flags: [r.maxElbowDeg > 0 && r.maxElbowDeg < minLockoutDeg && id],
           detail: `מרפק בשיא היישור (תלת־ממד): ${Math.round(r.maxElbowDeg)}°`,
         };
       }
@@ -1371,27 +1439,44 @@ export function createAnalyser(opts: {
   // Live faults are said the moment they appear; judged ones when the trainee
   // starts coming back (past `turn` from the extreme); fast moves after the rep.
   function cycle(k: AnyKind, j: Joints, t: number, out: FormEvent[]) {
-    const v = k.metric(j);
+    const v = cycleMedian.push(k.metric(j));
     metric = v;
     const low = k.rest === 'low';
+    const confirmFrames = k.fast ? 1 : 2;
     if (k.target != null) depth = depthBetween(v, restRef ?? k.back, k.target);
     if (phase === 'up') {
       peak = peak == null ? v : low ? Math.min(peak, v) : Math.max(peak, v);
+      const departDelta = Math.min(10, Math.abs(k.back - k.enter) * 0.35);
+      descentTracker.update(v, peak, t, k.rest, departDelta);
+      if (!k.fast && reps > 0 && t - lastRepAt < REFRACTORY_MS) {
+        enterStreak = 0;
+        return;
+      }
       if (low ? v > k.enter : v < k.enter) {
-        if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
-        phase = 'down';
-        repStartAt = t;
-        currentRepPeakDepth = depth;
-        rep = {
-          state: k.start(j, peak),
-          far: v,
-          farAt: t,
-          turned: false,
-          said: new Set(),
-          unclear: false,
-        };
-        peak = null;
-        k.frame(j, rep.state, t);
+        enterStreak += 1;
+        if (enterStreak >= confirmFrames) {
+          if (peak != null) restRef = restRef == null ? peak : (restRef + peak) / 2;
+          const descentStartAt = descentTracker.startedAt;
+          descentTracker.reset();
+          enterStreak = 0;
+          exitStreak = 0;
+          phase = 'down';
+          repStartAt = descentStartAt ?? t;
+          currentRepPeakDepth = depth;
+          rep = {
+            state: k.start(j, peak, descentStartAt),
+            far: v,
+            farAt: t,
+            turned: false,
+            turnStreak: 0,
+            said: new Set(),
+            unclear: false,
+          };
+          peak = null;
+          k.frame(j, rep.state, t, v);
+        }
+      } else {
+        enterStreak = 0;
       }
       return;
     }
@@ -1401,10 +1486,11 @@ export function createAnalyser(opts: {
       currentRepPeakDepth =
         currentRepPeakDepth == null ? depth : Math.max(currentRepPeakDepth, depth);
     }
-    k.frame(j, r.state, t);
+    k.frame(j, r.state, t, v);
     if (low ? v > r.far : v < r.far) {
       r.far = v;
       r.farAt = t;
+      r.turnStreak = 0;
     }
     if (!k.fast) {
       if (k.live) {
@@ -1416,24 +1502,57 @@ export function createAnalyser(opts: {
         cue(out, r, liveFlags, t);
       }
       const turn = k.turn ?? 10;
-      if (!r.turned && (low ? v < r.far - turn : v > r.far + turn)) {
-        r.turned = true;
-        cue(out, r, k.judge(r.state), t);
+      if (!r.turned) {
+        if (low ? v < r.far - turn : v > r.far + turn) {
+          r.turnStreak += 1;
+          if (r.turnStreak >= 2) {
+            r.turned = true;
+            cue(out, r, k.judge(r.state), t);
+          }
+        } else {
+          r.turnStreak = 0;
+        }
       }
     }
     if (low ? v < returnLine(k, r.far) : v > returnLine(k, r.far)) {
-      const state = r.state;
-      const clear = finishRep(
-        out,
-        r.unclear ? [] : k.judge(state),
-        k.detail(state),
-        t,
-        r.unclear,
-        true,
-        r.far,
-        r.farAt
-      );
-      if (clear && k.amount) amounts.push(k.amount(state));
+      exitStreak += 1;
+      if (exitStreak >= confirmFrames) {
+        exitStreak = 0;
+        enterStreak = 0;
+        descentTracker.reset();
+        const state = r.state;
+        rep = null;
+        if (
+          !meetsMinExcursion({
+            rest: k.rest,
+            enter: k.enter,
+            back: k.back,
+            restRef,
+            far: r.far,
+            fast: Boolean(k.fast),
+          })
+        ) {
+          phase = 'up';
+          missMs = 0;
+          missSince = null;
+          currentRepPeakDepth = null;
+          return;
+        }
+        const clear = finishRep(
+          out,
+          r.unclear ? [] : k.judge(state),
+          k.detail(state),
+          t,
+          r.unclear,
+          true,
+          r.far,
+          r.farAt,
+          k.fast ? MIN_REP_MS : CONTROLLED_MIN_REP_MS
+        );
+        if (clear && k.amount) amounts.push(k.amount(state));
+      }
+    } else {
+      exitStreak = 0;
     }
   }
 

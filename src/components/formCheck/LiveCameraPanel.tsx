@@ -6,6 +6,7 @@ import type { FormEvent, SetEvent } from '../../services/formCheck/analyser';
 import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
 import { type SetPlace, liveSetEntry, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
+import type { PoseModelQuality } from '../../services/formCheck/poseModel';
 import {
   type FormCheckPrefs,
   readFormCheckPrefs,
@@ -491,6 +492,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
         showGhost: currentPrefs.showGhost,
         showBarPath: currentPrefs.showBarPath,
         handsFree: Boolean(currentPrefs.handsFree),
+        poseQuality: currentPrefs.poseQuality,
         callbacks: {
           onStatus: (text) => dispatch({ type: 'SET_STATUS', status: text }),
           onEvent: handleEvent,
@@ -600,6 +602,12 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
         handsFree: next,
       });
     }, []);
+
+    const handleTogglePoseQuality = useCallback(() => {
+      const cur = prefsRef.current;
+      const next: PoseModelQuality = cur.poseQuality === 'accurate' ? 'fast' : 'accurate';
+      updatePrefs({ ...cur, poseQuality: next });
+    }, [updatePrefs]);
 
     const handleFlipCamera = useCallback(async () => {
       const coach = coachRef.current;
@@ -723,6 +731,8 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               exerciseName={exerciseName}
               handsFree={handsFree}
               onToggleHandsFree={handleToggleHandsFree}
+              poseQuality={prefs.poseQuality}
+              onTogglePoseQuality={handleTogglePoseQuality}
               guideExpanded={session.guideExpanded}
               onToggleGuide={handleToggleGuide}
             />

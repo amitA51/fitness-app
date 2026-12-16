@@ -18,6 +18,7 @@
 
 import type { Landmark } from './geometry';
 import { createWorldSmoother } from './oneEuroFilter';
+import { createMedian3 } from './repSignal';
 import type { MoveKind } from './rules';
 
 /** A MediaPipe world landmark: metres, origin between the hips. */
@@ -128,7 +129,11 @@ const MIN_AMP = 40;
 const RETURN = 0.6;
 /** …or this many degrees back from the far end, whichever comes first. */
 const BACK_ABS = 35;
-const MIN_REP_MS = 400;
+const MIN_REP_MS = 450;
+/** Minimum cooldown after a rep completes before another rep can start. */
+const REFRACTORY_MS = 250;
+/** Consecutive filtered frames past enter / return required to transition state. */
+const CONFIRM_FRAMES = 2;
 /** Image-landmark visibility the joint's three points need. */
 const MIN_VIS = 0.5;
 /** Switch to the other side only when it is clearly better seen. */
@@ -189,13 +194,12 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   const sign = spec.rest === 'high' ? 1 : -1; // flip so rest is always "high"
   const [left, right] = TRIPLES[spec.joint];
   const worldSmoother = createWorldSmoother();
+  const med3 = createMedian3();
   let side: 0 | 1 | null = null;
-  // Last 3 values for zero-allocation 3-frame median (exact match with sorted[len >> 1]).
-  let r0 = 0;
-  let r1 = 0;
-  let r2 = 0;
-  let rCount = 0;
   let inRep = false;
+  let enterStreak = 0;
+  let exitStreak = 0;
+  let lastRepAt = Number.NEGATIVE_INFINITY;
   let peak: number | null = null;
   let far = 0;
   let farAt = 0;
@@ -253,6 +257,11 @@ export function createJointCounter(spec: CountJoint): JointCounter {
     const rValid = rAngle !== null && rVis >= MIN_VIS;
 
     if (!lValid && !rValid) return null;
+    if (inRep && side != null) {
+      // Freeze the active side mid-rep so plate/arm occlusion never causes a side-switch spike.
+      if (side === 0) return lValid ? lAngle : null;
+      return rValid ? rAngle : null;
+    }
     if (lValid && !rValid) {
       side = 0;
       return lAngle;
@@ -276,36 +285,32 @@ export function createJointCounter(spec: CountJoint): JointCounter {
       const v = read(image, world, t);
       seen = v != null;
       value = v;
-      if (v == null) return null;
-      // Median of the last three frames: one wild frame can't start or end a rep.
-      let med: number;
-      if (rCount === 0) {
-        r0 = v;
-        rCount = 1;
-        med = v;
-      } else if (rCount === 1) {
-        r1 = v;
-        rCount = 2;
-        med = r0 > r1 ? r0 : r1;
-      } else {
-        if (rCount === 2) {
-          r2 = v;
-          rCount = 3;
-        } else {
-          r0 = r1;
-          r1 = r2;
-          r2 = v;
-        }
-        med = r0 > r1 ? (r1 > r2 ? r1 : r0 < r2 ? r0 : r2) : r0 > r2 ? r0 : r1 < r2 ? r1 : r2;
+      if (v == null) {
+        enterStreak = 0;
+        exitStreak = 0;
+        return null;
       }
+      // Median of the last three frames: one wild frame can't start or end a rep.
+      const med = med3.push(v);
       const x = sign * med;
       if (!inRep) {
         peak = peak == null ? x : Math.max(peak, x);
+        if (t - lastRepAt < REFRACTORY_MS) {
+          enterStreak = 0;
+          return null;
+        }
         if (x < peak - ENTER) {
-          inRep = true;
-          far = x;
-          farAt = t;
-          startedAt = t;
+          enterStreak += 1;
+          if (enterStreak >= CONFIRM_FRAMES) {
+            inRep = true;
+            enterStreak = 0;
+            exitStreak = 0;
+            far = x;
+            farAt = t;
+            startedAt = t;
+          }
+        } else {
+          enterStreak = 0;
         }
         return null;
       }
@@ -314,11 +319,19 @@ export function createJointCounter(spec: CountJoint): JointCounter {
         farAt = t;
       }
       const top = peak ?? x;
-      if (x <= far + Math.min(RETURN * (top - far), BACK_ABS)) return null;
+      if (x <= far + Math.min(RETURN * (top - far), BACK_ABS)) {
+        exitStreak = 0;
+        return null;
+      }
+      exitStreak += 1;
+      if (exitStreak < CONFIRM_FRAMES) return null;
       inRep = false;
+      enterStreak = 0;
+      exitStreak = 0;
       peak = x;
       const durationMs = t - startedAt;
       if (top - far < MIN_AMP || durationMs < MIN_REP_MS) return null;
+      lastRepAt = t;
       const eccentricMs = Math.max(0, Math.min(durationMs, Math.round(farAt - startedAt)));
       const concentricMs = Math.max(0, Math.round(durationMs - eccentricMs));
       return { startedAt, durationMs, eccentricMs, concentricMs };
@@ -337,9 +350,12 @@ export function createJointCounter(spec: CountJoint): JointCounter {
     },
     reset() {
       worldSmoother.reset();
+      med3.reset();
       side = null;
-      rCount = 0;
       inRep = false;
+      enterStreak = 0;
+      exitStreak = 0;
+      lastRepAt = Number.NEGATIVE_INFINITY;
       peak = null;
       far = 0;
       farAt = 0;

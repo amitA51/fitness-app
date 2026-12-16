@@ -809,10 +809,21 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     fireEvent.click(handsFreeBtn);
     expect(handsFreeBtn.getAttribute('aria-pressed')).toBe('true');
 
+    // High-precision pose model toggle (defaults to accurate = true; tapping switches to fast)
+    const qualityBtn = screen.getByRole('button', {
+      name: /דיוק גבוה \(זיהוי משופר עם משקולות\)/,
+    });
+    expect(qualityBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('24')).toBeTruthy();
+    fireEvent.click(qualityBtn);
+    expect(qualityBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(readFormCheckPrefs().poseQuality).toBe('fast');
+    expect(screen.getByText('20')).toBeTruthy();
+
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));
     });
-    expect(coach.lastOpts).toMatchObject({ handsFree: true });
+    expect(coach.lastOpts).toMatchObject({ handsFree: true, poseQuality: 'fast' });
 
     // Centered glass countdown overlay appears for 3, 2, 1 and clears on null
     const telemetry3: LiveTelemetryV4 = {

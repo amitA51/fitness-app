@@ -4,6 +4,7 @@ import { Bot, Film, ListChecks, RotateCcw, Square } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { faultsOf, saveFormCheck } from '../../services/formCheck/history';
 import { KIND_SETUP } from '../../services/formCheck/moves';
+import { readFormCheckPrefs } from '../../services/formCheck/prefs';
 import { formCheckReport, resultLine } from '../../services/formCheck/report';
 import type { MoveKind } from '../../services/formCheck/rules';
 import {
@@ -74,6 +75,7 @@ export const VideoAnalysisPanel = memo<VideoAnalysisPanelProps>(
             video,
             canvas,
             color: accentColor(),
+            poseQuality: readFormCheckPrefs().poseQuality,
             onStatus: setStatus,
             onProgress: setProgress,
             onEvent: (e) => {

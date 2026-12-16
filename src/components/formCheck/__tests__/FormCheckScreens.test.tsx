@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { RecordedRep } from '../../../services/formCheck/session';
+import { saveFormCheckPrefs } from '../../../services/formCheck/prefs';
+import { type RecordedRep, analyseVideo } from '../../../services/formCheck/session';
 import { FormCheckOverlay } from '../FormCheckOverlay';
 import { RepTimeline } from '../RepTimeline';
 
@@ -257,6 +258,22 @@ describe('FormCheckOverlay', () => {
       'true'
     );
     expect(screen.getByText('סרטון של סט אחד')).toBeTruthy();
+  });
+
+  it('forwards stored poseQuality preference into analyseVideo on the gallery-video tab', async () => {
+    localStorage.clear();
+    saveFormCheckPrefs({ poseQuality: 'fast' });
+    renderOverlay(true, 'video');
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+    expect(fileInput).toBeTruthy();
+    const clip = new File(['video'], 'bench.mp4', { type: 'video/mp4' });
+    if (fileInput) {
+      fireEvent.change(fileInput, { target: { files: [clip] } });
+    }
+    await waitFor(() => {
+      expect(analyseVideo).toHaveBeenCalledWith(expect.objectContaining({ poseQuality: 'fast' }));
+    });
+    localStorage.clear();
   });
 
   it('closes from the header', () => {

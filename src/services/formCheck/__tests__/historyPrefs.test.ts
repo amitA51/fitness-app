@@ -178,7 +178,7 @@ describe('form check history', () => {
 });
 
 describe('form check preferences', () => {
-  it('defaults to counting with cues on the front camera, ending sets by itself', () => {
+  it('defaults to counting with cues on the front camera, ending sets by itself, in accurate pose mode', () => {
     expect(readFormCheckPrefs()).toEqual({
       voice: 'cue',
       rear: false,
@@ -189,6 +189,7 @@ describe('form check preferences', () => {
       showGhost: false,
       showBarPath: false,
       handsFree: false,
+      poseQuality: 'accurate',
     });
   });
 
@@ -203,6 +204,7 @@ describe('form check preferences', () => {
       showGhost: true,
       showBarPath: true,
       handsFree: true,
+      poseQuality: 'fast',
     });
     expect(readFormCheckPrefs()).toEqual({
       voice: 'mute',
@@ -214,6 +216,7 @@ describe('form check preferences', () => {
       showGhost: true,
       showBarPath: true,
       handsFree: true,
+      poseQuality: 'fast',
     });
     localStorage.setItem(
       'form_check_prefs_v1',
@@ -227,6 +230,7 @@ describe('form check preferences', () => {
         showGhost: 'on',
         showBarPath: 'yes',
         handsFree: 'always',
+        poseQuality: 'ultra',
       })
     );
     expect(readFormCheckPrefs()).toEqual({
@@ -239,6 +243,7 @@ describe('form check preferences', () => {
       showGhost: false,
       showBarPath: false,
       handsFree: false,
+      poseQuality: 'accurate',
     });
   });
 
@@ -254,6 +259,7 @@ describe('form check preferences', () => {
       showGhost: false,
       showBarPath: false,
       handsFree: false,
+      poseQuality: 'accurate',
     });
   });
 });

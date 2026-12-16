@@ -2,9 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { getBUILT_IN_EXERCISES } from '../../../data/builtInExercises';
 import { KIND_SETUP, SUPPORTED_EXERCISE_COUNT, formCheckKindFor } from '../moves';
 import { formCheckReport, parseFormCheckReport, tempoInsight } from '../report';
-import { RULE, RULES, holdSummary, joinHe, summary } from '../rules';
+import { RULE, RULES, type RuleId, holdSummary, joinHe, summary } from '../rules';
 import type { RecordedRep, VideoResult } from '../session';
-import { countWord, createVoice } from '../voice';
+import {
+  MAX_SPOKEN_PER_RULE_PER_SET,
+  MIN_CUE_GAP_MS,
+  RULE_COOLDOWN_MS,
+  type SpeechLike,
+  countWord,
+  createSpeaker,
+  createVoice,
+} from '../voice';
 
 const englishOf = (name: string) => name.slice(name.lastIndexOf('|') + 1).trim();
 
@@ -149,6 +157,150 @@ describe('voice', () => {
   it('spells numbers in Hebrew', () => {
     expect(countWord(12)).toBe('שתים עשרה');
     expect(countWord(31)).toBe('31');
+  });
+
+  it('enforces per-rule 12s cooldown even across clean reps, while always speaking rep counts', () => {
+    let t = 0;
+    const speak = vi.fn();
+    const v = createVoice(speak, 'cue', { now: () => t });
+    const makeRep = (n: number, faults: RuleId[] = []) => ({
+      type: 'rep' as const,
+      n,
+      faults,
+      detail: '',
+      startedAt: t,
+      durationMs: 2000,
+      unclear: false,
+      judged: true,
+    });
+
+    // Rep 1 at t=0: first dropFast cue is spoken.
+    v.hear([makeRep(1, ['dropFast'])]);
+    // Rep 2 at t=3s: clean rep resets old naive lastFault, speaks count only.
+    t = 3_000;
+    v.hear([makeRep(2, [])]);
+    // Rep 3 at t=6s: dropFast again within 12s cooldown -> count only, NO spam!
+    t = 6_000;
+    v.hear([makeRep(3, ['dropFast'])]);
+    // Rep 4 at t=RULE_COOLDOWN_MS: cooldown elapsed -> 2nd reminder allowed.
+    t = RULE_COOLDOWN_MS;
+    v.hear([makeRep(4, ['dropFast'])]);
+    // Rep 5 at t=RULE_COOLDOWN_MS * 3: hit MAX_SPOKEN_PER_RULE_PER_SET (2) -> count only!
+    t = RULE_COOLDOWN_MS * 3;
+    v.hear([makeRep(5, ['dropFast'])]);
+
+    expect(MAX_SPOKEN_PER_RULE_PER_SET).toBe(2);
+    expect(RULE_COOLDOWN_MS).toBe(12_000);
+    expect(speak.mock.calls).toEqual([
+      [`אחת, ${RULE.dropFast.cue}`, true],
+      ['שתיים', false],
+      ['שלוש', false],
+      [`ארבע, ${RULE.dropFast.cue}`, true],
+      ['חמש', false],
+    ]);
+  });
+
+  it('enforces 3.5s global spacing between different rules and resets cleanly on set/start', () => {
+    let t = 1_000;
+    const speak = vi.fn();
+    const v = createVoice(speak, 'cue', { now: () => t });
+
+    // First rule speaks at t=1000.
+    v.hear([{ type: 'cue', id: 'dropFast' }]);
+    // Different rule only 2s later (< MIN_CUE_GAP_MS) -> suppressed!
+    t += MIN_CUE_GAP_MS - 500;
+    v.hear([{ type: 'cue', id: 'lockout' }]);
+    // Once 3.5s elapsed -> different rule allowed!
+    t += 500;
+    v.hear([{ type: 'cue', id: 'lockout' }]);
+    expect(speak.mock.calls).toEqual([
+      [RULE.dropFast.cue, true],
+      [RULE.lockout.cue, true],
+    ]);
+
+    // Exhaust dropFast cap for this set (2nd spoken after 12s).
+    t += RULE_COOLDOWN_MS;
+    v.hear([{ type: 'cue', id: 'dropFast' }]);
+    t += RULE_COOLDOWN_MS;
+    v.hear([{ type: 'cue', id: 'dropFast' }]); // blocked (3rd in same set)
+    expect(speak).toHaveBeenCalledTimes(3);
+
+    // Ending the set speaks summary and resets limits for the next set.
+    v.hear([{ type: 'set', mode: 'reps', reps: 5, faults: [], text: '5 חזרות' }]);
+    t += 100;
+    v.hear([{ type: 'cue', id: 'dropFast' }]); // allowed immediately in new set!
+    expect(speak).toHaveBeenNthCalledWith(4, '5 חזרות', true);
+    expect(speak).toHaveBeenNthCalledWith(5, RULE.dropFast.cue, true);
+
+    // Starting a new set also resets cooldowns cleanly.
+    v.hear([{ type: 'start', view: 'side' }]);
+    t += 100;
+    v.hear([{ type: 'cue', id: 'dropFast' }]);
+    expect(speak).toHaveBeenNthCalledWith(6, 'יאללה, מתחילים', false);
+    expect(speak).toHaveBeenNthCalledWith(7, RULE.dropFast.cue, true);
+  });
+
+  it('createSpeaker keeps only the single latest rep while urgent speech runs (no FIFO burst)', () => {
+    class FakeUtterance {
+      lang = '';
+      rate = 1;
+      voice: SpeechSynthesisVoice | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public readonly text: string) {}
+    }
+
+    const spoken: FakeUtterance[] = [];
+    let speaking = false;
+    const synth: SpeechLike = {
+      get speaking() {
+        return speaking;
+      },
+      cancel: vi.fn(() => {
+        speaking = false;
+      }),
+      speak: vi.fn((u: SpeechSynthesisUtterance) => {
+        speaking = true;
+        spoken.push(u as unknown as FakeUtterance);
+      }),
+      getVoices: () => [],
+    };
+
+    const say = createSpeaker(
+      synth,
+      FakeUtterance as unknown as new (
+        text: string
+      ) => SpeechSynthesisUtterance
+    );
+
+    // Urgent cue starts speaking.
+    say('שתיים, לאט למטה', true);
+    expect(spoken.map((u) => u.text)).toEqual(['שתיים, לאט למטה']);
+
+    // Multiple rep numbers arrive while urgent cue is still speaking -> NOT queued into synth!
+    say('שלוש', false);
+    say('ארבע', false);
+    say('חמש', false);
+    say('שש', false);
+    expect(spoken.map((u) => u.text)).toEqual(['שתיים, לאט למטה']);
+
+    // Urgent finishes -> ONLY the single latest rep ("שש") is spoken.
+    speaking = false;
+    spoken[0]?.onend?.();
+    expect(spoken.map((u) => u.text)).toEqual(['שתיים, לאט למטה', 'שש']);
+
+    // Urgent interrupted by another urgent drops any pending rep number.
+    say('שבע, לאט למטה', true);
+    say('שמונה', false);
+    say('סך הכול 8 חזרות בסט', true);
+    speaking = false;
+    spoken[spoken.length - 1]?.onend?.();
+    expect(spoken.map((u) => u.text)).toEqual([
+      'שתיים, לאט למטה',
+      'שש',
+      'שבע, לאט למטה',
+      'סך הכול 8 חזרות בסט',
+    ]);
   });
 });
 

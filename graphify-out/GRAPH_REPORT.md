@@ -1,16 +1,16 @@
 # Graph Report - fitness-app  (2026-12-16)
 
 ## Corpus Check
-- 2124 files · ~1,704,707 words
+- 2130 files · ~1,710,775 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 25102 nodes · 60920 edges · 951 communities (870 shown, 81 thin omitted)
+- 25150 nodes · 61021 edges · 969 communities (884 shown, 85 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 157 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fa0d6ab6`
+- Built from commit: `8bf18489`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -655,9 +655,27 @@
 - [[_COMMUNITY_Community 667|Community 667]]
 - [[_COMMUNITY_Community 668|Community 668]]
 - [[_COMMUNITY_Community 669|Community 669]]
+- [[_COMMUNITY_Community 671|Community 671]]
+- [[_COMMUNITY_Community 672|Community 672]]
+- [[_COMMUNITY_Community 673|Community 673]]
+- [[_COMMUNITY_Community 674|Community 674]]
+- [[_COMMUNITY_Community 675|Community 675]]
 - [[_COMMUNITY_Community 676|Community 676]]
 - [[_COMMUNITY_Community 677|Community 677]]
 - [[_COMMUNITY_Community 678|Community 678]]
+- [[_COMMUNITY_Community 679|Community 679]]
+- [[_COMMUNITY_Community 680|Community 680]]
+- [[_COMMUNITY_Community 681|Community 681]]
+- [[_COMMUNITY_Community 682|Community 682]]
+- [[_COMMUNITY_Community 683|Community 683]]
+- [[_COMMUNITY_Community 684|Community 684]]
+- [[_COMMUNITY_Community 685|Community 685]]
+- [[_COMMUNITY_Community 686|Community 686]]
+- [[_COMMUNITY_Community 687|Community 687]]
+- [[_COMMUNITY_Community 688|Community 688]]
+- [[_COMMUNITY_Community 689|Community 689]]
+- [[_COMMUNITY_Community 690|Community 690]]
+- [[_COMMUNITY_Community 691|Community 691]]
 - [[_COMMUNITY_Community 704|Community 704]]
 - [[_COMMUNITY_Community 756|Community 756]]
 - [[_COMMUNITY_Community 757|Community 757]]
@@ -899,8 +917,6 @@
 10. `logger` - 176 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `collectSourceFiles()` --calls--> `join()`  [INFERRED]
-  src/contexts/__tests__/defaultWorkoutSettingsSingleDefinition.test.ts → android/app/src/main/assets/public/assets/supabase-CrcKudes.js
 - `computeAllShoeMileages()` --calls--> `summarize()`  [INFERRED]
   src/services/running/gearTracker.ts → e2e/a11y.spec.ts
 - `tinyPng()` --calls--> `chunk()`  [INFERRED]
@@ -909,28 +925,30 @@
   src/services/coach/coachApi.ts → scripts/perf-audit.mjs
 - `run()` --calls--> `newPage()`  [INFERRED]
   scripts/perf-audit.mjs → src/components/liquid-glass/glass-popup.tsx
+- `run()` --calls--> `newPage()`  [INFERRED]
+  scripts/perf-audit.mjs → src/components/liquid-glass/glass-popup-utils.ts
 
 ## Import Cycles
+- 2-file cycle: `src/services/cloudMerge.ts -> src/services/sessionDb.ts -> src/services/cloudMerge.ts`
 - 2-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
 - 2-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
-- 2-file cycle: `src/services/cloudMerge.ts -> src/services/sessionDb.ts -> src/services/cloudMerge.ts`
-- 2-file cycle: `src/services/push/nativePush.ts -> src/services/supabaseAuth.ts -> src/services/push/nativePush.ts`
 - 2-file cycle: `src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
+- 2-file cycle: `src/services/push/nativePush.ts -> src/services/supabaseAuth.ts -> src/services/push/nativePush.ts`
 - 3-file cycle: `src/pages/onboarding/types.ts -> src/services/trainingProfile.ts -> src/services/intelligence/profile.ts -> src/pages/onboarding/types.ts`
 - 3-file cycle: `src/services/bodyStatsService.ts -> src/services/supabaseSync.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
-- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/syncEngine.ts -> src/services/offlineQueue.ts`
-- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
-- 3-file cycle: `src/services/exerciseDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/exerciseDb.ts`
-- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/sessionDb.ts`
 - 3-file cycle: `src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/templateDb.ts -> src/services/supabaseSync.ts`
 - 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
 - 3-file cycle: `src/services/offline-queue/syncDispatch.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts -> src/services/offline-queue/syncDispatch.ts`
 - 3-file cycle: `src/services/authSessionTransition.ts -> src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/authSessionTransition.ts`
 - 3-file cycle: `src/services/offlineQueue.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts -> src/services/offlineQueue.ts`
 - 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/supabaseAuth.ts -> src/services/offlineQueue.ts`
-- 4-file cycle: `src/services/bodyStatsService.ts -> src/services/supabaseSync.ts -> src/services/supabaseMiscSync.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
+- 3-file cycle: `src/services/offlineQueue.ts -> src/services/sessionDb.ts -> src/services/syncEngine.ts -> src/services/offlineQueue.ts`
+- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/supabaseAuth.ts -> src/services/sessionDb.ts`
+- 3-file cycle: `src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/sessionDb.ts`
+- 3-file cycle: `src/services/exerciseDb.ts -> src/services/supabaseSync.ts -> src/services/workoutDb.ts -> src/services/exerciseDb.ts`
 - 4-file cycle: `src/services/bodyStatsService.ts -> src/services/offlineQueue.ts -> src/services/supabaseSyncOrchestrator.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
 - 4-file cycle: `src/services/bodyStatsService.ts -> src/services/sessionDb.ts -> src/services/supabaseSync.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
+- 4-file cycle: `src/services/bodyStatsService.ts -> src/services/supabaseSync.ts -> src/services/supabaseMiscSync.ts -> src/services/supabaseSyncMappers.ts -> src/services/bodyStatsService.ts`
 
 ## Hyperedges (group relationships)
 - **AI Chat Request Flow** — ai_integration_remoteprovider, ai_integration_withpersona, ai_integration_edge_function, ai_integration_openrouter, ai_integration_contextbuilder [EXTRACTED 0.90]
@@ -946,115 +964,115 @@
 - **AI Service Layer (config, core, contextBuilder, edge function)** — src_services_ai_config, src_services_ai_core, src_services_ai_contextbuilder, functions_ai_chat_index [EXTRACTED 0.95]
 - **Supabase Security Hardening (RLS optimize, composite indexes, WITH CHECK)** — supabase_migration_rls_optimize, supabase_migration_composite_indexes, supabase_migration_with_check, supabase_schema_sql [EXTRACTED 0.90]
 
-## Communities (951 total, 81 thin omitted)
+## Communities (969 total, 85 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (241): c(), l(), u(), w(), se, e, af, Al (+233 more)
+Nodes (259): c, d, k(), l, m(), p(), u(), y() (+251 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.05
-Nodes (72): formatKm(), formatSpeed(), paceByStyle(), HrZonesCard(), ZONES, acsmRunningMet(), acsmWalkingMet(), byEffort() (+64 more)
+Cohesion: 0.08
+Nodes (44): formatSpeed(), paceByStyle(), acsmRunningMet(), acsmWalkingMet(), byEffort(), CardioCaloriesInput, cardioMet(), cyclingMet() (+36 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.04
-Nodes (63): GradientSparkline, GradientSparklineProps, PointXY, RingProgress, RingProgressProps, RingVariant, computeSnapshot(), getMediaQueryList() (+55 more)
+Nodes (50): GradientSparkline, GradientSparklineProps, PointXY, DailyPacingBanner, DailyPacingBannerProps, MacroStrip, SetInputCard, SetInputCardProps (+42 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.04
-Nodes (85): ChoiceCard(), ChoiceCardProps, ChoiceChip(), ChoiceChipProps, GroupLabel(), StepFrame(), JoinedCoachLine(), joinedLinePrefix() (+77 more)
+Cohesion: 0.05
+Nodes (61): ChoiceCard(), ChoiceCardProps, ChoiceChip(), ChoiceChipProps, GroupLabel(), StepFrame(), MobileInput, MobileInputProps (+53 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.02
-Nodes (262): _(), A(), b(), C(), D(), E(), G(), h() (+254 more)
+Nodes (256): _(), A(), b(), C(), D(), E(), G(), h() (+248 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.01
-Nodes (190): aa, ar, ba, bn, br, Bt(), ca, cn (+182 more)
+Cohesion: 0.02
+Nodes (146): aa, ar, ba, bn, br, Bt(), ca, cn (+138 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.26
 Nodes (10): ExportCalendarButton(), ExportCalendarButtonProps, buildIcsCalendar(), buildVEvent(), downloadIcs(), escapeText(), formatUtcDateTime(), IcsEvent (+2 more)
 
 ### Community 8 - "Community 8"
-Cohesion: 0.02
-Nodes (102): _(), Ae, applyTransformOptsToQuery(), as, at, b(), c, clone() (+94 more)
+Cohesion: 0.01
+Nodes (132): _(), Ae, ajax(), appendParams(), applyTransformOptsToQuery(), as, at, b() (+124 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.06
-Nodes (53): CATALOG_NAME_TO_ACTIVITY, cardioEffortOf(), cardioEffortsOf(), hasStrengthWork(), isCardioSession(), resolveCardioActivity(), sessionCardioTotals(), cardioExerciseName() (+45 more)
+Cohesion: 0.03
+Nodes (98): CATALOG_NAME_TO_ACTIVITY, CardioEffortLine, cardioCaloriesOf(), cardioEffortOf(), cardioEffortsOf(), CardioLike, hasStrengthWork(), isCardioSession() (+90 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.02
-Nodes (168): AccessibilityWidget(), AgeGate(), BODY_STYLE, EYEBROW_STYLE, PANEL_STYLE, TITLE_STYLE, AgeGateProvider(), useAgeGate() (+160 more)
+Cohesion: 0.05
+Nodes (61): PageErrorBoundary, PageErrorBoundaryProps, PageErrorBoundaryState, useIsAppAdmin(), AccessibilityStatement, AiCoachPage, CardioLivePage, CardioLogPage (+53 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.01
-Nodes (206): FoodRow, FoodSearchResultsList, FoodSearchResultsListProps, SelectedFoodsSection, SelectedFoodsSectionProps, BarcodeFoundView, BarcodeFoundViewProps, QUICK_MULTIPLIERS (+198 more)
+Cohesion: 0.04
+Nodes (63): FoodRow, FoodSearchResultsList, FoodSearchResultsListProps, SelectedFoodsSection, SelectedFoodsSectionProps, BarcodeFoundView, BarcodeFoundViewProps, QUICK_MULTIPLIERS (+55 more)
 
 ### Community 12 - "Community 12"
 Cohesion: 0.02
-Nodes (105): _(), Ae, ajax(), applyTransformOptsToQuery(), as, at, b(), batchSend() (+97 more)
+Nodes (102): _(), Ae, applyTransformOptsToQuery(), as, at, b(), c, clone() (+94 more)
 
 ### Community 13 - "Community 13"
 Cohesion: 0.02
-Nodes (90): buildDayWorkoutLabel(), classifyIntensity(), computeConsistencyHeatmap(), ComputeConsistencyHeatmapOptions, computeWeeklyStreak(), ConsistencyHeatmapData, DayAccumulator, formatTonnageDigits() (+82 more)
+Nodes (102): WorkoutDebriefCard, ComparisonData, StatsGrid, ExerciseSummaryItem, ExerciseSummaryItemData, ExerciseSummaryItemProps, SummaryExerciseList, SummaryExerciseListProps (+94 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.02
-Nodes (241): _(), A(), b(), C(), D(), E(), f(), g() (+233 more)
+Nodes (253): _(), A(), b(), C(), D(), E(), f(), g() (+245 more)
 
 ### Community 15 - "Community 15"
-Cohesion: 0.10
-Nodes (22): CrossTabEventMessage, DataEventName, dispatchLocal(), emitDomainEvent(), emitProgramProgressUpdated(), emitStorageQuotaWarning(), ensureChannel(), KNOWN_EVENTS (+14 more)
+Cohesion: 0.11
+Nodes (26): DataContext, DataProviderProps, emitChangesForTables(), CrossTabEventMessage, DataEventName, dispatchLocal(), emitDomainEvent(), emitNutritionUpdated() (+18 more)
 
 ### Community 16 - "Community 16"
-Cohesion: 0.01
-Nodes (116): _(), Ae, applyTransformOptsToQuery(), as, at, b(), c, cancelRefEvent() (+108 more)
+Cohesion: 0.02
+Nodes (101): _(), Ae, applyTransformOptsToQuery(), as, at, b(), c, clone() (+93 more)
 
 ### Community 17 - "Community 17"
 Cohesion: 0.04
 Nodes (47): 1.1 TypeScript Strict Mode, 1.2 ניקוי console.log, 1.3 פיצול קבצים גדולים, 1.4 הסרת Zustand הלא בשימוש, 2.1 חיבור useFitnessInsights ל-Dashboard, 2.2 חיבור useWorkoutHistoryHub ל-History, 2.3 חיבור supabaseSync ל-Settings, 2.4 איחוד recoveryService עם bodyStatsService (+39 more)
 
 ### Community 18 - "Community 18"
-Cohesion: 0.06
-Nodes (58): isPushSupported(), subscribeToPush(), unsubscribeFromPush(), urlBase64ToUint8Array(), BODY_AREAS, calculateBMI(), calculateWeightTrend(), calendarDaysDiff() (+50 more)
+Cohesion: 0.03
+Nodes (114): Stat(), VolumeTrend(), WEEK_LABELS, AttentionRowWithSignals(), createCheckInFlags(), getRecentCheckInFlags(), isLowReadiness(), applyCheckInReadiness() (+106 more)
 
 ### Community 19 - "Community 19"
 Cohesion: 0.02
-Nodes (164): aa, ar, ba, bn, br, Bt(), ca, cn (+156 more)
+Nodes (183): aa, ar, ba, bn, br, Bt(), ca, cn (+175 more)
 
 ### Community 20 - "Community 20"
 Cohesion: 0.05
 Nodes (43): 10. DESIGN TOKENS REFERENCE, 11. FILES TO MODIFY, 12. NEW ELEMENT: NextUpStrip, 1. PROGRESS BAR, 2. HEADER, 3. REST TIMER (conditional), 4. EXERCISE CARD, 5. SCROLLABLE CONTENT (+35 more)
 
 ### Community 21 - "Community 21"
-Cohesion: 0.05
-Nodes (73): cardioActivityConfig, RUN_TYPE_LABELS, RUN_TYPES, CardioDetail(), CardioDetailProps, CardioDetailView(), CardioDetailViewProps, CardioEditSheet() (+65 more)
+Cohesion: 0.03
+Nodes (112): cardioActivityConfig, RUN_TYPE_LABELS, RUN_TYPES, CardioDetail(), CardioDetailProps, CardioDetailView(), CardioDetailViewProps, cardioShareText() (+104 more)
 
 ### Community 22 - "Community 22"
 Cohesion: 0.03
-Nodes (164): w, n, a(), c(), i, o(), s, c() (+156 more)
+Nodes (137): Jt, qn(), vs(), Wn, w, n, a(), c() (+129 more)
 
 ### Community 23 - "Community 23"
-Cohesion: 0.05
-Nodes (52): Conversation, createConversation(), getAllConversations(), getCurrentConversation(), getOrCreateConversation(), readCurrentConversationId(), sendMessage(), StampedChatMessage (+44 more)
+Cohesion: 0.04
+Nodes (79): buildDayWorkoutLabel(), classifyIntensity(), computeConsistencyHeatmap(), ComputeConsistencyHeatmapOptions, computeWeeklyStreak(), ConsistencyHeatmapData, DayAccumulator, formatTonnageDigits() (+71 more)
 
 ### Community 24 - "Community 24"
 Cohesion: 0.05
-Nodes (71): drawAround(), drawDom(), clamp(), COHESION, DROP_NAMES, GlassEngine, GlassLens, GlassView (+63 more)
+Nodes (73): drawAround(), drawDom(), localeOf(), clamp(), COHESION, DROP_NAMES, GlassEngine, GlassLens (+65 more)
 
 ### Community 25 - "Community 25"
 Cohesion: 0.03
-Nodes (173): w, n, a(), c(), i, o(), s, c() (+165 more)
+Nodes (164): w, n, a(), c(), i, o(), s, c() (+156 more)
 
 ### Community 26 - "Community 26"
 Cohesion: 0.03
-Nodes (166): buildReportRange(), buildShareSummary(), cardioTotalText(), computeCardioSummary(), computeNutritionSummary(), computeTrainingSummary(), computeWeightTrend(), DISCIPLINE_COPY (+158 more)
+Nodes (127): createWeightFormState(), EditBodyWeightForm(), EditBodyWeightInitial, EditBodyWeightSheet(), EditBodyWeightSheetProps, WeightFormAction, WeightFormState, buildReportRange() (+119 more)
 
 ### Community 27 - "Community 27"
 Cohesion: 0.02
-Nodes (179): g, r, g(), c, b, j, m, t() (+171 more)
+Nodes (117): g, l, b, j, m, $, aa, be (+109 more)
 
 ### Community 28 - "Community 28"
 Cohesion: 0.10
@@ -1073,36 +1091,36 @@ Cohesion: 0.14
 Nodes (13): 03: ביקורת Apple-style ומוכנות מכירה, Before | After | Why, IMPLEMENTATION BACKLOG, P0: חוסמים מכירה, P1: נדרש לפני השקה מסחרית, P2: שדרוג Apple-style אגרסיבי, כיוון עיצוב יעד: Apple-style אגרסיבי אך מרוסן, מה כבר ברמה גבוהה (+5 more)
 
 ### Community 32 - "Community 32"
-Cohesion: 0.08
-Nodes (37): r, w(), ea, ha, l, oe, bn(), ca() (+29 more)
+Cohesion: 0.05
+Nodes (75): zn(), at, ct, _e, et, gt, it, Je() (+67 more)
 
 ### Community 33 - "Community 33"
-Cohesion: 0.09
-Nodes (23): c, d, k(), l, m(), p(), u(), y() (+15 more)
+Cohesion: 0.04
+Nodes (54): DataProvider(), GuidanceProvider(), useGuidance(), ACCENT_THEME, PAGE_CLASSES, PAGE_THEMES, PageAccent, PageThemeProvider() (+46 more)
 
 ### Community 34 - "Community 34"
-Cohesion: 0.07
-Nodes (49): GPS_TEXT, applyFix(), douglasPeucker(), EMPTY_TRACK, finalSplit(), FixVerdict, GeoFix, haversineM() (+41 more)
+Cohesion: 0.04
+Nodes (93): BY_ID, CARDIO_ACTIVITIES, CARDIO_DISCIPLINE_LABELS, CARDIO_DISCIPLINE_ORDER, CARDIO_GROUPS, CardioGroup, CATALOG_NAMES, DEFAULT_TOP_ACTIVITIES (+85 more)
 
 ### Community 35 - "Community 35"
-Cohesion: 0.05
-Nodes (57): CacheEntry, clearPreviousDataCache(), exerciseCache, loadRecentSessions(), peekRecentSessions(), sessionsCache, UsePreviousDataReturn, formatKg() (+49 more)
+Cohesion: 0.04
+Nodes (67): hook, CacheEntry, clearPreviousDataCache(), exerciseCache, loadRecentSessions(), peekRecentSessions(), sessionsCache, UsePreviousDataReturn (+59 more)
 
 ### Community 36 - "Community 36"
 Cohesion: 0.03
-Nodes (124): askRunningCoach(), cleanQuestion(), COACH_RULES, fitContext(), goalLine(), paceRange(), pct(), recentRunsLines() (+116 more)
+Nodes (141): askRunningCoach(), cleanQuestion(), COACH_RULES, fitContext(), goalLine(), paceRange(), pct(), recentRunsLines() (+133 more)
 
 ### Community 37 - "Community 37"
-Cohesion: 0.05
-Nodes (54): PlanSetRow, PlanSetRowProps, StepperField, StepperFieldProps, HOLD_HAPTIC_MARKS, SlideToComplete, SlideToCompleteProps, SPRING_MOMENTUM (+46 more)
+Cohesion: 0.06
+Nodes (46): RPE_RIR_INFO, RPE_TAGS, RPE_VALUES, RPEPicker, RPEPickerBody, rpeTileBaseStyle, tagBtnBaseStyle, targetBadgeStyle (+38 more)
 
 ### Community 38 - "Community 38"
 Cohesion: 0.03
-Nodes (106): WorkoutDebriefCard, LevelCard, ComparisonData, ExerciseSummaryItem, ExerciseSummaryItemData, ExerciseSummaryItemProps, SummaryExerciseList, SummaryExerciseListProps (+98 more)
+Nodes (70): libraryCtaStyle, PresetAlternativesListProps, useHighContrast(), SLICE_SPRING, VoltaRingChart, VoltaRingChartProps, TabLoadingBar(), WinChip() (+62 more)
 
 ### Community 39 - "Community 39"
-Cohesion: 0.01
-Nodes (176): a, s, t(), n(), Gr(), $t, Xr(), o() (+168 more)
+Cohesion: 0.03
+Nodes (75): o(), r(), s(), c(), l(), u(), w(), r() (+67 more)
 
 ### Community 40 - "Community 40"
 Cohesion: 0.08
@@ -1110,15 +1128,15 @@ Nodes (23): compilerOptions, allowImportingTsExtensions, baseUrl, isolatedModule
 
 ### Community 41 - "Community 41"
 Cohesion: 0.03
-Nodes (100): isOnWorkoutRoute(), usePreWorkoutIntent(), useWorkoutHandlers(), useWorkoutKeyboardShortcuts(), UseWorkoutKeyboardShortcutsParams, useWorkoutLiveActions(), UseWorkoutLiveActionsParams, useWorkoutLiveTelemetry() (+92 more)
+Nodes (90): isOnWorkoutRoute(), usePreWorkoutIntent(), useWorkoutEffects(), useWorkoutHandlers(), UseWorkoutHandlersOptions, useWorkoutKeyboardShortcuts(), UseWorkoutKeyboardShortcutsParams, useWorkoutLiveActions() (+82 more)
 
 ### Community 42 - "Community 42"
 Cohesion: 0.08
 Nodes (26): devDependencies, autoprefixer, @axe-core/playwright, @axe-core/react, @biomejs/biome, fake-indexeddb, jsdom, @playwright/test (+18 more)
 
 ### Community 43 - "Community 43"
-Cohesion: 0.06
-Nodes (64): $(), b(), C, E(), f(), g, H, j() (+56 more)
+Cohesion: 0.02
+Nodes (148): g(), _e(), Ze(), c(), d(), i(), s(), u() (+140 more)
 
 ### Community 44 - "Community 44"
 Cohesion: 0.06
@@ -1126,51 +1144,51 @@ Nodes (35): backlog ממוין לביצוע, P0-1: אין commerce path או ent
 
 ### Community 45 - "Community 45"
 Cohesion: 0.03
-Nodes (67): _(), Ah(), at(), Bh, bm(), Br(), ch(), cm() (+59 more)
+Nodes (67): _(), Ah(), as(), at(), Bh, bm(), Br(), ch() (+59 more)
 
 ### Community 46 - "Community 46"
-Cohesion: 0.11
-Nodes (34): getAllWorkoutSessions(), fetchStravaDetails(), StravaCallError, activityForStrava(), caloriesOf(), decodePolyline(), pendingStravaDetailId(), positiveOrNull() (+26 more)
+Cohesion: 0.09
+Nodes (38): getAllWorkoutSessions(), fetchStravaDetails(), StravaCallError, FAILURE_TEXT, Outcome, ParsedCallback, activityForStrava(), caloriesOf() (+30 more)
 
 ### Community 47 - "Community 47"
-Cohesion: 0.11
-Nodes (27): LoginPage(), AppPlugin, BackAction, BackButtonEvent, BackContext, decideBack(), findTopOverlay(), HOME_PATHS (+19 more)
+Cohesion: 0.12
+Nodes (25): AppPlugin, BackAction, BackButtonEvent, BackContext, decideBack(), findTopOverlay(), HOME_PATHS, installBackButton() (+17 more)
 
 ### Community 48 - "Community 48"
 Cohesion: 0.03
-Nodes (178): clearConversation(), clearCurrentConversationId(), deleteConversation(), persistAndSyncConversation(), persistAndSyncConversation(), addBodyMeasurement(), addBodyWeight(), addRecoveryLog() (+170 more)
+Nodes (165): clearConversation(), clearCurrentConversationId(), deleteConversation(), syncConversation(), hasJoinedWaitlist(), joinWaitlist(), persistAndSyncConversation(), getMyCoachRequest() (+157 more)
 
 ### Community 49 - "Community 49"
 Cohesion: 0.03
-Nodes (180): emitChangesForTables(), reflectRows(), clockObservingFetch(), isSupabaseConfigured(), mergeAIConversationsFromCloud(), mergeBodyMeasurementsFromCloud(), mergeLedgeredRecords(), mergeNutritionLogsFromCloud() (+172 more)
+Nodes (199): reflectRows(), clockObservingFetch(), mergeBodyWeightFromCloud(), AIConversationLike, AIMessageLike, mergeAIConversationsFromCloud(), mergeBodyMeasurementsFromCloud(), mergeGenericRecords() (+191 more)
 
 ### Community 50 - "Community 50"
 Cohesion: 0.05
 Nodes (39): 10. Level support, 11. Signature interactions — the moments that define the feel, 12. Wireframes — text sketches, 13. Execution roadmap, 14. Open calls — veto anything, 1. The one-line soul, 2. Brand DNA — five words, 3. Voice & tone (+31 more)
 
 ### Community 51 - "Community 51"
-Cohesion: 0.07
-Nodes (41): GOALS, GUIDED_PREF_OPTIONS, REST_TIME_OPTIONS, SETTINGS_TABS, SettingsTab, triggerSettingsHaptic(), chipBaseStyle, ChipSelector (+33 more)
+Cohesion: 0.06
+Nodes (42): GOALS, GUIDED_PREF_OPTIONS, REST_TIME_OPTIONS, SETTINGS_TABS, SettingsTab, triggerSettingsHaptic(), chipBaseStyle, ChipSelector (+34 more)
 
 ### Community 52 - "Community 52"
-Cohesion: 0.06
-Nodes (61): b, f(), g, j, k(), N(), p, v() (+53 more)
+Cohesion: 0.03
+Nodes (103): r, e, c, at, bt, et, ft(), ht (+95 more)
 
 ### Community 53 - "Community 53"
 Cohesion: 0.03
 Nodes (68): _(), al(), Ar(), at(), Bh, Br(), Bt(), cd() (+60 more)
 
 ### Community 54 - "Community 54"
-Cohesion: 0.06
-Nodes (60): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+52 more)
+Cohesion: 0.11
+Nodes (39): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+31 more)
 
 ### Community 55 - "Community 55"
-Cohesion: 0.17
-Nodes (17): BBT_PROGRAM, BbtDay, BbtExercise, DAYS, ProgramDayCardProps, bilingual(), buildTemplateForDay(), enDashRange() (+9 more)
+Cohesion: 0.16
+Nodes (18): BbtDay, BbtExercise, DAYS, ProgramDayCard(), ProgramDayCardProps, bilingual(), buildTemplateForDay(), enDashRange() (+10 more)
 
 ### Community 56 - "Community 56"
-Cohesion: 0.05
-Nodes (36): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+28 more)
+Cohesion: 0.04
+Nodes (38): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+30 more)
 
 ### Community 57 - "Community 57"
 Cohesion: 0.03
@@ -1181,24 +1199,24 @@ Cohesion: 0.05
 Nodes (37): 10. Dashboard — `src/components/dashboard/`, 11.1 IndexedDB (`sparkos-fitness-db`, v6), 11.2 Supabase (`supabase/schema.sql`), 11.3 `localStorage` keys (the full list), 11. Data & Storage Map, 12. Types — `src/types/index.ts`, 13. Utilities — `src/utils/`, 14. Constants & Styles (+29 more)
 
 ### Community 60 - "Community 60"
-Cohesion: 0.08
-Nodes (53): bodyWeightKg(), connectHealth(), disconnectHealth(), EMPTY, fetchWorkouts(), getHealthStatus(), HealthConnectError, healthPlatform() (+45 more)
+Cohesion: 0.06
+Nodes (68): bodyWeightKg(), connectHealth(), disconnectHealth(), EMPTY, fetchWorkouts(), getHealthStatus(), HealthConnectError, HealthImportResult (+60 more)
 
 ### Community 61 - "Community 61"
 Cohesion: 0.06
 Nodes (39): noAutofocus, useSemanticElements, noForEach, useOptionalChain, noUnusedImports, noUnusedVariables, useExhaustiveDependencies, files (+31 more)
 
 ### Community 62 - "Community 62"
-Cohesion: 0.02
-Nodes (225): totalsByDiscipline(), ShareSummaryInput, ClientData, Stat(), VolumeTrend(), WEEK_LABELS, AttentionRowWithSignals(), createCheckInFlags() (+217 more)
+Cohesion: 0.04
+Nodes (120): ShareSummaryInput, RecentCheckInFlags, Adherence, cardioLastWeeks(), CardioPeriodTotal, classifyStanding(), ClientsRosterOptions, ClientStatusLevel (+112 more)
 
 ### Community 63 - "Community 63"
 Cohesion: 0.05
-Nodes (35): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+27 more)
+Nodes (36): cancelTimeout(), canPush(), channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger() (+28 more)
 
 ### Community 64 - "Community 64"
 Cohesion: 0.06
-Nodes (20): channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger(), heartbeatTimeout(), inPendingSyncState() (+12 more)
+Nodes (17): channel(), clearHeartbeats(), flushSendBuffer(), getChannels(), _handleTokenChanged(), hasLogger(), heartbeatTimeout(), Oe (+9 more)
 
 ### Community 65 - "Community 65"
 Cohesion: 0.07
@@ -1206,23 +1224,23 @@ Nodes (11): ar(), Bt(), dr(), Hr(), lr(), nr(), pr(), sr() (+3 more)
 
 ### Community 66 - "Community 66"
 Cohesion: 0.04
-Nodes (70): toMessage(), createThrottledRefresh(), PostgresChangesSubscription, rowIdOf(), subscribePostgresChanges(), subscribeToAssignments(), subscribeToCoachClientMessages(), subscribeToCoachGroupMessages() (+62 more)
+Nodes (79): listMyAssignments(), coachDisplayName(), coachHasPlan(), LinkedCoach, localDate(), peekLinkedCoach(), listMyCoaches(), isDeviceOffline() (+71 more)
 
 ### Community 67 - "Community 67"
 Cohesion: 0.12
 Nodes (30): annulus(), anySvg, bar(), BRAND, crossX(), diag(), glyphA(), glyphK() (+22 more)
 
 ### Community 68 - "Community 68"
-Cohesion: 0.03
-Nodes (127): M(), c(), oe(), i(), de, le, ra, re (+119 more)
+Cohesion: 0.05
+Nodes (49): AllActiveState(), DashboardAlertStack, DashboardAlertStackProps, CoachIntentEntry, DashboardSkeleton, FindCoachCard, FIRST_RUN_STEPS, FirstRunHero (+41 more)
 
 ### Community 69 - "Community 69"
 Cohesion: 0.07
-Nodes (11): ar(), Bt(), dr(), Hr(), lr(), nr(), pr(), sr() (+3 more)
+Nodes (14): ar(), Bt(), dr(), er(), _getAccessToken(), Hr(), is(), lr() (+6 more)
 
 ### Community 70 - "Community 70"
-Cohesion: 0.04
-Nodes (82): buildCustomCueHe(), classifyExercise(), EXCLUDED_PATTERNS, ExerciseClassification, extractVariationModifiers(), inferExerciseKind(), inferFromMuscleGroup(), isExcludedActivity() (+74 more)
+Cohesion: 0.05
+Nodes (81): buildCustomCueHe(), classifyExercise(), EXCLUDED_PATTERNS, ExerciseClassification, extractVariationModifiers(), inferExerciseKind(), inferFromMuscleGroup(), isExcludedActivity() (+73 more)
 
 ### Community 71 - "Community 71"
 Cohesion: 0.07
@@ -1234,31 +1252,31 @@ Nodes (8): Accessibility & Inclusion, Anti-references, Brand Personality, Design
 
 ### Community 73 - "Community 73"
 Cohesion: 0.03
-Nodes (69): UseWorkoutLiveTelemetryParams, buildTemplatePayload(), WorkoutSummary, WorkoutSummaryView(), WorkoutSummaryViewProps, ConnectedSetTimeline, ConnectedSetTimelineProps, hook (+61 more)
+Nodes (67): EditableSet, EditableSet, ConnectedSetTimeline, ConnectedSetTimelineProps, RPE_OPTIONS, BADGE_ICONS, DesktopSetRow, DesktopSetRowProps (+59 more)
 
 ### Community 74 - "Community 74"
 Cohesion: 0.07
 Nodes (34): Coach Platform Manual Setup Checklist, Supabase Auth URL Configuration, Web Push VAPID Keys, coachApi.ts (direct Supabase, clientId-parameterized), Coach-Client Consent Model, Coach Platform Architecture & Security, Coach Edge Functions (coach-invite-accept, coach-push-send), RLS Security Boundary (is_coach_of/is_client_of) (+26 more)
 
 ### Community 75 - "Community 75"
-Cohesion: 0.05
-Nodes (76): AccessibilityLinkCard(), Divider(), IconBox(), IconBoxProps, SavedIndicator(), SettingsGroup(), SettingsSectionHeader(), SettingsSelect() (+68 more)
+Cohesion: 0.04
+Nodes (79): AccessibilityLinkCard(), ActionRow(), Divider(), IconBox(), IconBoxProps, SavedIndicator(), SettingsGroup(), SettingsSectionHeader() (+71 more)
 
 ### Community 76 - "Community 76"
 Cohesion: 0.05
-Nodes (61): vs(), ts(), $(), B(), C(), E(), F(), I() (+53 more)
+Nodes (62): $(), B(), C(), E(), F(), I(), L, N (+54 more)
 
 ### Community 77 - "Community 77"
 Cohesion: 0.04
-Nodes (31): cancelTimeout(), canPush(), constructor(), disconnect(), Ee, fs(), gs(), hasReceived() (+23 more)
+Nodes (33): cancelRefEvent(), cancelTimeout(), canPush(), destroy(), disconnect(), Ee, hasReceived(), I() (+25 more)
 
 ### Community 78 - "Community 78"
-Cohesion: 0.10
-Nodes (33): applyDeloadSets(), buildOfflineSmartWorkout(), buildSmartWorkout(), buildUserPrompt(), callWithAbortGuard(), clampInt(), clampWeight(), defaultWorkoutName() (+25 more)
+Cohesion: 0.07
+Nodes (48): AgeGate(), BODY_STYLE, EYEBROW_STYLE, PANEL_STYLE, TITLE_STYLE, AgeGateContext, AgeGateContextValue, AgeGateProvider() (+40 more)
 
 ### Community 79 - "Community 79"
 Cohesion: 0.03
-Nodes (91): BuildContextExtras, WeeklyDebriefOptions, WeeklyDebriefCardProps, ProgressLoadErrorCard, ProgressLoadErrorCardProps, AddMeasurementModal, AddRecoveryModal, AddWeightModal (+83 more)
+Nodes (56): ProgressLoadErrorCard, ProgressLoadErrorCardProps, ProgressSheetsHost, ProgressTabPanels, SliderInput, useScrollContainer(), GlassDateReel(), AddMeasurementModal (+48 more)
 
 ### Community 80 - "Community 80"
 Cohesion: 0.13
@@ -1270,15 +1288,15 @@ Nodes (3): SparkOS Coding Standards, Immer Immutable Update Pattern, No any / Ty
 
 ### Community 82 - "Community 82"
 Cohesion: 0.09
-Nodes (39): acceptPushRationale(), declinePushRationale(), deleteDeviceRow(), disableNativePush(), forgetLocalPushState(), getNativePushStatus(), installPushTapHandler(), isNativePushPlatform() (+31 more)
+Nodes (37): acceptPushRationale(), declinePushRationale(), deleteDeviceRow(), disableNativePush(), forgetLocalPushState(), getNativePushStatus(), installPushTapHandler(), isNativePushPlatform() (+29 more)
 
 ### Community 83 - "Community 83"
 Cohesion: 0.11
 Nodes (14): BODY_TEXT_STYLE, LegalDocPageProps, PAGE_SUBTITLE_STYLE, PAGE_TITLE_STYLE, SECTION_HEADING_STYLE, COACH_TERMS_DOC, LEGAL_DOCS, LegalDoc (+6 more)
 
 ### Community 84 - "Community 84"
-Cohesion: 0.06
-Nodes (61): buildCardioSummary(), CardioDisciplineTotals, CardioTotals, dayKeyBefore(), daysAgoOf(), daysAgoText(), describeCardioForPrompt(), distanceText() (+53 more)
+Cohesion: 0.10
+Nodes (36): buildCardioSummary(), CardioDisciplineTotals, CardioTotals, dayKeyBefore(), daysAgoOf(), daysAgoText(), describeCardioForPrompt(), distanceText() (+28 more)
 
 ### Community 85 - "Community 85"
 Cohesion: 0.06
@@ -1322,43 +1340,43 @@ Nodes (9): 1. Executive Summary, 4. Issue Summary Table, 5. Recommendations Prio
 
 ### Community 96 - "Community 96"
 Cohesion: 0.03
-Nodes (82): RestControls, useOptionalRestControls(), SetEvent, BarPathPlotProps, CameraRest, CameraRestProps, formatRest(), restSecondsLeft() (+74 more)
+Nodes (94): RestControls, useOptionalRestControls(), SetEvent, CameraRest, CameraRestProps, formatRest(), restSecondsLeft(), CameraWeight() (+86 more)
 
 ### Community 97 - "Community 97"
 Cohesion: 0.05
-Nodes (54): useWorkoutReminderSchedule(), WorkoutReminderSchedule, Props, atTimeOn(), buildInactivityNudge(), buildReminderPlan(), dayAt(), daysPhrase() (+46 more)
+Nodes (52): Props, atTimeOn(), buildInactivityNudge(), buildReminderPlan(), dayAt(), daysPhrase(), DEFAULT_TIME, isNudgeWithinCooldown() (+44 more)
 
 ### Community 98 - "Community 98"
 Cohesion: 0.20
 Nodes (10): 1.12 `eventTracker.ts`, 1.5 `personalItemsDb.ts`, 1.6 `prService.ts`, 1.9 `aiWorkoutInsightService.ts`, 1. Per-File Analysis, Issues, Issues, Issues (+2 more)
 
 ### Community 99 - "Community 99"
-Cohesion: 0.05
-Nodes (65): getGlassEngine(), canGather(), Field, fieldOf(), Frame, GATHER, GatherOptions, gatherPage() (+57 more)
+Cohesion: 0.06
+Nodes (53): leanPage(), AT_ONCE, Band, bandOf(), blend(), bringCss(), canSweep(), FROM (+45 more)
 
 ### Community 100 - "Community 100"
-Cohesion: 0.08
-Nodes (26): cloneRequestState(), containedBy(), contains(), delete(), explain(), fr(), from(), Ft() (+18 more)
+Cohesion: 0.07
+Nodes (27): cloneRequestState(), containedBy(), contains(), delete(), explain(), fr(), from(), Ft() (+19 more)
 
 ### Community 101 - "Community 101"
-Cohesion: 0.09
-Nodes (36): D, F(), I, k(), M(), N, S(), T() (+28 more)
+Cohesion: 0.15
+Nodes (28): D, F(), I, k(), M(), N, S(), T() (+20 more)
 
 ### Community 102 - "Community 102"
-Cohesion: 0.03
-Nodes (75): adminErrorMessage(), AdminUsers(), AdminUsersAction, INITIAL_STATE, CALENDAR_SKELETON_KEYS, DayCard(), DayCardProps, shortDate() (+67 more)
+Cohesion: 0.05
+Nodes (39): AdminErrorCode, AdminUser, adminErrorMessage(), AdminUsers(), AdminUsersAction, AdminUsersState, INITIAL_STATE, createNutritionFormState() (+31 more)
 
 ### Community 103 - "Community 103"
 Cohesion: 0.10
 Nodes (13): BestSet, DeltaChip(), DeltaChipProps, DeltaDir, DeltaTone, isEffectiveSet(), MetricDisplay, sessionAvgRpe() (+5 more)
 
 ### Community 104 - "Community 104"
-Cohesion: 0.09
-Nodes (43): btn, IntervalTimer(), IntervalTimerAction, IntervalTimerProps, intervalTimerReducer(), IntervalTimerState, MODES, PHASE_LABEL (+35 more)
+Cohesion: 0.07
+Nodes (56): btn, IntervalTimer(), IntervalTimerAction, IntervalTimerProps, intervalTimerReducer(), IntervalTimerState, MODES, PHASE_LABEL (+48 more)
 
 ### Community 105 - "Community 105"
-Cohesion: 0.09
-Nodes (30): Ar(), Bt(), cd(), Cn(), cu(), de(), el(), en() (+22 more)
+Cohesion: 0.08
+Nodes (33): Ar(), Bd(), Bt(), cd(), Cn(), cu(), Dd(), de() (+25 more)
 
 ### Community 106 - "Community 106"
 Cohesion: 0.07
@@ -1373,8 +1391,8 @@ Cohesion: 0.06
 Nodes (12): de, E, ee(), he(), ht, l(), me, qe (+4 more)
 
 ### Community 109 - "Community 109"
-Cohesion: 0.13
-Nodes (18): AdminErrorCode, AdminResult, AdminUser, AdminUserRole, asString(), isNotAppAdmin(), listAdminUsers(), Row (+10 more)
+Cohesion: 0.23
+Nodes (11): AdminResult, AdminUserRole, asString(), isNotAppAdmin(), listAdminUsers(), Row, setUserAsCoach(), toAdminUser() (+3 more)
 
 ### Community 110 - "Community 110"
 Cohesion: 0.33
@@ -1382,15 +1400,15 @@ Nodes (5): באגים קריטיים/גבוהים לתיקון ראשון, די�
 
 ### Community 112 - "Community 112"
 Cohesion: 0.06
-Nodes (62): assignProgramToGroup(), createAssignment(), toProgramTemplate(), ProgramBuilderProps, ProgramBuilderSession(), templateToEditableDays(), WEEKDAY_CHIPS, persistClientProgram() (+54 more)
+Nodes (60): toProgramTemplate(), ProgramBuilderProps, ProgramBuilderSession(), templateToEditableDays(), WEEKDAY_CHIPS, persistClientProgram(), persistGroupProgram(), scheduleClientProgramWeeks() (+52 more)
 
 ### Community 113 - "Community 113"
 Cohesion: 0.10
 Nodes (20): 01 — עיצוב ומערכת עיצוב · תיק עבודה לסוכן Design, D-10 · "card soup" — Medium→L, D-11 · 4 משפחות גופנים — Low, D-12 · spacing לא עקבי — Low, D-13 · SkeletonLoader radii=0 — Low, D-1 · Contrast נכשל ב-WCAG AA (light mode) — **Critical**, D-2 · Dark mode primary button בלתי נראה — High, D-3 · ה"גנריות" — eyebrow מונוטוני (הגורם מס' 1 לתחושת "AI") — High (+12 more)
 
 ### Community 114 - "Community 114"
-Cohesion: 0.03
-Nodes (82): BUD, cohesionSoftness(), GlassTempo, onGlassTempo(), PULL, ActionButtonAction, ActionButtonMachineState, BEND (+74 more)
+Cohesion: 0.04
+Nodes (54): GlassTempo, ActionButtonAction, ActionButtonMachineState, BEND, fallback, GlassActionButton(), GlassActionButtonProps, GlassActionState (+46 more)
 
 ### Community 115 - "Community 115"
 Cohesion: 0.07
@@ -1413,28 +1431,28 @@ Cohesion: 0.08
 Nodes (25): 12.1 Tone — PASS ✅, 12.2 Good examples — PASS ✅ (present or very similar), 12.3 Forbidden phrases — PASS ✅ (NONE found), 13. Accessibility — ISSUES ⚠️, Active Workout (special checklist), ADDITIONAL NOTES, AUDIT 3: Spec Behavioral Compliance — Final Report, Dashboard (+17 more)
 
 ### Community 120 - "Community 120"
-Cohesion: 0.04
-Nodes (74): SmartWorkoutBuilderSheetProps, ProgramDayInput, DashboardOverlaySheetsProps, DashboardQuickActions, DashboardQuickActionsProps, PlateauDeloadFooter, PlateauDeloadFooterProps, PreWorkoutCtaDock() (+66 more)
+Cohesion: 0.09
+Nodes (39): PreWorkoutCtaDock(), PreWorkoutCtaDockProps, PreWorkoutHeader, PreWorkoutHeaderProps, buildPreWorkoutSuggestion(), CardioBaseline, CardioLaunchMode, clampDistance() (+31 more)
 
 ### Community 121 - "Community 121"
-Cohesion: 0.06
-Nodes (70): ExerciseFormGuideInner, ExerciseFormGuideProps, InnerProps, ExerciseGuideDetails, ExerciseGuideDetailsProps, PhaseTimelineStrip, PhaseTimelineStripProps, ANGLE_NEIGHBORS (+62 more)
+Cohesion: 0.05
+Nodes (71): ExerciseFormGuideInner, ExerciseFormGuideProps, InnerProps, ExerciseGuideDetails, ExerciseGuideDetailsProps, PhaseTimelineStrip, PhaseTimelineStripProps, ANGLE_NEIGHBORS (+63 more)
 
 ### Community 122 - "Community 122"
-Cohesion: 0.29
-Nodes (7): 2.10 [`src/errors/RootErrorBoundary.tsx`](src/errors/RootErrorBoundary.tsx), 2.11 [`src/lib/supabase.ts`](src/lib/supabase.ts), 2. File-by-File Analysis, Issues, Issues, Quality Score: 7/10, Quality Score: 8/10
+Cohesion: 0.67
+Nodes (3): 2.10 [`src/errors/RootErrorBoundary.tsx`](src/errors/RootErrorBoundary.tsx), Issues, Quality Score: 7/10
 
 ### Community 123 - "Community 123"
 Cohesion: 0.07
 Nodes (26): 0. איפה אנחנו עומדים מול ה-Table Stakes, 1.1 מדיה לתרגילים + עברית מלאה לספרייה ⭐ (מאמץ S-M, אימפקט ענק), 1.2 מנוע התקדמות (Progressive Overload) ⭐ (מאמץ M, אימפקט ענק), 1.3 מפת חום שרירים / Recovery (מאמץ M, אימפקט גבוה), 1.4 מחולל תוכנית ראשונית + תוכניות מובנות (מאמץ M-L, אימפקט גבוה), 1.5 מחשבון סטי חימום (מאמץ S), 1. עדיפות עליונה — סוגרים את הפער מול כולם, 2. הכאבים שהמשתמשים צועקים עליהם (לעצב לפיהם) (+18 more)
 
 ### Community 124 - "Community 124"
-Cohesion: 0.06
-Nodes (55): buildExerciseHistoryMap(), CATALOG_ID_BY_NAME, CATALOG_ITEMS, CatalogItem, CatalogRecord, EQUIPMENT_FILTER_CHIPS, ExerciseHistorySummary, ExerciseProgressionPoint (+47 more)
+Cohesion: 0.08
+Nodes (33): englishOf(), EXERCISE_IMAGE_MAP, EXERCISE_IMAGE_PATHS, getExerciseImage(), getExerciseImages(), buildExerciseHistoryMap(), CATALOG_ID_BY_NAME, CATALOG_ITEMS (+25 more)
 
 ### Community 125 - "Community 125"
-Cohesion: 0.03
-Nodes (78): c(), z(), da, la, le, ne, pe, r (+70 more)
+Cohesion: 0.04
+Nodes (79): c(), oe(), da, la, le, ne, pe, r (+71 more)
 
 ### Community 126 - "Community 126"
 Cohesion: 0.22
@@ -1442,35 +1460,35 @@ Nodes (8): engines, node, name, overrides, esbuild, private, type, version
 
 ### Community 127 - "Community 127"
 Cohesion: 0.02
-Nodes (166): g(), c(), d(), i(), s(), u(), $(), b() (+158 more)
+Nodes (160): c(), l(), u(), w(), g(), c(), d(), i() (+152 more)
 
 ### Community 128 - "Community 128"
-Cohesion: 0.04
-Nodes (59): createWeightFormState(), EditBodyWeightForm(), EditNutritionForm(), ActionRow(), WaterHistoryChart, WaterHistoryChartProps, QUICK_ADD_AMOUNTS_ML, WaterTracker (+51 more)
+Cohesion: 0.10
+Nodes (28): backupDateFormatter, BackupSectionProps, backupTimestampFormatter, buildRestoreDescription(), formatBackupDate(), PendingRestore, BackupBusy, backupDateFormatter (+20 more)
 
 ### Community 129 - "Community 129"
 Cohesion: 0.08
 Nodes (26): 10. `PlanEditorModal.tsx` — Edit Workout Plan (512 lines), 11. `PRCelebration.tsx` — PR Celebration Animation (360 lines), 12. `PRHistoryTab.tsx` — PR History List (161 lines), 13. `ProgramCard.tsx` — Built-in Program Card (181 lines), 14. `ProgressionRecommendation.tsx` — AI Next-Set Recommendation (326 lines), 15. `QuickExerciseForm.tsx` — Quick Add Exercise Form (341 lines), 16. `RestTimer.tsx` — Standalone Timer (412 lines), 17. `themes.ts` — Workout Theme Palettes (46 lines) (+18 more)
 
 ### Community 130 - "Community 130"
-Cohesion: 0.03
-Nodes (75): loadLibraryModes(), materializeTemplateExercises(), positiveKg(), prescribedSetWeight(), prescribedTargetWeight(), useWorkoutEffects(), UseWorkoutEffectsOptions, UseWorkoutHandlersOptions (+67 more)
+Cohesion: 0.02
+Nodes (115): loadLibraryModes(), materializeTemplateExercises(), positiveKg(), prescribedSetWeight(), prescribedTargetWeight(), WorkoutBottomBarProps, ConfirmExitOverlay, DrawerOverlayConfig (+107 more)
 
 ### Community 131 - "Community 131"
 Cohesion: 0.14
-Nodes (27): addComment(), asBool(), asNumber(), asRow(), asString(), collectUniqueField(), createPost(), followUser() (+19 more)
+Nodes (28): addComment(), asBool(), asNumber(), asRow(), asString(), collectUniqueField(), createPost(), deletePost() (+20 more)
 
 ### Community 132 - "Community 132"
 Cohesion: 0.10
 Nodes (15): createEngine(), Front, oklab(), WaveStyle, compile(), DotBuffer, FrameOptions, pixelSize() (+7 more)
 
 ### Community 133 - "Community 133"
-Cohesion: 0.18
-Nodes (11): TabBar(), Listener, listeners, notifyIfChanged(), readIsRTL(), startListening(), subscribe(), useIsRTL() (+3 more)
+Cohesion: 0.07
+Nodes (29): TabBar(), LazyGlassLens, PROGRESS_TABS, ProgressTabBar, ProgressTabBarProps, arrowKeyTargetIndex(), SegmentOption, SegmentedControl (+21 more)
 
 ### Community 134 - "Community 134"
 Cohesion: 0.01
-Nodes (210): c, d, k(), l, m(), p(), u(), y() (+202 more)
+Nodes (321): c, d, k(), l, m(), p(), u(), y() (+313 more)
 
 ### Community 135 - "Community 135"
 Cohesion: 0.25
@@ -1478,15 +1496,15 @@ Nodes (7): compilerOptions, allowSyntheticDefaultImports, composite, module, mod
 
 ### Community 136 - "Community 136"
 Cohesion: 0.02
-Nodes (186): Jt, qn(), Wn, zn(), o(), r(), s(), at (+178 more)
+Nodes (148): a, s, t(), n(), d(), f(), u, bi() (+140 more)
 
 ### Community 137 - "Community 137"
 Cohesion: 0.09
-Nodes (28): along(), BackgroundImage, Box, copies, DomSnapshotOptions, Drawable, drawFitted(), drawSvg() (+20 more)
+Nodes (27): along(), BackgroundImage, Box, copies, DomSnapshotOptions, Drawable, drawFitted(), drawSvg() (+19 more)
 
 ### Community 138 - "Community 138"
-Cohesion: 0.22
-Nodes (11): contrastOn(), declaration(), grabber(), luminance(), resolveInBlock(), Rgba, SHEET_FILL_DARK, SHEET_FILL_HC (+3 more)
+Cohesion: 0.07
+Nodes (41): EmptyMealState, GroupedMealLog, MealEntryCard, MealLogSkeleton, SKELETON_GROUPS, fmt1(), MacroChipsRow(), MealPresetCard (+33 more)
 
 ### Community 139 - "Community 139"
 Cohesion: 0.23
@@ -1521,8 +1539,8 @@ Cohesion: 0.06
 Nodes (35): rubberBand(), compose(), DATE_REEL, DateInputProps, daysIn(), fade(), GlassDateReelMode, nowValue() (+27 more)
 
 ### Community 147 - "Community 147"
-Cohesion: 0.07
-Nodes (41): BICEP_NAME_PATTERNS, buildCoachingVerdict(), CANONICAL_MUSCLE_ORDER, canonicalizeVolumeMuscle(), CanonicalMuscleGroup, classifyVolumeZone(), computeVolumeLandmarks(), ComputeVolumeLandmarksOptions (+33 more)
+Cohesion: 0.12
+Nodes (25): BICEP_NAME_PATTERNS, buildCoachingVerdict(), CANONICAL_MUSCLE_ORDER, canonicalizeVolumeMuscle(), CanonicalMuscleGroup, classifyVolumeZone(), computeVolumeLandmarks(), ComputeVolumeLandmarksOptions (+17 more)
 
 ### Community 148 - "Community 148"
 Cohesion: 0.20
@@ -1533,12 +1551,12 @@ Cohesion: 0.29
 Nodes (7): 1.11 `webVitals.ts`, 1.4 `recoveryService.ts`, 1. Per-File Analysis, Issues, Issues, Recommendation, Strengths
 
 ### Community 150 - "Community 150"
-Cohesion: 0.06
-Nodes (60): buildOfflineLoadHint(), buildOfflineRationale(), buildSwapPrompt(), callWithAbortGuard(), cleanOneLine(), ExerciseSwapInput, extractJsonObject(), filterSwapCandidates() (+52 more)
+Cohesion: 0.04
+Nodes (49): buildTemplatePayload(), WorkoutSummary, WorkoutSummaryView(), WorkoutSummaryViewProps, FilteredSwapCandidates, PAIN_JOINT_LABELS, PainJoint, SmartSwapResult (+41 more)
 
 ### Community 151 - "Community 151"
 Cohesion: 0.02
-Nodes (125): announceCoachLinkState(), coachLinksGeneration(), clearLinkStateRetry(), CoachLink, CoachLinkState, getCoachLinkState(), hasMessagingPeers(), invalidateCoachLinkState() (+117 more)
+Nodes (112): coachLinksGeneration(), clearLinkStateRetry(), CoachLink, CoachLinkState, getCoachLinkState(), hasMessagingPeers(), invalidateCoachLinkState(), invalidateCoachLinkStateIfNoLinks() (+104 more)
 
 ### Community 152 - "Community 152"
 Cohesion: 0.33
@@ -1550,27 +1568,27 @@ Nodes (15): ⚠️ Blind Spots (completeness critic — what this audit did NOT 
 
 ### Community 154 - "Community 154"
 Cohesion: 0.10
-Nodes (24): IsraelNow, ReminderRow, WEEKDAY_INDEX, buildReminderApnsPayload(), ReminderIphoneDeps, ReminderIphoneOutcome, sendReminderToIphones(), APNS_HOSTS (+16 more)
+Nodes (25): IsraelNow, ReminderRow, WEEKDAY_INDEX, buildReminderApnsPayload(), ReminderIphoneDeps, ReminderIphoneOutcome, sendReminderToIphones(), APNS_HOSTS (+17 more)
 
 ### Community 155 - "Community 155"
 Cohesion: 0.15
 Nodes (13): 2.10 `src/services/aiProgressionService.ts` — AI Progression (302 lines), 2.11 `src/services/aiWorkoutInsightService.ts` — Workout Insights (29 lines), 2.12 `supabase/functions/ai-chat/index.ts` — Edge Function (409 lines), 2.1 `src/services/ai.ts` — Legacy Facade (74 lines), 2.2 `src/services/ai/config.ts` — AI Config (99 lines), 2.3 `src/services/ai/core.ts` — Core Provider (350 lines), 2.4 `src/services/ai/chat.ts` — Chat Service (115 lines), 2.5 `src/services/ai/contextBuilder.ts` — Context Assembly (141 lines) (+5 more)
 
 ### Community 156 - "Community 156"
-Cohesion: 0.10
-Nodes (21): al(), au(), Do(), du(), Fl(), Fo(), fu(), Gc() (+13 more)
+Cohesion: 0.07
+Nodes (35): al(), au(), bp(), Do(), ds(), du(), ep(), Fl() (+27 more)
 
 ### Community 157 - "Community 157"
-Cohesion: 0.04
-Nodes (75): BodyViewSide, CatalogMuscleInfo, clamp(), computeHoursUntilFresh(), computeMuscleRecovery(), ExerciseWithMuscles, getCatalogIndex(), getSessionTimestampMs() (+67 more)
+Cohesion: 0.10
+Nodes (36): MuscleRecoveryItem, MuscleRecoveryStatus, ActionLink(), MuscleDetailCard, MuscleDetailCardProps, BACK_REGIONS, formatExerciseLabel(), formatHoursAgo() (+28 more)
 
 ### Community 158 - "Community 158"
-Cohesion: 0.03
-Nodes (75): RecentEffort, BY_ID, CARDIO_ACTIVITIES, CARDIO_DISCIPLINE_LABELS, CARDIO_DISCIPLINE_ORDER, CARDIO_GROUPS, CardioGroup, CATALOG_NAMES (+67 more)
+Cohesion: 0.07
+Nodes (43): flattenPhotos(), TimelinePhoto, CompareViewProps, EMPTY_PHOTO_DATA, Lightbox(), LightboxProps, loadTimelinePhotos(), PhotoCard() (+35 more)
 
 ### Community 159 - "Community 159"
-Cohesion: 0.15
-Nodes (24): BuiltInTemplateExercise, BuiltInTemplateRelease, BuiltInWorkoutTemplate, convertBuiltInToWorkoutTemplate(), getBuiltInWorkoutTemplateReleases(), getBuiltInWorkoutTemplates(), homeTemplates(), originalTemplates() (+16 more)
+Cohesion: 0.03
+Nodes (82): convertBuiltInToWorkoutTemplate(), resolveStoredTemplateId(), routeForPick(), getMuscleGroupDaysSince(), initializeBuiltInWorkoutTemplates(), readOfferedReleases(), seedBuiltInTemplateReleases(), writeOfferedReleases() (+74 more)
 
 ### Community 160 - "Community 160"
 Cohesion: 0.53
@@ -1578,31 +1596,31 @@ Nodes (4): name, organization_id, organization_slug, ref
 
 ### Community 161 - "Community 161"
 Cohesion: 0.09
-Nodes (35): DEFAULT_SETTINGS, ENGLISH_NUMBERS, HEBREW_NUMBERS, useAudioBeep(), UseAudioBeepOptions, useVoiceCountdown(), UseVoiceCountdownOptions, UseVoiceCountdownReturn (+27 more)
+Nodes (36): DEFAULT_SETTINGS, ENGLISH_NUMBERS, HEBREW_NUMBERS, useAudioBeep(), UseAudioBeepOptions, useVoiceCountdown(), UseVoiceCountdownOptions, UseVoiceCountdownReturn (+28 more)
 
 ### Community 162 - "Community 162"
-Cohesion: 0.19
-Nodes (14): FUNNEL_EVENTS, FunnelEvent, FunnelProps, trackFunnel(), AnalyticsEvent, AnalyticsStore, createDefaultStore(), DEFAULT_STORE (+6 more)
+Cohesion: 0.05
+Nodes (16): cardStyle, LIST_SLOTS, ProgressSkeleton, STAT_SLOTS, DurationEstimate, EmbeddedTemplatePicker, EmbeddedTemplatePickerProps, SKELETON_KEYS (+8 more)
 
 ### Community 163 - "Community 163"
 Cohesion: 0.10
 Nodes (19): 03 — אבטחה · תיק עבודה לסוכן Security, S-10 · `getUnreadCount` חוצה threads — Low, S-11 · `impeccable` dep לא בשימוש — Low, S-12 · CSP `unsafe-inline` ל-styles — Low, S-1 · `ecc-universal` — supply-chain — **Critical**, S-2 · `coach_clients` INSERT עוקף invite — High, S-3 · `messages` INSERT ללא קשר פעיל — High, S-4 · `coach_clients` UPDATE — שינוי כל עמודה — Medium (+11 more)
 
 ### Community 164 - "Community 164"
-Cohesion: 0.04
-Nodes (75): DEFAULT_WORKOUT_SETTINGS, useOptionalSettings(), isTimedHoldExercise(), resolveActiveSet(), OptionalSettingsCtx, useWorkoutProviderEffects(), UseWorkoutProviderEffectsParams, WorkoutDerivedProvider (+67 more)
+Cohesion: 0.03
+Nodes (99): UseWorkoutEffectsOptions, UseWorkoutPreStartParams, DEFAULT_WORKOUT_SETTINGS, useOptionalSettings(), isTimedHoldExercise(), resolveActiveSet(), OptionalSettingsCtx, useWorkoutProviderEffects() (+91 more)
 
 ### Community 165 - "Community 165"
 Cohesion: 0.12
 Nodes (26): Ah(), bm(), ch(), cm(), dh(), dm(), fh(), fm() (+18 more)
 
 ### Community 167 - "Community 167"
-Cohesion: 0.07
-Nodes (5): ajax(), batchSend(), isConnected(), poll(), Re
+Cohesion: 0.06
+Nodes (9): ajax(), batchSend(), connect(), connectWithFallback(), isConnected(), poll(), Re, transportConnect() (+1 more)
 
 ### Community 169 - "Community 169"
 Cohesion: 0.02
-Nodes (107): g, l, ee(), K(), oe(), Q(), b, j (+99 more)
+Nodes (143): g, o(), r(), s(), r, w(), b, j (+135 more)
 
 ### Community 172 - "Community 172"
 Cohesion: 0.12
@@ -1610,7 +1628,7 @@ Nodes (5): ie(), je(), ne(), S(), w()
 
 ### Community 174 - "Community 174"
 Cohesion: 0.02
-Nodes (174): AiAnswerFooter(), AiAnswerFooterProps, ReportState, rowStyle, AiConsentScope, AiShareScope, CONSENT_KEYS, grantAiShareConsent() (+166 more)
+Nodes (158): AiAnswerFooterProps, ReportState, rowStyle, AiConsentScope, AiShareScope, CONSENT_KEYS, grantAiShareConsent(), hasAiShareConsent() (+150 more)
 
 ### Community 182 - "Community 182"
 Cohesion: 0.25
@@ -1629,8 +1647,8 @@ Cohesion: 0.06
 Nodes (32): 06 — ליבת האימון (Workout Core), `ActiveWorkoutNew.tsx`, CORE, `core/index.tsx`, `core/OverlayErrorBoundary.tsx`, `core/WorkoutContext.tsx`, `core/WorkoutProvider.tsx`, `core/workoutReducer.ts` (+24 more)
 
 ### Community 186 - "Community 186"
-Cohesion: 0.11
-Nodes (23): AddExerciseButtonProps, CATEGORY_LABELS, categoryOptions, ExerciseForm(), ExerciseFormData, ExerciseFormProps, muscleGroupOptions, baseFormData (+15 more)
+Cohesion: 0.05
+Nodes (37): DeleteConfirmDialog(), AddExerciseButtonProps, CATEGORY_LABELS, categoryOptions, ExerciseForm(), ExerciseFormData, ExerciseFormProps, muscleGroupOptions (+29 more)
 
 ### Community 187 - "Community 187"
 Cohesion: 0.10
@@ -1705,16 +1723,16 @@ Cohesion: 0.14
 Nodes (13): 10. המלצת חבילות (טיוטה לדיון — §3), 11. הצעדים הבאים (אחרי אישור המסמך), 1. החזון בשורה אחת, 2. קהל יעד, 3. מודל עסקי, 4. שכבת מאמן ↔ מתאמן (לב המוצר), 5. סדר עדיפויות (לפי החלטת הבעלים), 6. טכנולוגיה (+5 more)
 
 ### Community 205 - "Community 205"
-Cohesion: 0.09
-Nodes (32): installBackButton(), isIosDevice(), preventIosFocusZoom(), withNoFocusZoom(), ensureReminderChannel(), LocalNotificationsLike, PermissionState, readWorkoutHistory() (+24 more)
+Cohesion: 0.04
+Nodes (65): ChoiceMethodCard(), ChoiceMethodCardProps, OAuthProvider, OAuthProviderButtons(), offersApple(), offersGoogle(), useWorkoutReminderSchedule(), WorkoutReminderSchedule (+57 more)
 
 ### Community 206 - "Community 206"
 Cohesion: 0.14
 Nodes (14): 5.10 [`fitness/useProgressionRecommendation.ts`](src/hooks/fitness/useProgressionRecommendation.ts) — 309 lines, 5.11 [`fitness/useWorkoutHistoryHub.ts`](src/hooks/fitness/useWorkoutHistoryHub.ts) — 98 lines, 5.1 [`useCelebration.ts`](src/hooks/useCelebration.ts) — 66 lines, 5.2 [`useFocusTrap.ts`](src/hooks/useFocusTrap.ts) — 178 lines, 5.3 [`useHaptics.ts`](src/hooks/useHaptics.ts) — 223 lines, 5.4 [`useMobileKeyboard.ts`](src/hooks/useMobileKeyboard.ts) — 240 lines, 5.5 [`usePullToRefresh.ts`](src/hooks/usePullToRefresh.ts) — 64 lines, 5.6 [`useReducedMotion.ts`](src/hooks/useReducedMotion.ts) — 3 lines (+6 more)
 
 ### Community 207 - "Community 207"
-Cohesion: 0.09
-Nodes (29): ExperienceLevel, PrimaryGoal, CARDIO_INTEREST_ACTIVITY, estimateTemplateMinutes(), FirstWorkoutAnswers, getTrainingInterests(), leadsWithCardio(), normalizeTrainingProfile() (+21 more)
+Cohesion: 0.06
+Nodes (49): BuiltInTemplateExercise, BuiltInTemplateRelease, BuiltInWorkoutTemplate, getBuiltInWorkoutTemplateReleases(), getBuiltInWorkoutTemplates(), homeTemplates(), originalTemplates(), row() (+41 more)
 
 ### Community 208 - "Community 208"
 Cohesion: 0.18
@@ -1729,8 +1747,8 @@ Cohesion: 0.10
 Nodes (19): 0. TL;DR, 1. Architecture recap, 2.1. Broken user_id in festoreService (CRITICAL), 2.2. Four services were not syncing at all (CRITICAL), 2.3. Type/shape mismatches that Postgres would reject (HIGH), 2.4. Recovery schema was missing columns (MEDIUM), 2.5. personal_items was writing to a non-existent table, 2. What was fixed on 2026-04-22 (+11 more)
 
 ### Community 211 - "Community 211"
-Cohesion: 0.13
-Nodes (35): StravaSectionState, fetchWithTimeout(), call(), ackStravaActivities(), activityDetail, ActivitySplit, ActivitySummary, asKnownError() (+27 more)
+Cohesion: 0.14
+Nodes (33): invokePublicFunction(), fetchWithTimeout(), call(), ackStravaActivities(), activityDetail, ActivitySplit, ActivitySummary, asKnownError() (+25 more)
 
 ### Community 212 - "Community 212"
 Cohesion: 0.18
@@ -1745,12 +1763,12 @@ Cohesion: 0.14
 Nodes (12): 11. התאמת המסכים לפיצ'רים, 13. נגישות, 14. אנימציה ומיקרו־אינטראקציות, 16.1 קבצים רלוונטיים, 16.2 משימות יישום חשובות, 16. מיפוי ליישום בקוד, 17. Checklist למסך לפני אישור, 18. הגדרת הצלחה (+4 more)
 
 ### Community 215 - "Community 215"
-Cohesion: 0.17
-Nodes (11): 3. Recurring Patterns & Anti-Patterns, 4. Priority Recommendations, 5. File Size Summary, ❌ Anti-Patterns, Executive Summary, ✅ Good Patterns, P0 — Critical, P1 — High (+3 more)
+Cohesion: 0.15
+Nodes (12): 2.1 ActiveWorkoutNew.tsx Composition — Is It Monolithic?, 2.2 WorkoutSummary.tsx — Should It Be Split?, 2.3 Overlay Lazy Loading Effectiveness, 2.4 Component Reusability vs Workout-Specific Coupling, 2.5 `components/` Subfolder Separation, 2. Cross-Cutting Analysis, 3. Recurring Patterns & Anti-Patterns, 5. File Size Summary (+4 more)
 
 ### Community 216 - "Community 216"
 Cohesion: 0.02
-Nodes (226): GlowAreaPoint, AssignAction, AssignBox(), AssignFormState, INITIAL_ASSIGN_STATE, AssignmentsBox(), KIND_LABEL, ACTION_LABEL (+218 more)
+Nodes (165): AssignAction, AssignBox(), AssignFormState, INITIAL_ASSIGN_STATE, AssignmentsBox(), KIND_LABEL, ACTION_LABEL, AuditBox() (+157 more)
 
 ### Community 217 - "Community 217"
 Cohesion: 0.12
@@ -1758,7 +1776,7 @@ Nodes (16): `src/utils/animations.ts`, `src/utils/audio.ts`, `src/utils/dateUtil
 
 ### Community 218 - "Community 218"
 Cohesion: 0.03
-Nodes (117): calculateStrengthProgression(), getAllExerciseNames(), getLastWorkoutSummary(), getMuscleGroupDaysSince(), LastWorkoutSummary, MuscleGroupLastTrained, ProgressDelta, StrengthProgressPoint (+109 more)
+Nodes (120): calculateStrengthProgression(), getAllExerciseNames(), getLastWorkoutSummary(), getMuscleGroupDaysSince(), LastWorkoutSummary, MuscleGroupLastTrained, ProgressDelta, StrengthProgressPoint (+112 more)
 
 ### Community 219 - "Community 219"
 Cohesion: 0.07
@@ -1790,7 +1808,7 @@ Nodes (11): 3.1 [`supabase/schema.sql`](supabase/schema.sql) — Main Database S
 
 ### Community 226 - "Community 226"
 Cohesion: 0.02
-Nodes (121): AiAnswerReport, initAI(), setAIProvider(), OAuthProvider, OAuthProviderButtons(), offersApple(), offersGoogle(), AuthNotice (+113 more)
+Nodes (150): AiAnswerReport, CurrentEntitlementRow, getEntitlement(), isPremium(), toPlan(), toStatus(), VALID_PLANS, VALID_STATUSES (+142 more)
 
 ### Community 227 - "Community 227"
 Cohesion: 0.20
@@ -1801,8 +1819,8 @@ Cohesion: 0.20
 Nodes (10): C1. Volume formula duplicated (~12+ sites), C2. `generateId` duplicated (4 sites, different behavior), C3. Dual haptic systems, C4. Triple button components, C5. DumbbellIcon duplicated inline, C6. WorkoutSummary stats duplicated, C7. Hooks not memoized → unnecessary re-renders, C8. PageThemeContext — all pages share one accent (+2 more)
 
 ### Community 229 - "Community 229"
-Cohesion: 0.03
-Nodes (90): TabLoadingBar(), AllActiveState(), applyCheckInReadiness(), RosterStanding, CoachClients(), CoachEmptyState(), ONBOARD_STEPS, CoachHome() (+82 more)
+Cohesion: 0.04
+Nodes (75): RosterStanding, PreviewMeta(), getGroupThread(), getGroupThreadPage(), GroupThreadPage, listGroupThreads(), markGroupThreadRead(), sendGroupMessage() (+67 more)
 
 ### Community 230 - "Community 230"
 Cohesion: 0.20
@@ -1834,7 +1852,7 @@ Nodes (8): [High] Bug — Last-write-wins תמיד מעדיף את הענן וד
 
 ### Community 237 - "Community 237"
 Cohesion: 0.04
-Nodes (60): advanceBtnBaseStyle, footerStickyStyle, grabberStyle, mastheadStyle, NumpadFooter, NumpadMasthead, clearBtnStyle, NumpadInputBody (+52 more)
+Nodes (66): advanceBtnBaseStyle, footerStickyStyle, grabberStyle, mastheadStyle, NumpadFooter, NumpadMasthead, contrastOn(), declaration() (+58 more)
 
 ### Community 238 - "Community 238"
 Cohesion: 0.22
@@ -1861,8 +1879,8 @@ Cohesion: 0.22
 Nodes (8): 1. Executive Summary, 4. Priority Action Items, 🔴 Critical (Fix Immediately), 🟠 High (Fix Soon), 🔵 Low (Polish), 🟡 Medium (Improve), Review 02 — Contexts & Workout State Engine, Table of Contents
 
 ### Community 244 - "Community 244"
-Cohesion: 0.05
-Nodes (13): cancelRefEvent(), destroy(), disconnect(), Ee, I(), remove(), resend(), reset() (+5 more)
+Cohesion: 0.04
+Nodes (21): cancelRefEvent(), close(), closeAndRetry(), connect(), connectWithFallback(), destroy(), disconnect(), Ee (+13 more)
 
 ### Community 245 - "Community 245"
 Cohesion: 0.25
@@ -1913,8 +1931,8 @@ Cohesion: 0.29
 Nodes (7): 9. NOTIFICATIONS & REMINDERS, Creative / Premium, Critical, Current State, High, Medium, Missing / Improvements
 
 ### Community 258 - "Community 258"
-Cohesion: 0.04
-Nodes (54): createNutritionFormState(), EditNutritionInitial, EditNutritionSheet(), EditNutritionSheetProps, numStr(), NutritionField, NutritionFormAction, NutritionFormState (+46 more)
+Cohesion: 0.03
+Nodes (67): DraftConflictDialog, DraftConflictDialogProps, cancelBtnStyle, checkboxBaseStyle, exerciseNameStyle, SupersetPickerBody, SupersetPickerExercise, SupersetPickerProps (+59 more)
 
 ### Community 259 - "Community 259"
 Cohesion: 0.29
@@ -1929,8 +1947,8 @@ Cohesion: 0.11
 Nodes (17): 10. Decide `WorkoutSession.title` concept ✅ DONE (notes-only model; ClientSessionInput shim removed; writers mirror notes→title), 1. Atomic `set_group_members` RPC ✅ DONE, 2. `coach-invite-accept` edge function should emit `'already'` ✅ DONE (v5 deployed), 3. Server-side seat enforcement on invite creation ✅ DONE (BEFORE INSERT trigger), 4. `getClientWeekAdherence` → error state ✅ DONE (throws via throwOnError readers; WeekGrid+StreakStrip SectionError fire), 5. QR-code invite dialog ✅ DONE (qrcode.react + Sheet), 6. Roster signal chips on `CoachClients` ✅ DONE (shared useRosterSignals + RowSignalChips in rosterPrimitives), 7. Messaging: "load earlier" + preview/unread aggregate ✅ DONE (getThreadPage/getGroupThreadPage + coach_thread_summaries/group_thread_summaries RPCs with JS fallback) (+9 more)
 
 ### Community 262 - "Community 262"
-Cohesion: 0.06
-Nodes (62): parseDecimal(), distanceToKm(), optionalInt(), DurationParts, durationPartsToSec(), EMPTY_DURATION, secToDurationParts(), DurationTriplet() (+54 more)
+Cohesion: 0.04
+Nodes (77): CardioEditSheet(), parseDecimal(), CardioEntryFormProps, CardioFormInitial, distanceToKm(), EFFORT_LEVELS, Errors, NumberField (+69 more)
 
 ### Community 263 - "Community 263"
 Cohesion: 0.33
@@ -1949,8 +1967,8 @@ Cohesion: 0.33
 Nodes (6): [Low] Bug — casing לא עקבי ב-`searchFoods`, [Low] Bug — id של ארוחה `m-${Date.now()}` יכול להתנגש, [Medium] Bug — unhandled rejection ב-fire-and-forget sync של preset, [Medium] Code Quality — לוגיקת מיפוי-ענן משוכפלת שלוש פעמים, [Medium] Performance — סריקות store מלאות לכל שאילתה, `src/services/nutritionService.ts`
 
 ### Community 267 - "Community 267"
-Cohesion: 0.05
-Nodes (63): CHECKBOX_STYLE, ConsentCheckboxesProps, LABEL_STYLE, LINK_STYLE, ROW_STYLE, ConsentGate(), acceptPendingConsents(), cacheConsentPending() (+55 more)
+Cohesion: 0.09
+Nodes (36): CHECKBOX_STYLE, ConsentCheckboxesProps, LABEL_STYLE, LINK_STYLE, ROW_STYLE, ConsentGate(), acceptPendingConsents(), cacheConsentPending() (+28 more)
 
 ### Community 268 - "Community 268"
 Cohesion: 0.05
@@ -2001,16 +2019,16 @@ Cohesion: 0.33
 Nodes (6): 2.13 [`core/index.tsx`](src/components/workout/core/index.tsx), 2.2 [`DataContext.tsx`](src/contexts/DataContext.tsx), 2.5 [`contexts/index.ts`](src/contexts/index.ts), 2. File-by-File Analysis, Issues, Quality Assessment
 
 ### Community 281 - "Community 281"
-Cohesion: 0.14
-Nodes (23): angle3d(), bestSideAngle3d(), bodyLineDeviation3d, DEFAULT_OBLIQUE_VIEW, evaluateObliqueView(), hipBelowKnee3d(), isFinitePoint3(), jointAngle3d() (+15 more)
+Cohesion: 0.16
+Nodes (21): angle3d(), bestSideAngle3d(), bodyLineDeviation3d, DEFAULT_OBLIQUE_VIEW, evaluateObliqueView(), hipBelowKnee3d(), isFinitePoint3(), jointAngle3d() (+13 more)
 
 ### Community 283 - "Community 283"
 Cohesion: 0.29
 Nodes (6): 8. Recommendations Summary, Priority 1 — Critical (Do Now), Priority 2 — Important (Do Soon), Priority 3 — Nice to Have (Do Eventually), Review 09 — Tests, CI/CD, Supabase Migrations, Config & Infrastructure, Table of Contents
 
 ### Community 284 - "Community 284"
-Cohesion: 0.04
-Nodes (18): cancelRefEvent(), connect(), connectWithFallback(), destroy(), disconnect(), Ee, I(), leave() (+10 more)
+Cohesion: 0.05
+Nodes (13): cancelRefEvent(), destroy(), disconnect(), Ee, I(), remove(), resend(), reset() (+5 more)
 
 ### Community 285 - "Community 285"
 Cohesion: 0.05
@@ -2021,8 +2039,8 @@ Cohesion: 0.29
 Nodes (7): `biome.json`, CONFIG, `index.html` / `netlify.toml` / `postcss.config.js`, `tailwind.config.js`, `tsconfig.json` / `tsconfig.node.json`, `vite.config.ts`, `vitest.config.ts`
 
 ### Community 287 - "Community 287"
-Cohesion: 0.14
-Nodes (16): ExerciseNav, ExerciseNavProps, iconBtnBase, stepBtn, TimedHoldInput, TimedHoldInputProps, circuitProgress(), ExerciseModeLike (+8 more)
+Cohesion: 0.07
+Nodes (31): WeeklyDebriefCard, BigThreeEntry, DeltaKg(), rowLabel(), StrengthSnapshotCard, ConsistencyData, ConsistencyScore, ConsistencyScoreProps (+23 more)
 
 ### Community 288 - "Community 288"
 Cohesion: 0.40
@@ -2057,8 +2075,8 @@ Cohesion: 0.22
 Nodes (8): 3. Prioritized Recommendations, P0 — Critical (Fix Immediately), P1 — High (Fix Soon), P2 — Medium (Improve), P3 — Low (Polish), Review 03 — Services Layer: Data & Storage, Summary, Table of Contents
 
 ### Community 296 - "Community 296"
-Cohesion: 0.12
-Nodes (22): PrimaryActionRow(), BTN_BASE, CookieConsentBanner(), heightListeners, TOUCH_TARGET_STYLE, useConsentBannerHeight(), zIndex, PROOF_POINTS (+14 more)
+Cohesion: 0.16
+Nodes (17): BTN_BASE, CookieConsentBanner(), heightListeners, TOUCH_TARGET_STYLE, zIndex, acceptAllTracking(), defaultConsent(), getTrackingConsent() (+9 more)
 
 ### Community 297 - "Community 297"
 Cohesion: 0.13
@@ -2097,8 +2115,8 @@ Cohesion: 0.09
 Nodes (42): ae(), bi(), bn(), ce(), co(), e(), eu(), fp() (+34 more)
 
 ### Community 307 - "Community 307"
-Cohesion: 0.05
-Nodes (49): buildSummaryHe(), computeAvgReadiness7d(), computeDeloadAdvisor(), ComputeDeloadAdvisorOptions, DELOAD_PROTOCOL_STEPS, DeloadAdvisorResult, DeloadAdvisorStatus, DeloadProtocolStep (+41 more)
+Cohesion: 0.02
+Nodes (193): BuildContextExtras, WeeklyDebriefOptions, WeeklyDebriefCardProps, buildSummaryHe(), computeAvgReadiness7d(), computeDeloadAdvisor(), ComputeDeloadAdvisorOptions, DELOAD_PROTOCOL_STEPS (+185 more)
 
 ### Community 308 - "Community 308"
 Cohesion: 0.40
@@ -2261,12 +2279,12 @@ Cohesion: 0.50
 Nodes (4): 1. Executive Summary, Health Score, Strengths, Weaknesses
 
 ### Community 352 - "Community 352"
-Cohesion: 0.02
-Nodes (176): PlateauActionSheet, WeeklyDebriefCard, BIG_THREE_ALIASES, BigThreeCard, BigThreeCardProps, BigThreeEntry, BIG_THREE_ALIASES, BigThreeEntry (+168 more)
+Cohesion: 0.07
+Nodes (47): bestSetOfExercise(), bestWorkingSet(), buildExerciseProgress(), buildPRBoard(), buildStrengthCurves(), buildVolumeTrend(), classifyStrengthTrend(), E1RMSet (+39 more)
 
 ### Community 354 - "Community 354"
-Cohesion: 0.06
-Nodes (47): Analyser, FormCheckHudBar, FormCheckHudBarProps, SIGNAL_HEIGHTS, createFramingDetector(), evaluateFramingRaw(), FLOOR_BOX_INDICES, FRAMING_READINGS (+39 more)
+Cohesion: 0.04
+Nodes (90): Analyser, ANY_VIEW, ELBOW_L_TRIPLE, ELBOW_R_TRIPLE, EMPTY_FAULTS, FRONT_HOLDS, KNEE_L_TRIPLE, KNEE_R_TRIPLE (+82 more)
 
 ### Community 355 - "Community 355"
 Cohesion: 0.09
@@ -2282,7 +2300,7 @@ Nodes (11): אזורי זמן ותאריכים מותאמים אישית, גיש
 
 ### Community 358 - "Community 358"
 Cohesion: 0.04
-Nodes (76): readProfileWeightFallback(), readUserHeightCm(), announce(), fillDisplayNameOnce(), filledKey(), hasFilled(), isUnsetDisplayName(), markFilled() (+68 more)
+Nodes (62): announce(), fillDisplayNameOnce(), filledKey(), hasFilled(), isUnsetDisplayName(), markFilled(), normalizeName(), onDisplayNameUpdated() (+54 more)
 
 ### Community 359 - "Community 359"
 Cohesion: 0.67
@@ -2325,8 +2343,8 @@ Cohesion: 0.14
 Nodes (35): $(), ae(), applyPatches(), B(), C(), ce(), constructor(), createDraft() (+27 more)
 
 ### Community 369 - "Community 369"
-Cohesion: 0.06
-Nodes (37): CurrentEntitlementRow, getEntitlement(), isPremium(), toPlan(), toStatus(), VALID_PLANS, VALID_STATUSES, FEATURE_ROWS (+29 more)
+Cohesion: 0.08
+Nodes (33): buildInitialState(), FIELDS, GoalsEditor, GoalsEditorProps, GoalsFormAction, goalsFormReducer(), GoalsFormState, isMeasured() (+25 more)
 
 ### Community 370 - "Community 370"
 Cohesion: 0.12
@@ -2350,7 +2368,7 @@ Nodes (35): $(), ae(), applyPatches(), B(), C(), ce(), constructor(), createDraf
 
 ### Community 375 - "Community 375"
 Cohesion: 0.07
-Nodes (44): DesktopShowcase(), HIGHLIGHTS, pendingInvite(), Masthead(), pendingInvite(), subStyle, taglineStyle, consumeSignUpIntent() (+36 more)
+Nodes (45): DesktopShowcase(), HIGHLIGHTS, pendingInvite(), Masthead(), pendingInvite(), subStyle, taglineStyle, consumeSignUpIntent() (+37 more)
 
 ### Community 376 - "Community 376"
 Cohesion: 0.22
@@ -2366,7 +2384,7 @@ Nodes (3): graphify, gstack (recommended), Hebrew-first skills (installed global
 
 ### Community 381 - "Community 381"
 Cohesion: 0.08
-Nodes (31): APNS_ALERT_TEXT, APNS_HOSTS, ApnsConfig, ApnsDevice, ApnsEnvironment, ApnsPayload, ApnsSendDeps, ApnsSendOutcome (+23 more)
+Nodes (30): APNS_ALERT_TEXT, APNS_HOSTS, ApnsConfig, ApnsDevice, ApnsEnvironment, ApnsPayload, ApnsSendDeps, ApnsSendOutcome (+22 more)
 
 ### Community 385 - "Community 385"
 Cohesion: 0.18
@@ -2381,8 +2399,8 @@ Cohesion: 0.18
 Nodes (11): גישה טכנית, מאמץ והערכה, מודל נתונים, מצב יעד, מצב נוכחי, סיכונים, סקיל לשימוש, קבצים (+3 more)
 
 ### Community 390 - "Community 390"
-Cohesion: 0.10
-Nodes (33): getAIProvider(), buildGroundingLibrary(), clamp(), extractCoreTokens(), extractPercentTokens(), groundFoodItemWithLibrary(), isAiMealParserAvailable(), levenshtein() (+25 more)
+Cohesion: 0.05
+Nodes (66): AiMealInputSection, AiMealInputSectionProps, applyNumericFieldEdit(), applyPortionMultiplier(), computeMealTotals(), EditableMealItem, EXAMPLE_MEALS, isAbortLike() (+58 more)
 
 ### Community 391 - "Community 391"
 Cohesion: 0.18
@@ -2413,12 +2431,12 @@ Cohesion: 0.06
 Nodes (32): 1. Card inventory, in render order, 2. Data provenance, per card, 3. The readiness / מוכנות score, precisely, 4. Zero-state behaviour — brand-new user, zero completed workouts, 5. Redundancy — the same fact, more than once, 6. Path to starting a workout, Always in the tree, Branch A — zero completed sessions (+24 more)
 
 ### Community 398 - "Community 398"
-Cohesion: 0.07
-Nodes (38): json(), StorageEntry, USER_STORAGE_BUCKETS, json(), rateLimitResponse(), json(), json(), requireAuthenticatedUser() (+30 more)
+Cohesion: 0.04
+Nodes (55): json(), StorageEntry, USER_STORAGE_BUCKETS, buildSignedMediaLinks(), EXPORT_TABLES, fetchTableRows(), isMissingTableError(), json() (+47 more)
 
 ### Community 399 - "Community 399"
-Cohesion: 0.03
-Nodes (73): FilteredSwapCandidates, SmartSwapSuggestion, FilteredWorkoutCatalog, GeneratedExercise, AlternativesSheetProps, DeleteConfirmDialog(), DeleteConfirmDialogProps, ExerciseCard (+65 more)
+Cohesion: 0.07
+Nodes (23): ExerciseCard, ExerciseCardProps, ExerciseName(), hasHebrew(), NAME_PRIMARY_STYLE, NAME_SECONDARY_STYLE, NAME_SOLO_STYLE, renderExerciseName() (+15 more)
 
 ### Community 400 - "Community 400"
 Cohesion: 0.18
@@ -2469,12 +2487,12 @@ Cohesion: 0.20
 Nodes (9): גרף תלויות, החלטות מוצר שהתקבלו, הערכת מאמץ כוללת, ניתוח חוצה-פיצרים (Cross-cutting), סיכונים מובילים, שלבים מומלצים (Waves), תוכן עניינים, תוכנית הרחבת פיצרים ותאימות רגולטורית — sparkos-fitness-app (+1 more)
 
 ### Community 412 - "Community 412"
-Cohesion: 0.15
-Nodes (27): D, F(), I, k(), M(), N, S(), T() (+19 more)
+Cohesion: 0.14
+Nodes (29): D, F(), I, k(), M(), N, S(), T() (+21 more)
 
 ### Community 413 - "Community 413"
-Cohesion: 0.06
-Nodes (59): DebriefPhase, AdvicePhase, INITIAL_STATE, isPlanHeading(), PLAN_HEADINGS, PlateauActionSheetProps, PlateauSheetAction, PlateauSheetState (+51 more)
+Cohesion: 0.03
+Nodes (108): buildWeeklyDebriefBrief(), buildWorkoutDebriefBrief(), CachedDebrief, calcSessionWorkingVolume(), cameraLinesFor(), clearCachedWeeklyDebrief(), clearCachedWorkoutDebrief(), EN_INT_FORMAT (+100 more)
 
 ### Community 414 - "Community 414"
 Cohesion: 0.67
@@ -2497,8 +2515,8 @@ Cohesion: 0.33
 Nodes (6): 1. [`src/pages/Dashboard.tsx`](src/pages/Dashboard.tsx) — 909 lines, Accessibility, Architectural Concerns, Code Quality Issues, Data Fetching Pattern, Hebrew/RTL
 
 ### Community 419 - "Community 419"
-Cohesion: 0.08
-Nodes (44): af(), ao(), bf(), bp(), cf(), df(), Dl(), ef() (+36 more)
+Cohesion: 0.11
+Nodes (32): af(), ao(), bf(), cf(), df(), Dl(), ef(), F() (+24 more)
 
 ### Community 420 - "Community 420"
 Cohesion: 0.33
@@ -2614,7 +2632,7 @@ Nodes (13): newPage(), newPage(), argv, collect(), CPU, DEV, dismissOverlays(), 
 
 ### Community 450 - "Community 450"
 Cohesion: 0.03
-Nodes (114): CardioSummary, ActiveScheduleContext, AIContext, buildContext(), buildSystemPrompt(), computeTopExercises(), DataSufficiency, EQUIPMENT_HE (+106 more)
+Nodes (110): AiAnswerFooter(), CardioSummary, ActiveScheduleContext, AIContext, buildContext(), buildSystemPrompt(), computeTopExercises(), DataSufficiency (+102 more)
 
 ### Community 453 - "Community 453"
 Cohesion: 0.08
@@ -2645,16 +2663,16 @@ Cohesion: 0.07
 Nodes (29): 0. What exists in the repo today (read 2026-10-29, HEAD `b81e381`), 1.1 What the plugin does on iOS (verified in source, 2026-10-29), 1.2 Android side effect of installing this plugin (important for the privacy promise), 1.3 iOS project changes, 1.4 What our server needs (Supabase Edge Function), 1.5 What Apple sees, and how to keep message text away from Apple, 1. iPhone: APNs directly, no Firebase, no Google account, 2.1 Comparison table (+21 more)
 
 ### Community 460 - "Community 460"
-Cohesion: 0.11
-Nodes (32): ac(), as(), Bd(), cc(), dc(), Dd(), ec(), es() (+24 more)
+Cohesion: 0.14
+Nodes (27): ac(), cc(), dc(), ec(), es(), fc(), gs(), hc() (+19 more)
 
 ### Community 461 - "Community 461"
-Cohesion: 0.03
-Nodes (99): ActionChip, ActionChipProps, DesktopSetTableProps, AlternativesSheet, DropSetSheet, EMPTY_SUPERSETS, ExerciseDisplay, ExerciseDisplayProps (+91 more)
+Cohesion: 0.02
+Nodes (108): ActionChip, ActionChipProps, bigInput, CardioSetInputs, CardioSetInputsProps, cardStyle, labelStyle, unitStyle (+100 more)
 
 ### Community 463 - "Community 463"
-Cohesion: 0.21
-Nodes (9): catch(), cs(), execute(), fetchRequest(), finally(), getPromise(), l(), o (+1 more)
+Cohesion: 0.11
+Nodes (17): catch(), constructor(), cs(), execute(), fetchRequest(), finally(), fs(), getPromise() (+9 more)
 
 ### Community 464 - "Community 464"
 Cohesion: 0.09
@@ -2713,8 +2731,8 @@ Cohesion: 0.10
 Nodes (7): es(), In(), ns(), qn(), ts(), tt(), Wn()
 
 ### Community 480 - "Community 480"
-Cohesion: 0.14
-Nodes (5): e(), rr(), tr(), ur(), wr()
+Cohesion: 0.09
+Nodes (10): e(), gr(), ir, mr(), qr(), rr(), tr(), ur() (+2 more)
 
 ### Community 481 - "Community 481"
 Cohesion: 0.40
@@ -2762,7 +2780,7 @@ Nodes (5): 8. [`src/pages/WorkoutDetail.tsx`](src/pages/WorkoutDetail.tsx) — 1
 
 ### Community 494 - "Community 494"
 Cohesion: 0.04
-Nodes (65): AccessibilityPanelBody(), AccessibilityPanelBodyProps, STATEMENT_LINK_STYLE, AccessibilityToggleTile(), AccessibilityToggleTileProps, AccessibilityWidgetProps, CONTRAST_LABELS, LINE_SPACING_LABELS (+57 more)
+Nodes (78): AccessibilityPanelBody(), AccessibilityPanelBodyProps, STATEMENT_LINK_STYLE, AccessibilityToggleTile(), AccessibilityToggleTileProps, AccessibilityWidget(), AccessibilityWidgetProps, CONTRAST_LABELS (+70 more)
 
 ### Community 495 - "Community 495"
 Cohesion: 0.11
@@ -2782,7 +2800,7 @@ Nodes (17): Batch 40 — ALL FIVE ACCEPTED 2026-08-30 18:31. **The three data-lo
 
 ### Community 499 - "Community 499"
 Cohesion: 0.04
-Nodes (64): buildCardioSession(), positive(), GearShoeModal(), GearShoeModalProps, LIMIT_PRESETS, parseNonNegativeKm(), ShoeFormAction, ShoeFormState (+56 more)
+Nodes (68): buildCardioSession(), positive(), todayIso(), createInitialState(), GearShoeModal(), GearShoeModalProps, LIMIT_PRESETS, parseNonNegativeKm() (+60 more)
 
 ### Community 500 - "Community 500"
 Cohesion: 0.11
@@ -2837,8 +2855,8 @@ Cohesion: 0.12
 Nodes (16): Batch 4 — dispatched 2026-08-28 11:47. Amit's ruling: **DELETE what does not help.**, Follow-ups T-012 surfaced and deliberately did NOT touch (batch 5), Host trap learned here — put it in every future dispatch review, Lead decisions, Ownership map — these three sets are disjoint, verified against a real glob, RTL audit the lead ran across all of `src/components/workout/**`, Shell trap learned here, [T-010] Home screen — ACCEPTED on evidence 2026-08-28 12:15 (+8 more)
 
 ### Community 528 - "Community 528"
-Cohesion: 0.04
-Nodes (84): ObliqueRepState, RaiseRep, RepEvent, RepWrap, VIEW_HE, ViewVote, CameraReviewCard, CameraReviewCardProps (+76 more)
+Cohesion: 0.03
+Nodes (109): VIEW_HE, BarPathPlot, CameraReviewCard, CameraReviewCardProps, ExerciseBlock(), buildReviewReportCardData(), exerciseAccuracyScore(), GRADE_LABEL_HE (+101 more)
 
 ### Community 529 - "Community 529"
 Cohesion: 0.12
@@ -2897,8 +2915,8 @@ Cohesion: 0.14
 Nodes (14): 4. (A) BLOCKERS — launching to regular USERS, A10. Missing JS chunks return `index.html` with HTTP 200, and the SW caches that HTML for 30 days, A11. No database backups, and the Supabase plan tier is unverified, A12. Nothing monitors the site or the database, A13. Health data is consented to via one bundled ToS checkbox, A1. Signing up destroys all guest data, A2. Zero production error telemetry (four compounding defects), A3. Transactional email cannot work — password reset is the only way back into an account (+6 more)
 
 ### Community 548 - "Community 548"
-Cohesion: 0.10
-Nodes (24): PRCelebrationBanner(), BatchedPRChecker, calculateEst1RM(), checkForNewPR(), createBatchedPRChecker(), dbGetByIndexRange(), detectNewPRType(), diffSetAgainstPRs() (+16 more)
+Cohesion: 0.07
+Nodes (33): PR_TYPE_LABEL, PRCelebrationBanner(), PRCelebrationBannerProps, GlassBadge(), calculateStreak(), StreakInfo, BatchedPRChecker, calculateEst1RM() (+25 more)
 
 ### Community 549 - "Community 549"
 Cohesion: 0.15
@@ -2917,8 +2935,8 @@ Cohesion: 0.15
 Nodes (13): 6. (C) BLOCKERS — CHARGING MONEY, C10. Dunning, retries and card-updater must be built by you, C11. Coach seats cannot be sold end-to-end, C12–C18. Smaller but hard gates before the first real charge, C1. There is no legal seller, C2. No automatic receipt (קבלה) on every payment and renewal, C3. No homepage cancellation link, and `cancelAtPeriodEnd` is legally insufficient, C4. No 14-day cooling-off refund path (+5 more)
 
 ### Community 553 - "Community 553"
-Cohesion: 0.17
-Nodes (16): parseClock(), todayIso(), pad(), createInitialState(), customKmFrom(), goalTimeError(), goalTimeFrom(), createInitialState() (+8 more)
+Cohesion: 0.09
+Nodes (24): RingProgress, RingProgressProps, RingVariant, HE_SHORT_MONTH_FMT, completedToday(), todayKey(), WeeklyGrid, WeeklyGridProps (+16 more)
 
 ### Community 554 - "Community 554"
 Cohesion: 0.22
@@ -2945,12 +2963,12 @@ Cohesion: 0.17
 Nodes (12): Batch 37 — ALL THREE ACCEPTED 2026-08-30 15:58. Five defects closed., Batch 37 — FIX ALL FIVE. Amit: "תתקן את כל החמישה". Dispatched 2026-08-30 15:42., ⭐ I ANSWERED TWO OF THE FIVE MYSELF FROM CODE — one is now a fix, one corrects my own report, Ownership map — disjoint, verified by grep. NOBODY holds the browser or the build., [T-102] The duration — ACCEPTED. **The diagnosis is the valuable part.**, [T-102] The duration that disagrees with itself + the config gap that hid nine timeouts, [T-103] The two misleading dialogs — ACCEPTED., [T-103] Two dialogs that mislead the user, one of them about losing data (+4 more)
 
 ### Community 561 - "Community 561"
-Cohesion: 0.23
-Nodes (12): announceRestored(), BACKFILL_KEYS, cloudKeyFor(), isMirroredValue(), LocalMirrorStamp, LocalMirrorStampMap, mirrorAllLocalKeys(), MirroredValue (+4 more)
+Cohesion: 0.09
+Nodes (31): BodyViewSide, CatalogMuscleInfo, clamp(), computeHoursUntilFresh(), computeMuscleRecovery(), ExerciseWithMuscles, getCatalogIndex(), getSessionTimestampMs() (+23 more)
 
 ### Community 562 - "Community 562"
-Cohesion: 0.04
-Nodes (64): BarPathLiveRing, createBarPathTracer(), FramingStatus, createAngleSmoother(), createLandmarkSmoother(), createOneEuroScalar(), createWorldSmoother(), DEFAULT_LANDMARK_PARAMS (+56 more)
+Cohesion: 0.03
+Nodes (79): ViewVote, BarPathLiveRing, createBarPathTracer(), FramingStatus, BONES, DOTS, Point3, createAngleSmoother() (+71 more)
 
 ### Community 563 - "Community 563"
 Cohesion: 0.18
@@ -2970,39 +2988,39 @@ Nodes (48): ARMS_KEYS, BACK_KEYS, BALANCE_STATUS_LABEL_HE, BalanceAxisId, Balanc
 
 ### Community 568 - "Community 568"
 Cohesion: 0.07
-Nodes (55): barAt(), BENCH_RECT, benchPose(), BenchRect, CABLEROW_BENCH, CABLEROW_EXT, CABLEROW_MID, CABLEROW_PEAK (+47 more)
+Nodes (56): barAt(), BENCH_RECT, benchPose(), BenchRect, CABLEROW_BENCH, CABLEROW_EXT, CABLEROW_MID, CABLEROW_PEAK (+48 more)
 
 ### Community 569 - "Community 569"
-Cohesion: 0.08
-Nodes (46): barPathAnchorMode, BarPathPoint, BarPathTracer, BarPathTracerOptions, clamp(), computeBarPathMetrics(), downsampleBarPath(), drawLiveBarPath() (+38 more)
+Cohesion: 0.09
+Nodes (45): barPathAnchorMode, BarPathPoint, BarPathTracer, BarPathTracerOptions, clamp(), computeBarPathMetrics(), downsampleBarPath(), drawLiveBarPath() (+37 more)
 
 ### Community 570 - "Community 570"
 Cohesion: 0.06
-Nodes (39): AuthErrorBanner(), AuthErrorBannerProps, GhostLink(), GhostLinkProps, PasswordChecklist(), PasswordChecklistProps, ResendAction, ResendState (+31 more)
+Nodes (46): AuthErrorBanner(), AuthErrorBannerProps, GhostLink(), GhostLinkProps, PasswordChecklist(), PasswordChecklistProps, PrimaryActionRow(), ResendAction (+38 more)
 
 ### Community 571 - "Community 571"
-Cohesion: 0.24
-Nodes (15): UsePWAInstallResult, BeforeInstallPromptEvent, buildSnapshot(), cachedSnapshot, detectInstalled(), detectPlatformHint(), emit(), getPWAInstallSnapshot() (+7 more)
+Cohesion: 0.11
+Nodes (25): usePWAInstall(), UsePWAInstallResult, DesktopSidebarInstallButton, PWAInstallCard, BeforeInstallPromptEvent, buildSnapshot(), cachedSnapshot, detectInstalled() (+17 more)
 
 ### Community 572 - "Community 572"
 Cohesion: 0.22
 Nodes (8): 1.1 — 10 בדצמבר 2026, בדיקת תנועה במצלמה — משופרת, בטיחות, בעבודה — עוד לא שוחרר, חדש, מאחורי הקלעים, מה חדש — Sparkos Fitness, פרטיות
 
 ### Community 573 - "Community 573"
-Cohesion: 0.09
-Nodes (47): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+39 more)
+Cohesion: 0.07
+Nodes (57): addEccAndInterleave(), applyMask(), constructor(), drawAlignmentPattern(), drawCodewords(), drawFinderPattern(), drawFormatBits(), drawFunctionPatterns() (+49 more)
 
 ### Community 574 - "Community 574"
-Cohesion: 0.04
-Nodes (57): translateForce(), translateLevel(), englishOf(), EXERCISE_IMAGE_MAP, EXERCISE_IMAGE_PATHS, getExerciseImage(), getExerciseImages(), activeTrapStack (+49 more)
+Cohesion: 0.07
+Nodes (32): AskConversationLog(), AskConversationLogProps, userBubbleStyle, AskPanelAuthBoundary, AskUnavailableState(), AskUnavailableStateProps, ExerciseAskPanelProps, TutorialAction (+24 more)
 
 ### Community 575 - "Community 575"
-Cohesion: 0.08
-Nodes (46): OneRepMaxCalculatorSheetProps, OneRepMaxSheetBody, OneRepMaxSheetBodyProps, formatHeroTitle(), formatKg(), groupRowsByZone(), parsePositiveInput(), ROUNDING_STEPS (+38 more)
+Cohesion: 0.14
+Nodes (24): OneRepMaxCalculatorSheetProps, OneRepMaxSheetBody, OneRepMaxSheetBodyProps, formatHeroTitle(), formatKg(), groupRowsByZone(), parsePositiveInput(), ROUNDING_STEPS (+16 more)
 
 ### Community 576 - "Community 576"
-Cohesion: 0.06
-Nodes (40): qe, cl, fe(), gd(), kf(), pe(), ae(), ce() (+32 more)
+Cohesion: 0.10
+Nodes (35): ea, xe, Af(), bn(), ca(), cf, dn(), Ef() (+27 more)
 
 ### Community 577 - "Community 577"
 Cohesion: 0.28
@@ -3013,48 +3031,48 @@ Cohesion: 0.40
 Nodes (5): GSAP Animation Suite, src/lib/gsap.ts (EASE/DUR tokens), gsapSparks.ts Particle Factory (fireSparks), prefers-reduced-motion Handling, useCountUp Hook (RAF count-up)
 
 ### Community 579 - "Community 579"
-Cohesion: 0.26
-Nodes (11): getAudioContext(), playBeep(), playDing(), playHeartbeat(), playRestEndSound(), playSetCompleteSound(), playSuccess(), playWorkoutCompleteSound() (+3 more)
+Cohesion: 0.11
+Nodes (24): JoinedCoachLine(), joinedLinePrefix(), joinedLinePrefix(), GuidanceContext, GuidanceContextValue, ensureOnboardingProfileSeeded(), clearFlag(), dismissHint() (+16 more)
 
 ### Community 580 - "Community 580"
-Cohesion: 0.06
-Nodes (37): DesktopExerciseRail, DesktopExerciseRailProps, DesktopSetTable, RPE_OPTIONS, BADGE_ICONS, DesktopSetRow, DesktopSetRowProps, DesktopSetStatusCell (+29 more)
+Cohesion: 0.13
+Nodes (33): getAIProvider(), buildOfflineLoadHint(), buildOfflineRationale(), buildSwapPrompt(), callWithAbortGuard(), cleanOneLine(), ExerciseSwapInput, extractJsonObject() (+25 more)
 
 ### Community 581 - "Community 581"
 Cohesion: 0.06
-Nodes (38): InlineRestTimer, InlineRestTimerProps, QUICK_RIR_OPTIONS, REST_PRESETS_SEC, kpiLabelStyle, kpiValueStyle, nextSetUnitStyle, RestTelemetryTray (+30 more)
+Nodes (37): InlineRestTimer, InlineRestTimerProps, QUICK_RIR_OPTIONS, REST_PRESETS_SEC, kpiLabelStyle, kpiValueStyle, nextSetUnitStyle, RestTelemetryTray (+29 more)
 
 ### Community 582 - "Community 582"
-Cohesion: 0.06
-Nodes (44): boxStyle, CoachRequestsPanelProps, dateFormat, metaStyle, monoStyle, AdminCoachRequest, asString(), COACH_REQUEST_LIMITS (+36 more)
+Cohesion: 0.07
+Nodes (38): boxStyle, CoachRequestsPanelProps, dateFormat, metaStyle, monoStyle, AdminCoachRequest, asString(), CoachRequest (+30 more)
 
 ### Community 583 - "Community 583"
 Cohesion: 0.07
-Nodes (35): computePoints(), computeYDomain(), GlowAreaChart, GlowAreaChartProps, GlowAreaMarker, GRID_LEVELS, anchorYsFromPath(), Geometry (+27 more)
+Nodes (36): computePoints(), computeYDomain(), GlowAreaChart, GlowAreaChartProps, GlowAreaPoint, GRID_LEVELS, anchorYsFromPath(), Geometry (+28 more)
 
 ### Community 584 - "Community 584"
-Cohesion: 0.08
-Nodes (28): isCardioExercise(), CreateTemplateModal(), CreateTemplateModalProps, DraftTemplateExercise, MUSCLE_FILTERS, TemplateExerciseInput, getPersonalExercises, clampInt() (+20 more)
+Cohesion: 0.14
+Nodes (29): nt(), ac, _s(), yt(), $(), H, I(), T() (+21 more)
 
 ### Community 585 - "Community 585"
-Cohesion: 0.03
-Nodes (100): ANY_VIEW, createAnalyser(), createStillness(), ELBOW_L_TRIPLE, ELBOW_R_TRIPLE, EMPTY_FAULTS, FormEvent, FRONT_HOLDS (+92 more)
+Cohesion: 0.04
+Nodes (61): createAnalyser(), createStillness(), FormEvent, angle3(), COUNT_JOINT, CountedRep, CountJoint, createJointCounter() (+53 more)
 
 ### Community 586 - "Community 586"
-Cohesion: 0.13
-Nodes (20): PriceRow, AuthenticatedUser, AuthResult, timingSafeEqual(), ADAPTERS, BillingAdapter, BillingConfigError, CheckoutRequest (+12 more)
+Cohesion: 0.14
+Nodes (21): PriceRow, ADAPTERS, BillingAdapter, BillingConfigError, CheckoutRequest, CheckoutResult, corsHeaders(), env() (+13 more)
 
 ### Community 587 - "Community 587"
-Cohesion: 0.07
-Nodes (39): BentoCurveVisual, BentoEqualizerVisual, BentoMetricCard, BentoMetricCardProps, BentoSparklineVisual, InsightBanner, InsightBannerProps, SegmentedArcGauge (+31 more)
+Cohesion: 0.11
+Nodes (22): BentoCurveVisual, BentoEqualizerVisual, BentoMetricCard, BentoMetricCardProps, BentoSparklineVisual, InsightBanner, InsightBannerProps, SegmentedArcGauge (+14 more)
 
 ### Community 588 - "Community 588"
-Cohesion: 0.67
-Nodes (3): 2.15 [`src/styles/motion.css`](src/styles/motion.css), Issues, Quality Score: 7/10
+Cohesion: 0.29
+Nodes (7): 2.12 [`src/styles/tokens.css`](src/styles/tokens.css), 2.15 [`src/styles/motion.css`](src/styles/motion.css), 2. File-by-File Analysis, Issues, Issues, Quality Score: 7/10, Quality Score: 7/10
 
 ### Community 589 - "Community 589"
-Cohesion: 0.09
-Nodes (30): ChoiceMethodCard(), ChoiceMethodCardProps, MuscleCoverageStrip, MuscleCoverageStripProps, PackAddStatus, StarterPackCard, StarterPackCardProps, DIFFICULTY_FILTERS (+22 more)
+Cohesion: 0.10
+Nodes (27): MuscleCoverageStrip, MuscleCoverageStripProps, PackAddStatus, StarterPackCard, StarterPackCardProps, DIFFICULTY_FILTERS, DifficultyFilter, StarterPacksSheet (+19 more)
 
 ### Community 590 - "Community 590"
 Cohesion: 0.11
@@ -3065,24 +3083,24 @@ Cohesion: 0.10
 Nodes (35): buildAdjacentRirTable(), calculateTargetLoad(), clamp(), deriveSeedE1RM(), estimateE1RMFromRpe(), findBestE1RMInSets(), getRowPercentage(), getRpePercentage() (+27 more)
 
 ### Community 592 - "Community 592"
-Cohesion: 0.09
-Nodes (30): TOPIC_FILTERS, CommunityFeedAction, communityFeedReducer(), CommunityFeedState, FeedStatus, INITIAL_COMMUNITY_FEED_STATE, FeedEmptyState(), FeedEmptyStateProps (+22 more)
+Cohesion: 0.10
+Nodes (29): CommunityFeed(), TOPIC_FILTERS, CommunityFeedAction, communityFeedReducer(), CommunityFeedState, FeedStatus, INITIAL_COMMUNITY_FEED_STATE, FeedEmptyState() (+21 more)
 
 ### Community 593 - "Community 593"
-Cohesion: 0.09
-Nodes (29): CardioWeekPoint, PacePoint, dotColorOf(), formatValue(), isFastRunType(), PACE_FILTER_OPTIONS, PaceFilter, PaceTrend (+21 more)
+Cohesion: 0.05
+Nodes (70): HrZonesCard(), ZONES, MileageSafetyCard, MileageSafetyCardProps, ZONE_META, EMPTY_ACTIVITIES, OtherCardioCard(), OtherCardioCardProps (+62 more)
 
 ### Community 594 - "Community 594"
 Cohesion: 0.40
 Nodes (4): Google MediaPipe — Apache License 2.0, IronM — Apache License 2.0, KineticAI — ideas only, Third-party notices
 
 ### Community 595 - "Community 595"
-Cohesion: 0.04
-Nodes (66): buildQuickPrompts(), cleanExerciseLabel(), QuickPromptBar, QuickPromptBarProps, QuickPromptItem, buildQuickPrompts(), cleanExerciseLabel(), QuickPromptIcon (+58 more)
+Cohesion: 0.03
+Nodes (85): ProgramDayInput, CreateTemplateModal(), CreateTemplateModalProps, DraftTemplateExercise, MUSCLE_FILTERS, TemplateExerciseInput, getPersonalExercises, clampInt() (+77 more)
 
 ### Community 596 - "Community 596"
-Cohesion: 0.40
-Nodes (3): PR_TYPE_LABEL, PRCelebrationBannerProps, GlassBadge()
+Cohesion: 0.09
+Nodes (24): BUD, cohesionSoftness(), getGlassEngine(), onGlassTempo(), PULL, followed, followGlass(), GlassDroplet (+16 more)
 
 ### Community 597 - "Community 597"
 Cohesion: 0.13
@@ -3109,8 +3127,8 @@ Cohesion: 0.20
 Nodes (10): Batch 24 — dispatched 2026-08-29 23:41. Autonomous. Tree clean at `81082ef`., Ownership map — disjoint, with an explicit stop-and-report guard where I cannot pre-verify, Sequencing, decided rather than defaulted, [T-073] The s23 verdict — ACCEPTED 2026-08-30 00:09. `reports/visual-qa-s23.md`, 406 lines, [T-073] The s23 verdict — settle the trigger fix in the theme that was failing, [T-074] Token sweep Batch 1 — ACCEPTED on evidence 2026-08-29 23:54. **MY GATES OWED** (2 workers live), [T-074] Token sweep, Batch 1 — introduce the two new pairs, [T-075] Five sheets bypass the good drag-to-dismiss (+2 more)
 
 ### Community 603 - "Community 603"
-Cohesion: 0.33
-Nodes (6): 2.1 ActiveWorkoutNew.tsx Composition — Is It Monolithic?, 2.2 WorkoutSummary.tsx — Should It Be Split?, 2.3 Overlay Lazy Loading Effectiveness, 2.4 Component Reusability vs Workout-Specific Coupling, 2.5 `components/` Subfolder Separation, 2. Cross-Cutting Analysis
+Cohesion: 0.13
+Nodes (26): b, f(), g, j, k(), N(), p, v() (+18 more)
 
 ### Community 604 - "Community 604"
 Cohesion: 0.13
@@ -3121,8 +3139,8 @@ Cohesion: 0.20
 Nodes (9): 10. Open questions — who must answer, and why it matters, 11. One-line summary of the honest position, 1. Verdicts, 2. What is already DONE — do not redo this work, 3. Corrections applied from fact-checking, 7. (D) Important, not blocking, 8. (E) Explicit non-goals for v1, SparkOS Fitness — Launch Decision Document (+1 more)
 
 ### Community 606 - "Community 606"
-Cohesion: 0.09
-Nodes (27): blankSet(), buildExercises(), createSessionFormState(), EditableExercise, EditableSet, EditSessionForm(), EditSessionSheet(), EditSessionSheetProps (+19 more)
+Cohesion: 0.12
+Nodes (26): AdvancedFilterPanel(), AdvancedFilterPanelProps, EMPTY_EXERCISES, ExerciseFilter(), ExerciseFilterProps, FORCE_HE, FORCE_KEYS, LEVEL_HE (+18 more)
 
 ### Community 607 - "Community 607"
 Cohesion: 0.40
@@ -3133,28 +3151,28 @@ Cohesion: 0.11
 Nodes (23): SetEditBottomSheet, SetEditBottomSheetProps, SetEditSheetBody, CANCEL_BTN_STYLE, countFollowingPendingSets(), EDIT_ICON_TILE_STYLE, EDIT_INPUT_STYLE, EDIT_LABEL_STYLE (+15 more)
 
 ### Community 609 - "Community 609"
-Cohesion: 0.07
-Nodes (28): ARM_BONES, ARM_JOINTS, BODY_LINE_ANGLE, BonePair, BY_RANK, ELBOW_ANGLE, FAULT_BONES, FAULT_VECTOR (+20 more)
+Cohesion: 0.11
+Nodes (21): assignProgramToGroup(), AssignProgramToGroupInput, AssignProgramToGroupResult, chunk(), createAssignment(), NewAssignment, resolveProgramDays(), getGroupMemberIds() (+13 more)
 
 ### Community 610 - "Community 610"
-Cohesion: 0.04
-Nodes (54): authStorageKey, createPkceAuthClient(), invokePublicFunction(), isAnonCallWhileSignedIn(), isRefreshTokenRequest(), isServerSideRefreshFailure(), malformedVars, methodOf() (+46 more)
+Cohesion: 0.14
+Nodes (20): ExerciseHistorySummary, ExerciseProgressionPoint, formatWeight(), resolvePrimaryMusclesForMap(), ExerciseCueNoteCard, EMPTY_MUSCLES, ExerciseDetailSheetBody, ExerciseDetailSheetBodyProps (+12 more)
 
 ### Community 611 - "Community 611"
-Cohesion: 0.07
-Nodes (30): EXERCISE_CATEGORIES, BuiltInRelease, CARDIO_2026_10, CARDIO_RELEASE_2026_10, CatalogEntry, getBUILT_IN_EXERCISES(), getBuiltInReleases(), MODULAR_2026_07 (+22 more)
+Cohesion: 0.16
+Nodes (12): BuiltInRelease, CARDIO_2026_10, CARDIO_RELEASE_2026_10, CatalogEntry, getBUILT_IN_EXERCISES(), getBuiltInReleases(), MODULAR_2026_07, RELEASES (+4 more)
 
 ### Community 612 - "Community 612"
 Cohesion: 0.14
 Nodes (17): startWeightSuggestion(), AGE_FACTORS, ageFactor(), englishOf(), floorToImplement(), Implement, KETTLEBELLS, LEVEL_COLUMN (+9 more)
 
 ### Community 613 - "Community 613"
-Cohesion: 0.11
-Nodes (24): CommentSheet(), formatPostDate(), HE_DATE_FMT, PostCard, PostCardComponent(), PostCardProps, INITIAL_POST_CARD_STATE, PostCardAction (+16 more)
+Cohesion: 0.10
+Nodes (25): CommentSheet(), formatPostDate(), HE_DATE_FMT, PostCard, PostCardComponent(), PostCardProps, INITIAL_POST_CARD_STATE, PostCardAction (+17 more)
 
 ### Community 614 - "Community 614"
-Cohesion: 0.11
-Nodes (20): CommentComposer(), CommentComposerProps, CommentRow(), CommentRowProps, CommentModerationKind, CommentModerationModal, CommentSheetAction, commentSheetReducer() (+12 more)
+Cohesion: 0.09
+Nodes (23): CommentComposer(), CommentComposerProps, CommentRow(), CommentRowProps, CommentSheetProps, ComposerProps, EMPTY_COMMENTS, relativeTime() (+15 more)
 
 ### Community 615 - "Community 615"
 Cohesion: 0.11
@@ -3193,56 +3211,56 @@ Cohesion: 0.25
 Nodes (3): args, REQUIRED, warnOnly
 
 ### Community 624 - "Community 624"
-Cohesion: 0.15
-Nodes (20): computeProgramView(), kicker(), ProgramActiveCard, ProgramCard(), ProgramCompletedCard, ProgramNotStartedCard, ProgramView, computeProgramView() (+12 more)
+Cohesion: 0.20
+Nodes (12): computeProgramView(), kicker(), ProgramActiveCard, ProgramCard(), ProgramCompletedCard, ProgramNotStartedCard, ProgramView, computeProgramView() (+4 more)
 
 ### Community 625 - "Community 625"
-Cohesion: 0.11
-Nodes (13): fmtNum(), WorkoutBottomBar(), WorkoutBottomBarProps, WorkoutBottomBarDesktopFlags, WorkoutBottomBarDesktopProps, AnimatedCheckmark, AnimatedCheckmarkProps, useIsDesktop() (+5 more)
+Cohesion: 0.12
+Nodes (20): GlowAreaMarker, ExerciseDetail, ExerciseDetailProps, HistoryMonth, HistoryRow, kicker, LazyPlateauActionSheet, ExerciseHistorySection (+12 more)
 
 ### Community 626 - "Community 626"
-Cohesion: 0.10
-Nodes (23): AiEntitlementDecision, AiTaskMode, ALLOWED_MODELS, ChatMessage, ChatRequest, checkAiEntitlement(), checkRateLimit(), clampNumber() (+15 more)
+Cohesion: 0.09
+Nodes (22): frames, height, kind, model, reps, source, width, frames (+14 more)
 
 ### Community 627 - "Community 627"
-Cohesion: 0.09
-Nodes (14): FAILURE_TEXT, Outcome, ParsedCallback, DOTS_KEYS, LoadingSpinner(), LoadingSpinnerProps, ORBIT_KEYS, renderSpinnerVisual() (+6 more)
+Cohesion: 0.12
+Nodes (11): DOTS_KEYS, LoadingSpinner(), LoadingSpinnerProps, ORBIT_KEYS, renderSpinnerVisual(), SIZE_MAP, sizeMap, SpinnerSize (+3 more)
 
 ### Community 628 - "Community 628"
-Cohesion: 0.09
-Nodes (20): cloneRequestState(), containedBy(), contains(), delete(), explain(), fr(), Ft(), gt() (+12 more)
+Cohesion: 0.13
+Nodes (17): MuscleVolumeEntry, VolumePeriod, VolumeZone, formatSetCount(), LandmarkRow(), MuscleVolumeLandmarks, MuscleVolumeLandmarksProps, PERIOD_OPTIONS (+9 more)
 
 ### Community 629 - "Community 629"
-Cohesion: 0.03
-Nodes (77): SLICE_SPRING, VoltaRingChart, VoltaRingChartProps, VoltaSlice, TemplateWalletStack, WorkoutSummaryData, DashboardContentGridProps, CTA_READINESS_LABEL (+69 more)
+Cohesion: 0.11
+Nodes (23): computeSessionEffectiveVolume(), computeUpcomingMilestones(), detectLiftMilestone(), detectMonthlyTonnageMilestone(), detectStreakMilestone(), detectWeeklyGoalMilestone(), formatDecimal(), KIND_PRIORITY (+15 more)
 
 ### Community 630 - "Community 630"
-Cohesion: 0.13
-Nodes (19): BillingPrice, CHECKOUT_ERROR_ALIASES, CheckoutError, checkoutErrorMessage(), createCheckout(), formatPrice(), getPriceFormatter(), isBillingLive() (+11 more)
+Cohesion: 0.05
+Nodes (46): FUNNEL_EVENTS, FunnelEvent, FunnelProps, trackFunnel(), BillingPrice, CHECKOUT_ERROR_ALIASES, CheckoutError, checkoutErrorMessage() (+38 more)
 
 ### Community 631 - "Community 631"
-Cohesion: 0.21
-Nodes (8): AppLocale, Direction, directionFor(), LocaleContext, LocaleContextValue, LocaleProvider(), RTL_LOCALES, useLocale()
+Cohesion: 0.14
+Nodes (20): $, B(), E(), F(), N, R(), w(), z() (+12 more)
 
 ### Community 632 - "Community 632"
-Cohesion: 0.14
-Nodes (15): TRAINING_DAYS, ContinueCard(), EASE_OUT, getProgramDay(), Program(), ProgramDayCard(), EASE_OUT, ProgramHeroHeader() (+7 more)
+Cohesion: 0.15
+Nodes (13): TRAINING_DAYS, ContinueCard(), EASE_OUT, getProgramDay(), Program(), EASE_OUT, ProgramHeroHeader(), ProgramHeroHeaderProps (+5 more)
 
 ### Community 633 - "Community 633"
-Cohesion: 0.14
-Nodes (13): computeRecordSize(), createSetRecorder(), fileExtensionForMime(), isRecordingSupported(), isSafariLike(), MP4_CANDIDATES, normalizeFilename(), pickSupportedMimeType() (+5 more)
+Cohesion: 0.16
+Nodes (22): BIG_THREE_LABELS, BigThreeSummary, BigThreeSummaryInput, buildRepMaxTable(), ceilToHalfKg(), classifyByThresholds(), computeBigThreeSummary(), estimateOneRepMax() (+14 more)
 
 ### Community 634 - "Community 634"
 Cohesion: 0.57
 Nodes (6): buildTraineeFixtures(), iso(), message(), profile(), templateExercise(), TODAY_EXERCISES
 
 ### Community 635 - "Community 635"
-Cohesion: 0.19
-Nodes (19): createInitialState(), getCurrentPosition(), getSwapFor(), getSwaps(), getSwapsUpdatedAt(), isDayCompleted(), linearIndex(), markProgramDayPending() (+11 more)
+Cohesion: 0.16
+Nodes (24): BbtProgram, CatalogStatus, createInitialState(), ProgramAction, ProgramState, getCurrentPosition(), getProgress(), getSwapFor() (+16 more)
 
 ### Community 636 - "Community 636"
-Cohesion: 0.18
-Nodes (13): HealthImportResult, HealthStatus, HealthPlatform, bodyText, formatWhen(), HealthCard(), HealthSection(), importResultText() (+5 more)
+Cohesion: 0.17
+Nodes (19): BIG_THREE_ALIASES, BigThreeCardProps, BIG_THREE_ALIASES, BigThreeEntry, buildBigThreeEntries(), CalculatorPrefill, formatKg(), formatRatio() (+11 more)
 
 ### Community 637 - "Community 637"
 Cohesion: 0.21
@@ -3253,20 +3271,20 @@ Cohesion: 0.25
 Nodes (6): 1. Create the keystore (owner only, once), 2. Create `android/keystore.properties`, 3. Build the signed AAB, 4. Verify it really is signed, Android release signing, If `keystore.properties` is missing
 
 ### Community 639 - "Community 639"
-Cohesion: 0.12
-Nodes (9): ExerciseReorderHeader(), ExerciseReorderHeaderProps, EMPTY_SUPERSET_GROUPS, ExerciseReorder(), ExerciseReorderProps, INITIAL_UI_STATE, ReorderAction, ReorderUiState (+1 more)
+Cohesion: 0.11
+Nodes (14): BigThreeCard, ChartSummary(), ChartSummaryNumber(), ChartSummaryProps, zoneTextColor(), AdvancedSection, WorkoutHistory, RangeKey (+6 more)
 
 ### Community 640 - "Community 640"
-Cohesion: 0.12
-Nodes (16): addLegBtnStyle, DropSetSheet, DropSetSheetBody, DropSetSheetProps, EditableSegment, fieldLabel, fieldLabelStyle, legIndexBadgeStyle (+8 more)
+Cohesion: 0.14
+Nodes (15): computeSnapshot(), getMediaQueryList(), getSnapshot(), HC_CLASSES, Listener, listeners, notifyIfChanged(), readDomPreference() (+7 more)
 
 ### Community 641 - "Community 641"
 Cohesion: 0.13
 Nodes (11): bs, cn(), ei(), gs(), ht, n, ps(), vs() (+3 more)
 
 ### Community 642 - "Community 642"
-Cohesion: 0.13
-Nodes (11): appendParams(), endpointURL(), gr(), ir, match(), mr(), processResponse(), protocol() (+3 more)
+Cohesion: 0.12
+Nodes (15): BUSINESS_NAME_ERRORS, CoachRequestCard(), CoachRequestCardProps, FormAction, FormState, INITIAL_FORM, LoadState, textStyle (+7 more)
 
 ### Community 643 - "Community 643"
 Cohesion: 0.13
@@ -3285,32 +3303,32 @@ Cohesion: 0.13
 Nodes (11): appendParams(), endpointURL(), gr(), ir, match(), mr(), processResponse(), protocol() (+3 more)
 
 ### Community 648 - "Community 648"
-Cohesion: 0.15
-Nodes (9): CommentRow(), CommentRowProps, CommentSheetProps, ComposerProps, EMPTY_COMMENTS, relativeTime(), blockUser(), deleteComment() (+1 more)
+Cohesion: 0.12
+Nodes (15): o(), r(), s(), b, c, g, h, j (+7 more)
 
 ### Community 649 - "Community 649"
 Cohesion: 0.16
 Nodes (11): ATMOSPHERIC, COMPONENTS, contrast(), GLOBAL, LIQUID_GLASS, luminance(), MOTION, parseHex() (+3 more)
 
 ### Community 650 - "Community 650"
-Cohesion: 0.21
-Nodes (8): UseWorkoutPreStartParams, BbtProgram, CatalogStatus, ProgramAction, ProgramState, ProgramProgress, ensurePersistentStorage(), MOCK_CATALOG
+Cohesion: 0.16
+Nodes (11): buildAriaLabel(), buildSummaryLine(), GRID_SKELETON_KEYS, summarizeWeek(), toLocalDateKey(), WEEKDAY_LETTER, WeekGrid(), WeekGridProps (+3 more)
 
 ### Community 651 - "Community 651"
-Cohesion: 0.20
-Nodes (10): buildSignedMediaLinks(), EXPORT_TABLES, fetchTableRows(), isMissingTableError(), listUserObjects(), Row, SignedMediaItem, StorageEntry (+2 more)
+Cohesion: 0.22
+Nodes (15): getTrustedClientIp(), sanitizeIp(), accessTokenFor(), ack(), ConnectionRow, creds(), details(), disconnect() (+7 more)
 
 ### Community 652 - "Community 652"
 Cohesion: 0.20
 Nodes (9): BlockedUser, BlockedAction, BlockedState, BlockedUsersSection(), CARD_STYLE, HELPER_STYLE, INITIAL_STATE, LoadState (+1 more)
 
 ### Community 653 - "Community 653"
-Cohesion: 0.18
-Nodes (8): adminState, flushUnsyncedSessions, getDeadLetterCount, getQueueDepth, getUnsyncedRecordCounts, processQueue, reload, signOut
+Cohesion: 0.09
+Nodes (13): AppAdminState, adminState, auth, adminState, adminState, adminState, flushUnsyncedSessions, getDeadLetterCount (+5 more)
 
 ### Community 654 - "Community 654"
-Cohesion: 0.24
-Nodes (8): TrainingDay, ProgramContinueCard(), ProgramContinueCardProps, ProgramDaysSkeleton(), ProgramDaysSkeletonProps, SKELETON_ROW_KEYS, CompletedDay, PendingDay
+Cohesion: 0.14
+Nodes (17): readActiveScheduleContext(), BBT_PROGRAM, BBT_PROGRAM_METADATA, BbtProgramBlockMetadata, BbtProgramDayMetadata, BbtProgramMetadata, BLOCK_BY_WEEK, DAY_DETAILS (+9 more)
 
 ### Community 655 - "Community 655"
 Cohesion: 0.33
@@ -3353,8 +3371,8 @@ Cohesion: 0.25
 Nodes (8): 2.1 CRUD vs Business Logic Separation, 2.2 Consistency of Patterns, 2.3 Duplicate Code Across Services, 2.4 Supabase Sync Reliability & Conflict Resolution, 2.5 Offline Queue Robustness, 2.6 Error Handling Consistency, 2.7 Test Coverage Gaps, 2. Cross-Cutting Analysis
 
 ### Community 665 - "Community 665"
-Cohesion: 0.38
-Nodes (6): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), onConnMessage()
+Cohesion: 0.20
+Nodes (11): canGather(), Field, fieldOf(), Frame, GATHER, GatherOptions, gatherPage(), PageLean (+3 more)
 
 ### Community 666 - "Community 666"
 Cohesion: 0.33
@@ -3364,21 +3382,77 @@ Nodes (3): OUT, REPS, SavedCheck
 Cohesion: 0.09
 Nodes (22): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+14 more)
 
+### Community 669 - "Community 669"
+Cohesion: 0.27
+Nodes (13): lc(), _(), b(), c(), f(), g, h, I() (+5 more)
+
+### Community 671 - "Community 671"
+Cohesion: 0.21
+Nodes (10): STAGGER_LIST_STYLE, StartOption, StartOptionProps, StartWorkoutSheetProps, container(), item, Stagger(), StaggerItem() (+2 more)
+
+### Community 672 - "Community 672"
+Cohesion: 0.44
+Nodes (9): ExerciseCueNoteCardProps, deleteExerciseNote(), ExerciseCueNote, getExerciseNote(), isValidNoteEntry(), normalizeExerciseNoteKey(), readAllExerciseNotes(), saveExerciseNote() (+1 more)
+
+### Community 673 - "Community 673"
+Cohesion: 0.26
+Nodes (9): englishOf(), SEARCH_ALIAS_KEYS, SEARCH_ALIAS_MAP, SEARCH_ALIASES, searchAliasesFor(), swapPunctuation(), catalog, normalize() (+1 more)
+
+### Community 674 - "Community 674"
+Cohesion: 0.38
+Nodes (10): clampNumber(), parseUserProfile(), ProfileInput, sanitizeText(), validateProfileInput(), validateReps(), validateRPE(), validateWeight() (+2 more)
+
+### Community 675 - "Community 675"
+Cohesion: 0.21
+Nodes (8): DebriefErrorBoundary, makeExercise(), makeSet(), makeSingleSetExercise(), mockCanNativeShareCard, mockRenderShareCardDataUrl, mockShareOrDownload, renderSummary()
+
 ### Community 676 - "Community 676"
-Cohesion: 0.06
-Nodes (32): PageErrorBoundary, PageErrorBoundaryProps, PageErrorBoundaryState, Props, RootErrorBoundary, State, addBreadcrumb(), BreadcrumbInput (+24 more)
+Cohesion: 0.08
+Nodes (30): Z_INDEX, Props, RootErrorBoundary, State, addBreadcrumb(), BreadcrumbInput, CaptureContext, captureException() (+22 more)
 
 ### Community 677 - "Community 677"
 Cohesion: 0.17
 Nodes (11): Commands and real results, Could NOT verify (needs a real phone), Files touched, Findings before any change (read-only), Needs from others / follow-ups, ranked, T-148 report — feels native on Android and iPhone, Unit 1 — Android back button (DONE, unit-tested), Unit 2 — Keyboard (DONE; device behaviour not verifiable here) (+3 more)
 
 ### Community 678 - "Community 678"
+Cohesion: 0.31
+Nodes (6): CommentRow(), CommentRowProps, CommunityActionMenu(), CommunityActionMenuProps, formatRelativeTime(), HE_DATE_FMT
+
+### Community 679 - "Community 679"
+Cohesion: 0.29
+Nodes (5): KeyboardShortcutsModal, KeyboardShortcutsModalProps, SHORTCUT_GROUPS, ShortcutEntry, ShortcutGroup
+
+### Community 680 - "Community 680"
+Cohesion: 0.25
+Nodes (5): OfflineIndicator(), flushUnsyncedSessions, getQueueDepth, getUnsyncedRecordCounts, processQueue
+
+### Community 681 - "Community 681"
+Cohesion: 0.38
+Nodes (6): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), onConnMessage()
+
+### Community 682 - "Community 682"
+Cohesion: 0.29
+Nodes (5): mockBodyWeight, mockNavigate, mockSessions, mockTemplates, sampleTemplate
+
+### Community 684 - "Community 684"
+Cohesion: 0.40
+Nodes (3): usePullToRefresh(), UsePullToRefreshOptions, triggerHapticEffect
+
+### Community 686 - "Community 686"
+Cohesion: 0.40
+Nodes (4): createWorkoutTemplate, getWorkoutTemplates, navigate, updateWorkoutTemplate
+
+### Community 687 - "Community 687"
+Cohesion: 0.40
+Nodes (5): 4. Priority Recommendations, P0 — Critical, P1 — High, P2 — Medium, P3 — Low
+
+### Community 690 - "Community 690"
 Cohesion: 0.67
-Nodes (3): 2.12 [`src/styles/tokens.css`](src/styles/tokens.css), Issues, Quality Score: 7/10
+Nodes (3): 2.11 [`src/lib/supabase.ts`](src/lib/supabase.ts), Issues, Quality Score: 8/10
 
 ### Community 704 - "Community 704"
-Cohesion: 0.04
-Nodes (103): deviceOnline(), likelyConnected(), useCloudSync(), ErrorShape, httpStatusOf(), isRetriableError(), isTransientError(), NON_RETRIABLE_STATUS (+95 more)
+Cohesion: 0.02
+Nodes (182): deviceOnline(), likelyConnected(), useCloudSync(), ErrorShape, httpStatusOf(), isRetriableError(), NON_RETRIABLE_STATUS, RETRIABLE_SQLSTATES (+174 more)
 
 ### Community 756 - "Community 756"
 Cohesion: 0.47
@@ -3481,8 +3555,8 @@ Cohesion: 0.12
 Nodes (15): ⚠️ Blind Spots (completeness critic — what this audit did NOT cover), Comprehensive Code Audit — SparkOS Fitness App, Executive Summary, False-positive caution, Health Score: **72 / 100**, Lenses / agents used, 🔴 P0 — CRITICAL (fix before multi-device users hit them), 🟠 P1 — HIGH (+7 more)
 
 ### Community 835 - "Community 835"
-Cohesion: 0.02
-Nodes (131): AssignProgramToGroupInput, AssignProgramToGroupResult, chunk(), NewAssignment, resolveProgramDays(), EditorAction, EditorState, EMPTY_COUNTS (+123 more)
+Cohesion: 0.03
+Nodes (109): FeaturedInviteCard(), INVITE_STATUS_LABEL, InviteListRow(), InviteQrSheet(), CoachInvites(), INVITE_STATUS_LABEL, announceCoachLinkState(), notifyCoachLinksChanged() (+101 more)
 
 ### Community 836 - "Community 836"
 Cohesion: 0.20
@@ -3517,18 +3591,18 @@ Cohesion: 0.14
 Nodes (13): 13 משטחים ששודרגו, 🛠️ Follow-ups מומלצים (לא חוסם, לא טופל בכוונה), `GlowAreaChart` — ציור חוזר בהחלפת טאבים, GSAP Animation Suite — סיכום עבודה ומה כדאי בהמשך, אימות, 📋 הערה על עלות, הערות סקירה ברמת "note only" (השארתי בכוונה), חוב קיים מראש (לא קשור לעבודה הזו) (+5 more)
 
 ### Community 850 - "Community 850"
-Cohesion: 0.05
-Nodes (32): binaryEncode(), cloneRequestState(), containedBy(), contains(), delete(), encode(), explain(), fr() (+24 more)
+Cohesion: 0.10
+Nodes (11): binaryDecode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), j, jr(), onConnMessage() (+3 more)
 
 ### Community 851 - "Community 851"
 Cohesion: 0.29
 Nodes (5): i, l, n, r, s
 
 ### Community 853 - "Community 853"
-Cohesion: 0.08
-Nodes (18): binaryDecode(), binaryEncode(), decode(), decodeBroadcast(), decodePush(), decodeReply(), encode(), from() (+10 more)
+Cohesion: 0.05
+Nodes (32): binaryEncode(), cloneRequestState(), containedBy(), contains(), delete(), encode(), explain(), fr() (+24 more)
 
-### Community 855 - "Community 855"
+### Community 856 - "Community 856"
 Cohesion: 0.06
 Nodes (9): ajax(), batchSend(), connect(), connectWithFallback(), isConnected(), poll(), Re, transportConnect() (+1 more)
 
@@ -4105,24 +4179,24 @@ Cohesion: 0.40
 Nodes (4): Questions (answer each with primary sources: Apple / Google / Capacitor docs, repos, dated), T-156 — Research: message notifications when the app is closed, without Firebase, Verify, Why
 
 ## Knowledge Gaps
-- **7842 isolated node(s):** `supabase`, `contentInset`, `useLegacyBridge`, `includePlugins`, `launchShowDuration` (+7837 more)
+- **7865 isolated node(s):** `supabase`, `contentInset`, `useLegacyBridge`, `includePlugins`, `launchShowDuration` (+7860 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **81 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **85 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `_()` connect `Community 16` to `Community 0`, `Community 4`, `Community 6`, `Community 134`, `Community 136`, `Community 646`, `Community 269`, `Community 14`, `Community 530`, `Community 19`, `Community 22`, `Community 25`, `Community 27`, `Community 412`, `Community 32`, `Community 33`, `Community 39`, `Community 167`, `Community 169`, `Community 424`, `Community 43`, `Community 556`, `Community 52`, `Community 54`, `Community 573`, `Community 576`, `Community 64`, `Community 68`, `Community 69`, `Community 76`, `Community 77`, `Community 463`, `Community 80`, `Community 100`, `Community 101`, `Community 125`, `Community 127`?**
-  _High betweenness centrality (0.129) - this node is a cross-community bridge._
-- **Why does `join()` connect `Community 100` to `Community 69`, `Community 646`, `Community 167`, `Community 269`, `Community 77`, `Community 494`, `Community 16`?**
+- **Why does `_()` connect `Community 16` to `Community 0`, `Community 4`, `Community 134`, `Community 6`, `Community 136`, `Community 646`, `Community 648`, `Community 269`, `Community 14`, `Community 530`, `Community 19`, `Community 22`, `Community 25`, `Community 27`, `Community 412`, `Community 669`, `Community 32`, `Community 39`, `Community 167`, `Community 169`, `Community 424`, `Community 43`, `Community 556`, `Community 688`, `Community 52`, `Community 54`, `Community 573`, `Community 576`, `Community 64`, `Community 69`, `Community 584`, `Community 76`, `Community 77`, `Community 463`, `Community 80`, `Community 603`, `Community 100`, `Community 101`, `Community 631`, `Community 125`, `Community 127`?**
+  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+- **Why does `join()` connect `Community 100` to `Community 69`, `Community 646`, `Community 167`, `Community 77`, `Community 269`, `Community 463`, `Community 16`?**
   _High betweenness centrality (0.122) - this node is a cross-community bridge._
-- **Why does `collectSourceFiles()` connect `Community 494` to `Community 100`?**
+- **Why does `collectSourceFiles()` connect `Community 100` to `Community 164`?**
   _High betweenness centrality (0.122) - this node is a cross-community bridge._
 - **What connects `supabase`, `contentInset`, `useLegacyBridge` to the rest of the system?**
-  _7864 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _7887 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.011483453387618749 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.01077866918357716 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.04949608062709966 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07607843137254902 - nodes in this community are weakly interconnected._
 - **Should `Community 2` be split into smaller, more focused modules?**
-  _Cohesion score 0.0363761153054221 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04426559356136821 - nodes in this community are weakly interconnected._

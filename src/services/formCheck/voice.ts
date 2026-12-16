@@ -4,8 +4,9 @@
 // Ported from IronM (github.com/thetahealth/ironm, Apache-2.0,
 // ironm_agent/web/formcheck.js — createVoice / createSpeaker), in Hebrew.
 // Three modes: 'mute' (silent), 'count' (rep numbers only), 'cue' (numbers +
-// corrections). A fault that repeats is said once until it goes away; a good
-// rep is just its number; holds announce every 10 seconds.
+// corrections). Spoken form cues are rate-limited per rule (12s cooldown,
+// max 2 per set) and globally spaced (3.5s) so repeated faults never spam;
+// rep numbers and set summaries are always spoken; holds announce every 10 s.
 // ============================================================================
 
 import type { FormEvent, SetEvent } from './analyser';
@@ -13,6 +14,25 @@ import { RULE, type RuleId } from './rules';
 
 export type VoiceMode = 'mute' | 'count' | 'cue';
 export type Speak = (text: string, urgent?: boolean) => void;
+
+/** Minimum gap before speaking the same form correction again (even across clean reps). */
+export const RULE_COOLDOWN_MS = 12_000;
+/** Maximum times a single form correction may be spoken within one set. */
+export const MAX_SPOKEN_PER_RULE_PER_SET = 2;
+/** Minimum gap between any two spoken form corrections (even different rules). */
+export const MIN_CUE_GAP_MS = 3_500;
+
+export interface VoiceOptions {
+  readonly now?: () => number;
+  readonly ruleCooldownMs?: number;
+  readonly maxPerRulePerSet?: number;
+  readonly minCueGapMs?: number;
+}
+
+const defaultNow = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
 
 // Counting is feminine in Hebrew ("אחת, שתיים, שלוש…"). TTS engines read
 // digits inconsistently, so spell the first twenty out.
@@ -69,11 +89,41 @@ export interface Voice {
   countdown(n: 3 | 2 | 1 | 0): void;
 }
 
-export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
+export function createVoice(speak: Speak, initial: VoiceMode = 'cue', opts?: VoiceOptions): Voice {
+  const now = opts?.now ?? defaultNow;
+  const ruleCooldownMs = opts?.ruleCooldownMs ?? RULE_COOLDOWN_MS;
+  const maxPerRulePerSet = opts?.maxPerRulePerSet ?? MAX_SPOKEN_PER_RULE_PER_SET;
+  const minCueGapMs = opts?.minCueGapMs ?? MIN_CUE_GAP_MS;
+
   let mode: VoiceMode = initial;
   let offset = 0;
-  let lastFault: RuleId | null = null;
   let saidThisRep = false;
+  const lastSpokenAt = new Map<RuleId, number>();
+  const spokenCount = new Map<RuleId, number>();
+  let lastAnyCueAt: number | null = null;
+
+  const resetSetLimits = () => {
+    saidThisRep = false;
+    lastSpokenAt.clear();
+    spokenCount.clear();
+    lastAnyCueAt = null;
+  };
+
+  const canSpeakRule = (id: RuleId, t: number): boolean => {
+    if (mode !== 'cue') return false;
+    if ((spokenCount.get(id) ?? 0) >= maxPerRulePerSet) return false;
+    const prevRuleAt = lastSpokenAt.get(id);
+    if (prevRuleAt !== undefined && t - prevRuleAt < ruleCooldownMs) return false;
+    if (lastAnyCueAt !== null && t - lastAnyCueAt < minCueGapMs) return false;
+    return true;
+  };
+
+  const recordSpokenRule = (id: RuleId, t: number) => {
+    spokenCount.set(id, (spokenCount.get(id) ?? 0) + 1);
+    lastSpokenAt.set(id, t);
+    lastAnyCueAt = t;
+  };
+
   // Cues and summaries are "urgent": a rep number must not cut them off.
   const say = (text: string, urgent = false) => {
     if (mode !== 'mute' && text) speak(text, urgent);
@@ -98,35 +148,40 @@ export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
     },
     hear(events) {
       for (const e of events) {
-        if (e.type === 'start') say('יאללה, מתחילים');
-        else if (e.type === 'cue') {
-          if (mode === 'cue' && e.id !== lastFault) {
+        if (e.type === 'start') {
+          resetSetLimits();
+          say('יאללה, מתחילים');
+        } else if (e.type === 'cue') {
+          const t = now();
+          if (canSpeakRule(e.id, t)) {
+            recordSpokenRule(e.id, t);
             say(RULE[e.id].cue, true);
-            lastFault = e.id;
             saidThisRep = true;
           }
         } else if (e.type === 'tick') {
           const seconds = offset + e.seconds;
           if (seconds % 10 === 0) say(`${seconds} שניות`);
-          lastFault = null; // back in position: a new sag deserves a new cue
         } else if (e.type === 'rep') {
           const top = e.faults[0] ?? null;
           const n = offset + e.n;
-          if (mode === 'cue' && top && top !== lastFault && !saidThisRep) {
+          const t = now();
+          if (top && !saidThisRep && canSpeakRule(top, t)) {
+            recordSpokenRule(top, t);
             say(`${countWord(n)}, ${RULE[top].cue}`, true);
-          } else say(countWord(n));
-          lastFault = top;
+          } else {
+            say(countWord(n));
+          }
           saidThisRep = false;
         } else if (e.type === 'set') {
           say(totalText(e, offset), true);
-          lastFault = null;
+          resetSetLimits();
         }
       }
     },
   };
 }
 
-interface SpeechLike {
+export interface SpeechLike {
   readonly speaking: boolean;
   cancel(): void;
   speak(u: SpeechSynthesisUtterance): void;
@@ -135,8 +190,9 @@ interface SpeechLike {
 
 /**
  * Hebrew speech queue. A new line normally replaces an unfinished one (so
- * speech never lags behind the set), but while a cue or summary is being
- * spoken a plain rep number waits instead of interrupting it.
+ * speech never lags behind the set), while an active urgent cue holds at most
+ * one latest non-urgent line (overwritten if newer reps arrive) and plays it
+ * on completion instead of piling utterances into speechSynthesis's FIFO queue.
  */
 export function createSpeaker(
   synth: SpeechLike,
@@ -144,23 +200,43 @@ export function createSpeaker(
 ): Speak {
   let urgentBusy = false;
   let current = 0;
-  return (text, urgent = false) => {
+  let pendingNormal: string | null = null;
+
+  const speakNow = (text: string, urgent: boolean) => {
     const u = new Utter(text);
     u.lang = 'he-IL';
     u.rate = 1.1;
     const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('he'));
     if (voice) u.voice = voice;
-    if (urgent || !(synth.speaking && urgentBusy)) {
-      synth.cancel();
-      urgentBusy = urgent;
-      const id = ++current;
-      const done = () => {
-        if (id === current) urgentBusy = false;
-      };
-      u.onend = done;
-      u.onerror = done;
-    }
+    const id = ++current;
+    urgentBusy = urgent;
+    synth.cancel();
+    u.onend = () => {
+      if (id !== current) return;
+      const wasUrgent = urgentBusy;
+      urgentBusy = false;
+      if (wasUrgent && pendingNormal !== null) {
+        const next = pendingNormal;
+        pendingNormal = null;
+        speakNow(next, false);
+      }
+    };
+    u.onerror = () => {
+      if (id !== current) return;
+      urgentBusy = false;
+      pendingNormal = null;
+    };
     synth.speak(u);
+  };
+
+  return (text, urgent = false) => {
+    if (!text) return;
+    if (!urgent && synth.speaking && urgentBusy) {
+      pendingNormal = text;
+      return;
+    }
+    pendingNormal = null;
+    speakNow(text, urgent);
   };
 }
 

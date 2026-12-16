@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Crosshair,
   Lightbulb,
   Scan,
   ShieldCheck,
@@ -14,7 +15,10 @@ import { memo, useMemo } from 'react';
 import { MODIFIER_LABEL_HE, classifyExercise } from '../../services/formCheck/exerciseClassifier';
 import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
 import type { KindSetup } from '../../services/formCheck/moves';
-import { POSE_DOWNLOAD_MB } from '../../services/formCheck/poseModel';
+import {
+  POSE_DOWNLOAD_MB_BY_QUALITY,
+  type PoseModelQuality,
+} from '../../services/formCheck/poseModel';
 import type { MoveKind } from '../../services/formCheck/rules';
 import { ExerciseFormGuide } from './ExerciseFormGuide';
 import { VIEW_LABEL } from './formCheckHelpers';
@@ -30,6 +34,8 @@ interface LiveCameraSetupOverlayProps {
   exerciseName?: string;
   handsFree?: boolean;
   onToggleHandsFree?: () => void;
+  poseQuality?: PoseModelQuality;
+  onTogglePoseQuality?: () => void;
   guideExpanded: boolean;
   onToggleGuide: () => void;
 }
@@ -44,11 +50,15 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
     exerciseName,
     handsFree = false,
     onToggleHandsFree,
+    poseQuality = 'accurate',
+    onTogglePoseQuality,
     guideExpanded,
     onToggleGuide,
   }) => {
     const guided = Boolean(setup && kind);
     const hasGuide = Boolean(kind && EXERCISE_GUIDES[kind]);
+    const isAccurate = poseQuality === 'accurate';
+    const downloadMb = POSE_DOWNLOAD_MB_BY_QUALITY[poseQuality];
     const classification = useMemo(
       () => (exerciseName ? classifyExercise(exerciseName) : null),
       [exerciseName]
@@ -166,6 +176,31 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
               </button>
             )}
 
+            {onTogglePoseQuality && (
+              <button
+                type="button"
+                aria-pressed={isAccurate}
+                onClick={onTogglePoseQuality}
+                className={`fc-btn-press fc-handsfree-toggle ${isAccurate ? 'fc-handsfree-toggle--on' : ''}`.trim()}
+              >
+                <Crosshair
+                  size={15}
+                  strokeWidth={2.2}
+                  aria-hidden
+                  style={{ color: isAccurate ? 'var(--fs-accent)' : undefined, flexShrink: 0 }}
+                />
+                <span>דיוק גבוה (זיהוי משופר עם משקולות)</span>
+                {isAccurate && (
+                  <Check
+                    size={15}
+                    strokeWidth={2.8}
+                    aria-hidden
+                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                  />
+                )}
+              </button>
+            )}
+
             {hasGuide && (
               <button
                 type="button"
@@ -191,7 +226,7 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
               <span>
                 הווידאו נשאר בטלפון, לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
                 <span dir="ltr" className="kinetic-number">
-                  {POSE_DOWNLOAD_MB}
+                  {downloadMb}
                 </span>{' '}
                 מגה.
               </span>
@@ -221,7 +256,7 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
             <p style={{ margin: 0, fontSize: 13, opacity: 0.74 }}>
               הווידאו נשאר בטלפון, לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
               <span dir="ltr" className="kinetic-number">
-                {POSE_DOWNLOAD_MB}
+                {downloadMb}
               </span>{' '}
               מגה.
             </p>

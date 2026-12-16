@@ -1,6 +1,7 @@
 // Camera form check: the trainee's last choices (voice mode, which camera),
 // so the next set opens the way they left it. Device-local, user-scoped.
 import { safeJsonParseOr } from '../../utils/safeJson';
+import type { PoseModelQuality } from './poseModel';
 import type { VoiceMode } from './voice';
 
 export const FORM_CHECK_PREFS_KEY = 'form_check_prefs_v1';
@@ -26,6 +27,8 @@ export interface FormCheckPrefs {
   readonly showBarPath: boolean;
   /** Wait for steady framing and speak a 3-2-1 countdown before counting reps. */
   readonly handsFree: boolean;
+  /** Pose detector precision: 'accurate' (full model, default) or 'fast' (lite model for older devices). */
+  readonly poseQuality: PoseModelQuality;
 }
 
 const DEFAULTS: FormCheckPrefs = {
@@ -38,8 +41,10 @@ const DEFAULTS: FormCheckPrefs = {
   showGhost: false,
   showBarPath: false,
   handsFree: false,
+  poseQuality: 'accurate',
 };
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
+const QUALITIES: readonly PoseModelQuality[] = ['accurate', 'fast'];
 
 export function readFormCheckPrefs(): FormCheckPrefs {
   if (typeof localStorage === 'undefined') return DEFAULTS;
@@ -60,6 +65,10 @@ export function readFormCheckPrefs(): FormCheckPrefs {
     showGhost: typeof raw.showGhost === 'boolean' ? raw.showGhost : DEFAULTS.showGhost,
     showBarPath: typeof raw.showBarPath === 'boolean' ? raw.showBarPath : DEFAULTS.showBarPath,
     handsFree: typeof raw.handsFree === 'boolean' ? raw.handsFree : DEFAULTS.handsFree,
+    poseQuality:
+      raw.poseQuality && QUALITIES.includes(raw.poseQuality)
+        ? raw.poseQuality
+        : DEFAULTS.poseQuality,
   };
 }
 

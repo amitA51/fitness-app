@@ -43,8 +43,8 @@ export interface KindDef<R> {
   readonly back: number;
   ready(j: Joints): boolean;
   metric(j: Joints): number;
-  start(j: Joints, peak: number | null): R;
-  frame(j: Joints, r: R, t: number): void;
+  start(j: Joints, peak: number | null, descentStartAt?: number | null): R;
+  frame(j: Joints, r: R, t: number, metric?: number): void;
   live?(r: R): Flag[];
   judge(r: R): Flag[];
   detail(r: R): string;
@@ -147,15 +147,15 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
     tMin: number;
     minElbow: number;
   }
-  const lowering = (j: Joints, r: Drop, t: number) => {
+  const lowering = (j: Joints, r: Drop, t: number, filteredElbow?: number) => {
     if (r.t0 == null) r.t0 = t;
-    const el = elbow(j);
+    const el = filteredElbow ?? elbow(j);
     if (el < r.minElbow) {
       r.minElbow = el;
       r.tMin = t;
     }
   };
-  const dropSec = (r: Drop) => (r.tMin - (r.t0 ?? r.tMin)) / 1000;
+  const dropSec = (r: Drop) => Math.max(0, (r.tMin - (r.t0 ?? r.tMin)) / 1000);
 
   /** x of the hip–knee–ankle line at height y (the ankle's x below it, the hip's above). */
   const legXAt = (j: SideJoints, y: number): number => {
@@ -317,19 +317,29 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         enter: 120,
         back: 150,
         ready: (j) => {
-          base = base == null ? j.h.y : base * 0.8 + j.h.y * 0.2;
-          return elbow(j) > STRAIGHT && horiz(j.s, j.h) < 50 && j.w.y < j.s.y;
+          const isReady = elbow(j) > STRAIGHT && horiz(j.s, j.h) < 58 && j.w.y < j.s.y;
+          if (isReady) base = base == null ? j.h.y : base * 0.8 + j.h.y * 0.2;
+          return isReady;
         },
         metric: elbow,
-        start: () => ({ minElbow: 180, t0: null as number | null, tMin: 0, upRun: 0, up: false }),
-        frame: (j, r, t) => {
-          lowering(j, r, t);
+        start: (_j, _peak, descentStartAt) => ({
+          minElbow: 180,
+          t0: descentStartAt ?? null,
+          tMin: 0,
+          upRun: 0,
+          up: false,
+        }),
+        frame: (j, r, t, v) => {
+          lowering(j, r, t, v);
           const lift = (((base ?? j.h.y) - j.h.y) * H) / (dist(j.s, j.h) || 1);
           r.upRun = streak(r.upRun, lift > RULE.hipUp.limit);
           if (r.upRun >= RUN_FRAMES) r.up = true;
         },
         live: (r) => [r.up && 'hipUp'],
-        judge: (r) => [dropSec(r) < RULE.dropFast.limit && 'dropFast', r.up && 'hipUp'],
+        judge: (r) => [
+          r.minElbow < 110 && dropSec(r) < RULE.dropFast.limit && 'dropFast',
+          r.up && 'hipUp',
+        ],
         detail: (r) =>
           `מרפק בנקודה הנמוכה: ${deg(r.minElbow)}, הורדה: ${dropSec(r).toFixed(1)} שנ׳`,
       });
@@ -511,15 +521,20 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         back: 155,
         ready: (j) => elbow(j) > STRAIGHT + 5 && horiz(j.s, j.h) < 30 && j.w.y < j.s.y,
         metric: elbow,
-        start: () => ({ minElbow: 180, t0: null as number | null, tMin: 0, arm: newSpan() }),
-        frame: (j, r, t) => {
-          lowering(j, r, t);
+        start: (_j, _peak, descentStartAt) => ({
+          minElbow: 180,
+          t0: descentStartAt ?? null,
+          tMin: 0,
+          arm: newSpan(),
+        }),
+        frame: (j, r, t, v) => {
+          lowering(j, r, t, v);
           widen(r.arm, armDir(j));
         },
         live: (r) => [spread(r.arm) > RULE.armSwing.limit && 'armSwing'],
         judge: (r) => [
           spread(r.arm) > RULE.armSwing.limit && 'armSwing',
-          dropSec(r) < RULE.dropFast.limit && 'dropFast',
+          r.minElbow < 110 && dropSec(r) < RULE.dropFast.limit && 'dropFast',
         ],
         detail: (r) => `מרפק בנקודה הנמוכה: ${deg(r.minElbow)}, תזוזת זרוע: ${deg(spread(r.arm))}`,
       });

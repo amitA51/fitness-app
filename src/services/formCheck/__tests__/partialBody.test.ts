@@ -615,7 +615,9 @@ describe('V4 Partial-Body Engine — upper-only filming', () => {
     feedBp(Array.from({ length: 16 }, () => 165));
     expect(bp.coverageMode).toBe('upper_only');
     feedBp(sweep(165, 85, 40), 33); // controlled 0.66 s lowering
-    feedBp([165, 115, 85, 95, 105, 115, 125, 135, 142, 152, 165], 45); // fast 0.045 s drop (< 0.3 s), total > 250 ms
+    // Brief lockout pause (> 250 ms refractory), then fast drop (< 0.3 s) with >= 450 ms total rep
+    feedBp([165, 165, 165, 165, 165, 165, 165, 165], 45);
+    feedBp([115, 85, 92, 100, 108, 116, 124, 132, 140, 146, 152, 158, 165, 165], 45);
     const bpReps = bpEvents.filter(
       (e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep'
     );
@@ -766,7 +768,7 @@ describe('V4 Partial-Body Engine — partial occlusion gating (cropped ankles)',
     feed(Array.from({ length: 16 }, () => 168));
     expect(a.framingReady).toBe(true);
     feed(sweep(168, 82, 40), 0.08); // deep push-up with sag offset -> sag suppressed because ankles cropped
-    feed(sweep(168, 106, 40), 0.08); // shallow push-up -> shallowPush judged, sag still suppressed
+    feed(sweep(168, 103, 40), 0.08); // shallow push-up -> shallowPush judged, sag still suppressed
 
     const reps = events.filter((e): e is Extract<FormEvent, { type: 'rep' }> => e.type === 'rep');
     expect(reps).toHaveLength(2);

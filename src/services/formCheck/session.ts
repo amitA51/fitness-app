@@ -42,7 +42,7 @@ import {
 } from './lighting';
 import { KIND_SETUP } from './moves';
 import { createAngleSmoother, createLandmarkSmoother } from './oneEuroFilter';
-import { type PoseModel, loadPoseModel } from './poseModel';
+import { type PoseModel, type PoseModelQuality, loadPoseModel } from './poseModel';
 import {
   FAULT_BONES,
   FAULT_JOINTS,
@@ -1388,6 +1388,8 @@ export async function startLiveCoach(opts: {
   showGhost?: boolean;
   showBarPath?: boolean;
   handsFree?: boolean;
+  /** Pose detector tier ('accurate' full model or 'fast' lite model). Defaults to 'accurate'. */
+  poseQuality?: PoseModelQuality;
   warnColor?: string;
   callbacks?: CoachCallbacks;
   /** True once the caller no longer wants the camera (screen closed mid-load). */
@@ -1399,7 +1401,7 @@ export async function startLiveCoach(opts: {
   on.onStatus?.('טוען את זיהוי התנועה…');
   let model: PoseModel;
   try {
-    model = await loadPoseModel();
+    model = await loadPoseModel(opts.poseQuality);
   } catch (err) {
     throw modelError(err);
   }
@@ -2116,6 +2118,8 @@ export async function analyseVideo(opts: {
   video: HTMLVideoElement;
   canvas: HTMLCanvasElement;
   color: string;
+  /** Pose detector tier ('accurate' full model or 'fast' lite model). Defaults to 'accurate'. */
+  poseQuality?: PoseModelQuality;
   onStatus?(text: string): void;
   onEvent?(e: FormEvent, at: number): void;
   onProgress?(fraction: number): void;
@@ -2127,7 +2131,7 @@ export async function analyseVideo(opts: {
   opts.onStatus?.('טוען את זיהוי התנועה…');
   let model: PoseModel;
   try {
-    model = await loadPoseModel();
+    model = await loadPoseModel(opts.poseQuality);
   } catch (err) {
     throw modelError(err);
   }
