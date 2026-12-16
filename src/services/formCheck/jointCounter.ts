@@ -27,7 +27,7 @@ export interface Point3 {
   readonly z: number;
 }
 
-type JointName = 'elbow' | 'knee' | 'hip' | 'shoulder';
+type JointName = 'elbow' | 'knee' | 'hip' | 'shoulder' | 'ankle' | 'chest';
 
 export interface CountJoint {
   readonly joint: JointName;
@@ -36,7 +36,10 @@ export interface CountJoint {
 }
 
 /** [a, b, c] landmark indexes of the angle at b, left side then right side. */
-const TRIPLES: Record<JointName, readonly [readonly number[], readonly number[]]> = {
+const TRIPLES: Record<
+  JointName,
+  readonly [readonly [number, number, number], readonly [number, number, number]]
+> = {
   elbow: [
     [11, 13, 15],
     [12, 14, 16],
@@ -53,14 +56,25 @@ const TRIPLES: Record<JointName, readonly [readonly number[], readonly number[]]
     [23, 11, 13],
     [24, 12, 14],
   ],
+  ankle: [
+    [25, 27, 31],
+    [26, 28, 32],
+  ],
+  chest: [
+    [12, 11, 13],
+    [11, 12, 14],
+  ],
 };
 
 const elbowHigh: CountJoint = { joint: 'elbow', rest: 'high' };
+const elbowLow: CountJoint = { joint: 'elbow', rest: 'low' };
 const kneeHigh: CountJoint = { joint: 'knee', rest: 'high' };
+const kneeLow: CountJoint = { joint: 'knee', rest: 'low' };
 const hipHigh: CountJoint = { joint: 'hip', rest: 'high' };
+const shoulderLow: CountJoint = { joint: 'shoulder', rest: 'low' };
 
-/** The joint each family moves the most. Holds, shrugs, calves and flyes have none. */
-export const COUNT_JOINT: Partial<Record<MoveKind, CountJoint>> = {
+/** Primary 3D joint for every one of the 43 movement families. */
+export const COUNT_JOINT: Readonly<Record<MoveKind, CountJoint>> = {
   squat: kneeHigh,
   jumpsquat: kneeHigh,
   split: kneeHigh,
@@ -76,8 +90,8 @@ export const COUNT_JOINT: Partial<Record<MoveKind, CountJoint>> = {
   bentrow: elbowHigh,
   pullup: elbowHigh,
   upright: elbowHigh,
-  press: { joint: 'elbow', rest: 'low' },
-  kickback: { joint: 'elbow', rest: 'low' },
+  press: elbowLow,
+  kickback: elbowLow,
   rdl: hipHigh,
   deadlift: hipHigh,
   goodmorning: hipHigh,
@@ -86,8 +100,24 @@ export const COUNT_JOINT: Partial<Record<MoveKind, CountJoint>> = {
   legraise: hipHigh,
   hangraise: hipHigh,
   bridge: { joint: 'hip', rest: 'low' },
-  raise: { joint: 'shoulder', rest: 'low' },
-  jacks: { joint: 'shoulder', rest: 'low' },
+  raise: shoulderLow,
+  shrugs: shoulderLow,
+  fly: shoulderLow,
+  jacks: shoulderLow,
+  calf: { joint: 'ankle', rest: 'low' },
+  plank: hipHigh,
+  sideplank: hipHigh,
+  pulldown: elbowHigh,
+  cablerow: elbowHigh,
+  pushdown: elbowLow,
+  facepull: elbowHigh,
+  chestfly: { joint: 'chest', rest: 'high' },
+  legpress: kneeHigh,
+  legext: kneeLow,
+  legcurl: kneeHigh,
+  crunch: hipHigh,
+  wallsit: kneeHigh,
+  hollowhold: hipHigh,
 };
 
 /** Degrees away from rest that start a rep. */
@@ -104,7 +134,12 @@ const MIN_VIS = 0.5;
 /** Switch to the other side only when it is clearly better seen. */
 const SIDE_MARGIN = 0.15;
 
+function isFinitePoint3(p: Point3 | undefined): p is Point3 {
+  return p != null && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+}
+
 function angle3(a: Point3, b: Point3, c: Point3): number | null {
+  if (!isFinitePoint3(a) || !isFinitePoint3(b) || !isFinitePoint3(c)) return null;
   const ux = a.x - b.x;
   const uy = a.y - b.y;
   const uz = a.z - b.z;
@@ -112,9 +147,19 @@ function angle3(a: Point3, b: Point3, c: Point3): number | null {
   const vy = c.y - b.y;
   const vz = c.z - b.z;
   const n = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz);
-  if (!n) return null;
+  if (!(n > 1e-9)) return null;
   const cos = Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / n));
   return (Math.acos(cos) * 180) / Math.PI;
+}
+
+function tripleAngle3(
+  world: readonly Point3[],
+  ids: readonly [number, number, number]
+): number | null {
+  const a = world[ids[0]];
+  const b = world[ids[1]];
+  const c = world[ids[2]];
+  return a && b && c ? angle3(a, b, c) : null;
 }
 
 export interface CountedRep {
@@ -135,6 +180,8 @@ export interface JointCounter {
   readonly resting: boolean;
   /** The 3D angle on the last frame (for the movement timeline). */
   readonly value: number | null;
+  /** The One-Euro smoothed 3D world landmarks from the last push, or null. */
+  readonly smoothWorld: readonly Point3[] | null;
   reset(): void;
 }
 
@@ -155,34 +202,73 @@ export function createJointCounter(spec: CountJoint): JointCounter {
   let startedAt = 0;
   let seen = false;
   let value: number | null = null;
+  let lastSmoothWorld: readonly Point3[] | null = null;
 
-  const minVis = (image: readonly Landmark[], ids: readonly number[]): number => {
-    const v0 = image[ids[0] ?? -1]?.visibility ?? 0;
-    const v1 = image[ids[1] ?? -1]?.visibility ?? 0;
-    const v2 = image[ids[2] ?? -1]?.visibility ?? 0;
+  const visAt = (image: readonly Landmark[], idx: number): number => {
+    const v = image[idx]?.visibility;
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  };
+
+  const minVis = (image: readonly Landmark[], ids: readonly [number, number, number]): number => {
+    if (image.length === 0) return 1;
+    const v0 = visAt(image, ids[0]);
+    const v1 = visAt(image, ids[1]);
+    const v2 = visAt(image, ids[2]);
     return v0 < v1 ? (v0 < v2 ? v0 : v2) : v1 < v2 ? v1 : v2;
   };
 
-  /** The 3D angle on the better-seen side, or null when neither is clear. */
+  const weightedVis = (
+    image: readonly Landmark[],
+    ids: readonly [number, number, number]
+  ): number => {
+    if (image.length === 0) return 1;
+    const v0 = visAt(image, ids[0]);
+    const v1 = visAt(image, ids[1]);
+    const v2 = visAt(image, ids[2]);
+    const lo = v0 < v1 ? (v0 < v2 ? v0 : v2) : v1 < v2 ? v1 : v2;
+    return lo * 0.7 + ((v0 + v1 + v2) / 3) * 0.3;
+  };
+
+  /**
+   * The 3D angle on the better-seen valid side, or null when neither side has
+   * finite non-zero 3D vectors and adequate 2D landmark visibility.
+   */
   function read(
     image: readonly Landmark[],
     world: readonly Point3[] | null,
     t: number
   ): number | null {
-    if (!world || world.length < 33) return null;
+    if (!world || world.length < 33) {
+      lastSmoothWorld = null;
+      return null;
+    }
     const smoothWorld = worldSmoother.smooth(world, t, image);
+    lastSmoothWorld = smoothWorld;
+
+    const lAngle = tripleAngle3(smoothWorld, left);
+    const rAngle = tripleAngle3(smoothWorld, right);
     const lVis = minVis(image, left);
     const rVis = minVis(image, right);
-    const best: 0 | 1 = lVis >= rVis ? 0 : 1;
-    const bestVis = best === 0 ? lVis : rVis;
-    const sideVis = side === 0 ? lVis : rVis;
-    if (side == null || bestVis > sideVis + SIDE_MARGIN) side = best;
-    if ((side === 0 ? lVis : rVis) < MIN_VIS) return null;
-    const triple = side === 0 ? left : right;
-    const a = smoothWorld[triple[0] ?? -1];
-    const b = smoothWorld[triple[1] ?? -1];
-    const c = smoothWorld[triple[2] ?? -1];
-    return a && b && c ? angle3(a, b, c) : null;
+    const lValid = lAngle !== null && lVis >= MIN_VIS;
+    const rValid = rAngle !== null && rVis >= MIN_VIS;
+
+    if (!lValid && !rValid) return null;
+    if (lValid && !rValid) {
+      side = 0;
+      return lAngle;
+    }
+    if (!lValid && rValid) {
+      side = 1;
+      return rAngle;
+    }
+
+    const lScore = weightedVis(image, left);
+    const rScore = weightedVis(image, right);
+    const best: 0 | 1 = lScore >= rScore ? 0 : 1;
+    const bestScore = best === 0 ? lScore : rScore;
+    const curScore = side === 0 ? lScore : rScore;
+    if (side == null || bestScore > curScore + SIDE_MARGIN) side = best;
+    return side === 0 ? lAngle : rAngle;
   }
 
   return {
@@ -246,6 +332,9 @@ export function createJointCounter(spec: CountJoint): JointCounter {
     get value() {
       return value;
     },
+    get smoothWorld() {
+      return lastSmoothWorld;
+    },
     reset() {
       worldSmoother.reset();
       side = null;
@@ -257,6 +346,7 @@ export function createJointCounter(spec: CountJoint): JointCounter {
       startedAt = 0;
       seen = false;
       value = null;
+      lastSmoothWorld = null;
     },
   };
 }

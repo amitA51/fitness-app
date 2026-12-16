@@ -35,8 +35,19 @@ function makeLandmarks(overrides: Record<number, Partial<Landmark>> = {}): Landm
 }
 
 describe('formCheck/barPath — anchor selection & zero-GC extraction', () => {
-  it('selects wrist midpoint for presses/curls/rows/bench and torso midpoint for squats/deadlifts/hinges', () => {
-    for (const kind of ['press', 'bench', 'curl', 'bentrow', 'row'] as const) {
+  it('selects wrist midpoint for presses/curls/rows/bench/cables and torso midpoint for squats/deadlifts/hinges', () => {
+    for (const kind of [
+      'press',
+      'bench',
+      'curl',
+      'bentrow',
+      'row',
+      'pulldown',
+      'cablerow',
+      'pushdown',
+      'facepull',
+      'chestfly',
+    ] as const) {
       expect(barPathAnchorMode(kind)).toBe('wrist');
     }
     for (const kind of ['squat', 'jumpsquat', 'deadlift', 'rdl', 'goodmorning', 'slrdl'] as const) {

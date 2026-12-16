@@ -167,4 +167,62 @@ describe('formCheck/framing — ~4 Hz throttling & ~600 ms stability debounce', 
     detector.reset();
     expect(detector.current).toBeNull();
   });
+
+  it('supports upper-only, lower-only, and clean single-side profile framing with coverageMode', () => {
+    // Upper-only pose: knees/ankles hidden & below frame -> optimal for pulldown/curl, never too_close
+    const upperOnly = makeStandingPose({
+      topY: 0.12,
+      bottomY: 1.3,
+      centerX: 0.5,
+      hideLower: true,
+    });
+    expect(evaluateFramingRaw(upperOnly, 'pulldown')).toBe('optimal');
+    expect(evaluateFramingRaw(upperOnly, 'curl')).toBe('optimal');
+    const upperDetector = createFramingDetector();
+    const upperReading = upperDetector.update(upperOnly, 'pulldown', 0);
+    expect(upperReading?.status).toBe('optimal');
+    expect(upperReading?.coverageMode).toBe('upper_only');
+
+    // Lower-only pose: head/shoulders/wrists hidden & above frame -> optimal for legpress/wallsit
+    const lowerOnly: Landmark[] = Array.from({ length: 33 }, () => ({
+      x: 0.5,
+      y: -0.1,
+      visibility: 0,
+    }));
+    lowerOnly[23] = { x: 0.42, y: 0.25, visibility: 0.95 };
+    lowerOnly[24] = { x: 0.45, y: 0.25, visibility: 0.95 };
+    lowerOnly[25] = { x: 0.56, y: 0.55, visibility: 0.95 };
+    lowerOnly[26] = { x: 0.58, y: 0.55, visibility: 0.95 };
+    lowerOnly[27] = { x: 0.56, y: 0.85, visibility: 0.95 };
+    lowerOnly[28] = { x: 0.58, y: 0.85, visibility: 0.95 };
+    expect(evaluateFramingRaw(lowerOnly, 'legpress')).toBe('optimal');
+    expect(evaluateFramingRaw(lowerOnly, 'wallsit')).toBe('optimal');
+    const lowerDetector = createFramingDetector();
+    const lowerReading = lowerDetector.update(lowerOnly, 'legpress', 0);
+    expect(lowerReading?.status).toBe('optimal');
+    expect(lowerReading?.coverageMode).toBe('lower_only');
+
+    // Clean single-side profile on full-body squat (only left side visible inside margins)
+    const leftSideOnly: Landmark[] = Array.from({ length: 33 }, () => ({
+      x: 0.5,
+      y: 0.5,
+      visibility: 0,
+    }));
+    leftSideOnly[11] = { x: 0.5, y: 0.2, visibility: 0.95 };
+    leftSideOnly[13] = { x: 0.52, y: 0.35, visibility: 0.95 };
+    leftSideOnly[15] = { x: 0.54, y: 0.48, visibility: 0.95 };
+    leftSideOnly[23] = { x: 0.5, y: 0.5, visibility: 0.95 };
+    leftSideOnly[25] = { x: 0.51, y: 0.7, visibility: 0.95 };
+    leftSideOnly[27] = { x: 0.5, y: 0.88, visibility: 0.95 };
+    expect(evaluateFramingRaw(leftSideOnly, 'squat')).toBe('optimal');
+    const sideDetector = createFramingDetector();
+    const sideReading = sideDetector.update(leftSideOnly, 'squat', 0);
+    expect(sideReading?.status).toBe('optimal');
+    expect(sideReading?.coverageMode).toBe('single_side_left');
+
+    // Horizontal V4 exercises (crunch, hollowhold) use horizontal span cleanly
+    const horizPose = makeHorizontalPose({ leftX: 0.16, rightX: 0.84 });
+    expect(evaluateFramingRaw(horizPose, 'crunch')).toBe('optimal');
+    expect(evaluateFramingRaw(horizPose, 'hollowhold')).toBe('optimal');
+  });
 });

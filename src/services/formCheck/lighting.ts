@@ -47,7 +47,11 @@ const LANDMARK_COUNT = 33;
 
 const LEFT_FULL_BODY = [P.ls, P.lh, P.lk, P.la] as const;
 const RIGHT_FULL_BODY = [P.rs, P.rh, P.rk, P.ra] as const;
-const UPPER_FRONT_POINTS = [11, 12, 13, 14, 15, 16, 23, 24] as const;
+const LEFT_UPPER_BODY = [P.ls, 13, 15] as const;
+const RIGHT_UPPER_BODY = [P.rs, 14, 16] as const;
+const LEFT_LOWER_BODY = [P.lh, P.lk, P.la] as const;
+const RIGHT_LOWER_BODY = [P.rh, P.rk, P.ra] as const;
+const UPPER_FRONT_POINTS = [11, 12, 13, 14, 15, 16] as const;
 const PULLUP_POINTS = [0, 11, 12, 13, 14, 15, 16] as const;
 const FRONT_FULL_POINTS = [11, 12, 23, 24, 25, 26, 27, 28] as const;
 
@@ -231,11 +235,13 @@ function meanConfidence(lm: readonly Landmark[], indices: readonly number[]): nu
 
 /**
  * Compute real-time Pose Tracking Confidence (0..1) and 3-bar signal strength
- * tailored to the active exercise's required landmarks.
+ * tailored to the active exercise's partial-body filming scope (`upper`,
+ * `lower`, or `full`).
  *
- * Side-view exercises read the better-seen body side so natural far-side
- * occlusion never falsely penalizes signal strength; front-view and upper-body
- * exercises require both sides cleanly in view.
+ * Side-view and partial-body exercises read the better-seen body side over
+ * their active region so natural far-side occlusion or intentional upper/lower
+ * framing never falsely penalizes signal strength; front-view exercises require
+ * both sides of their active region cleanly in view.
  */
 export function computePoseConfidence(
   lm: readonly Landmark[] | null,
@@ -248,12 +254,28 @@ export function computePoseConfidence(
   let confidence: number;
   if (kind === 'pullup') {
     confidence = meanConfidence(lm, PULLUP_POINTS);
-  } else if (kind && KIND_SETUP[kind].upperOnly) {
-    confidence = meanConfidence(lm, UPPER_FRONT_POINTS);
-  } else if (kind && KIND_SETUP[kind].view === 'front') {
-    confidence = meanConfidence(lm, FRONT_FULL_POINTS);
+  } else if (kind) {
+    const setup = KIND_SETUP[kind];
+    if (setup.partialBody === 'upper') {
+      confidence =
+        setup.view === 'front'
+          ? meanConfidence(lm, UPPER_FRONT_POINTS)
+          : Math.max(meanConfidence(lm, LEFT_UPPER_BODY), meanConfidence(lm, RIGHT_UPPER_BODY));
+    } else if (setup.partialBody === 'lower') {
+      confidence = Math.max(
+        meanConfidence(lm, LEFT_LOWER_BODY),
+        meanConfidence(lm, RIGHT_LOWER_BODY)
+      );
+    } else if (setup.view === 'front') {
+      confidence = meanConfidence(lm, FRONT_FULL_POINTS);
+    } else {
+      confidence = Math.max(
+        meanConfidence(lm, LEFT_FULL_BODY),
+        meanConfidence(lm, RIGHT_FULL_BODY)
+      );
+    }
   } else {
-    // Side or 'any' camera views: read whichever side faces the lens most clearly.
+    // Unknown exercise: read whichever full side faces the lens most clearly.
     confidence = Math.max(meanConfidence(lm, LEFT_FULL_BODY), meanConfidence(lm, RIGHT_FULL_BODY));
   }
 

@@ -40,15 +40,20 @@ import {
   computePoseConfidence,
   createLightingSampler,
 } from './lighting';
+import { KIND_SETUP } from './moves';
 import { createAngleSmoother, createLandmarkSmoother } from './oneEuroFilter';
 import { type PoseModel, loadPoseModel } from './poseModel';
 import {
   FAULT_BONES,
   FAULT_JOINTS,
+  FAULT_VECTOR,
+  type FaultVector,
   type MoveKind,
   PRIMARY_ANGLE_JOINTS,
   type RuleId,
+  byRank,
 } from './rules';
+import type { CoverageMode } from './visibilityScope';
 import { type Voice, type VoiceMode, browserSpeaker, createVoice, unlockSpeech } from './voice';
 
 /** Only the first 3 minutes of a clip are analysed. */
@@ -69,15 +74,34 @@ const DEFAULT_WARN_COLOR = '#e26e3f';
 /** Warm amber accent for live framing corner brackets while adjusting distance/centering. */
 const FRAMING_AMBER_COLOR = '#f59e0b';
 /** Upper-body-only families whose framing brackets check torso + arms instead of full legs. */
-const UPPER_FRAMING_KINDS: ReadonlySet<MoveKind> = new Set(['raise', 'shrugs', 'pullup']);
+const UPPER_FRAMING_KINDS: ReadonlySet<MoveKind> = new Set([
+  'raise',
+  'shrugs',
+  'pullup',
+  'pulldown',
+  'cablerow',
+  'pushdown',
+  'facepull',
+  'chestfly',
+]);
 const FLOOR_GHOST_KINDS: ReadonlySet<MoveKind> = new Set([
   'pushup',
   'kneepush',
   'plank',
   'sideplank',
   'row',
+  'crunch',
+  'hollowhold',
+  'legcurl',
 ]);
 const HANGING_GHOST_KINDS: ReadonlySet<MoveKind> = new Set(['pullup', 'hangraise']);
+/** Continuous aligned framing hold required before starting hands-free 3-2-1 countdown. */
+export const HANDS_FREE_HOLD_MS = 1200;
+/** Total hands-free countdown duration across 3 -> 2 -> 1 -> Go. */
+export const HANDS_FREE_COUNTDOWN_MS = 3000;
+/** Maximum number of live directional correction arrows rendered simultaneously. */
+const MAX_CORRECTION_ARROWS = 2;
+const ARROW_MIN_VIS = 0.45;
 const GHOST_KEY_JOINTS: readonly StickJointKey[] = [
   'shoulderL',
   'shoulderR',
@@ -452,7 +476,7 @@ function drawDepth(
   }
 }
 
-function isBodyAlignedForFraming(
+export function isBodyAlignedForFraming(
   lm: readonly Landmark[] | null,
   kind: MoveKind | null | undefined
 ): boolean {
@@ -461,10 +485,379 @@ function isBodyAlignedForFraming(
     const p = lm[i];
     return !!p && p.visibility >= 0.45 && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 1.05;
   };
-  if (kind && UPPER_FRAMING_KINDS.has(kind)) {
-    return [11, 12, 13, 14, 15, 16].every(seen);
+  if (kind) {
+    const setup = KIND_SETUP[kind];
+    if (setup.partialBody === 'upper' || UPPER_FRAMING_KINDS.has(kind)) {
+      if (setup.view === 'front') {
+        return [11, 12, 13, 14, 15, 16].every(seen);
+      }
+      return [11, 13, 15].every(seen) || [12, 14, 16].every(seen);
+    }
+    if (setup.partialBody === 'lower') {
+      return [23, 25, 27].every(seen) || [24, 26, 28].every(seen);
+    }
   }
-  return [11, 23, 25, 27].every(seen) || [12, 24, 26, 28].every(seen);
+  const fullSide = [11, 23, 25, 27].every(seen) || [12, 24, 26, 28].every(seen);
+  if (fullSide) return true;
+  const upperTorso = [11, 13, 15, 23].every(seen) || [12, 14, 16, 24].every(seen);
+  const lowerRegion = [23, 25, 27].every(seen) || [24, 26, 28].every(seen);
+  return upperTorso || lowerRegion;
+}
+
+function isArrowLandmarkVisible(p: Landmark | undefined): p is Landmark {
+  return (
+    !!p &&
+    Number.isFinite(p.x) &&
+    Number.isFinite(p.y) &&
+    p.visibility >= ARROW_MIN_VIS &&
+    p.x > 0.01 &&
+    p.x < 0.99 &&
+    p.y > 0.01 &&
+    p.y < 1.05
+  );
+}
+
+const VECTOR_JOINT_PAIRS: Readonly<
+  Record<Exclude<FaultVector['joint'], 'torso'>, readonly [number, number]>
+> = {
+  hip: [P.lh, P.rh],
+  knee: [P.lk, P.rk],
+  shoulder: [P.ls, P.rs],
+  elbow: [13, 14],
+  wrist: [15, 16],
+  ankle: [P.la, P.ra],
+};
+
+interface ResolvedArrowAnchor {
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+function resolveArrowAnchors(
+  lm: readonly Landmark[],
+  vector: FaultVector,
+  W: number,
+  H: number
+): ResolvedArrowAnchor[] {
+  const mag = Math.hypot(vector.dx, vector.dy);
+  if (mag < 1e-4) return [];
+  const ux = vector.dx / mag;
+  const uy = vector.dy / mag;
+
+  if (vector.joint === 'torso') {
+    const ls = lm[P.ls];
+    const rs = lm[P.rs];
+    const lh = lm[P.lh];
+    const rh = lm[P.rh];
+    const leftOk = isArrowLandmarkVisible(ls) && isArrowLandmarkVisible(lh);
+    const rightOk = isArrowLandmarkVisible(rs) && isArrowLandmarkVisible(rh);
+    if (leftOk && rightOk && ls && lh && rs && rh) {
+      return [
+        {
+          x: ((ls.x + rs.x + lh.x + rh.x) / 4) * W,
+          y: ((ls.y + rs.y + lh.y + rh.y) / 4) * H,
+          dx: ux,
+          dy: uy,
+        },
+      ];
+    }
+    if (leftOk && ls && lh) {
+      return [{ x: ((ls.x + lh.x) / 2) * W, y: ((ls.y + lh.y) / 2) * H, dx: ux, dy: uy }];
+    }
+    if (rightOk && rs && rh) {
+      return [{ x: ((rs.x + rh.x) / 2) * W, y: ((rs.y + rh.y) / 2) * H, dx: ux, dy: uy }];
+    }
+    return [];
+  }
+
+  const [leftIdx, rightIdx] = VECTOR_JOINT_PAIRS[vector.joint];
+  const l = lm[leftIdx];
+  const r = lm[rightIdx];
+  const lVis = isArrowLandmarkVisible(l) ? l : null;
+  const rVis = isArrowLandmarkVisible(r) ? r : null;
+  if (!lVis && !rVis) return [];
+
+  if (vector.bilateral) {
+    const out: ResolvedArrowAnchor[] = [];
+    const midX = lVis && rVis ? ((lVis.x + rVis.x) / 2) * W : W * 0.5;
+    if (lVis) {
+      const px = lVis.x * W;
+      const sideSign = px >= midX ? 1 : -1;
+      out.push({ x: px, y: lVis.y * H, dx: ux * sideSign, dy: uy });
+    }
+    if (rVis) {
+      const px = rVis.x * W;
+      const sideSign = px >= midX ? 1 : -1;
+      out.push({ x: px, y: rVis.y * H, dx: ux * sideSign, dy: uy });
+    }
+    return out;
+  }
+
+  const best = lVis && rVis ? (lVis.visibility >= rVis.visibility ? lVis : rVis) : (lVis ?? rVis);
+  if (!best) return [];
+  return [{ x: best.x * W, y: best.y * H, dx: ux, dy: uy }];
+}
+
+/**
+ * Draw crisp live on-canvas directional correction arrows for the top 2 ranked
+ * active faults using `FAULT_VECTOR[faultId]`.
+ *
+ * Uses a subtle animated bobbing offset based on `nowMs` (zero animation when
+ * `nowMs === 0`), with a high-contrast white outer halo underneath the warning
+ * accent shaft and chevron head. Returns the number of arrows rendered.
+ */
+export function drawCorrectionArrows(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  lm: readonly Landmark[],
+  activeFaults: readonly RuleId[],
+  warnColor: string = DEFAULT_WARN_COLOR,
+  nowMs = 0
+): number {
+  if (!activeFaults.length || lm.length < 33 || W <= 0 || H <= 0) return 0;
+
+  const uniqueRanked: RuleId[] = [];
+  for (const id of byRank(activeFaults)) {
+    if (!uniqueRanked.includes(id)) uniqueRanked.push(id);
+    if (uniqueRanked.length >= MAX_CORRECTION_ARROWS) break;
+  }
+
+  const minSide = Math.min(W, H);
+  const arrowLen = Math.max(26, minSide * 0.078);
+  const headLen = Math.max(10, arrowLen * 0.36);
+  const shaftW = Math.max(3, minSide / 145);
+  const baseOffset = Math.max(10, minSide * 0.022);
+  const pulse =
+    nowMs > 0 ? Math.sin((nowMs / 1000) * Math.PI * 2.5) * Math.max(3, minSide * 0.009) : 0;
+  const wingAngle = (34 * Math.PI) / 180;
+
+  let drawn = 0;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const faultId of uniqueRanked) {
+    const vector = FAULT_VECTOR[faultId];
+    if (!vector) continue;
+    const anchors = resolveArrowAnchors(lm, vector, W, H);
+    for (const anchor of anchors) {
+      const startX = anchor.x + anchor.dx * (baseOffset + pulse);
+      const startY = anchor.y + anchor.dy * (baseOffset + pulse);
+      const tipX = Math.min(W - 8, Math.max(8, startX + anchor.dx * arrowLen));
+      const tipY = Math.min(H - 8, Math.max(8, startY + anchor.dy * arrowLen));
+      const angle = Math.atan2(tipY - startY, tipX - startX);
+      const leftX = tipX - headLen * Math.cos(angle - wingAngle);
+      const leftY = tipY - headLen * Math.sin(angle - wingAngle);
+      const rightX = tipX - headLen * Math.cos(angle + wingAngle);
+      const rightY = tipY - headLen * Math.sin(angle + wingAngle);
+
+      // Crisp white outer halo for contrast over bright and dark gym backgrounds.
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = shaftW + 3.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(tipX, tipY);
+      ctx.moveTo(leftX, leftY);
+      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(rightX, rightY);
+      ctx.stroke();
+
+      // Primary warning-color shaft & chevron head.
+      ctx.strokeStyle = warnColor;
+      ctx.lineWidth = shaftW;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(tipX, tipY);
+      ctx.moveTo(leftX, leftY);
+      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(rightX, rightY);
+      ctx.stroke();
+
+      drawn += 1;
+    }
+  }
+
+  ctx.restore();
+  return drawn;
+}
+
+export interface HandsFreeGateOptions {
+  /** Whether hands-free countdown gating is active (default false = bypass immediately). */
+  readonly enabled?: boolean;
+  /** Continuous aligned hold required before starting the 3-2-1 countdown (default 1200 ms). */
+  readonly holdMs?: number;
+  /** Total countdown duration from 3 -> 2 -> 1 -> armed (default 3000 ms). */
+  readonly countdownMs?: number;
+  /** Invoked once per integer step (3, 2, 1, then 0 when armed). */
+  readonly onTick?: (n: 3 | 2 | 1 | 0) => void;
+}
+
+export interface HandsFreeGateState {
+  readonly armed: boolean;
+  readonly countdownSec: 3 | 2 | 1 | null;
+  /** 0..1 progress across the 3-second countdown (0 while waiting, 1 once armed). */
+  readonly progress: number;
+}
+
+export interface HandsFreeGate {
+  step(ready: boolean, nowMs: number): HandsFreeGateState;
+  setEnabled(enabled: boolean): void;
+  reset(): void;
+  readonly state: HandsFreeGateState;
+}
+
+const ARMED_GATE_STATE: HandsFreeGateState = Object.freeze({
+  armed: true,
+  countdownSec: null,
+  progress: 1,
+});
+const WAITING_GATE_STATE: HandsFreeGateState = Object.freeze({
+  armed: false,
+  countdownSec: null,
+  progress: 0,
+});
+
+/**
+ * Pure state machine gating rep counting behind steady framing + a 3-2-1
+ * spoken countdown so walking away from the phone never triggers false reps.
+ */
+export function createHandsFreeGate(opts: HandsFreeGateOptions = {}): HandsFreeGate {
+  let enabled = Boolean(opts.enabled);
+  const holdMs = Math.max(0, opts.holdMs ?? HANDS_FREE_HOLD_MS);
+  const countdownMs = Math.max(1, opts.countdownMs ?? HANDS_FREE_COUNTDOWN_MS);
+  const onTick = opts.onTick;
+
+  let armed = !enabled;
+  let steadySince: number | null = null;
+  let countdownStartedAt: number | null = null;
+  let lastTick: 3 | 2 | 1 | 0 | null = null;
+  let current: HandsFreeGateState = armed ? ARMED_GATE_STATE : WAITING_GATE_STATE;
+
+  const fireTick = (n: 3 | 2 | 1 | 0) => {
+    if (lastTick === n) return;
+    lastTick = n;
+    onTick?.(n);
+  };
+
+  const resetInternal = () => {
+    armed = !enabled;
+    steadySince = null;
+    countdownStartedAt = null;
+    lastTick = null;
+    current = armed ? ARMED_GATE_STATE : WAITING_GATE_STATE;
+  };
+
+  return {
+    get state() {
+      return current;
+    },
+    setEnabled(next: boolean) {
+      if (next === enabled) return;
+      enabled = next;
+      resetInternal();
+    },
+    reset() {
+      resetInternal();
+    },
+    step(ready: boolean, nowMs: number): HandsFreeGateState {
+      if (!enabled || armed) {
+        current = ARMED_GATE_STATE;
+        return current;
+      }
+
+      if (countdownStartedAt === null) {
+        if (!ready) {
+          steadySince = null;
+          current = WAITING_GATE_STATE;
+          return current;
+        }
+        if (steadySince === null || nowMs < steadySince) {
+          steadySince = nowMs;
+        }
+        if (nowMs - steadySince < holdMs) {
+          current = WAITING_GATE_STATE;
+          return current;
+        }
+        countdownStartedAt = nowMs;
+        fireTick(3);
+        current = { armed: false, countdownSec: 3, progress: 0 };
+        return current;
+      }
+
+      const elapsed = Math.max(0, nowMs - countdownStartedAt);
+      if (elapsed >= countdownMs) {
+        armed = true;
+        steadySince = null;
+        countdownStartedAt = null;
+        fireTick(0);
+        current = ARMED_GATE_STATE;
+        return current;
+      }
+
+      const progress = Math.min(1, elapsed / countdownMs);
+      const stepNum = Math.min(
+        3,
+        Math.max(1, Math.ceil(((countdownMs - elapsed) / countdownMs) * 3))
+      ) as 3 | 2 | 1;
+      fireTick(stepNum);
+      current = { armed: false, countdownSec: stepNum, progress };
+      return current;
+    },
+  };
+}
+
+/** Sleek centered circular countdown ring + big digit (counter-flipped when mirrored). */
+function drawHandsFreeCountdown(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  sec: 3 | 2 | 1,
+  progress: number,
+  color: string,
+  mirror: boolean
+) {
+  const minSide = Math.min(W, H);
+  const cx = W * 0.5;
+  const cy = H * 0.5;
+  const radius = Math.max(38, minSide * 0.13);
+  const ringW = Math.max(5, radius * 0.14);
+  const clampedProgress = Math.min(1, Math.max(0, progress));
+
+  ctx.save();
+  // Frosted dark circle backdrop for high legibility on any background.
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + ringW, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Base track ring.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = ringW;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Active sweep arc.
+  ctx.strokeStyle = color;
+  ctx.lineWidth = ringW;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + clampedProgress * Math.PI * 2);
+  ctx.stroke();
+
+  // Large centered digit, counter-flipped horizontally when front camera mirrors CSS.
+  const fontSize = Math.round(radius * 1.18);
+  ctx.translate(cx, cy);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(sec), 0, 2);
+  ctx.restore();
 }
 
 /** Pre-set viewfinder corner brackets: amber while adjusting, mint green when optimal. */
@@ -657,10 +1050,14 @@ export interface PainterFrameState {
   readonly showBarPath?: boolean;
   /** Pre-allocated zero-GC ring buffer view for bar-path trail rendering. */
   readonly barPathRing?: BarPathLiveRing | null;
-  /** Current frame timestamp (ms) used to fade the live bar-path trail. */
+  /** Current frame timestamp (ms) used to fade the live bar-path trail and pulse arrows. */
   readonly nowMs?: number;
   readonly mirror?: boolean;
   readonly warnColor?: string;
+  /** Active hands-free countdown second (3, 2, 1) when gating start of set. */
+  readonly handsFreeCountdownSec?: 3 | 2 | 1 | null;
+  /** Normalized 0..1 progress through the hands-free countdown ring. */
+  readonly handsFreeProgress?: number;
 }
 
 export type PainterFn = (
@@ -722,6 +1119,17 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
     if (!lm) {
       smoothGhostAnchor = null;
       smoothGhostScale = null;
+      if (state?.handsFreeCountdownSec != null) {
+        drawHandsFreeCountdown(
+          ctx,
+          W,
+          H,
+          state.handsFreeCountdownSec,
+          state.handsFreeProgress ?? 0,
+          color,
+          Boolean(state.mirror)
+        );
+      }
       return;
     }
 
@@ -868,6 +1276,10 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
       );
     }
 
+    if (state?.activeFaults?.length) {
+      drawCorrectionArrows(ctx, W, H, lm, state.activeFaults, warnColor, state.nowMs ?? 0);
+    }
+
     if (state?.showAngles !== false && state?.primaryAngleDeg != null && state?.kind) {
       const triple = pickPrimaryTriple(lm, state.kind);
       const arcColor = triple && faultJoints.has(triple[1]) ? warnColor : color;
@@ -879,6 +1291,18 @@ export function createPainter(canvas: HTMLCanvasElement, color: string): Painter
         state.kind,
         state.primaryAngleDeg,
         arcColor,
+        Boolean(state.mirror)
+      );
+    }
+
+    if (state?.handsFreeCountdownSec != null) {
+      drawHandsFreeCountdown(
+        ctx,
+        W,
+        H,
+        state.handsFreeCountdownSec,
+        state.handsFreeProgress ?? 0,
+        color,
         Boolean(state.mirror)
       );
     }
@@ -904,6 +1328,12 @@ export interface LiveTelemetry {
   readonly lighting?: LightingReading | null;
   /** Debounced (~600 ms) real-time smart framing & distance reading (~4 Hz). */
   readonly framing?: FramingReading | null;
+  /** Active body-region coverage mode from the pose visibility scope. */
+  readonly coverageMode?: CoverageMode | null;
+  /** True when 3D oblique tracking is actively coaching at an angled camera setup. */
+  readonly oblique3d?: boolean;
+  /** Current hands-free countdown second (3 | 2 | 1), or null when not counting down. */
+  readonly handsFreeCountdownSec?: 3 | 2 | 1 | null;
 }
 
 export interface CoachVisualOptions {
@@ -912,6 +1342,7 @@ export interface CoachVisualOptions {
   readonly showGhost?: boolean;
   readonly showBarPath?: boolean;
   readonly mirror?: boolean;
+  readonly handsFree?: boolean;
 }
 
 export interface CoachCallbacks {
@@ -951,11 +1382,12 @@ export async function startLiveCoach(opts: {
   voiceMode: VoiceMode;
   /** Use the rear camera (someone else films). */
   rear?: boolean;
-  /** Initial visual overlay toggles (all default on except showGhost/showBarPath; mirror defaults to `!rear`). */
+  /** Initial visual overlay toggles (all default on except showGhost/showBarPath/handsFree; mirror defaults to `!rear`). */
   showSkeleton?: boolean;
   showAngles?: boolean;
   showGhost?: boolean;
   showBarPath?: boolean;
+  handsFree?: boolean;
   warnColor?: string;
   callbacks?: CoachCallbacks;
   /** True once the caller no longer wants the camera (screen closed mid-load). */
@@ -1082,8 +1514,14 @@ export async function startLiveCoach(opts: {
   const lightingSampler = createLightingSampler();
   const barPathTracer = createBarPathTracer();
   const framingDetector = createFramingDetector();
+  const handsFreeGate = createHandsFreeGate({
+    enabled: Boolean(opts.handsFree),
+    onTick: (n) => voice.countdown(n),
+  });
   let lastLighting: LightingReading | null = null;
   let lastFraming: FramingReading | null = null;
+  let lastHandsFreeCountdownSec: 3 | 2 | 1 | null = null;
+  let wasHandsFreeArmed = handsFreeGate.state.armed;
   let setRepPaths: Array<RepBarPathSummary | null> = [];
   let lastPoseConfidence = 0;
   let lastSignalBars: SignalBars = 0;
@@ -1093,6 +1531,7 @@ export async function startLiveCoach(opts: {
     showGhost: opts.showGhost ?? false,
     showBarPath: opts.showBarPath ?? false,
     mirror: !isRear,
+    handsFree: Boolean(opts.handsFree),
   };
   let analyser: ReturnType<typeof createAnalyser> | null = null;
   let watching: MoveKind | null = kind;
@@ -1116,6 +1555,8 @@ export async function startLiveCoach(opts: {
     nowMs: number;
     mirror: boolean;
     warnColor: string;
+    handsFreeCountdownSec: 3 | 2 | 1 | null;
+    handsFreeProgress: number;
   } = {
     kind: kind,
     activeFaults: undefined,
@@ -1131,6 +1572,8 @@ export async function startLiveCoach(opts: {
     nowMs: 0,
     mirror: visuals.mirror,
     warnColor,
+    handsFreeCountdownSec: null,
+    handsFreeProgress: 0,
   };
   let frames = 0;
   let fpsAt = performance.now();
@@ -1249,6 +1692,12 @@ export async function startLiveCoach(opts: {
     if (!force && now - lastTelemetryAt < TELEMETRY_INTERVAL_MS) return;
     lastTelemetryAt = now;
     const current = watching;
+    const analyserV4 = analyser as
+      | (ReturnType<typeof createAnalyser> & {
+          readonly coverageMode?: CoverageMode | null;
+          readonly oblique3d?: boolean;
+        })
+      | null;
     on.onTelemetry({
       depth: analyser?.depth ?? null,
       peakDepth: analyser?.peakDepth ?? null,
@@ -1263,6 +1712,9 @@ export async function startLiveCoach(opts: {
       signalBars: lastSignalBars,
       lighting: lastLighting,
       framing: lastFraming,
+      coverageMode: analyserV4?.coverageMode ?? null,
+      oblique3d: Boolean(analyserV4?.oblique3d),
+      handsFreeCountdownSec: lastHandsFreeCountdownSec,
     });
   };
 
@@ -1295,41 +1747,60 @@ export async function startLiveCoach(opts: {
         on.onStatus?.('זיהוי התנועה נעצר. אפשר לסגור ולנסות שוב.');
         return;
       }
-      const rawEvents = analyser ? analyser.step(lm, now, model.world) : [];
-      if (import.meta.env.DEV) devTrace(now, lm, model.world, rawEvents);
       lastLighting = lightingSampler.sample(video, now);
       lastFraming = framingDetector.update(lm, current, now);
+      const framingAligned =
+        lastFraming?.isOptimal === true || isBodyAlignedForFraming(lm, current);
+      const prevCountdownSec = lastHandsFreeCountdownSec;
+      const gateState = handsFreeGate.step(framingAligned, now);
+      lastHandsFreeCountdownSec = gateState.countdownSec;
+      if (gateState.countdownSec != null && prevCountdownSec == null) {
+        on.onStatus?.('להיכנס למנח מוצא — מתחילים בעוד רגע');
+      } else if (!wasHandsFreeArmed && gateState.armed) {
+        on.onStatus?.('מתחילים — המצלמה סופרת');
+      }
+      wasHandsFreeArmed = gateState.armed;
+      if (!gateState.armed && (framingAligned || gateState.countdownSec != null)) {
+        lastActive = now;
+      }
+      const rawEvents = gateState.armed && analyser ? analyser.step(lm, now, model.world) : [];
+      if (import.meta.env.DEV) devTrace(now, lm, model.world, rawEvents);
       const signal = computePoseConfidence(lm, current);
       lastPoseConfidence = signal.confidence;
       lastSignalBars = signal.bars;
       const visualLm = lm ? landmarkSmoother.smooth(lm, now) : null;
-      barPathTracer.push(visualLm ?? lm, current, now);
+      if (gateState.armed) {
+        barPathTracer.push(visualLm ?? lm, current, now);
+      }
       const events = enrichBarPathEvents(rawEvents, current);
-      const rawAngle = analyser?.primaryAngleDeg ?? null;
+      const rawAngle = gateState.armed ? (analyser?.primaryAngleDeg ?? null) : null;
       let smoothAngleDeg: number | null = null;
       if (rawAngle != null) {
         smoothAngleDeg = Math.round(angleSmoother.filter(rawAngle, now));
       } else {
         angleSmoother.reset();
       }
-      const depth = analyser?.depth ?? null;
+      const depth = gateState.armed ? (analyser?.depth ?? null) : null;
       painterState.kind = current;
-      painterState.activeFaults = analyser?.activeFaults;
-      painterState.peakDepth = analyser?.peakDepth ?? null;
+      painterState.activeFaults = gateState.armed ? analyser?.activeFaults : undefined;
+      painterState.peakDepth = gateState.armed ? (analyser?.peakDepth ?? null) : null;
       painterState.primaryAngleDeg = smoothAngleDeg;
-      painterState.framingReady = analyser?.framingReady ?? false;
+      painterState.framingReady = gateState.armed ? (analyser?.framingReady ?? false) : false;
       painterState.framingStatus = lastFraming?.status ?? null;
       painterState.showSkeleton = visuals.showSkeleton;
       painterState.showAngles = visuals.showAngles;
       painterState.showGhost = visuals.showGhost;
       painterState.showBarPath = visuals.showBarPath;
-      painterState.barPathRing = visuals.showBarPath ? barPathTracer.liveRing : null;
+      painterState.barPathRing =
+        gateState.armed && visuals.showBarPath ? barPathTracer.liveRing : null;
       painterState.nowMs = now;
       painterState.mirror = visuals.mirror;
+      painterState.handsFreeCountdownSec = gateState.countdownSec;
+      painterState.handsFreeProgress = gateState.progress;
       draw(visualLm, depth, painterState);
       depthBeep(depth);
       emit(events);
-      emitTelemetry(now, smoothAngleDeg);
+      emitTelemetry(now, smoothAngleDeg, lastHandsFreeCountdownSec !== prevCountdownSec);
       frames += 1;
       if (now - fpsAt >= 1000) {
         on.onFps?.(Math.round((frames * 1000) / (now - fpsAt)));
@@ -1339,6 +1810,9 @@ export async function startLiveCoach(opts: {
     }
     schedule();
   };
+  on.onStatus?.(
+    visuals.handsFree ? 'להיכנס למסגרת — הספירה לאחור תתחיל אוטומטית' : 'המצלמה מוכנה — אפשר להתחיל'
+  );
   schedule();
 
   return {
@@ -1349,6 +1823,9 @@ export async function startLiveCoach(opts: {
     finishSet() {
       const rawEvents = analyser ? analyser.endSet() : [];
       const events = enrichBarPathEvents(rawEvents, watching);
+      handsFreeGate.reset();
+      lastHandsFreeCountdownSec = null;
+      wasHandsFreeArmed = handsFreeGate.state.armed;
       emit(events);
       return (events.find((e) => e.type === 'set') as SetEvent | undefined) ?? null;
     },
@@ -1362,7 +1839,10 @@ export async function startLiveCoach(opts: {
       angleSmoother.reset();
       barPathTracer.reset();
       framingDetector.reset();
+      handsFreeGate.reset();
       lastFraming = null;
+      lastHandsFreeCountdownSec = null;
+      wasHandsFreeArmed = handsFreeGate.state.armed;
       setRepPaths = [];
       lastTelemetryAt = 0;
       lastActive = performance.now();
@@ -1466,7 +1946,14 @@ export async function startLiveCoach(opts: {
         showGhost: next.showGhost ?? visuals.showGhost,
         showBarPath: next.showBarPath ?? visuals.showBarPath,
         mirror: next.mirror ?? visuals.mirror,
+        handsFree: next.handsFree ?? visuals.handsFree,
       };
+      if (next.handsFree !== undefined) {
+        handsFreeGate.setEnabled(next.handsFree);
+        lastHandsFreeCountdownSec = handsFreeGate.state.countdownSec;
+        wasHandsFreeArmed = handsFreeGate.state.armed;
+        emitTelemetry(performance.now(), null, true);
+      }
     },
     stop() {
       running = false;
@@ -1475,7 +1962,10 @@ export async function startLiveCoach(opts: {
       lightingSampler.reset();
       barPathTracer.reset();
       framingDetector.reset();
+      handsFreeGate.reset();
       lastFraming = null;
+      lastHandsFreeCountdownSec = null;
+      wasHandsFreeArmed = handsFreeGate.state.armed;
       setRepPaths = [];
       cancelAnimationFrame(raf);
       if (hasRvfc) video.cancelVideoFrameCallback(vfc);

@@ -31,9 +31,18 @@ import {
   type SideJoints,
   createGeometry,
 } from './geometry';
+import {
+  bestSideAngle3d,
+  bodyLineDeviation3d,
+  evaluateObliqueView,
+  hipBelowKnee3d,
+  torsoLean3d,
+} from './geometry3d';
 import { COUNT_JOINT, type CountedRep, type Point3, createJointCounter } from './jointCounter';
 import { type AnyKind, type Flag, type Joints, RUN_FRAMES, buildKind } from './kinds';
+import { KIND_SETUP } from './moves';
 import {
+  FAULT_JOINTS,
   type MoveKind,
   PRIMARY_ANGLE_JOINTS,
   RULE,
@@ -51,8 +60,16 @@ import {
   missingHint,
   trimEdges,
 } from './tracking';
+import {
+  type CoverageMode,
+  type VisibilityScope,
+  canEvaluateRuleJoints,
+  createScopeStabilizer,
+  evaluateVisibilityScope,
+} from './visibilityScope';
 
 export type { ViewVote } from './tracking';
+export type { CoverageMode } from './visibilityScope';
 
 /** Still after reps for this long → the set is over. */
 export const SET_IDLE_MS = 12_000;
@@ -126,6 +143,28 @@ const EMPTY_FAULTS: readonly RuleId[] = [];
 const LEFT_BODY_POINTS: readonly number[] = BODY_POINTS.filter((_, k) => k % 2 === 0);
 const RIGHT_BODY_POINTS: readonly number[] = BODY_POINTS.filter((_, k) => k % 2 === 1);
 const RAISE_NEED = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24] as const;
+const KNEE_L_TRIPLE: readonly [number, number, number] = [23, 25, 27];
+const KNEE_R_TRIPLE: readonly [number, number, number] = [24, 26, 28];
+const ELBOW_L_TRIPLE: readonly [number, number, number] = [11, 13, 15];
+const ELBOW_R_TRIPLE: readonly [number, number, number] = [12, 14, 16];
+/** Kinds with camera-angle-invariant 3D biomechanical form checks in oblique mode. */
+const OBLIQUE_3D_KINDS: ReadonlySet<MoveKind> = new Set([
+  'squat',
+  'legpress',
+  'pushup',
+  'kneepush',
+  'pulldown',
+  'cablerow',
+  'press',
+  'bench',
+  'pushdown',
+]);
+/** 3D squat hip-to-knee depth ratio pass threshold (0 = parallel, -0.2 ≈ 2D 10% leg-length rule). */
+const SQUAT_DEPTH_3D_MIN = -0.2;
+/** Wall-sit knee angle (deg) above which the trainee is sitting too high. */
+const WALLSIT_HIGH_DEG = 112;
+/** Wall-sit knee angle (deg) above which the trainee has stood up out of the hold. */
+const WALLSIT_EXIT_DEG = 150;
 
 /** Tracks one coordinate over the last few frames to tell "still" from "moving". */
 function createStillness() {
@@ -240,6 +279,10 @@ export interface Analyser {
   readonly primaryAngleDeg: number | null;
   /** Smoothed front-view bilateral shoulder/hip levelness index (0–100%), or null outside front view. */
   readonly symmetryPct: number | null;
+  /** Stabilized body coverage mode in frame (defaults to 'minimal'). */
+  readonly coverageMode: CoverageMode;
+  /** True when 3D oblique-angle fallback / 3D world-angle coaching is actively engaged. */
+  readonly oblique3d: boolean;
 }
 
 /** The gauge stops here: deeper than this reads as "plenty". */
@@ -286,8 +329,23 @@ interface RaiseRep {
   extremeAt: number;
 }
 
+interface ObliqueRepState {
+  hasData: boolean;
+  maxHipRatio: number;
+  maxLeanDeg: number;
+  leanRun: number;
+  leanBad: boolean;
+  minKneeDeg: number;
+  minElbowDeg: number;
+  maxElbowDeg: number;
+  sagRun: number;
+  pikeRun: number;
+  sag: boolean;
+  pike: boolean;
+  said: Set<RuleId>;
+}
+
 const MISSING: Landmark = { x: 0, y: 0, visibility: 0 };
-const FRONT_HOLDS: readonly MoveKind[] = ['plank', 'sideplank'];
 
 export function createAnalyser(opts: {
   width: number;
@@ -297,9 +355,10 @@ export function createAnalyser(opts: {
   const { kind } = opts;
   const g = createGeometry(opts.width, opts.height);
   const { ang, lean, horiz, dist, line, H } = g;
-  const HOLD = FRONT_HOLDS.includes(kind);
+  const setup = KIND_SETUP[kind];
+  const HOLD = setup.hold;
+  const partialPref = setup.partialBody;
   const BESPOKE = kind === 'squat' || kind === 'jumpsquat' || kind === 'raise' || kind === 'shrugs';
-  const UPPER = kind === 'raise' || kind === 'shrugs' || kind === 'pullup';
   const anyView = ANY_VIEW.includes(kind);
   // How much each rep of this set moved (e.g. curl body swing): the first
   // reps are the trainee's own baseline for "more than usual".
@@ -318,8 +377,8 @@ export function createAnalyser(opts: {
   let K: AnyKind | null = newKind();
   const sideLock = createSideLock();
   const views = createViewVote();
-  const countSpec = COUNT_JOINT[kind];
-  const jc = countSpec ? createJointCounter(countSpec) : null;
+  const scopeStabilizer = createScopeStabilizer(500);
+  const jc = !HOLD ? createJointCounter(COUNT_JOINT[kind]) : null;
 
   // ---- mutable per-set state (reset by fresh()) ----
   let reps = 0;
@@ -338,6 +397,15 @@ export function createAnalyser(opts: {
   let countOnly = false;
   // This set is counted by one joint in 3D (the rules couldn't see enough).
   let anyMode = false;
+  let oblique3d = false;
+  let anyJudgedInSet = false;
+  let jcWasResting = true;
+  let preRepMaxElbow3d = 0;
+  let obliqueRep: ObliqueRepState | null = null;
+  let currentScope: VisibilityScope | null = null;
+  let rawScopeNow: VisibilityScope | null = null;
+  let lastLm: readonly Landmark[] | null = null;
+  let lastWorld: readonly Point3[] | null = null;
   let blockedSince: number | null = null;
   let upperSince: number | null = null;
   let legsSince: number | null = null;
@@ -395,6 +463,18 @@ export function createAnalyser(opts: {
     ear = null;
     if (!keepView) countOnly = false;
     anyMode = false;
+    oblique3d = false;
+    anyJudgedInSet = false;
+    jcWasResting = true;
+    preRepMaxElbow3d = 0;
+    obliqueRep = null;
+    if (!keepView) {
+      scopeStabilizer.reset();
+      currentScope = null;
+    }
+    rawScopeNow = null;
+    lastLm = null;
+    lastWorld = null;
     blockedSince = null;
     jc?.reset();
     K = newKind();
@@ -425,7 +505,14 @@ export function createAnalyser(opts: {
     hold = 0;
     holdFrom = null;
     offSince = null;
-    holdCounts = kind === 'sideplank' ? { hipDrop: 0 } : { sag: 0, pike: 0 };
+    holdCounts =
+      kind === 'sideplank'
+        ? { hipDrop: 0 }
+        : kind === 'wallsit'
+          ? { wallHigh: 0 }
+          : kind === 'hollowhold'
+            ? { hollowArch: 0 }
+            : { sag: 0, pike: 0 };
     sagRun = 0;
     pikeRun = 0;
     inFault = null;
@@ -494,7 +581,7 @@ export function createAnalyser(opts: {
       const kept = reps - drop.length;
       const faults = faultsByRep.filter((_, i) => !drop.includes(i)).map((f) => [...f]);
       const unclearReps = unclearByRep.filter((u, i) => u && !drop.includes(i)).length;
-      const judged = !countOnly && !anyMode;
+      const judged = !countOnly && (!anyMode || anyJudgedInSet);
       out.push({
         type: 'set',
         mode: 'reps',
@@ -546,8 +633,23 @@ export function createAnalyser(opts: {
     return Number.isFinite(deg) ? Math.round(deg) : null;
   };
 
-  const clean = (flags: readonly Flag[]): RuleId[] =>
-    flags.filter((f): f is RuleId => typeof f === 'string');
+  /** True when only a partial body region or cropped ankles are visible in this frame. */
+  const partialOcclusionActive = (): boolean => {
+    const raw = rawScopeNow;
+    const cur = currentScope;
+    if (!raw && !cur) return false;
+    const modeNotFull =
+      (cur != null && cur.mode !== 'full') || (raw != null && raw.mode !== 'full');
+    const missingAnkles = raw != null && !raw.hasAnkles;
+    return modeNotFull || missingAnkles;
+  };
+
+  const clean = (flags: readonly Flag[]): RuleId[] => {
+    const ids = flags.filter((f): f is RuleId => typeof f === 'string');
+    if (!ids.length || !lastLm || !partialOcclusionActive()) return ids;
+    const lm = lastLm;
+    return ids.filter((id) => canEvaluateRuleJoints(lm, FAULT_JOINTS[id], RULE[id].view));
+  };
 
   const updateSymmetry = (lm: readonly Landmark[], isFront: boolean) => {
     if (!isFront) {
@@ -735,6 +837,101 @@ export function createAnalyser(opts: {
 
   const notClear = (): string => 'לא רואה טוב — כדאי להזיז את הטלפון';
 
+  const classifyViewForScope = (lm: readonly Landmark[]): ViewVote => {
+    const ls = at(lm, P.ls);
+    const rs = at(lm, P.rs);
+    const lh = at(lm, P.lh);
+    const rh = at(lm, P.rh);
+
+    // Lower-only filming (e.g. legpress, legext, legcurl, wallsit) with shoulders cropped:
+    // classify side vs front using hip width against thigh length.
+    if (partialPref === 'lower' && !ok(ls) && !ok(rs)) {
+      if (ok(lh) && ok(rh)) {
+        const hipW = dist(lh, rh);
+        const thighL = ok(lm[P.lk]) ? dist(lh, at(lm, P.lk)) : 0;
+        const thighR = ok(lm[P.rk]) ? dist(rh, at(lm, P.rk)) : 0;
+        const thigh = Math.max(thighL, thighR) || 1;
+        return classifyView(hipW, thigh);
+      }
+      if (ok(lh) || ok(rh)) return 'side';
+    }
+
+    // Upper-only filming (e.g. pushdown, facepull, chestfly, pullup) with hips cropped:
+    // estimate torso height from upper-arm length so view voting never divides by garbage.
+    if (partialPref === 'upper' && !ok(lh) && !ok(rh)) {
+      const armL = ok(ls) && ok(lm[SIDE_INDEX.l.e]) ? dist(ls, at(lm, SIDE_INDEX.l.e)) : 0;
+      const armR = ok(rs) && ok(lm[SIDE_INDEX.r.e]) ? dist(rs, at(lm, SIDE_INDEX.r.e)) : 0;
+      const estTorso = Math.max(armL, armR) * 1.6 || 1;
+      if (ok(ls) && ok(rs)) return classifyView(dist(ls, rs), estTorso);
+      if (ok(ls) || ok(rs)) return 'side';
+    }
+
+    const shW = dist(ls, rs);
+    const midShX = (ls.x + rs.x) / 2;
+    const midShY = (ls.y + rs.y) / 2;
+    const midHipX = (lh.x + rh.x) / 2;
+    const midHipY = (lh.y + rh.y) / 2;
+    const torso = Math.hypot((midShX - midHipX) * g.W, (midShY - midHipY) * H) || 1;
+    return classifyView(shW, torso);
+  };
+
+  const pickWithPartialFallback = (
+    lm: readonly Landmark[],
+    need: readonly JointKey[],
+    front: boolean,
+    t: number
+  ): { j: Joints | null; hollowHasAnkle: boolean } => {
+    if (kind === 'wallsit') {
+      return { j: pick(lm, ['h', 'k', 'a'], t, [], true), hollowHasAnkle: true };
+    }
+    if (kind === 'hollowhold') {
+      const full = pick(lm, ['s', 'h', 'a'], t);
+      if (full) return { j: full, hollowHasAnkle: true };
+      const kneeOnly = pick(lm, ['s', 'h', 'k'], t);
+      return { j: kneeOnly, hollowHasAnkle: false };
+    }
+
+    const direct = front ? pair(lm, need, !!K?.head) : pick(lm, need, t, K?.both ?? []);
+    if (direct) return { j: direct, hollowHasAnkle: true };
+
+    // Partial-body graceful fallbacks: keep coaching the visible half while visibility-gated
+    // clean() silently drops rules whose required joints are cropped off-screen.
+    if (!front) {
+      if (kind === 'pushup') {
+        const pj = pick(lm, ['s', 'e', 'w', 'h'], t);
+        if (pj && horiz(pj.s, pj.h) < 45) {
+          const synthA: Landmark = {
+            x: pj.h.x + (pj.h.x - pj.s.x),
+            y: pj.h.y + (pj.h.y - pj.s.y),
+            visibility: pj.h.visibility,
+          };
+          return { j: { ...pj, a: synthA }, hollowHasAnkle: false };
+        }
+      } else if (kind === 'legcurl') {
+        const lj = pick(lm, ['h', 'k', 'a'], t);
+        if (lj) {
+          const synthS: Landmark = {
+            x: lj.h.x - 0.25,
+            y: lj.h.y,
+            visibility: lj.h.visibility,
+          };
+          return { j: { ...lj, s: synthS }, hollowHasAnkle: true };
+        }
+      } else if (kind === 'pulldown' || kind === 'cablerow') {
+        const uj = pick(lm, ['s', 'e', 'w'], t);
+        if (uj) {
+          const synthH: Landmark = {
+            x: uj.s.x,
+            y: uj.s.y + 0.28,
+            visibility: uj.s.visibility,
+          };
+          return { j: { ...uj, h: synthH }, hollowHasAnkle: true };
+        }
+      }
+    }
+    return { j: null, hollowHasAnkle: true };
+  };
+
   function step(
     raw: readonly Landmark[] | null,
     t: number,
@@ -746,6 +943,10 @@ export function createAnalyser(opts: {
     primaryAngleDeg = null;
     const usable = raw && raw.length >= LANDMARK_COUNT ? raw : null;
     if (!usable) {
+      rawScopeNow = evaluateVisibilityScope(null, partialPref);
+      currentScope = scopeStabilizer.update(rawScopeNow, t);
+      lastLm = null;
+      lastWorld = null;
       metric = null;
       symmetrySmooth = null;
       missed(t);
@@ -757,7 +958,11 @@ export function createAnalyser(opts: {
       if (reps && lastSeen && t - lastSeen > AWAY_MS) endSet(out);
       status(
         out,
-        UPPER ? 'צריך להיכנס לתמונה — כל פלג הגוף העליון' : 'צריך להיכנס לתמונה — כל הגוף'
+        partialPref === 'upper'
+          ? 'צריך להיכנס לתמונה — כל פלג הגוף העליון'
+          : partialPref === 'lower'
+            ? 'צריך להיכנס לתמונה — פלג הגוף התחתון'
+            : 'צריך להיכנס לתמונה — כל הגוף'
       );
       return out;
     }
@@ -765,25 +970,20 @@ export function createAnalyser(opts: {
     // No smoothing of our own: MediaPipe already smooths landmarks in video
     // mode, and on the eval clips a second filter only added lag.
     const lm = usable;
+    lastLm = lm;
+    lastWorld = world;
+    rawScopeNow = evaluateVisibilityScope(lm, partialPref);
+    currentScope = scopeStabilizer.update(rawScopeNow, t);
     primaryAngleDeg = measurePrimaryAngle(lm);
     // Fed on every frame, so it knows the start position by the time it's needed.
     const counted = jc ? jc.push(lm, world, t) : null;
     if (anyMode) {
       symmetrySmooth = null;
-      return anyAngle(counted, t, out);
+      return anyAngle(lm, world, counted, t, out);
     }
-    // Front or side: shoulder width against torso length (works lying down too).
-    const ls = at(lm, P.ls);
-    const rs = at(lm, P.rs);
-    const lh = at(lm, P.lh);
-    const rh = at(lm, P.rh);
-    const shW = dist(ls, rs);
-    const midShX = (ls.x + rs.x) / 2;
-    const midShY = (ls.y + rs.y) / 2;
-    const midHipX = (lh.x + rh.x) / 2;
-    const midHipY = (lh.y + rh.y) / 2;
-    const torso = Math.hypot((midShX - midHipX) * g.W, (midShY - midHipY) * H) || 1;
-    const vote = classifyView(shW, torso);
+    // Front, side, or oblique: 3D oblique yaw overrides foreshortened 2D shoulder ratio.
+    const obliqueInfo = world ? evaluateObliqueView(world) : null;
+    const vote: ViewVote = obliqueInfo?.isOblique ? 'slant' : classifyViewForScope(lm);
     views.push(vote, t);
     updateSymmetry(lm, (view ?? views.top) === 'front');
     if (kind === 'squat' || kind === 'jumpsquat') return squat(lm, t, out, vote);
@@ -794,9 +994,13 @@ export function createAnalyser(opts: {
         ? ['s', 'e', 'h', 'a']
         : kind === 'sideplank'
           ? ['s', 'h', 'a']
-          : (K?.need ?? []);
+          : kind === 'wallsit'
+            ? ['h', 'k', 'a']
+            : kind === 'hollowhold'
+              ? ['s', 'h', 'a']
+              : (K?.need ?? []);
     const front = K?.view === 'front';
-    const j = front ? pair(lm, need, !!K?.head) : pick(lm, need, t, K?.both ?? []);
+    const { j, hollowHasAnkle } = pickWithPartialFallback(lm, need, front, t);
     account(t, !!j);
     if (!j) {
       missed(t);
@@ -806,10 +1010,19 @@ export function createAnalyser(opts: {
         return out;
       }
       if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
+      if ((partialPref === 'upper' || partialPref === 'lower') && rawScopeNow.adequateForExercise) {
+        return out;
+      }
+      const regionFallback =
+        partialPref === 'upper'
+          ? 'להיכנס לתמונה — פלג הגוף העליון צריך להיראות'
+          : partialPref === 'lower'
+            ? 'להיכנס לתמונה — פלג הגוף התחתון צריך להיראות'
+            : 'להיכנס לתמונה — כל הגוף צריך להיראות';
       status(
         out,
         missingHint(lm, front ? need : [...need, ...(K?.both ?? [])], (p) => ok(p)) ??
-          (started ? notClear() : 'להיכנס לתמונה — כל הגוף צריך להיראות')
+          (started ? notClear() : regionFallback)
       );
       return out;
     }
@@ -824,7 +1037,13 @@ export function createAnalyser(opts: {
         return out;
       }
       blockedSince = null;
-      const set = HOLD ? horiz(j.s, j.a) < 35 : (K?.ready(j) ?? false);
+      const set = HOLD
+        ? kind === 'wallsit'
+          ? isWallSitEntry(j)
+          : kind === 'hollowhold'
+            ? isHollowEntry(j, hollowHasAnkle ? j.a : j.k)
+            : horiz(j.s, j.a) < 35
+        : (K?.ready(j) ?? false);
       if (!readyHeld(set, t)) {
         status(
           out,
@@ -845,7 +1064,11 @@ export function createAnalyser(opts: {
       );
     }
     blockedSince = null;
-    if (HOLD) return plank(j, t, out);
+    if (HOLD) {
+      if (kind === 'wallsit') return wallSit(j, t, out);
+      if (kind === 'hollowhold') return hollowHold(j, hollowHasAnkle ? j.a : j.k, t, out);
+      return plank(j, t, out);
+    }
     if (K) cycle(K, j, t, out);
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
     return out;
@@ -856,6 +1079,8 @@ export function createAnalyser(opts: {
    * out of frame (the hips on a bench filmed close). After ANY_ANGLE_AFTER_MS
    * of that, with the main joint in view, the set goes on counted by that
    * joint in 3D — only between reps, so no rep is counted twice.
+   * When 3D world landmarks show an oblique diagonal camera (or `view === 'slant'`),
+   * engages 3D oblique form coaching (`oblique3d = true`) instead of silent count-only.
    */
   function stuck(t: number, out: FormEvent[]): boolean {
     if (!jc || anyMode) return false;
@@ -863,39 +1088,257 @@ export function createAnalyser(opts: {
     blockedSince ??= t;
     if (t - blockedSince < ANY_ANGLE_AFTER_MS || !jc.seen) return false;
     anyMode = true;
+    jcWasResting = jc.resting;
+    const w3 = jc.smoothWorld ?? lastWorld;
+    const obliqueNow = Boolean(w3 && evaluateObliqueView(w3).isOblique) || views.top === 'slant';
+    if (obliqueNow) oblique3d = true;
     if (!started) {
       started = true;
-      view = views.top ?? 'slant';
+      view = obliqueNow ? 'slant' : (views.top ?? 'slant');
       out.push({ type: 'start', view });
     }
-    status(out, 'סופר חזרות מהזווית הזו — בלי בדיקת טכניקה');
+    status(
+      out,
+      oblique3d && OBLIQUE_3D_KINDS.has(kind)
+        ? 'מזהה בזווית אלכסונית — סופר חזרות ובודק טכניקה בתלת־ממד'
+        : 'סופר חזרות מהזווית הזו — בלי בדיקת טכניקה'
+    );
     return true;
   }
 
-  /** A set counted by one joint in 3D: reps only, nothing judged. */
-  function anyAngle(counted: CountedRep | null, t: number, out: FormEvent[]): FormEvent[] {
+  function newObliqueRep(): ObliqueRepState {
+    const initialMaxElbow = kind === 'bench' ? preRepMaxElbow3d : 0;
+    preRepMaxElbow3d = 0;
+    return {
+      hasData: false,
+      maxHipRatio: Number.NEGATIVE_INFINITY,
+      maxLeanDeg: 0,
+      leanRun: 0,
+      leanBad: false,
+      minKneeDeg: 180,
+      minElbowDeg: 180,
+      maxElbowDeg: initialMaxElbow,
+      sagRun: 0,
+      pikeRun: 0,
+      sag: false,
+      pike: false,
+      said: new Set(),
+    };
+  }
+
+  function sampleObliqueRep(
+    r: ObliqueRepState,
+    w3: readonly Point3[],
+    lm: readonly Landmark[],
+    t: number,
+    out: FormEvent[]
+  ) {
+    switch (kind) {
+      case 'squat': {
+        const hr = hipBelowKnee3d(w3, lm);
+        if (hr != null) {
+          r.hasData = true;
+          r.maxHipRatio = Math.max(r.maxHipRatio, hr);
+        }
+        const ld = torsoLean3d(w3);
+        if (ld != null) {
+          r.hasData = true;
+          r.maxLeanDeg = Math.max(r.maxLeanDeg, ld);
+        }
+        break;
+      }
+      case 'legpress': {
+        const kn = bestSideAngle3d(w3, lm, KNEE_L_TRIPLE, KNEE_R_TRIPLE);
+        if (kn != null) {
+          r.hasData = true;
+          r.minKneeDeg = Math.min(r.minKneeDeg, kn);
+        }
+        break;
+      }
+      case 'pushup':
+      case 'kneepush': {
+        const dev = bodyLineDeviation3d(w3);
+        if (dev != null) {
+          r.hasData = true;
+          r.sagRun = dev.sagDeg > 15 ? r.sagRun + 1 : 0;
+          r.pikeRun = dev.pikeDeg > 15 ? r.pikeRun + 1 : 0;
+          if (r.sagRun >= RUN_FRAMES) r.sag = true;
+          if (r.pikeRun >= RUN_FRAMES) r.pike = true;
+        }
+        const el = bestSideAngle3d(w3, lm, ELBOW_L_TRIPLE, ELBOW_R_TRIPLE);
+        if (el != null) {
+          r.hasData = true;
+          r.minElbowDeg = Math.min(r.minElbowDeg, el);
+        }
+        const liveFlags: Flag[] = [r.sag && 'sag', r.pike && 'pike'];
+        const active = clean(liveFlags);
+        if (active.length) markFaults(active, t);
+        cue(out, { said: r.said, unclear: false }, liveFlags, t);
+        break;
+      }
+      case 'pulldown':
+      case 'cablerow': {
+        const ld = torsoLean3d(w3);
+        if (ld != null) {
+          r.hasData = true;
+          r.maxLeanDeg = Math.max(r.maxLeanDeg, ld);
+          r.leanRun = ld > 30 ? r.leanRun + 1 : 0;
+          if (r.leanRun >= RUN_FRAMES) r.leanBad = true;
+        }
+        if (r.leanBad) {
+          const id: RuleId = kind === 'pulldown' ? 'pullLean' : 'rowLean';
+          const active = clean([id]);
+          if (active.length) markFaults(active, t);
+          cue(out, { said: r.said, unclear: false }, [id], t);
+        }
+        break;
+      }
+      case 'press':
+      case 'bench':
+      case 'pushdown': {
+        const el = bestSideAngle3d(w3, lm, ELBOW_L_TRIPLE, ELBOW_R_TRIPLE);
+        if (el != null) {
+          r.hasData = true;
+          r.maxElbowDeg = Math.max(r.maxElbowDeg, el);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  function judgeObliqueRep(r: ObliqueRepState): { flags: Flag[]; detail: string } {
+    switch (kind) {
+      case 'squat':
+        return {
+          flags: [
+            r.maxHipRatio > Number.NEGATIVE_INFINITY &&
+              r.maxHipRatio < SQUAT_DEPTH_3D_MIN &&
+              'depth',
+            r.maxLeanDeg > 50 && 'lean',
+          ],
+          detail: `בדיקת תלת־ממד — נטייה: ${Math.round(r.maxLeanDeg)}°`,
+        };
+      case 'legpress':
+        return {
+          flags: [r.minKneeDeg > 105 && 'legShallow'],
+          detail: `ברך בנקודה העמוקה (תלת־ממד): ${Math.round(r.minKneeDeg)}°`,
+        };
+      case 'pushup':
+      case 'kneepush':
+        return {
+          flags: [r.sag && 'sag', r.pike && 'pike', r.minElbowDeg > 105 && 'shallowPush'],
+          detail: `מרפק בנקודה הנמוכה (תלת־ממד): ${Math.round(r.minElbowDeg)}°`,
+        };
+      case 'pulldown':
+      case 'cablerow': {
+        const id: RuleId = kind === 'pulldown' ? 'pullLean' : 'rowLean';
+        return {
+          flags: [r.leanBad && id],
+          detail: `נטיית גו (תלת־ממד): ${Math.round(r.maxLeanDeg)}°`,
+        };
+      }
+      case 'press':
+      case 'bench':
+      case 'pushdown': {
+        const id: RuleId = kind === 'pushdown' ? 'pushShort' : 'lockout';
+        return {
+          flags: [r.maxElbowDeg > 0 && r.maxElbowDeg < 155 && id],
+          detail: `מרפק בשיא היישור (תלת־ממד): ${Math.round(r.maxElbowDeg)}°`,
+        };
+      }
+      default:
+        return { flags: [], detail: 'ספירה בלבד — מהזווית הזו הטכניקה לא נבדקת' };
+    }
+  }
+
+  /**
+   * A set counted by one joint in 3D. When oblique 3D coaching is active for a
+   * supported exercise, evaluates camera-angle-invariant 3D biomechanical rules
+   * on the smoothed world landmarks and marks the rep as `judged = true`.
+   */
+  function anyAngle(
+    lm: readonly Landmark[],
+    world: readonly Point3[] | null,
+    counted: CountedRep | null,
+    t: number,
+    out: FormEvent[]
+  ): FormEvent[] {
     metric = jc?.value ?? null;
+    const w3 = jc?.smoothWorld ?? world;
+    if (w3 && evaluateObliqueView(w3).isOblique) oblique3d = true;
+
+    const canJudge3d = oblique3d && OBLIQUE_3D_KINDS.has(kind);
+    const restingNow = jc?.resting ?? true;
+
+    // Bench rests with arms extended ('high'): remember pre-rep top extension before descent.
+    if (
+      canJudge3d &&
+      kind === 'bench' &&
+      restingNow &&
+      !counted &&
+      w3 &&
+      w3.length >= LANDMARK_COUNT
+    ) {
+      const el = bestSideAngle3d(w3, lm, ELBOW_L_TRIPLE, ELBOW_R_TRIPLE);
+      if (el != null) preRepMaxElbow3d = Math.max(preRepMaxElbow3d, el);
+    }
+
+    if (canJudge3d && jcWasResting && !restingNow) {
+      obliqueRep = newObliqueRep();
+    }
+    if (canJudge3d && (!restingNow || counted != null) && w3 && w3.length >= LANDMARK_COUNT) {
+      obliqueRep ??= newObliqueRep();
+      sampleObliqueRep(obliqueRep, w3, lm, t, out);
+    }
+    jcWasResting = restingNow;
+
     if (counted) {
+      const r = obliqueRep;
+      obliqueRep = null;
       reps += 1;
       lastRepAt = t;
       repLog.push({ start: counted.startedAt, t, far: 0 });
-      faultsByRep.push([]);
-      unclearByRep.push(false);
-      out.push({
-        type: 'rep',
-        n: reps,
-        faults: [],
-        detail: 'ספירה בלבד — מהזווית הזו הטכניקה לא נבדקת',
-        startedAt: counted.startedAt,
-        durationMs: counted.durationMs,
-        ...(counted.eccentricMs != null && counted.concentricMs != null
-          ? { eccentricMs: counted.eccentricMs, concentricMs: counted.concentricMs }
-          : {}),
-        unclear: false,
-        judged: false,
-      });
+      if (canJudge3d && r?.hasData) {
+        const { flags, detail } = judgeObliqueRep(r);
+        const faults = byRank(clean(flags));
+        if (faults.length) markFaults(faults, t);
+        anyJudgedInSet = true;
+        faultsByRep.push(faults);
+        unclearByRep.push(false);
+        out.push({
+          type: 'rep',
+          n: reps,
+          faults,
+          detail,
+          startedAt: counted.startedAt,
+          durationMs: counted.durationMs,
+          ...(counted.eccentricMs != null && counted.concentricMs != null
+            ? { eccentricMs: counted.eccentricMs, concentricMs: counted.concentricMs }
+            : {}),
+          unclear: false,
+          judged: true,
+        });
+      } else {
+        faultsByRep.push([]);
+        unclearByRep.push(false);
+        out.push({
+          type: 'rep',
+          n: reps,
+          faults: [],
+          detail: 'ספירה בלבד — מהזווית הזו הטכניקה לא נבדקת',
+          startedAt: counted.startedAt,
+          durationMs: counted.durationMs,
+          ...(counted.eccentricMs != null && counted.concentricMs != null
+            ? { eccentricMs: counted.eccentricMs, concentricMs: counted.concentricMs }
+            : {}),
+          unclear: false,
+          judged: false,
+        });
+      }
     }
-    if (reps && jc?.resting && t - lastRepAt > SET_IDLE_MS) endSet(out);
+    if (reps && restingNow && t - lastRepAt > SET_IDLE_MS) endSet(out);
     return out;
   }
 
@@ -1021,6 +1464,91 @@ export function createAnalyser(opts: {
     }
     inFault = fault;
     if (fault || sagRun || pikeRun) {
+      holdFrom = null;
+      return out;
+    }
+    if (holdFrom != null) hold += (t - holdFrom) / 1000;
+    holdFrom = t;
+    const sec = Math.floor(hold);
+    if (sec > lastTick) {
+      lastTick = sec;
+      out.push({ type: 'tick', seconds: sec });
+    }
+    return out;
+  }
+
+  /** Lower-body friendly wall-sit entry: knee bent (< 135°) with hips lowered (or < 125°). */
+  function isWallSitEntry(j: Joints): boolean {
+    const kn = ang(j.h, j.k, j.a);
+    const leg = dist(j.h, j.k) + dist(j.k, j.a);
+    const hipLow = (j.k.y - j.h.y) * H < 0.25 * (leg || 1);
+    return kn < 135 && (hipLow || kn < 125);
+  }
+
+  /** Wall sit: counts seconds near ~90°, calls out `wallHigh` (> 112°), ends standing (> 150°). */
+  function wallSit(j: Joints, t: number, out: FormEvent[]): FormEvent[] {
+    const kn = ang(j.h, j.k, j.a);
+    metric = kn;
+    if (kn > WALLSIT_EXIT_DEG) {
+      holdFrom = null;
+      offPlank(out, t);
+      return out;
+    }
+    offSince = null;
+    sagRun = kn > WALLSIT_HIGH_DEG ? sagRun + 1 : 0;
+    const fault: RuleId | null = sagRun >= RUN_FRAMES ? 'wallHigh' : null;
+    if (fault) markFaults([fault], t);
+    if (fault && fault !== inFault) {
+      holdCounts = { ...holdCounts, [fault]: (holdCounts[fault] ?? 0) + 1 };
+      out.push({ type: 'cue', id: fault });
+    }
+    inFault = fault;
+    if (fault || sagRun > 0) {
+      holdFrom = null;
+      return out;
+    }
+    if (holdFrom != null) hold += (t - holdFrom) / 1000;
+    holdFrom = t;
+    const sec = Math.floor(hold);
+    if (sec > lastTick) {
+      lastTick = sec;
+      out.push({ type: 'tick', seconds: sec });
+    }
+    return out;
+  }
+
+  /** Hollow-body floor hold entry: torso horizontal and braced without lumbar arch. */
+  function isHollowEntry(j: Joints, end: Landmark): boolean {
+    return (
+      horiz(j.s, end) < 35 &&
+      line(j.s, j.h, end) >= -RULE.hollowArch.limit &&
+      ang(j.s, j.h, end) >= 115
+    );
+  }
+
+  /**
+   * Hollow body hold: counts seconds while shoulders and legs stay lifted/braced,
+   * calls out `hollowArch` if the lower back arches off the floor (> 14°), and
+   * ends cleanly after PLANK_OFF_MS once the trainee sits or stands up.
+   */
+  function hollowHold(j: Joints, end: Landmark, t: number, out: FormEvent[]): FormEvent[] {
+    if (horiz(j.s, end) > 45 || ang(j.s, j.h, end) < 105) {
+      holdFrom = null;
+      offPlank(out, t);
+      return out;
+    }
+    offSince = null;
+    const d = line(j.s, j.h, end);
+    metric = d;
+    sagRun = d < -RULE.hollowArch.limit ? sagRun + 1 : 0;
+    const fault: RuleId | null = sagRun >= RUN_FRAMES ? 'hollowArch' : null;
+    if (fault) markFaults([fault], t);
+    if (fault && fault !== inFault) {
+      holdCounts = { ...holdCounts, [fault]: (holdCounts[fault] ?? 0) + 1 };
+      out.push({ type: 'cue', id: fault });
+    }
+    inFault = fault;
+    if (fault || sagRun > 0) {
       holdFrom = null;
       return out;
     }
@@ -1185,6 +1713,14 @@ export function createAnalyser(opts: {
     return out;
   }
 
+  /** Estimate side-view knee angle from thigh inclination when ankles are cropped off-screen. */
+  function estimateKneeFromThigh(hip: Landmark, knee: Landmark): number {
+    const dx = Math.abs((hip.x - knee.x) * g.W);
+    const dy = (knee.y - hip.y) * H; // positive while standing (hip above knee)
+    const thighDeg = (Math.atan2(dx, dy) * 180) / Math.PI;
+    return Math.max(35, 180 - thighDeg * 1.35);
+  }
+
   // Squats: two setups. Side-on checks depth, lean and heels; facing the
   // camera checks knees caving in.
   function squat(
@@ -1202,9 +1738,18 @@ export function createAnalyser(opts: {
     const seen = (i: number) => ok(lm[i]) || ((i === P.la || i === P.ra) && justBelow(lm[i]));
     const evenSide = LEFT_BODY_POINTS.every(seen);
     const oddSide = RIGHT_BODY_POINTS.every(seen);
+    // Partial-occlusion side squat: ankles cropped off-screen, but shoulder + hip + knee
+    // are clearly visible — keep judging depth & torso lean while heel rules stay suppressed.
+    const partialSideL = !evenSide && !oddSide && ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]);
+    const partialSideR = !evenSide && !oddSide && ok(lm[P.rs]) && ok(lm[P.rh]) && ok(lm[P.rk]);
+    const partialAnkleCropped =
+      !countOnly &&
+      (partialSideL || partialSideR) &&
+      (started ? view === 'side' : views.share('side') >= VIEW_AGREE || vote === 'side');
+
     if (countOnly && !legsBack(evenSide || oddSide, t, out)) return squatCountOnly(lm, t, out);
-    account(t, evenSide || oddSide);
-    if (!evenSide && !oddSide) {
+    account(t, evenSide || oddSide || partialAnkleCropped);
+    if (!evenSide && !oddSide && !partialAnkleCropped) {
       missed(t);
       // Gyms rarely leave room to film head to toe. With shoulders and hips
       // clearly in frame for a steady second, fall back to counting by how far
@@ -1230,11 +1775,22 @@ export function createAnalyser(opts: {
       return out;
     }
     upperSince = null;
-    const kL = ang(at(lm, P.lh), at(lm, P.lk), at(lm, P.la));
-    const kR = ang(at(lm, P.rh), at(lm, P.rk), at(lm, P.ra));
+    const kL = partialAnkleCropped
+      ? partialSideL
+        ? estimateKneeFromThigh(at(lm, P.lh), at(lm, P.lk))
+        : 0
+      : ang(at(lm, P.lh), at(lm, P.lk), at(lm, P.la));
+    const kR = partialAnkleCropped
+      ? partialSideR
+        ? estimateKneeFromThigh(at(lm, P.rh), at(lm, P.rk))
+        : 0
+      : ang(at(lm, P.rh), at(lm, P.rk), at(lm, P.ra));
     if (!started) {
-      const settled =
-        views.share('side') >= VIEW_AGREE
+      const settled = partialAnkleCropped
+        ? views.share('side') >= VIEW_AGREE
+          ? 'side'
+          : null
+        : views.share('side') >= VIEW_AGREE
           ? 'side'
           : views.share('front') >= VIEW_AGREE
             ? 'front'
@@ -1256,7 +1812,7 @@ export function createAnalyser(opts: {
       out.push({ type: 'start', view: settled });
       status(out, settled === 'side' ? 'מהצד: בודק עומק ונטייה' : 'מלפנים: בודק ברכיים');
     }
-    if (view === 'side') squatSide(lm, t, out);
+    if (view === 'side') squatSide(lm, t, out, partialAnkleCropped);
     else squatFront(lm, t, out);
     if (reps && phase === 'up' && t - lastRepAt > SET_IDLE_MS) endSet(out);
     return out;
@@ -1374,17 +1930,19 @@ export function createAnalyser(opts: {
     return out;
   }
 
-  function squatSide(lm: readonly Landmark[], t: number, out: FormEvent[]) {
-    // squat() let in a side whose ankle is just below the picture: read that
-    // side — never the hidden far leg.
-    const j =
-      pick(lm, ['s', 'h', 'k', 'a'], t, [], true) ??
-      take(lm, ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]) ? 'l' : 'r');
+  function squatSide(lm: readonly Landmark[], t: number, out: FormEvent[], noAnkles = false) {
+    // squat() let in a side whose ankle is just below the picture (or cropped in
+    // partial-occlusion mode): read that side — never the hidden far leg.
+    const j = noAnkles
+      ? (pick(lm, ['s', 'h', 'k'], t) ??
+        take(lm, ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]) ? 'l' : 'r'))
+      : (pick(lm, ['s', 'h', 'k', 'a'], t, [], true) ??
+        take(lm, ok(lm[P.ls]) && ok(lm[P.lh]) && ok(lm[P.lk]) ? 'l' : 'r'));
     const { s: sh, h: hip, k: knee, a: ank } = j;
-    const knA = ang(hip, knee, ank);
+    const knA = noAnkles ? estimateKneeFromThigh(hip, knee) : ang(hip, knee, ank);
     metric = knA;
     const lk = lean(sh, hip);
-    const leg = dist(hip, knee) + dist(knee, ank);
+    const leg = noAnkles ? dist(hip, knee) * 2 : dist(hip, knee) + dist(knee, ank);
     if (kind === 'squat' && leg > 0) {
       // Standing, the hip sits a thigh's length above the knee; deep enough
       // is RULE.depth.limit of the leg above it (or lower).
@@ -1562,6 +2120,12 @@ export function createAnalyser(opts: {
     },
     get symmetryPct() {
       return symmetrySmooth == null ? null : Math.round(symmetrySmooth);
+    },
+    get coverageMode(): CoverageMode {
+      return currentScope?.mode ?? 'minimal';
+    },
+    get oblique3d(): boolean {
+      return oblique3d;
     },
   };
 }

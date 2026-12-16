@@ -51,6 +51,13 @@ export function totalText(e: SetEvent, carried: number): string {
   return `סך הכול ${total} ${e.mode === 'hold' ? 'שניות' : 'חזרות'} בסט`;
 }
 
+const COUNTDOWN_WORDS: Readonly<Record<3 | 2 | 1 | 0, string>> = {
+  3: 'שלוש',
+  2: 'שתיים',
+  1: 'אחת',
+  0: 'מתחילים',
+};
+
 export interface Voice {
   mode: VoiceMode;
   /** Already counted before a pause: rep numbers and seconds go on from it. */
@@ -58,6 +65,8 @@ export interface Voice {
   hear(events: readonly FormEvent[]): void;
   /** Say a line that is not an analyser event (the rest countdown). Silent when muted. */
   say(text: string, urgent?: boolean): void;
+  /** Speak a hands-free countdown step (3, 2, 1, 0 = "מתחילים") with interrupt. Silent when muted. */
+  countdown(n: 3 | 2 | 1 | 0): void;
 }
 
 export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
@@ -83,6 +92,10 @@ export function createVoice(speak: Speak, initial: VoiceMode = 'cue'): Voice {
       offset = n;
     },
     say,
+    countdown(n) {
+      if (mode === 'mute') return;
+      say(COUNTDOWN_WORDS[n], true);
+    },
     hear(events) {
       for (const e of events) {
         if (e.type === 'start') say('יאללה, מתחילים');

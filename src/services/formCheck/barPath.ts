@@ -104,6 +104,11 @@ const WRIST_ANCHOR_KINDS: ReadonlySet<MoveKind> = new Set([
   'overhead',
   'kb',
   'jacks',
+  'pulldown',
+  'cablerow',
+  'pushdown',
+  'facepull',
+  'chestfly',
 ]);
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

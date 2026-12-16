@@ -462,12 +462,16 @@ describe('form-check analyser — live biomechanical telemetry', () => {
     expect(a.activeFaults).toEqual([]);
     expect(a.peakDepth).toBeNull();
     expect(a.primaryAngleDeg).toBeNull();
+    expect(a.coverageMode).toBe('minimal');
+    expect(a.oblique3d).toBe(false);
 
     // First frame detects side view immediately while framing is not ready yet.
     a.step(sidePose(STAND), 0);
     expect(a.view).toBe('side');
     expect(a.framingReady).toBe(false);
     expect(a.primaryAngleDeg).toBeGreaterThan(170);
+    expect(a.coverageMode).toBe('full');
+    expect(a.oblique3d).toBe(false);
 
     // Holding standing start makes framingReady true.
     run(a, standFrames(19), FRAME_MS);
@@ -479,6 +483,8 @@ describe('form-check analyser — live biomechanical telemetry', () => {
     expect(a.framingReady).toBe(false);
     expect(a.view).toBeNull();
     expect(a.primaryAngleDeg).toBeNull();
+    expect(a.coverageMode).toBe('minimal');
+    expect(a.oblique3d).toBe(false);
   });
 
   it('tracks peakDepth across current and previous reps and resets on endSet()', () => {

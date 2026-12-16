@@ -24,6 +24,8 @@ export interface FormCheckPrefs {
   readonly showGhost: boolean;
   /** Draw the live glowing bar-path / joint trajectory trail on the camera canvas (opt-in). */
   readonly showBarPath: boolean;
+  /** Wait for steady framing and speak a 3-2-1 countdown before counting reps. */
+  readonly handsFree: boolean;
 }
 
 const DEFAULTS: FormCheckPrefs = {
@@ -35,6 +37,7 @@ const DEFAULTS: FormCheckPrefs = {
   showDemoPip: true,
   showGhost: false,
   showBarPath: false,
+  handsFree: false,
 };
 const VOICES: readonly VoiceMode[] = ['mute', 'count', 'cue'];
 
@@ -56,6 +59,7 @@ export function readFormCheckPrefs(): FormCheckPrefs {
     showDemoPip: typeof raw.showDemoPip === 'boolean' ? raw.showDemoPip : DEFAULTS.showDemoPip,
     showGhost: typeof raw.showGhost === 'boolean' ? raw.showGhost : DEFAULTS.showGhost,
     showBarPath: typeof raw.showBarPath === 'boolean' ? raw.showBarPath : DEFAULTS.showBarPath,
+    handsFree: typeof raw.handsFree === 'boolean' ? raw.handsFree : DEFAULTS.handsFree,
   };
 }
 

@@ -188,6 +188,7 @@ describe('form check preferences', () => {
       showDemoPip: true,
       showGhost: false,
       showBarPath: false,
+      handsFree: false,
     });
   });
 
@@ -201,6 +202,7 @@ describe('form check preferences', () => {
       showDemoPip: false,
       showGhost: true,
       showBarPath: true,
+      handsFree: true,
     });
     expect(readFormCheckPrefs()).toEqual({
       voice: 'mute',
@@ -211,6 +213,7 @@ describe('form check preferences', () => {
       showDemoPip: false,
       showGhost: true,
       showBarPath: true,
+      handsFree: true,
     });
     localStorage.setItem(
       'form_check_prefs_v1',
@@ -223,6 +226,7 @@ describe('form check preferences', () => {
         showDemoPip: 'off',
         showGhost: 'on',
         showBarPath: 'yes',
+        handsFree: 'always',
       })
     );
     expect(readFormCheckPrefs()).toEqual({
@@ -234,6 +238,7 @@ describe('form check preferences', () => {
       showDemoPip: true,
       showGhost: false,
       showBarPath: false,
+      handsFree: false,
     });
   });
 
@@ -248,6 +253,7 @@ describe('form check preferences', () => {
       showDemoPip: true,
       showGhost: false,
       showBarPath: false,
+      handsFree: false,
     });
   });
 });
