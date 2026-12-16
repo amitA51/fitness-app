@@ -44,16 +44,16 @@ const PRCelebrationBanner: React.FC<PRCelebrationBannerProps> = ({ pr, onDismiss
       {pr && (
         <m.div
           key={pr.id}
-          initial={reduced ? { opacity: 1 } : { opacity: 0, y: -16, scale: 0.96 }}
+          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -12 }}
+          exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 12 }}
           transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 26 }}
           aria-hidden="true"
-          className="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none px-4"
+          className="fixed inset-x-0 z-50 flex justify-center pointer-events-none px-4 bottom-[calc(env(safe-area-inset-bottom,0px)+192px)] lg:bottom-[84px]"
         >
           <div
             dir="rtl"
-            className="premium-dark-surface relative flex items-center gap-3 max-w-[380px] w-full px-4 py-3"
+            className="premium-dark-surface pointer-events-auto relative flex items-center gap-3 max-w-[380px] w-full px-4 py-3"
             style={{
               borderRadius: '20px 14px 20px 14px',
               border: '1.5px solid var(--fs-signal)',

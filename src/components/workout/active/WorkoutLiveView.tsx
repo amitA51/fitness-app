@@ -7,6 +7,7 @@ import { cn } from '../../../utils/styles';
 import DesktopExerciseRail from '../components/DesktopExerciseRail';
 import DraftConflictDialog from '../components/DraftConflictDialog';
 import ExerciseDisplay from '../components/ExerciseDisplay';
+import InlineRestTimer from '../components/InlineRestTimer';
 import PRCelebrationBanner from '../components/PRCelebrationBanner';
 import ProgressBar from '../components/ProgressBar';
 import SupersetPicker from '../components/SupersetPicker';
@@ -97,6 +98,28 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
     personalExerciseLibrary,
   });
 
+  const restTimerNode = state.restTimer.active ? (
+    <InlineRestTimer
+      active={state.restTimer.active}
+      endTime={state.restTimer.endTime}
+      totalTime={state.restTimer.totalTime}
+      onSkip={handlers.handleSkipRest}
+      onAddTime={handlers.handleAddRestTime}
+      onSetRestTime={handleSetRestTime}
+      onStartNextSet={handleStartNextSet}
+      nextSetHint={telemetry.nextSetHint}
+      nextSetWeight={telemetry.nextSetTargets?.weight}
+      nextSetReps={telemetry.nextSetTargets?.reps}
+      supersetNextExerciseName={telemetry.supersetNextExerciseName}
+      lastCompletedSetRpe={telemetry.lastCompletedWorkingSet?.rpe ?? null}
+      onRateLastSet={telemetry.lastCompletedWorkingSet ? handleRateLastCompletedSet : undefined}
+      isPaused={state.isPaused}
+      totalVolume={derived.totalVolume}
+      completedWorkingSets={telemetry.completedWorkingSets}
+      totalWorkingSets={telemetry.totalWorkingSets}
+    />
+  ) : null;
+
   return (
     <div
       className={cn(
@@ -129,24 +152,13 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
           onTogglePause={handlers.handleTogglePause}
           isSaving={finishFlow.isSaving}
           restTimerActive={state.restTimer.active}
-          restTimerEndTime={state.restTimer.endTime}
-          restTimerTotalTime={state.restTimer.totalTime}
-          onSkipRest={handlers.handleSkipRest}
-          onAddRestTime={handlers.handleAddRestTime}
-          onSetRestTime={handleSetRestTime}
           onStartRestTimer={handleStartManualRestTimer}
-          onStartNextSet={handleStartNextSet}
-          nextSetHint={telemetry.nextSetHint}
-          nextSetWeight={telemetry.nextSetTargets?.weight}
-          nextSetReps={telemetry.nextSetTargets?.reps}
-          supersetNextExerciseName={telemetry.supersetNextExerciseName}
-          lastCompletedSetRpe={telemetry.lastCompletedWorkingSet?.rpe ?? null}
-          onRateLastSet={telemetry.lastCompletedWorkingSet ? handleRateLastCompletedSet : undefined}
           showVolumePreview={displayFlags.showVolumePreview}
           totalVolume={derived.totalVolume}
           completedWorkingSets={telemetry.completedWorkingSets}
           totalWorkingSets={telemetry.totalWorkingSets}
           currentExerciseVolume={telemetry.currentExerciseVolume}
+          restTimerSlot={isDesktop ? null : restTimerNode}
         />
 
         <div
@@ -169,43 +181,46 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
             onReorderExercises={handlers.handleReorderExercises}
             onRemoveExercise={handlers.handleRemoveExercise}
           />
-          <ExerciseDisplay
-            exercise={currentExercise}
-            displaySetIndex={derived.activeSetIndex}
-            currentSet={derived.currentSet}
-            prInfo={telemetry.prInfo}
-            onUpdateSet={handlers.handleUpdateSet}
-            onCompleteSet={handleGuardedCompleteSet}
-            onAddSet={handlers.handleAddSet}
-            onNextExercise={handlers.handleNextExercise}
-            hasNextExercise={state.currentExerciseIndex < state.exercises.length - 1}
-            onOpenNumpad={handlers.handleOpenNumpad}
-            onRenameExercise={handlers.handleRenameExercise}
-            onEditSet={handlers.handleEditSet}
-            nameSuggestions={nameSuggestions}
-            onUpdateRPE={handlers.handleUpdateRPE}
-            onUpdateRpeTag={handlers.handleUpdateRpeTag}
-            onUndo={handlers.handleUndoSet}
-            onSkipSet={handlers.handleSkipSet}
-            onUpdateSetSegments={handlers.handleUpdateSetSegments}
-            showGhostValues={displayFlags.showGhostValues}
-            showVolumePreview={displayFlags.showVolumePreview}
-            enableQuickWeightButtons={enableQuickWeightButtons}
-            enableQuickRepsButtons={enableQuickRepsButtons}
-            weightIncrement={workoutSettings.weightIncrementAmount ?? 2.5}
-            supersetGroups={state.supersetGroups}
-            onCreateSuperset={superset.openSupersetPicker}
-            onRemoveSuperset={superset.handleRemoveSuperset}
-            onToggleTechnique={handlers.handleToggleTechnique}
-            onAddWarmupRamp={handlers.handleAddWarmupRamp}
-            onPrependWarmupSets={handlePrependWarmupSets}
-            onOpenPlateCalc={handlers.handleOpenPlateCalc}
-            onSwapExercise={handleSwapExercise}
-            onOpenAICoach={handlers.handleOpenTutorial}
-            equipment={telemetry.currentEquipment}
-            onLogInterval={handleLogInterval}
-            onDeleteSet={handleDeleteCurrentExerciseSet}
-          />
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            {isDesktop ? restTimerNode : null}
+            <ExerciseDisplay
+              exercise={currentExercise}
+              displaySetIndex={derived.activeSetIndex}
+              currentSet={derived.currentSet}
+              prInfo={telemetry.prInfo}
+              onUpdateSet={handlers.handleUpdateSet}
+              onCompleteSet={handleGuardedCompleteSet}
+              onAddSet={handlers.handleAddSet}
+              onNextExercise={handlers.handleNextExercise}
+              hasNextExercise={state.currentExerciseIndex < state.exercises.length - 1}
+              onOpenNumpad={handlers.handleOpenNumpad}
+              onRenameExercise={handlers.handleRenameExercise}
+              onEditSet={handlers.handleEditSet}
+              nameSuggestions={nameSuggestions}
+              onUpdateRPE={handlers.handleUpdateRPE}
+              onUpdateRpeTag={handlers.handleUpdateRpeTag}
+              onUndo={handlers.handleUndoSet}
+              onSkipSet={handlers.handleSkipSet}
+              onUpdateSetSegments={handlers.handleUpdateSetSegments}
+              showGhostValues={displayFlags.showGhostValues}
+              showVolumePreview={displayFlags.showVolumePreview}
+              enableQuickWeightButtons={enableQuickWeightButtons}
+              enableQuickRepsButtons={enableQuickRepsButtons}
+              weightIncrement={workoutSettings.weightIncrementAmount ?? 2.5}
+              supersetGroups={state.supersetGroups}
+              onCreateSuperset={superset.openSupersetPicker}
+              onRemoveSuperset={superset.handleRemoveSuperset}
+              onToggleTechnique={handlers.handleToggleTechnique}
+              onAddWarmupRamp={handlers.handleAddWarmupRamp}
+              onPrependWarmupSets={handlePrependWarmupSets}
+              onOpenPlateCalc={handlers.handleOpenPlateCalc}
+              onSwapExercise={handleSwapExercise}
+              onOpenAICoach={handlers.handleOpenTutorial}
+              equipment={telemetry.currentEquipment}
+              onLogInterval={handleLogInterval}
+              onDeleteSet={handleDeleteCurrentExerciseSet}
+            />
+          </div>
         </div>
 
         <WorkoutBottomBar
@@ -217,8 +232,6 @@ const WorkoutLiveView: React.FC<WorkoutLiveViewProps> = ({
           onCompleteSet={handleGuardedCompleteSet}
           onFinishWorkout={handlers.handleFinishRequest}
           supersetGroups={state.supersetGroups}
-          isPaused={state.isPaused}
-          onTogglePause={handlers.handleTogglePause}
         />
       </div>
 

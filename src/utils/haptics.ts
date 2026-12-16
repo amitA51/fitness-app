@@ -11,7 +11,19 @@ export const setHapticsEnabled = (enabled: boolean): void => {
   _hapticsEnabled = enabled;
 };
 
-const supportsVibration = (): boolean => typeof navigator !== 'undefined' && 'vibrate' in navigator;
+type NavigatorWithActivation = Navigator & {
+  userActivation?: { hasBeenActive?: boolean };
+};
+
+const supportsVibration = (): boolean =>
+  typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+const hasUserActivation = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = (navigator as NavigatorWithActivation).userActivation;
+  // Block vibration only when the browser reports no user gesture yet.
+  return !ua || Boolean(ua.hasBeenActive);
+};
 
 // ----------------------------------------------------------------------------
 // Native apps: the iOS WebView has no Vibration API at all, so inside the
@@ -107,6 +119,7 @@ const vibrate = (pattern: number | number[]): void => {
     playNative(Array.isArray(pattern) ? pattern : [pattern]);
     return;
   }
+  if (!supportsVibration() || !hasUserActivation()) return;
   try {
     navigator.vibrate(pattern);
   } catch (e) {
@@ -192,7 +205,7 @@ export const stopHaptic = (): void => {
     clearTimeout(timer);
   }
   pendingNativeTimers.clear();
-  if (!supportsVibration()) return;
+  if (!supportsVibration() || !hasUserActivation()) return;
   try {
     navigator.vibrate(0);
   } catch {

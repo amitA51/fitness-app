@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, Pause, Play } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsDesktop } from '../../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -29,8 +29,6 @@ interface WorkoutBottomBarProps {
   onCompleteSet: () => void;
   onFinishWorkout?: () => void;
   supersetGroups?: SupersetGroup[];
-  isPaused?: boolean;
-  onTogglePause?: () => void;
 }
 
 const isExerciseDone = (ex: Exercise | undefined): boolean => {
@@ -52,8 +50,6 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
   onCompleteSet,
   onFinishWorkout,
   supersetGroups,
-  isPaused = false,
-  onTogglePause,
 }) => {
   const isDesktop = useIsDesktop();
   const prefersReduced = useReducedMotion();
@@ -181,28 +177,7 @@ const WorkoutBottomBar: React.FC<WorkoutBottomBarProps> = ({
         padding: '10px 16px calc(14px + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      <div className="flex items-center gap-2.5">
-        {onTogglePause && (
-          <button
-            type="button"
-            onClick={onTogglePause}
-            aria-label={isPaused ? 'המשך אימון' : 'השהיית אימון'}
-            aria-pressed={isPaused}
-            className="focus-ring inline-flex items-center justify-center rounded-full shrink-0 size-[54px] min-w-[54px] min-h-[54px] cursor-pointer transition-transform active:scale-95 motion-reduce:active:scale-100"
-            style={{
-              background: isPaused ? 'var(--atmo-strength-accent)' : 'var(--fs-surface-2)',
-              border: isPaused ? 'none' : '1px solid var(--color-border)',
-              color: isPaused ? 'var(--color-ink-on-accent)' : 'var(--fs-ink)',
-            }}
-          >
-            {isPaused ? (
-              <Play size={20} fill="currentColor" aria-hidden="true" />
-            ) : (
-              <Pause size={20} strokeWidth={2.4} aria-hidden="true" />
-            )}
-          </button>
-        )}
-
+      <div className="flex items-center">
         <div className="flex-1 min-w-0">
           {isCommitLocked ? (
             <button

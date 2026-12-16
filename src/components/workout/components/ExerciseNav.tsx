@@ -159,7 +159,7 @@ const ExerciseNav = memo<ExerciseNavProps>(
                 style={{
                   fontFamily: 'var(--font-body)',
                   fontSize: 13,
-                  letterSpacing: '-0.01em',
+                  letterSpacing: 'normal',
                   color: 'var(--fs-ink)',
                   fontWeight: 600,
                 }}
@@ -175,17 +175,19 @@ const ExerciseNav = memo<ExerciseNavProps>(
             ·
           </span>
           <span
-            dir="ltr"
-            className="kinetic-number"
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 12,
               fontWeight: 500,
-              letterSpacing: '-0.01em',
+              letterSpacing: 'normal',
               color: 'var(--fs-muted)',
+              whiteSpace: 'nowrap',
             }}
           >
-            {currentIndex + 1}/{exercises.length}
+            תרגיל{' '}
+            <span dir="ltr" className="kinetic-number">
+              {currentIndex + 1}/{exercises.length}
+            </span>
           </span>
         </div>
 

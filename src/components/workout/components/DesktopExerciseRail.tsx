@@ -292,11 +292,11 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
 
               {/* Quick hover/focus reorder + delete floating pill (zero height shift on hover) */}
               <div
-                className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150 flex items-center gap-0.5 p-1 rounded-xl"
+                className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150 flex items-center gap-0.5 p-0.5 rounded-xl"
                 style={{
                   position: 'absolute',
-                  insetInlineEnd: 8,
-                  bottom: 6,
+                  insetInlineEnd: 6,
+                  bottom: 4,
                   background: 'var(--fs-surface)',
                   border: '1px solid var(--color-border)',
                   boxShadow: 'var(--elevation-1)',
@@ -307,51 +307,30 @@ export const DesktopExerciseRail = memo(function DesktopExerciseRail({
                   disabled={idx === 0}
                   onClick={() => moveExercise(idx, idx - 1)}
                   aria-label={`הזזת ${parsedName.primary} למעלה`}
-                  className="focus-ring inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    color: 'var(--fs-muted)',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: idx === 0 ? 'not-allowed' : 'pointer',
-                  }}
+                  className="focus-ring size-11 inline-flex items-center justify-center rounded-lg bg-transparent border-0 cursor-pointer hover:bg-[var(--fs-surface-2)] disabled:opacity-30 disabled:cursor-not-allowed"
+                  style={{ minWidth: 44, minHeight: 44, color: 'var(--fs-muted)' }}
                 >
-                  <ArrowUp size={14} aria-hidden="true" />
+                  <ArrowUp size={16} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   disabled={idx === exercises.length - 1}
                   onClick={() => moveExercise(idx, idx + 1)}
                   aria-label={`הזזת ${parsedName.primary} למטה`}
-                  className="focus-ring inline-flex items-center justify-center rounded-lg hover:bg-[var(--fs-surface-2)] disabled:opacity-30"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    color: 'var(--fs-muted)',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: idx === exercises.length - 1 ? 'not-allowed' : 'pointer',
-                  }}
+                  className="focus-ring size-11 inline-flex items-center justify-center rounded-lg bg-transparent border-0 cursor-pointer hover:bg-[var(--fs-surface-2)] disabled:opacity-30 disabled:cursor-not-allowed"
+                  style={{ minWidth: 44, minHeight: 44, color: 'var(--fs-muted)' }}
                 >
-                  <ArrowDown size={14} aria-hidden="true" />
+                  <ArrowDown size={16} aria-hidden="true" />
                 </button>
                 {exercises.length > 1 && (
                   <button
                     type="button"
                     onClick={() => onRemoveExercise(idx)}
                     aria-label={`הסרת ${parsedName.primary} מהאימון`}
-                    className="focus-ring inline-flex items-center justify-center rounded-lg hover:bg-[var(--color-error-muted)]"
-                    style={{
-                      width: 32,
-                      height: 32,
-                      color: 'var(--color-error)',
-                      background: 'transparent',
-                      border: 'none',
-                      cursor: 'pointer',
-                    }}
+                    className="focus-ring size-11 inline-flex items-center justify-center rounded-lg bg-transparent border-0 cursor-pointer hover:bg-[var(--color-error-muted)]"
+                    style={{ minWidth: 44, minHeight: 44, color: 'var(--color-error)' }}
                   >
-                    <Trash2 size={14} aria-hidden="true" />
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 )}
               </div>

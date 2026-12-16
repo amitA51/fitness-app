@@ -90,9 +90,8 @@ describe('WorkoutBottomBar', () => {
     expect(onCompleteSet).toHaveBeenCalledTimes(2);
   });
 
-  it('does not fire duplicate haptics on set complete, pause, or finish', () => {
+  it('omits a duplicate mobile pause button, clarifies the exercise counter, and does not fire duplicate haptics on set complete or finish', () => {
     const onCompleteSet = vi.fn();
-    const onTogglePause = vi.fn();
     const onFinishWorkout = vi.fn();
 
     const { rerender } = render(
@@ -103,14 +102,13 @@ describe('WorkoutBottomBar', () => {
         onOpenDrawer={vi.fn()}
         onAddExercise={vi.fn()}
         onCompleteSet={onCompleteSet}
-        onTogglePause={onTogglePause}
         onFinishWorkout={onFinishWorkout}
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'השהיית אימון' }));
-    expect(onTogglePause).toHaveBeenCalledTimes(1);
-    expect(triggerHaptic).not.toHaveBeenCalled();
+    // Pause lives once in the top WorkoutHeader — never duplicated in the mobile bottom bar.
+    expect(screen.queryByRole('button', { name: 'השהיית אימון' })).not.toBeInTheDocument();
+    expect(screen.getByText(/תרגיל/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /סיום סט/ }));
     expect(onCompleteSet).toHaveBeenCalledTimes(1);
@@ -129,7 +127,6 @@ describe('WorkoutBottomBar', () => {
         onOpenDrawer={vi.fn()}
         onAddExercise={vi.fn()}
         onCompleteSet={onCompleteSet}
-        onTogglePause={onTogglePause}
         onFinishWorkout={onFinishWorkout}
       />
     );

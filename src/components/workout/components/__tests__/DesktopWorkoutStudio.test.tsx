@@ -109,6 +109,17 @@ describe('DesktopExerciseRail', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /הוספת תרגיל/ }));
     expect(onAdd).toHaveBeenCalledTimes(1);
+
+    // Reorder and delete buttons maintain >= 44x44px hit areas
+    for (const label of [
+      'הזזת לחיצת חזה במוט למעלה',
+      'הזזת לחיצת חזה במוט למטה',
+      'הסרת לחיצת חזה במוט מהאימון',
+    ]) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(Number.parseInt(btn.style.minWidth, 10)).toBeGreaterThanOrEqual(44);
+      expect(Number.parseInt(btn.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 

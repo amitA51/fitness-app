@@ -73,10 +73,27 @@ describe('ExerciseDisplay · weight from the coach', () => {
     hook.value = null;
   });
 
-  it('marks the set while it still carries the coach’s weight', () => {
+  it('marks the set as coach-prescribed only when programExtras are present', () => {
+    const set = mkSet({ weight: 80 });
+    renderDisplay(
+      {
+        id: 'ex',
+        name: 'לחיצת חזה',
+        targetWeight: 80,
+        programExtras: { coachingNote: 'שליטה בירידה' },
+        sets: [set],
+      },
+      set
+    );
+    expect(screen.getByTestId('coach-weight-mark')).toHaveTextContent('משקל מהמאמן');
+  });
+
+  it('labels personal template target weights as template target rather than coach weight', () => {
     const set = mkSet({ weight: 80 });
     renderDisplay({ id: 'ex', name: 'לחיצת חזה', targetWeight: 80, sets: [set] }, set);
-    expect(screen.getByTestId('coach-weight-mark')).toHaveTextContent('משקל מהמאמן');
+    const badge = screen.getByTestId('coach-weight-mark');
+    expect(badge).toHaveTextContent('יעד מהתבנית');
+    expect(badge).not.toHaveTextContent('משקל מהמאמן');
   });
 
   it('drops the mark once the trainee changes the number', () => {

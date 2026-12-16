@@ -165,7 +165,10 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
         : '';
 
     return (
-      <section aria-label="טיימר מנוחה" className="px-3.5 pt-2.5 pb-1 shrink-0">
+      <section
+        aria-label="טיימר מנוחה"
+        className="px-3.5 pt-2.5 pb-1 lg:px-6 lg:pt-2.5 lg:pb-0 shrink-0"
+      >
         <span className="sr-only" aria-live="polite" aria-atomic="true">
           {milestoneAnnouncement}
         </span>
@@ -187,30 +190,36 @@ const InlineRestTimer = memo<InlineRestTimerProps>(
             onSkip={handleSkip}
           />
 
-          <RestTimerArc
-            formatted={formatted}
-            remainingPct={remainingPct}
-            effectiveTotalTime={effectiveTotalTime}
-            isFinalCountdown={isFinalCountdown}
-            isUrgentMotion={isUrgentMotion}
-            prefersReduced={prefersReduced}
-            onAddTime={handleAddTime}
-          />
+          <div className="lg:flex lg:items-center lg:gap-5">
+            <div className="lg:shrink-0 lg:w-[272px]">
+              <RestTimerArc
+                formatted={formatted}
+                remainingPct={remainingPct}
+                effectiveTotalTime={effectiveTotalTime}
+                isFinalCountdown={isFinalCountdown}
+                isUrgentMotion={isUrgentMotion}
+                prefersReduced={prefersReduced}
+                onAddTime={handleAddTime}
+              />
+            </div>
 
-          <RestTelemetryTray
-            totalVolume={totalVolume}
-            completedWorkingSets={completedWorkingSets}
-            totalWorkingSets={totalWorkingSets}
-            nextSetWeight={nextSetWeight}
-            nextSetReps={nextSetReps}
-            {...(nextSetHint !== undefined ? { nextSetHint } : {})}
-            {...(lastCompletedSetRpe !== undefined ? { lastCompletedSetRpe } : {})}
-            {...(onRateLastSet ? { onRateClick: handleRateClick } : {})}
-            expanded={expanded}
-            {...(configuredTotalTime !== undefined ? { configuredTotalTime } : {})}
-            onSelectPreset={handleSelectPreset}
-            onStartNextSet={handleStartNextSet}
-          />
+            <div className="lg:flex-1 lg:min-w-0">
+              <RestTelemetryTray
+                totalVolume={totalVolume}
+                completedWorkingSets={completedWorkingSets}
+                totalWorkingSets={totalWorkingSets}
+                nextSetWeight={nextSetWeight}
+                nextSetReps={nextSetReps}
+                {...(nextSetHint !== undefined ? { nextSetHint } : {})}
+                {...(lastCompletedSetRpe !== undefined ? { lastCompletedSetRpe } : {})}
+                {...(onRateLastSet ? { onRateClick: handleRateClick } : {})}
+                expanded={expanded}
+                {...(configuredTotalTime !== undefined ? { configuredTotalTime } : {})}
+                onSelectPreset={handleSelectPreset}
+                onStartNextSet={handleStartNextSet}
+              />
+            </div>
+          </div>
         </div>
       </section>
     );

@@ -130,7 +130,16 @@ html.a11y-contrast-high .atmo-bento-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 5px;
+}
+
+.atmo-kpi-cell.items-center {
+  align-items: center;
+}
+
+.atmo-kpi-cell > div:not([class*="flex"]) {
+  align-self: stretch;
 }
 
 .atmo-kpi-cell + .atmo-kpi-cell {

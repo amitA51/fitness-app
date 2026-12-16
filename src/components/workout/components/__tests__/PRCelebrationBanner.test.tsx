@@ -33,5 +33,12 @@ describe('PRCelebrationBanner', () => {
     expect(container.textContent).toContain('ק״ג');
     expect(screen.getByText('PR')).toBeInTheDocument();
     expect(container.querySelector('.-top-2\\.5')).toBeNull();
+
+    // Anchored above the bottom workout action bar so it never occludes Rest Timer controls at top.
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.className).not.toContain('top-16');
+    expect(wrapper.className).toContain('bottom-');
+    expect(wrapper.className).toContain('pointer-events-none');
+    expect(wrapper.firstElementChild?.className).toContain('pointer-events-auto');
   });
 });

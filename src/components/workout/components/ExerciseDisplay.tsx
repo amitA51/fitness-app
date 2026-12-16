@@ -552,7 +552,7 @@ const ExerciseDisplay = memo<ExerciseDisplayProps>(
 
         {/* Scrollable set-logging panel — pan-x + pan-y lets descendant horizontal scrollers drag freely */}
         <div
-          className="p-3.5 lg:px-6 lg:py-5 flex-1 overflow-y-auto flex flex-col overscroll-contain"
+          className="p-3.5 lg:px-6 lg:py-2.5 flex-1 overflow-y-auto flex flex-col overscroll-contain"
           style={{ touchAction: 'pan-x pan-y' }}
         >
           {isDesktop && !cardioActivity && !timedHold && onEditSet ? (

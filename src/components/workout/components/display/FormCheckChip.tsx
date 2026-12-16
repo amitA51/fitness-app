@@ -15,7 +15,7 @@ export const FormCheckChip = memo<FormCheckChipProps>(({ onClick }) => (
       onClick();
     }}
     aria-label="בדיקת תנועה במצלמה — ספירת חזרות והערות על הטכניקה"
-    className="liquid-glass-pill liquid-glass-pill--accent focus-ring inline-flex items-center justify-center gap-1.5 shrink-0 px-3.5 rounded-full whitespace-nowrap cursor-pointer font-bold text-[13px] tracking-[-0.01em] active:scale-[0.98] motion-reduce:active:scale-100"
+    className="liquid-glass-pill liquid-glass-pill--accent focus-ring inline-flex items-center justify-center gap-1.5 lg:gap-1 shrink-0 px-3.5 lg:px-2.5 rounded-full whitespace-nowrap cursor-pointer font-bold text-[13px] lg:text-xs tracking-[-0.01em] active:scale-[0.98] motion-reduce:active:scale-100"
     style={{
       minHeight: 44,
       color: 'var(--fs-heading)',

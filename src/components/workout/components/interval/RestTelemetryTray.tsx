@@ -58,7 +58,7 @@ export const RestTelemetryTray = memo<RestTelemetryTrayProps>(
 
     return (
       <>
-        <div className="atmo-kpi-tray mt-2">
+        <div className="atmo-kpi-tray mt-2 lg:mt-0">
           <div className="atmo-kpi-cell" style={{ padding: '9px 10px' }}>
             <span style={kpiLabelStyle}>נפח</span>
             <div className="flex items-baseline gap-1">
@@ -120,7 +120,7 @@ export const RestTelemetryTray = memo<RestTelemetryTrayProps>(
 
         {onRateClick && (
           <fieldset
-            className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-0 p-0 m-0"
+            className="flex items-center justify-start flex-wrap gap-x-2.5 sm:gap-x-3 gap-y-1 mt-2 pt-1.5 border-0 p-0 m-0"
             style={{ borderTop: '1px solid var(--atmo-tray-divider)' }}
             aria-label="דירוג מאמץ מהיר לסט שהסתיים"
           >
@@ -130,7 +130,7 @@ export const RestTelemetryTray = memo<RestTelemetryTrayProps>(
             >
               מאמץ הסט:
             </span>
-            <div className="flex items-center gap-0.5 sm:gap-1 flex-1 justify-end">
+            <div className="flex items-center gap-0.5 sm:gap-1.5">
               {QUICK_RIR_OPTIONS.map((opt) => {
                 const selected = lastCompletedSetRpe === opt.rpe;
                 return (

@@ -1,7 +1,8 @@
 // ============================================================================
-// SplitFlapDigits — mechanical split-flap rolling digits inspired by
-// Scrolltide's "Split-Flap Gallery". Only the changing character flips in 3D
-// while stationary digits stay rock-steady. Screen-reader safe & reduced-motion aware.
+// SplitFlapDigits — crisp slot-rolling digits for live timers and counters.
+// Only the changing digit slides cleanly inside a clipped slot while
+// stationary characters stay rock-steady and 100% legible on every frame.
+// Screen-reader safe & reduced-motion aware.
 // ============================================================================
 
 import { AnimatePresence, m } from 'framer-motion';
@@ -13,7 +14,7 @@ export interface SplitFlapDigitsProps {
   value: string;
 }
 
-const FLIP_EASE = [0.16, 1, 0.3, 1] as const;
+const SLIDE_EASE = [0.23, 1, 0.32, 1] as const;
 
 export const SplitFlapDigits = memo(function SplitFlapDigits({ value }: SplitFlapDigitsProps) {
   const reduced = useReducedMotion();
@@ -36,7 +37,6 @@ export const SplitFlapDigits = memo(function SplitFlapDigits({ value }: SplitFla
         display: 'inline-flex',
         alignItems: 'center',
         fontVariantNumeric: 'tabular-nums',
-        perspective: 320,
       }}
     >
       {chars.map((char, idx) => {
@@ -54,27 +54,26 @@ export const SplitFlapDigits = memo(function SplitFlapDigits({ value }: SplitFla
           <span
             key={`slot-${slotKey}`}
             aria-hidden="true"
+            className="relative inline-flex items-center justify-center overflow-hidden"
             style={{
-              position: 'relative',
-              display: 'inline-flex',
-              justifyContent: 'center',
               width: '0.64em',
-              height: '1.12em',
-              overflow: 'hidden',
-              lineHeight: 1.12,
+              height: '1.15em',
+              lineHeight: 1.15,
             }}
           >
-            <AnimatePresence mode="popLayout" initial={false}>
+            <AnimatePresence mode="sync" initial={false}>
               <m.span
                 key={char}
-                initial={{ y: '-68%', opacity: 0, rotateX: 52 }}
-                animate={{ y: '0%', opacity: 1, rotateX: 0 }}
-                exit={{ y: '68%', opacity: 0, rotateX: -52 }}
-                transition={{ duration: 0.19, ease: FLIP_EASE }}
+                initial={{ y: '100%', opacity: 1 }}
+                animate={{ y: '0%', opacity: 1 }}
+                exit={{ y: '-100%', opacity: 0 }}
+                transition={{ duration: 0.14, ease: SLIDE_EASE }}
                 style={{
-                  display: 'inline-block',
-                  transformOrigin: '50% 50%',
-                  backfaceVisibility: 'hidden',
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 {char}

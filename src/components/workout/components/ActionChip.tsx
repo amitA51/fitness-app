@@ -21,8 +21,8 @@ const ActionChip = memo<ActionChipProps>(({ icon, label, onClick, active, ariaLa
     }}
     aria-label={ariaLabel}
     aria-pressed={active}
-    className={`workout-action-chip relative flex items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold tracking-[-0.01em] cursor-pointer transition-ui active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 [font-family:var(--font-body)] ${
-      label ? 'px-3.5 py-2' : 'px-3 py-2'
+    className={`workout-action-chip relative flex items-center justify-center gap-1.5 lg:gap-1 rounded-full text-[13px] lg:text-xs font-semibold tracking-[-0.01em] cursor-pointer transition-ui active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 [font-family:var(--font-body)] ${
+      label ? 'px-3.5 lg:px-2.5 py-2' : 'px-3 py-2'
     } ${
       active
         ? 'border-0 shadow-[0_4px_12px_color-mix(in_srgb,var(--fs-accent)_24%,transparent)]'

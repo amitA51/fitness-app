@@ -27,8 +27,8 @@ export const BottomNavTabVisual = memo(function BottomNavTabVisual({
     <span
       data-nav-slot
       data-active={isActive ? 'true' : undefined}
-      className="relative z-10 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap"
-      style={{ padding: '6px 12px', minWidth: 56, borderRadius: 999 }}
+      className="relative z-10 inline-flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 whitespace-nowrap"
+      style={{ minWidth: 56, borderRadius: 999 }}
     >
       {isActive && (
         <m.span
@@ -59,7 +59,7 @@ export const BottomNavTabVisual = memo(function BottomNavTabVisual({
         {badgeCount > 0 && <BottomNavBadge count={badgeCount} />}
       </span>
       <span
-        className="relative z-10 text-[11px] leading-none transition-colors duration-150 inline-flex items-center gap-1"
+        className="relative z-10 text-[12px] leading-[1.15] transition-colors duration-150 inline-flex items-center gap-1"
         style={{
           fontFamily: 'var(--font-body)',
           color: isActive ? 'var(--nav-pill-text)' : 'var(--nav-label-inactive)',

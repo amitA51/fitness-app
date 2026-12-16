@@ -92,11 +92,11 @@ export const DesktopExerciseBody = memo<DesktopExerciseBodyProps>(
     );
 
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2.5">
         {/* Previous session + smart progression coaching banner */}
         {!isExerciseComplete && (hasPreviousValue || showSuggestion) && (
           <div
-            className="flex items-center justify-between flex-wrap gap-2.5 px-4 py-2.5 rounded-[14px]"
+            className="flex items-center justify-between flex-wrap gap-2 px-3.5 py-1.5 rounded-[14px]"
             style={{
               background: 'color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface))',
               border: '1px solid color-mix(in srgb, var(--fs-accent) 22%, transparent)',

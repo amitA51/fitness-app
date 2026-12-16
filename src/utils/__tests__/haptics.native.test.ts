@@ -66,10 +66,32 @@ describe('haptics in the native apps', () => {
   it('uses the Vibration API on the web', async () => {
     const vibrate = vi.fn(() => true);
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    Object.defineProperty(navigator, 'userActivation', { value: undefined, configurable: true });
     const { haptics } = await load();
 
     haptics.tick();
     expect(vibrate).toHaveBeenCalledWith(10);
     expect(impact).not.toHaveBeenCalled();
+  });
+
+  it('skips navigator.vibrate before user gesture to avoid browser intervention errors', async () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    Object.defineProperty(navigator, 'userActivation', {
+      value: { hasBeenActive: false },
+      configurable: true,
+    });
+    const { haptics, stopHaptic } = await load();
+
+    haptics.tick();
+    stopHaptic();
+    expect(vibrate).not.toHaveBeenCalled();
+
+    Object.defineProperty(navigator, 'userActivation', {
+      value: { hasBeenActive: true },
+      configurable: true,
+    });
+    haptics.tick();
+    expect(vibrate).toHaveBeenCalledWith(10);
   });
 });
