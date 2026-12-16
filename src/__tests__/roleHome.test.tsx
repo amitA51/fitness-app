@@ -1,17 +1,15 @@
 // ============================================================================
-// "/" (RoleHome) never waits on the role reads.
+// "/" (RoleHome) never waits on the role reads and is Personal-First by default.
 //
-// It used to render a full-page loader until profiles / coach_profiles /
-// coach_subscriptions had all answered — with an overloaded database, the home
-// screen of EVERY user was a spinner. While CoachContext is still loading,
-// `isCoach` is the role cached on the last visit: a trainee (or a brand-new
-// account, which has no cache) must get the Dashboard at once.
+// Every account — including coach accounts — lands directly on Dashboard unless
+// the user is a coach AND has explicitly enabled the Coach Workspace shell pref.
 // ============================================================================
 
 import { render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCoachWorkspaceEnabled } from '../services/coach/coachWorkspacePrefs';
 
 let coachState = { isCoach: false, loading: true };
 
@@ -40,24 +38,32 @@ function renderHome() {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   coachState = { isCoach: false, loading: true };
 });
 
 describe('RoleHome', () => {
   it('renders the Dashboard while the role is still loading for a non-coach cached role', async () => {
-    // Arrange — reads in flight; the cached role (or none) is not 'coach'.
     coachState = { isCoach: false, loading: true };
 
-    // Act
     renderHome();
 
-    // Assert — the Dashboard, not a loader and not the coach shell.
     expect(await screen.findByText('DASHBOARD')).toBeInTheDocument();
     expect(screen.queryByText('COACH HOME')).not.toBeInTheDocument();
   });
 
-  it('sends a cached coach straight to /coach without waiting for the server', () => {
+  it('keeps a coach account on personal Dashboard by default (Personal-First Solo Mode)', async () => {
+    coachState = { isCoach: true, loading: false };
+
+    renderHome();
+
+    expect(await screen.findByText('DASHBOARD')).toBeInTheDocument();
+    expect(screen.queryByText('COACH HOME')).not.toBeInTheDocument();
+  });
+
+  it('sends a coach straight to /coach only when Coach Workspace mode is enabled', () => {
     coachState = { isCoach: true, loading: true };
+    setCoachWorkspaceEnabled(true);
 
     renderHome();
 
@@ -65,11 +71,13 @@ describe('RoleHome', () => {
     expect(screen.queryByText('DASHBOARD')).not.toBeInTheDocument();
   });
 
-  it('renders the Dashboard for a resolved trainee', async () => {
+  it('renders the Dashboard for a trainee even if Coach Workspace pref is set in storage', async () => {
     coachState = { isCoach: false, loading: false };
+    setCoachWorkspaceEnabled(true);
 
     renderHome();
 
     expect(await screen.findByText('DASHBOARD')).toBeInTheDocument();
+    expect(screen.queryByText('COACH HOME')).not.toBeInTheDocument();
   });
 });

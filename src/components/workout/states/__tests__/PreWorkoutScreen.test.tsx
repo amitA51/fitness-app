@@ -227,5 +227,38 @@ describe('PreWorkoutScreen', () => {
     // Template shortcut pills are >= 44px
     const templatePill = screen.getByRole('button', { name: 'אימון דחיפה' });
     expect(Number.parseInt(templatePill.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    expect(screen.queryByText('מומלץ הבא')).not.toBeInTheDocument();
+  });
+
+  it('auto-selects the next-in-rotation template and toggles the "מומלץ הבא" chip when switching', async () => {
+    const pullTemplate: WorkoutTemplate = {
+      ...sampleTemplate,
+      id: 'tpl-pull',
+      name: 'אימון משיכה',
+      isFavorite: true,
+      lastUsed: '2026-10-10T10:00:00Z',
+    };
+    const pushUsedToday: WorkoutTemplate = {
+      ...sampleTemplate,
+      id: 'tpl-push',
+      name: 'אימון דחיפה',
+      isFavorite: true,
+      lastUsed: '2026-10-18T10:00:00Z',
+    };
+    mockTemplates.current = [pushUsedToday, pullTemplate];
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByText('מומלץ הבא')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'אימון משיכה' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Manually switching to the recently used template hides the recommendation chip
+    fireEvent.click(screen.getByRole('button', { name: 'אימון דחיפה' }));
+    expect(screen.queryByText('מומלץ הבא')).not.toBeInTheDocument();
   });
 });

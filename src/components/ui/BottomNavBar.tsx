@@ -8,12 +8,14 @@ import { useMountWhileOpen } from '../../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { DUR, FRAMER_EASE } from '../../lib/motionTokens';
+import { useCoachWorkspaceEnabled } from '../../services/coach/coachWorkspacePrefs';
 import { triggerHapticEffect } from '../../utils/haptics';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { BottomNavTabVisual } from './BottomNavTabVisual';
 import {
   COACH_MAIN_TABS,
   COACH_MORE_PATHS,
+  PERSONAL_COACH_MORE_PATHS,
   TRAINEE_MAIN_TABS,
   TRAINEE_MORE_PATHS,
   buildBottomNavMoreGroups,
@@ -37,6 +39,8 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { isCoach } = useCoach();
+  const coachWorkspaceEnabled = useCoachWorkspaceEnabled();
+  const showCoachShell = isCoach && coachWorkspaceEnabled;
   const { mainRef } = useScrollContainer();
   const unread = useUnreadMessages();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -47,11 +51,15 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
   const prevUnreadRef = useRef(unread);
 
   const mainTabs = useMemo(() => {
-    const tabs = isCoach ? COACH_MAIN_TABS : TRAINEE_MAIN_TABS;
+    const tabs = showCoachShell ? COACH_MAIN_TABS : TRAINEE_MAIN_TABS;
     if (showNutritionTab) return tabs;
     return tabs.filter(({ path }) => path !== '/nutrition');
-  }, [isCoach, showNutritionTab]);
-  const morePaths = isCoach ? COACH_MORE_PATHS : TRAINEE_MORE_PATHS;
+  }, [showCoachShell, showNutritionTab]);
+  const morePaths = showCoachShell
+    ? COACH_MORE_PATHS
+    : isCoach
+      ? PERSONAL_COACH_MORE_PATHS
+      : TRAINEE_MORE_PATHS;
 
   // Trainee chat deep-link target (resolved from active coaches). Coaches reach
   // chat via the dedicated הודעות tab, so this only fetches for trainees.
@@ -103,8 +111,8 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
   }, [unread, reduced]);
 
   const moreGroups = useMemo(
-    () => buildBottomNavMoreGroups(isCoach, traineeChatTarget),
-    [isCoach, traineeChatTarget]
+    () => buildBottomNavMoreGroups(showCoachShell, traineeChatTarget, isCoach),
+    [showCoachShell, traineeChatTarget, isCoach]
   );
 
   const handleMoreNavigate = useCallback(
@@ -139,7 +147,7 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
           >
             {mainTabs.map(({ path, label, icon }) => {
               const isActive = path === activeMainPath;
-              const tabBadge = isCoach && path === '/coach/messages' ? unread : 0;
+              const tabBadge = showCoachShell && path === '/coach/messages' ? unread : 0;
               return (
                 <li key={path} className="flex-1 h-full">
                   <Link
@@ -148,6 +156,7 @@ export const BottomNavBar = memo(function BottomNavBar({ showNutritionTab }: Bot
                     aria-label={tabBadge > 0 ? `${label} (${tabBadge} הודעות שלא נקראו)` : label}
                     onTouchStart={() => prefetchRoute(path)}
                     onMouseEnter={() => prefetchRoute(path)}
+                    onFocus={() => prefetchRoute(path)}
                     onClick={(e) => {
                       tapHaptic();
                       if (!isActive) return;

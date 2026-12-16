@@ -86,7 +86,9 @@ vi.mock('../settings/sections/CloudSyncDirectional', () => ({
 vi.mock('../settings/sections/CloudSyncSection', () => ({
   CloudSyncSection: () => <div data-testid="sync" />,
 }));
-vi.mock('../settings/sections/CoachSection', () => ({ CoachSection: () => null }));
+vi.mock('../settings/sections/CoachSection', () => ({
+  CoachSection: () => <div data-testid="coach" />,
+}));
 vi.mock('../settings/sections/DangerZoneSection', () => ({
   DangerZoneSection: () => <div data-testid="danger" />,
 }));
@@ -127,6 +129,7 @@ vi.mock('../settings/sections/WorkoutPrefsSection', () => ({
 import Settings from '../Settings';
 
 const DATA_DISCLOSURE = 'גיבוי, פרטיות ומחיקה';
+const COACH_DISCLOSURE = 'מצב מאמן וליווי';
 
 function renderSettings() {
   return render(
@@ -221,10 +224,30 @@ describe('Settings · guest', () => {
     expect(screen.getByTestId('notifications')).toHaveAttribute('data-signed-in', 'false');
   });
 
-  it('exposes exactly two disclosures', () => {
+  it('exposes exactly three disclosures (display, data, coach workspace)', () => {
     renderSettings();
 
-    expect(document.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
+    expect(document.querySelectorAll('button[aria-expanded]')).toHaveLength(3);
+  });
+});
+
+describe('Settings · coach workspace disclosure', () => {
+  it('keeps CoachSection collapsed by default so Section 1 stays free of coach clutter', () => {
+    renderSettings();
+
+    const trigger = screen.getByRole('button', { name: COACH_DISCLOSURE });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('coach')).toBeNull();
+  });
+
+  it('lazy-loads CoachSection when the מצב מאמן וליווי disclosure is expanded', async () => {
+    renderSettings();
+
+    const trigger = screen.getByRole('button', { name: COACH_DISCLOSURE });
+    await userEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByTestId('coach')).toBeInTheDocument();
   });
 });
 

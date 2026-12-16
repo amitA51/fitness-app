@@ -66,6 +66,10 @@ export const TRAINEE_MORE_PATHS: readonly string[] = [
   '/settings',
 ];
 
+// When a coach stays in Personal-First mode, the subtle /coach link lives inside
+// the "עוד" sheet, so visiting /coach lights up "עוד" rather than leaving no tab active.
+export const PERSONAL_COACH_MORE_PATHS: readonly string[] = [...TRAINEE_MORE_PATHS, '/coach'];
+
 // While a coach is in personal-training mode (/me and the shared personal
 // surfaces), the "עוד" tab reads as active — those screens live in its sheet.
 export const COACH_MORE_PATHS: readonly string[] = [
@@ -90,10 +94,11 @@ export function matchesBottomNavPath(pathname: string, path: string): boolean {
 }
 
 export function buildBottomNavMoreGroups(
-  isCoach: boolean,
-  traineeChatTarget: string | null
+  showCoachShell: boolean,
+  traineeChatTarget: string | null,
+  isCoachAccount = showCoachShell
 ): NavGroup[] {
-  if (isCoach) {
+  if (showCoachShell) {
     return [
       {
         kicker: 'האימון שלי',
@@ -140,11 +145,11 @@ export function buildBottomNavMoreGroups(
     ];
   }
 
-  return [
+  const groups: NavGroup[] = [
     {
       kicker: 'האימון שלי',
       items: [
-        { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles, subtitle: AI_COACH_SUBTITLE },
+        { path: '/templates', label: 'תבניות', icon: ClipboardList, subtitle: TEMPLATES_SUBTITLE },
         { path: '/form-lab', label: 'מעבדת טכניקה', icon: Camera, subtitle: FORM_LAB_SUBTITLE },
         {
           path: '/exercises',
@@ -152,6 +157,7 @@ export function buildBottomNavMoreGroups(
           icon: BookOpen,
           subtitle: EXERCISES_SUBTITLE,
         },
+        { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles, subtitle: AI_COACH_SUBTITLE },
         { path: '/cardio', label: 'אירובי וספורט', icon: Activity, subtitle: CARDIO_SUBTITLE },
         {
           path: '/program',
@@ -159,39 +165,50 @@ export function buildBottomNavMoreGroups(
           icon: CalendarDays,
           subtitle: PROGRAM_SUBTITLE,
         },
-        { path: '/templates', label: 'תבניות', icon: ClipboardList, subtitle: TEMPLATES_SUBTITLE },
       ],
     },
-    {
-      kicker: 'מאמן וקהילה',
+  ];
+
+  // Show the coach section only when a trainee actually has an active coach.
+  if (traineeChatTarget) {
+    groups.push({
+      kicker: 'מאמן',
       items: [
+        {
+          path: traineeChatTarget,
+          label: 'הודעות',
+          icon: MessageSquare,
+          subtitle: 'שיחה עם המאמן',
+        },
         {
           path: '/my-coach',
           label: 'המאמן שלי',
           icon: UserCog,
           subtitle: 'חיבור, תוכניות ומעקב',
         },
-        // Chat parity for trainees: deep-links into the (single) coach
-        // thread or the coaches list when there are several; carries the
-        // unread badge. Omitted when there's no coach to message yet.
-        ...(traineeChatTarget
-          ? [
-              {
-                path: traineeChatTarget,
-                label: 'הודעות',
-                icon: MessageSquare,
-                subtitle: 'שיחה עם המאמן',
-              },
-            ]
-          : []),
-        { path: '/community', label: 'קהילה', icon: Users, subtitle: COMMUNITY_SUBTITLE },
       ],
-    },
-    {
-      kicker: 'חשבון',
-      items: [{ path: '/settings', label: 'הגדרות', icon: Settings, subtitle: SETTINGS_SUBTITLE }],
-    },
-  ];
+    });
+  }
+
+  groups.push({
+    kicker: 'חשבון וקהילה',
+    items: [
+      { path: '/settings', label: 'הגדרות', icon: Settings, subtitle: SETTINGS_SUBTITLE },
+      { path: '/community', label: 'קהילה', icon: Users, subtitle: COMMUNITY_SUBTITLE },
+      ...(isCoachAccount
+        ? [
+            {
+              path: '/coach',
+              label: 'ניהול מאמן',
+              icon: UserCog,
+              subtitle: 'מרכז המאמן ומתאמנים',
+            },
+          ]
+        : []),
+    ],
+  });
+
+  return groups;
 }
 
 /**

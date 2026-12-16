@@ -7,12 +7,15 @@
 import { Suspense, lazy, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { COACH_INTENT_KEY } from '../appOnboarding';
+import { ActiveWorkoutResumeBanner } from '../components/dashboard/ActiveWorkoutResumeBanner';
 import { DashboardAlertStack } from '../components/dashboard/DashboardAlertStack';
 import { DashboardContentGrid } from '../components/dashboard/DashboardContentGrid';
+import { SectionTitle } from '../components/dashboard/DashboardCorePrimitives';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
 import { DashboardOverlaySheets } from '../components/dashboard/DashboardOverlaySheets';
 import { DashboardQuickActions } from '../components/dashboard/DashboardQuickActions';
 import { DashboardStartCta } from '../components/dashboard/DashboardStartCta';
+import { TemplateStrip } from '../components/dashboard/TemplateQuickStart';
 import { TodaysWorkoutCard } from '../components/dashboard/TodaysWorkoutCard';
 import { computeHomeStats, headerSubtitle } from '../components/dashboard/homeStats';
 import type { DashboardInsight } from '../components/dashboard/insightPicker';
@@ -231,6 +234,8 @@ export default function Dashboard() {
 
       <div className="page-shell page-shell--wide db-page-shell-offset">
         <div className="page-stack-loose">
+          <ActiveWorkoutResumeBanner />
+
           <TodaysWorkoutCard
             coachPlan={coachPlan}
             onHasScheduleChange={handleScheduleChange}
@@ -247,6 +252,16 @@ export default function Dashboard() {
               onOpenStartSheet={openStartSheet}
               quickActions={quickActionsStrip}
             />
+          )}
+
+          {!showSkeleton && !hasAnySession && sortedTemplates.length > 0 && (
+            <section className="section-block" aria-label="האימונים שלי">
+              <SectionTitle
+                text="האימונים שלי"
+                action={{ label: 'כל התבניות', onClick: goToTemplates }}
+              />
+              <TemplateStrip templates={sortedTemplates} onNavigate={handleNavigate} />
+            </section>
           )}
 
           <DashboardAlertStack
@@ -282,7 +297,6 @@ export default function Dashboard() {
               programActive={programActive}
               hasCoachSchedule={hasCoachSchedule}
               hasCoachIntent={hasCoachIntent}
-              coached={coachPlan.coached}
               onGoToHistory={goToHistory}
               onGoToStrength={goToStrength}
               onGoToTemplates={goToTemplates}

@@ -119,6 +119,7 @@ export const PreWorkoutLaunchpad = memo<PreWorkoutLaunchpadProps>(
       ripple,
       templates,
       selectedTemplateIdx,
+      recommendedTemplateIdx,
       restOverride,
       distanceGoals,
       recentMuscles,
@@ -149,6 +150,11 @@ export const PreWorkoutLaunchpad = memo<PreWorkoutLaunchpadProps>(
 
     const modeCfg = MODE_CONFIGS.find((c) => c.id === mode) ?? MODE_CONFIGS[0]!;
     const activeTemplate = templates[selectedTemplateIdx] ?? null;
+    const isRecommendedTemplate =
+      mode === 'strength' &&
+      recommendedTemplateIdx !== null &&
+      selectedTemplateIdx === recommendedTemplateIdx &&
+      activeTemplate !== null;
 
     const commitRestTime = useCallback(
       (nextSeconds: number) => {
@@ -286,6 +292,7 @@ export const PreWorkoutLaunchpad = memo<PreWorkoutLaunchpadProps>(
                   mode={mode}
                   modeCfg={modeCfg}
                   activeTemplate={activeTemplate}
+                  isRecommendedTemplate={isRecommendedTemplate}
                   lastWorkoutTimeLabel={lastWorkoutTimeLabel}
                   restSec={restSec}
                   dialDecreaseDisabled={

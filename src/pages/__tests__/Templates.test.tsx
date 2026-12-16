@@ -5,9 +5,14 @@ import type { WorkoutTemplate } from '../../types';
 import Templates from '../Templates';
 
 const mockUseTemplates = vi.fn();
+const mockPrefetchRoute = vi.fn();
 
 vi.mock('../templates/hooks/useTemplates', () => ({
   useTemplates: () => mockUseTemplates(),
+}));
+
+vi.mock('../../utils/routePrefetch', () => ({
+  prefetchRoute: (path: string) => mockPrefetchRoute(path),
 }));
 
 vi.mock('../../components/ai/SmartWorkoutBuilderSheet', () => ({
@@ -86,6 +91,7 @@ const renderTemplates = (initialUrl = '/templates') =>
 describe('Templates page', () => {
   beforeEach(() => {
     localStorage.clear();
+    mockPrefetchRoute.mockClear();
     mockUseTemplates.mockReset().mockReturnValue(baseHook());
   });
 
@@ -202,5 +208,59 @@ describe('Templates page', () => {
     expect(screen.queryByText('סינון לפי שריר: כתפיים')).not.toBeInTheDocument();
     expect(screen.getByText('Push A')).toBeInTheDocument();
     expect(screen.getByText('Legs A')).toBeInTheDocument();
+  });
+
+  it('marks the next-in-rotation template with "מומלץ הבא", shows LTR duration, and prefetches /workout on Start hover/touch/focus', () => {
+    const pushToday: WorkoutTemplate = {
+      ...makeTemplate('t1', 'Push A', false, 'Chest', 'לחיצת חזה'),
+      lastUsed: '2026-12-15T10:00:00Z',
+    };
+    const pullOldest: WorkoutTemplate = {
+      ...makeTemplate('t2', 'Pull A', false, 'Back', 'מתח'),
+      lastUsed: '2026-12-10T10:00:00Z',
+    };
+    mockUseTemplates.mockReturnValue({
+      ...baseHook(),
+      templates: [pushToday, pullOldest],
+      favorites: [],
+      regular: [pushToday, pullOldest],
+    });
+
+    renderTemplates();
+
+    const pullCard = screen.getByText('Pull A').closest('article');
+    const pushCard = screen.getByText('Push A').closest('article');
+    expect(pullCard).not.toBeNull();
+    expect(pushCard).not.toBeNull();
+
+    expect(within(pullCard as HTMLElement).getByText('מומלץ הבא')).toBeInTheDocument();
+    expect(within(pushCard as HTMLElement).queryByText('מומלץ הבא')).not.toBeInTheDocument();
+
+    const durationNum = within(pullCard as HTMLElement).getByText(/^~\d+$/);
+    expect(durationNum).toHaveAttribute('dir', 'ltr');
+    expect(durationNum.className).toContain('kinetic-number');
+
+    const startBtn = within(pullCard as HTMLElement).getByRole('button', {
+      name: 'התחלת אימון: Pull A',
+    });
+    fireEvent.mouseEnter(startBtn);
+    fireEvent.touchStart(startBtn);
+    fireEvent.focus(startBtn);
+    expect(mockPrefetchRoute).toHaveBeenCalledWith('/workout');
+    expect(mockPrefetchRoute).toHaveBeenCalledTimes(3);
+  });
+
+  it('omits the "מומלץ הבא" badge when fewer than 2 templates exist', () => {
+    const onlyTemplate = makeTemplate('t1', 'Push A', true, 'Chest', 'לחיצת חזה');
+    mockUseTemplates.mockReturnValue({
+      ...baseHook(),
+      templates: [onlyTemplate],
+      favorites: [onlyTemplate],
+      regular: [],
+    });
+
+    renderTemplates();
+
+    expect(screen.queryByText('מומלץ הבא')).not.toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import { useCoach } from '../../contexts/CoachContext';
 import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useIsAppAdmin } from '../../hooks/useIsAppAdmin';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
+import { useCoachWorkspaceEnabled } from '../../services/coach/coachWorkspacePrefs';
 import { prefetchRoute } from '../../utils/routePrefetch';
 import { safeJsonParse } from '../../utils/safeJson';
 import { parseUserProfile } from '../../utils/validation';
@@ -37,6 +38,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
 }: DesktopSidebarProps) {
   const location = useLocation();
   const { isCoach } = useCoach();
+  const coachWorkspaceEnabled = useCoachWorkspaceEnabled();
+  const showCoachShell = isCoach && coachWorkspaceEnabled;
   const settingsCtx = useOptionalSettings();
   const darkMode = settingsCtx?.settings.darkMode ?? false;
   const unread = useUnreadMessages();
@@ -85,8 +88,15 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   const showNutrition = NUTRITION_TRAINEE_UI_ENABLED || isAdmin;
 
   const groups = useMemo(
-    () => buildSidebarGroups({ isCoach, showNutrition, traineeChatTarget, unread }),
-    [isCoach, showNutrition, traineeChatTarget, unread]
+    () =>
+      buildSidebarGroups({
+        isCoach,
+        coachWorkspaceEnabled,
+        showNutrition,
+        traineeChatTarget,
+        unread,
+      }),
+    [isCoach, coachWorkspaceEnabled, showNutrition, traineeChatTarget, unread]
   );
 
   const isSettingsActive = matchesSidebarPath(location.pathname, '/settings');
@@ -114,7 +124,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       >
         {!collapsed && (
           <Link
-            to={isCoach ? '/coach' : '/'}
+            to={showCoachShell ? '/coach' : '/'}
+            onMouseEnter={() => prefetchRoute(showCoachShell ? '/coach' : '/')}
+            onFocus={() => prefetchRoute(showCoachShell ? '/coach' : '/')}
             className="flex items-center gap-2.5 min-w-0 focus-ring rounded-xl py-1 no-underline"
           >
             <span
@@ -176,6 +188,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         <Link
           to="/workout"
           onMouseEnter={() => prefetchRoute('/workout')}
+          onFocus={() => prefetchRoute('/workout')}
           aria-label="התחלת אימון"
           title={collapsed ? 'התחלת אימון' : undefined}
           className={`flex items-center justify-center gap-2 min-h-[44px] rounded-full text-sm font-semibold whitespace-nowrap no-underline transition-[transform,filter,box-shadow] duration-150 ease-out hover:brightness-[1.04] active:scale-[0.97] motion-reduce:active:scale-100 focus-ring ${
@@ -255,6 +268,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                     <Link
                       to={path}
                       onMouseEnter={() => prefetchRoute(path)}
+                      onFocus={() => prefetchRoute(path)}
                       aria-current={isActive ? 'page' : undefined}
                       aria-label={badge > 0 ? `${label} (${badge} הודעות שלא נקראו)` : label}
                       title={collapsed ? label : undefined}

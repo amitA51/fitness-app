@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../../services/coach/coachLinkState';
 
 // Hash anchor MyCoach scrolls to when a trainee with multiple coaches taps the
 // "הודעות" entry — lands them on the coaches list so they can pick a thread.
 const COACHES_LIST_HASH = '#coaches';
+
+const loadCoachLinkState = () =>
+  import('../../services/coach/coachLinkState').then(({ getCoachLinkState }) =>
+    getCoachLinkState()
+  );
 
 /**
  * Resolve the trainee's chat deep-link target from their active coaches:
@@ -26,8 +30,8 @@ export function useTraineeChatTarget(enabled: boolean): string | null {
       setCoachIds((prev) => (prev.length === 0 && ids.length === 0 ? prev : ids));
     };
 
-    const handleLinkChange = () => {
-      void getCoachLinkState()
+    const readLinkState = () => {
+      void loadCoachLinkState()
         .then((link) => {
           if (active && link) applyLink(link.coachIds);
         })
@@ -36,18 +40,12 @@ export function useTraineeChatTarget(enabled: boolean): string | null {
         });
     };
 
-    void getCoachLinkState()
-      .then((link) => {
-        if (active && link) applyLink(link.coachIds);
-      })
-      .catch(() => {
-        /* offline / pre-migration — keep chat entry hidden */
-      });
+    readLinkState();
 
-    window.addEventListener(COACH_LINK_STATE_EVENT, handleLinkChange);
+    window.addEventListener(COACH_LINK_STATE_EVENT, readLinkState);
     return () => {
       active = false;
-      window.removeEventListener(COACH_LINK_STATE_EVENT, handleLinkChange);
+      window.removeEventListener(COACH_LINK_STATE_EVENT, readLinkState);
     };
   }, [enabled]);
 

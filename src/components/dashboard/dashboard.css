@@ -14,6 +14,142 @@
   padding-top: 12px;
 }
 
+/* ── ActiveWorkoutResumeBanner (Instant 1-Tap Return) ─────────────────────── */
+@keyframes db-resume-live-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.db-resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-2xl);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface)),
+    color-mix(in srgb, var(--fs-accent) 6%, var(--fs-surface))
+  );
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 44%, var(--color-border));
+  box-shadow: var(--shadow-card), 0 10px 28px -14px rgba(var(--fs-accent-rgb), 0.32), inset 0 1px 0
+    var(--fs-surface-shine-subtle);
+}
+
+@media (max-width: 359px) {
+  .db-resume-banner {
+    flex-wrap: wrap;
+  }
+}
+
+.db-resume-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  text-align: start;
+}
+
+.db-resume-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fs-accent-text);
+}
+
+.db-resume-live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--fs-accent);
+  flex-shrink: 0;
+}
+
+.db-resume-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--fs-accent);
+  animation: db-resume-live-pulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.db-resume-title {
+  margin: 1px 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-optical-sizing: auto;
+  color: var(--fs-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-resume-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block-start: 2px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--fs-muted);
+}
+
+.db-resume-stat-strong {
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.db-resume-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--fs-accent);
+  color: var(--color-ink-on-accent);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transition: transform 140ms var(--ease-out), filter 150ms var(--ease-out), box-shadow 150ms
+    var(--ease-out);
+}
+
+.db-resume-cta:active {
+  transform: scale(0.98);
+}
+
 .db-start-cta-body {
   display: grid;
   gap: 4px;
@@ -761,14 +897,47 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  min-width: 200px;
-  min-height: 64px;
+  min-width: 236px;
+  min-height: 68px;
   flex-shrink: 0;
   scroll-snap-align: start;
   cursor: pointer;
   box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
   transition: transform 150ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms
     var(--ease-out);
+}
+
+@media (min-width: 1024px) {
+  .db-template-item {
+    min-width: 0;
+  }
+}
+
+.db-template-item--recommended {
+  border-color: color-mix(in srgb, var(--fs-accent) 48%, var(--color-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface)),
+    var(--fs-surface)
+  );
+  box-shadow: var(--shadow-card), inset 0 1px 0
+    color-mix(in srgb, var(--fs-accent) 32%, var(--fs-surface-shine-subtle));
+}
+
+.db-template-recommended-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface-2));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .db-template-title {
@@ -1854,7 +2023,8 @@
     background-color: var(--color-surface-hover);
   }
 
-  .db-program-cta:hover {
+  .db-program-cta:hover,
+  .db-resume-cta:hover {
     filter: brightness(1.04);
     transform: translateY(-1px);
   }
@@ -1877,6 +2047,12 @@
     background: var(--color-border-strong);
   }
 
+  .db-resume-banner,
+  .db-template-item--recommended {
+    background: var(--fs-surface);
+    border-color: var(--color-border-strong);
+  }
+
   .db-week-tray {
     background: var(--fs-surface-inset);
     border-color: var(--color-border-strong);
@@ -1886,13 +2062,36 @@
   .db-week-cardio-pill,
   .db-streak-today-pill,
   .db-streak-rest-pill,
-  .db-readiness-strip {
+  .db-readiness-strip,
+  .db-template-recommended-badge {
     background: var(--fs-surface-2);
     border-color: var(--color-border-strong);
   }
 }
 
 /* ── High Contrast & Reduced Motion Parity ─────────────────────────────────── */
+html.high-contrast .db-resume-banner,
+html.a11y-contrast-high .db-resume-banner,
+html.high-contrast .db-template-item--recommended,
+html.a11y-contrast-high .db-template-item--recommended {
+  background: var(--fs-surface);
+  border-width: 2px;
+  border-color: var(--fs-accent);
+  box-shadow: none;
+}
+
+html.high-contrast .db-resume-cta,
+html.a11y-contrast-high .db-resume-cta {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .db-template-recommended-badge,
+html.a11y-contrast-high .db-template-recommended-badge {
+  border-width: 2px;
+  border-color: var(--fs-accent);
+}
+
 html.high-contrast .db-week-hero,
 html.a11y-contrast-high .db-week-hero,
 html.high-contrast .db-streak-card,
@@ -1974,12 +2173,18 @@ html.a11y-contrast-high .db-qr-save-btn {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .db-resume-live-dot::after {
+    animation: none;
+    opacity: 0;
+  }
+
   .db-program-fill,
   .db-qr-meter-fill,
   .db-milestone-fill,
   .db-week-nav-btn,
   .db-template-more-btn,
   .db-program-cta,
+  .db-resume-cta,
   .db-qr-pill,
   .db-qr-step-btn,
   .db-qr-save-btn,
@@ -1996,14 +2201,22 @@ html.a11y-contrast-high .db-qr-save-btn {
   .db-find-coach-link:hover,
   .db-template-item:hover,
   .db-program-cta:hover,
+  .db-resume-cta:hover,
   .db-week-nav-btn:active:not(:disabled),
   .db-template-more-btn:active,
   .db-program-cta:active,
+  .db-resume-cta:active,
   .db-qr-pill:active,
   .db-qr-step-btn:active:not(:disabled),
   .db-qr-save-btn:active:not(:disabled) {
     transform: none;
   }
+}
+
+html.reduce-motion .db-resume-live-dot::after,
+html.a11y-reduce-motion .db-resume-live-dot::after {
+  animation: none;
+  opacity: 0;
 }
 
 html.reduce-motion .db-program-fill,
@@ -2018,6 +2231,8 @@ html.reduce-motion .db-template-more-btn,
 html.a11y-reduce-motion .db-template-more-btn,
 html.reduce-motion .db-program-cta,
 html.a11y-reduce-motion .db-program-cta,
+html.reduce-motion .db-resume-cta,
+html.a11y-reduce-motion .db-resume-cta,
 html.reduce-motion .db-qr-pill,
 html.a11y-reduce-motion .db-qr-pill,
 html.reduce-motion .db-qr-step-btn,
@@ -2047,12 +2262,16 @@ html.reduce-motion .db-template-item:hover,
 html.a11y-reduce-motion .db-template-item:hover,
 html.reduce-motion .db-program-cta:hover,
 html.a11y-reduce-motion .db-program-cta:hover,
+html.reduce-motion .db-resume-cta:hover,
+html.a11y-reduce-motion .db-resume-cta:hover,
 html.reduce-motion .db-week-nav-btn:active:not(:disabled),
 html.a11y-reduce-motion .db-week-nav-btn:active:not(:disabled),
 html.reduce-motion .db-template-more-btn:active,
 html.a11y-reduce-motion .db-template-more-btn:active,
 html.reduce-motion .db-program-cta:active,
 html.a11y-reduce-motion .db-program-cta:active,
+html.reduce-motion .db-resume-cta:active,
+html.a11y-reduce-motion .db-resume-cta:active,
 html.reduce-motion .db-qr-pill:active,
 html.a11y-reduce-motion .db-qr-pill:active,
 html.reduce-motion .db-qr-step-btn:active:not(:disabled),

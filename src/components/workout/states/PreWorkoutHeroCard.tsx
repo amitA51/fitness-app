@@ -11,6 +11,7 @@ export interface PreWorkoutHeroCardProps {
   mode: LaunchMode;
   modeCfg: ModeConfig;
   activeTemplate: WorkoutTemplate | null;
+  isRecommendedTemplate?: boolean | undefined;
   lastWorkoutTimeLabel: string;
   hasCardioBaseline: boolean;
   strengthProgress: number;
@@ -38,6 +39,7 @@ export const PreWorkoutHeroCard: React.FC<PreWorkoutHeroCardProps> = ({
   mode,
   modeCfg,
   activeTemplate,
+  isRecommendedTemplate = false,
   lastWorkoutTimeLabel,
   hasCardioBaseline,
   strengthProgress,
@@ -57,11 +59,18 @@ export const PreWorkoutHeroCard: React.FC<PreWorkoutHeroCardProps> = ({
 }) => (
   <section data-atmo={modeCfg.tone} className="atmo-hero-card" aria-label="תצוגת אימון נבחר">
     <div className="flex items-center justify-between gap-2 mb-1">
-      <span className="atmo-pill">
-        {mode === 'strength' ? activeTemplate?.name || 'אימון חופשי' : 'יעד מרחק'}
-      </span>
+      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+        <span className="atmo-pill truncate max-w-full">
+          {mode === 'strength' ? activeTemplate?.name || 'אימון חופשי' : 'יעד מרחק'}
+        </span>
+        {mode === 'strength' && isRecommendedTemplate && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold leading-none whitespace-nowrap bg-[color-mix(in_srgb,var(--fs-accent)_16%,var(--fs-surface))] border border-[color-mix(in_srgb,var(--fs-accent)_42%,transparent)] text-[var(--fs-accent-text)] [html.high-contrast_&]:bg-[var(--fs-surface)] [html.high-contrast_&]:border-[1.5px] [html.high-contrast_&]:border-[var(--fs-accent)] [html.a11y-contrast-high_&]:bg-[var(--fs-surface)] [html.a11y-contrast-high_&]:border-[1.5px] [html.a11y-contrast-high_&]:border-[var(--fs-accent)]">
+            מומלץ הבא
+          </span>
+        )}
+      </div>
       <span
-        className="text-xs font-semibold"
+        className="text-xs font-semibold shrink-0"
         style={{ fontFamily: 'var(--font-body)', color: 'var(--atmo-text)' }}
       >
         {mode === 'strength'

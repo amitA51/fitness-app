@@ -80,3 +80,30 @@
     // Ignore unavailable storage or malformed JSON.
   }
 })();
+
+// Non-blocking Google Fonts activation: flips #sparkos-fonts from media="print"
+// to "all" once loaded without inline onload handlers (stays CSP script-src 'self').
+(() => {
+  let hooked = false;
+  const activateFonts = () => {
+    const fontLink = document.getElementById('sparkos-fonts');
+    if (!fontLink || fontLink.media === 'all') return;
+    if (fontLink.sheet) {
+      fontLink.media = 'all';
+      return;
+    }
+    if (hooked) return;
+    hooked = true;
+    fontLink.addEventListener(
+      'load',
+      () => {
+        fontLink.media = 'all';
+      },
+      { once: true }
+    );
+  };
+  activateFonts();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', activateFonts, { once: true });
+  }
+})();

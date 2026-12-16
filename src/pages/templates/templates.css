@@ -302,6 +302,25 @@ html.dark .tpl-toolbar-action-btn.cta-secondary {
   transition: transform 150ms var(--ease-out), border-color 150ms ease;
 }
 
+.tpl-card--recommended {
+  border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+}
+
+.tpl-card-next-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 42%, transparent);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tpl-card:hover {
     transform: translateY(-2px);
@@ -968,6 +987,18 @@ html.high-contrast .tpl-pack-card,
 html.a11y-contrast-high .tpl-pack-card {
   border: 2px solid var(--color-border);
   box-shadow: none;
+}
+
+html.high-contrast .tpl-card--recommended,
+html.a11y-contrast-high .tpl-card--recommended {
+  border: 2px solid var(--fs-accent);
+}
+
+html.high-contrast .tpl-card-next-badge,
+html.a11y-contrast-high .tpl-card-next-badge {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--fs-accent);
+  color: var(--fs-accent-text);
 }
 
 html.high-contrast .tpl-card-start-btn,

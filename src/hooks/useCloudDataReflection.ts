@@ -21,7 +21,6 @@
 import { useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
-import { getCoachLinkState } from '../services/coach/coachLinkState';
 import type { UserTableChange } from '../services/coach/realtime';
 import {
   emitNutritionUpdated,
@@ -200,7 +199,9 @@ export function useCloudDataReflection(): void {
     // cheap; an unknown answer (offline) leaves the channels as they are.
     const syncSubscriptions = async () => {
       const seq = ++syncSeq;
-      const link = await getCoachLinkState().catch(() => null);
+      const link = await import('../services/coach/coachLinkState')
+        .then(({ getCoachLinkState }) => getCoachLinkState())
+        .catch(() => null);
       if (cancelled || seq !== syncSeq || link === null) return;
       const wanted = link.coachIds.length > 0;
       if (wanted && !unsubscribers) await subscribe(seq);

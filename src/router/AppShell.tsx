@@ -30,6 +30,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useStravaAutoSync } from '../hooks/useStravaAutoSync';
 import { getPendingInviteRedirect } from '../services/authContinuation';
 import { getPlatform, isNativePlatform } from '../utils/platform';
+import { scheduleIdlePrefetch } from '../utils/routePrefetch';
 import { cn } from '../utils/styles';
 import { pageLoaderVariant, routeSlideOffset } from './routerHelpers';
 import { useNavigationAccessibility } from './useNavigationAccessibility';
@@ -145,6 +146,13 @@ export function AppShell({ RoutesView }: AppShellProps) {
     if (isWorkoutActive) {
       setCommandPaletteOpen(false);
     }
+  }, [isWorkoutActive]);
+
+  // Predictively warm top solo-training route chunks during post-paint idle slices
+  // so navigating to Workout, Templates, or Progress opens without chunk wait.
+  useEffect(() => {
+    if (isWorkoutActive) return;
+    return scheduleIdlePrefetch();
   }, [isWorkoutActive]);
 
   // Lightweight global shortcut + custom-event listeners stay mounted in AppShell

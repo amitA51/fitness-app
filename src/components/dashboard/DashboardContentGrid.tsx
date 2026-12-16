@@ -5,7 +5,7 @@ import type { TrainingLoadResult } from '../../services/trainingLoadService';
 import type { PersonalRecord, WorkoutSession, WorkoutTemplate } from '../../types';
 import { datedEfforts } from '../../utils/cardio/stats';
 import { DashboardBentoPair } from './DashboardBentoPair';
-import { FindCoachCard, InsightErrorChip, SectionTitle } from './DashboardCorePrimitives';
+import { InsightErrorChip, SectionTitle } from './DashboardCorePrimitives';
 import { InsightCard } from './InsightCard';
 import { LastWorkoutCard } from './LastWorkoutCard';
 import { NextMilestoneCard } from './NextMilestoneCard';
@@ -76,7 +76,6 @@ interface DashboardContentGridProps {
   programActive: boolean;
   hasCoachSchedule: boolean;
   hasCoachIntent: boolean;
-  coached: boolean;
   onGoToHistory: () => void;
   onGoToStrength: () => void;
   onGoToTemplates: () => void;
@@ -104,7 +103,6 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
   programActive,
   hasCoachSchedule,
   hasCoachIntent,
-  coached,
   onGoToHistory,
   onGoToStrength,
   onGoToTemplates,
@@ -142,8 +140,26 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
         </div>
       )}
 
-      {/* Primary desktop column (8/12): Weekly progress, last workout, quick-start templates */}
+      {/* Primary desktop column (8/12): Saved workouts first, then weekly progress & recaps */}
       <div className="flex flex-col gap-5 lg:col-span-8 min-w-0">
+        {templatesError ? (
+          <section className="section-block" aria-label="האימונים שלי">
+            <SectionTitle
+              text="האימונים שלי"
+              action={{ label: 'כל התבניות', onClick: onGoToTemplates }}
+            />
+            <InsightErrorChip message="לא הצלחנו לטעון את התבניות" onRetry={onReloadTemplates} />
+          </section>
+        ) : sortedTemplates.length > 0 ? (
+          <section className="section-block" aria-label="האימונים שלי">
+            <SectionTitle
+              text="האימונים שלי"
+              action={{ label: 'כל התבניות', onClick: onGoToTemplates }}
+            />
+            <TemplateStrip templates={sortedTemplates} onNavigate={onNavigate} />
+          </section>
+        ) : null}
+
         <WeekHero
           sessions={homeStats.thisWeek}
           target={homeStats.target}
@@ -180,27 +196,9 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
         />
 
         {homeStats.lastWorkout && <LastWorkoutCard recap={homeStats.lastWorkout} />}
-
-        {templatesError ? (
-          <section className="section-block">
-            <SectionTitle
-              text="תבניות"
-              action={{ label: 'כל התבניות', onClick: onGoToTemplates }}
-            />
-            <InsightErrorChip message="לא הצלחנו לטעון את התבניות" onRetry={onReloadTemplates} />
-          </section>
-        ) : sortedTemplates.length > 0 ? (
-          <section className="section-block">
-            <SectionTitle
-              text="תבניות"
-              action={{ label: 'כל התבניות', onClick: onGoToTemplates }}
-            />
-            <TemplateStrip templates={sortedTemplates} onNavigate={onNavigate} />
-          </section>
-        ) : null}
       </div>
 
-      {/* Secondary desktop rail (4/12): Plan, Streak, PRs & Readiness, Insight, Coach */}
+      {/* Secondary desktop rail (4/12): Plan, Streak, PRs & Readiness, Insight */}
       <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
         {cardioFirst && runningRowNode}
         {programActive && !hasCoachSchedule && <ProgramCard />}
@@ -225,12 +223,10 @@ export const DashboardContentGrid = memo(function DashboardContentGrid({
 
         {!programActive && !hasCoachSchedule && <ProgramCard />}
 
-        {hasCoachIntent ? (
+        {hasCoachIntent && (
           <Suspense fallback={null}>
             <LazyCoachIntentEntry />
           </Suspense>
-        ) : (
-          <FindCoachCard coached={coached} />
         )}
       </div>
     </div>

@@ -211,6 +211,70 @@ export function estimateTemplateMinutes(template: WorkoutTemplate, restSec: numb
   return Math.max(15, Math.round((totalSets * secPerSet) / 60 / 5) * 5);
 }
 
+function parseLastUsedMs(lastUsed: string | null | undefined): number | null {
+  if (!lastUsed) return null;
+  const ms = new Date(lastUsed).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Pick the next template due in rotation for solo training:
+ * - Returns `0` when fewer than 2 templates exist.
+ * - Prefers playable templates (with exercises) when mixed with empty drafts.
+ * - If 2+ playable templates are starred, rotates within those favorites.
+ * - Prefers never-used templates first once at least one template has been used.
+ * - Otherwise picks the template with the oldest `lastUsed` relative to `nowMs`.
+ */
+export function pickNextRotationTemplateIndex(
+  templates: readonly WorkoutTemplate[],
+  nowMs: number = Date.now()
+): number {
+  if (templates.length <= 1) return 0;
+
+  const indexed = templates.map((template, index) => ({
+    index,
+    template,
+    hasExercises: (template.exercises?.length ?? 0) > 0,
+    lastUsedMs: parseLastUsedMs(template.lastUsed),
+  }));
+
+  const playable = indexed.filter((item) => item.hasExercises);
+  const basePool = playable.length > 0 ? playable : indexed;
+  const firstBase = basePool[0];
+  if (basePool.length <= 1 || !firstBase) return firstBase?.index ?? 0;
+
+  const favPool = basePool.filter((item) => item.template.isFavorite);
+  const pool = favPool.length >= 2 ? favPool : basePool;
+  const firstInPool = pool[0];
+  if (!firstInPool) return 0;
+
+  const used = pool.filter(
+    (item): item is (typeof pool)[number] & { lastUsedMs: number } => item.lastUsedMs !== null
+  );
+  if (used.length === 0) {
+    return firstInPool.index;
+  }
+
+  const neverUsed = pool.find((item) => item.lastUsedMs === null);
+  if (neverUsed) {
+    return neverUsed.index;
+  }
+
+  const [firstUsed, ...restUsed] = used;
+  if (!firstUsed) return firstInPool.index;
+
+  let bestIdx = firstUsed.index;
+  let maxAgeMs = nowMs - firstUsed.lastUsedMs;
+  for (const item of restUsed) {
+    const ageMs = nowMs - item.lastUsedMs;
+    if (ageMs > maxAgeMs) {
+      maxAgeMs = ageMs;
+      bestIdx = item.index;
+    }
+  }
+  return bestIdx;
+}
+
 export function computeCardioBaselines(
   sessions: readonly WorkoutSession[]
 ): Record<CardioLaunchMode, CardioBaseline | null> {
@@ -259,6 +323,7 @@ export interface PreWorkoutState {
   ripple: RippleState | null;
   templates: WorkoutTemplate[];
   selectedTemplateIdx: number;
+  recommendedTemplateIdx: number | null;
   restOverride: { base: number; value: number } | null;
   distanceGoals: Record<CardioLaunchMode, number>;
   recentMuscles: MuscleGroupLastTrained[];
@@ -291,6 +356,7 @@ export function createInitialPreWorkoutState(): PreWorkoutState {
     ripple: null,
     templates: [],
     selectedTemplateIdx: 0,
+    recommendedTemplateIdx: null,
     restOverride: null,
     distanceGoals: loadSavedDistanceGoals(),
     recentMuscles: [],
@@ -327,16 +393,20 @@ export function preWorkoutReducer(
       persistDistanceGoals(updated);
       return { ...state, distanceGoals: updated };
     }
-    case 'HYDRATE_HISTORY':
+    case 'HYDRATE_HISTORY': {
+      const nextIdx = pickNextRotationTemplateIndex(action.templates);
       return {
         ...state,
         templates: action.templates,
+        selectedTemplateIdx: nextIdx,
+        recommendedTemplateIdx: action.templates.length >= 2 ? nextIdx : null,
         recentMuscles: action.recentMuscles,
         lastWorkout: action.lastWorkout,
         cardioBaselines: action.cardioBaselines,
         workoutStreak: action.workoutStreak,
         bodyWeightKg: action.bodyWeightKg ?? state.bodyWeightKg,
       };
+    }
   }
 }
 

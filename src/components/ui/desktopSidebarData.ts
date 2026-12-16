@@ -77,13 +77,21 @@ export function matchesSidebarPath(pathname: string, path: string): boolean {
 
 export function buildSidebarGroups(params: {
   isCoach: boolean;
+  coachWorkspaceEnabled?: boolean;
   showNutrition: boolean;
   traineeChatTarget: string | null;
   unread: number;
 }): SidebarGroup[] {
-  const { isCoach, showNutrition, traineeChatTarget, unread } = params;
+  const {
+    isCoach,
+    coachWorkspaceEnabled = false,
+    showNutrition,
+    traineeChatTarget,
+    unread,
+  } = params;
+  const showCoachShell = isCoach && coachWorkspaceEnabled;
 
-  if (isCoach) {
+  if (showCoachShell) {
     return [
       {
         id: 'coach',
@@ -114,17 +122,35 @@ export function buildSidebarGroups(params: {
     ];
   }
 
+  const secondaryItems: SidebarItem[] = [
+    ...(traineeChatTarget
+      ? [
+          {
+            path: traineeChatTarget,
+            label: 'הודעות',
+            icon: MessageSquare,
+            badge: unread,
+          },
+          { path: '/my-coach', label: 'המאמן שלי', icon: UserCog },
+        ]
+      : []),
+    { path: '/community', label: 'קהילה', icon: Users },
+    ...(isCoach ? [{ path: '/coach', label: 'מרכז המאמן', icon: UserCog }] : []),
+  ];
+
+  const secondaryLabel = traineeChatTarget ? 'מאמן וקהילה' : isCoach ? 'עוד' : 'קהילה';
+
   return [
     {
       id: 'primary',
-      label: 'אימון ומעקב',
+      label: 'האימונים שלי',
       items: [
         { path: '/', label: 'בית', icon: LayoutDashboard },
-        { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
+        { path: '/templates', label: 'תבניות אימון', icon: ClipboardList },
         { path: '/form-lab', label: 'מעבדת טכניקה', icon: Camera },
         { path: '/exercises', label: 'ספריית תרגילים', icon: BookOpen },
         { path: '/progress', label: 'התקדמות וסטטיסטיקות', icon: TrendingUp },
-        { path: '/templates', label: 'תבניות אימון', icon: ClipboardList },
+        { path: '/ai-coach', label: 'מאמן AI', icon: Sparkles },
         { path: '/program', label: 'תוכנית 12 שבועות', icon: CalendarDays },
         { path: '/cardio', label: 'אירובי וספורט', icon: Activity },
         ...(showNutrition ? [{ path: '/nutrition', label: 'תזונה', icon: UtensilsCrossed }] : []),
@@ -132,21 +158,8 @@ export function buildSidebarGroups(params: {
     },
     {
       id: 'social',
-      label: 'מאמן וקהילה',
-      items: [
-        { path: '/my-coach', label: 'המאמן שלי', icon: UserCog },
-        ...(traineeChatTarget
-          ? [
-              {
-                path: traineeChatTarget,
-                label: 'הודעות',
-                icon: MessageSquare,
-                badge: unread,
-              },
-            ]
-          : []),
-        { path: '/community', label: 'קהילה', icon: Users },
-      ],
+      label: secondaryLabel,
+      items: secondaryItems,
     },
   ];
 }

@@ -85,6 +85,9 @@ describe('CoachContext role SSOT', () => {
 
     await waitFor(() => expect(screen.getByTestId('role')).toHaveTextContent('trainee'));
     expect(screen.getByTestId('isCoach')).toHaveTextContent('false');
+    // Solo trainees skip coach_profiles + coach_subscriptions queries on cold boot.
+    expect(getMyCoachProfile).not.toHaveBeenCalled();
+    expect(getMySubscription).not.toHaveBeenCalled();
   });
 
   it('falls back to coach_profiles existence when the profile read fails', async () => {
@@ -248,6 +251,9 @@ describe('CoachContext — no client-side view mode', () => {
 
     await waitFor(() => expect(screen.getByTestId('role')).toHaveTextContent('trainee'));
     expect(screen.getByTestId('isCoach')).toHaveTextContent('false');
+    // Solo trainees skip coach_profiles + coach_subscriptions queries on cold boot.
+    expect(getMyCoachProfile).not.toHaveBeenCalled();
+    expect(getMySubscription).not.toHaveBeenCalled();
   });
 
   it('cannot be demoted by a leftover local view preference (coach stays coach)', async () => {

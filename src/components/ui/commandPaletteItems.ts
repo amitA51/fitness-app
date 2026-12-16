@@ -44,6 +44,8 @@ export interface BuildCommandItemsParams {
   onClose: () => void;
   onOpenShortcuts?: () => void;
   isCoach: boolean;
+  coachWorkspaceEnabled?: boolean;
+  hasActiveCoach?: boolean;
   darkMode: boolean;
   onToggleTheme?: () => void;
   canInstallPwa: boolean;
@@ -56,12 +58,15 @@ export function buildCommandPaletteItems({
   onClose,
   onOpenShortcuts,
   isCoach,
+  coachWorkspaceEnabled = false,
+  hasActiveCoach = false,
   darkMode,
   onToggleTheme,
   canInstallPwa,
   onInstallPwa,
   templates,
 }: BuildCommandItemsParams): CommandItem[] {
+  const showCoachShell = isCoach && coachWorkspaceEnabled;
   const quick: CommandItem[] = [
     {
       id: 'start-workout',
@@ -163,8 +168,17 @@ export function buildCommandPaletteItems({
     run: () => go(`/workout/${tpl.id}`),
   }));
 
-  const coachNavItems: CommandItem[] = isCoach
+  const coachTailItems: CommandItem[] = showCoachShell
     ? [
+        {
+          id: 'nav-coach',
+          group: 'ניווט',
+          label: 'מתאמנים',
+          subtitle: 'רשימת המתאמנים והמעקב',
+          keywords: 'מאמן מתאמנים coach clients',
+          icon: Users,
+          run: () => go('/coach/clients'),
+        },
         {
           id: 'nav-coach-messages',
           group: 'ניווט',
@@ -202,26 +216,50 @@ export function buildCommandPaletteItems({
           run: () => go('/coach/invites'),
         },
       ]
-    : [];
+    : isCoach
+      ? [
+          {
+            id: 'nav-coach-center',
+            group: 'ניווט',
+            label: 'מרכז המאמן',
+            subtitle: 'מתאמנים, תוכניות והודעות',
+            keywords: 'מאמן מרכז המאמן מתאמנים coach clients dashboard',
+            icon: UserCog,
+            run: () => go('/coach'),
+          },
+        ]
+      : hasActiveCoach
+        ? [
+            {
+              id: 'nav-coach',
+              group: 'ניווט',
+              label: 'המאמן שלי',
+              subtitle: 'חיבור למאמן, תוכניות והודעות',
+              keywords: 'מאמן המאמן שלי coach',
+              icon: UserCog,
+              run: () => go('/my-coach'),
+            },
+          ]
+        : [];
 
   const navItems: CommandItem[] = [
     {
       id: 'nav-home',
       group: 'ניווט',
-      label: isCoach ? 'מרכז המאמן' : 'בית',
+      label: showCoachShell ? 'מרכז המאמן' : 'בית',
       subtitle: 'לוח הבקרה הראשי',
       keywords: 'בית דשבורד לוח בקרה home dashboard',
       icon: LayoutDashboard,
-      run: () => go(isCoach ? '/coach' : '/'),
+      run: () => go(showCoachShell ? '/coach' : '/'),
     },
     {
-      id: 'nav-ai-coach',
+      id: 'nav-templates',
       group: 'ניווט',
-      label: 'מאמן AI',
-      subtitle: 'ניתוח עומס, התאוששות ושאלות לפי הנתונים שלכם',
-      keywords: 'מאמן ai בינה מלאכותית שיחה צאט שאלה עומס התאוששות coach assistant',
-      icon: Sparkles,
-      run: () => go('/ai-coach'),
+      label: 'תבניות אימון',
+      subtitle: 'ניהול ויצירת תבניות לשימוש חוזר',
+      keywords: 'תבניות תרגילים templates',
+      icon: ClipboardList,
+      run: () => go('/templates'),
     },
     {
       id: 'nav-form-lab',
@@ -253,13 +291,13 @@ export function buildCommandPaletteItems({
       run: () => go('/progress'),
     },
     {
-      id: 'nav-templates',
+      id: 'nav-ai-coach',
       group: 'ניווט',
-      label: 'תבניות אימון',
-      subtitle: 'ניהול ויצירת תבניות לשימוש חוזר',
-      keywords: 'תבניות תרגילים templates',
-      icon: ClipboardList,
-      run: () => go('/templates'),
+      label: 'מאמן AI',
+      subtitle: 'ניתוח עומס, התאוששות ושאלות לפי הנתונים שלכם',
+      keywords: 'מאמן ai בינה מלאכותית שיחה צאט שאלה עומס התאוששות coach assistant',
+      icon: Sparkles,
+      run: () => go('/ai-coach'),
     },
     {
       id: 'nav-program',
@@ -279,16 +317,6 @@ export function buildCommandPaletteItems({
       icon: Activity,
       run: () => go('/cardio'),
     },
-    {
-      id: 'nav-coach',
-      group: 'ניווט',
-      label: isCoach ? 'מתאמנים' : 'המאמן שלי',
-      subtitle: isCoach ? 'רשימת המתאמנים והמעקב' : 'חיבור למאמן, תוכניות והודעות',
-      keywords: 'מאמן מתאמנים coach clients',
-      icon: isCoach ? Users : UserCog,
-      run: () => go(isCoach ? '/coach/clients' : '/my-coach'),
-    },
-    ...coachNavItems,
     {
       id: 'nav-community',
       group: 'ניווט',
@@ -316,6 +344,7 @@ export function buildCommandPaletteItems({
       icon: Settings,
       run: () => go('/settings'),
     },
+    ...coachTailItems,
   ];
 
   return [...quick, ...templateItems, ...navItems];

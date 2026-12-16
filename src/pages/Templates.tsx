@@ -7,6 +7,7 @@ import { AnimatePresence, m } from 'framer-motion';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/ui/PageHeader';
+import { pickNextRotationTemplateIndex } from '../components/workout/states/preWorkoutHelpers';
 import { translateMuscle } from '../constants/muscleNames';
 import { useMountWhileOpen } from '../hooks/useMountWhileOpen';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -211,6 +212,14 @@ export default function Templates() {
     [filteredFavorites, filteredRegular]
   );
 
+  const recommendedTemplateId = useMemo(() => {
+    const ordered = [...favorites, ...regular];
+    if (ordered.length < 2) return null;
+    const nextIdx = pickNextRotationTemplateIndex(ordered);
+    const picked = ordered[nextIdx];
+    return picked && picked.exercises.length > 0 ? picked.id : null;
+  }, [favorites, regular]);
+
   const openSmartBuilder = useCallback(() => setActiveSheet('smartBuilder'), []);
   const openStarterPacks = useCallback(() => setActiveSheet('starterPacks'), []);
   const closeActiveSheet = useCallback(() => setActiveSheet('none'), []);
@@ -282,6 +291,7 @@ export default function Templates() {
             <TemplateList
               favorites={filteredFavorites}
               regular={filteredRegular}
+              recommendedTemplateId={recommendedTemplateId}
               deletingIds={deletingIds}
               favoritingIds={favoritingIds}
               onStart={handleStartTemplate}

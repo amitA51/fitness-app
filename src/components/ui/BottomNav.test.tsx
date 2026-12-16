@@ -1,20 +1,22 @@
 // ============================================================================
-// BottomNav — role-branched navigation tests
-// Trainee: בית/אימון/התקדמות + sheet(המאמן שלי, הגדרות). The תזונה tab is
-//          hidden while NUTRITION_TRAINEE_UI_ENABLED is off (see
-//          constants/featureFlags.ts) — an app admin still gets it.
-// Coach:   בית/מתאמנים/הודעות/תוכניות + sheet(האימונים שלי, הגדרות);
-//          unread badge moves from "עוד" to the הודעות tab.
+// BottomNav — Personal-First default + opt-in Coach Workspace shell tests
+// Personal-First (default for trainees AND coaches):
+//   בית/אימון/התקדמות (+ תזונה for app admins) + sheet with תבניות first;
+//   coach section omitted unless trainee has an active coach; coach accounts
+//   get one subtle bottom row "ניהול מאמן" -> /coach.
+// Coach Workspace (isCoach && coachWorkspaceEnabled):
+//   בית/מתאמנים/הודעות/תוכניות + sheet(האימונים שלי, הגדרות);
+//   unread badge moves from "עוד" to the הודעות tab.
 // ============================================================================
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCoachWorkspaceEnabled } from '../../services/coach/coachWorkspacePrefs';
+import { prefetchRoute } from '../../utils/routePrefetch';
 import BottomNav from './BottomNav';
 
-// BottomNav branches on the SERVER role (isCoach, from profiles.role) — there is
-// no client-side view preference. mockIsCoach drives that role here.
 let mockIsCoach = false;
 vi.mock('../../contexts/CoachContext', () => ({
   useCoach: () => ({
@@ -23,15 +25,12 @@ vi.mock('../../contexts/CoachContext', () => ({
   }),
 }));
 
-// app_admins membership — the only thing that still surfaces the תזונה tab
-// while the nutrition surface is hidden.
 let mockIsAppAdmin = false;
 const useIsAppAdminSpy = vi.fn(() => ({ isAdmin: mockIsAppAdmin, loading: false }));
 vi.mock('../../hooks/useIsAppAdmin', () => ({
   useIsAppAdmin: () => useIsAppAdminSpy(),
 }));
 
-// The coach-link probe the chat entry reads (shared with the unread badge).
 let mockCoachIds: string[] = [];
 vi.mock('../../services/coach/coachLinkState', () => ({
   getCoachLinkState: async () => ({
@@ -42,7 +41,6 @@ vi.mock('../../services/coach/coachLinkState', () => ({
   }),
 }));
 
-// Who is signed in, as stored on the device — keys the app_admins answer.
 let mockStoredUserId: string | null = null;
 vi.mock('../../lib/supabase', () => ({
   readStoredAuthSession: () => (mockStoredUserId ? { user: { id: mockStoredUserId } } : null),
@@ -70,6 +68,7 @@ const renderNav = (initialPath = '/') =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mockIsCoach = false;
   mockIsAppAdmin = false;
   mockUnread = 0;
@@ -77,16 +76,28 @@ beforeEach(() => {
   mockStoredUserId = null;
 });
 
-describe('BottomNav per role', () => {
-  it('renders the trainee tab set for trainees, without the hidden תזונה tab', () => {
+describe('BottomNav Personal-First default', () => {
+  it('renders the personal tab set for trainees, without the hidden תזונה tab', () => {
     renderNav('/');
 
-    expect(screen.getByRole('link', { name: 'בית' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'אימון' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'התקדמות' })).toBeInTheDocument();
-    // Hidden while the owner decides whether the nutrition feature stays.
+    expect(screen.getByRole('link', { name: 'בית' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'אימון' })).toHaveAttribute('href', '/workout');
+    expect(screen.getByRole('link', { name: 'התקדמות' })).toHaveAttribute('href', '/progress');
     expect(screen.queryByRole('link', { name: 'תזונה' })).toBeNull();
     expect(screen.queryByRole('link', { name: /מתאמנים/ })).toBeNull();
+  });
+
+  it('keeps personal tabs by default even for a coach account when Coach Workspace is off', () => {
+    mockIsCoach = true;
+    mockUnread = 4;
+    renderNav('/');
+
+    expect(screen.getByRole('link', { name: 'בית' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'אימון' })).toHaveAttribute('href', '/workout');
+    expect(screen.getByRole('link', { name: 'התקדמות' })).toHaveAttribute('href', '/progress');
+    expect(screen.queryByRole('link', { name: 'מתאמנים' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'תוכניות' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'עוד' })).toBeInTheDocument();
   });
 
   it('keeps the תזונה tab for an app admin so the screen stays reachable', () => {
@@ -96,8 +107,70 @@ describe('BottomNav per role', () => {
     expect(screen.getByRole('link', { name: 'תזונה' })).toHaveAttribute('href', '/nutrition');
   });
 
-  it('renders the coach tab set for coaches', () => {
+  it('prefetches route on keyboard focus as well as hover', () => {
+    renderNav('/');
+
+    fireEvent.focus(screen.getByRole('link', { name: 'התקדמות' }));
+    expect(prefetchRoute).toHaveBeenCalledWith('/progress');
+  });
+
+  it('keeps the unread badge on עוד for trainees', () => {
+    mockUnread = 2;
+    renderNav('/');
+
+    expect(screen.getByRole('button', { name: 'עוד (2 הודעות שלא נקראו)' })).toBeInTheDocument();
+  });
+
+  it('puts תבניות first in עוד and hides המאמן שלי for solo trainees without a coach', async () => {
+    const user = userEvent.setup();
+    renderNav('/');
+
+    await user.click(screen.getByRole('button', { name: 'עוד' }));
+
+    const workoutGroup = await screen.findByRole('region', { name: 'האימון שלי' });
+    const links = within(workoutGroup).getAllByRole('link');
+    expect(links[0]).toHaveAttribute('href', '/templates');
+    expect(links[0]).toHaveAccessibleName('תבניות');
+    expect(links[1]).toHaveAttribute('href', '/form-lab');
+    expect(links[2]).toHaveAttribute('href', '/exercises');
+    expect(links[3]).toHaveAttribute('href', '/ai-coach');
+    expect(links[4]).toHaveAttribute('href', '/cardio');
+    expect(links[5]).toHaveAttribute('href', '/program');
+
+    expect(screen.queryByRole('link', { name: 'המאמן שלי' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'הודעות' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'ניהול מאמן' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'הגדרות' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'קהילה' })).toHaveAttribute('href', '/community');
+  });
+
+  it('adds one subtle bottom ניהול מאמן row in עוד for a coach in Personal-First mode', async () => {
     mockIsCoach = true;
+    const user = userEvent.setup();
+    renderNav('/');
+
+    await user.click(screen.getByRole('button', { name: 'עוד' }));
+
+    const coachRow = await screen.findByRole('link', { name: 'ניהול מאמן' });
+    expect(coachRow).toHaveAttribute('href', '/coach');
+    expect(screen.queryByRole('link', { name: 'המאמן שלי' })).toBeNull();
+  });
+
+  it('marks עוד active when a coach visits /coach in Personal-First mode', () => {
+    mockIsCoach = true;
+    renderNav('/coach');
+
+    expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('BottomNav opt-in Coach Workspace shell', () => {
+  beforeEach(() => {
+    mockIsCoach = true;
+    setCoachWorkspaceEnabled(true);
+  });
+
+  it('renders the coach tab set when Coach Workspace mode is enabled', () => {
     renderNav('/coach');
 
     expect(screen.getByRole('link', { name: 'בית' })).toHaveAttribute('href', '/coach');
@@ -111,7 +184,6 @@ describe('BottomNav per role', () => {
   });
 
   it('marks the deepest matching coach tab active (clients over home)', () => {
-    mockIsCoach = true;
     renderNav('/coach/clients/abc');
 
     expect(screen.getByRole('link', { name: 'מתאמנים' })).toHaveAttribute('aria-current', 'page');
@@ -119,7 +191,6 @@ describe('BottomNav per role', () => {
   });
 
   it('puts the unread badge on the הודעות tab for coaches, not on עוד', () => {
-    mockIsCoach = true;
     mockUnread = 3;
     renderNav('/coach');
 
@@ -127,25 +198,7 @@ describe('BottomNav per role', () => {
     expect(screen.getByRole('button', { name: 'עוד' })).toBeInTheDocument();
   });
 
-  it('keeps the unread badge on עוד for trainees', () => {
-    mockUnread = 2;
-    renderNav('/');
-
-    expect(screen.getByRole('button', { name: 'עוד (2 הודעות שלא נקראו)' })).toBeInTheDocument();
-  });
-
-  it('offers האימונים שלי in the coach sheet and המאמן שלי in the trainee sheet', async () => {
-    const user = userEvent.setup();
-
-    // Trainee sheet
-    renderNav('/');
-    await user.click(screen.getByRole('button', { name: 'עוד' }));
-    expect(await screen.findByRole('link', { name: 'המאמן שלי' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'האימונים שלי' })).toBeNull();
-  });
-
   it('coach sheet exposes the personal-training secondary mode at /me', async () => {
-    mockIsCoach = true;
     const user = userEvent.setup();
 
     renderNav('/coach');
@@ -156,31 +209,12 @@ describe('BottomNav per role', () => {
   });
 
   it('marks עוד active while a coach is in personal-training mode', () => {
-    mockIsCoach = true;
     renderNav('/me');
 
     expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('exposes מעבדת טכניקה, ספריית תרגילים, and אירובי וספורט in the trainee עוד sheet', async () => {
-    const user = userEvent.setup();
-    renderNav('/');
-
-    await user.click(screen.getByRole('button', { name: 'עוד' }));
-
-    expect(await screen.findByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute(
-      'href',
-      '/form-lab'
-    );
-    expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
-      'href',
-      '/exercises'
-    );
-    expect(screen.getByRole('link', { name: 'אירובי וספורט' })).toHaveAttribute('href', '/cardio');
-  });
-
   it('exposes מעבדת טכניקה, ספריית תרגילים, and אירובי וספורט in the coach עוד sheet', async () => {
-    mockIsCoach = true;
     const user = userEvent.setup();
     renderNav('/coach');
 
@@ -200,11 +234,14 @@ describe('BottomNav per role', () => {
   it.each(['/form-lab', '/exercises', '/cardio', '/cardio/coach'])(
     'marks עוד active on %s for trainees and coaches',
     (routePath) => {
+      mockIsCoach = false;
+      setCoachWorkspaceEnabled(false);
       const traineeView = renderNav(routePath);
       expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
       traineeView.unmount();
 
       mockIsCoach = true;
+      setCoachWorkspaceEnabled(true);
       renderNav(routePath);
       expect(screen.getByRole('button', { name: 'עוד' })).toHaveAttribute('aria-current', 'page');
     }
@@ -212,7 +249,7 @@ describe('BottomNav per role', () => {
 });
 
 describe('BottomNav start-up requests', () => {
-  it('links the trainee chat entry straight to the single coach thread', async () => {
+  it('shows הודעות and המאמן שלי under מאמן when a trainee has an active coach', async () => {
     mockCoachIds = ['coach-1'];
     const user = userEvent.setup();
     renderNav('/');
@@ -222,15 +259,17 @@ describe('BottomNav start-up requests', () => {
       'href',
       '/my-coach/messages/coach-1'
     );
+    expect(screen.getByRole('link', { name: 'המאמן שלי' })).toHaveAttribute('href', '/my-coach');
   });
 
-  it('omits the chat entry for a trainee without a coach', async () => {
+  it('omits both המאמן שלי and הודעות for a trainee without a coach', async () => {
     const user = userEvent.setup();
     renderNav('/');
 
     await user.click(screen.getByRole('button', { name: 'עוד' }));
-    await screen.findByRole('link', { name: 'המאמן שלי' });
+    await screen.findByRole('link', { name: 'הגדרות' });
     expect(screen.queryByRole('link', { name: 'הודעות' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'המאמן שלי' })).toBeNull();
   });
 
   it('asks app_admins once per user, not on every remount after a workout', () => {
@@ -244,7 +283,6 @@ describe('BottomNav start-up requests', () => {
 
     renderNav('/');
     expect(useIsAppAdminSpy).not.toHaveBeenCalled();
-    // The remembered answer still shows the tab.
     expect(screen.getByRole('link', { name: 'תזונה' })).toBeInTheDocument();
   });
 

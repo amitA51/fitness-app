@@ -1,13 +1,19 @@
+import { ChevronLeft, UserCog } from 'lucide-react';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CoachRequestCard } from '../../../components/coach/CoachRequestCard';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { showToast } from '../../../components/ui/GlobalToast';
 import { useCoach } from '../../../contexts/CoachContext';
+import {
+  setCoachWorkspaceEnabled,
+  useCoachWorkspaceEnabled,
+} from '../../../services/coach/coachWorkspacePrefs';
 import { updateMyCoachProfile } from '../../../services/coach/profileService';
 import type { CoachProfile } from '../../../types/coach';
 import { SettingsSectionHeader } from '../components/SettingsSectionHeader';
 import { useSavedFlash } from '../hooks/useAutosave';
+import '../settings.css';
 import { CoachProfileFields } from './CoachProfileFields';
 
 const DEBOUNCE_MS = 600;
@@ -72,6 +78,7 @@ function coachReducer(state: CoachSectionState, action: CoachSectionAction): Coa
  */
 export function CoachSection() {
   const { isCoach, coachProfile, loading, disable } = useCoach();
+  const coachWorkspaceEnabled = useCoachWorkspaceEnabled();
   const navigate = useNavigate();
   const { saved, flash } = useSavedFlash();
 
@@ -149,6 +156,15 @@ export function CoachSection() {
     }, DEBOUNCE_MS);
   };
 
+  const handleToggleCoachWorkspace = useCallback(() => {
+    const next = !coachWorkspaceEnabled;
+    setCoachWorkspaceEnabled(next);
+    showToast(
+      next ? 'סביבת המאמן תוצג במסך הראשי ובניווט' : 'האפליקציה חזרה לתצוגת האימונים האישיים',
+      'success'
+    );
+  }, [coachWorkspaceEnabled]);
+
   const handleLeave = async () => {
     dispatch({ type: 'set_leave_confirm', open: false });
     dispatch({ type: 'set_leaving', leaving: true });
@@ -169,17 +185,71 @@ export function CoachSection() {
   };
 
   if (loading) return null;
-  if (!isCoach) return <CoachRequestCard sectionLabel="חשבון מאמן" />;
+  if (!isCoach) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Link
+          to="/my-coach"
+          className="settings-nav-card-link focus-ring"
+          style={{ marginBottom: 0 }}
+        >
+          <span className="flex items-center gap-3 min-w-0">
+            <span
+              aria-hidden="true"
+              className="size-8 rounded-[10px] flex items-center justify-center shrink-0"
+              style={{
+                background: 'var(--fs-surface-2)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--fs-accent-text)',
+              }}
+            >
+              <UserCog size={16} aria-hidden="true" />
+            </span>
+            <span className="flex flex-col min-w-0">
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 600,
+                  fontSize: 15,
+                  color: 'var(--fs-ink)',
+                }}
+              >
+                חיבור למאמן עם קוד הזמנה
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  color: 'var(--fs-muted)',
+                }}
+              >
+                הצטרפות לליווי, תוכניות והודעות ממאמן
+              </span>
+            </span>
+          </span>
+          <ChevronLeft
+            size={18}
+            aria-hidden="true"
+            className="ltr:rotate-180 shrink-0"
+            style={{ color: 'var(--fs-muted)' }}
+          />
+        </Link>
+        <CoachRequestCard sectionLabel="חשבון מאמן" />
+      </div>
+    );
+  }
 
   return (
     <div className="mb-5">
       <SettingsSectionHeader title="מאמן" saved={saved} />
       <CoachProfileFields
+        coachWorkspaceEnabled={coachWorkspaceEnabled}
         businessName={state.businessName}
         bio={state.bio}
         businessNameError={state.businessNameError}
         bioError={state.bioError}
         leaving={state.leaving}
+        onToggleCoachWorkspace={handleToggleCoachWorkspace}
         onBusinessNameChange={handleBusinessNameChange}
         onBioChange={handleBioChange}
         onOpenDashboard={() => navigate('/coach')}

@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '../../../contexts/SettingsContext';
+import { setCoachWorkspaceEnabled } from '../../../services/coach/coachWorkspacePrefs';
+import { prefetchRoute } from '../../../utils/routePrefetch';
 import { CommandPalette } from '../CommandPalette';
 import { DesktopSidebar } from '../DesktopSidebar';
 
@@ -18,8 +20,13 @@ vi.mock('../../../hooks/useUnreadMessages', () => ({
   useUnreadMessages: () => 0,
 }));
 
+let mockCoachIds: string[] = [];
 vi.mock('../../../services/coach/coachLinkState', () => ({
-  getCoachLinkState: vi.fn().mockResolvedValue({ coachIds: [] }),
+  getCoachLinkState: vi.fn(async () => ({ coachIds: mockCoachIds })),
+}));
+
+vi.mock('../../../utils/routePrefetch', () => ({
+  prefetchRoute: vi.fn(),
 }));
 
 vi.mock('../../../services/templateDb', () => ({
@@ -40,11 +47,13 @@ function PathEcho() {
 
 describe('DesktopSidebar', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     localStorage.clear();
     mockIsCoach = false;
+    mockCoachIds = [];
   });
 
-  it('renders full trainee navigation links, start workout CTA, and quick search trigger', () => {
+  it('renders personal-first trainee navigation links without coach clutter when solo', () => {
     const onOpenPalette = vi.fn();
     render(
       <MemoryRouter initialEntries={['/progress']}>
@@ -54,7 +63,13 @@ describe('DesktopSidebar', () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByRole('link', { name: /SparkOS/ })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'התחלת אימון' })).toHaveAttribute('href', '/workout');
+    expect(screen.getByRole('link', { name: 'בית' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'תבניות אימון' })).toHaveAttribute(
+      'href',
+      '/templates'
+    );
     expect(screen.getByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute('href', '/form-lab');
     expect(screen.getByRole('link', { name: 'ספריית תרגילים' })).toHaveAttribute(
       'href',
@@ -64,22 +79,63 @@ describe('DesktopSidebar', () => {
       'aria-current',
       'page'
     );
-    expect(screen.getByRole('link', { name: 'תבניות אימון' })).toHaveAttribute(
-      'href',
-      '/templates'
-    );
     expect(screen.getByRole('link', { name: 'תוכנית 12 שבועות' })).toHaveAttribute(
       'href',
       '/program'
     );
     expect(screen.getByRole('link', { name: 'אירובי וספורט' })).toHaveAttribute('href', '/cardio');
+    expect(screen.getByRole('link', { name: 'קהילה' })).toHaveAttribute('href', '/community');
+    expect(screen.queryByRole('link', { name: 'המאמן שלי' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'הודעות' })).toBeNull();
+
+    fireEvent.focus(screen.getByRole('link', { name: 'תבניות אימון' }));
+    expect(prefetchRoute).toHaveBeenCalledWith('/templates');
 
     fireEvent.click(screen.getByRole('button', { name: /חיפוש מהיר/ }));
     expect(onOpenPalette).toHaveBeenCalledTimes(1);
   });
 
-  it('renders מעבדת טכניקה and ספריית תרגילים in the coach personal section', () => {
+  it('includes הודעות and המאמן שלי in sidebar when a trainee has an active coach', async () => {
+    mockCoachIds = ['coach-42'];
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SettingsProvider>
+          <DesktopSidebar onOpenCommandPalette={vi.fn()} />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('link', { name: 'הודעות' })).toHaveAttribute(
+      'href',
+      '/my-coach/messages/coach-42'
+    );
+    expect(screen.getByRole('link', { name: 'המאמן שלי' })).toHaveAttribute('href', '/my-coach');
+  });
+
+  it('keeps Personal-First layout for a coach by default, with one subtle מרכז המאמן link', () => {
     mockIsCoach = true;
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SettingsProvider>
+          <DesktopSidebar onOpenCommandPalette={vi.fn()} />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: /SparkOS/ })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'בית' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'תבניות אימון' })).toHaveAttribute(
+      'href',
+      '/templates'
+    );
+    expect(screen.getByRole('link', { name: 'מרכז המאמן' })).toHaveAttribute('href', '/coach');
+    expect(screen.queryByRole('link', { name: 'מתאמנים' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'הזמנות' })).toBeNull();
+  });
+
+  it('renders full coach shell and personal section when Coach Workspace mode is enabled', () => {
+    mockIsCoach = true;
+    setCoachWorkspaceEnabled(true);
     render(
       <MemoryRouter initialEntries={['/form-lab']}>
         <SettingsProvider>
@@ -88,6 +144,8 @@ describe('DesktopSidebar', () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByRole('link', { name: /SparkOS/ })).toHaveAttribute('href', '/coach');
+    expect(screen.getByRole('link', { name: 'מתאמנים' })).toHaveAttribute('href', '/coach/clients');
     expect(screen.getByRole('link', { name: 'מעבדת טכניקה' })).toHaveAttribute(
       'aria-current',
       'page'
@@ -115,6 +173,13 @@ describe('DesktopSidebar', () => {
 });
 
 describe('CommandPalette', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockIsCoach = false;
+    mockCoachIds = [];
+  });
+
   it('opens on Ctrl+K and filters actions and templates', async () => {
     const onOpen = vi.fn();
     const onClose = vi.fn();
@@ -144,6 +209,52 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'דחיפה' } });
     expect(screen.getByText('אימון דחיפה עליון')).toBeInTheDocument();
     expect(screen.queryByText('תוכנית 12 שבועות')).not.toBeInTheDocument();
+  });
+
+  it('routes nav-home to / and puts מרכז המאמן at the very bottom for a coach in Personal-First mode', async () => {
+    mockIsCoach = true;
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/progress']}>
+        <SettingsProvider>
+          <CommandPalette isOpen={true} onOpen={vi.fn()} onClose={onClose} />
+          <PathEcho />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    await screen.findByText('אימון דחיפה עליון');
+    const options = screen.getAllByRole('option');
+    const lastOption = options[options.length - 1];
+    expect(lastOption).toHaveTextContent('מרכז המאמן');
+    expect(screen.queryByRole('option', { name: /הזמנות מתאמנים/ })).toBeNull();
+
+    const homeOption = screen.getByRole('option', { name: /^בית/ });
+    fireEvent.click(homeOption);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/');
+  });
+
+  it('routes nav-home to /coach and exposes coach nav items when Coach Workspace is enabled', async () => {
+    mockIsCoach = true;
+    setCoachWorkspaceEnabled(true);
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/progress']}>
+        <SettingsProvider>
+          <CommandPalette isOpen={true} onOpen={vi.fn()} onClose={onClose} />
+          <PathEcho />
+        </SettingsProvider>
+      </MemoryRouter>
+    );
+
+    await screen.findByText('אימון דחיפה עליון');
+    expect(screen.getByRole('option', { name: /הזמנות מתאמנים/ })).toBeInTheDocument();
+
+    const coachHomeOption = screen.getByRole('option', { name: /^מרכז המאמן/ });
+    fireEvent.click(coachHomeOption);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/coach');
   });
 
   it.each([
@@ -197,7 +308,6 @@ describe('CommandPalette', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('current-path')).toHaveTextContent('/cardio/log');
 
-    // Closing removes the dialog immediately on the very next render (no exit animation wait)
     rerender(
       <MemoryRouter initialEntries={['/cardio/log']}>
         <SettingsProvider>

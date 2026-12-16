@@ -18,7 +18,6 @@ import { useCloudSync } from './settings/hooks/useCloudSync';
 import { useSettingsState } from './settings/hooks/useSettingsState';
 import { useSignOutGuard } from './settings/hooks/useSignOutGuard';
 import { AccountSection } from './settings/sections/AccountSection';
-import { CoachSection } from './settings/sections/CoachSection';
 import { DataAboutSection } from './settings/sections/DataAboutSection';
 import { HealthSection } from './settings/sections/HealthSection';
 import { NotificationsSection } from './settings/sections/NotificationsSection';
@@ -47,6 +46,9 @@ const CloudSyncDirectional = lazy(() =>
 const CloudSyncSection = lazy(() =>
   import('./settings/sections/CloudSyncSection').then((m) => ({ default: m.CloudSyncSection }))
 );
+const CoachSection = lazy(() =>
+  import('./settings/sections/CoachSection').then((m) => ({ default: m.CoachSection }))
+);
 const DangerZoneSection = lazy(() =>
   import('./settings/sections/DangerZoneSection').then((m) => ({ default: m.DangerZoneSection }))
 );
@@ -71,6 +73,44 @@ const StravaSection = lazy(() =>
 // Guest vs signed-in: cloud-only controls are not rendered for guests.
 // Desktop (>= 1024px): clean two-column layout inside `.page-shell.page-shell--wide`
 // pairing a sticky category index beside the bounded settings column.
+
+function SettingsPaywallRow() {
+  return (
+    <Link
+      to="/paywall"
+      className="settings-paywall-link focus-ring"
+      aria-label="פרימיום — הצטרפות לרשימת ההמתנה"
+      style={{ minHeight: '44px' }}
+    >
+      <span className="flex flex-col">
+        <span
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 15,
+            color: 'var(--fs-ink)',
+          }}
+        >
+          פרימיום
+        </span>
+        <span
+          style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 13,
+            color: 'var(--fs-muted)',
+          }}
+        >
+          הצטרפו לרשימת ההמתנה
+        </span>
+      </span>
+      <Crown
+        size={18}
+        aria-hidden="true"
+        style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
+      />
+    </Link>
+  );
+}
 
 export default function Settings() {
   const { hash, key: locationKey } = useLocation();
@@ -170,43 +210,7 @@ export default function Settings() {
                   row whose destination bounces the tapper straight back home.
                   Keep inline minHeight='44px' and exact aria-label (pinned by
                   src/__tests__/settingsPaywallRow.test.tsx). */}
-              {!appAdminLoading && isAppAdmin && (
-                <Link
-                  to="/paywall"
-                  className="settings-paywall-link focus-ring"
-                  aria-label="פרימיום — הצטרפות לרשימת ההמתנה"
-                  style={{ minHeight: '44px' }}
-                >
-                  <span className="flex flex-col">
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: 700,
-                        fontSize: 15,
-                        color: 'var(--fs-ink)',
-                      }}
-                    >
-                      פרימיום
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontSize: 13,
-                        color: 'var(--fs-muted)',
-                      }}
-                    >
-                      הצטרפו לרשימת ההמתנה
-                    </span>
-                  </span>
-                  <Crown
-                    size={18}
-                    aria-hidden="true"
-                    style={{ color: 'var(--fs-accent-text)', flexShrink: 0 }}
-                  />
-                </Link>
-              )}
-
-              <CoachSection />
+              {!appAdminLoading && isAppAdmin && <SettingsPaywallRow />}
             </SettingsGroup>
 
             {/* ── 2 · הפרופיל שלי ───────────────────────────────────────────── */}
@@ -348,6 +352,14 @@ export default function Settings() {
                   )}
                 </Suspense>
               </AdvancedSection>
+
+              <div className="mt-3">
+                <AdvancedSection id="settings-coach-workspace" label="מצב מאמן וליווי">
+                  <Suspense fallback={null}>
+                    <CoachSection />
+                  </Suspense>
+                </AdvancedSection>
+              </div>
             </SettingsGroup>
 
             <DataAboutSection />

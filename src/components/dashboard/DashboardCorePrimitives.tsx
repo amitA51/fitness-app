@@ -47,26 +47,26 @@ export const DashboardSkeletonBase = memo(function DashboardSkeletonBase({
       className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start"
     >
       <div className="flex flex-col gap-5 lg:col-span-8 min-w-0">
-        <SkeletonBox height={252} borderRadius="26px" />
-        <div className="grid grid-cols-2 gap-3">
-          <SkeletonBox height={164} borderRadius="22px" />
-          <SkeletonBox height={164} borderRadius="22px" />
-        </div>
-        <SkeletonBox height={86} borderRadius="var(--radius-2xl)" />
         {hasTemplatesSection && (
           <div className="grid gap-3">
             <SkeletonBox height={22} width="28%" />
             <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
-              <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
-              <SkeletonBox height={64} borderRadius="var(--radius-2xl)" />
+              <SkeletonBox height={68} borderRadius="var(--radius-2xl)" />
+              <SkeletonBox height={68} borderRadius="var(--radius-2xl)" />
               <SkeletonBox
-                height={64}
+                height={68}
                 borderRadius="var(--radius-2xl)"
                 className="hidden lg:block"
               />
             </div>
           </div>
         )}
+        <SkeletonBox height={252} borderRadius="26px" />
+        <div className="grid grid-cols-2 gap-3">
+          <SkeletonBox height={164} borderRadius="22px" />
+          <SkeletonBox height={164} borderRadius="22px" />
+        </div>
+        <SkeletonBox height={86} borderRadius="var(--radius-2xl)" />
       </div>
       <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
         <SkeletonBox height={76} borderRadius="var(--radius-2xl)" />

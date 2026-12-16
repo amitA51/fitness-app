@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { COACH_LINK_STATE_EVENT } from '../services/coach/coachLinkEvents';
-import {
-  getCoachLinkState,
-  hasMessagingPeers,
-  invalidateCoachLinkStateIfNoLinks,
-} from '../services/coach/coachLinkState';
 import { getCurrentUser } from '../services/supabaseAuth';
+
+const loadCoachLinkStateModule = () => import('../services/coach/coachLinkState');
 
 /**
  * How often the badge is refreshed while the app is on screen. It was 30 s, in
@@ -23,6 +20,7 @@ let cached: { userId: string; count: number; at: number } | null = null;
 let inFlight: { userId: string; promise: Promise<number> } | null = null;
 
 const countFor = async (userId: string): Promise<number> => {
+  const { getCoachLinkState, hasMessagingPeers } = await loadCoachLinkStateModule();
   const link = await getCoachLinkState();
   // Not known (offline, server struggling): keep showing what we had.
   if (link === null) return cached?.userId === userId ? cached.count : 0;
@@ -129,8 +127,14 @@ export function useUnreadMessages(pollMs = UNREAD_POLL_MS): number {
       // link, and the count changed. A cached "no links" answer is therefore
       // stale; one that lists links is not, and dropping it here re-probed the
       // server on every incoming message.
-      invalidateCoachLinkStateIfNoLinks();
-      refresh(0);
+      void loadCoachLinkStateModule()
+        .then(({ invalidateCoachLinkStateIfNoLinks }) => {
+          invalidateCoachLinkStateIfNoLinks();
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (active) refresh(0);
+        });
     };
     // Links made or ended on this device, or a failed probe that now has an
     // answer (see getCoachLinkState): count again with the new state.

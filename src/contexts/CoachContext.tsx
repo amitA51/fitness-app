@@ -25,13 +25,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { getMyProfile } from '../services/coach/profileService';
-import {
-  getMyCoachProfile,
-  getMySubscription,
-  leaveCoachMode,
-} from '../services/coach/relationshipService';
-import { fillDisplayNameOnce } from '../services/profile/displayNameSync';
 import type { CoachProfile, CoachSubscription, UserRole } from '../types/coach';
 import { logger } from '../utils/logger';
 import { withTimeout } from '../utils/withTimeout';
@@ -40,6 +33,19 @@ import { useAuth } from './AuthContext';
 /** First-paint hint so a returning coach doesn't flash the trainee shell while
  * the network resolves. The server (profiles.role) always wins on hydration. */
 const CACHED_ROLE_KEY = 'cached_role';
+const DISPLAY_NAME_FILLED_PREFIX = 'display_name_filled_v1:';
+
+const loadMyProfile = async () => {
+  const { getMyProfile } = await import('../services/coach/profileService');
+  return getMyProfile();
+};
+
+const loadMyCoachDetails = async () => {
+  const { getMyCoachProfile, getMySubscription } = await import(
+    '../services/coach/relationshipService'
+  );
+  return Promise.allSettled([getMyCoachProfile(), getMySubscription()]);
+};
 
 /** How long screens that need the role wait for the server before using the cache. */
 export const READ_WAIT_MS = 4_000;
@@ -118,35 +124,103 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       lastUserIdRef.current = currentUserId;
     }
 
-    // allSettled, not all: one failed read must not throw away the others.
-    const settled = Promise.allSettled([
-      getMyProfile(),
-      getMyCoachProfile(),
-      getMySubscription(),
-    ]).then(([profileRes, coachRes, subRes]) => {
-      if (generation !== generationRef.current) return;
-      const profile = profileRes.status === 'fulfilled' ? profileRes.value : null;
+    const cachedRole = readCachedRole();
+
+    const applyCoachResults = (
+      coachRes: PromiseSettledResult<CoachProfile | null>,
+      subRes: PromiseSettledResult<CoachSubscription | null>
+    ): CoachProfile | null => {
       const coachProf = coachRes.status === 'fulfilled' ? coachRes.value : null;
       // Only overwrite coachProfile/subscription when their read fulfilled;
       // a rejected DB/network call preserves existing cached state.
       if (coachRes.status === 'fulfilled') setCoachProfile(coachRes.value);
       if (subRes.status === 'fulfilled') setSubscription(subRes.value);
-      for (const res of [profileRes, coachRes, subRes]) {
-        if (res.status === 'rejected') logger.app.warn('CoachContext read failed', res.reason);
+      if (coachRes.status === 'rejected') {
+        logger.app.warn('CoachContext read failed', coachRes.reason);
+      }
+      if (subRes.status === 'rejected') {
+        logger.app.warn('CoachContext read failed', subRes.reason);
+      }
+      return coachProf;
+    };
+
+    const settled = (async () => {
+      // Returning coaches fetch profile + coach metadata in parallel (no waterfall).
+      // Solo trainees fetch ONLY `profiles` first — eliminating 2 wasted Supabase
+      // queries and skipping the coach relationship chunk entirely.
+      if (cachedRole === 'coach') {
+        const [profileRes, coachDetailsRes] = await Promise.allSettled([
+          loadMyProfile(),
+          loadMyCoachDetails(),
+        ]);
+        if (generation === generationRef.current) {
+          const profile = profileRes.status === 'fulfilled' ? profileRes.value : null;
+          if (profileRes.status === 'rejected') {
+            logger.app.warn('CoachContext read failed', profileRes.reason);
+          }
+
+          let coachProf: CoachProfile | null = null;
+          if (coachDetailsRes.status === 'fulfilled') {
+            const [coachRes, subRes] = coachDetailsRes.value;
+            if (profile?.role === 'trainee') {
+              setCoachProfile(null);
+              setSubscription(null);
+            } else {
+              coachProf = applyCoachResults(coachRes, subRes);
+            }
+          } else {
+            logger.app.warn('CoachContext read failed', coachDetailsRes.reason);
+          }
+
+          // Role SSOT is profiles.role; fall back to the coach_profiles row for
+          // resilience if the profile read failed but coach data exists.
+          const resolvedRole: UserRole | null = profile?.role ?? (coachProf ? 'coach' : null);
+          // No role at all means the reads failed (rejected or returned null), not
+          // that the account has no role. Keep the cached role in that case —
+          // flipping a coach to the trainee shell because the server is struggling
+          // would be worse than stale.
+          if (resolvedRole) {
+            setRole(resolvedRole);
+            writeCachedRole(resolvedRole);
+          }
+        }
+        return;
       }
 
-      // Role SSOT is profiles.role; fall back to the coach_profiles row for
-      // resilience if the profile read failed but coach data exists.
-      const resolvedRole: UserRole | null = profile?.role ?? (coachProf ? 'coach' : null);
-      // No role at all means the reads failed (rejected or returned null), not
-      // that the account has no role. Keep the cached role in that case —
-      // flipping a coach to the trainee shell because the server is struggling
-      // would be worse than stale.
-      if (resolvedRole) {
-        setRole(resolvedRole);
-        writeCachedRole(resolvedRole);
+      // Solo / uncached path: read profiles.role first.
+      let profile: Awaited<ReturnType<typeof loadMyProfile>> = null;
+      try {
+        profile = await loadMyProfile();
+      } catch (err) {
+        logger.app.warn('CoachContext read failed', err);
       }
-    });
+      if (generation !== generationRef.current) return;
+
+      if (profile?.role) {
+        setRole(profile.role);
+        writeCachedRole(profile.role);
+        if (profile.role !== 'coach') {
+          setCoachProfile(null);
+          setSubscription(null);
+          return;
+        }
+      }
+
+      // Either `profile.role === 'coach'` (first boot as a newly promoted coach)
+      // or `profile === null` (profile read failed — fall back to coach_profiles).
+      try {
+        const [coachRes, subRes] = await loadMyCoachDetails();
+        if (generation === generationRef.current) {
+          const coachProf = applyCoachResults(coachRes, subRes);
+          if (!profile?.role && coachProf) {
+            setRole('coach');
+            writeCachedRole('coach');
+          }
+        }
+      } catch (err) {
+        logger.app.warn('CoachContext read failed', err);
+      }
+    })();
 
     try {
       // Screens gated on the role wait READ_WAIT_MS at most. A slower answer is
@@ -170,17 +244,32 @@ export const CoachProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (status !== 'authenticated' || !user?.id) return;
     let localName = '';
     try {
+      if (localStorage.getItem(`${DISPLAY_NAME_FILLED_PREFIX}${user.id}`) === '1') return;
       const stored = JSON.parse(localStorage.getItem('user_profile') ?? 'null') as {
         name?: unknown;
       } | null;
-      localName = typeof stored?.name === 'string' ? stored.name : '';
+      localName = typeof stored?.name === 'string' ? stored.name.trim() : '';
     } catch {
       localName = '';
     }
-    void fillDisplayNameOnce({ userId: user.id, email: user.email ?? null, localName });
+    if (!localName) return;
+
+    let cancelled = false;
+    void import('../services/profile/displayNameSync')
+      .then(({ fillDisplayNameOnce }) => {
+        if (cancelled) return;
+        return fillDisplayNameOnce({ userId: user.id, email: user.email ?? null, localName });
+      })
+      .catch((err) => {
+        logger.app.warn('CoachContext displayNameSync failed', err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [status, user?.id, user?.email]);
 
   const disable = useCallback(async () => {
+    const { leaveCoachMode } = await import('../services/coach/relationshipService');
     await leaveCoachMode();
     setCoachProfile(null);
     await refresh();

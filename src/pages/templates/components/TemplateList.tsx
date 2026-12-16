@@ -9,6 +9,7 @@ import '../templates.css';
 interface TemplateListProps {
   favorites: WorkoutTemplate[];
   regular: WorkoutTemplate[];
+  recommendedTemplateId?: string | null | undefined;
   deletingIds: Set<string>;
   favoritingIds: Set<string>;
   onStart: (templateId: string) => void;
@@ -22,6 +23,7 @@ interface TemplateListProps {
 export function TemplateList({
   favorites,
   regular,
+  recommendedTemplateId = null,
   deletingIds,
   favoritingIds,
   onStart,
@@ -89,6 +91,7 @@ export function TemplateList({
                 onToggleFavorite={onToggleFavorite}
                 onDuplicate={onDuplicate}
                 onDelete={onDelete}
+                isRecommended={template.id === recommendedTemplateId}
                 isDeleting={deletingIds.has(template.id)}
                 isFavoriting={favoritingIds.has(template.id)}
               />
@@ -123,6 +126,7 @@ export function TemplateList({
                 onToggleFavorite={onToggleFavorite}
                 onDuplicate={onDuplicate}
                 onDelete={onDelete}
+                isRecommended={template.id === recommendedTemplateId}
                 isDeleting={deletingIds.has(template.id)}
                 isFavoriting={favoritingIds.has(template.id)}
               />

@@ -5,8 +5,11 @@ import type {
   TrainingLoadRecommendation,
   TrainingLoadResult,
 } from '../../services/trainingLoadService';
+import { prefetchRoute } from '../../utils/routePrefetch';
 import './dashboard.css';
 import { HIGH_LOAD_CONTEXT_LABEL, isHighLoadLowReadiness } from './readinessCardData';
+
+const warmWorkoutRoute = () => prefetchRoute('/workout');
 
 const CTA_READINESS_LABEL: Record<TrainingLoadRecommendation, string> = {
   push: 'מוכנים להעלות עומס',
@@ -40,6 +43,9 @@ export const DashboardStartCta = memo(function DashboardStartCta({
         <button
           type="button"
           onClick={onOpenStartSheet}
+          onMouseEnter={warmWorkoutRoute}
+          onTouchStart={warmWorkoutRoute}
+          onFocus={warmWorkoutRoute}
           className="cta-ghost db-ghost-full transition-ui focus-ring whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100"
           aria-haspopup="dialog"
           aria-expanded={isStartSheetOpen}
@@ -68,6 +74,9 @@ export const DashboardStartCta = memo(function DashboardStartCta({
         <button
           type="button"
           onClick={onOpenStartSheet}
+          onMouseEnter={warmWorkoutRoute}
+          onTouchStart={warmWorkoutRoute}
+          onFocus={warmWorkoutRoute}
           className="home-start-cta db-start-cta-card focus-ring active:scale-[0.98] motion-reduce:active:scale-100"
           aria-haspopup="dialog"
           aria-expanded={isStartSheetOpen}

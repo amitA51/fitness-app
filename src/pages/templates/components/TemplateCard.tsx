@@ -1,9 +1,11 @@
 import { m } from 'framer-motion';
 import { Clock, Copy, Dumbbell, Pencil, Play, Plus, Star, Trash2 } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { splitExerciseName } from '../../../components/workout/core/exerciseDisplayName';
+import { estimateTemplateMinutes } from '../../../components/workout/states/preWorkoutHelpers';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import type { WorkoutTemplate } from '../../../types';
+import { prefetchRoute } from '../../../utils/routePrefetch';
 import { cn } from '../../../utils/styles';
 import { formatLastUsed, springTransition, summarizeTemplateMuscles } from '../constants';
 import '../templates.css';
@@ -16,8 +18,9 @@ interface TemplateCardProps {
   onToggleFavorite: (template: WorkoutTemplate) => void;
   onDuplicate: (template: WorkoutTemplate) => void;
   onDelete: (id: string) => void;
-  isDeleting?: boolean;
-  isFavoriting?: boolean;
+  isRecommended?: boolean | undefined;
+  isDeleting?: boolean | undefined;
+  isFavoriting?: boolean | undefined;
 }
 
 export const TemplateCard = memo(function TemplateCard({
@@ -28,6 +31,7 @@ export const TemplateCard = memo(function TemplateCard({
   onToggleFavorite,
   onDuplicate,
   onDelete,
+  isRecommended = false,
   isDeleting,
   isFavoriting,
 }: TemplateCardProps) {
@@ -54,6 +58,11 @@ export const TemplateCard = memo(function TemplateCard({
   };
 
   const muscleSummary = summarizeTemplateMuscles(template);
+  const estimatedMinutes = isEmpty ? null : estimateTemplateMinutes(template, 90);
+
+  const handlePrefetchWorkout = useCallback(() => {
+    if (!isEmpty) prefetchRoute('/workout');
+  }, [isEmpty]);
 
   return (
     <m.article
@@ -62,7 +71,10 @@ export const TemplateCard = memo(function TemplateCard({
       transition={
         reduced ? { duration: 0 } : { ...springTransition, delay: Math.min(index, 6) * 0.04 }
       }
-      className="template-card tpl-card flex flex-col justify-between h-full"
+      className={cn(
+        'template-card tpl-card flex flex-col justify-between h-full',
+        isRecommended && 'tpl-card--recommended'
+      )}
     >
       <div>
         {/* Eyebrow row */}
@@ -70,6 +82,7 @@ export const TemplateCard = memo(function TemplateCard({
           <span className={cn('tpl-card-eyebrow', template.isFavorite && 'tpl-card-eyebrow--fav')}>
             {formatLastUsed(template.lastUsed)}
           </span>
+          {isRecommended && <span className="tpl-card-next-badge">מומלץ הבא</span>}
         </div>
 
         {/* Title */}
@@ -86,6 +99,18 @@ export const TemplateCard = memo(function TemplateCard({
             </span>{' '}
             תרגילים
           </span>
+          {estimatedMinutes !== null && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock size={12} aria-hidden="true" />
+                <span dir="ltr" className="kinetic-number">
+                  ~{estimatedMinutes}
+                </span>{' '}
+                דק׳
+              </span>
+            </>
+          )}
           {muscleSummary && (
             <>
               <span aria-hidden="true">·</span>
@@ -93,8 +118,7 @@ export const TemplateCard = memo(function TemplateCard({
             </>
           )}
           <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <Clock size={12} aria-hidden="true" />
+          <span>
             {template.timesUsed > 0 ? (
               <>
                 <span dir="ltr" className="kinetic-number">
@@ -131,6 +155,9 @@ export const TemplateCard = memo(function TemplateCard({
           type="button"
           whileTap={reduced ? undefined : { scale: 0.98 }}
           onClick={() => (isEmpty ? onEdit(template) : onStart(template.id))}
+          onMouseEnter={handlePrefetchWorkout}
+          onTouchStart={handlePrefetchWorkout}
+          onFocus={handlePrefetchWorkout}
           className="start-workout-btn tpl-card-start-btn focus-ring whitespace-nowrap"
           aria-label={
             isEmpty ? `הוספת תרגילים לתבנית: ${template.name}` : `התחלת אימון: ${template.name}`

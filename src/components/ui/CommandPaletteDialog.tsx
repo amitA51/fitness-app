@@ -18,10 +18,12 @@ import { useOptionalSettings } from '../../contexts/SettingsContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useDismissible } from '../../platform/useDismissible';
+import { useCoachWorkspaceEnabled } from '../../services/coach/coachWorkspacePrefs';
 import { getWorkoutTemplates } from '../../services/templateDb';
 import type { WorkoutTemplate } from '../../types';
 import { CommandPaletteResults } from './CommandPaletteResults';
 import { type CommandItem, buildCommandPaletteItems } from './commandPaletteItems';
+import { useTraineeChatTarget } from './useTraineeChatTarget';
 
 const KBD_STYLE = {
   fontFamily: 'var(--font-mono)',
@@ -54,6 +56,8 @@ export const CommandPaletteDialog = memo(function CommandPaletteDialog({
 }: CommandPaletteDialogProps) {
   const navigate = useNavigate();
   const { isCoach } = useCoach();
+  const coachWorkspaceEnabled = useCoachWorkspaceEnabled();
+  const traineeChatTarget = useTraineeChatTarget(!isCoach);
   const settingsCtx = useOptionalSettings();
   const darkMode = settingsCtx?.settings.darkMode ?? false;
   const { canNativePrompt, isInstalled, isNativeShell, install } = usePWAInstall();
@@ -135,25 +139,31 @@ export const CommandPaletteDialog = memo(function CommandPaletteDialog({
 
   const canInstallPwa = !isNativeShell && !isInstalled && canNativePrompt;
 
+  const hasActiveCoach = Boolean(traineeChatTarget);
+
   const allItems = useMemo<CommandItem[]>(
     () =>
       buildCommandPaletteItems({
         go,
         onClose,
-        onOpenShortcuts,
+        ...(onOpenShortcuts ? { onOpenShortcuts } : {}),
         isCoach,
+        coachWorkspaceEnabled,
+        hasActiveCoach,
         darkMode,
-        onToggleTheme: handleToggleTheme,
+        ...(handleToggleTheme ? { onToggleTheme: handleToggleTheme } : {}),
         canInstallPwa,
         onInstallPwa: handleInstallPwa,
         templates,
       }),
     [
       canInstallPwa,
+      coachWorkspaceEnabled,
       darkMode,
       go,
       handleInstallPwa,
       handleToggleTheme,
+      hasActiveCoach,
       isCoach,
       onClose,
       onOpenShortcuts,
