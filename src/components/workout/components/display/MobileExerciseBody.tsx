@@ -11,6 +11,7 @@ import {
   RotateCcw,
   SkipForward,
   Sparkles,
+  TrendingUp,
   Wrench,
 } from 'lucide-react';
 import {
@@ -27,11 +28,90 @@ import type { CardioActivity, Exercise, WorkoutSet } from '../../../../types';
 import { formatHold } from '../../core/exerciseModes';
 import type { SetEditUpdates } from '../../core/workoutTypes';
 import type { ProgressionSuggestion } from '../../hooks/useProgressionSuggestion';
+import { formatWeightNumber } from '../../overlays/plateCalculatorLogic';
 import ActionChip from '../ActionChip';
 import { InlineExerciseNote } from '../InlineExerciseNote';
 import { ProgressionChip } from '../ProgressionChip';
 import SetInputCard from '../SetInputCard';
+import '../workout-micro.css';
 import { FormCheckChip } from './FormCheckChip';
+
+type LiveProgressionKind = 'weight' | 'reps' | 'volume';
+
+interface LiveProgressionDelta {
+  kind: LiveProgressionKind;
+  /** Signed LTR numeric delta (e.g. "+2.5", "+1", "+12%"). */
+  deltaValue: string;
+  /** Hebrew progression suffix (ktiv maleh, grammatically numbered). */
+  suffix: string;
+}
+
+/**
+ * Computes real-time progression feedback when an active non-warmup strength
+ * set beats the matching previous-session set on weight, reps, or total volume.
+ * Returns null when warmup, missing/zero previous set, or equal/below previous.
+ */
+function computeLiveProgressionDelta(
+  currentSet: Pick<WorkoutSet, 'weight' | 'reps' | 'isWarmup'>,
+  previousSet: Pick<WorkoutSet, 'weight' | 'reps'> | undefined,
+  activeIsWarmup = false
+): LiveProgressionDelta | null {
+  if (activeIsWarmup || currentSet.isWarmup || !previousSet) return null;
+
+  const prevWeight = previousSet.weight ?? 0;
+  const prevReps = previousSet.reps ?? 0;
+  if (
+    !Number.isFinite(prevWeight) ||
+    !Number.isFinite(prevReps) ||
+    prevWeight <= 0 ||
+    prevReps <= 0
+  ) {
+    return null;
+  }
+
+  const currWeight = currentSet.weight ?? 0;
+  const currReps = currentSet.reps ?? 0;
+  if (
+    !Number.isFinite(currWeight) ||
+    !Number.isFinite(currReps) ||
+    currWeight <= 0 ||
+    currReps <= 0
+  ) {
+    return null;
+  }
+
+  const weightDiff = Math.round((currWeight - prevWeight) * 100) / 100;
+  const repDiff = Math.round(currReps - prevReps);
+
+  if (weightDiff > 0 && currReps >= prevReps) {
+    return {
+      kind: 'weight',
+      deltaValue: `+${formatWeightNumber(weightDiff)}`,
+      suffix: 'ק״ג מהפעם הקודמת',
+    };
+  }
+
+  if (weightDiff >= 0 && repDiff > 0) {
+    return {
+      kind: 'reps',
+      deltaValue: `+${repDiff}`,
+      suffix: repDiff === 1 ? 'חזרה מהפעם הקודמת' : 'חזרות מהפעם הקודמת',
+    };
+  }
+
+  const prevVolume = Math.round(prevWeight * prevReps * 100) / 100;
+  const currVolume = Math.round(currWeight * currReps * 100) / 100;
+  if (currVolume > prevVolume) {
+    const pct = Math.max(1, Math.round(((currVolume - prevVolume) / prevVolume) * 100));
+    return {
+      kind: 'volume',
+      deltaValue: `+${pct}%`,
+      suffix: 'נפח מהסט הקודם',
+    };
+  }
+
+  return null;
+}
 
 const CardioSetInputs = lazy(() => import('../CardioSetInputs'));
 const TimedHoldInput = lazy(() => import('../TimedHoldInput'));
@@ -214,6 +294,23 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
         distanceKm: exercise.targetDistanceKm,
       }),
       [exercise.targetDurationSec, exercise.targetDistanceKm]
+    );
+
+    const hasEligiblePrevious =
+      !cardioActivity &&
+      !timedHold &&
+      !activeIsWarmup &&
+      !currentSet.isWarmup &&
+      showLoadCard &&
+      (previousSet?.weight ?? 0) > 0 &&
+      (previousSet?.reps ?? 0) > 0;
+
+    const liveProgression = useMemo(
+      () =>
+        hasEligiblePrevious
+          ? computeLiveProgressionDelta(currentSet, previousSet, activeIsWarmup)
+          : null,
+      [hasEligiblePrevious, currentSet, previousSet, activeIsWarmup]
     );
 
     return (
@@ -402,7 +499,34 @@ export const MobileExerciseBody = memo<MobileExerciseBodyProps>(
               </button>
             )}
 
-            <div className="h-2 shrink-0" />
+            {/* Real-time progression micro-cue: fixed-height slot guarantees 0px CLS
+                as the lifter steps weight or reps past the previous session. */}
+            {hasEligiblePrevious ? (
+              <div className="workout-live-progression-slot" aria-live="polite">
+                {liveProgression && (
+                  <output
+                    data-testid="live-progression-pill"
+                    data-progression-kind={liveProgression.kind}
+                    className="workout-live-progression-pill"
+                  >
+                    <TrendingUp
+                      size={13}
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                    <span>
+                      <span dir="ltr" className="kinetic-number">
+                        {liveProgression.deltaValue}
+                      </span>{' '}
+                      {liveProgression.suffix}
+                    </span>
+                  </output>
+                )}
+              </div>
+            ) : (
+              <div className="h-2 shrink-0" />
+            )}
           </>
         )}
 

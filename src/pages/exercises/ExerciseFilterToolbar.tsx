@@ -1,6 +1,8 @@
-import { Camera, History, RotateCcw, Search, X } from 'lucide-react';
+import { Camera, ChevronDown, History, PersonStanding, RotateCcw, Search, X } from 'lucide-react';
 import { memo, useId, useRef } from 'react';
+import type { MuscleRegion } from '../../components/fitness/muscleMapData';
 import { cn } from '../../utils/styles';
+import { InteractiveBodyFilterCard } from './InteractiveBodyFilterCard';
 import {
   EQUIPMENT_FILTER_CHIPS,
   MUSCLE_FILTER_CHIPS,
@@ -11,6 +13,8 @@ import './exercisesPage.css';
 interface ExerciseFilterToolbarProps {
   searchQuery: string;
   selectedMuscle: string;
+  selectedBodyRegion: MuscleRegion | null;
+  bodyMapOpen: boolean;
   selectedEquipment: string;
   cameraOnly: boolean;
   performedOnly: boolean;
@@ -19,6 +23,8 @@ interface ExerciseFilterToolbarProps {
   hasActiveFilters: boolean;
   onSearchChange: (query: string) => void;
   onMuscleChange: (muscleKey: string) => void;
+  onSelectBodyRegion: (region: MuscleRegion) => void;
+  onToggleBodyMap: () => void;
   onEquipmentChange: (equipmentKey: string) => void;
   onToggleCameraOnly: () => void;
   onTogglePerformedOnly: () => void;
@@ -28,6 +34,8 @@ interface ExerciseFilterToolbarProps {
 export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
   searchQuery,
   selectedMuscle,
+  selectedBodyRegion,
+  bodyMapOpen,
   selectedEquipment,
   cameraOnly,
   performedOnly,
@@ -36,12 +44,15 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
   hasActiveFilters,
   onSearchChange,
   onMuscleChange,
+  onSelectBodyRegion,
+  onToggleBodyMap,
   onEquipmentChange,
   onToggleCameraOnly,
   onTogglePerformedOnly,
   onResetFilters,
 }: ExerciseFilterToolbarProps) {
   const searchInputId = useId();
+  const bodyMapPanelId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -135,6 +146,29 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onToggleBodyMap}
+            aria-expanded={bodyMapOpen}
+            aria-controls={bodyMapPanelId}
+            className={cn(
+              'ex-bodymap-toggle inline-flex items-center justify-center gap-2 whitespace-nowrap focus-ring',
+              bodyMapOpen && 'ex-bodymap-toggle--active'
+            )}
+          >
+            <PersonStanding size={16} strokeWidth={2.2} aria-hidden="true" />
+            <span>מפת שרירים</span>
+            {selectedMuscle !== 'all' && !bodyMapOpen && (
+              <span aria-hidden="true" className="ex-bodymap-toggle-dot" />
+            )}
+            <ChevronDown
+              size={15}
+              strokeWidth={2.2}
+              aria-hidden="true"
+              className={cn('ex-bodymap-chevron', bodyMapOpen && 'ex-bodymap-chevron--open')}
+            />
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -157,6 +191,18 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
           )}
         </div>
       </div>
+
+      {/* Collapsible Interactive Muscle Anatomy Body Map Filter */}
+      {bodyMapOpen && (
+        <InteractiveBodyFilterCard
+          panelId={bodyMapPanelId}
+          selectedMuscle={selectedMuscle}
+          selectedBodyRegion={selectedBodyRegion}
+          filteredCount={filteredCount}
+          onSelectRegion={onSelectBodyRegion}
+          onClose={onToggleBodyMap}
+        />
+      )}
 
       {/* Muscle Group Quick Filter Strip */}
       <fieldset className="ex-chip-fieldset">

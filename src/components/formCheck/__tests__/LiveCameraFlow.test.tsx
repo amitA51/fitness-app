@@ -14,7 +14,6 @@ import { formatRest, restSecondsLeft } from '../cameraRestUtils';
 import {
   AUTO_SAVE_MS,
   type LiveTelemetryV4,
-  PARTIAL_BODY_SETUP_HE,
   RESUME_MS,
   nextExerciseLine,
 } from '../liveCameraUtils';
@@ -563,7 +562,7 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     };
   }
 
-  it('shows the animated ExerciseFormGuide in setup stage and expands full steps & checks on demand', () => {
+  it('shows the animated ExerciseFormGuide inside an uncluttered studio stage and expands full steps on demand', () => {
     render(
       <LiveCameraPanel
         exerciseName="סקוואט"
@@ -575,10 +574,13 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
       />
     );
 
-    // Compact ExerciseFormGuide renders with animated SVG before camera starts.
+    // Compact ExerciseFormGuide renders inside the optical viewfinder frame before camera starts.
     expect(screen.getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeTruthy();
+    expect(document.querySelector('.fc-studio-corners')).not.toBeNull();
     expect(screen.getByText('מהצד או מלפנים')).toBeTruthy();
-    expect(screen.getByText(/הווידאו נשאר בטלפון.*לא נשמר ולא נשלח/)).toBeTruthy();
+    expect(screen.getByText('גוף מלא')).toBeTruthy();
+    // Privacy paragraph & advanced toggles stay tucked inside the settings drawer so stage stays clean.
+    expect(screen.queryByText(/הווידאו נשאר בטלפון/)).toBeNull();
     expect(screen.queryByText('איך לבצע נכון')).toBeNull();
 
     // Expanding shows the 3-step checklist and common faults checked by the camera.
@@ -619,14 +621,21 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(screen.getByText('צד')).toBeTruthy();
     expect(screen.getByText('94°')).toBeTruthy();
 
-    // Closing PiP removes it and updates prefs; HUD toggle brings it back.
+    // Closing PiP removes it and updates prefs; HUD Layers toggle brings it back.
     fireEvent.click(screen.getByRole('button', { name: 'סגירת תצוגת ההדגמה' }));
     expect(screen.queryByRole('complementary', { name: 'הדגמת תנועה: סקוואט' })).toBeNull();
     expect(readFormCheckPrefs().showDemoPip).toBe(false);
 
+    fireEvent.click(screen.getByRole('button', { name: 'שכבות תצוגה' }));
     fireEvent.click(screen.getByRole('button', { name: 'הצגת הדגמת התרגיל' }));
     expect(screen.getByRole('complementary', { name: 'הדגמת תנועה: סקוואט' })).toBeTruthy();
     expect(readFormCheckPrefs().showDemoPip).toBe(true);
+
+    // Compact 1-tap voice cycle icon-pill in the live dock replaces the full-width voice segmented bar
+    const liveVoiceBtn = screen.getByRole('button', { name: 'משוב קולי: ספירה והערות' });
+    fireEvent.click(liveVoiceBtn);
+    expect(screen.getByRole('button', { name: 'משוב קולי: רק ספירה' })).toBeTruthy();
+    expect(readFormCheckPrefs().voice).toBe('count');
   });
 
   it('toggles joint angles live via setVisuals and persists preference', async () => {
@@ -646,10 +655,11 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(readFormCheckPrefs().showAngles).toBe(true);
   });
 
-  it('toggles target posture ghost live via setVisuals and persists opt-in preference', async () => {
+  it('toggles target posture ghost live via layers tray and persists opt-in preference', async () => {
     await openCamera();
 
     expect(coach.lastOpts).toMatchObject({ showGhost: false });
+    fireEvent.click(screen.getByRole('button', { name: 'שכבות תצוגה' }));
     const ghostBtn = screen.getByRole('button', { name: 'הצגת קווי יעד לתנוחה' });
     expect(ghostBtn.getAttribute('aria-pressed')).toBe('false');
 
@@ -664,10 +674,11 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(readFormCheckPrefs().showGhost).toBe(false);
   });
 
-  it('toggles live Bar Path overlay via setVisuals, persists pref, and renders smart framing pill', async () => {
+  it('toggles live Bar Path overlay via layers tray, persists pref, and renders smart framing pill', async () => {
     await openCamera();
 
     expect(coach.lastOpts).toMatchObject({ showBarPath: false });
+    fireEvent.click(screen.getByRole('button', { name: 'שכבות תצוגה' }));
     const barPathBtn = screen.getByRole('button', { name: 'הצגת מסלול התנועה' });
     expect(barPathBtn.getAttribute('aria-pressed')).toBe('false');
 
@@ -783,7 +794,7 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(recorderMock.instances[1]?.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows partial-body capability chip, variation modifier chips, hands-free toggle, and 3-2-1 countdown overlay', async () => {
+  it('shows compact partial-body cue, at most 2 status pills, settings drawer toggles, and 3-2-1 countdown overlay', async () => {
     render(
       <LiveCameraPanel
         exerciseName="לחיצת חזה בשיפוע חיובי עם משקולות יד"
@@ -795,13 +806,18 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
       />
     );
 
-    // Partial-body reassurance for upper-body bench press
-    expect(screen.getByText(PARTIAL_BODY_SETUP_HE.upper)).toBeTruthy();
+    // Compact partial-body reassurance inside placement caption for upper-body bench press
+    expect(screen.getByText('פלג עליון מספיק')).toBeTruthy();
 
-    // Detected variation modifier chips & custom cue
+    // Detected variation modifier pills (capped at 2) & custom cue
     expect(screen.getByText('שיפוע חיובי')).toBeTruthy();
     expect(screen.getByText('משקולות יד')).toBeTruthy();
+    expect(document.querySelectorAll('.fc-studio-status-pill').length).toBeLessThanOrEqual(2);
     expect(screen.getByText(/לצלם מהצד כדי לראות את זווית המרפקים והשיפוע/)).toBeTruthy();
+
+    // Power toggles and privacy footer live inside the frosted Camera Settings Drawer
+    fireEvent.click(screen.getByRole('button', { name: 'הגדרות מצלמה' }));
+    expect(screen.getByRole('region', { name: 'הגדרות מצלמה' })).toBeTruthy();
 
     // Hands-free opt-in toggle
     const handsFreeBtn = screen.getByRole('button', { name: /התחלה אוטומטית/ });
@@ -819,6 +835,7 @@ describe('flagship live HUD, ExerciseFormGuide, camera flip & local replay', () 
     expect(qualityBtn.getAttribute('aria-pressed')).toBe('false');
     expect(readFormCheckPrefs().poseQuality).toBe('fast');
     expect(screen.getByText('20')).toBeTruthy();
+    expect(screen.getByText(/הווידאו נשאר בטלפון.*לא נשמר ולא נשלח/)).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /להפעיל מצלמה/ }));

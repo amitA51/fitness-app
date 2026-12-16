@@ -11,8 +11,8 @@ import { HIGH_LOAD_CONTEXT_LABEL, isHighLoadLowReadiness } from './readinessCard
 const CTA_READINESS_LABEL: Record<TrainingLoadRecommendation, string> = {
   push: 'מוכנים להעלות עומס',
   maintain: 'מוכנים לשמור על הקצב',
-  deload: 'מומלץ עומס קל יותר',
-  rest: 'מומלץ יום מנוחה',
+  deload: 'יום מתאים לעומס קל',
+  rest: 'זמן טוב להתאוששות',
 };
 
 interface DashboardStartCtaProps {
@@ -53,6 +53,14 @@ export const DashboardStartCta = memo(function DashboardStartCta({
   }
 
   const showLoadContextChip = isHighLoadLowReadiness(trainingLoad);
+  const isRecoveryDay =
+    Boolean(todayRecoveryLog && trainingLoad.hasRecoveryData) &&
+    trainingLoad.recommendation === 'rest';
+  const ctaSubtitle = hasSessionToday
+    ? 'האימון של היום הושלם · תבנית או אימון חופשי'
+    : isRecoveryDay
+      ? 'גם תנועה קלה או מתיחות נחשבות · בחירת אימון'
+      : 'תבנית מוכנה · בנייה חכמה · או אימון חופשי';
 
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-center">
@@ -87,11 +95,7 @@ export const DashboardStartCta = memo(function DashboardStartCta({
             <span className="db-start-cta-title">
               {hasSessionToday ? 'אימון נוסף' : 'התחלת אימון'}
             </span>
-            <span className="db-start-cta-sub">
-              {hasSessionToday
-                ? 'לחצו לבחירת תבנית או אימון ריק'
-                : 'תבנית מוכנה · בנייה חכמה · או אימון ריק'}
-            </span>
+            <span className="db-start-cta-sub">{ctaSubtitle}</span>
           </span>
           <span aria-hidden="true" className="glow-ring-orb db-start-cta-orb">
             <Play size={18} fill="currentColor" aria-hidden="true" className="db-play-nudge" />

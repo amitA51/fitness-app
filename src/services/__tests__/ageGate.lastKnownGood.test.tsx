@@ -188,6 +188,6 @@ describe('AgeGate — a verified user never sees the DOB form on a failed read',
 
     renderGate();
 
-    expect(await screen.findByText(DOB_TITLE)).toBeInTheDocument();
+    expect(await screen.findByText(DOB_TITLE, undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 });

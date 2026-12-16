@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { regionsForMuscle, regionsForMuscles } from './muscleMapData';
+import { MUSCLE_FILTER_CHIPS } from '../../pages/exercises/catalogIndex';
+import {
+  type MuscleRegion,
+  REGION_LABEL_HE,
+  REGION_TO_COARSE_MUSCLE,
+  regionsForMuscle,
+  regionsForMuscles,
+} from './muscleMapData';
 
 describe('regionsForMuscle', () => {
   it('maps English catalog keys (case-insensitive)', () => {
@@ -47,5 +54,44 @@ describe('regionsForMuscles', () => {
     const set = regionsForMuscles(['Legs', 'Quads', 'Calves', 'Cardio', undefined, '']);
     // Legs already covers quads+calves; no duplicates.
     expect([...set].sort()).toEqual(['calves', 'glutes', 'hamstrings', 'quads']);
+  });
+});
+
+describe('REGION_TO_COARSE_MUSCLE & REGION_LABEL_HE', () => {
+  const ALL_REGIONS: MuscleRegion[] = [
+    'chest',
+    'shoulders',
+    'biceps',
+    'triceps',
+    'forearms',
+    'abs',
+    'obliques',
+    'traps',
+    'lats',
+    'lowerback',
+    'glutes',
+    'quads',
+    'hamstrings',
+    'calves',
+  ];
+
+  it('maps every MuscleRegion to an exact MUSCLE_FILTER_CHIPS key and round-trips through regionsForMuscle', () => {
+    const validChipKeys = new Set(
+      MUSCLE_FILTER_CHIPS.filter((chip) => chip.key !== 'all').map((chip) => chip.key)
+    );
+
+    for (const region of ALL_REGIONS) {
+      const coarse = REGION_TO_COARSE_MUSCLE[region];
+      expect(validChipKeys.has(coarse)).toBe(true);
+      expect(regionsForMuscle(coarse)).toContain(region);
+    }
+  });
+
+  it('provides a non-empty Hebrew label for every MuscleRegion', () => {
+    for (const region of ALL_REGIONS) {
+      const label = REGION_LABEL_HE[region];
+      expect(label.trim().length).toBeGreaterThan(0);
+      expect(label).toMatch(/[\u0590-\u05FF]/);
+    }
   });
 });

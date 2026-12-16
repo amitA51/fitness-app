@@ -72,7 +72,7 @@
     background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
     border: 1px solid color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
     color: var(--fs-ink);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
   }
 
   .db-start-cta-card .db-start-cta-sub {
@@ -104,10 +104,19 @@
 
   html.high-contrast .db-start-cta-card.home-start-cta,
   html.a11y-contrast-high .db-start-cta-card.home-start-cta {
-    background: #000000;
+    background: var(--fs-surface);
     border: 2px solid var(--fs-accent);
-    color: #ffffff;
+    color: var(--fs-ink);
     box-shadow: none;
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .db-start-cta-card.home-start-cta:hover {
+    transform: translateY(-1.5px);
+    filter: none;
+    border-color: color-mix(in srgb, var(--fs-accent) 56%, var(--color-border));
+    box-shadow: var(--shadow-lift), inset 0 1px 0 var(--fs-surface-shine-subtle);
   }
 }
 
@@ -115,7 +124,8 @@
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 20px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   line-height: 1.15;
 }
 
@@ -136,6 +146,7 @@
   border-radius: var(--radius-full);
   background: var(--fs-panel);
   color: var(--color-ink-on-dark);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle);
   flex-shrink: 0;
 }
 
@@ -204,7 +215,8 @@
   font-weight: 700;
   font-size: clamp(24px, 6vw, 30px);
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   color: var(--fs-ink);
   margin: 3px 0 0;
 }
@@ -301,6 +313,7 @@
 .db-first-run-slab {
   padding: 24px 20px;
   border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-first-run-section {
@@ -324,7 +337,8 @@
   font-weight: 700;
   font-size: clamp(24px, 6vw, 28px);
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   color: var(--fs-ink);
   margin: 0;
 }
@@ -350,6 +364,7 @@
 
 .db-coach-intent-card {
   padding: 18px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-coach-intent-title {
@@ -376,6 +391,9 @@
   padding: 16px 18px;
   text-decoration: none;
   color: inherit;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  transition: transform 150ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms
+    var(--ease-out);
 }
 
 .db-find-coach-orb {
@@ -464,6 +482,7 @@
 .db-week-hero {
   display: grid;
   gap: 12px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-week-delta {
@@ -499,7 +518,8 @@
 .db-week-target-denom {
   font-size: 21px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   color: var(--fs-muted);
 }
 
@@ -665,6 +685,9 @@
   padding: 16px 18px;
   text-decoration: none;
   color: inherit;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  transition: transform 150ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms
+    var(--ease-out);
 }
 
 .db-last-workout-orb {
@@ -743,6 +766,9 @@
   flex-shrink: 0;
   scroll-snap-align: start;
   cursor: pointer;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  transition: transform 150ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms
+    var(--ease-out);
 }
 
 .db-template-title {
@@ -852,6 +878,7 @@
 /* ── ProgramCard ───────────────────────────────────────────────────────────── */
 .db-program-card {
   padding: 18px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-program-orb {
@@ -981,6 +1008,7 @@
   padding: 16px 18px;
   color: var(--fs-ink);
   margin: 0;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-streak-orb {
@@ -1019,6 +1047,8 @@
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 .db-streak-number {
@@ -1027,7 +1057,8 @@
   font-size: clamp(24px, 5.5vw, 28px);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   color: var(--fs-accent-text);
 }
 
@@ -1047,6 +1078,22 @@
   background: color-mix(in srgb, var(--fs-accent) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--fs-accent) 28%, transparent);
   color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.db-streak-rest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 600;
@@ -1081,11 +1128,14 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
 }
 
 /* ── RecentPRsReadinessCard ────────────────────────────────────────────────── */
 .db-readiness-card-plain {
   padding: 18px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-readiness-rec {
@@ -1293,6 +1343,7 @@
 /* ── TodaysWorkoutCard ─────────────────────────────────────────────────────── */
 .db-today-card {
   padding: 18px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-today-title {
@@ -1432,7 +1483,8 @@
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   line-height: 1;
   color: var(--db-qr-band-text);
 }
@@ -1650,6 +1702,7 @@
 /* ── NextMilestoneCard ─────────────────────────────────────────────────────── */
 .db-milestone-card {
   padding: 18px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 .db-milestone-header-orb {
@@ -1782,7 +1835,89 @@
   flex-shrink: 0;
 }
 
+/* ── Pointer-Only Fine-Pointer Hover Elevation (never sticks on touch) ─────── */
+@media (hover: hover) and (pointer: fine) {
+  .db-last-workout-link:hover,
+  .db-find-coach-link:hover,
+  .db-template-item:hover {
+    transform: translateY(-1.5px);
+    box-shadow: var(--shadow-lift), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  }
+
+  .db-week-nav-btn:hover:not(:disabled),
+  .db-template-more-btn:hover,
+  .db-streak-rescue-btn:hover,
+  .db-streak-rest-btn:hover,
+  .db-readiness-log-btn:hover,
+  .db-readiness-update-btn:hover {
+    border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+    background-color: var(--color-surface-hover);
+  }
+
+  .db-program-cta:hover {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+}
+
+/* ── Reduced Transparency Parity (Apple Design §14) ────────────────────────── */
+/* biome-ignore lint/correctness/noUnknownMediaFeatureName: prefers-reduced-transparency is a
+   standard Media Queries Level 5 feature (shipping in Safari 17+ / Chrome 118+); Biome 1.9.4's
+   known-feature list predates it. Removing the query would drop a real accessibility behaviour. */
+@media (prefers-reduced-transparency: reduce) {
+  .db-header {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--fs-bg) !important;
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  .db-header-hairline {
+    opacity: 1;
+    background: var(--color-border-strong);
+  }
+
+  .db-week-tray {
+    background: var(--fs-surface-inset);
+    border-color: var(--color-border-strong);
+  }
+
+  .db-week-delta,
+  .db-week-cardio-pill,
+  .db-streak-today-pill,
+  .db-streak-rest-pill,
+  .db-readiness-strip {
+    background: var(--fs-surface-2);
+    border-color: var(--color-border-strong);
+  }
+}
+
 /* ── High Contrast & Reduced Motion Parity ─────────────────────────────────── */
+html.high-contrast .db-week-hero,
+html.a11y-contrast-high .db-week-hero,
+html.high-contrast .db-streak-card,
+html.a11y-contrast-high .db-streak-card,
+html.high-contrast .db-program-card,
+html.a11y-contrast-high .db-program-card,
+html.high-contrast .db-today-card,
+html.a11y-contrast-high .db-today-card,
+html.high-contrast .db-milestone-card,
+html.a11y-contrast-high .db-milestone-card,
+html.high-contrast .db-first-run-slab,
+html.a11y-contrast-high .db-first-run-slab,
+html.high-contrast .db-coach-intent-card,
+html.a11y-contrast-high .db-coach-intent-card,
+html.high-contrast .db-readiness-card-plain,
+html.a11y-contrast-high .db-readiness-card-plain,
+html.high-contrast .db-last-workout-link,
+html.a11y-contrast-high .db-last-workout-link,
+html.high-contrast .db-find-coach-link,
+html.a11y-contrast-high .db-find-coach-link,
+html.high-contrast .db-template-item,
+html.a11y-contrast-high .db-template-item {
+  box-shadow: none;
+}
+
 html.high-contrast .db-readiness-strip,
 html.a11y-contrast-high .db-readiness-strip,
 html.high-contrast .db-readiness-load-chip,
@@ -1795,6 +1930,10 @@ html.high-contrast .db-muscle-ready-chip,
 html.a11y-contrast-high .db-muscle-ready-chip,
 html.high-contrast .db-streak-rescue-btn,
 html.a11y-contrast-high .db-streak-rescue-btn,
+html.high-contrast .db-streak-rest-pill,
+html.a11y-contrast-high .db-streak-rest-pill,
+html.high-contrast .db-streak-rest-btn,
+html.a11y-contrast-high .db-streak-rest-btn,
 html.high-contrast .db-pr-row,
 html.a11y-contrast-high .db-pr-row,
 html.high-contrast .db-today-row,
@@ -1843,10 +1982,20 @@ html.a11y-contrast-high .db-qr-save-btn {
   .db-program-cta,
   .db-qr-pill,
   .db-qr-step-btn,
-  .db-qr-save-btn {
+  .db-qr-save-btn,
+  .db-last-workout-link,
+  .db-find-coach-link,
+  .db-template-item,
+  .db-streak-rescue-btn,
+  .db-streak-rest-btn {
     transition: none;
   }
 
+  .db-start-cta-card.home-start-cta:hover,
+  .db-last-workout-link:hover,
+  .db-find-coach-link:hover,
+  .db-template-item:hover,
+  .db-program-cta:hover,
   .db-week-nav-btn:active:not(:disabled),
   .db-template-more-btn:active,
   .db-program-cta:active,
@@ -1874,10 +2023,30 @@ html.a11y-reduce-motion .db-qr-pill,
 html.reduce-motion .db-qr-step-btn,
 html.a11y-reduce-motion .db-qr-step-btn,
 html.reduce-motion .db-qr-save-btn,
-html.a11y-reduce-motion .db-qr-save-btn {
+html.a11y-reduce-motion .db-qr-save-btn,
+html.reduce-motion .db-last-workout-link,
+html.a11y-reduce-motion .db-last-workout-link,
+html.reduce-motion .db-find-coach-link,
+html.a11y-reduce-motion .db-find-coach-link,
+html.reduce-motion .db-template-item,
+html.a11y-reduce-motion .db-template-item,
+html.reduce-motion .db-streak-rescue-btn,
+html.a11y-reduce-motion .db-streak-rescue-btn,
+html.reduce-motion .db-streak-rest-btn,
+html.a11y-reduce-motion .db-streak-rest-btn {
   transition: none;
 }
 
+html.reduce-motion .db-start-cta-card.home-start-cta:hover,
+html.a11y-reduce-motion .db-start-cta-card.home-start-cta:hover,
+html.reduce-motion .db-last-workout-link:hover,
+html.a11y-reduce-motion .db-last-workout-link:hover,
+html.reduce-motion .db-find-coach-link:hover,
+html.a11y-reduce-motion .db-find-coach-link:hover,
+html.reduce-motion .db-template-item:hover,
+html.a11y-reduce-motion .db-template-item:hover,
+html.reduce-motion .db-program-cta:hover,
+html.a11y-reduce-motion .db-program-cta:hover,
 html.reduce-motion .db-week-nav-btn:active:not(:disabled),
 html.a11y-reduce-motion .db-week-nav-btn:active:not(:disabled),
 html.reduce-motion .db-template-more-btn:active,

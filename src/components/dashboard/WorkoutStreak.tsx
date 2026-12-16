@@ -121,12 +121,12 @@ export const WorkoutStreak = memo(function WorkoutStreak({
   const handleRescueYesterday = () => {
     if (!rescueState.yesterdayKey) return;
     addRestDay(rescueState.yesterdayKey);
-    showToast('אתמול סומן כיום מנוחה, הרצף נשמר', { variant: 'info', duration: 3000 });
+    showToast('אתמול סומן כיום התאוששות, הרצף נשמר', { variant: 'info', duration: 3000 });
   };
 
   const handleMarkTodayRest = () => {
     addRestDay(rescueState.todayKey);
-    showToast('היום סומן כיום מנוחה, הרצף נשמר', { variant: 'info', duration: 3000 });
+    showToast('היום סומן כיום התאוששות, הרצף נשמר', { variant: 'info', duration: 3000 });
   };
 
   if (currentStreak === 0) {
@@ -134,7 +134,7 @@ export const WorkoutStreak = memo(function WorkoutStreak({
 
     return (
       <output
-        aria-label={`אפשר לשמור על רצף של ${rescueState.rescuedStreak} ימים`}
+        aria-label={`שמירה על רצף של ${rescueState.rescuedStreak} ימים עם יום התאוששות`}
         className={`${DASHBOARD_SURFACE_CARD} db-streak-card`}
       >
         <div className="flex items-center gap-2.5">
@@ -142,11 +142,11 @@ export const WorkoutStreak = memo(function WorkoutStreak({
             <ShieldCheck size={18} strokeWidth={2} />
           </span>
           <p className="db-streak-rescue-text">
-            יום מנוחה אתמול? רצף של{' '}
+            התאוששות היא חלק מהדרך: רצף של{' '}
             <span dir="ltr" className="kinetic-number" style={{ color: 'var(--fs-accent-text)' }}>
               {rescueState.rescuedStreak}
             </span>{' '}
-            ימים עדיין פתוח.
+            ימים עדיין נשמר.
           </p>
         </div>
         <button
@@ -160,7 +160,7 @@ export const WorkoutStreak = memo(function WorkoutStreak({
             className="shrink-0"
             style={{ color: 'var(--fs-accent-text)' }}
           />
-          שמרו על הרצף · סימון אתמול כיום מנוחה
+          שמרו על הרצף · סימון אתמול כהתאוששות
         </button>
       </output>
     );
@@ -213,12 +213,22 @@ export const WorkoutStreak = memo(function WorkoutStreak({
           <span className="db-streak-unit">{currentStreak === 1 ? 'יום ברצף' : 'ימים ברצף'}</span>
         </span>
 
-        {activeToday && (
-          <span aria-label="פעיל היום" className="db-streak-today-pill">
+        {activeToday ? (
+          <span aria-label="אימון הושלם היום" className="db-streak-today-pill">
             <span aria-hidden="true" className="db-streak-today-dot" />
             היום
           </span>
-        )}
+        ) : rescueState.todayIsRest ? (
+          <span aria-label="היום מסומן כיום התאוששות" className="db-streak-rest-pill">
+            <ShieldCheck
+              size={12}
+              aria-hidden="true"
+              className="shrink-0"
+              style={{ color: 'var(--fs-accent-text)' }}
+            />
+            יום התאוששות
+          </span>
+        ) : null}
 
         {bestStreak > currentStreak && (
           <span className="db-streak-best">
@@ -247,7 +257,7 @@ export const WorkoutStreak = memo(function WorkoutStreak({
             className="shrink-0"
             style={{ color: 'var(--fs-accent-text)' }}
           />
-          סימון היום כיום מנוחה
+          סימון היום כיום התאוששות
         </button>
       )}
     </output>

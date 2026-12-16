@@ -28,6 +28,49 @@ export type MuscleRegion =
   | 'hamstrings'
   | 'calves';
 
+/**
+ * Maps each anatomical SVG region to the exact coarse filter key used by
+ * `MUSCLE_FILTER_CHIPS` in `src/pages/exercises/catalogIndex.ts` and
+ * `FILTER_COVERAGE` in `src/constants/muscleNames.ts`.
+ */
+export const REGION_TO_COARSE_MUSCLE: Record<MuscleRegion, string> = {
+  chest: 'Chest',
+  shoulders: 'Shoulders',
+  biceps: 'Arms',
+  triceps: 'Arms',
+  forearms: 'Arms',
+  abs: 'Core',
+  obliques: 'Core',
+  traps: 'Back',
+  lats: 'Back',
+  lowerback: 'Back',
+  glutes: 'Legs',
+  quads: 'Legs',
+  hamstrings: 'Legs',
+  calves: 'Legs',
+};
+
+/**
+ * Canonical ktiv-maleh Hebrew label for each drawable body region, aligned with
+ * `src/constants/muscleNames.ts` and `src/services/analytics/muscleRecovery.ts`.
+ */
+export const REGION_LABEL_HE: Record<MuscleRegion, string> = {
+  chest: 'חזה',
+  shoulders: 'כתפיים',
+  biceps: 'יד קדמית',
+  triceps: 'יד אחורית',
+  forearms: 'אמות',
+  abs: 'בטן',
+  obliques: 'בטן אלכסונית',
+  traps: 'טרפזים',
+  lats: 'גב רחב',
+  lowerback: 'גב תחתון',
+  glutes: 'ישבן',
+  quads: 'ארבע ראשי',
+  hamstrings: 'מיתרי הירך',
+  calves: 'תאומים',
+};
+
 // Raw muscle key (lowercased English catalog key, granular secondary, or Hebrew
 // label) → the body region(s) it lights up. Broad groups (back, legs, arms)
 // fan out to several regions; granular muscles map to a single region.

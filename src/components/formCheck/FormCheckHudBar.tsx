@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   DraftingCompass,
+  Layers,
   Maximize2,
   Minimize2,
   MoveHorizontal,
@@ -20,7 +21,7 @@ import {
   Target,
   Video,
 } from 'lucide-react';
-import { type ReactNode, memo, useMemo } from 'react';
+import { type ReactNode, memo, useEffect, useId, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ViewVote } from '../../services/formCheck/analyser';
 import { type SetFormRepInput, computeSetFormScore } from '../../services/formCheck/formScore';
@@ -158,6 +159,33 @@ function HudIconButton({
   );
 }
 
+function HudLayerChip({
+  label,
+  shortText,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  shortText: string;
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={pressed}
+      className={`fc-btn-press fc-hud-layer-chip ${pressed ? 'fc-hud-layer-chip--on' : ''}`.trim()}
+    >
+      {children}
+      <span>{shortText}</span>
+    </button>
+  );
+}
+
 export const FormCheckHudBar = memo<FormCheckHudBarProps>(
   ({
     telemetry = null,
@@ -194,6 +222,23 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
     className,
   }) => {
     const reducedMotion = useReducedMotion();
+    const [layersOpen, setLayersOpen] = useState(false);
+    const layersPanelId = useId();
+    const anyLayerActive =
+      showDemoPip || Boolean(onToggleGhost && showGhost) || Boolean(onToggleBarPath && showBarPath);
+
+    useEffect(() => {
+      if (!layersOpen) return;
+      const onKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          setLayersOpen(false);
+        }
+      };
+      window.addEventListener('keydown', onKeyDown, true);
+      return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, [layersOpen]);
     const telemetryV4 = telemetry as LiveTelemetryV4 | null;
     const resolvedView = view !== undefined ? view : (telemetry?.view ?? null);
     const resolvedCoverage =
@@ -460,33 +505,20 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
         </div>
 
         <div className="fc-hud-actions-row" style={{ flexWrap: 'nowrap' }}>
-          <HudIconButton
-            label={showDemoPip ? 'הסתרת הדגמת התרגיל' : 'הצגת הדגמת התרגיל'}
-            pressed={showDemoPip}
-            onClick={onToggleDemoPip}
+          <button
+            type="button"
+            onClick={() => setLayersOpen((open) => !open)}
+            aria-expanded={layersOpen}
+            aria-controls={layersPanelId}
+            aria-label={layersOpen ? 'סגירת שכבות תצוגה' : 'שכבות תצוגה'}
+            className={`fc-btn-press fc-hud-layers-btn ${layersOpen ? 'fc-hud-layers-btn--open' : ''}`.trim()}
           >
-            <PictureInPicture2 size={18} strokeWidth={2.1} aria-hidden />
-          </HudIconButton>
-
-          {onToggleGhost && (
-            <HudIconButton
-              label={showGhost ? 'הסתרת קווי יעד לתנוחה' : 'הצגת קווי יעד לתנוחה'}
-              pressed={showGhost}
-              onClick={onToggleGhost}
-            >
-              <Target size={18} strokeWidth={2.1} aria-hidden />
-            </HudIconButton>
-          )}
-
-          {onToggleBarPath && (
-            <HudIconButton
-              label={showBarPath ? 'הסתרת מסלול התנועה' : 'הצגת מסלול התנועה'}
-              pressed={showBarPath}
-              onClick={onToggleBarPath}
-            >
-              <Spline size={18} strokeWidth={2.1} aria-hidden />
-            </HudIconButton>
-          )}
+            <Layers size={15} strokeWidth={2.1} aria-hidden />
+            <span>שכבות</span>
+            {anyLayerActive && (
+              <span aria-hidden data-layers-active="true" className="fc-hud-layers-dot" />
+            )}
+          </button>
 
           <HudIconButton
             label={showAngles ? 'הסתרת זוויות ושלד' : 'הצגת זוויות ושלד'}
@@ -521,6 +553,46 @@ export const FormCheckHudBar = memo<FormCheckHudBarProps>(
             </HudIconButton>
           )}
         </div>
+
+        {layersOpen && (
+          <fieldset
+            id={layersPanelId}
+            aria-label="שכבות תצוגה"
+            className="fc-fieldset-reset fc-hud-layers-tray"
+            style={{ flexWrap: 'nowrap' }}
+          >
+            <HudLayerChip
+              label={showDemoPip ? 'הסתרת הדגמת התרגיל' : 'הצגת הדגמת התרגיל'}
+              shortText="הדגמה"
+              pressed={showDemoPip}
+              onClick={onToggleDemoPip}
+            >
+              <PictureInPicture2 size={15} strokeWidth={2.1} aria-hidden />
+            </HudLayerChip>
+
+            {onToggleGhost && (
+              <HudLayerChip
+                label={showGhost ? 'הסתרת קווי יעד לתנוחה' : 'הצגת קווי יעד לתנוחה'}
+                shortText="קווי יעד"
+                pressed={showGhost}
+                onClick={onToggleGhost}
+              >
+                <Target size={15} strokeWidth={2.1} aria-hidden />
+              </HudLayerChip>
+            )}
+
+            {onToggleBarPath && (
+              <HudLayerChip
+                label={showBarPath ? 'הסתרת מסלול התנועה' : 'הצגת מסלול התנועה'}
+                shortText="מסלול"
+                pressed={showBarPath}
+                onClick={onToggleBarPath}
+              >
+                <Spline size={15} strokeWidth={2.1} aria-hidden />
+              </HudLayerChip>
+            )}
+          </fieldset>
+        )}
 
         {showFramingPill && resolvedFramingReading && (
           <output

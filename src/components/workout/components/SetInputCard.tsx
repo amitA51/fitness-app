@@ -26,6 +26,7 @@ import {
   formatPlateLoad,
   isBarbellExercise,
 } from '../../../utils/plateCalculator';
+import './workout-micro.css';
 
 // ============================================================
 // TYPES
@@ -133,12 +134,9 @@ const SetInputCard = memo<SetInputCardProps>(
         type="button"
         onClick={handleDecrement}
         disabled={value <= 0}
-        className="h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color] duration-100 active:scale-[0.94] disabled:active:scale-100 motion-reduce:active:scale-100"
+        className="workout-set-step-btn h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.95] disabled:active:scale-100 motion-reduce:active:scale-100"
         style={{
-          background: 'var(--fs-surface-2)',
-          border: '1px solid var(--color-border)',
           fontFamily: 'var(--font-body)',
-          color: 'var(--fs-ink)',
           cursor: value <= 0 ? 'not-allowed' : 'pointer',
           opacity: value <= 0 ? 0.42 : 1,
         }}
@@ -152,12 +150,9 @@ const SetInputCard = memo<SetInputCardProps>(
       <button
         type="button"
         onClick={handleIncrement}
-        className="h-12 min-h-[48px] flex items-center justify-center rounded-full border-0 font-bold text-[22px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.94] motion-reduce:active:scale-100"
+        className="workout-set-step-btn--plus h-12 min-h-[48px] flex items-center justify-center rounded-full font-bold text-[22px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-[transform,filter] duration-100 active:scale-[0.95] motion-reduce:active:scale-100"
         style={{
-          background: 'var(--fs-accent)',
           fontFamily: 'var(--font-body)',
-          color: 'var(--color-ink-on-accent)',
-          boxShadow: '0 4px 16px color-mix(in srgb, var(--fs-accent) 28%, transparent)',
         }}
         aria-label={`הגדלת ${label}`}
       >
@@ -181,16 +176,7 @@ const SetInputCard = memo<SetInputCardProps>(
     );
 
     return (
-      <div
-        className="relative flex flex-col items-center overflow-hidden gap-1.5 px-3.5 pt-[18px] pb-3.5"
-        style={{
-          background:
-            'radial-gradient(120% 85% at 50% 0%, color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface)) 0%, var(--fs-surface) 68%)',
-          border: '1px solid var(--color-border)',
-          borderRadius: '22px 16px 22px 16px',
-          boxShadow: 'var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle)',
-        }}
-      >
+      <div className="workout-set-input-card relative flex flex-col items-center overflow-hidden gap-1.5 px-3.5 pt-[18px] pb-3.5">
         {/* Tap target — opens the numpad for this field. Real <button> so it's
             keyboard- and screen-reader-operable; the steppers are siblings, not
             nested, to keep the markup valid. */}
@@ -198,14 +184,14 @@ const SetInputCard = memo<SetInputCardProps>(
           type="button"
           onClick={handleTap}
           aria-label={`${label}: ${displayValue}${unit ? ` ${unit}` : ''} — הקישו לעריכה`}
-          className="flex flex-col items-center gap-1 w-full bg-transparent border-0 py-0.5 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 rounded-xl"
+          className="flex flex-col items-center gap-1 w-full bg-transparent border-0 py-0.5 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-[0.95] motion-reduce:active:scale-100 rounded-xl"
         >
           {/* 1. Label (top) */}
           <span
             style={{
               fontFamily: 'var(--font-body)',
               fontSize: 12.5,
-              letterSpacing: '-0.01em',
+              letterSpacing: 'normal',
               fontWeight: 600,
               color: 'var(--fs-muted)',
             }}
@@ -224,18 +210,10 @@ const SetInputCard = memo<SetInputCardProps>(
           >
             <span
               ref={valueSnapRef as React.RefObject<HTMLSpanElement>}
-              className="kinetic-number"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 'clamp(38px, 11vw, 46px)',
-                lineHeight: 1,
-                letterSpacing: '-0.03em',
-                display: 'inline-block',
-                color: isGhostValue
-                  ? 'color-mix(in srgb, var(--fs-muted) 56%, transparent)'
-                  : 'var(--fs-heading)',
-              }}
+              className={`kinetic-number workout-set-value-display${
+                isGhostValue ? ' workout-set-value-display--ghost' : ''
+              }`}
+              style={{ letterSpacing: '-0.03em' }}
             >
               {displayValue}
             </span>
@@ -247,7 +225,7 @@ const SetInputCard = memo<SetInputCardProps>(
                   fontFamily: 'var(--font-body)',
                   color: 'var(--fs-muted)',
                   fontWeight: 600,
-                  letterSpacing: '-0.01em',
+                  letterSpacing: 'normal',
                 }}
               >
                 {unit}
@@ -262,10 +240,10 @@ const SetInputCard = memo<SetInputCardProps>(
             type="button"
             onClick={handleCommitGhost}
             aria-label={`שימוש בערך הקודם ${ghostValue}`}
-            className="inline-flex items-center justify-center min-h-[44px] py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100"
+            className="inline-flex items-center justify-center min-h-[44px] py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-[0.95] motion-reduce:active:scale-100"
           >
             <span
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold tracking-[-0.01em]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
               style={{
                 fontFamily: 'var(--font-body)',
                 color: 'var(--fs-accent-text)',
@@ -291,7 +269,7 @@ const SetInputCard = memo<SetInputCardProps>(
             onClick={handleOpenPlateCalc}
             data-testid="inline-plate-pill"
             aria-label={`פתיחת מחשבון פלטות: ${plateLoadText}`}
-            className="inline-flex items-center justify-center min-h-[44px] -my-1.5 py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-95 motion-reduce:active:scale-100 max-w-full"
+            className="inline-flex items-center justify-center min-h-[44px] -my-1.5 py-1 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fs-accent)] focus-visible:ring-offset-1 transition-transform duration-100 active:scale-[0.95] motion-reduce:active:scale-100 max-w-full"
           >
             <span
               className="truncate max-w-full inline-flex items-center gap-[5px] px-2.5 py-1 rounded-full text-xs font-bold"
@@ -330,7 +308,7 @@ const SetInputCard = memo<SetInputCardProps>(
               marginTop: 4,
               fontFamily: 'var(--font-body)',
               fontSize: 12,
-              letterSpacing: '-0.01em',
+              letterSpacing: 'normal',
               color: 'var(--fs-muted)',
               fontWeight: 500,
             }}

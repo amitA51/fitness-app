@@ -18,7 +18,7 @@
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
   transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-base)
     var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
 }
@@ -36,7 +36,7 @@
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
   border: 2px solid var(--fs-edge);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
   transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-base)
     var(--ease-out), box-shadow var(--duration-base) var(--ease-out), background-color
     var(--duration-fast) ease;
@@ -47,6 +47,8 @@
   .card-interactive:hover {
     background: var(--color-surface-hover);
     border-color: var(--fs-edge);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lift), inset 0 1px 0 var(--fs-surface-shine-subtle);
   }
 }
 
@@ -59,7 +61,13 @@
   background: var(--color-surface-elevated);
   border-radius: var(--radius-2xl);
   border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-elevated), inset 0 1px 0 var(--fs-surface-shine-subtle);
+}
+
+html.high-contrast .card-elevated,
+html.a11y-contrast-high .card-elevated {
+  border: 2px solid var(--color-border);
+  box-shadow: none;
 }
 
 /* High-contrast border parity for Card.tsx floating variant */
@@ -110,14 +118,17 @@ html.a11y-contrast-high .sheet-surface {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet-close-btn:active,
+  .card-interactive:hover,
   .card-interactive:active {
     transform: none;
   }
 }
 
 html.reduce-motion .sheet-close-btn:active,
+html.reduce-motion .card-interactive:hover,
 html.reduce-motion .card-interactive:active,
 html.a11y-reduce-motion .sheet-close-btn:active,
+html.a11y-reduce-motion .card-interactive:hover,
 html.a11y-reduce-motion .card-interactive:active {
   transform: none;
 }
@@ -1186,8 +1197,17 @@ html.a11y-reduce-motion .cta-ghost:active {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2xl);
   color: var(--fs-ink);
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-subtle);
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease,
     transform 120ms var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .choice-row:hover {
+    border-color: color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+    box-shadow: var(--shadow-lift), inset 0 1px 0 var(--fs-surface-shine-subtle);
+    transform: translateY(-1px);
+  }
 }
 
 .choice-row:active {
@@ -1242,10 +1262,20 @@ html.a11y-reduce-motion .cta-ghost:active {
   background: var(--fs-accent);
   color: var(--color-ink-on-accent);
   cursor: pointer;
-  box-shadow: 0 10px 28px -4px color-mix(in srgb, var(--fs-accent) 30%, transparent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle), 0 10px 28px -4px
+    color-mix(in srgb, var(--fs-accent) 30%, transparent);
   transition: transform var(--duration-fast) var(--ease-out), filter var(--duration-fast) ease,
-    box-shadow var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out), border-color var(--duration-fast) ease;
   touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .home-start-cta:hover {
+    transform: translateY(-1.5px);
+    filter: brightness(1.03);
+    box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle), 0 14px 32px -6px
+      color-mix(in srgb, var(--fs-accent) 38%, transparent);
+  }
 }
 
 .home-start-cta:active {
@@ -1254,9 +1284,17 @@ html.a11y-reduce-motion .cta-ghost:active {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .home-start-cta:hover,
   .home-start-cta:active {
     transform: none;
   }
+}
+
+html.reduce-motion .home-start-cta:hover,
+html.reduce-motion .home-start-cta:active,
+html.a11y-reduce-motion .home-start-cta:hover,
+html.a11y-reduce-motion .home-start-cta:active {
+  transform: none;
 }
 
 /* ── Page layout rhythm (8pt) ─────────────────────────────────────────────── */
@@ -1338,7 +1376,8 @@ html.a11y-reduce-motion .cta-ghost:active {
   font-weight: 600;
   font-size: 18px;
   line-height: 1.2;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
   color: var(--fs-ink);
   margin: 0;
 }
@@ -1355,7 +1394,7 @@ html.a11y-reduce-motion .cta-ghost:active {
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
   color: var(--fs-link);
 }
 
@@ -1363,7 +1402,7 @@ html.a11y-reduce-motion .cta-ghost:active {
   background: var(--fs-surface);
   border: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--elevation-1);
+  box-shadow: var(--elevation-1), inset 0 1px 0 var(--fs-surface-shine-subtle);
   padding: 20px;
 }
 
@@ -1371,7 +1410,7 @@ html.a11y-reduce-motion .cta-ghost:active {
   background: var(--fs-surface);
   border: none;
   border-radius: var(--radius-2xl);
-  box-shadow: var(--elevation-1);
+  box-shadow: var(--elevation-1), inset 0 1px 0 var(--fs-surface-shine-subtle);
   padding: 20px 20px 22px;
 }
 
@@ -1566,6 +1605,9 @@ html.a11y-reduce-motion .icon-btn:active {
   font-size: 31px;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Stepper card (weight/reps input shell) */
@@ -1610,6 +1652,9 @@ html.a11y-reduce-motion .icon-btn:active {
   font-size: 46px;
   font-weight: 800;
   line-height: 1;
+  letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .stepper-value small {
@@ -1665,13 +1710,25 @@ html.a11y-reduce-motion .icon-btn:active {
   border: 1px solid color-mix(in srgb, var(--color-border) 90%, transparent);
   border-radius: var(--radius-2xl);
   background: var(--fs-surface);
-  box-shadow: var(--elevation-1);
+  box-shadow: var(--elevation-1), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast)
+    var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .template-card:hover,
+  .quick-card:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+    box-shadow: var(--shadow-lift), inset 0 1px 0 var(--fs-surface-shine-subtle);
+  }
 }
 
 .template-card.active,
 .quick-card.active {
   border-color: color-mix(in srgb, var(--fs-accent) 55%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fs-accent) 25%, transparent), var(--elevation-1);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fs-accent) 25%, transparent), var(--elevation-1),
+    inset 0 1px 0 var(--fs-surface-shine-subtle);
 }
 
 /* Card containment helper (formerly a 4px side-stripe rail).
@@ -1812,8 +1869,8 @@ html.a11y-reduce-motion .icon-btn:active {
 
 /* ── Accessibility: reduced transparency (§14) ──────────────────────────────
    Honor the OS "Reduce Transparency" setting — drop the blur and solidify every
-   translucent chrome surface so text stays crisp. Forcing --nav-bg opaque also
-   neutralizes the BottomNav's inline backdrop-filter (nothing shows through it). */
+   translucent chrome surface (cards, glass buttons, sticky headers, bottom nav,
+   modal scrims) so text and boundaries stay crisp without relying on blur. */
 /* biome-ignore lint/correctness/noUnknownMediaFeatureName: prefers-reduced-transparency is a
    standard Media Queries Level 5 feature (shipping in Safari 17+ / Chrome 118+); Biome 1.9.4's
    known-feature list predates it. Removing the query would drop a real accessibility behaviour. */
@@ -1829,26 +1886,47 @@ html.a11y-reduce-motion .icon-btn:active {
   .glass-surface,
   .glass-surface-dark,
   .glass-nav,
-  .glass-bar,
   .glass-control,
-  .scrim-blur,
   .btn-glass,
-  .liquid-glass-rail,
+  .fixed-bottom-nav,
   .liquid-glass-pill,
   .liquid-glass-pill--accent,
   .liquid-glass-active-pill {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--fs-surface);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--fs-surface) !important;
+    border-color: var(--color-border-strong);
+  }
+
+  .glass-bar,
+  .page-header-edge {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--fs-bg) !important;
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  .page-header-edge::after {
+    display: none;
+  }
+
+  .glass-nav,
+  .fixed-bottom-nav {
+    border-top: 1px solid var(--color-border-strong);
   }
 
   .liquid-glass-rail {
-    background: var(--fs-surface-inset);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--fs-surface-inset) !important;
+    border-color: var(--color-border-strong);
   }
 
+  .scrim-blur,
   .backdrop-blur-modal {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: color-mix(in srgb, var(--fs-rubber) 84%, var(--fs-panel)) !important;
   }
 }
 
@@ -2044,7 +2122,10 @@ html.a11y-reduce-motion .magnetic-card:active {
     animation: none;
     opacity: 0.4;
   }
+  .choice-row:hover,
   .choice-row:active,
+  .template-card:hover,
+  .quick-card:hover,
   .tab-row .tab:active,
   .day-cell:not(.done):active,
   .step-btn:active:not(:disabled) {
@@ -2058,11 +2139,17 @@ html.a11y-reduce-motion .premium-shimmer::before {
   opacity: 0.4;
 }
 
+html.reduce-motion .choice-row:hover,
 html.reduce-motion .choice-row:active,
+html.reduce-motion .template-card:hover,
+html.reduce-motion .quick-card:hover,
 html.reduce-motion .tab-row .tab:active,
 html.reduce-motion .day-cell:not(.done):active,
 html.reduce-motion .step-btn:active:not(:disabled),
+html.a11y-reduce-motion .choice-row:hover,
 html.a11y-reduce-motion .choice-row:active,
+html.a11y-reduce-motion .template-card:hover,
+html.a11y-reduce-motion .quick-card:hover,
 html.a11y-reduce-motion .tab-row .tab:active,
 html.a11y-reduce-motion .day-cell:not(.done):active,
 html.a11y-reduce-motion .step-btn:active:not(:disabled) {

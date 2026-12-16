@@ -36,7 +36,22 @@ export const WeekHero = memo(function WeekHero({
       : sessions > 0
         ? 100
         : 0;
-  const up = (volumeDeltaPct ?? 0) >= 0;
+  const isDeltaUp = volumeDeltaPct !== null && volumeDeltaPct > 0;
+  const isDeltaDown = volumeDeltaPct !== null && volumeDeltaPct < 0;
+  const targetMet = target !== null && target > 0 && sessions >= target;
+  const gaugeSublabel =
+    target !== null
+      ? targetMet
+        ? 'היעד השבועי הושג'
+        : 'אימונים השבוע'
+      : sessions > 0
+        ? 'אימונים הושלמו'
+        : 'שבוע חדש · בקצב שלכם';
+  const deltaSrLabel = isDeltaUp
+    ? 'עלייה בנפח לעומת אותה נקודה בשבוע שעבר'
+    : isDeltaDown
+      ? 'עומס מתון יותר לעומת אותה נקודה בשבוע שעבר'
+      : 'קצב יציב לעומת אותה נקודה בשבוע שעבר';
   const trayContent = strip ?? children;
 
   const gaugeValue = useMemo(
@@ -63,17 +78,14 @@ export const WeekHero = memo(function WeekHero({
           </span>
 
           {volumeDeltaPct !== null && (
-            <span className={`db-week-delta ${up ? 'db-week-delta--up' : ''}`}>
-              {up ? (
-                <TrendingUp size={13} aria-hidden="true" />
-              ) : (
-                <TrendingDown size={13} aria-hidden="true" />
-              )}
+            <span className={`db-week-delta ${isDeltaUp ? 'db-week-delta--up' : ''}`}>
+              {isDeltaUp && <TrendingUp size={13} aria-hidden="true" />}
+              {isDeltaDown && <TrendingDown size={13} aria-hidden="true" />}
               <span dir="ltr" className="kinetic-number">
-                {up ? '+' : ''}
+                {isDeltaUp ? '+' : ''}
                 {volumeDeltaPct}%
               </span>
-              <span className="sr-only">נפח לעומת אותה נקודה בשבוע שעבר</span>
+              <span className="sr-only">{deltaSrLabel}</span>
             </span>
           )}
         </div>
@@ -101,7 +113,7 @@ export const WeekHero = memo(function WeekHero({
           (distanceKm > 0 ? `, ${formatKm(distanceKm)} ${UNIT_KM} של אירובי` : '')
         }
         value={gaugeValue}
-        sublabel={target !== null ? 'אימונים השבוע' : 'אימונים הושלמו'}
+        sublabel={gaugeSublabel}
       />
 
       {/* Cardio distance pill below the arc baseline so it never crowds the radial ticks */}

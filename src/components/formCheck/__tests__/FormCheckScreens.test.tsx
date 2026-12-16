@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -155,15 +157,21 @@ function renderOverlay(canLog = true, initialTab?: 'live' | 'video') {
 }
 
 describe('FormCheckOverlay', () => {
-  it('opens on the live camera with animated ExerciseFormGuide, phone-placement tip, and voice choices', () => {
+  it('opens on the live camera with optical viewfinder ExerciseFormGuide, compact studio toolbar, and primary CTA', () => {
+    localStorage.clear();
     renderOverlay();
     expect(screen.getByRole('dialog', { name: /בדיקת תנועה במצלמה: סקוואט/ })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'הדגמת תנועה של סקוואט' })).toBeTruthy();
+    expect(document.querySelector('.fc-studio-corners')).not.toBeNull();
     expect(screen.getByText(/בודק עומק ונטייה/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'ספירה והערות' }).getAttribute('aria-pressed')).toBe(
-      'true'
-    );
+    // Single-row Studio Toolbar above primary CTA (camera flip, 1-tap voice cycle, settings drawer)
+    expect(screen.getByRole('button', { name: /מצלמה: קדמית/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'משוב קולי: ספירה והערות' })).toBeTruthy();
+    const settingsBtn = screen.getByRole('button', { name: 'הגדרות מצלמה' });
+    expect(settingsBtn.getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByRole('button', { name: /להפעיל מצלמה/ })).toBeTruthy();
+    // Settings drawer is closed by default so the setup screen stays uncluttered
+    expect(screen.queryByRole('region', { name: 'הגדרות מצלמה' })).toBeNull();
   });
 
   it('shows a clear error when the camera cannot start', async () => {
@@ -180,13 +188,48 @@ describe('FormCheckOverlay', () => {
     expect(screen.getByRole('button', { name: /בחירת סרטון/ })).toBeTruthy();
   });
 
-  it('remembers the voice choice', () => {
-    renderOverlay();
-    fireEvent.click(screen.getByRole('button', { name: 'רק ספירה' }));
+  it('cycles voice and camera from the studio toolbar and exposes all 5 controls in the settings drawer', () => {
+    localStorage.clear();
+    const { onClose } = renderOverlay();
+
+    // 1-tap voice cycle pill switches cue -> count -> mute and persists to form_check_prefs_v1
+    fireEvent.click(screen.getByRole('button', { name: 'משוב קולי: ספירה והערות' }));
+    expect(screen.getByRole('button', { name: 'משוב קולי: רק ספירה' })).toBeTruthy();
+    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"count"');
+
+    // 1-tap camera flip pill switches front -> rear and persists
+    const camBtn = screen.getByRole('button', { name: /מצלמה: קדמית/ });
+    expect(camBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(camBtn);
+    expect(screen.getByRole('button', { name: /מצלמה: אחורית/ }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"rear":true');
+
+    // Opening the frosted settings drawer exposes all 5 controls + privacy footer
+    const settingsBtn = screen.getByRole('button', { name: 'הגדרות מצלמה' });
+    fireEvent.click(settingsBtn);
+    expect(settingsBtn.getAttribute('aria-expanded')).toBe('true');
+    const drawer = screen.getByRole('region', { name: 'הגדרות מצלמה' });
+    expect(drawer).toBeTruthy();
     expect(screen.getByRole('button', { name: 'רק ספירה' }).getAttribute('aria-pressed')).toBe(
       'true'
     );
-    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"count"');
+    fireEvent.click(screen.getByRole('button', { name: 'בלי קול' }));
+    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"mute"');
+    fireEvent.click(screen.getByRole('button', { name: 'בלחיצה' }));
+    expect(localStorage.getItem('form_check_prefs_v1')).toContain('"autoFinish":false');
+    expect(screen.getByText(/הווידאו נשאר בטלפון.*לא נשמר ולא נשלח/)).toBeTruthy();
+
+    // Escape closes ONLY the inner settings drawer without dismissing the outer camera overlay
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'הגדרות מצלמה' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // A second Escape now dismisses the outer camera overlay normally
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    localStorage.clear();
   });
 
   it('follows the workout back to the live camera, and hides the clip tab where nothing is counted', () => {
@@ -573,5 +616,18 @@ describe('FormCheckOverlay', () => {
     const { onClose } = renderOverlay();
     fireEvent.click(screen.getByRole('button', { name: 'סגירת בדיקת התנועה' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('enforces studio glass CSS contract (optical brackets, reduced-transparency fallback, HC/RM parity, no transition: all)', () => {
+    const css = readFileSync(join(__dirname, '..', 'formCheck.css'), 'utf8');
+    expect(css).toContain('.fc-studio-corners');
+    expect(css).toContain('.fc-studio-settings-sheet');
+    expect(css).toContain('.fc-hud-layers-tray');
+    expect(css).toContain('backdrop-filter: blur(20px) saturate(180%)');
+    expect(css).toContain('inset 0 1px 0 rgba(255, 255, 255, 0.1)');
+    expect(css).toContain('@media (prefers-reduced-transparency: reduce)');
+    expect(css).toContain('html.a11y-contrast-high .fc-studio-settings-sheet');
+    expect(css).toContain('html.a11y-reduce-motion .fc-studio-settings-sheet');
+    expect(css).not.toMatch(/transition\s*:\s*all\b/);
   });
 });

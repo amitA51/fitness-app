@@ -1,31 +1,23 @@
-// LiveCameraSetupOverlay — preflight setup, loading, error, and unsupported
-// exercise screen displayed inside the camera Stage before filming starts.
-import {
-  Camera,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Crosshair,
-  Lightbulb,
-  Scan,
-  ShieldCheck,
-  SlidersHorizontal,
-  Timer,
-} from 'lucide-react';
+// LiveCameraSetupOverlay — serene optical studio preflight stage displayed inside
+// the camera Stage before filming starts (guided setup, loading, error, or unsupported).
+import { Camera, ChevronDown, ChevronUp, Lightbulb, SlidersHorizontal } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { MODIFIER_LABEL_HE, classifyExercise } from '../../services/formCheck/exerciseClassifier';
 import { EXERCISE_GUIDES } from '../../services/formCheck/exerciseGuides';
 import type { KindSetup } from '../../services/formCheck/moves';
 import { readPersonalCalibration } from '../../services/formCheck/personalCalibration';
-import {
-  POSE_DOWNLOAD_MB_BY_QUALITY,
-  type PoseModelQuality,
-} from '../../services/formCheck/poseModel';
 import type { MoveKind } from '../../services/formCheck/rules';
+import type { PartialBodyPreference } from '../../services/formCheck/visibilityScope';
 import { ExerciseFormGuide } from './ExerciseFormGuide';
 import { VIEW_LABEL } from './formCheckHelpers';
-import { type LivePhase, PARTIAL_BODY_SETUP_HE } from './liveCameraUtils';
+import type { LivePhase } from './liveCameraUtils';
 import './formCheck.css';
+
+const PARTIAL_BODY_SHORT_HE: Readonly<Record<PartialBodyPreference, string>> = {
+  upper: 'פלג עליון מספיק',
+  lower: 'פלג תחתון מספיק',
+  full: 'גוף מלא',
+};
 
 interface LiveCameraSetupOverlayProps {
   phase: LivePhase;
@@ -34,110 +26,113 @@ interface LiveCameraSetupOverlayProps {
   kind: MoveKind | null;
   setup: KindSetup | null;
   exerciseName?: string;
-  handsFree?: boolean;
-  onToggleHandsFree?: () => void;
-  poseQuality?: PoseModelQuality;
-  onTogglePoseQuality?: () => void;
   guideExpanded: boolean;
   onToggleGuide: () => void;
 }
 
 export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
-  ({
-    phase,
-    status,
-    error,
-    kind,
-    setup,
-    exerciseName,
-    handsFree = false,
-    onToggleHandsFree,
-    poseQuality = 'accurate',
-    onTogglePoseQuality,
-    guideExpanded,
-    onToggleGuide,
-  }) => {
+  ({ phase, status, error, kind, setup, exerciseName, guideExpanded, onToggleGuide }) => {
     const guided = Boolean(setup && kind);
     const hasGuide = Boolean(kind && EXERCISE_GUIDES[kind]);
-    const isAccurate = poseQuality === 'accurate';
-    const downloadMb = POSE_DOWNLOAD_MB_BY_QUALITY[poseQuality];
     const classification = useMemo(
       () => (exerciseName ? classifyExercise(exerciseName) : null),
       [exerciseName]
     );
     const calibration = useMemo(() => (kind ? readPersonalCalibration(kind) : null), [kind]);
-    const visibleModifiers = classification?.modifiers.slice(0, 3) ?? [];
+    const hasCalibration = Boolean(calibration && calibration.samples >= 1);
+    const visibleModifiers = classification?.modifiers.slice(0, hasCalibration ? 1 : 2) ?? [];
+    const hasStatusPills = hasCalibration || visibleModifiers.length > 0;
     const customCueHe = classification?.customCueHe ?? null;
 
+    const rootCls = [
+      'fc-live-setup',
+      guided ? 'fc-live-setup--guided' : '',
+      guided && guideExpanded ? 'fc-live-setup--expanded' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
     return (
-      <div className={`fc-live-setup ${guided ? 'fc-live-setup--guided' : ''}`.trim()}>
-        {phase === 'loading' && (
-          <p role="status" className="fc-live-banner fc-live-banner--loading">
-            {status || 'טוען…'}
-          </p>
-        )}
-        {phase === 'error' && (
-          <p role="alert" className="fc-live-banner fc-live-banner--error">
-            {error}
-          </p>
-        )}
+      <div className={rootCls}>
+        <div className={guided ? 'fc-studio-stage-inner' : 'fc-studio-empty-inner'}>
+          {phase === 'loading' && (
+            <p role="status" className="fc-live-banner fc-live-banner--loading">
+              {status || 'טוען…'}
+            </p>
+          )}
+          {phase === 'error' && (
+            <p role="alert" className="fc-live-banner fc-live-banner--error">
+              {error}
+            </p>
+          )}
 
-        {setup && kind ? (
-          <>
-            {hasGuide && (
-              <ExerciseFormGuide kind={kind} mode="full" compact={!guideExpanded} surface="stage" />
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingInline: 2 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <p className="fc-live-view-line">
-                  <Camera
-                    size={14}
-                    strokeWidth={2.2}
-                    aria-hidden
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+          {setup && kind ? (
+            <>
+              {hasGuide && (
+                <div className="fc-studio-frame">
+                  <div aria-hidden="true" className="fc-studio-corners">
+                    <span className="fc-studio-corner fc-studio-corner--ts" />
+                    <span className="fc-studio-corner fc-studio-corner--te" />
+                    <span className="fc-studio-corner fc-studio-corner--bs" />
+                    <span className="fc-studio-corner fc-studio-corner--be" />
+                  </div>
+                  <ExerciseFormGuide
+                    kind={kind}
+                    mode="full"
+                    compact={!guideExpanded}
+                    surface="stage"
                   />
-                  <span>{VIEW_LABEL[setup.view]}</span>
-                </p>
+                </div>
+              )}
 
-                <p className="fc-partial-body-chip">
-                  <Scan
+              <div className="fc-studio-caption">
+                <p className="fc-studio-caption-head">
+                  <Camera
                     size={13}
                     strokeWidth={2.2}
                     aria-hidden
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                    className="fc-studio-accent-icon"
                   />
-                  <span>{PARTIAL_BODY_SETUP_HE[setup.partialBody]}</span>
+                  <span>{VIEW_LABEL[setup.view]}</span>
+                  <span aria-hidden className="fc-studio-sep">
+                    ·
+                  </span>
+                  <span className="fc-studio-caption-scope">
+                    {PARTIAL_BODY_SHORT_HE[setup.partialBody]}
+                  </span>
                 </p>
 
-                {calibration && calibration.samples >= 1 && (
-                  <p className="fc-calibration-chip">
-                    <SlidersHorizontal
+                <p className="fc-studio-caption-tip">{setup.tip}</p>
+
+                {customCueHe && (
+                  <p className="fc-variation-cue">
+                    <Lightbulb
                       size={13}
                       strokeWidth={2.2}
                       aria-hidden
-                      style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                      className="fc-studio-cue-icon"
                     />
-                    <span>
-                      {`מכויל אישית (${calibration.samples === 1 ? 'סט אחד' : `${calibration.samples} סטים`})`}
-                    </span>
+                    <span>{customCueHe}</span>
                   </p>
                 )}
 
-                {visibleModifiers.length > 0 && (
-                  <div
-                    aria-label="מאפייני התרגיל שזוהו"
-                    style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5 }}
-                  >
+                {hasStatusPills && (
+                  <div aria-label="סטטוס ומאפייני התרגיל" className="fc-studio-status-row">
+                    {hasCalibration && calibration && (
+                      <span className="fc-studio-status-pill fc-studio-status-pill--calibrated">
+                        <SlidersHorizontal
+                          size={11}
+                          strokeWidth={2.2}
+                          aria-hidden
+                          className="fc-studio-accent-icon"
+                        />
+                        <span>
+                          {`מכויל אישית (${calibration.samples === 1 ? 'סט אחד' : `${calibration.samples} סטים`})`}
+                        </span>
+                      </span>
+                    )}
                     {visibleModifiers.map((mod) => (
-                      <span key={mod} className="fc-modifier-chip fc-modifier-chip--stage">
+                      <span key={mod} className="fc-studio-status-pill">
                         {MODIFIER_LABEL_HE[mod]}
                       </span>
                     ))}
@@ -145,140 +140,39 @@ export const LiveCameraSetupOverlay = memo<LiveCameraSetupOverlayProps>(
                 )}
               </div>
 
-              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.35, opacity: 0.9 }}>
-                {setup.tip}
-              </p>
-
-              {customCueHe && (
-                <p className="fc-variation-cue">
-                  <Lightbulb
-                    size={13}
-                    strokeWidth={2.2}
-                    aria-hidden
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0, marginTop: 2 }}
-                  />
-                  <span>{customCueHe}</span>
-                </p>
-              )}
-            </div>
-
-            {onToggleHandsFree && (
-              <button
-                type="button"
-                aria-pressed={handsFree}
-                onClick={onToggleHandsFree}
-                className={`fc-btn-press fc-handsfree-toggle ${handsFree ? 'fc-handsfree-toggle--on' : ''}`.trim()}
-              >
-                <Timer
-                  size={15}
-                  strokeWidth={2.2}
-                  aria-hidden
-                  style={{ color: handsFree ? 'var(--fs-accent)' : undefined, flexShrink: 0 }}
-                />
-                <span>
-                  התחלה אוטומטית (ספירה לאחור{' '}
-                  <span dir="ltr" className="kinetic-number">
-                    3–2–1
+              {hasGuide && (
+                <button
+                  type="button"
+                  aria-expanded={guideExpanded}
+                  onClick={onToggleGuide}
+                  className="fc-btn-press fc-live-guide-toggle"
+                >
+                  <span>
+                    {guideExpanded ? 'הסתרת ההוראות המלאות' : 'איך לבצע ומה המצלמה בודקת'}
                   </span>
-                  )
-                </span>
-                {handsFree && (
-                  <Check
-                    size={15}
-                    strokeWidth={2.8}
-                    aria-hidden
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
-                  />
-                )}
-              </button>
-            )}
-
-            {onTogglePoseQuality && (
-              <button
-                type="button"
-                aria-pressed={isAccurate}
-                onClick={onTogglePoseQuality}
-                className={`fc-btn-press fc-handsfree-toggle ${isAccurate ? 'fc-handsfree-toggle--on' : ''}`.trim()}
-              >
-                <Crosshair
-                  size={15}
-                  strokeWidth={2.2}
-                  aria-hidden
-                  style={{ color: isAccurate ? 'var(--fs-accent)' : undefined, flexShrink: 0 }}
-                />
-                <span>דיוק גבוה (זיהוי משופר עם משקולות)</span>
-                {isAccurate && (
-                  <Check
-                    size={15}
-                    strokeWidth={2.8}
-                    aria-hidden
-                    style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
-                  />
-                )}
-              </button>
-            )}
-
-            {hasGuide && (
-              <button
-                type="button"
-                aria-expanded={guideExpanded}
-                onClick={onToggleGuide}
-                className="fc-btn-press fc-live-guide-toggle"
-              >
-                <span>{guideExpanded ? 'הסתרת ההוראות המלאות' : 'איך לבצע ומה המצלמה בודקת'}</span>
-                {guideExpanded ? (
-                  <ChevronUp size={16} aria-hidden />
-                ) : (
-                  <ChevronDown size={16} aria-hidden />
-                )}
-              </button>
-            )}
-
-            <p className="fc-live-privacy">
-              <ShieldCheck
-                size={14}
+                  {guideExpanded ? (
+                    <ChevronUp size={15} aria-hidden />
+                  ) : (
+                    <ChevronDown size={15} aria-hidden />
+                  )}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <Camera
+                size={38}
+                strokeWidth={1.6}
                 aria-hidden
-                style={{ color: 'var(--fs-accent)', flexShrink: 0 }}
+                style={{ alignSelf: 'center', opacity: 0.85 }}
               />
-              <span>
-                הווידאו נשאר בטלפון, לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
-                <span dir="ltr" className="kinetic-number">
-                  {downloadMb}
-                </span>{' '}
-                מגה.
-              </span>
-            </p>
-          </>
-        ) : (
-          <>
-            <Camera
-              size={40}
-              strokeWidth={1.6}
-              aria-hidden
-              style={{ alignSelf: 'center', opacity: 0.9 }}
-            />
-            <p
-              style={{
-                margin: 0,
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: 18,
-              }}
-            >
-              את התרגיל הזה המצלמה לא סופרת
-            </p>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, opacity: 0.9 }}>
-              היא תציג את המנוחה ותתחיל לספור לבד בתרגיל הבא שהיא מכירה.
-            </p>
-            <p style={{ margin: 0, fontSize: 13, opacity: 0.74 }}>
-              הווידאו נשאר בטלפון, לא נשמר ולא נשלח. בפעם הראשונה נטענים בערך{' '}
-              <span dir="ltr" className="kinetic-number">
-                {downloadMb}
-              </span>{' '}
-              מגה.
-            </p>
-          </>
-        )}
+              <p className="fc-studio-empty-title">את התרגיל הזה המצלמה לא סופרת</p>
+              <p className="fc-studio-empty-body">
+                היא תציג את המנוחה ותתחיל לספור לבד בתרגיל הבא שהיא מכירה.
+              </p>
+            </>
+          )}
+        </div>
       </div>
     );
   }

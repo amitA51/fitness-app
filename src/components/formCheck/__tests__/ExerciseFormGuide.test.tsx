@@ -310,6 +310,7 @@ describe('FormCheckHudBar', () => {
     expect(screen.getByText('92°')).toBeTruthy();
     expect(screen.getByText('100%')).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: 'שכבות תצוגה' }));
     const pipBtn = screen.getByRole('button', { name: 'הסתרת הדגמת התרגיל' });
     expect(pipBtn.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(pipBtn);
@@ -375,6 +376,7 @@ describe('FormCheckHudBar', () => {
     expect(screen.getByText('96%')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('תאורה חלשה — הפנו מקור אור');
 
+    fireEvent.click(screen.getByRole('button', { name: 'שכבות תצוגה' }));
     const ghostBtn = screen.getByRole('button', { name: 'הצגת קווי יעד לתנוחה' });
     expect(ghostBtn.getAttribute('aria-pressed')).toBe('false');
     expect(ghostBtn.parentElement?.style.flexWrap).toBe('nowrap');

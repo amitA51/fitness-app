@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   COVERAGE_BADGE_HE,
@@ -80,7 +80,10 @@ describe('FormCheckHudBar', () => {
     expect(countOnlyPill.className).not.toContain('fc-hud-pill--oblique3d');
   });
 
-  it('keeps the 44x44 quick actions row single-row and separated from coverage/telemetry pills', () => {
+  it('keeps core HUD actions in a calm single row and progressively discloses visual layers behind שכבות', () => {
+    const onToggleDemoPip = vi.fn();
+    const onToggleGhost = vi.fn();
+    const onToggleBarPath = vi.fn();
     const { container } = render(
       <FormCheckHudBar
         {...baseProps({
@@ -90,10 +93,12 @@ describe('FormCheckHudBar', () => {
           symmetryPct: 94,
           primaryAngleDeg: 88,
           liveScore: 96,
+          showDemoPip: true,
+          onToggleDemoPip,
           showGhost: true,
-          onToggleGhost: vi.fn(),
-          showBarPath: true,
-          onToggleBarPath: vi.fn(),
+          onToggleGhost,
+          showBarPath: false,
+          onToggleBarPath,
           canRecord: true,
           recording: false,
           onToggleRecord: vi.fn(),
@@ -109,7 +114,59 @@ describe('FormCheckHudBar', () => {
     expect(telemetryRow.contains(screen.getByLabelText(COVERAGE_DETAIL_HE.full))).toBe(true);
     expect(actionsRow.contains(screen.getByLabelText(COVERAGE_DETAIL_HE.full))).toBe(false);
     expect(actionsRow.style.flexWrap).toBe('nowrap');
-    expect(actionsRow.querySelectorAll('button')).toHaveLength(6);
+    // 4 calm core controls: שכבות, זוויות ושלד, החלפת מצלמה, הקלטה
+    expect(actionsRow.querySelectorAll('button')).toHaveLength(4);
+
+    // Visual overlay layer toggles stay tucked behind the שכבות pill until expanded
+    const layersBtn = screen.getByRole('button', { name: 'שכבות תצוגה' });
+    expect(layersBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(layersBtn.querySelector('[data-layers-active="true"]')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'שכבות תצוגה' })).toBeNull();
+
+    // Tapping שכבות reveals the 3 labeled overlay toggles in a single-row frosted tray
+    fireEvent.click(layersBtn);
+    expect(layersBtn.getAttribute('aria-expanded')).toBe('true');
+    const tray = screen.getByRole('group', { name: 'שכבות תצוגה' });
+    expect(tray.style.flexWrap).toBe('nowrap');
+    expect(tray.querySelectorAll('button')).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'הסתרת הדגמת התרגיל' }));
+    fireEvent.click(screen.getByRole('button', { name: 'הסתרת קווי יעד לתנוחה' }));
+    fireEvent.click(screen.getByRole('button', { name: 'הצגת מסלול התנועה' }));
+    expect(onToggleDemoPip).toHaveBeenCalledTimes(1);
+    expect(onToggleGhost).toHaveBeenCalledTimes(1);
+    expect(onToggleBarPath).toHaveBeenCalledTimes(1);
+
+    // Escape closes ONLY the layers tray without leaking to document-level overlay listeners
+    const outerEscapeListener = vi.fn();
+    document.addEventListener('keydown', outerEscapeListener);
+    try {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('group', { name: 'שכבות תצוגה' })).toBeNull();
+      expect(outerEscapeListener).not.toHaveBeenCalled();
+
+      // A second Escape passes through normally once the tray is closed
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(outerEscapeListener).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', outerEscapeListener);
+    }
+  });
+
+  it('hides the active-layer mint indicator dot when all visual overlay layers are off', () => {
+    render(
+      <FormCheckHudBar
+        {...baseProps({
+          showDemoPip: false,
+          showGhost: false,
+          onToggleGhost: vi.fn(),
+          showBarPath: false,
+          onToggleBarPath: vi.fn(),
+        })}
+      />
+    );
+    const layersBtn = screen.getByRole('button', { name: 'שכבות תצוגה' });
+    expect(layersBtn.querySelector('[data-layers-active="true"]')).toBeNull();
   });
 
   it('renders zero-jitter movement phase pill for eccentric/concentric and hides on idle/null', () => {

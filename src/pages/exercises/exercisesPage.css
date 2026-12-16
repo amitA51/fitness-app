@@ -129,6 +129,106 @@
   color: var(--nav-pill-text);
 }
 
+.ex-bodymap-toggle {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+  border: 1px solid var(--color-border);
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.ex-bodymap-toggle--active {
+  background: var(--nav-pill-bg);
+  color: var(--nav-pill-text);
+  border-color: var(--nav-pill-bg);
+}
+
+.ex-bodymap-toggle-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: var(--radius-full);
+  background: var(--fs-accent);
+  flex-shrink: 0;
+}
+
+.ex-bodymap-chevron {
+  transition: transform 180ms var(--ease-out);
+}
+
+.ex-bodymap-chevron--open {
+  transform: rotate(180deg);
+}
+
+@keyframes ex-bodymap-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ex-bodymap-card {
+  background: var(--fs-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elevation-1);
+  animation: ex-bodymap-enter 200ms var(--ease-out);
+}
+
+.ex-bodymap-title {
+  font-family: var(--font-display);
+  color: var(--fs-heading);
+  line-height: 1.25;
+}
+
+.ex-bodymap-subtitle {
+  font-family: var(--font-body);
+  color: var(--fs-muted);
+  line-height: 1.4;
+}
+
+.ex-bodymap-count {
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, transparent);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+}
+
+.ex-bodymap-close {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: var(--radius-full);
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color
+    150ms var(--ease-out);
+}
+
+.ex-bodymap-stage {
+  background: var(--fs-bg);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-lg);
+}
+
+.ex-bodymap-hint {
+  font-family: var(--font-body);
+  color: var(--fs-muted);
+}
+
 .ex-result-count {
   display: inline-block;
   margin: 0;
@@ -225,6 +325,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
 
 .ex-camera-toggle:active,
 .ex-performed-toggle:active,
+.ex-bodymap-toggle:active,
+.ex-bodymap-close:active,
 .ex-reset-chip:active,
 .ex-filter-chip:active,
 .ex-history-retry-btn:active,
@@ -251,6 +353,8 @@ html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
   }
 
   .ex-performed-toggle:not(.ex-performed-toggle--active):hover,
+  .ex-bodymap-toggle:not(.ex-bodymap-toggle--active):hover,
+  .ex-bodymap-close:hover,
   .ex-filter-chip:not(.ex-filter-chip--selected):hover,
   .ex-reset-chip:hover,
   .ex-history-retry-btn:hover,
@@ -725,9 +829,17 @@ html.a11y-contrast-high .ex-history-set-row,
 html.high-contrast .ex-prog-card,
 html.a11y-contrast-high .ex-prog-card,
 html.high-contrast .ex-cue-card,
-html.a11y-contrast-high .ex-cue-card {
+html.a11y-contrast-high .ex-cue-card,
+html.high-contrast .ex-bodymap-card,
+html.a11y-contrast-high .ex-bodymap-card {
   border-width: 2px;
   box-shadow: none;
+}
+
+html.high-contrast .ex-bodymap-stage,
+html.a11y-contrast-high .ex-bodymap-stage {
+  background: var(--fs-surface);
+  border: 1.5px solid var(--color-border);
 }
 
 html.high-contrast .ex-prog-area,
@@ -752,6 +864,12 @@ html.high-contrast .ex-camera-toggle,
 html.a11y-contrast-high .ex-camera-toggle,
 html.high-contrast .ex-performed-toggle,
 html.a11y-contrast-high .ex-performed-toggle,
+html.high-contrast .ex-bodymap-toggle,
+html.a11y-contrast-high .ex-bodymap-toggle,
+html.high-contrast .ex-bodymap-close,
+html.a11y-contrast-high .ex-bodymap-close,
+html.high-contrast .ex-bodymap-count,
+html.a11y-contrast-high .ex-bodymap-count,
 html.high-contrast .ex-chip-camera,
 html.a11y-contrast-high .ex-chip-camera,
 html.high-contrast .ex-filter-chip,
@@ -761,6 +879,8 @@ html.a11y-contrast-high .ex-filter-chip {
 
 html.high-contrast .ex-camera-toggle:not(.ex-camera-toggle--active),
 html.a11y-contrast-high .ex-camera-toggle:not(.ex-camera-toggle--active),
+html.high-contrast .ex-bodymap-count,
+html.a11y-contrast-high .ex-bodymap-count,
 html.high-contrast .ex-chip-camera,
 html.a11y-contrast-high .ex-chip-camera {
   background: var(--fs-surface);
@@ -780,6 +900,23 @@ html.a11y-contrast-high .ex-filter-chip--equipment.ex-filter-chip--selected {
   border: 2px solid var(--fs-accent);
 }
 
+@media (prefers-contrast: more) {
+  .ex-bodymap-card {
+    border-width: 2px;
+    box-shadow: none;
+  }
+
+  .ex-bodymap-stage {
+    background: var(--fs-surface);
+    border: 1.5px solid var(--color-border);
+  }
+
+  .ex-bodymap-count {
+    background: var(--fs-surface);
+    border: 1.5px solid var(--fs-accent);
+  }
+}
+
 /* ---- Reduced Motion ----------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -787,6 +924,9 @@ html.a11y-contrast-high .ex-filter-chip--equipment.ex-filter-chip--selected {
   .ex-search-clear,
   .ex-camera-toggle,
   .ex-performed-toggle,
+  .ex-bodymap-toggle,
+  .ex-bodymap-chevron,
+  .ex-bodymap-close,
   .ex-reset-chip,
   .ex-filter-chip,
   .ex-history-retry-btn,
@@ -796,10 +936,16 @@ html.a11y-contrast-high .ex-filter-chip--equipment.ex-filter-chip--selected {
     transition: none;
   }
 
+  .ex-bodymap-card {
+    animation: none;
+  }
+
   .ex-card:hover,
   .ex-card:active,
   .ex-camera-toggle:active,
   .ex-performed-toggle:active,
+  .ex-bodymap-toggle:active,
+  .ex-bodymap-close:active,
   .ex-reset-chip:active,
   .ex-filter-chip:active,
   .ex-history-retry-btn:active,
@@ -822,6 +968,12 @@ html.reduce-motion .ex-camera-toggle,
 html.a11y-reduce-motion .ex-camera-toggle,
 html.reduce-motion .ex-performed-toggle,
 html.a11y-reduce-motion .ex-performed-toggle,
+html.reduce-motion .ex-bodymap-toggle,
+html.a11y-reduce-motion .ex-bodymap-toggle,
+html.reduce-motion .ex-bodymap-chevron,
+html.a11y-reduce-motion .ex-bodymap-chevron,
+html.reduce-motion .ex-bodymap-close,
+html.a11y-reduce-motion .ex-bodymap-close,
 html.reduce-motion .ex-reset-chip,
 html.a11y-reduce-motion .ex-reset-chip,
 html.reduce-motion .ex-filter-chip,
@@ -837,6 +989,11 @@ html.a11y-reduce-motion .ex-cue-btn {
   transition: none;
 }
 
+html.reduce-motion .ex-bodymap-card,
+html.a11y-reduce-motion .ex-bodymap-card {
+  animation: none;
+}
+
 html.reduce-motion .ex-card:hover,
 html.a11y-reduce-motion .ex-card:hover,
 html.reduce-motion .ex-card:active,
@@ -845,6 +1002,10 @@ html.reduce-motion .ex-camera-toggle:active,
 html.a11y-reduce-motion .ex-camera-toggle:active,
 html.reduce-motion .ex-performed-toggle:active,
 html.a11y-reduce-motion .ex-performed-toggle:active,
+html.reduce-motion .ex-bodymap-toggle:active,
+html.a11y-reduce-motion .ex-bodymap-toggle:active,
+html.reduce-motion .ex-bodymap-close:active,
+html.a11y-reduce-motion .ex-bodymap-close:active,
 html.reduce-motion .ex-reset-chip:active,
 html.a11y-reduce-motion .ex-reset-chip:active,
 html.reduce-motion .ex-filter-chip:active,

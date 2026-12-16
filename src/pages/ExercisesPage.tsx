@@ -6,6 +6,7 @@
 
 import { useCallback, useMemo, useReducer } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import type { MuscleRegion } from '../components/fitness/muscleMapData';
 import PageHeader from '../components/ui/PageHeader';
 import { Sheet } from '../components/ui/Sheet';
 import { useData } from '../contexts/DataContext';
@@ -73,6 +74,14 @@ export function ExercisesPage() {
 
   const handleMuscleChange = useCallback((muscleKey: string) => {
     dispatch({ type: 'SET_MUSCLE', muscleKey });
+  }, []);
+
+  const handleSelectBodyRegion = useCallback((region: MuscleRegion) => {
+    dispatch({ type: 'SELECT_BODY_REGION', region });
+  }, []);
+
+  const handleToggleBodyMap = useCallback(() => {
+    dispatch({ type: 'TOGGLE_BODY_MAP' });
   }, []);
 
   const handleEquipmentChange = useCallback((equipmentKey: string) => {
@@ -180,6 +189,8 @@ export function ExercisesPage() {
         <ExerciseFilterToolbar
           searchQuery={state.searchQuery}
           selectedMuscle={state.selectedMuscle}
+          selectedBodyRegion={state.selectedBodyRegion}
+          bodyMapOpen={state.bodyMapOpen}
           selectedEquipment={state.selectedEquipment}
           cameraOnly={state.cameraOnly}
           performedOnly={performedOnlyActive}
@@ -188,6 +199,8 @@ export function ExercisesPage() {
           hasActiveFilters={hasActiveFilters}
           onSearchChange={handleSearchChange}
           onMuscleChange={handleMuscleChange}
+          onSelectBodyRegion={handleSelectBodyRegion}
+          onToggleBodyMap={handleToggleBodyMap}
           onEquipmentChange={handleEquipmentChange}
           onToggleCameraOnly={handleToggleCameraOnly}
           onTogglePerformedOnly={handleTogglePerformedOnly}

@@ -685,6 +685,104 @@ html.a11y-reduce-motion .workout-share-download-btn:active:not(:disabled) {
   font-weight: 700;
 }
 
+/* ============================================================================
+   Gym-Floor SetInputCard & Real-Time Progression Micro-Cue
+   Machined top-edge specular sheen (inset 0 1px 0), crisp 4-state border
+   contrast (Light / Obsidian Dark / High-Contrast), zero-CLS progression slot.
+   ============================================================================ */
+
+.workout-set-input-card {
+  background: radial-gradient(
+    120% 85% at 50% 0%,
+    color-mix(in srgb, var(--fs-accent) 7%, var(--fs-surface)) 0%,
+    var(--fs-surface) 68%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-border) 92%, var(--fs-steel));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card), inset 0 1px 0 var(--fs-surface-shine-strong);
+  transition: border-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 150ms
+    var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+html.dark .workout-set-input-card {
+  border-color: color-mix(in srgb, var(--color-border-strong) 52%, var(--color-border));
+  box-shadow: var(--shadow-card), inset 0 1px 0 color-mix(in srgb, var(--fs-ink) 11%, transparent);
+}
+
+.workout-set-step-btn {
+  background: var(--fs-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--fs-ink);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle);
+}
+
+html.dark .workout-set-step-btn {
+  border-color: color-mix(in srgb, var(--color-border-strong) 45%, var(--color-border));
+}
+
+.workout-set-step-btn--plus {
+  background: var(--fs-accent);
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 78%, var(--fs-surface));
+  color: var(--color-ink-on-accent);
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle), 0 4px 16px
+    color-mix(in srgb, var(--fs-accent) 28%, transparent);
+}
+
+.workout-set-value-display {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(38px, 11vw, 46px);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--fs-heading);
+}
+
+.workout-set-value-display--ghost {
+  color: color-mix(in srgb, var(--fs-muted) 64%, transparent);
+}
+
+@keyframes workout-progression-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.workout-live-progression-slot {
+  min-block-size: 30px;
+  margin-block: 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.workout-live-progression-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 13%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 34%, var(--color-border));
+  box-shadow: inset 0 1px 0 var(--fs-surface-shine-subtle);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  animation: workout-progression-pop 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
 /* Pointer-only desktop micro-hover */
 @media (hover: hover) and (pointer: fine) {
   .wpt-step-btn:hover,
@@ -703,6 +801,19 @@ html.a11y-reduce-motion .workout-share-download-btn:active:not(:disabled) {
   .workout-overload-pill:hover .workout-overload-pill-inner {
     border-color: color-mix(in srgb, var(--fs-accent) 52%, var(--color-border));
     background-color: color-mix(in srgb, var(--fs-accent) 15%, var(--fs-surface));
+  }
+
+  .workout-set-input-card:hover {
+    border-color: color-mix(in srgb, var(--fs-accent) 36%, var(--color-border));
+  }
+
+  .workout-set-step-btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--fs-accent) 40%, var(--color-border));
+    background-color: var(--color-surface-hover);
+  }
+
+  .workout-set-step-btn--plus:hover:not(:disabled) {
+    filter: brightness(1.04);
   }
 }
 
@@ -730,9 +841,32 @@ html.a11y-contrast-high .wpt-compare-row,
 html.high-contrast .wpt-primary-cta,
 html.a11y-contrast-high .wpt-primary-cta,
 html.high-contrast .workout-overload-pill-inner,
-html.a11y-contrast-high .workout-overload-pill-inner {
+html.a11y-contrast-high .workout-overload-pill-inner,
+html.high-contrast .workout-set-step-btn,
+html.a11y-contrast-high .workout-set-step-btn {
   border-width: 2px;
   border-color: var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .workout-set-input-card,
+html.a11y-contrast-high .workout-set-input-card {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
+}
+
+html.high-contrast .workout-set-step-btn--plus,
+html.a11y-contrast-high .workout-set-step-btn--plus {
+  border: 2px solid var(--fs-accent);
+  box-shadow: none;
+}
+
+html.high-contrast .workout-live-progression-pill,
+html.a11y-contrast-high .workout-live-progression-pill {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
+  box-shadow: none;
 }
 
 @media (prefers-contrast: more) {
@@ -749,7 +883,11 @@ html.a11y-contrast-high .workout-overload-pill-inner {
   .wpt-rir-btn,
   .wpt-compare-row,
   .wpt-primary-cta,
-  .workout-overload-pill-inner {
+  .workout-overload-pill-inner,
+  .workout-set-input-card,
+  .workout-set-step-btn,
+  .workout-set-step-btn--plus,
+  .workout-live-progression-pill {
     border-width: 2px;
   }
 }
@@ -763,8 +901,13 @@ html.a11y-contrast-high .workout-overload-pill-inner {
   .wpt-rir-btn,
   .wpt-compare-row,
   .wpt-primary-cta,
-  .workout-overload-pill-inner {
+  .workout-overload-pill-inner,
+  .workout-set-input-card {
     transition: none;
+  }
+
+  .workout-live-progression-pill {
+    animation: none;
   }
 
   .wpt-primary-cta:active:not(:disabled),
@@ -793,8 +936,15 @@ html.a11y-reduce-motion .wpt-compare-row,
 html.reduce-motion .wpt-primary-cta,
 html.a11y-reduce-motion .wpt-primary-cta,
 html.reduce-motion .workout-overload-pill-inner,
-html.a11y-reduce-motion .workout-overload-pill-inner {
+html.a11y-reduce-motion .workout-overload-pill-inner,
+html.reduce-motion .workout-set-input-card,
+html.a11y-reduce-motion .workout-set-input-card {
   transition: none;
+}
+
+html.reduce-motion .workout-live-progression-pill,
+html.a11y-reduce-motion .workout-live-progression-pill {
+  animation: none;
 }
 
 html.reduce-motion .wpt-primary-cta:active:not(:disabled),

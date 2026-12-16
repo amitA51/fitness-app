@@ -671,15 +671,7 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
       running && (countdownSec === 3 || countdownSec === 2 || countdownSec === 1);
 
     return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: running ? 12 : 10,
-          flex: 1,
-          minHeight: 0,
-        }}
-      >
+      <div className={`fc-live-panel ${running ? 'fc-live-panel--running' : ''}`.trim()}>
         <Stage videoRef={videoRef} canvasRef={canvasRef} mirror={!prefs.rear}>
           {running && setup && <BigCount value={session.count} unit={unit} />}
           {running && kind && (
@@ -729,10 +721,6 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
               kind={kind}
               setup={setup}
               exerciseName={exerciseName}
-              handsFree={handsFree}
-              onToggleHandsFree={handleToggleHandsFree}
-              poseQuality={prefs.poseQuality}
-              onTogglePoseQuality={handleTogglePoseQuality}
               guideExpanded={session.guideExpanded}
               onToggleGuide={handleToggleGuide}
             />
@@ -747,10 +735,13 @@ export const LiveCameraPanel = memo<LiveCameraPanelProps>(
           reps={session.reps}
           lastSummary={session.lastSummary}
           prefs={prefs}
+          handsFree={handsFree}
           canLog={canLog}
           recordedClip={session.recordedClip}
           isRecording={session.isRecording}
           onUpdatePrefs={updatePrefs}
+          onToggleHandsFree={handleToggleHandsFree}
+          onTogglePoseQuality={handleTogglePoseQuality}
           onKeepGoing={keepGoing}
           onFinishSet={finishSet}
           onNext={onNext}
