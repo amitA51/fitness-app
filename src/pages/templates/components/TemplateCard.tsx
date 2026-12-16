@@ -70,9 +70,6 @@ export const TemplateCard = memo(function TemplateCard({
           <span className={cn('tpl-card-eyebrow', template.isFavorite && 'tpl-card-eyebrow--fav')}>
             {formatLastUsed(template.lastUsed)}
           </span>
-          {template.isFavorite && (
-            <Star size={14} fill="var(--fs-accent)" aria-hidden="true" className="tpl-card-star" />
-          )}
         </div>
 
         {/* Title */}

@@ -194,18 +194,44 @@
   border-radius: 14px;
 }
 
+/* ── Refined 4-state control border (soft Fresh Steel in Light, strong in Dark/HC) ── */
+.settings-input,
+.settings-textarea,
+.settings-metric-input,
+.settings-time-input,
+.settings-pill-btn,
+.settings-secondary-chip-btn,
+.settings-choice-chip,
+.settings-camera-card,
+.settings-report-pre {
+  --settings-control-border: rgba(16, 30, 34, 0.18);
+}
+
+html.dark .settings-input,
+html.dark .settings-textarea,
+html.dark .settings-metric-input,
+html.dark .settings-time-input,
+html.dark .settings-pill-btn,
+html.dark .settings-secondary-chip-btn,
+html.dark .settings-choice-chip,
+html.dark .settings-camera-card,
+html.dark .settings-report-pre {
+  --settings-control-border: var(--color-border-strong);
+}
+
 /* ── Form inputs (Profile, Coach, Notifications time) ─────────────────────── */
 .settings-input {
   width: 144px;
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   font-size: 14px;
-  background-color: var(--fs-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 12px;
+  background-color: var(--fs-surface-2);
+  border: 1px solid var(--settings-control-border);
+  border-radius: 10px;
   color: var(--fs-ink);
   font-family: var(--font-body);
   text-align: start;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 .settings-input--full {
@@ -222,17 +248,22 @@
   padding: 6px 10px;
   font-size: 14px;
   background-color: var(--fs-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   border-radius: 12px;
   color: var(--fs-ink);
   font-family: var(--font-body);
   resize: vertical;
   line-height: 1.5;
   text-align: start;
+  transition: border-color 150ms var(--ease-out);
 }
 
-.settings-metric-input {
-  width: 84px;
+/* Override .kinetic-number's display:inline-flex so Chromium honors text-align:center
+   on numeric inputs and strip native spin buttons that offset centered digits. */
+.settings-metric-input,
+.settings-metric-input.kinetic-number {
+  display: block;
+  width: 88px;
   min-height: 44px;
   padding-block: 6px;
   padding-inline: 10px;
@@ -240,10 +271,27 @@
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
-  background-color: var(--fs-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  background-color: var(--fs-surface-2);
+  border: 1px solid var(--settings-control-border);
+  border-radius: 10px;
   color: var(--fs-ink);
+  -moz-appearance: textfield;
+  appearance: textfield;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.settings-metric-input::-webkit-inner-spin-button,
+.settings-metric-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .settings-metric-input,
+  .settings-metric-input.kinetic-number {
+    width: 96px;
+  }
 }
 
 .settings-time-input {
@@ -252,9 +300,17 @@
   font-family: var(--font-mono);
   font-size: 15px;
   border-radius: 12px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   background: var(--fs-surface-2);
   color: var(--fs-ink);
+  transition: border-color 150ms var(--ease-out);
+}
+
+.settings-input:focus-visible,
+.settings-textarea:focus-visible,
+.settings-metric-input:focus-visible,
+.settings-time-input:focus-visible {
+  border-color: var(--fs-accent);
 }
 
 /* ── Buttons: accent primary, secondary pill, inline link, icon button ────── */
@@ -299,7 +355,7 @@
   min-height: 44px;
   padding: 8px 16px;
   border-radius: 999px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   background: var(--fs-bg);
   color: var(--fs-ink);
   font-family: var(--font-body);
@@ -374,7 +430,7 @@
   padding-inline: 14px;
   border-radius: 12px;
   background: var(--fs-surface-2);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   color: var(--fs-ink);
   font-family: var(--font-body);
   font-size: 13px;
@@ -397,7 +453,7 @@
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 12px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   background: transparent;
   color: var(--fs-ink);
   font-family: var(--font-body);
@@ -419,8 +475,15 @@
 }
 
 .settings-choice-chip--rest {
-  min-width: 58px;
-  font-size: 13.5px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .settings-choice-chip--numeric {
@@ -493,7 +556,7 @@
   min-height: 62px;
   padding: 10px 14px;
   border-radius: 14px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   background: color-mix(in srgb, var(--fs-surface-2) 50%, var(--fs-surface));
   color: var(--fs-ink);
   font-family: var(--font-body);
@@ -547,7 +610,7 @@
   color: var(--fs-ink);
   background: var(--fs-surface-2);
   padding: 12px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--settings-control-border);
   border-radius: 12px;
   text-align: start;
 }
@@ -573,6 +636,28 @@ html.a11y-contrast-high .settings-segment-btn[aria-pressed="true"],
 html.a11y-contrast-high .settings-camera-card[aria-pressed="true"] {
   border-width: 2px;
   box-shadow: none;
+}
+
+html.high-contrast .settings-input,
+html.high-contrast .settings-textarea,
+html.high-contrast .settings-metric-input,
+html.high-contrast .settings-time-input,
+html.high-contrast .settings-pill-btn,
+html.high-contrast .settings-secondary-chip-btn,
+html.high-contrast .settings-choice-chip,
+html.high-contrast .settings-camera-card,
+html.high-contrast .settings-report-pre,
+html.a11y-contrast-high .settings-input,
+html.a11y-contrast-high .settings-textarea,
+html.a11y-contrast-high .settings-metric-input,
+html.a11y-contrast-high .settings-time-input,
+html.a11y-contrast-high .settings-pill-btn,
+html.a11y-contrast-high .settings-secondary-chip-btn,
+html.a11y-contrast-high .settings-choice-chip,
+html.a11y-contrast-high .settings-camera-card,
+html.a11y-contrast-high .settings-report-pre {
+  --settings-control-border: var(--color-border-strong);
+  border-width: 2px;
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */

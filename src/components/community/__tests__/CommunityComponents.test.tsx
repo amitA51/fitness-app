@@ -52,17 +52,25 @@ describe('Community components', () => {
     blockUserMock.mockReset();
   });
 
-  it('PostComposer submits trimmed body and selected topic, then clears the draft', async () => {
+  it('PostComposer hides resize grip, keeps char counter quiet at rest, shows remaining while typing, and submits trimmed body + topic', async () => {
     const onSubmit = vi.fn(async () => ({ ok: true }));
     render(<PostComposer onSubmit={onSubmit} />);
 
     const textarea = screen.getByLabelText('שתפו עם הקהילה');
+    expect(textarea.className).toContain('resize-none');
+    expect(textarea.className).not.toContain('resize-y');
+    expect(screen.getByText('נושא:')).toBeInTheDocument();
+    expect(screen.queryByText(/תווים נותרו/)).not.toBeInTheDocument();
+
     fireEvent.change(textarea, { target: { value: '  אימון כוח מצוין  ' } });
+    expect(screen.getByText(/תווים נותרו/)).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'אימון' }));
     fireEvent.click(screen.getByRole('button', { name: 'שליחת פוסט' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('אימון כוח מצוין', 'אימון'));
     expect(textarea).toHaveValue('');
+    expect(screen.queryByText(/תווים נותרו/)).not.toBeInTheDocument();
   });
 
   it('PostComposer shows inline error below input on generic submit failure', async () => {

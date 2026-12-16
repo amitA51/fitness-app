@@ -32,6 +32,7 @@ import {
 } from '../../services/a11yPrefs';
 import { ModalOverlay } from '../ui/ModalOverlay';
 import { AccessibilityPanelBody } from './AccessibilityPanelBody';
+import './accessibility.css';
 
 export interface AccessibilityWidgetProps {
   /** Renders the floating corner trigger button (used on public screens). */
@@ -162,13 +163,8 @@ export function AccessibilityWidget({
           aria-expanded={open}
           aria-controls="a11y-widget-panel"
           aria-keyshortcuts="Alt+A"
-          className="fixed bottom-6 start-6 z-40 focus-ring flex items-center justify-center size-12 min-w-[44px] min-h-[44px] rounded-full cursor-pointer transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
-          style={{
-            background: 'var(--btn-primary-bg)',
-            color: 'var(--btn-primary-text)',
-            border: anyActive ? '2px solid var(--fs-accent)' : '1px solid var(--fs-edge)',
-            boxShadow: anyActive ? 'var(--shadow-glow-accent)' : 'var(--shadow-elevated)',
-          }}
+          data-active={anyActive ? 'true' : undefined}
+          className="a11y-fab fixed bottom-6 start-6 z-40 focus-ring flex items-center justify-center size-12 min-w-[44px] min-h-[44px] rounded-full cursor-pointer transition-ui active:scale-[0.96] motion-reduce:active:scale-100"
         >
           <Accessibility size={22} aria-hidden="true" />
         </button>

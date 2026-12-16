@@ -46,15 +46,15 @@ export const TemplatesToolbar = memo(function TemplatesToolbar({
   onMuscleFilterChange,
 }: TemplatesToolbarProps) {
   return (
-    <m.div variants={reduced ? undefined : itemVariants} className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+    <m.div variants={reduced ? undefined : itemVariants} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <m.button
             type="button"
             whileTap={reduced ? undefined : { scale: 0.98 }}
             onClick={onOpenSmartBuilder}
             className={cn(
-              'btn-primary tpl-toolbar-action-btn focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap',
+              'tpl-ai-builder-btn tpl-toolbar-action-btn focus-ring sm:!w-auto px-3.5 sm:px-5 min-w-0 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap',
               totalCount > 0 && 'col-span-2 sm:col-span-1'
             )}
             aria-label="בנייה חכמה של אימון בעזרת AI"
@@ -109,10 +109,10 @@ export const TemplatesToolbar = memo(function TemplatesToolbar({
           <Search size={16} aria-hidden="true" className="tpl-search-icon" />
           <input
             type="search"
-            dir="auto"
+            dir={query ? 'auto' : 'rtl'}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="חיפוש תבנית או תרגיל..."
+            placeholder="חיפוש תבנית או תרגיל…"
             aria-label="חיפוש תבניות"
             className={cn(
               'tpl-search-input focus-ring',
@@ -136,7 +136,7 @@ export const TemplatesToolbar = memo(function TemplatesToolbar({
       {totalCount > 0 && (
         <fieldset className="tpl-chip-fieldset">
           <legend className="sr-only">סינון תבניות לפי קבוצת שריר</legend>
-          <div className="tpl-chip-strip scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-1">
+          <div className="tpl-chip-strip scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-0.5">
             <button
               type="button"
               onClick={() => onMuscleFilterChange(null)}

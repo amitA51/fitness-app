@@ -12,8 +12,9 @@ vi.mock('../../../../contexts/AuthContext', () => ({
 }));
 
 import { readFormCheckPrefs, saveFormCheckPrefs } from '../../../../services/formCheck/prefs';
-import { DEFAULT_WORKOUT_PREFS } from '../../types';
+import { DEFAULT_PROFILE, DEFAULT_WORKOUT_PREFS } from '../../types';
 import { AccountSection } from '../AccountSection';
+import { ProfileSection } from '../ProfileSection';
 import { WorkoutPrefsSection } from '../WorkoutPrefsSection';
 
 beforeEach(() => {
@@ -86,5 +87,42 @@ describe('WorkoutPrefsSection · haptics', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'סיום סט אוטומטי' }));
 
     expect(readFormCheckPrefs()).toMatchObject({ voice: 'mute', rear: false, autoFinish: true });
+  });
+
+  it('renders 5 rest-time presets in a single 5-column row and supports showLabel={false}', () => {
+    render(
+      <WorkoutPrefsSection
+        workoutPrefs={DEFAULT_WORKOUT_PREFS}
+        commitWorkout={vi.fn()}
+        workoutSaved={false}
+        showLabel={false}
+      />
+    );
+
+    expect(screen.queryByText('אימון')).not.toBeInTheDocument();
+    const restGroup = screen.getByRole('group', { name: 'זמן מנוחה ברירת מחדל' });
+    expect(restGroup).toHaveClass('grid', 'grid-cols-5');
+    expect(restGroup.querySelectorAll('button')).toHaveLength(5);
+  });
+});
+
+describe('ProfileSection · layout and collapsed header', () => {
+  it('omits duplicate header when showLabel={false} and centers compact numeric inputs', () => {
+    render(
+      <ProfileSection
+        profile={{ ...DEFAULT_PROFILE, name: 'עמית', age: 29, height: 178, weight: 80.4 }}
+        updateProfile={vi.fn()}
+        commitProfile={vi.fn()}
+        profileSaved={false}
+        showLabel={false}
+      />
+    );
+
+    expect(screen.queryByText('פרטים אישיים')).not.toBeInTheDocument();
+    for (const label of ['גיל (שנים)', 'גובה (ס״מ)', 'משקל (ק״ג)']) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute('dir', 'ltr');
+      expect(input).toHaveClass('settings-metric-input', 'kinetic-number', 'text-center');
+    }
   });
 });

@@ -9,13 +9,48 @@
 }
 
 .tpl-page-content {
-  padding-top: 10px;
-  gap: 14px;
+  padding-top: 6px;
+  gap: 10px;
+}
+
+.tpl-page-content .section-block {
+  gap: 8px;
 }
 
 .tpl-toolbar-action-btn {
-  min-height: 46px;
-  font-size: 14.5px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.tpl-ai-builder-btn {
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface));
+  border: 1px solid color-mix(in srgb, var(--fs-accent) 42%, transparent);
+  color: var(--fs-accent-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tpl-ai-builder-btn:hover {
+    background: color-mix(in srgb, var(--fs-accent) 20%, var(--fs-surface));
+    border-color: color-mix(in srgb, var(--fs-accent) 56%, transparent);
+  }
+}
+
+.tpl-toolbar-action-btn.cta-secondary {
+  border-color: color-mix(in srgb, var(--fs-ink) 20%, transparent);
+}
+
+html.dark .tpl-toolbar-action-btn.cta-secondary {
+  border-color: var(--color-border-strong);
+}
+
+.tpl-toolbar-action-btn.cta-secondary:focus-visible {
+  border-color: var(--fs-edge);
 }
 
 .tpl-view-switch {
@@ -148,7 +183,7 @@
 /* ---- Tip Banner --------------------------------------------------------- */
 
 .tpl-tip-banner {
-  padding: 10px 14px;
+  padding: 8px 12px;
 }
 
 .tpl-tip-copy {
@@ -349,9 +384,9 @@
 }
 
 .tpl-tool-btn--fav {
-  background: var(--fs-accent);
-  border-color: transparent;
-  color: var(--color-ink-on-accent);
+  background: color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface-2));
+  border-color: color-mix(in srgb, var(--fs-accent) 48%, transparent);
+  color: var(--fs-accent-text);
 }
 
 .tpl-tool-btn--danger {
@@ -999,6 +1034,21 @@ html.a11y-contrast-high .tpl-pack-added-btn {
   border-width: 1.5px;
 }
 
+html.high-contrast .tpl-ai-builder-btn,
+html.a11y-contrast-high .tpl-ai-builder-btn,
+html.high-contrast .tpl-tool-btn--fav,
+html.a11y-contrast-high .tpl-tool-btn--fav {
+  background: var(--fs-surface);
+  border: 2px solid var(--fs-accent);
+  color: var(--fs-accent-text);
+}
+
+html.high-contrast .tpl-toolbar-action-btn.cta-secondary,
+html.a11y-contrast-high .tpl-toolbar-action-btn.cta-secondary {
+  border-width: 2px;
+  border-color: var(--color-border);
+}
+
 html.high-contrast .tpl-picker-muscle-btn,
 html.a11y-contrast-high .tpl-picker-muscle-btn {
   border-color: var(--color-border);
@@ -1011,6 +1061,7 @@ html.a11y-contrast-high .tpl-picker-muscle-btn {
     transform: none;
   }
 
+  .tpl-ai-builder-btn,
   .tpl-pack-preview-chevron {
     transition: none;
   }
@@ -1021,6 +1072,8 @@ html.a11y-reduce-motion .tpl-card:hover {
   transform: none;
 }
 
+html.reduce-motion .tpl-ai-builder-btn,
+html.a11y-reduce-motion .tpl-ai-builder-btn,
 html.reduce-motion .tpl-pack-preview-chevron,
 html.a11y-reduce-motion .tpl-pack-preview-chevron {
   transition: none;

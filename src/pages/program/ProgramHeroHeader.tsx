@@ -46,7 +46,7 @@ export function ProgramHeroHeader({
   return (
     <header className="prog-header">
       <div className="prog-header__kicker">
-        <bdi dir="ltr">{BBT_PROGRAM_METADATA.level}</bdi> ·{' '}
+        {BBT_PROGRAM_METADATA.levelHe} ·{' '}
         <span className="kinetic-number" dir="ltr">
           {BBT_PROGRAM_METADATA.totalWeeks}
         </span>{' '}

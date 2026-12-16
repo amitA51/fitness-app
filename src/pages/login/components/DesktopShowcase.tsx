@@ -40,7 +40,7 @@ export function DesktopShowcase() {
             className="login-showcase-mark size-12 flex items-center justify-center shrink-0"
             aria-hidden="true"
           >
-            <span className="login-showcase-monogram">FS</span>
+            <Dumbbell size={24} strokeWidth={2.2} className="login-showcase-mark-icon" />
           </div>
           <div>
             <p className="login-showcase-brand-title">

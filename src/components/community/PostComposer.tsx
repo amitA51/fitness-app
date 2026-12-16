@@ -89,13 +89,19 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
         disabled={submitting || disabled}
         aria-describedby={describedBy}
         aria-invalid={Boolean(error) || charsLeft < 0}
-        className="focus-ring box-border w-full resize-y rounded-md border border-[var(--color-border)] bg-fs-bg px-3 py-2.5 font-sans text-base leading-normal text-fs-ink placeholder:text-fs-muted transition-colors duration-150 focus:border-fs-accent disabled:cursor-not-allowed disabled:opacity-60"
+        className="focus-ring box-border w-full resize-none rounded-md border border-[var(--color-border)] bg-fs-bg px-3 py-2.5 font-sans text-base leading-normal text-fs-ink placeholder:text-fs-muted transition-colors duration-150 focus:border-fs-accent disabled:cursor-not-allowed disabled:opacity-60"
       />
 
-      {/* Optional topic selector chips */}
+      {/* Compact labeled topic selector — visually distinct from feed filter pills */}
       <fieldset className="m-0 min-w-0 border-0 p-0">
         <legend className="sr-only">נושא הפוסט (אופציונלי)</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          <span
+            aria-hidden="true"
+            className="shrink-0 pe-0.5 font-sans text-xs font-medium text-fs-muted"
+          >
+            נושא:
+          </span>
           {POST_TOPICS.map((topic) => {
             const active = selectedTopic === topic;
             return (
@@ -106,10 +112,10 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
                 disabled={submitting || disabled}
                 onClick={() => setSelectedTopic(active ? null : topic)}
                 className={[
-                  'focus-ring min-h-[44px] rounded-full px-3 font-sans text-xs font-semibold whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100',
+                  'focus-ring shrink-0 min-h-[44px] rounded-lg px-2.5 font-sans text-xs whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100',
                   active
-                    ? 'border-2 border-fs-accent bg-[var(--nav-pill-bg)] text-[var(--nav-pill-text)] cursor-pointer'
-                    : 'border border-[var(--color-border)] bg-fs-bg text-fs-muted cursor-pointer [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover',
+                    ? 'border border-fs-accent bg-[color-mix(in_srgb,var(--fs-accent)_16%,var(--fs-surface))] font-semibold text-fs-accent-text cursor-pointer'
+                    : 'border border-[var(--color-border)] bg-fs-surface-2 font-medium text-fs-muted cursor-pointer [@media(hover:hover)_and_(pointer:fine)]:hover:text-fs-ink',
                 ].join(' ')}
               >
                 {topic}
@@ -130,19 +136,32 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
         </p>
       )}
 
-      {/* Footer row: char counter + submit button */}
+      {/* Footer row: contextual char counter (shown while typing) + submit button */}
       <div className="flex items-center justify-between gap-2">
         <span
           id="community-post-chars"
-          dir="ltr"
           aria-live="polite"
-          aria-label={`${charsLeft} תווים נותרו`}
-          className={[
-            'font-mono text-xs tabular-nums',
-            charsLeft < 100 ? 'text-[var(--atmo-strength-text)]' : 'text-fs-muted',
-          ].join(' ')}
+          className={
+            body.length === 0
+              ? 'sr-only'
+              : [
+                  'font-sans text-xs',
+                  charsLeft < 100
+                    ? 'font-semibold text-[var(--atmo-strength-text)]'
+                    : 'text-fs-muted',
+                ].join(' ')
+          }
         >
-          {charsLeft}
+          {body.length === 0 ? (
+            `עד ${MAX_CHARS} תווים`
+          ) : (
+            <>
+              <span dir="ltr" className="kinetic-number font-mono tabular-nums">
+                {charsLeft}
+              </span>{' '}
+              תווים נותרו
+            </>
+          )}
         </span>
 
         <button
@@ -152,7 +171,7 @@ export function PostComposer({ onSubmit, disabled = false }: PostComposerProps) 
           aria-label="שליחת פוסט"
           aria-busy={submitting}
           className={[
-            'focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-md border-0 px-4 py-2 font-sans text-[14px] font-bold whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100',
+            'focus-ring ms-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-md border-0 px-4 py-2 font-sans text-[14px] font-bold whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:active:scale-100',
             canSubmit
               ? 'cursor-pointer bg-fs-accent text-[var(--color-ink-on-accent)]'
               : 'cursor-not-allowed bg-fs-surface-2 text-fs-muted',

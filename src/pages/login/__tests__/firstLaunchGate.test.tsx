@@ -160,3 +160,17 @@ describe('the soft offer at the end of onboarding', () => {
     expect(screen.getByRole('button', SIGN_IN_CARD)).toBeInTheDocument();
   });
 });
+
+describe('login footer accessibility layout', () => {
+  it('keeps the mandatory accessibility statement link and hides desktop Alt+A trigger on mobile', () => {
+    renderLogin();
+
+    expect(screen.getByRole('link', { name: 'הצהרת נגישות' })).toHaveAttribute(
+      'href',
+      '/accessibility'
+    );
+    const footerA11yBtn = screen.getByRole('button', { name: /נגישות/ });
+    expect(footerA11yBtn).toHaveClass('hidden', 'lg:inline-flex');
+    expect(footerA11yBtn.querySelector('span.hidden.lg\\:inline')).toHaveTextContent('Alt+A');
+  });
+});

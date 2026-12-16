@@ -1,10 +1,7 @@
 import { PartyPopper, Play } from 'lucide-react';
-import { GlassActionButton } from '../../components/liquid-glass/glass-action-button';
 import { BBT_PROGRAM_METADATA, getProgramDayMetadata } from '../../data/bbtProgramMetadata';
 import type { TrainingDay } from '../../services/programProgressService';
 import './program.css';
-
-const PLAY_ICON = <Play size={16} aria-hidden="true" fill="currentColor" />;
 
 interface ProgramContinueCardProps {
   status: 'active' | 'completed';
@@ -57,19 +54,17 @@ export function ProgramContinueCard({
           תרגילים · {day.blockHe}
         </div>
       </div>
-      <div dir="ltr" className="prog-continue-card__cta-wrap">
-        <GlassActionButton
-          material="tinted"
-          size="lg"
+      <div className="prog-continue-card__cta-wrap">
+        <button
+          type="button"
+          onClick={onStart}
           disabled={starting}
-          pendingLabel="מתחילים…"
-          successLabel="יוצאים לדרך"
-          icon={PLAY_ICON}
-          onAction={onStart}
-          className="bg-[var(--fs-accent)] text-[var(--color-ink-on-accent)]"
+          aria-busy={starting || undefined}
+          className="btn btn-primary focus-ring w-full min-h-[48px]"
         >
-          התחלת האימון
-        </GlassActionButton>
+          <Play size={16} aria-hidden="true" fill="currentColor" />
+          <span>{starting ? 'מתחילים…' : 'התחלת האימון'}</span>
+        </button>
       </div>
     </div>
   );

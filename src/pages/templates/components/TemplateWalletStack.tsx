@@ -114,7 +114,7 @@ export const TemplateWalletStack = memo(function TemplateWalletStack({
                   >
                     <bdi>{template.name}</bdi>
                   </h3>
-                  {template.isFavorite && (
+                  {template.isFavorite && !isOpen && (
                     <Star
                       size={14}
                       fill="var(--fs-accent)"

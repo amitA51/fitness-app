@@ -56,10 +56,10 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            dir="auto"
+            dir={searchQuery ? 'auto' : 'rtl'}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="חיפוש לפי שם, שריר או ציוד..."
+            placeholder="חיפוש לפי שם, שריר או ציוד…"
             className={cn(
               'ex-search-input focus-ring',
               searchQuery.length > 0 && 'ex-search-input--has-clear'
@@ -129,48 +129,58 @@ export const ExerciseFilterToolbar = memo(function ExerciseFilterToolbar({
       {/* Muscle Group Quick Filter Strip */}
       <fieldset className="ex-chip-fieldset">
         <legend className="sr-only">סינון לפי קבוצת שריר</legend>
-        <div className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
-          {MUSCLE_FILTER_CHIPS.map((chip) => {
-            const isSelected = selectedMuscle === chip.key;
-            return (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => onMuscleChange(chip.key)}
-                aria-pressed={isSelected}
-                className={cn(
-                  'ex-filter-chip shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
-                  isSelected && 'ex-filter-chip--selected'
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 min-w-0">
+          <span aria-hidden="true" className="ex-filter-row-label shrink-0 text-xs font-semibold">
+            שריר
+          </span>
+          <div className="scroll-fade-end flex-1 min-w-0 flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
+            {MUSCLE_FILTER_CHIPS.map((chip) => {
+              const isSelected = selectedMuscle === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => onMuscleChange(chip.key)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'ex-filter-chip shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                    isSelected && 'ex-filter-chip--selected'
+                  )}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </fieldset>
 
       {/* Equipment Quick Filter Strip */}
       <fieldset className="ex-chip-fieldset">
         <legend className="sr-only">סינון לפי ציוד</legend>
-        <div className="scroll-fade-end flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
-          {EQUIPMENT_FILTER_CHIPS.map((chip) => {
-            const isSelected = selectedEquipment === chip.key;
-            return (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => onEquipmentChange(chip.key)}
-                aria-pressed={isSelected}
-                className={cn(
-                  'ex-filter-chip ex-filter-chip--equipment shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
-                  isSelected && 'ex-filter-chip--selected'
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 min-w-0">
+          <span aria-hidden="true" className="ex-filter-row-label shrink-0 text-xs font-semibold">
+            ציוד
+          </span>
+          <div className="scroll-fade-end flex-1 min-w-0 flex items-center gap-2 overflow-x-auto sm:flex-wrap no-scrollbar pb-0.5">
+            {EQUIPMENT_FILTER_CHIPS.map((chip) => {
+              const isSelected = selectedEquipment === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => onEquipmentChange(chip.key)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'ex-filter-chip ex-filter-chip--equipment shrink-0 inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 transition-colors focus-ring',
+                    isSelected && 'ex-filter-chip--selected'
+                  )}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </fieldset>
     </section>

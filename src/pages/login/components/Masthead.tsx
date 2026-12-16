@@ -1,5 +1,5 @@
 /**
- * MASTHEAD — FS brand lockup
+ * MASTHEAD — SparkOS brand lockup
  *
  * Opened from a coach's invite (a continuation is stored, authContinuation.ts),
  * the tagline talks about the invite instead of the generic pitch, so the
@@ -9,6 +9,7 @@
  */
 
 import { m } from 'framer-motion';
+import { Dumbbell } from 'lucide-react';
 import { useState } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { getPendingInviteCode, getPendingInviteRedirect } from '../../../services/authContinuation';
@@ -30,10 +31,10 @@ export function Masthead() {
       transition={reducedMotion ? { duration: 0.1 } : { duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
       className="login-masthead w-full px-5 pt-7 pb-5 text-center"
     >
-      {/* FS Brand Mark */}
+      {/* Unified SparkOS Brand Mark (matches DesktopSidebar) */}
       <div className="flex items-center justify-center gap-3 mb-3" aria-hidden="true">
         <div className="login-masthead-mark size-[52px] flex items-center justify-center">
-          <span className="login-masthead-monogram">FS</span>
+          <Dumbbell size={26} strokeWidth={2.2} className="login-masthead-mark-icon" />
         </div>
       </div>
 

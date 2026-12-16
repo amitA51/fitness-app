@@ -155,18 +155,21 @@
   margin-block-end: 8px;
 }
 
-/* LTR flex flow keeps week progression reading 1 -> 12 left-to-right. */
+/* RTL grid matches StepPathTimeline right-to-left flow (1 -> 5, 6 -> 12).
+   Five equal columns keep Foundation (5 weeks) on one full row and Ramping
+   (7 weeks) on 5 + 2 with aligned columns and zero orphan week 12, while every
+   week pill stays >= 44x44px across mobile and desktop rails. */
 .prog-weeks__grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  direction: ltr;
 }
 
 .prog-week-btn {
   position: relative;
-  flex: 0 0 auto;
-  min-width: 48px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   height: 44px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);

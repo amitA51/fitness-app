@@ -176,12 +176,13 @@ export default function Settings() {
             </SettingsGroup>
 
             {/* ── 2 · הפרופיל שלי ───────────────────────────────────────────── */}
-            <SettingsGroup title="הפרופיל שלי">
+            <SettingsGroup title="הפרופיל שלי" saved={state.profileSaved}>
               <ProfileSection
                 profile={state.profile}
                 updateProfile={state.updateProfile}
                 commitProfile={state.commitProfile}
                 profileSaved={state.profileSaved}
+                showLabel={false}
               />
 
               {signedIn && (
@@ -192,11 +193,12 @@ export default function Settings() {
             </SettingsGroup>
 
             {/* ── 3 · אימון והתראות ─────────────────────────────────────────── */}
-            <SettingsGroup title="אימון והתראות">
+            <SettingsGroup title="אימון והתראות" saved={state.workoutSaved}>
               <WorkoutPrefsSection
                 workoutPrefs={state.workoutPrefs}
                 commitWorkout={state.commitWorkout}
                 workoutSaved={state.workoutSaved}
+                showLabel={false}
               />
 
               <NotificationsSection

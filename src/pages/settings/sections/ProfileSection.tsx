@@ -50,7 +50,7 @@ function ProfileMetricInput({
         value={value}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         placeholder={placeholder}
-        className="settings-metric-input focus-ring kinetic-number"
+        className="settings-metric-input focus-ring kinetic-number w-[88px] sm:w-[96px] text-center"
       />
       <span
         aria-hidden="true"
@@ -77,17 +77,24 @@ interface Props {
   /** Immediate autosave — for discrete choices (selects). */
   commitProfile: (p: UserProfile) => void;
   profileSaved: boolean;
+  /**
+   * Render the "פרטים אישיים" card label. False when rendered directly inside
+   * the "הפרופיל שלי" SettingsGroup to avoid duplicate stacked headings.
+   */
+  showLabel?: boolean;
 }
 
-export function ProfileSection({ profile, updateProfile, commitProfile, profileSaved }: Props) {
+export function ProfileSection({
+  profile,
+  updateProfile,
+  commitProfile,
+  profileSaved,
+  showLabel = true,
+}: Props) {
   const nameInputId = useId();
   return (
     <div className="mb-5">
-      {/* "פרטים אישיים" (private metrics), distinct from the public-facing
-          "פרופיל ציבורי" editor below — the two used to both read "פרופיל" with
-          their own avatars, reading as a duplicate. The editable avatar now
-          lives only in the public editor; this card is metrics-only. */}
-      <SettingsSectionHeader title="פרטים אישיים" saved={profileSaved} />
+      {showLabel && <SettingsSectionHeader title="פרטים אישיים" saved={profileSaved} />}
 
       <SettingsCard>
         {/* Name */}

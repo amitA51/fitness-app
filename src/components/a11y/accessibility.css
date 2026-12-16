@@ -1,0 +1,22 @@
+/* ============================================================================
+   SPARKOS FITNESS — IS 5568 Regulation 35 Accessibility Trigger Styles
+   Full 4-state parity: Fresh Steel Light, Obsidian Dark, Light HC, Dark HC.
+   ============================================================================ */
+
+.a11y-fab {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1.5px solid var(--color-border-strong);
+  box-shadow: 0 0 0 2px var(--fs-surface), var(--shadow-elevated);
+}
+
+.a11y-fab[data-active="true"] {
+  border: 2px solid var(--fs-accent);
+  box-shadow: 0 0 0 2px var(--fs-surface), var(--shadow-glow-accent);
+}
+
+html.high-contrast .a11y-fab,
+html.a11y-contrast-high .a11y-fab {
+  border: 2px solid var(--color-border-strong);
+  box-shadow: none;
+}

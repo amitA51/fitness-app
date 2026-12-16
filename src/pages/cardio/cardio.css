@@ -109,6 +109,24 @@ html.a11y-contrast-high .cardio-tile[aria-pressed="true"] {
   background: linear-gradient(to top, var(--fs-bg) 75%, transparent);
 }
 
+.cardio-actions .cta-secondary {
+  border-color: color-mix(in srgb, var(--fs-ink) 20%, transparent);
+}
+
+html.dark .cardio-actions .cta-secondary {
+  border-color: var(--color-border-strong);
+}
+
+.cardio-actions .cta-secondary:focus-visible {
+  border-color: var(--fs-edge);
+}
+
+html.high-contrast .cardio-actions .cta-secondary,
+html.a11y-contrast-high .cardio-actions .cta-secondary {
+  border-width: 2px;
+  border-color: var(--color-border);
+}
+
 /* ---- form ---------------------------------------------------------------- */
 
 .cardio-fieldset {
@@ -314,6 +332,34 @@ html.a11y-contrast-high .cardio-chip[aria-checked="true"] {
 
 .cardio-more:active {
   transform: scale(0.99);
+}
+
+.cardio-more--surface {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--fs-surface);
+  box-shadow: var(--shadow-card);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+
+html.dark .cardio-more--surface {
+  box-shadow: var(--shadow-card), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardio-more--surface:hover {
+    background: var(--color-surface-hover);
+    border-color: color-mix(in srgb, var(--fs-accent) 42%, var(--color-border));
+  }
+}
+
+html.high-contrast .cardio-more--surface,
+html.a11y-contrast-high .cardio-more--surface {
+  background: var(--fs-surface);
+  border: 2px solid var(--color-border);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

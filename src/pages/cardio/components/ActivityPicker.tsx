@@ -76,7 +76,7 @@ export const ActivityPicker = memo(function ActivityPicker({
 
       <button
         type="button"
-        className="cardio-more focus-ring"
+        className="cardio-more cardio-more--surface focus-ring"
         aria-expanded={open}
         aria-controls={`${uid}-all`}
         onClick={() => setOpen((v) => !v)}

@@ -5,8 +5,23 @@
    ============================================================================ */
 
 .login-shell {
+  /* Soft Fresh Steel control edge in Light Mode; Dark & HC override to --color-border-strong. */
+  --login-control-border: rgba(16, 30, 34, 0.18);
   background: var(--fs-bg);
   min-height: calc(100dvh - var(--fs-consent-banner-h, 0px));
+}
+
+html.dark .login-shell {
+  --login-control-border: var(--color-border-strong);
+}
+
+html.high-contrast .login-shell,
+html.a11y-contrast-high .login-shell {
+  --login-control-border: var(--color-border-strong);
+}
+
+.login-shell .cta-secondary {
+  border-color: var(--login-control-border);
 }
 
 .login-brand-corner {
@@ -33,17 +48,24 @@
   box-shadow: var(--shadow-elevated), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
 }
 
-/* ── Footer band ── */
+/* ── Footer band — Fresh Steel tinted surface in Light, elevated panel in Dark/HC ── */
 .login-footer {
-  background: var(--fs-panel);
-  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  background: var(--fs-surface-2);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: max(32px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .login-footer {
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .login-footer-link,
 .login-footer-btn {
   min-height: 44px;
   min-width: 44px;
-  color: var(--color-ink-on-dark);
+  color: var(--fs-ink);
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
@@ -55,7 +77,7 @@
 .login-footer-copyright {
   font-family: var(--font-body);
   font-size: 12px;
-  color: rgba(var(--text-on-navy-rgb), 0.85);
+  color: var(--fs-muted);
   margin: 0;
 }
 
@@ -85,12 +107,9 @@
   box-shadow: var(--shadow-glow-accent), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
 }
 
-.login-masthead-monogram {
-  font-family: "Bricolage Grotesque", var(--font-display);
-  font-weight: 700;
-  font-size: 25px;
+.login-masthead-mark-icon,
+.login-showcase-mark-icon {
   color: var(--color-ink-on-accent);
-  line-height: 1;
 }
 
 .login-masthead-tagline {
@@ -128,14 +147,6 @@
   background: var(--fs-accent);
   border-radius: 14px;
   box-shadow: var(--shadow-glow-accent);
-}
-
-.login-showcase-monogram {
-  font-family: "Bricolage Grotesque", var(--font-display);
-  font-weight: 700;
-  font-size: 22px;
-  color: var(--color-ink-on-accent);
-  line-height: 1;
 }
 
 .login-showcase-brand-title {
@@ -324,7 +335,7 @@
 .login-method-card {
   cursor: pointer;
   background: var(--fs-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--login-control-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--elevation-1), inset 0 0.5px 0 var(--fs-surface-shine-subtle);
   padding: 18px 20px;
@@ -399,7 +410,7 @@
 
 .login-guest-btn {
   background: transparent;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--login-control-border);
   border-radius: var(--radius-card);
   font-family: var(--font-body);
   font-weight: 600;
@@ -432,8 +443,15 @@
 
 .login-oauth-btn--google {
   background: var(--fs-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--login-control-border);
   color: var(--fs-ink);
+}
+
+.login-method-card:not(.login-method-card--primary):focus-visible,
+.login-guest-btn:focus-visible,
+.login-oauth-btn--google:focus-visible,
+.login-shell .cta-secondary:focus-visible {
+  border-color: var(--fs-accent);
 }
 
 .login-oauth-alert {
@@ -636,6 +654,8 @@ html.high-contrast .login-guest-btn,
 html.a11y-contrast-high .login-guest-btn,
 html.high-contrast .login-oauth-btn--google,
 html.a11y-contrast-high .login-oauth-btn--google,
+html.high-contrast .login-shell .cta-secondary,
+html.a11y-contrast-high .login-shell .cta-secondary,
 html.high-contrast .login-nudge-btn,
 html.a11y-contrast-high .login-nudge-btn,
 html.high-contrast .login-error-card,

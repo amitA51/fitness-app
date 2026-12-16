@@ -34,6 +34,7 @@ export interface BbtProgramMetadata {
   title: string;
   titleHe: string;
   level: string;
+  levelHe: string;
   totalWeeks: number;
   blocks: readonly BbtProgramBlockMetadata[];
 }
@@ -43,6 +44,7 @@ export const BBT_PROGRAM_METADATA: BbtProgramMetadata = {
   title: 'The Bodybuilding Transformation System',
   titleHe: 'מערכת השינוי לפיתוח גוף',
   level: 'Intermediate / Advanced',
+  levelHe: 'בינוני / מתקדם',
   totalWeeks: 12,
   blocks: [
     { name: 'Foundation Block', nameHe: 'בלוק יסוד', weeks: [1, 2, 3, 4, 5] },

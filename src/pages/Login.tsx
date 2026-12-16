@@ -185,12 +185,14 @@ export default function LoginPage() {
         </div>
       </main>
 
-      {/* Footer — deliberate dark band (--fs-panel, NOT --fs-primary) with
-          persistent IS 5568 accessibility statement + legal links + Alt+A trigger. */}
+      {/* Footer — Fresh Steel tinted band (var(--fs-surface-2)) with persistent
+          IS 5568 accessibility statement + legal links. On mobile (< lg), the
+          floating AccessibilityWidget FAB is the single menu trigger so we
+          avoid stacking duplicate accessibility buttons or (Alt+A) clutter. */}
       <footer className="login-footer px-5 py-4 lg:py-5 text-center">
         <nav
           aria-label="קישורי נגישות ומשפט"
-          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-6 lg:mb-2"
         >
           <Link
             to="/accessibility"
@@ -214,11 +216,15 @@ export default function LoginPage() {
             type="button"
             onClick={openA11yWidget}
             aria-keyshortcuts="Alt+A"
-            className="login-footer-btn focus-ring inline-flex items-center gap-1.5 px-2.5 transition-[opacity,transform] duration-150 hover:opacity-85 hover:underline underline-offset-4 active:scale-[0.98] motion-reduce:active:scale-100"
+            className="login-footer-btn focus-ring hidden lg:inline-flex items-center gap-1.5 px-2.5 transition-[opacity,transform] duration-150 hover:opacity-85 hover:underline underline-offset-4 active:scale-[0.98] motion-reduce:active:scale-100"
           >
             <Accessibility size={15} aria-hidden="true" />
             <span>
-              נגישות (<span dir="ltr">Alt+A</span>)
+              נגישות
+              <span className="hidden lg:inline">
+                {' '}
+                (<span dir="ltr">Alt+A</span>)
+              </span>
             </span>
           </button>
         </nav>

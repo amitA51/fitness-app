@@ -16,17 +16,21 @@
 
 import type React from 'react';
 import '../settings.css';
+import { SavedIndicator } from './SavedIndicator';
 
 export function SettingsGroup({
   title,
   children,
   trailing,
+  saved,
 }: {
   /** Hebrew group heading — the scannable top-level label. */
   title: string;
   children: React.ReactNode;
   /** Optional inline-end slot (e.g. a SavedIndicator for the whole group). */
   trailing?: React.ReactNode;
+  /** When true/false, renders the group-level autosave indicator when no custom trailing slot is passed. */
+  saved?: boolean;
 }) {
   return (
     <section
@@ -40,7 +44,7 @@ export function SettingsGroup({
         <h2 id={`settings-group-${encodeURIComponent(title)}`} className="settings-group-heading">
           {title}
         </h2>
-        {trailing}
+        {trailing ?? (saved !== undefined ? <SavedIndicator saved={saved} /> : null)}
       </div>
       {children}
     </section>

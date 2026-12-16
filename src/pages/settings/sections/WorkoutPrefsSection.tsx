@@ -25,9 +25,19 @@ interface Props {
   /** Immediate autosave — every control here is a discrete choice. */
   commitWorkout: (p: WorkoutPrefs) => void;
   workoutSaved: boolean;
+  /**
+   * Render the "אימון" card label. False when rendered directly inside the
+   * "אימון והתראות" SettingsGroup to avoid duplicate stacked headings.
+   */
+  showLabel?: boolean;
 }
 
-export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved }: Props) {
+export function WorkoutPrefsSection({
+  workoutPrefs,
+  commitWorkout,
+  workoutSaved,
+  showLabel = true,
+}: Props) {
   const hapticsSupport = getHapticsSupport();
   const hapticsSupportedHere = hapticsSupport === 'native' || hapticsSupport === 'web';
 
@@ -39,7 +49,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
   return (
     <>
       <div className="mb-5">
-        <SettingsSectionHeader title="אימון" saved={workoutSaved} />
+        {showLabel && <SettingsSectionHeader title="אימון" saved={workoutSaved} />}
         <SettingsCard>
           {/* Rest time pills */}
           <div className="p-4">
@@ -59,7 +69,7 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
               </span>
             </div>
             <fieldset
-              className="settings-fieldset flex flex-wrap gap-2 sm:ps-11"
+              className="settings-fieldset grid grid-cols-5 gap-1.5 sm:ps-11"
               aria-label="זמן מנוחה ברירת מחדל"
             >
               {REST_TIME_OPTIONS.map((opt) => {
@@ -70,12 +80,14 @@ export function WorkoutPrefsSection({ workoutPrefs, commitWorkout, workoutSaved 
                     key={opt.value}
                     aria-pressed={active}
                     onClick={() => commitWorkout({ ...workoutPrefs, defaultRestTime: opt.value })}
-                    className="settings-choice-chip settings-choice-chip--rest focus-ring"
+                    className="settings-choice-chip settings-choice-chip--rest focus-ring min-h-[44px] text-xs font-semibold whitespace-nowrap"
                   >
-                    <span dir="ltr" className="kinetic-number">
-                      {opt.num}
-                    </span>{' '}
-                    <span>{opt.unit}</span>
+                    <span>
+                      <span dir="ltr" className="kinetic-number">
+                        {opt.num}
+                      </span>{' '}
+                      <span>{opt.unit}</span>
+                    </span>
                   </button>
                 );
               })}

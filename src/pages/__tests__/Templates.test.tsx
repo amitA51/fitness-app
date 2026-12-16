@@ -131,6 +131,20 @@ describe('Templates page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'יצירת תבנית חדשה' }));
     expect(hook.setShowCreateModal).toHaveBeenCalledWith(true);
 
+    // Verify AI builder uses tonal accent styling (not primary solid fill competing with Start Workout)
+    const aiBuilderBtn = screen.getByRole('button', { name: 'בנייה חכמה של אימון בעזרת AI' });
+    expect(aiBuilderBtn.className).toContain('tpl-ai-builder-btn');
+    expect(aiBuilderBtn.className).not.toContain('btn-primary');
+
+    // Verify tip banner uses Hebrew gershayim and references pencil edit control
+    expect(screen.getByText(/״התחלת אימון״/)).toBeInTheDocument();
+    expect(screen.getByText(/כפתור העיפרון/)).toBeInTheDocument();
+
+    // Verify favorited card does not render redundant decorative top star alongside interactive favorite button
+    const pushCard = screen.getByText('Push A').closest('article');
+    expect(pushCard).not.toBeNull();
+    expect(pushCard?.querySelector('.tpl-card-star')).toBeNull();
+
     // Dismiss tip if shown
     const dismissBtn = screen.queryByRole('button', { name: /סגור|הסתר|הבנתי/ });
     if (dismissBtn) {

@@ -21,6 +21,11 @@ import './exercisesPage.css';
 
 const EMPTY_MUSCLES: string[] = [];
 
+/** Normalize spaced ASCII hyphen separators (" - ") into crisp typographic em-dashes (" — "). */
+function normalizeDashCopy(text: string): string {
+  return text.replace(/ - /g, ' — ');
+}
+
 interface ExerciseDetailSheetBodyProps {
   item: CatalogItem;
   history?: ExerciseHistorySummary | undefined;
@@ -50,9 +55,14 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
 
   const instructionSteps = useMemo(() => {
     const steps = splitInstructionSteps(item.raw.tutorialText);
-    if (steps.length > 0) return steps;
-    return item.raw.notes ? [item.raw.notes] : [];
+    const rawSteps = steps.length > 0 ? steps : item.raw.notes ? [item.raw.notes] : [];
+    return rawSteps.map(normalizeDashCopy);
   }, [item.raw.tutorialText, item.raw.notes]);
+
+  const normalizedNotes = useMemo(
+    () => (item.raw.notes ? normalizeDashCopy(item.raw.notes) : null),
+    [item.raw.notes]
+  );
 
   const primaryMapMuscles = useMemo(() => resolvePrimaryMusclesForMap(item.raw), [item.raw]);
   const secondaryMuscles = item.raw.secondaryMuscles ?? EMPTY_MUSCLES;
@@ -76,11 +86,11 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
   const restSeconds = item.raw.defaultRestTime;
 
   return (
-    <div className="flex flex-col gap-5" dir="rtl">
+    <div className="ex-detail-body flex flex-col gap-4" dir="rtl">
       {/* Subtitle & concise classification bar */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {item.englishName && (
-          <p className="ex-detail-en m-0 text-sm">
+          <p className="ex-detail-en m-0 text-sm leading-snug">
             <bdi dir="ltr" lang="en">
               {item.englishName}
             </bdi>
@@ -125,8 +135,8 @@ export const ExerciseDetailSheetBody = memo(function ExerciseDetailSheetBody({
           )}
         </div>
 
-        {item.raw.notes && (
-          <p className="ex-detail-notes m-0 text-sm leading-relaxed">{item.raw.notes}</p>
+        {normalizedNotes && (
+          <p className="ex-detail-notes m-0 text-sm leading-relaxed">{normalizedNotes}</p>
         )}
       </div>
 

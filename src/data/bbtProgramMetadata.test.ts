@@ -9,6 +9,7 @@ describe('bbtProgramMetadata', () => {
       title: BBT_PROGRAM.title,
       titleHe: BBT_PROGRAM.titleHe,
       level: BBT_PROGRAM.level,
+      levelHe: 'בינוני / מתקדם',
       totalWeeks: BBT_PROGRAM.totalWeeks,
       blocks: BBT_PROGRAM.blocks,
     });

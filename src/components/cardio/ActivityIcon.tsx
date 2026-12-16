@@ -4,6 +4,7 @@ import {
   Dumbbell,
   Flower2,
   Footprints,
+  Gauge,
   Goal,
   HandFist,
   type LucideIcon,
@@ -24,7 +25,7 @@ import type { CardioActivity } from '../../types';
 
 const ICONS: Record<CardioActivity, LucideIcon> = {
   run: Footprints,
-  treadmill: Footprints,
+  treadmill: Gauge,
   walk: PersonStanding,
   hike: Mountain,
   cycle: Bike,

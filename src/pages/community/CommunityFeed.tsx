@@ -112,7 +112,7 @@ export default function CommunityFeed() {
       <PageHeader title="קהילה" size="large" eyebrow={headerEyebrow} action={headerAction} />
 
       {/* Content — <div> rather than nested <main> (AppShell owns the single <main> landmark) */}
-      <div className="page-shell page-shell--reading flex flex-col gap-3.5 pt-4">
+      <div className="page-shell page-shell--reading flex flex-col gap-3.5 pt-4 pb-24">
         {(isPulling || isRefreshing) && (
           <PullToRefreshIndicator
             isRefreshing={isRefreshing}

@@ -20,8 +20,7 @@ export const TemplatesTipBanner = memo(function TemplatesTipBanner({
     >
       <p className="tpl-tip-copy min-w-0 flex-1">
         <strong className="tpl-tip-lead">טיפ: </strong>
-        &quot;התחלת אימון&quot; מפעילה את התבנית מיד, ו&quot;עריכה&quot; מאפשרת לשנות סטים, חזרות
-        ומנוחה.
+        ״התחלת אימון״ מפעילה את התבנית מיד, וכפתור העיפרון מאפשר לשנות סטים, חזרות ומנוחה.
       </p>
       <button
         type="button"

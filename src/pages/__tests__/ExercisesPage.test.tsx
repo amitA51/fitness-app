@@ -191,7 +191,10 @@ describe('ExercisesPage', () => {
     renderExercisesPage();
 
     const searchInput = screen.getByLabelText('חיפוש תרגיל');
+    expect(searchInput).toHaveAttribute('placeholder', 'חיפוש לפי שם, שריר או ציוד…');
+    expect(searchInput).toHaveAttribute('dir', 'rtl');
     fireEvent.change(searchInput, { target: { value: 'Bench Press' } });
+    expect(searchInput).toHaveAttribute('dir', 'auto');
 
     const listContainer = screen.getByLabelText('רשימת תרגילים');
     expect(within(listContainer).getByText('לחיצת חזה')).toBeInTheDocument();
@@ -207,6 +210,7 @@ describe('ExercisesPage', () => {
     renderExercisesPage();
 
     const muscleGroup = screen.getByRole('group', { name: 'סינון לפי קבוצת שריר' });
+    expect(within(muscleGroup).getByText('שריר')).toBeInTheDocument();
     const chestChip = within(muscleGroup).getByRole('button', { name: 'חזה' });
     expect(chestChip).toHaveAttribute('aria-pressed', 'false');
 
@@ -215,9 +219,12 @@ describe('ExercisesPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('31 תרגילים תואמים');
 
     const equipmentGroup = screen.getByRole('group', { name: 'סינון לפי ציוד' });
+    expect(within(equipmentGroup).getByText('ציוד')).toBeInTheDocument();
     const barbellChip = within(equipmentGroup).getByRole('button', { name: 'מוט' });
     fireEvent.click(barbellChip);
     expect(barbellChip).toHaveAttribute('aria-pressed', 'true');
+    expect(barbellChip.className).toContain('ex-filter-chip--equipment');
+    expect(barbellChip.className).toContain('ex-filter-chip--selected');
 
     const listContainer = screen.getByLabelText('רשימת תרגילים');
     expect(within(listContainer).getByText('לחיצת חזה')).toBeInTheDocument();
@@ -379,5 +386,23 @@ describe('ExercisesPage', () => {
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'נסו שוב' }));
     expect(refreshData).toHaveBeenCalledTimes(1);
+  });
+
+  it('normalizes spaced ASCII hyphens to em-dashes in exercise detail copy', () => {
+    renderExercisesPage();
+
+    const searchInput = screen.getByLabelText('חיפוש תרגיל');
+    fireEvent.change(searchInput, { target: { value: 'Jumping Jacks' } });
+
+    const listContainer = screen.getByLabelText('רשימת תרגילים');
+    const card = within(listContainer)
+      .getAllByRole('button')
+      .find((btn) => within(btn).queryByText('Jumping Jacks'));
+    expect(card).toBeDefined();
+    fireEvent.click(card!);
+
+    const dialog = screen.getByRole('dialog', { name: /קפיצות/ });
+    expect(dialog.textContent).not.toContain(' - ');
+    expect(dialog.textContent).toContain(' — ');
   });
 });

@@ -1,28 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BbtProgram } from '../../services/programCatalogService';
 import * as catalogService from '../../services/programCatalogService';
 import Program from '../Program';
-
-vi.mock('../../components/liquid-glass/glass-action-button', () => ({
-  GlassActionButton: ({
-    children,
-    onAction,
-    disabled,
-  }: {
-    children: React.ReactNode;
-    onAction?: () => void;
-    disabled?: boolean;
-  }) => (
-    <button type="button" onClick={onAction} disabled={disabled}>
-      {children}
-    </button>
-  ),
-}));
 
 const MOCK_CATALOG: BbtProgram = {
   id: 'bbt-intermediate-advanced',
@@ -136,5 +119,25 @@ describe('Program page — dynamic catalog loading', () => {
       expect(screen.getByRole('button', { name: /פלג גוף עליון · דגש כוח/ })).toBeInTheDocument();
     });
     expect(loadSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders localized Hebrew eyebrow, standard primary CTA button, and RTL week grid', () => {
+    vi.spyOn(catalogService, 'loadProgramCatalog').mockReturnValue(new Promise(() => {}));
+
+    render(
+      <MemoryRouter>
+        <Program />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/בינוני \/ מתקדם/)).toBeInTheDocument();
+    expect(screen.queryByText(/Intermediate \/ Advanced/)).not.toBeInTheDocument();
+
+    const startBtn = screen.getByRole('button', { name: 'התחלת האימון' });
+    expect(startBtn).toHaveClass('btn', 'btn-primary', 'w-full');
+    expect(startBtn.textContent).toBe('התחלת האימון');
+
+    const css = readFileSync(join(__dirname, '..', 'program', 'program.css'), 'utf8');
+    expect(css).not.toMatch(/\.prog-weeks__grid[\s\S]*?direction:\s*ltr/);
   });
 });

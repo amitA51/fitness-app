@@ -6,11 +6,11 @@
 // ============================================================================
 
 import { CloudOff, Loader2, RefreshCw } from 'lucide-react';
+import { useId } from 'react';
 import {
   COMMUNITY_TOPIC_FILTERS,
   type CommunityTopic,
 } from '../../components/community/communityTopics';
-import EmptyState from '../../components/ui/EmptyState';
 import { SkeletonBox } from '../../components/ui/SkeletonLoader';
 
 // ── Header eyebrow ────────────────────────────────────────────────────────────
@@ -265,27 +265,87 @@ interface FeedEmptyStateProps {
   onFocusComposer: () => void;
 }
 
+function FeedEmptyGraphic() {
+  const uid = useId();
+  return (
+    <div
+      aria-hidden="true"
+      className="grid size-24 place-items-center rounded-2xl border border-[var(--color-border)] bg-[color-mix(in_srgb,var(--fs-accent)_8%,var(--fs-surface-2))] p-3"
+    >
+      <svg viewBox="0 0 120 120" fill="none" className="size-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={`${uid}-accent`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="var(--fs-accent)" />
+            <stop offset="100%" stopColor="var(--fs-accent-2)" />
+          </linearGradient>
+        </defs>
+        {/* Top card preview */}
+        <rect
+          x="10"
+          y="14"
+          width="42"
+          height="42"
+          rx="10"
+          fill="var(--fs-surface)"
+          stroke={`url(#${uid}-accent)`}
+          strokeWidth="2"
+        />
+        <circle cx="31" cy="35" r="11" fill={`url(#${uid}-accent)`} />
+        <path
+          d="M27.5 35l2.5 2.5 5-5"
+          stroke="var(--color-ink-on-accent)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <rect x="60" y="18" width="50" height="14" rx="5" fill="var(--fs-surface)" opacity="0.9" />
+        <rect x="60" y="38" width="36" height="14" rx="5" fill="var(--fs-surface)" opacity="0.65" />
+        {/* Bottom post card silhouette — uses surface-2 tint, never solid black */}
+        <rect
+          x="10"
+          y="66"
+          width="100"
+          height="40"
+          rx="10"
+          fill="var(--fs-surface)"
+          stroke="var(--color-border)"
+          strokeWidth="1.5"
+        />
+        <rect x="20" y="77" width="64" height="7" rx="3.5" fill="var(--fs-surface-2)" />
+        <rect x="20" y="90" width="44" height="7" rx="3.5" fill="var(--fs-surface-2)" />
+      </svg>
+    </div>
+  );
+}
+
 export function FeedEmptyState({
   activeTopic,
   onResetTopic,
   onFocusComposer,
 }: FeedEmptyStateProps) {
+  const title = activeTopic ? `אין עדיין פוסטים בנושא ״${activeTopic}״` : 'עדיין אין פוסטים';
+  const description = activeTopic
+    ? 'אפשר לפרסם את הפוסט הראשון בנושא הזה או לעבור לכל הפוסטים.'
+    : 'היו הראשונים לשתף — כתבו פוסט למעלה והתחילו את השיחה.';
+  const actionLabel = activeTopic ? 'הצגת כל הפוסטים' : 'כתיבת פוסט ראשון';
+  const actionHandler = activeTopic ? onResetTopic : onFocusComposer;
+
   return (
-    <output className="block rounded-[var(--radius-asymmetric)] border border-[var(--color-border)] bg-fs-surface shadow-card">
-      <EmptyState
-        illustration="feed"
-        title={activeTopic ? `אין עדיין פוסטים בנושא "${activeTopic}"` : 'עדיין אין פוסטים'}
-        description={
-          activeTopic
-            ? 'אפשר לפרסם את הפוסט הראשון בנושא הזה או לעבור לכל הפוסטים.'
-            : 'היו הראשונים לשתף — כתבו פוסט למעלה והתחילו את השיחה.'
-        }
-        action={
-          activeTopic
-            ? { label: 'הצגת כל הפוסטים', onClick: onResetTopic }
-            : { label: 'כתיבת פוסט ראשון', onClick: onFocusComposer }
-        }
-      />
+    <output className="flex flex-col items-center gap-3.5 rounded-[var(--radius-asymmetric)] border border-[var(--color-border)] bg-fs-surface px-6 py-7 text-center shadow-card">
+      <FeedEmptyGraphic />
+      <div className="grid max-w-[280px] gap-1.5">
+        <h2 className="m-0 font-display text-lg font-semibold tracking-tight text-fs-ink">
+          {title}
+        </h2>
+        <p className="m-0 font-sans text-[14.5px] leading-relaxed text-fs-muted">{description}</p>
+      </div>
+      <button
+        type="button"
+        onClick={actionHandler}
+        className="start-workout-btn focus-ring mt-1 min-h-[48px] w-full max-w-[280px]"
+      >
+        {actionLabel}
+      </button>
     </output>
   );
 }

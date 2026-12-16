@@ -48,4 +48,11 @@ describe('login masthead', () => {
 
     expect(screen.getByText(/כתבו סטים/)).toBeInTheDocument();
   });
+
+  it('renders the unified SparkOS icon mark instead of the legacy FS monogram', () => {
+    const { container } = renderMasthead();
+
+    expect(screen.queryByText('FS')).not.toBeInTheDocument();
+    expect(container.querySelector('.login-masthead-mark svg')).not.toBeNull();
+  });
 });

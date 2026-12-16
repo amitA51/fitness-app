@@ -117,6 +117,12 @@
   min-width: 0;
 }
 
+.ex-filter-row-label {
+  min-width: 34px;
+  color: var(--fs-muted);
+  font-family: var(--font-body);
+}
+
 .ex-filter-chip {
   min-height: 44px;
   padding-inline: 16px;
@@ -134,13 +140,27 @@
 .ex-filter-chip--equipment {
   padding-inline: 14px;
   font-size: 13px;
-  background: var(--fs-surface-2);
+  background: color-mix(in srgb, var(--fs-surface-2) 65%, transparent);
+  color: var(--fs-muted);
 }
 
 .ex-filter-chip--selected {
   background: var(--nav-pill-bg);
   color: var(--nav-pill-text);
   border-color: transparent;
+}
+
+.ex-filter-chip--equipment.ex-filter-chip--selected {
+  background: color-mix(in srgb, var(--fs-accent) 10%, var(--fs-surface));
+  color: var(--fs-accent-text);
+  border-color: var(--fs-accent);
+  font-weight: 700;
+}
+
+html.dark .ex-filter-chip--equipment.ex-filter-chip--selected {
+  background: var(--surface-3);
+  color: var(--fs-accent-text);
+  border-color: var(--fs-accent);
 }
 
 /* ---- Library Card ------------------------------------------------------- */
@@ -228,6 +248,10 @@
 }
 
 /* ---- Detail Sheet Body -------------------------------------------------- */
+
+.ex-detail-body {
+  margin-top: -8px;
+}
 
 .ex-detail-en {
   color: var(--fs-muted);
@@ -643,6 +667,19 @@ html.high-contrast .ex-camera-toggle:not(.ex-camera-toggle--active),
 html.a11y-contrast-high .ex-camera-toggle:not(.ex-camera-toggle--active) {
   background: var(--fs-surface);
   border-color: var(--fs-accent);
+}
+
+html.high-contrast .ex-filter-chip--equipment,
+html.a11y-contrast-high .ex-filter-chip--equipment {
+  background: var(--fs-surface);
+  color: var(--fs-ink);
+}
+
+html.high-contrast .ex-filter-chip--equipment.ex-filter-chip--selected,
+html.a11y-contrast-high .ex-filter-chip--equipment.ex-filter-chip--selected {
+  background: var(--surface-3);
+  color: var(--fs-accent-text);
+  border: 2px solid var(--fs-accent);
 }
 
 /* ---- Reduced Motion ----------------------------------------------------- */
