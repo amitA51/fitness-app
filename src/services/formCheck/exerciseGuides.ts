@@ -1,6 +1,6 @@
 // ============================================================================
 // formCheck/exerciseGuides — biomechanical demonstration & setup library for
-// all 32 MoveKind families.
+// all 43 MoveKind families.
 // ----------------------------------------------------------------------------
 // Every keyframe is generated with forward/inverse kinematics in a normalized
 // [0..100] SVG viewBox so limb lengths stay constant across 60 fps phase
@@ -62,6 +62,12 @@ export interface PhonePlacement {
   readonly angleHe: string;
 }
 
+export interface MistakeDemo {
+  readonly ruleId: RuleId;
+  readonly labelHe: string;
+  readonly phases: readonly ExercisePhase[];
+}
+
 export interface ExerciseGuide {
   readonly kind: MoveKind;
   readonly titleHe: string;
@@ -72,6 +78,7 @@ export interface ExerciseGuide {
   readonly steps: readonly [string, string, string];
   readonly mistakes: readonly RuleId[];
   readonly phases: readonly ExercisePhase[];
+  readonly mistakeDemo?: MistakeDemo;
 }
 
 /** Stick-figure skeleton connections for the interactive 60 fps SVG demonstrator. */
@@ -493,10 +500,10 @@ function sideDip(shoulderY: number, leanDeg = -78): StickJoints {
 }
 
 /** Build a side-view bench press / skullcrusher pose on a flat bench. */
-function benchPose(wrist: Point2D, elbowBend: 1 | -1): StickJoints {
+function benchPose(wrist: Point2D, elbowBend: 1 | -1, hipLiftY = 0): StickJoints {
   const shoulder = pt(30, 62);
-  const hip = pt(54, 62);
-  const knee = pt(72, 65);
+  const hip = pt(54, 62 - hipLiftY);
+  const knee = pt(72, 65 - hipLiftY * 0.25);
   const ankle = pt(74, 86);
   const elbow = solveTwoBone(shoulder, wrist, 13.5, 13, elbowBend);
   return sideLying({
@@ -511,9 +518,408 @@ function benchPose(wrist: Point2D, elbowBend: 1 | -1): StickJoints {
 }
 
 const BENCH_RECT: BenchRect = { x: 18, y: 65, width: 46, height: 5 };
+const PULLDOWN_SEAT: BenchRect = { x: 26, y: 66, width: 24, height: 5 };
+const CABLEROW_BENCH: BenchRect = { x: 20, y: 74, width: 42, height: 5 };
+const LEGPRESS_SEAT: BenchRect = { x: 20, y: 75, width: 28, height: 5 };
+const LEGEXT_SEAT: BenchRect = { x: 24, y: 62, width: 34, height: 6 };
+const LEGCURL_PAD: BenchRect = { x: 18, y: 66, width: 46, height: 6 };
+
+const barAt = (p: Point2D, halfW = 7): BarLine => ({
+  x1: r1(Math.max(4, p.x - halfW)),
+  y1: p.y,
+  x2: r1(Math.min(96, p.x + halfW)),
+  y2: p.y,
+});
+
+const cableTo = (hand: Point2D, pulley: Point2D): BarLine => ({
+  x1: hand.x,
+  y1: hand.y,
+  x2: pulley.x,
+  y2: pulley.y,
+});
+
+const sledPlate = (ankle: Point2D): BarLine => ({
+  x1: r1(Math.max(4, ankle.x - 6)),
+  y1: r1(Math.max(4, ankle.y - 6)),
+  x2: r1(Math.min(96, ankle.x + 6)),
+  y2: r1(Math.min(96, ankle.y + 6)),
+});
+
+/** Build a side-view body line with explicit lower-back sag (for mistake demos). */
+function sideLineSag(cfg: {
+  ankle: Point2D;
+  wrist: Point2D;
+  bodyDeg: number;
+  hipDropY: number;
+  elbowBend: 1 | -1;
+}): StickJoints {
+  const base = sideLine(cfg);
+  return {
+    ...base,
+    hipL: shift(base.hipL, 0, cfg.hipDropY),
+    hipR: shift(base.hipR, 0, cfg.hipDropY),
+    kneeL: shift(base.kneeL, 0, cfg.hipDropY * 0.45),
+    kneeR: shift(base.kneeR, 0, cfg.hipDropY * 0.45),
+  };
+}
+
+interface SideSeatedConfig {
+  hip?: Point2D;
+  knee?: Point2D;
+  ankle?: Point2D;
+  torsoDeg: number;
+  upperArmDeg: number;
+  forearmDeg: number;
+  scale?: number;
+  headDeg?: number;
+}
+
+/** Build a proportional side-view seated cable/machine figure facing right (+x). */
+function sideSeated(c: SideSeatedConfig): StickJoints {
+  const s = c.scale ?? 0.9;
+  const torso = 23 * s;
+  const neckL = 4.5 * s;
+  const headL = 5.5 * s;
+  const uArm = 13 * s;
+  const fArm = 12 * s;
+
+  const hipL = c.hip ?? pt(36, 63);
+  const kneeL = c.knee ?? pt(56, 63);
+  const ankleL = c.ankle ?? pt(57, 86);
+  const shoulderL = ray(hipL, torso, c.torsoDeg);
+  const hDeg = c.headDeg ?? c.torsoDeg;
+  const neck = ray(shoulderL, neckL, hDeg);
+  const head = ray(neck, headL, hDeg);
+  const elbowL = ray(shoulderL, uArm, c.upperArmDeg);
+  const wristL = ray(elbowL, fArm, c.forearmDeg);
+
+  const dx = 2.4;
+  const dy = -1.2;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx * 0.8, dy * 0.8),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a side-view face pull pose with elbows held high at shoulder level. */
+function sideFacePull(pullT: number): StickJoints {
+  const ankleL = pt(42, 88);
+  const kneeL = pt(43, 71);
+  const hipL = pt(42, 53);
+  const shoulderL = pt(41, 32);
+  const neck = pt(41, 28);
+  const head = pt(41, 22.5);
+  // Horizontal abduction + external rotation sweeps elbows back along shoulder height.
+  const elbowL = pt(53 - 23 * pullT, 32 - 1.2 * pullT);
+  const wristL = pt(64 - 26 * pullT, 31 - 9 * pullT);
+  const dx = 2.4;
+  const dy = -1.2;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx * 0.8, dy * 0.8),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a symmetric front-view chest fly with softly bent arms sweeping to midline. */
+function frontChestFly(closeT: number): StickJoints {
+  const cx = 50;
+  const elbowR = pt(73 - 12 * closeT, 34 + 4 * closeT);
+  const wristR = pt(85 - 32.5 * closeT, 33 + 3 * closeT);
+  return {
+    head: pt(cx, 21),
+    neck: pt(cx, 27),
+    shoulderL: pt(40, 31),
+    shoulderR: pt(60, 31),
+    elbowL: pt(100 - elbowR.x, elbowR.y),
+    elbowR,
+    wristL: pt(100 - wristR.x, wristR.y),
+    wristR,
+    hipL: pt(43.5, 53),
+    hipR: pt(56.5, 53),
+    kneeL: pt(41, 70),
+    kneeR: pt(59, 70),
+    ankleL: pt(40, 88),
+    ankleR: pt(60, 88),
+  };
+}
+
+/** Build a side-view 45-degree leg press pose on an angled sled seat. */
+function sideLegPress(ankle: Point2D): StickJoints {
+  const shoulder = pt(25, 56);
+  const hip = pt(42, 72);
+  const elbow = pt(34, 67);
+  const wrist = pt(44, 71);
+  const knee = solveTwoBone(hip, ankle, 22, 21, -1);
+  return sideLying({
+    shoulder,
+    hip,
+    knee,
+    ankle,
+    elbow,
+    wrist,
+    headOffset: { x: -8, y: -9 },
+  });
+}
+
+/** Build a side-view seated leg extension pose pivoting the shin around the knee. */
+function sideLegExt(shinDeg: number): StickJoints {
+  const hipL = pt(34, 59);
+  const shoulderL = pt(30, 36);
+  const neck = pt(29, 32);
+  const head = pt(28, 26);
+  const elbowL = pt(35, 48);
+  const wristL = pt(42, 60);
+  const kneeL = pt(56, 59);
+  const ankleL = ray(kneeL, 21, shinDeg);
+  const dx = 2.4;
+  const dy = -1.2;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx * 0.8, dy * 0.8),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a side-view prone leg curl pose on a padded bench. */
+function sideLegCurl(shinDeg: number): StickJoints {
+  const head = pt(16, 58);
+  const neck = pt(21, 60);
+  const shoulderL = pt(26, 62);
+  const elbowL = pt(22, 70);
+  const wristL = pt(18, 76);
+  const hipL = pt(46, 63);
+  const kneeL = pt(65, 64);
+  const ankleL = ray(kneeL, 19, shinDeg);
+  const dx = 1.8;
+  const dy = -1.4;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx, dy),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a side-view supine floor crunch pose with knees bent. */
+function sideCrunch(torsoDeg: number): StickJoints {
+  const hipL = pt(48, 82);
+  const kneeL = pt(64, 62);
+  const ankleL = pt(78, 83);
+  const shoulderL = ray(hipL, 22, torsoDeg);
+  const neck = ray(shoulderL, 4.5, torsoDeg + 8);
+  const head = ray(neck, 5.5, torsoDeg + 14);
+  const elbowL = ray(shoulderL, 10, torsoDeg + 56);
+  const wristL = ray(head, 4.2, torsoDeg + 64);
+  const dx = 1.6;
+  const dy = -1.6;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx, dy),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a side-view isometric wall sit pose with back flat against vertical wall at x=30. */
+function sideWallSit(hipY: number): StickJoints {
+  const hipL = pt(34, hipY);
+  const shoulderL = pt(34, hipY - 23);
+  const neck = pt(34, hipY - 27.5);
+  const head = pt(34, hipY - 33);
+  const ankleL = pt(55, 88);
+  const kneeL = solveTwoBone(hipL, ankleL, 21, 21, -1);
+  const elbowL = pt(37, hipY - 11);
+  const wristL = pt(45, hipY - 7);
+  const dx = 2.4;
+  const dy = -1.2;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx * 0.8, dy * 0.8),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
+
+/** Build a side-view supine hollow-body isometric hold with lower back pressed to floor. */
+function sideHollowHold(shoulderLift: number, legLift: number): StickJoints {
+  const hipL = pt(48, 82);
+  const shoulderL = pt(27, 82 - shoulderLift);
+  const neck = pt(23, 79 - shoulderLift);
+  const head = pt(19, 75 - shoulderLift);
+  const elbowL = pt(15, 76 - shoulderLift);
+  const wristL = pt(7, 71 - shoulderLift);
+  const kneeL = pt(68, 82 - legLift * 0.45);
+  const ankleL = pt(87, 82 - legLift);
+  const dx = 1.6;
+  const dy = -1.5;
+  return {
+    head,
+    neck,
+    shoulderL,
+    shoulderR: shift(shoulderL, dx, dy),
+    elbowL,
+    elbowR: shift(elbowL, dx, dy),
+    wristL,
+    wristR: shift(wristL, dx, dy),
+    hipL,
+    hipR: shift(hipL, dx, dy),
+    kneeL,
+    kneeR: shift(kneeL, dx, dy),
+    ankleL,
+    ankleR: shift(ankleL, dx, dy),
+  };
+}
 
 // ============================================================================
-// Complete 32-family exercise guide catalog
+// Precomputed poses for cable/bar guides so barLine aligns seamlessly with hands
+// ============================================================================
+
+const PULLDOWN_TOP = sideSeated({ torsoDeg: -96, upperArmDeg: -72, forearmDeg: -78 });
+const PULLDOWN_MID = sideSeated({ torsoDeg: -102, upperArmDeg: -10, forearmDeg: -76 });
+const PULLDOWN_BOT = sideSeated({ torsoDeg: -104, upperArmDeg: 68, forearmDeg: -60 });
+const PULLDOWN_BAD_MID = sideSeated({ torsoDeg: -124, upperArmDeg: -22, forearmDeg: -82 });
+const PULLDOWN_BAD_BOT = sideSeated({ torsoDeg: -136, upperArmDeg: 28, forearmDeg: -72 });
+
+const CABLEROW_PULLEY = pt(90, 52);
+const CABLEROW_EXT = sideSeated({
+  hip: pt(34, 70),
+  knee: pt(56, 68),
+  ankle: pt(76, 75),
+  torsoDeg: -84,
+  upperArmDeg: 10,
+  forearmDeg: 6,
+});
+const CABLEROW_MID = sideSeated({
+  hip: pt(34, 70),
+  knee: pt(56, 68),
+  ankle: pt(76, 75),
+  torsoDeg: -90,
+  upperArmDeg: 58,
+  forearmDeg: 8,
+});
+const CABLEROW_PEAK = sideSeated({
+  hip: pt(34, 70),
+  knee: pt(56, 68),
+  ankle: pt(76, 75),
+  torsoDeg: -93,
+  upperArmDeg: 112,
+  forearmDeg: 12,
+});
+
+const PUSHDOWN_PULLEY = pt(74, 10);
+const PUSHDOWN_TOP = sideStand({
+  ankleX: 44,
+  shinDeg: -86,
+  thighDeg: -94,
+  torsoDeg: -80,
+  upperArmDeg: 84,
+  forearmDeg: -10,
+});
+const PUSHDOWN_MID = sideStand({
+  ankleX: 44,
+  shinDeg: -86,
+  thighDeg: -94,
+  torsoDeg: -80,
+  upperArmDeg: 84,
+  forearmDeg: 38,
+});
+const PUSHDOWN_BOT = sideStand({
+  ankleX: 44,
+  shinDeg: -86,
+  thighDeg: -94,
+  torsoDeg: -80,
+  upperArmDeg: 84,
+  forearmDeg: 82,
+});
+const PUSHDOWN_BAD_MID = sideStand({
+  ankleX: 44,
+  shinDeg: -86,
+  thighDeg: -94,
+  torsoDeg: -76,
+  upperArmDeg: 50,
+  forearmDeg: 40,
+});
+const PUSHDOWN_BAD_BOT = sideStand({
+  ankleX: 44,
+  shinDeg: -86,
+  thighDeg: -94,
+  torsoDeg: -72,
+  upperArmDeg: 38,
+  forearmDeg: 78,
+});
+
+const FACEPULL_PULLEY = pt(90, 28);
+const FACEPULL_START = sideFacePull(0);
+const FACEPULL_MID = sideFacePull(0.5);
+const FACEPULL_PEAK = sideFacePull(1);
+
+// ============================================================================
+// Complete 43-family exercise guide catalog
 // ============================================================================
 
 export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
@@ -587,6 +993,70 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 90,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'valgus',
+      labelHe: 'ברכיים קורסות פנימה',
+      phases: [
+        {
+          labelHe: 'עמידת מוצא',
+          joints: frontStand({
+            hipY: 52,
+            ankleY: 88,
+            ankleSpread: 13,
+            kneeSpread: 13,
+            armUpperDeg: 18,
+            armForearmDeg: -65,
+            scale: 0.88,
+          }),
+          barLine: { x1: 24, y1: 30, x2: 76, y2: 30 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'ברכיים נכנסות פנימה',
+          joints: frontStand({
+            hipY: 61,
+            ankleY: 88,
+            ankleSpread: 13,
+            kneeSpread: 7.5,
+            armUpperDeg: 18,
+            armForearmDeg: -65,
+            scale: 0.88,
+          }),
+          barLine: { x1: 24, y1: 39, x2: 76, y2: 39 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — ברכיים פנימה',
+          joints: frontStand({
+            hipY: 68,
+            ankleY: 88,
+            ankleSpread: 13,
+            kneeSpread: 4.5,
+            armUpperDeg: 18,
+            armForearmDeg: -65,
+            scale: 0.88,
+          }),
+          focusJoint: 'kneeL',
+          targetAngleDeg: 85,
+          barLine: { x1: 24, y1: 46, x2: 76, y2: 46 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'עלייה עם קריסת ברכיים',
+          joints: frontStand({
+            hipY: 56,
+            ankleY: 88,
+            ankleSpread: 13,
+            kneeSpread: 8.5,
+            armUpperDeg: 18,
+            armForearmDeg: -65,
+            scale: 0.88,
+          }),
+          barLine: { x1: 24, y1: 34, x2: 76, y2: 34 },
+          floorY: 90,
+        },
+      ],
+    },
   },
 
   // ---- 2. Jump squat ----
@@ -727,6 +1197,58 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 86,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'sag',
+      labelHe: 'גב תחתון שוקע',
+      phases: [
+        {
+          labelHe: 'עמדת מוצא',
+          joints: sideLineSag({
+            ankle: pt(16, 84),
+            wrist: pt(68, 84),
+            bodyDeg: -22,
+            hipDropY: 4,
+            elbowBend: -1,
+          }),
+          floorY: 86,
+        },
+        {
+          labelHe: 'אגן צונח בירידה',
+          joints: sideLineSag({
+            ankle: pt(16, 84),
+            wrist: pt(68, 84),
+            bodyDeg: -14,
+            hipDropY: 9,
+            elbowBend: -1,
+          }),
+          floorY: 86,
+        },
+        {
+          labelHe: 'נקודת הטעות — גב שוקע',
+          joints: sideLineSag({
+            ankle: pt(16, 84),
+            wrist: pt(68, 84),
+            bodyDeg: -7,
+            hipDropY: 11.5,
+            elbowBend: -1,
+          }),
+          focusJoint: 'hipL',
+          targetAngleDeg: 152,
+          floorY: 86,
+        },
+        {
+          labelHe: 'דחיפה באגן שוקע',
+          joints: sideLineSag({
+            ankle: pt(16, 84),
+            wrist: pt(68, 84),
+            bodyDeg: -22,
+            hipDropY: 7.5,
+            elbowBend: -1,
+          }),
+          floorY: 86,
+        },
+      ],
+    },
   },
 
   // ---- 4. Knee push-up ----
@@ -916,6 +1438,50 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 90,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'bar',
+      labelHe: 'המוט רחוק מהגוף',
+      phases: [
+        {
+          labelHe: 'נקודת הטעות — מוט רחוק',
+          joints: sideStand({
+            shinDeg: -74,
+            thighDeg: -142,
+            torsoDeg: -28,
+            upperArmDeg: 58,
+            forearmDeg: 66,
+          }),
+          focusJoint: 'wristL',
+          barLine: { x1: 58, y1: 78, x2: 74, y2: 78 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'משיכה קדימה מדי',
+          joints: sideStand({
+            shinDeg: -84,
+            thighDeg: -116,
+            torsoDeg: -50,
+            upperArmDeg: 62,
+            forearmDeg: 70,
+          }),
+          focusJoint: 'wristL',
+          barLine: { x1: 57, y1: 65, x2: 73, y2: 65 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'נעילה מאוחרת',
+          joints: sideStand({
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -90,
+            upperArmDeg: 80,
+            forearmDeg: 84,
+          }),
+          barLine: { x1: 48, y1: 54, x2: 64, y2: 54 },
+          floorY: 90,
+        },
+      ],
+    },
   },
 
   // ---- 7. Good morning ----
@@ -1168,6 +1734,49 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 84,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'sag',
+      labelHe: 'גב תחתון שוקע',
+      phases: [
+        {
+          labelHe: 'תחילת עייפות בליבה',
+          joints: sideLineSag({
+            ankle: pt(16, 82),
+            wrist: pt(74, 82),
+            bodyDeg: -10,
+            hipDropY: 4,
+            elbowBend: 1,
+          }),
+          floorY: 84,
+        },
+        {
+          labelHe: 'נקודת הטעות — גב שוקע',
+          joints: sideLineSag({
+            ankle: pt(16, 82),
+            wrist: pt(74, 82),
+            bodyDeg: -10,
+            hipDropY: 11,
+            elbowBend: 1,
+          }),
+          focusJoint: 'hipL',
+          targetAngleDeg: 150,
+          floorY: 84,
+        },
+        {
+          labelHe: 'עומס על הגב התחתון',
+          joints: sideLineSag({
+            ankle: pt(16, 82),
+            wrist: pt(74, 82),
+            bodyDeg: -10,
+            hipDropY: 9.5,
+            elbowBend: 1,
+          }),
+          focusJoint: 'hipL',
+          targetAngleDeg: 155,
+          floorY: 84,
+        },
+      ],
+    },
   },
 
   // ---- 11. Side plank ----
@@ -1317,6 +1926,53 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 90,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'arch',
+      labelHe: 'קשת בגב התחתון',
+      phases: [
+        {
+          labelHe: 'מוצא בגובה כתפיים',
+          joints: sideStand({
+            scale: 0.82,
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -94,
+            upperArmDeg: 78,
+            forearmDeg: -65,
+          }),
+          barLine: { x1: 46, y1: 35, x2: 62, y2: 35 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'הישענות לאחור בדחיפה',
+          joints: sideStand({
+            scale: 0.82,
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -112,
+            upperArmDeg: -50,
+            forearmDeg: -86,
+          }),
+          barLine: { x1: 38, y1: 25, x2: 54, y2: 25 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — קשת בגב',
+          joints: sideStand({
+            scale: 0.82,
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -120,
+            upperArmDeg: -86,
+            forearmDeg: -90,
+          }),
+          focusJoint: 'shoulderL',
+          targetAngleDeg: 150,
+          barLine: { x1: 32, y1: 17, x2: 48, y2: 17 },
+          floorY: 90,
+        },
+      ],
+    },
   },
 
   // ---- 13. Lateral / Front raise ----
@@ -1443,7 +2099,7 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
       'לכופף את המרפקים ולהרים את המשקל לכיוון הכתפיים בלי להניף את הגב.',
       'להוריד לאט ובשליטה עד יישור מלא של הידיים.',
     ],
-    mistakes: ['swing', 'elbowDrift'],
+    mistakes: ['elbowDrift', 'swing'],
     phases: [
       {
         labelHe: 'ידיים ישרות',
@@ -1492,6 +2148,58 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 90,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'elbowDrift',
+      labelHe: 'מרפקים בורחים קדימה',
+      phases: [
+        {
+          labelHe: 'מוצא',
+          joints: sideStand({
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -90,
+            upperArmDeg: 84,
+            forearmDeg: 86,
+          }),
+          floorY: 90,
+        },
+        {
+          labelHe: 'זרוע עולה קדימה',
+          joints: sideStand({
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -95,
+            upperArmDeg: 46,
+            forearmDeg: -18,
+          }),
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — מרפקים קדימה',
+          joints: sideStand({
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -98,
+            upperArmDeg: 30,
+            forearmDeg: -65,
+          }),
+          focusJoint: 'elbowL',
+          targetAngleDeg: 55,
+          floorY: 90,
+        },
+        {
+          labelHe: 'הורדה לא יציבה',
+          joints: sideStand({
+            shinDeg: -89,
+            thighDeg: -91,
+            torsoDeg: -90,
+            upperArmDeg: 78,
+            forearmDeg: 82,
+          }),
+          floorY: 90,
+        },
+      ],
+    },
   },
 
   // ---- 16. Dips ----
@@ -1635,6 +2343,34 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         barLine: { x1: 24, y1: 14, x2: 76, y2: 14 },
       },
     ],
+    mistakeDemo: {
+      ruleId: 'chinUp',
+      labelHe: 'חצי תנועה',
+      phases: [
+        {
+          labelHe: 'תלייה מלאה',
+          joints: frontPullup(14, 38),
+          barLine: { x1: 24, y1: 14, x2: 76, y2: 14 },
+        },
+        {
+          labelHe: 'משיכה קצרה',
+          joints: frontPullup(14, 32),
+          barLine: { x1: 24, y1: 14, x2: 76, y2: 14 },
+        },
+        {
+          labelHe: 'נקודת הטעות — סנטר מתחת למוט',
+          joints: frontPullup(14, 29),
+          focusJoint: 'elbowR',
+          targetAngleDeg: 115,
+          barLine: { x1: 24, y1: 14, x2: 76, y2: 14 },
+        },
+        {
+          labelHe: 'חזרה לתלייה',
+          joints: frontPullup(14, 38),
+          barLine: { x1: 24, y1: 14, x2: 76, y2: 14 },
+        },
+      ],
+    },
   },
 
   // ---- 19. Inverted row ----
@@ -1999,6 +2735,42 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 88,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'dropFast',
+      labelHe: 'הורדה מהירה מדי',
+      phases: [
+        {
+          labelHe: 'מוצא מעל החזה',
+          joints: benchPose(pt(33, 36), 1, 0),
+          barLine: { x1: 27, y1: 36, x2: 39, y2: 36 },
+          benchRect: BENCH_RECT,
+          floorY: 88,
+        },
+        {
+          labelHe: 'נפילה מהירה בלי שליטה',
+          joints: benchPose(pt(37, 57), 1, 3),
+          barLine: { x1: 31, y1: 57, x2: 43, y2: 57 },
+          benchRect: BENCH_RECT,
+          floorY: 88,
+        },
+        {
+          labelHe: 'נקודת הטעות — הקפצה מהחזה',
+          joints: benchPose(pt(38, 62), 1, 7),
+          focusJoint: 'elbowL',
+          targetAngleDeg: 68,
+          barLine: { x1: 32, y1: 62, x2: 44, y2: 62 },
+          benchRect: BENCH_RECT,
+          floorY: 88,
+        },
+        {
+          labelHe: 'דחיפה מתנופה',
+          joints: benchPose(pt(33, 36), 1, 2),
+          barLine: { x1: 27, y1: 36, x2: 39, y2: 36 },
+          benchRect: BENCH_RECT,
+          floorY: 88,
+        },
+      ],
+    },
   },
 
   // ---- 25. Bent-over row ----
@@ -2059,6 +2831,50 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         floorY: 90,
       },
     ],
+    mistakeDemo: {
+      ruleId: 'torsoRise',
+      labelHe: 'תנופה מפלג הגוף העליון',
+      phases: [
+        {
+          labelHe: 'הטיה נכונה בהתחלה',
+          joints: sideStand({
+            shinDeg: -82,
+            thighDeg: -116,
+            torsoDeg: -26,
+            upperArmDeg: 88,
+            forearmDeg: 90,
+          }),
+          barLine: { x1: 49, y1: 68, x2: 65, y2: 68 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'הזדקפות תוך כדי משיכה',
+          joints: sideStand({
+            shinDeg: -86,
+            thighDeg: -102,
+            torsoDeg: -56,
+            upperArmDeg: 120,
+            forearmDeg: 82,
+          }),
+          barLine: { x1: 45, y1: 58, x2: 61, y2: 58 },
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — גב זז',
+          joints: sideStand({
+            shinDeg: -88,
+            thighDeg: -96,
+            torsoDeg: -72,
+            upperArmDeg: 138,
+            forearmDeg: 76,
+          }),
+          focusJoint: 'shoulderL',
+          targetAngleDeg: 155,
+          barLine: { x1: 42, y1: 50, x2: 58, y2: 50 },
+          floorY: 90,
+        },
+      ],
+    },
   },
 
   // ---- 26. Kettlebell swing ----
@@ -2430,6 +3246,631 @@ export const EXERCISE_GUIDES: Readonly<Record<MoveKind, ExerciseGuide>> = {
         barLine: { x1: 24, y1: 36, x2: 34, y2: 36 },
         benchRect: BENCH_RECT,
         floorY: 88,
+      },
+    ],
+  },
+
+  // ---- 33. Lat pulldown ----
+  pulldown: {
+    kind: 'pulldown',
+    titleHe: 'משיכת פולי עליון',
+    view: 'side',
+    phonePlacement: {
+      height: 'chest',
+      distanceM: '1.5–2 מ׳',
+      angleHe: 'מהצד בגובה הכתפיים, פלג גוף עליון וידיים בתמונה',
+    },
+    primaryMuscles: ['גב רחב', 'גב עליון', 'יד קדמית'],
+    targetCue: 'משיכת מרפקים למטה לקו הצלעות בגו יציב',
+    steps: [
+      'לשבת עם הירכיים מקובעות מתחת לכרית ולאחוז במוט מעל הראש בידיים ישרות.',
+      'להישען מעט לאחור, להוריד שכמות ולמשוך את המרפקים למטה עד קו החזה העליון.',
+      'לעצור לשנייה בכיווץ הגב ולהחזיר את המוט לאט מעלה עד מתיחה מלאה.',
+    ],
+    mistakes: ['pullLean', 'pullShort'],
+    phases: [
+      {
+        labelHe: 'מתיחה מלאה למעלה',
+        joints: PULLDOWN_TOP,
+        barLine: barAt(PULLDOWN_TOP.wristL, 8),
+        benchRect: PULLDOWN_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'משיכת מרפקים למטה',
+        joints: PULLDOWN_MID,
+        barLine: barAt(PULLDOWN_MID.wristL, 8),
+        benchRect: PULLDOWN_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'שיא מול החזה העליון',
+        joints: PULLDOWN_BOT,
+        focusJoint: 'elbowL',
+        targetAngleDeg: 85,
+        barLine: barAt(PULLDOWN_BOT.wristL, 8),
+        benchRect: PULLDOWN_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'החזרה מבוקרת למעלה',
+        joints: PULLDOWN_TOP,
+        barLine: barAt(PULLDOWN_TOP.wristL, 8),
+        benchRect: PULLDOWN_SEAT,
+        floorY: 90,
+      },
+    ],
+    mistakeDemo: {
+      ruleId: 'pullLean',
+      labelHe: 'נטייה אחורה מוגזמת',
+      phases: [
+        {
+          labelHe: 'מוצא ישר',
+          joints: PULLDOWN_TOP,
+          barLine: barAt(PULLDOWN_TOP.wristL, 8),
+          benchRect: PULLDOWN_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'הישענות מוגזמת לאחור',
+          joints: PULLDOWN_BAD_MID,
+          barLine: barAt(PULLDOWN_BAD_MID.wristL, 8),
+          benchRect: PULLDOWN_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — נטייה אחורה',
+          joints: PULLDOWN_BAD_BOT,
+          focusJoint: 'shoulderL',
+          targetAngleDeg: 135,
+          barLine: barAt(PULLDOWN_BAD_BOT.wristL, 8),
+          benchRect: PULLDOWN_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'חזרה מתנופה',
+          joints: PULLDOWN_TOP,
+          barLine: barAt(PULLDOWN_TOP.wristL, 8),
+          benchRect: PULLDOWN_SEAT,
+          floorY: 90,
+        },
+      ],
+    },
+  },
+
+  // ---- 34. Seated cable row ----
+  cablerow: {
+    kind: 'cablerow',
+    titleHe: 'חתירה בכבל בישיבה',
+    view: 'side',
+    phonePlacement: {
+      height: 'waist',
+      distanceM: '1.5–2 מ׳',
+      angleHe: 'מהצד בגובה המושב, פלג הגוף העליון והזרועות בתמונה',
+    },
+    primaryMuscles: ['גב אמצעי', 'גב רחב', 'יד קדמית'],
+    targetCue: 'גו זקוף ויציב ומשיכת מרפקים לאחור עד הצלעות',
+    steps: [
+      'לשבת זקוף עם ברכיים כפופות קלות, כפות רגליים יציבות וזרועות ישרות קדימה.',
+      'למשוך את המרפקים לאחור צמוד לצלעות ולקרב את השכמות בלי להתנדנד אחורה.',
+      'להחזיר את הידיות קדימה בשליטה עד מתיחה מלאה של השכמות.',
+    ],
+    mistakes: ['rowLean', 'cableRowShort'],
+    phases: [
+      {
+        labelHe: 'מתיחה קדימה',
+        joints: CABLEROW_EXT,
+        barLine: cableTo(CABLEROW_EXT.wristL, CABLEROW_PULLEY),
+        benchRect: CABLEROW_BENCH,
+        floorY: 90,
+      },
+      {
+        labelHe: 'משיכה מהשכמות',
+        joints: CABLEROW_MID,
+        barLine: cableTo(CABLEROW_MID.wristL, CABLEROW_PULLEY),
+        benchRect: CABLEROW_BENCH,
+        floorY: 90,
+      },
+      {
+        labelHe: 'כיווץ בשיא מול הצלעות',
+        joints: CABLEROW_PEAK,
+        focusJoint: 'elbowL',
+        targetAngleDeg: 85,
+        barLine: cableTo(CABLEROW_PEAK.wristL, CABLEROW_PULLEY),
+        benchRect: CABLEROW_BENCH,
+        floorY: 90,
+      },
+      {
+        labelHe: 'החזרה איטית קדימה',
+        joints: CABLEROW_EXT,
+        barLine: cableTo(CABLEROW_EXT.wristL, CABLEROW_PULLEY),
+        benchRect: CABLEROW_BENCH,
+        floorY: 90,
+      },
+    ],
+  },
+
+  // ---- 35. Tricep pushdown ----
+  pushdown: {
+    kind: 'pushdown',
+    titleHe: 'פשיטת מרפקים בכבל',
+    view: 'side',
+    phonePlacement: {
+      height: 'chest',
+      distanceM: '1.5 מ׳',
+      angleHe: 'מהצד בגובה המרפקים, פלג גוף עליון וזרועות בתמונה',
+    },
+    primaryMuscles: ['יד אחורית', 'אמות'],
+    targetCue: 'מרפקים צמודים לצלעות ופשיטה מלאה למטה (155° ומעלה)',
+    steps: [
+      'לעמוד בהטיה קלה קדימה עם בטן אסופה ולהצמיד את המרפקים לצדי הגוף.',
+      'לדחוף את הידיות כלפי מטה עד יישור מלא של המרפקים בלי להזיז את הכתפיים.',
+      'להחזיר את האמות בשליטה מעלה עד כ־90° תוך שמירה על מרפקים מקובעים.',
+    ],
+    mistakes: ['pushElbow', 'pushShort'],
+    phases: [
+      {
+        labelHe: 'מוצא ב־90° במרפק',
+        joints: PUSHDOWN_TOP,
+        barLine: cableTo(PUSHDOWN_TOP.wristL, PUSHDOWN_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'דחיפה מבוקרת למטה',
+        joints: PUSHDOWN_MID,
+        barLine: cableTo(PUSHDOWN_MID.wristL, PUSHDOWN_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'נעילה מלאה בתחתית',
+        joints: PUSHDOWN_BOT,
+        focusJoint: 'elbowL',
+        targetAngleDeg: 172,
+        barLine: cableTo(PUSHDOWN_BOT.wristL, PUSHDOWN_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'עלייה איטית ל־90°',
+        joints: PUSHDOWN_TOP,
+        barLine: cableTo(PUSHDOWN_TOP.wristL, PUSHDOWN_PULLEY),
+        floorY: 90,
+      },
+    ],
+    mistakeDemo: {
+      ruleId: 'pushElbow',
+      labelHe: 'מרפקים זזים קדימה',
+      phases: [
+        {
+          labelHe: 'מוצא',
+          joints: PUSHDOWN_TOP,
+          barLine: cableTo(PUSHDOWN_TOP.wristL, PUSHDOWN_PULLEY),
+          floorY: 90,
+        },
+        {
+          labelHe: 'מרפקים בורחים לפנים',
+          joints: PUSHDOWN_BAD_MID,
+          barLine: cableTo(PUSHDOWN_BAD_MID.wristL, PUSHDOWN_PULLEY),
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — מרפקים קדימה',
+          joints: PUSHDOWN_BAD_BOT,
+          focusJoint: 'elbowL',
+          targetAngleDeg: 138,
+          barLine: cableTo(PUSHDOWN_BAD_BOT.wristL, PUSHDOWN_PULLEY),
+          floorY: 90,
+        },
+        {
+          labelHe: 'עלייה לא יציבה',
+          joints: PUSHDOWN_TOP,
+          barLine: cableTo(PUSHDOWN_TOP.wristL, PUSHDOWN_PULLEY),
+          floorY: 90,
+        },
+      ],
+    },
+  },
+
+  // ---- 36. Face pull ----
+  facepull: {
+    kind: 'facepull',
+    titleHe: 'פייס פול בכבל',
+    view: 'side',
+    phonePlacement: {
+      height: 'chest',
+      distanceM: '1.5 מ׳',
+      angleHe: 'מהצד בגובה הכתפיים, כתפיים מרפקים וידיים בתמונה',
+    },
+    primaryMuscles: ['כתף אחורית', 'מסובבי כתף', 'גב עליון'],
+    targetCue: 'מרפקים בגובה הכתפיים ומשיכת החבל אל צדי האוזניים',
+    steps: [
+      'לעמוד יציב מול הכבל בגובה הפנים, לאחוז בחבל וליישר את הידיים קדימה.',
+      'למשוך את החבל אל המצח והאוזניים כשהמרפקים נשארים גבוהים בקו הכתפיים.',
+      'לסובב את כפות הידיים מעט לאחור בשיא ולהחזיר קדימה בשליטה.',
+    ],
+    mistakes: ['faceLow', 'faceShort'],
+    phases: [
+      {
+        labelHe: 'ידיים ישרות קדימה',
+        joints: FACEPULL_START,
+        barLine: cableTo(FACEPULL_START.wristL, FACEPULL_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'משיכה במרפקים גבוהים',
+        joints: FACEPULL_MID,
+        barLine: cableTo(FACEPULL_MID.wristL, FACEPULL_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'שיא מול האוזניים',
+        joints: FACEPULL_PEAK,
+        focusJoint: 'elbowL',
+        targetAngleDeg: 82,
+        barLine: cableTo(FACEPULL_PEAK.wristL, FACEPULL_PULLEY),
+        floorY: 90,
+      },
+      {
+        labelHe: 'חזרה מבוקרת קדימה',
+        joints: FACEPULL_START,
+        barLine: cableTo(FACEPULL_START.wristL, FACEPULL_PULLEY),
+        floorY: 90,
+      },
+    ],
+  },
+
+  // ---- 37. Chest fly ----
+  chestfly: {
+    kind: 'chestfly',
+    titleHe: 'פרפר חזה בכבל או מכונה',
+    view: 'front',
+    phonePlacement: {
+      height: 'chest',
+      distanceM: '2 מ׳',
+      angleHe: 'מלפנים בגובה החזה, שתי הזרועות הפתוחות בתמונה',
+    },
+    primaryMuscles: ['חזה', 'כתף קדמית'],
+    targetCue: 'כיפוף קל וקבוע במרפקים וסגירה מלאה מול מרכז החזה',
+    steps: [
+      'לעמוד או לשבת זקוף מול המצלמה עם בית חזה מורם וזרועות פתוחות לצדדים.',
+      'לשמור על מרפקים רכים וקבועים ולקרב את הידיים בקשת רחבה אל מול מרכז החזה.',
+      'להחזיק כיווץ חזה לשנייה ולפתוח חזרה בשליטה בלי לכופף את המרפקים פנימה.',
+    ],
+    mistakes: ['flyBend', 'flyShort'],
+    phases: [
+      {
+        labelHe: 'פתיחה רחבה',
+        joints: frontChestFly(0),
+        floorY: 90,
+      },
+      {
+        labelHe: 'סגירה בקשת רחבה',
+        joints: frontChestFly(0.5),
+        floorY: 90,
+      },
+      {
+        labelHe: 'כיווץ מול מרכז החזה',
+        joints: frontChestFly(1),
+        focusJoint: 'shoulderR',
+        targetAngleDeg: 135,
+        floorY: 90,
+      },
+      {
+        labelHe: 'פתיחה מבוקרת',
+        joints: frontChestFly(0),
+        floorY: 90,
+      },
+    ],
+  },
+
+  // ---- 38. Leg press ----
+  legpress: {
+    kind: 'legpress',
+    titleHe: 'לחיצת רגליים במכונה',
+    view: 'side',
+    phonePlacement: {
+      height: 'floor',
+      distanceM: '1.5–2 מ׳',
+      angleHe: 'מהצד בגובה נמוך, האגן הברך והקרסול בתמונה',
+    },
+    primaryMuscles: ['ארבע-ראשי', 'ישבן', 'ירך אחורית'],
+    targetCue: 'ירידה מבוקרת ל־90° בברך בלי לנעול ברכיים למעלה',
+    steps: [
+      'להצמיד את הגב התחתון והישבן למושב ולהניח כפות רגליים יציבות על המשטח.',
+      'להוריד את המשטח בשליטה עד שהברכיים מגיעות לכ־90° בלי להרים את האגן.',
+      'לדחוף דרך כל כף הרגל מעלה ולעצור מעט לפני נעילה מלאה של הברכיים.',
+    ],
+    mistakes: ['legShallow', 'legLock'],
+    phases: [
+      {
+        labelHe: 'מוצא בברכיים רכות',
+        joints: sideLegPress(pt(74, 42)),
+        barLine: sledPlate(pt(74, 42)),
+        benchRect: LEGPRESS_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'ירידה בשליטה',
+        joints: sideLegPress(pt(68, 48)),
+        barLine: sledPlate(pt(68, 48)),
+        benchRect: LEGPRESS_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'עומק מלא (90°)',
+        joints: sideLegPress(pt(64, 52)),
+        focusJoint: 'kneeL',
+        targetAngleDeg: 90,
+        barLine: sledPlate(pt(64, 52)),
+        benchRect: LEGPRESS_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'דחיפה בלי נעילה',
+        joints: sideLegPress(pt(74, 42)),
+        barLine: sledPlate(pt(74, 42)),
+        benchRect: LEGPRESS_SEAT,
+        floorY: 90,
+      },
+    ],
+    mistakeDemo: {
+      ruleId: 'legShallow',
+      labelHe: 'ירידה חלקית מדי',
+      phases: [
+        {
+          labelHe: 'מוצא',
+          joints: sideLegPress(pt(74, 42)),
+          barLine: sledPlate(pt(74, 42)),
+          benchRect: LEGPRESS_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'ירידה קצרה מדי',
+          joints: sideLegPress(pt(71, 45)),
+          barLine: sledPlate(pt(71, 45)),
+          benchRect: LEGPRESS_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'נקודת הטעות — ירידה חלקית',
+          joints: sideLegPress(pt(70, 46)),
+          focusJoint: 'kneeL',
+          targetAngleDeg: 128,
+          barLine: sledPlate(pt(70, 46)),
+          benchRect: LEGPRESS_SEAT,
+          floorY: 90,
+        },
+        {
+          labelHe: 'דחיפה מחצי טווח',
+          joints: sideLegPress(pt(74, 42)),
+          barLine: sledPlate(pt(74, 42)),
+          benchRect: LEGPRESS_SEAT,
+          floorY: 90,
+        },
+      ],
+    },
+  },
+
+  // ---- 39. Leg extension ----
+  legext: {
+    kind: 'legext',
+    titleHe: 'פשיטת ברכיים במכונה',
+    view: 'side',
+    phonePlacement: {
+      height: 'floor',
+      distanceM: '1.5–2 מ׳',
+      angleHe: 'מהצד בגובה המושב, הירך הברך והקרסול בתמונה',
+    },
+    primaryMuscles: ['ארבע-ראשי'],
+    targetCue: 'פשיטת ברך מלאה למעלה (155° ומעלה) והורדה איטית',
+    steps: [
+      'לשבת צמוד למשענת, ליישר את ציר הברך עם ציר המכונה ולאחוז בידיות הצד.',
+      'ליישר את השוקיים למעלה בשליטה עד כיווץ מלא של שריר הארבע־ראשי.',
+      'לעצור לשנייה בראש התנועה ולהוריד לאט בחזרה ל־90° בלי להפיל את המשקל.',
+    ],
+    mistakes: ['extShort'],
+    phases: [
+      {
+        labelHe: 'מוצא ב־90°',
+        joints: sideLegExt(90),
+        benchRect: LEGEXT_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'עלייה בשליטה',
+        joints: sideLegExt(45),
+        benchRect: LEGEXT_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'יישור מלא למעלה',
+        joints: sideLegExt(6),
+        focusJoint: 'kneeL',
+        targetAngleDeg: 170,
+        benchRect: LEGEXT_SEAT,
+        floorY: 90,
+      },
+      {
+        labelHe: 'הורדה איטית',
+        joints: sideLegExt(90),
+        benchRect: LEGEXT_SEAT,
+        floorY: 90,
+      },
+    ],
+  },
+
+  // ---- 40. Leg curl ----
+  legcurl: {
+    kind: 'legcurl',
+    titleHe: 'כפיפת ברכיים במכונה',
+    view: 'side',
+    phonePlacement: {
+      height: 'waist',
+      distanceM: '1.5–2 מ׳',
+      angleHe: 'מהצד בגובה המיטה או המושב, האגן הברך והקרסול בתמונה',
+    },
+    primaryMuscles: ['ירך אחורית', 'תאומים'],
+    targetCue: 'אגן צמוד לכרית וכפיפת עקבים מעבר ל־90°',
+    steps: [
+      'לשכב על הבטן על הכרית, להצמיד את האגן למשטח ולאחוז בידיות היטב.',
+      'לכופף את הברכיים ולהביא את העקבים לכיוון הישבן בלי להרים את האגן.',
+      'לעצור לרגע בשיא הכיווץ ולהחזיר את השוקיים לאט עד כמעט יישור מלא.',
+    ],
+    mistakes: ['curlHip', 'curlShort'],
+    phases: [
+      {
+        labelHe: 'רגליים ישרות',
+        joints: sideLegCurl(12),
+        benchRect: LEGCURL_PAD,
+        floorY: 88,
+      },
+      {
+        labelHe: 'כפיפה בשליטה',
+        joints: sideLegCurl(-45),
+        benchRect: LEGCURL_PAD,
+        floorY: 88,
+      },
+      {
+        labelHe: 'עקבים לכיוון הישבן',
+        joints: sideLegCurl(-105),
+        focusJoint: 'kneeL',
+        targetAngleDeg: 78,
+        benchRect: LEGCURL_PAD,
+        floorY: 88,
+      },
+      {
+        labelHe: 'הורדה מבוקרת',
+        joints: sideLegCurl(12),
+        benchRect: LEGCURL_PAD,
+        floorY: 88,
+      },
+    ],
+  },
+
+  // ---- 41. Crunch ----
+  crunch: {
+    kind: 'crunch',
+    titleHe: 'כפיפות בטן',
+    view: 'side',
+    phonePlacement: {
+      height: 'floor',
+      distanceM: '2 מ׳',
+      angleHe: 'מהצד בגובה הרצפה, הגב האגן והברכיים בתמונה',
+    },
+    primaryMuscles: ['בטן ישרה', 'ליבה'],
+    targetCue: 'ניתוק השכמות מהמזרן בשליטה והורדה איטית',
+    steps: [
+      'לשכב על הגב עם ברכיים כפופות, כפות רגליים על הרצפה וידיים מאחורי האוזניים.',
+      'לנשוף, לנתק את השכמות מהמזרן ולקרב את הצלעות לכיוון האגן בלי למשוך את הצוואר.',
+      'לעצור לרגע בשיא הכיווץ ולרדת לאט חוליה אחר חוליה חזרה למזרן.',
+    ],
+    mistakes: ['crunchShort', 'crunchFast'],
+    phases: [
+      {
+        labelHe: 'שכיבה על המזרן',
+        joints: sideCrunch(-176),
+        floorY: 86,
+      },
+      {
+        labelHe: 'ניתוק שכמות',
+        joints: sideCrunch(-152),
+        floorY: 86,
+      },
+      {
+        labelHe: 'שיא הכיווץ בבטן',
+        joints: sideCrunch(-128),
+        focusJoint: 'hipL',
+        targetAngleDeg: 95,
+        floorY: 86,
+      },
+      {
+        labelHe: 'ירידה איטית למזרן',
+        joints: sideCrunch(-176),
+        floorY: 86,
+      },
+    ],
+  },
+
+  // ---- 42. Wall sit ----
+  wallsit: {
+    kind: 'wallsit',
+    titleHe: 'ישיבת קיר איזומטרית',
+    view: 'side',
+    phonePlacement: {
+      height: 'floor',
+      distanceM: '2 מ׳',
+      angleHe: 'מהצד בגובה נמוך, הקיר האגן הברכיים והקרסוליים בתמונה',
+    },
+    primaryMuscles: ['ארבע-ראשי', 'ישבן', 'ליבה'],
+    targetCue: 'ירכיים מקבילות לרצפה (90° בברך) וגב צמוד לקיר',
+    steps: [
+      'להישען בגב ישר מול קיר ולצעוד עם כפות הרגליים קדימה כחצי מטר.',
+      'להחליק למטה עד שהירכיים מקבילות לרצפה והברכיים בדיוק מעל הקרסוליים.',
+      'להחזיק את הזווית בנשימה רגועה עם בטן אסופה בלי להישען בידיים על הירכיים.',
+    ],
+    mistakes: ['wallHigh'],
+    phases: [
+      {
+        labelHe: 'כניסה למנח מול הקיר',
+        joints: sideWallSit(56),
+        barLine: { x1: 30, y1: 12, x2: 30, y2: 90 },
+        floorY: 90,
+      },
+      {
+        labelHe: 'החזקה ב־90°',
+        joints: sideWallSit(67),
+        focusJoint: 'kneeL',
+        targetAngleDeg: 90,
+        barLine: { x1: 30, y1: 12, x2: 30, y2: 90 },
+        floorY: 90,
+      },
+      {
+        labelHe: 'שמירה על ירכיים מקבילות',
+        joints: sideWallSit(66.5),
+        focusJoint: 'kneeL',
+        targetAngleDeg: 90,
+        barLine: { x1: 30, y1: 12, x2: 30, y2: 90 },
+        floorY: 90,
+      },
+    ],
+  },
+
+  // ---- 43. Hollow body hold ----
+  hollowhold: {
+    kind: 'hollowhold',
+    titleHe: 'החזקת סירה איזומטרית',
+    view: 'side',
+    phonePlacement: {
+      height: 'floor',
+      distanceM: '2 מ׳',
+      angleHe: 'מהצד בגובה הרצפה, מהידיים המתוחות ועד כפות הרגליים',
+    },
+    primaryMuscles: ['ליבה', 'בטן ישרה', 'כופפי ירך'],
+    targetCue: 'גב תחתון צמוד למזרן עם שכמות ורגליים מורמות קלות',
+    steps: [
+      'לשכב על הגב, לאסוף את הבטן פנימה ולהצמיד את הגב התחתון בחוזקה למזרן.',
+      'לנתק את השכמות והרגליים הישרות מעט מעל הרצפה ולהאריך ידיים מעבר לראש.',
+      'להחזיק את קשת הגוף בנשימה יציבה בלי לאפשר לגב התחתון להתקשת.',
+    ],
+    mistakes: ['hollowArch'],
+    phases: [
+      {
+        labelHe: 'הצמדת גב תחתון',
+        joints: sideHollowHold(10, 18),
+        floorY: 86,
+      },
+      {
+        labelHe: 'החזקת סירה יציבה',
+        joints: sideHollowHold(8, 14),
+        focusJoint: 'hipL',
+        targetAngleDeg: 145,
+        floorY: 86,
+      },
+      {
+        labelHe: 'שמירה על בטן אסופה',
+        joints: sideHollowHold(8.5, 14.5),
+        focusJoint: 'hipL',
+        targetAngleDeg: 145,
+        floorY: 86,
       },
     ],
   },

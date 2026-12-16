@@ -9,11 +9,21 @@ import { countWord, createVoice } from '../voice';
 const englishOf = (name: string) => name.slice(name.lastIndexOf('|') + 1).trim();
 
 describe('which exercises the camera supports', () => {
-  it('maps catalog names by their English half', () => {
+  it('maps catalog names by their English half and excludes cardio/sports', () => {
     expect(formCheckKindFor('סקוואט אחורי | Back Squat')).toBe('squat');
     expect(formCheckKindFor('Plank')).toBe('plank');
-    expect(formCheckKindFor('לחיצת רגליים | Leg Press')).toBeNull();
+    expect(formCheckKindFor('לחיצת רגליים | Leg Press')).toBe('legpress');
+    expect(formCheckKindFor('שחייה | Swimming')).toBeNull();
+    expect(formCheckKindFor('ריצה | Running')).toBeNull();
+    expect(formCheckKindFor('כדורגל | Soccer')).toBeNull();
     expect(formCheckKindFor(undefined)).toBeNull();
+  });
+
+  it('classifies custom Hebrew gym variations via fuzzy fallback', () => {
+    expect(formCheckKindFor('סקוואט בולגרי עם משקולות יד')).toBe('split');
+    expect(formCheckKindFor('פשיטת מרפקים בחבל ביד אחת')).toBe('pushdown');
+    expect(formCheckKindFor('משיכת פולי אחיזה רחבה')).toBe('pulldown');
+    expect(formCheckKindFor('לחיצת חזה בשיפוע חיובי במכונה')).toBe('bench');
   });
 
   it('only lists exercises that exist in our built-in catalog', () => {

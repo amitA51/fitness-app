@@ -760,6 +760,227 @@ export function buildKind(kind: string, g: Geometry, ctx: KindContext = SIDE_ON)
         detail: (r) => `אגן ירד ${pct(r.drop)} מאורך הרגל, גובה הגו: ${pct(r.torso)}`,
       });
     }
+    case 'pulldown':
+      return def({
+        view: 'side',
+        need: ['s', 'e', 'w', 'h'],
+        rest: 'high',
+        enter: 130,
+        back: 150,
+        target: RULE.pullShort.limit,
+        ready: (j) => elbow(j) > STRAIGHT && j.w.y < j.s.y && lean(j.s, j.h) < 40,
+        metric: elbow,
+        start: () => ({ minElbow: 180, maxLean: 0, leanRun: 0, leanBad: false }),
+        frame: (j, r) => {
+          r.minElbow = Math.min(r.minElbow, elbow(j));
+          const l = lean(j.s, j.h);
+          r.maxLean = Math.max(r.maxLean, l);
+          r.leanRun = streak(r.leanRun, l > RULE.pullLean.limit);
+          if (r.leanRun >= RUN_FRAMES) r.leanBad = true;
+        },
+        live: (r) => [r.leanBad && 'pullLean'],
+        judge: (r) => [r.leanBad && 'pullLean', r.minElbow > RULE.pullShort.limit && 'pullShort'],
+        detail: (r) => `מרפק בשיא: ${deg(r.minElbow)}, נטייה: ${deg(r.maxLean)}`,
+      });
+    case 'cablerow':
+      return def({
+        view: 'side',
+        need: ['s', 'e', 'w', 'h'],
+        rest: 'high',
+        enter: 130,
+        back: 150,
+        target: RULE.cableRowShort.limit,
+        ready: (j) => elbow(j) > STRAIGHT && lean(j.s, j.h) < 35,
+        metric: elbow,
+        start: () => ({ minElbow: 180, torso: newSpan() }),
+        frame: (j, r) => {
+          r.minElbow = Math.min(r.minElbow, elbow(j));
+          widen(r.torso, tilt(j));
+        },
+        live: (r) => [spread(r.torso) > RULE.rowLean.limit && 'rowLean'],
+        judge: (r) => [
+          spread(r.torso) > RULE.rowLean.limit && 'rowLean',
+          r.minElbow > RULE.cableRowShort.limit && 'cableRowShort',
+        ],
+        detail: (r) => `מרפק בשיא: ${deg(r.minElbow)}, תזוזת גו: ${deg(spread(r.torso))}`,
+      });
+    case 'pushdown':
+      return def({
+        view: 'side',
+        need: ['s', 'e', 'w'],
+        rest: 'low',
+        enter: 125,
+        back: 105,
+        ready: (j) => elbow(j) < 110 && j.e.y > j.s.y,
+        metric: elbow,
+        start: () => ({ maxElbow: 0, maxDrift: 0, driftRun: 0, drift: false }),
+        frame: (j, r) => {
+          r.maxElbow = Math.max(r.maxElbow, elbow(j));
+          const drift = lean(j.e, j.s);
+          r.maxDrift = Math.max(r.maxDrift, drift);
+          r.driftRun = streak(r.driftRun, drift > RULE.pushElbow.limit);
+          if (r.driftRun >= RUN_FRAMES) r.drift = true;
+        },
+        live: (r) => [r.drift && 'pushElbow'],
+        judge: (r) => [r.drift && 'pushElbow', r.maxElbow < RULE.pushShort.limit && 'pushShort'],
+        detail: (r) => `מרפק בשיא היישור: ${deg(r.maxElbow)}, סטיית מרפק: ${deg(r.maxDrift)}`,
+      });
+    case 'facepull':
+      return def({
+        view: 'side',
+        need: ['s', 'e', 'w'],
+        rest: 'high',
+        enter: 130,
+        back: 150,
+        target: RULE.faceShort.limit,
+        ready: (j) => elbow(j) > STRAIGHT,
+        metric: elbow,
+        start: () => ({ minElbow: 180, maxDrop: 0, lowRun: 0, low: false }),
+        frame: (j, r) => {
+          r.minElbow = Math.min(r.minElbow, elbow(j));
+          const drop = ((j.e.y - j.s.y) * H) / (dist(j.s, j.e) || 1);
+          r.maxDrop = Math.max(r.maxDrop, drop);
+          r.lowRun = streak(r.lowRun, drop > RULE.faceLow.limit);
+          if (r.lowRun >= RUN_FRAMES) r.low = true;
+        },
+        live: (r) => [r.low && 'faceLow'],
+        judge: (r) => [r.low && 'faceLow', r.minElbow > RULE.faceShort.limit && 'faceShort'],
+        detail: (r) => `מרפק בשיא: ${deg(r.minElbow)}`,
+      });
+    case 'chestfly': {
+      const wristGap = (j: Joints) => (Math.abs(j.l.w.x - j.r.w.x) * W) / (dist(j.l.s, j.r.s) || 1);
+      return def({
+        view: 'front',
+        need: ['s', 'e', 'w'],
+        rest: 'high',
+        enter: 1.5,
+        back: 1.9,
+        turn: 0.15,
+        target: RULE.flyShort.limit,
+        ready: (j) => wristGap(j) > 1.8 && elbows(j) > 100,
+        metric: wristGap,
+        start: () => ({
+          minGap: Number.POSITIVE_INFINITY,
+          minElbow: 180,
+          bendRun: 0,
+          bend: false,
+        }),
+        frame: (j, r) => {
+          r.minGap = Math.min(r.minGap, wristGap(j));
+          const el = Math.min(ang(j.l.s, j.l.e, j.l.w), ang(j.r.s, j.r.e, j.r.w));
+          r.minElbow = Math.min(r.minElbow, el);
+          r.bendRun = streak(r.bendRun, el < RULE.flyBend.limit);
+          if (r.bendRun >= RUN_FRAMES) r.bend = true;
+        },
+        live: (r) => [r.bend && 'flyBend'],
+        judge: (r) => [r.bend && 'flyBend', r.minGap > RULE.flyShort.limit && 'flyShort'],
+        detail: (r) =>
+          `מרחק ידיים בשיא: ${pct(Number.isFinite(r.minGap) ? r.minGap : 1)} מרוחב הכתפיים, מרפק: ${deg(r.minElbow)}`,
+      });
+    }
+    case 'legpress': {
+      const knee = (j: Joints) => ang(j.h, j.k, j.a);
+      return def({
+        view: 'side',
+        need: ['h', 'k', 'a'],
+        rest: 'high',
+        enter: 130,
+        back: 155,
+        target: RULE.legShallow.limit,
+        ready: (j) => knee(j) > 140,
+        metric: knee,
+        start: (j, peak) => ({ minKnee: 180, topKnee: peak ?? knee(j), lockRun: 0, lock: false }),
+        frame: (j, r) => {
+          const kn = knee(j);
+          r.minKnee = Math.min(r.minKnee, kn);
+          r.topKnee = Math.max(r.topKnee, kn);
+          r.lockRun = streak(r.lockRun, kn > RULE.legLock.limit);
+          if (r.lockRun >= RUN_FRAMES) r.lock = true;
+        },
+        live: (r) => [r.lock && 'legLock'],
+        judge: (r) => [
+          r.minKnee > RULE.legShallow.limit && 'legShallow',
+          (r.lock || r.topKnee > RULE.legLock.limit) && 'legLock',
+        ],
+        detail: (r) => `ברך בנקודה העמוקה: ${deg(r.minKnee)}, בשיא הדחיפה: ${deg(r.topKnee)}`,
+      });
+    }
+    case 'legext': {
+      const knee = (j: Joints) => ang(j.h, j.k, j.a);
+      return def({
+        view: 'side',
+        need: ['h', 'k', 'a'],
+        rest: 'low',
+        enter: 125,
+        back: 110,
+        ready: (j) => knee(j) < 115,
+        metric: knee,
+        start: () => ({ maxKnee: 0 }),
+        frame: (j, r) => {
+          r.maxKnee = Math.max(r.maxKnee, knee(j));
+        },
+        judge: (r) => [r.maxKnee < RULE.extShort.limit && 'extShort'],
+        detail: (r) => `ברך בשיא הפשיטה: ${deg(r.maxKnee)}`,
+      });
+    }
+    case 'legcurl': {
+      let baseHipY: number | null = null;
+      const knee = (j: Joints) => ang(j.h, j.k, j.a);
+      return def({
+        view: 'side',
+        need: ['s', 'h', 'k', 'a'],
+        rest: 'high',
+        enter: 125,
+        back: 145,
+        target: RULE.curlShort.limit,
+        ready: (j) => {
+          baseHipY = baseHipY == null ? j.h.y : baseHipY * 0.8 + j.h.y * 0.2;
+          return knee(j) > 135;
+        },
+        metric: knee,
+        start: () => ({ minKnee: 180, hipRun: 0, hipBad: false }),
+        frame: (j, r) => {
+          r.minKnee = Math.min(r.minKnee, knee(j));
+          const hipLift = (((baseHipY ?? j.h.y) - j.h.y) * H) / (dist(j.s, j.h) || 1);
+          r.hipRun = streak(r.hipRun, hipLift > RULE.curlHip.limit);
+          if (r.hipRun >= RUN_FRAMES) r.hipBad = true;
+        },
+        live: (r) => [r.hipBad && 'curlHip'],
+        judge: (r) => [r.hipBad && 'curlHip', r.minKnee > RULE.curlShort.limit && 'curlShort'],
+        detail: (r) => `ברך בשיא הכפיפה: ${deg(r.minKnee)}`,
+      });
+    }
+    case 'crunch': {
+      const hip = (j: Joints) => ang(j.s, j.h, j.k);
+      return def({
+        view: 'side',
+        need: ['s', 'h', 'k'],
+        rest: 'high',
+        enter: 130,
+        back: 142,
+        target: RULE.crunchShort.limit,
+        ready: (j) => hip(j) > 135,
+        metric: hip,
+        start: (j) => ({ minHip: hip(j), hipNow: hip(j), tMin: 0, tLast: 0 }),
+        frame: (j, r, t) => {
+          const h = hip(j);
+          r.hipNow = h;
+          r.tLast = t;
+          if (h < r.minHip) {
+            r.minHip = h;
+            r.tMin = t;
+          }
+        },
+        judge: (r) => [
+          r.minHip > RULE.crunchShort.limit && 'crunchShort',
+          r.tMin > 0 &&
+            r.hipNow >= 135 &&
+            (r.tLast - r.tMin) / 1000 < RULE.crunchFast.limit &&
+            'crunchFast',
+        ],
+        detail: (r) => `זווית גו–ירך בשיא: ${deg(r.minHip)}`,
+      });
+    }
     default:
       return null;
   }

@@ -46,7 +46,18 @@ export type MoveKind =
   | 'upright'
   | 'fly'
   | 'kickback'
-  | 'skull';
+  | 'skull'
+  | 'pulldown'
+  | 'cablerow'
+  | 'pushdown'
+  | 'facepull'
+  | 'chestfly'
+  | 'legpress'
+  | 'legext'
+  | 'legcurl'
+  | 'crunch'
+  | 'wallsit'
+  | 'hollowhold';
 
 /** Where the phone must stand for this rule to be measurable. */
 export type CameraView = 'side' | 'front' | 'any';
@@ -95,7 +106,26 @@ export type RuleId =
   | 'elbowHigh'
   | 'flyLow'
   | 'armSwing'
-  | 'kickShort';
+  | 'kickShort'
+  | 'pullLean'
+  | 'pullShort'
+  | 'rowLean'
+  | 'cableRowShort'
+  | 'pushElbow'
+  | 'pushShort'
+  | 'faceLow'
+  | 'faceShort'
+  | 'flyBend'
+  | 'flyShort'
+  | 'legShallow'
+  | 'legLock'
+  | 'extShort'
+  | 'curlShort'
+  | 'curlHip'
+  | 'crunchShort'
+  | 'crunchFast'
+  | 'wallHigh'
+  | 'hollowArch';
 
 export interface FormRule {
   readonly id: RuleId;
@@ -116,8 +146,10 @@ export interface FormRule {
   readonly measure: string;
   /** When it counts as a fault. */
   readonly bad: string;
-  /** The usual reason — what to fix. */
+  /** The usual reason — why it happens. */
   readonly why: string;
+  /** Concise actionable 1-sentence setup, mobility, or execution drill in gender-neutral Hebrew. */
+  readonly fix: string;
 }
 
 export const RULES: readonly FormRule[] = [
@@ -138,6 +170,7 @@ export const RULES: readonly FormRule[] = [
       'בזמן הירידה: המרחק בין הברכיים ביחס למרחק בין הקרסוליים, לעומת אותו יחס בעמידה (4 פריימים ברצף)',
     bad: 'הברכיים מתקרבות זו לזו ביותר מ־15% לעומת העמידה',
     why: 'שרירי הישבן הצדדיים לא עובדים, או שהמשקל כבד מדי',
+    fix: 'לדחוף את הברכיים לכיוון האצבעות החיצוניות לאורך כל הירידה והעלייה.',
   },
   {
     id: 'depth',
@@ -154,6 +187,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: כמה מפרק הירך גבוה מהברך, ביחס לאורך הרגל',
     bad: 'מפרק הירך גבוה מהברך ביותר מ־10% מאורך הרגל',
     why: 'חוסר גמישות בקרסול או בירך, או משקל כבד מדי',
+    fix: 'לעמוד מעט רחב יותר, לסובב בהונות מעט החוצה ולהוריד את האגן בין העקבים.',
   },
   {
     id: 'lean',
@@ -167,6 +201,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: הזווית בין קו כתף–ירך לאנך',
     bad: 'יותר מ־50°',
     why: 'הבטן לא מחזיקה, מרכז הכובד קדימה, או משקל כבד מדי',
+    fix: 'לנעוץ מבט קדימה, לאסוף את הבטן לפני הירידה ולשמור את בית החזה פתוח.',
   },
   {
     id: 'heel',
@@ -180,6 +215,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה העקב עלה לעומת העמידה, ביחס לאורך הרגל (4 פריימים ברצף)',
     bad: 'יותר מ־8% מאורך הרגל',
     why: 'חוסר גמישות בקרסול, או מרכז כובד קדימה מדי',
+    fix: 'לחלק משקל שווה על כל כף הרגל או להניח פלטה דקה מתחת לעקבים לשיפור הטווח.',
   },
   // ---- Push-ups, planks: one straight line ----
   {
@@ -194,6 +230,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה קו כתף–ירך–קרסול רחוק מקו ישר, כשהאגן מתחת לקו (4 פריימים ברצף)',
     bad: 'סטייה של 15° ומעלה',
     why: 'הבטן והישבן לא מכווצים, או שהכוח נגמר',
+    fix: 'לכווץ את הישבן ולאסוף את הטבור פנימה כדי לשמור על קו ישר מהכתפיים ועד הקרסוליים.',
   },
   {
     id: 'pike',
@@ -207,6 +244,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה קו כתף–ירך–קרסול רחוק מקו ישר, כשהאגן מעל הקו (4 פריימים ברצף)',
     bad: 'סטייה של 15° ומעלה',
     why: 'חיסכון במאמץ, או בטן שלא מחזיקה',
+    fix: 'להוריד את האגן עד שיתיישר בקו אחד עם הכתפיים והקרסוליים.',
   },
   {
     id: 'shallowPush',
@@ -220,6 +258,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפק בנקודה הנמוכה',
     bad: 'המרפק לא התכופף אל מתחת ל־100°',
     why: 'חוסר כוח, או מהירות על חשבון הטווח',
+    fix: 'להוריד את החזה בשליטה עד סנטימטרים ספורים מהרצפה עם מרפקים בזווית של כ־45 מעלות מהגוף.',
   },
   // ---- Deadlifts ----
   {
@@ -235,6 +274,7 @@ export const RULES: readonly FormRule[] = [
       'בחצי התחתון של התנועה: המרחק האופקי בין שורש כף היד לקו הרגל באותו גובה, ביחס לאורך הרגל (4 פריימים ברצף)',
     bad: 'יותר מ־30% מאורך הרגל',
     why: 'הגב הרחב לא מכווץ, המוט בורח קדימה ומעמיס על הגב התחתון',
+    fix: 'להדק את בתי השחי לאחור ולהחליק את המוט צמוד לשוקיים ולירכיים לאורך כל התנועה.',
   },
   {
     id: 'squatty',
@@ -249,6 +289,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית הברך בנקודה הנמוכה',
     bad: 'הברך מתכופפת אל מתחת ל־110° — התרגיל הופך לסקוואט',
     why: 'הקיפול לא מגיע מהירך',
+    fix: 'לשמור על כיפוף קל וקבוע בברכיים ולדחוף את האגן אחורה לכיוון הקיר.',
   },
   // ---- Split squats, lunges ----
   {
@@ -266,6 +307,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: זווית הברך הקדמית',
     bad: 'הברך הקדמית לא מתכופפת אל מתחת ל־115°',
     why: 'צעד קצר מדי, או חשש מכאב בברך',
+    fix: 'להאריך מעט את הצעד ולהוריד את הברך האחורית ישר למטה לעבר הרצפה.',
   },
   {
     id: 'splitLean',
@@ -279,6 +321,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: הזווית בין קו כתף–ירך לאנך',
     bad: 'יותר מ־35°',
     why: 'הבטן לא מחזיקה, או שהגוף נופל קדימה',
+    fix: 'להרים את בית החזה, לאסוף את שרירי הבטן ולרדת אנכית בין שתי כפות הרגליים.',
   },
   // ---- Glute bridge, hip thrust ----
   {
@@ -293,6 +336,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית כתף–ירך–ברך בנקודה העליונה',
     bad: 'פחות מ־170°',
     why: 'הישבן לא עובד, או משקל כבד מדי',
+    fix: 'לדחוף דרך העקבים ולכווץ את הישבן בשיא עד שנוצר קו ישר בין הכתפיים לברכיים.',
   },
   // ---- Overhead press ----
   {
@@ -307,6 +351,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפק בנקודה העליונה',
     bad: 'פחות מ־160°',
     why: 'משקל כבד, או חוסר גמישות בכתף',
+    fix: 'לדחוף את הידיים עד ליישור מלא מעל הראש ולהכניס את הראש קלות בין הזרועות.',
   },
   {
     id: 'arch',
@@ -320,6 +365,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה הכתפיים נוטות אחורה מעבר לאגן — זווית מהאנך (4 פריימים ברצף)',
     bad: 'יותר מ־15°',
     why: 'משקל כבד מדי, והגב התחתון מפצה',
+    fix: 'לכווץ את הישבן והבטן ולהוריד את הצלעות התחתונות לפני תחילת הדחיפה.',
   },
   // ---- Lateral / front raise ----
   {
@@ -337,6 +383,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'המרחק אוזן–כתף בשיא ההרמה לעומת עמידה רפויה, ולעומת שלוש ההרמות הראשונות בסט',
     bad: 'מתקצר אל מתחת ל־62%, או יותר מ־10% מתחת לשלוש ההרמות הראשונות',
     why: 'משקל כבד מדי, והטרפז לוקח את העבודה',
+    fix: 'להוריד את השכמות למטה לפני ההרמה ולהוביל את התנועה הצדה מהמרפקים.',
   },
   {
     id: 'hipDrop',
@@ -350,6 +397,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה קו כתף–ירך–קרסול רחוק מקו ישר, כשהאגן נופל לכיוון הרצפה (4 פריימים ברצף)',
     bad: 'סטייה של 15° ומעלה',
     why: 'הצד של הבטן והישבן לא מחזיקים, או שהכוח נגמר',
+    fix: 'לדחוף את האמה אל הרצפה ולהרים את צד האגן התחתון עד לקו ישר.',
   },
   {
     id: 'shrugLow',
@@ -363,6 +411,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'המרחק אוזן–כתף בשיא, לעומת עמידה רפויה',
     bad: 'נשאר מעל 75%',
     why: 'משקל כבד, או מהירות על חשבון הטווח',
+    fix: 'להרים את הכתפיים ישר מעלה לכיוון האוזניים ולהחזיק כיווץ לשנייה בראש התנועה.',
   },
   // ---- Curls ----
   {
@@ -378,6 +427,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'טווח התנודה של קו כתף–ירך לאורך החזרה, לעומת שלוש החזרות הראשונות בסט',
     bad: 'יותר מ־8° מעבר לשלוש החזרות הראשונות, או יותר מ־30° בכל מקרה',
     why: 'משקל כבד מדי, והגוף זורק את המשקולת',
+    fix: 'לעמוד עם ברכיים רכות ובטן אסופה, ולהוריד מעט משקל כדי למנוע תנופה מהגב.',
   },
   {
     id: 'elbowDrift',
@@ -391,6 +441,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'הזווית בין הזרוע העליונה לאנך (4 פריימים ברצף)',
     bad: 'יותר מ־30°',
     why: 'הכתף הקדמית עוזרת להרים, או משקל כבד מדי',
+    fix: 'לקבע את המרפקים צמודים לצדי הגוף ולהרים רק את האמות לכיוון הכתפיים.',
   },
   // ---- Dips, overhead triceps ----
   {
@@ -405,6 +456,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה הכתף נמוכה מהמרפק, ביחס לאורך הזרוע העליונה (4 פריימים ברצף)',
     bad: 'יותר מ־15% מאורך הזרוע',
     why: 'עומס גדול על קדמת הכתף',
+    fix: 'לעצור את הירידה כשהכתפיים בקו המרפקים ולשמור את השכמות דחופות מטה.',
   },
   {
     id: 'armFwd',
@@ -418,6 +470,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'הזווית בין הזרוע העליונה לאנך (4 פריימים ברצף)',
     bad: 'יותר מ־30°',
     why: 'חוסר גמישות בכתף, או משקל כבד מדי',
+    fix: 'לקבע את הזרועות העליונות זקופות ליד האוזניים ולכופף רק את המרפקים.',
   },
   // ---- Pull-ups ----
   {
@@ -432,6 +485,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בשיא: גובה הפה לעומת גובה הידיים',
     bad: 'הפה לא עבר את גובה הידיים',
     why: 'חוסר כוח, או מהירות על חשבון הטווח',
+    fix: 'למשוך את המרפקים למטה לכיוון הצלעות עד שהסנטר עובר בבירור מעל המוט.',
   },
   {
     id: 'hangLow',
@@ -445,6 +499,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפקים לפני תחילת המשיכה',
     bad: 'פחות מ־150°',
     why: 'חוסר כוח, או מהירות על חשבון הטווח',
+    fix: 'לרדת בכל חזרה עד ליישור מלא של המרפקים ותלייה מבוקרת לפני המשיכה הבאה.',
   },
   {
     id: 'rowTop',
@@ -458,6 +513,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפק בשיא',
     bad: 'המרפק לא התכופף אל מתחת ל־90°',
     why: 'הגב לא עובד — רק הידיים מושכות',
+    fix: 'למשוך את המרפקים לאחור ולקרב את השכמות עד שהחזה נוגע או מתקרב מאוד למוט.',
   },
   // ---- Jumping jacks ----
   {
@@ -472,6 +528,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'המרחק בין הקרסוליים ביחס לרוחב הכתפיים, בשיא הפתיחה',
     bad: 'פחות מפי 1.3 מרוחב הכתפיים',
     why: 'עייפות, או קצב מהיר מדי',
+    fix: 'לפתוח את כפות הרגליים רחב יותר מרוחב הכתפיים בכל קפיצה בקצב אחיד.',
   },
   {
     id: 'armsUp',
@@ -485,6 +542,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה שורש כף היד גבוה מהכתף, ביחס לאורך היד',
     bad: 'פחות מ־60% מאורך היד',
     why: 'עייפות, או קצב מהיר מדי',
+    fix: 'להרים את הידיים בקשת רחבה עד למגע קל מעל הראש בכל חזרה.',
   },
   // ---- Calf raise ----
   {
@@ -499,6 +557,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בשיא: כמה העקב עלה לעומת העמידה, ביחס לאורך הרגל',
     bad: 'פחות מ־5% מאורך הרגל',
     why: 'מהירות על חשבון הטווח, או משקל כבד מדי',
+    fix: 'לעלות עד המקסימום על כריות כף הרגל, להחזיק שנייה למעלה ולרדת בשליטה.',
   },
   // ---- Cossack / lateral lunge ----
   {
@@ -513,6 +572,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: כמה הברך הכפופה פנימה מהקרסול, ביחס לאורך השוק',
     bad: 'יותר מ־15% מאורך השוק',
     why: 'שרירי הישבן הצדדיים לא עובדים, או משקל כבד מדי',
+    fix: 'לדחוף את הברך הכפופה החוצה בקו אחד עם אצבעות כף הרגל לאורך הירידה.',
   },
   {
     id: 'sideLean',
@@ -526,6 +586,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: גובה פלג הגוף העליון בתמונה לעומת עמידה זקופה',
     bad: 'פחות מ־75% (בערך 40° נטייה ומעלה)',
     why: 'חוסר גמישות בירך ובמקרבים, או בטן שלא מחזיקה',
+    fix: 'לשמור את בית החזה פתוח ולהעביר משקל אחורה אל העקב של הרגל הכפופה.',
   },
   // ---- Leg raises ----
   {
@@ -540,6 +601,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בשיא: זווית כתף–ירך–קרסול',
     bad: 'לא ירדה אל מתחת ל־110° (הרגליים פחות מ־70° מהרצפה)',
     why: 'חוסר כוח בבטן, או מהירות על חשבון הטווח',
+    fix: 'להצמיד את הגב התחתון למזרן ולהרים את הרגליים עד כמעט אנך מעל האגן.',
   },
   {
     id: 'legBend',
@@ -553,6 +615,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית ירך–ברך–קרסול בזמן ההרמה (4 פריימים ברצף)',
     bad: 'פחות מ־140°',
     why: 'חוסר כוח בבטן — כיפוף הברך מקל',
+    fix: 'לנעול בעדינות את הברכיים ולהאריך את קצות האצבעות קדימה לאורך כל ההרמה.',
   },
   // ---- Bench, skull crushers ----
   {
@@ -567,6 +630,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'הזמן מתחילת הירידה ועד הנקודה הנמוכה',
     bad: 'פחות מ־0.3 שניות (הורדה מבוקרת לוקחת בדרך כלל חצי שנייה ומעלה)',
     why: 'ניסיון להשתמש בקפיצה מהחזה כדי לדחוף',
+    fix: 'להוריד את המשקל בשליטה במשך כשתי שניות ולעצור קלות לפני הדחיפה מעלה.',
   },
   {
     id: 'hipUp',
@@ -580,6 +644,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה האגן עלה לעומת השכיבה לפני הסט, ביחס לאורך הגו (4 פריימים ברצף)',
     bad: 'יותר מ־10% מאורך הגו',
     why: 'משקל כבד מדי — הרגליים והגב התחתון עוזרים לדחוף',
+    fix: 'לנעוץ את כפות הרגליים ברצפה ולשמור על הישבן במגע רציף עם הספסל.',
   },
   // ---- Bent-over rows, rear-delt fly ----
   {
@@ -594,6 +659,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה זווית קו כתף–ירך השתנתה במהלך החזרה',
     bad: 'שינוי של יותר מ־15°',
     why: 'משקל כבד מדי — הגוף זורק את המשקל למעלה',
+    fix: 'לקבע את זווית הגב לפני המשיכה ולאסוף את הבטן כדי למנוע תנופה מהאגן.',
   },
   {
     id: 'rowShort',
@@ -607,6 +673,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפק בשיא',
     bad: 'המרפק לא התכופף אל מתחת ל־100°',
     why: 'משקל כבד, או מהירות על חשבון הטווח',
+    fix: 'להוביל את המרפקים אחורה לכיוון המותניים ולהחזיק כיווץ בשכמות לרגע בשיא.',
   },
   // ---- Kettlebell swing ----
   {
@@ -621,6 +688,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית הירך ברגע שהקטלבל בגובה החזה',
     bad: 'הירך עוד לא ישרה (פחות מ־160°)',
     why: 'האגן לא דוחף — הידיים והכתפיים מרימים את המשקל',
+    fix: 'לשחרר את הכתפיים ולדחוף את האגן קדימה בעוצמה כדי שהמשקולת תעלה מכוח הירכיים.',
   },
   // ---- Single-leg RDL ----
   {
@@ -635,6 +703,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: הפרש הגובה בין שני צדי האגן, ביחס לאורך הגו',
     bad: 'יותר מ־15% מאורך הגו',
     why: 'הצד של הרגל האחורית עולה והגוף מסתובב',
+    fix: 'לסובב את צד האגן של הרגל האחורית מעט כלפי הרצפה כך ששתי עצמות האגן מקבילות.',
   },
   {
     id: 'seesaw',
@@ -648,6 +717,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בנקודה הנמוכה: זווית כתף–ירך–קרסול של הרגל האחורית',
     bad: 'פחות מ־150° — הרגל והגב לא בקו אחד',
     why: 'כיפוף מהגב במקום קיפול מהירך',
+    fix: 'לדמיין קו ישר מהראש ועד העקב האחורי ולהרים את הרגל האחורית במקביל לירידת הגו.',
   },
   // ---- Hanging leg raise ----
   {
@@ -662,6 +732,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בשיא: זווית כתף–ירך–ברך',
     bad: 'לא ירדה אל מתחת ל־100° (הירכיים לא הגיעו לקו הרצפה)',
     why: 'חוסר כוח בבטן, או מהירות על חשבון הטווח',
+    fix: 'לגלגל את האגן קלות מעלה בשיא ההרמה כדי שהרגליים יגיעו לפחות לקו מקביל לרצפה.',
   },
   {
     id: 'hangSwing',
@@ -675,6 +746,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה זווית קו כתף–ירך השתנתה במהלך החזרה',
     bad: 'שינוי של יותר מ־25°',
     why: 'הנדנוד זורק את הרגליים במקום הבטן',
+    fix: 'לעצור לרגע בתחתית כל חזרה ולאסוף את הבטן לפני שמתחילים את ההרמה הבאה.',
   },
   // ---- Upright row ----
   {
@@ -689,6 +761,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה המרפק גבוה מהכתף, ביחס לאורך הזרוע העליונה (4 פריימים ברצף)',
     bad: 'יותר מ־10% מאורך הזרוע',
     why: 'משיכה גבוהה מדי לוחצת על מפרק הכתף',
+    fix: 'לעצור את המשיכה כשהמרפקים מגיעים לגובה הכתפיים ולהימנע מאחיזה צרה מדי.',
   },
   // ---- Rear-delt fly ----
   {
@@ -703,6 +776,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'בשיא: כמה שורש כף היד נמוך מהכתף, ביחס לאורך היד',
     bad: 'יותר מ־20% מאורך היד',
     why: 'משקל כבד, או מהירות על חשבון הטווח',
+    fix: 'להוריד מעט משקל ולהרחיק את הידיים הצדה עד שיתיישרו בקו הכתפיים.',
   },
   // ---- Kickbacks, skull crushers ----
   {
@@ -717,6 +791,7 @@ export const RULES: readonly FormRule[] = [
     measure: 'כמה זווית הזרוע העליונה השתנתה במהלך החזרה',
     bad: 'שינוי של יותר מ־20°',
     why: 'משקל כבד מדי — הכתף זורקת את המשקל',
+    fix: 'להצמיד את המרפקים למקום קבוע ולהזיז רק את האמות בקצב מבוקר.',
   },
   {
     id: 'kickShort',
@@ -730,6 +805,284 @@ export const RULES: readonly FormRule[] = [
     measure: 'זווית המרפק בשיא היישור',
     bad: 'פחות מ־155°',
     why: 'משקל כבד, או מהירות על חשבון הטווח',
+    fix: 'ליישר את המרפק עד הסוף לאחור ולהחזיק כיווץ של היד האחורית לשנייה.',
+  },
+  // ---- Lat pulldown ----
+  {
+    id: 'pullLean',
+    kinds: ['pulldown'],
+    view: 'side',
+    name: 'נטייה אחורה מוגזמת',
+    cue: 'גב זקוף',
+    short: 'נטייה אחורה',
+    rank: 1,
+    limit: 30,
+    measure: 'זווית קו כתף–ירך מהאנך בזמן המשיכה (4 פריימים ברצף)',
+    bad: 'נטייה של יותר מ־30° לאחור',
+    why: 'משקל כבד מדי — משקל הגוף מושך את המוט במקום הגב הרחב',
+    fix: 'להוריד מעט משקל, לקבע את הירכיים מתחת לכרית ולהישען רק כ־15 מעלות לאחור.',
+  },
+  {
+    id: 'pullShort',
+    kinds: ['pulldown'],
+    view: 'side',
+    name: 'משיכה חלקית',
+    cue: 'מרפקים למטה',
+    short: 'משיכה קצרה',
+    rank: 2,
+    limit: 105,
+    measure: 'זווית המרפק בנקודה הנמוכה של המשיכה',
+    bad: 'המרפק לא ירד אל מתחת ל־105° ולא עבר את קו הכתף',
+    why: 'הגב לא ננעל למטה, או שהמשקל כבד מדי',
+    fix: 'למשוך את המרפקים למטה לכיוון הצלעות עד שהמוט מגיע לקו החזה העליון.',
+  },
+  // ---- Seated cable row ----
+  {
+    id: 'rowLean',
+    kinds: ['cablerow'],
+    view: 'side',
+    name: 'נדנוד מוגזם של הגו',
+    cue: 'גב יציב',
+    short: 'נדנוד בגו',
+    rank: 1,
+    limit: 25,
+    measure: 'טווח התנודה של קו כתף–ירך לאורך החזרה',
+    bad: 'תנודה של יותר מ־25° לאורך החזרה',
+    why: 'תנופה מהגב התחתון במקום משיכה נקייה מהשכמות',
+    fix: 'לשמור על בית חזה מורם וגב ניטרלי ולקרב שכמות זו לזו בלי להישען אחורה.',
+  },
+  {
+    id: 'cableRowShort',
+    kinds: ['cablerow'],
+    view: 'side',
+    name: 'משיכה חלקית',
+    cue: 'מרפקים אחורה',
+    short: 'לא עד הגוף',
+    rank: 2,
+    limit: 105,
+    measure: 'זווית המרפק בשיא המשיכה',
+    bad: 'המרפק לא התכופף אל מתחת ל־105° ולא עבר מאחורי הגו',
+    why: 'רק הידיים עובדות בלי סגירה מלאה של השכמות',
+    fix: 'להוביל את המשיכה מהמרפקים לאחור ולעצור לרגע כשהידיות מגיעות לצלעות.',
+  },
+  // ---- Tricep pushdown ----
+  {
+    id: 'pushElbow',
+    kinds: ['pushdown'],
+    view: 'side',
+    name: 'מרפקים זזים קדימה',
+    cue: 'מרפקים צמודים',
+    short: 'מרפקים זזים',
+    rank: 1,
+    limit: 25,
+    measure: 'הזווית של הזרוע העליונה מהאנך בזמן הדחיפה (4 פריימים ברצף)',
+    bad: 'תזוזה של יותר מ־25° בזרוע העליונה',
+    why: 'הכתפיים והחזה עוזרים לדחוף במקום לבודד את היד האחורית',
+    fix: 'להצמיד את המרפקים לצדי הגוף ולהזיז רק את האמה סביב ציר המרפק.',
+  },
+  {
+    id: 'pushShort',
+    kinds: ['pushdown'],
+    view: 'side',
+    name: 'בלי יישור מלא למטה',
+    cue: 'ליישר עד הסוף',
+    short: 'בלי יישור',
+    rank: 2,
+    limit: 155,
+    measure: 'זווית המרפק בשיא הדחיפה למטה',
+    bad: 'פחות מ־155° — היד האחורית לא ננעלת בתחתית',
+    why: 'משקל כבד מדי, או קצב מהיר על חשבון סיום התנועה',
+    fix: 'ללחוץ עד ליישור מלא של המרפקים בתחתית ולהחזיק כיווץ קצר של שריר היד האחורית.',
+  },
+  // ---- Face pull ----
+  {
+    id: 'faceLow',
+    kinds: ['facepull'],
+    view: 'side',
+    name: 'מרפקים נופלים למטה',
+    cue: 'מרפקים גבוהים',
+    short: 'מרפקים נמוכים',
+    rank: 1,
+    limit: 0.18,
+    measure: 'כמה המרפק נמוך מקו הכתף בזמן המשיכה, ביחס לאורך הזרוע (4 פריימים ברצף)',
+    bad: 'המרפק יורד ביותר מ־18% מאורך הזרוע מתחת לכתף',
+    why: 'התנועה הופכת לחתירה רגילה במקום עבודה על הכתף האחורית',
+    fix: 'לשמור על המרפקים בגובה הכתפיים לאורך כל המשיכה ולפתוח אותם החוצה.',
+  },
+  {
+    id: 'faceShort',
+    kinds: ['facepull'],
+    view: 'side',
+    name: 'משיכה קצרה מדי',
+    cue: 'למשוך לאוזניים',
+    short: 'משיכה קצרה',
+    rank: 2,
+    limit: 110,
+    measure: 'זווית המרפק וקרבת הידיים לקו הפנים בשיא המשיכה',
+    bad: 'המרפק לא נסגר אל מתחת ל־110° והידיים לא הגיעו לקו הפנים',
+    why: 'משקל כבד מדי מונע סיבוב חיצוני מלא של הכתף',
+    fix: 'למשוך את קצות החבל אל צדי האוזניים ולסובב את האגודלים לאחור בסיום.',
+  },
+  // ---- Chest fly ----
+  {
+    id: 'flyBend',
+    kinds: ['chestfly'],
+    view: 'front',
+    name: 'מרפקים מתכופפים כמו לחיצה',
+    cue: 'ידיים פתוחות',
+    short: 'כיפוף יתר',
+    rank: 1,
+    limit: 105,
+    measure: 'זווית המרפק במהלך סגירת הזרועות (4 פריימים ברצף)',
+    bad: 'המרפק מתכופף אל מתחת ל־105° והתנועה הופכת ללחיצה',
+    why: 'משקל כבד מדי גורם לכופף מרפקים כדי לקצר את המנוף',
+    fix: 'לשמור על כיפוף קל וקבוע במרפקים כאילו מחבקים עץ רחב לאורך כל החזרה.',
+  },
+  {
+    id: 'flyShort',
+    kinds: ['chestfly'],
+    view: 'front',
+    name: 'סגירה חלקית',
+    cue: 'לקרב ידיים',
+    short: 'סגירה חלקית',
+    rank: 2,
+    limit: 0.75,
+    measure: 'המרחק בין שורשי כף היד בשיא הסגירה ביחס לרוחב הכתפיים',
+    bad: 'הידיים נשארות רחוקות יותר מ־75% מרוחב הכתפיים',
+    why: 'טווח חלקי שמפספס את שיא הכיווץ במרכז החזה',
+    fix: 'לקרב את שורשי כף היד עד מול מרכז החזה ולהחזיק כיווץ לשנייה לפני הפתיחה.',
+  },
+  // ---- Leg press ----
+  {
+    id: 'legShallow',
+    kinds: ['legpress'],
+    view: 'side',
+    name: 'ירידה חלקית מדי',
+    cue: 'עוד קצת עומק',
+    short: 'טווח קצר',
+    rank: 1,
+    limit: 100,
+    measure: 'זווית הברך בנקודה העמוקה ביותר',
+    bad: 'הברך לא מתכופפת אל מתחת ל־100°',
+    why: 'משקל כבד מדי, או עצירה מוקדמת לפני עבודה מלאה של הארבע־ראשי',
+    fix: 'להוריד את המשטח בשליטה עד שהברכיים מגיעות לזווית של 90 מעלות בלי לנתק את הגב התחתון.',
+  },
+  {
+    id: 'legLock',
+    kinds: ['legpress'],
+    view: 'side',
+    name: 'נעילה חדה של הברכיים',
+    cue: 'לא לנעול ברכיים',
+    short: 'נעילת ברכיים',
+    rank: 2,
+    limit: 174,
+    measure: 'זווית הברך בשיא הדחיפה (4 פריימים ברצף או בין חזרות)',
+    bad: 'יישור חד מעבר ל־174° בעומס מלא',
+    why: 'נעילה חזקה מדי מעבירה עומס מיותר למפרק הברך',
+    fix: 'לעצור את הדחיפה מעט לפני נעילה מלאה ולשמור על מתח רציף בשרירי הרגליים.',
+  },
+  // ---- Leg extension ----
+  {
+    id: 'extShort',
+    kinds: ['legext'],
+    view: 'side',
+    name: 'פשיטה חלקית למעלה',
+    cue: 'ליישר עד למעלה',
+    short: 'פשיטה חלקית',
+    rank: 1,
+    limit: 155,
+    measure: 'זווית הברך בשיא ההרמה',
+    bad: 'פחות מ־155° — הברך לא מתיישרת עד הסוף',
+    why: 'משקל כבד מדי, או תנופה שלא מסיימת את הכיווץ',
+    fix: 'להרים את הכרית בשליטה עד ליישור כמעט מלא ולהחזיק כיווץ קצר בראש התנועה.',
+  },
+  // ---- Leg curl ----
+  {
+    id: 'curlHip',
+    kinds: ['legcurl'],
+    view: 'side',
+    name: 'אגן מתרומם מהכרית',
+    cue: 'אגן צמוד לכרית',
+    short: 'אגן מתרומם',
+    rank: 1,
+    limit: 0.12,
+    measure: 'כמה האגן עלה לעומת עמדת ההתחלה, ביחס לאורך הגו (4 פריימים ברצף)',
+    bad: 'התרוממות של יותר מ־12% מאורך הגו',
+    why: 'הגב התחתון מפצה כדי להרים משקל כבד מדי',
+    fix: 'לדחוף את האגן בעדינות אל הכרית ולאחוז היטב בידיות לאורך כל הכפיפה.',
+  },
+  {
+    id: 'curlShort',
+    kinds: ['legcurl'],
+    view: 'side',
+    name: 'כפיפה חלקית',
+    cue: 'עקבים לישבן',
+    short: 'כפיפה קצרה',
+    rank: 2,
+    limit: 100,
+    measure: 'זווית הברך בשיא הכפיפה',
+    bad: 'הברך לא מתכופפת אל מתחת ל־100°',
+    why: 'משקל כבד מדי מונע עבודה מלאה של מיתרי הירך',
+    fix: 'להוריד מעט משקל ולכופף את העקבים עד מעבר ל־90 מעלות בקצב מבוקר.',
+  },
+  // ---- Crunch ----
+  {
+    id: 'crunchShort',
+    kinds: ['crunch'],
+    view: 'side',
+    name: 'כפיפה קטנה מדי',
+    cue: 'שכמות מהמזרן',
+    short: 'טווח קטן',
+    rank: 1,
+    limit: 115,
+    measure: 'זווית כתף–ירך–ברך בשיא הכפיפה',
+    bad: 'הגו לא מתכופף אל מתחת ל־115°',
+    why: 'משיכה מהצוואר במקום גלגול אמיתי של בית החזה לעבר האגן',
+    fix: 'לנשוף בעלייה, לנתק את השכמות מהמזרן ולקרב את הצלעות אל האגן בלי למשוך את הראש.',
+  },
+  {
+    id: 'crunchFast',
+    kinds: ['crunch'],
+    view: 'side',
+    name: 'ירידה מהירה עם תנופה',
+    cue: 'לרדת בשליטה',
+    short: 'מהר מדי',
+    rank: 2,
+    limit: 0.35,
+    measure: 'הזמן משיא הכפיפה ועד החזרה למזרן',
+    bad: 'פחות מ־0.35 שניות בירידה',
+    why: 'נפילה חופשית למזרן מבטלת את העבודה האקסצנטרית בבטן',
+    fix: 'להחזיר את הגב למזרן לאט חוליה אחר חוליה ולשמור על מתח קל בבטן.',
+  },
+  // ---- Wall sit ----
+  {
+    id: 'wallHigh',
+    kinds: ['wallsit'],
+    view: 'side',
+    name: 'אגן גבוה מדי',
+    cue: 'לרדת ל־90 מעלות',
+    short: 'גבוה מדי',
+    rank: 1,
+    limit: 110,
+    measure: 'זווית הברך בזמן ההחזקה (4 פריימים ברצף)',
+    bad: 'זווית הברך נשארת מעל 110° במקום ישיבה של כ־90°',
+    why: 'עייפות בארבע־ראשי גורמת להחליק מעלה על הקיר',
+    fix: 'להחליק עם הגב מטה עד שהירכיים מקבילות לרצפה והברכיים בדיוק מעל הקרסוליים.',
+  },
+  // ---- Hollow hold ----
+  {
+    id: 'hollowArch',
+    kinds: ['hollowhold'],
+    view: 'side',
+    name: 'גב תחתון מתקשת',
+    cue: 'גב צמוד למזרן',
+    short: 'גב מתקשת',
+    rank: 1,
+    limit: 14,
+    measure: 'הסטייה מקו הגו–אגן כאשר הגב התחתון מתרומם מהרצפה (4 פריימים ברצף)',
+    bad: 'קשת של יותר מ־14° בגב התחתון',
+    why: 'הרגליים נמוכות מדי ביחס ליכולת ההחזקה של הבטן',
+    fix: 'להרים מעט את הרגליים או לכופף ברכיים קלות כדי לשמור את הגב התחתון לחוץ למזרן.',
   },
 ];
 
@@ -880,6 +1233,25 @@ export const FAULT_JOINTS: Readonly<Record<RuleId, readonly number[]>> = {
   flyLow: ARM_JOINTS,
   armSwing: UPPER_ARM_JOINTS,
   kickShort: ARM_JOINTS,
+  pullLean: TORSO_JOINTS,
+  pullShort: ARM_JOINTS,
+  rowLean: TORSO_JOINTS,
+  cableRowShort: ARM_JOINTS,
+  pushElbow: UPPER_ARM_JOINTS,
+  pushShort: ARM_JOINTS,
+  faceLow: UPPER_ARM_JOINTS,
+  faceShort: ARM_JOINTS,
+  flyBend: ARM_JOINTS,
+  flyShort: ARM_JOINTS,
+  legShallow: LEG_JOINTS,
+  legLock: LEG_JOINTS,
+  extShort: LEG_JOINTS,
+  curlShort: LEG_JOINTS,
+  curlHip: HIP_HINGE_JOINTS,
+  crunchShort: HIP_HINGE_JOINTS,
+  crunchFast: TORSO_JOINTS,
+  wallHigh: LEG_JOINTS,
+  hollowArch: LINE_JOINTS,
 };
 
 /** Skeleton segments highlighted in real time when a fault triggers. */
@@ -938,6 +1310,107 @@ export const FAULT_BONES: Readonly<Record<RuleId, readonly BonePair[]>> = {
   flyLow: ARM_BONES,
   armSwing: UPPER_ARM_BONES,
   kickShort: ARM_BONES,
+  pullLean: TORSO_BONES,
+  pullShort: ARM_BONES,
+  rowLean: TORSO_BONES,
+  cableRowShort: ARM_BONES,
+  pushElbow: UPPER_ARM_BONES,
+  pushShort: ARM_BONES,
+  faceLow: UPPER_ARM_BONES,
+  faceShort: ARM_BONES,
+  flyBend: ARM_BONES,
+  flyShort: ARM_BONES,
+  legShallow: LEG_BONES,
+  legLock: LEG_BONES,
+  extShort: LEG_BONES,
+  curlShort: LEG_BONES,
+  curlHip: [...TORSO_BONES, [23, 24]],
+  crunchShort: HIP_HINGE_BONES,
+  crunchFast: TORSO_BONES,
+  wallHigh: LEG_BONES,
+  hollowArch: LINE_BONES,
+};
+
+/** Directional correction vector drawn as an arrow on the faulty joint in live video. */
+export interface FaultVector {
+  readonly joint: 'hip' | 'knee' | 'shoulder' | 'elbow' | 'wrist' | 'ankle' | 'torso';
+  /** Normalized horizontal component: +1 = outward/back, -1 = inward/close. */
+  readonly dx: number;
+  /** Normalized vertical component: +1 = push down, -1 = lift up. */
+  readonly dy: number;
+  /** Draw arrows symmetrically on both left and right joints when true. */
+  readonly bilateral?: boolean;
+  /** Short Hebrew directional label rendered next to the vector arrow. */
+  readonly labelHe: string;
+}
+
+const DIAG = Math.SQRT1_2;
+
+/** Normalized directional correction vector for every rule. */
+export const FAULT_VECTOR: Readonly<Record<RuleId, FaultVector>> = {
+  valgus: { joint: 'knee', dx: 1, dy: 0, bilateral: true, labelHe: 'ברכיים החוצה' },
+  depth: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן למטה' },
+  lean: { joint: 'torso', dx: DIAG, dy: -DIAG, labelHe: 'חזה למעלה' },
+  heel: { joint: 'ankle', dx: 0, dy: 1, labelHe: 'עקבים לרצפה' },
+  sag: { joint: 'hip', dx: 0, dy: -1, labelHe: 'אגן למעלה' },
+  pike: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן למטה' },
+  shallowPush: { joint: 'torso', dx: 0, dy: 1, labelHe: 'חזה למטה' },
+  bar: { joint: 'wrist', dx: -1, dy: 0, labelHe: 'מוט צמוד' },
+  squatty: { joint: 'hip', dx: 1, dy: 0, labelHe: 'אגן אחורה' },
+  splitDepth: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן למטה' },
+  splitLean: { joint: 'torso', dx: DIAG, dy: -DIAG, labelHe: 'גו זקוף' },
+  bridgeTop: { joint: 'hip', dx: 0, dy: -1, labelHe: 'אגן למעלה' },
+  lockout: { joint: 'wrist', dx: 0, dy: -1, labelHe: 'ידיים למעלה' },
+  arch: { joint: 'torso', dx: -1, dy: 0, labelHe: 'צלעות פנימה' },
+  shrug: { joint: 'shoulder', dx: 0, dy: 1, bilateral: true, labelHe: 'כתפיים למטה' },
+  hipDrop: { joint: 'hip', dx: 0, dy: -1, labelHe: 'אגן למעלה' },
+  shrugLow: { joint: 'shoulder', dx: 0, dy: -1, bilateral: true, labelHe: 'כתפיים למעלה' },
+  swing: { joint: 'torso', dx: -1, dy: 0, labelHe: 'גו יציב' },
+  elbowDrift: { joint: 'elbow', dx: 1, dy: 0, labelHe: 'מרפקים אחורה' },
+  dipDeep: { joint: 'shoulder', dx: 0, dy: -1, labelHe: 'עצירה מוקדמת' },
+  armFwd: { joint: 'elbow', dx: 1, dy: 0, labelHe: 'מרפקים אחורה' },
+  chinUp: { joint: 'shoulder', dx: 0, dy: -1, bilateral: true, labelHe: 'משיכה גבוהה' },
+  hangLow: { joint: 'elbow', dx: 0, dy: 1, bilateral: true, labelHe: 'יישור למטה' },
+  rowTop: { joint: 'torso', dx: 0, dy: -1, labelHe: 'חזה למוט' },
+  feetOut: { joint: 'ankle', dx: 1, dy: 0, bilateral: true, labelHe: 'רגליים החוצה' },
+  armsUp: { joint: 'wrist', dx: 0, dy: -1, bilateral: true, labelHe: 'ידיים למעלה' },
+  calfLow: { joint: 'ankle', dx: 0, dy: -1, labelHe: 'עקבים למעלה' },
+  sideKnee: { joint: 'knee', dx: 1, dy: 0, labelHe: 'ברך החוצה' },
+  sideLean: { joint: 'torso', dx: 0, dy: -1, labelHe: 'חזה למעלה' },
+  legLow: { joint: 'ankle', dx: 0, dy: -1, labelHe: 'רגליים למעלה' },
+  legBend: { joint: 'knee', dx: 1, dy: 0, labelHe: 'ליישר ברכיים' },
+  dropFast: { joint: 'wrist', dx: 0, dy: -1, labelHe: 'הורדה איטית' },
+  hipUp: { joint: 'hip', dx: 0, dy: 1, labelHe: 'ישבן לספסל' },
+  torsoRise: { joint: 'torso', dx: 0, dy: 1, labelHe: 'גו קבוע' },
+  rowShort: { joint: 'elbow', dx: 0, dy: -1, labelHe: 'מרפקים למעלה' },
+  kbArms: { joint: 'hip', dx: -1, dy: 0, labelHe: 'דחיפת אגן' },
+  hipOpen: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן מאוזן' },
+  seesaw: { joint: 'ankle', dx: 0, dy: -1, labelHe: 'רגל אחורית למעלה' },
+  hangHalf: { joint: 'knee', dx: 0, dy: -1, labelHe: 'רגליים למעלה' },
+  hangSwing: { joint: 'hip', dx: -1, dy: 0, labelHe: 'בלי נדנוד' },
+  elbowHigh: { joint: 'elbow', dx: 0, dy: 1, bilateral: true, labelHe: 'מרפקים עד הכתף' },
+  flyLow: { joint: 'wrist', dx: 0, dy: -1, labelHe: 'פתיחה גבוהה' },
+  armSwing: { joint: 'elbow', dx: 0, dy: 1, labelHe: 'זרוע יציבה' },
+  kickShort: { joint: 'wrist', dx: 1, dy: 0, labelHe: 'יישור לאחור' },
+  pullLean: { joint: 'torso', dx: -1, dy: 0, labelHe: 'גו זקוף' },
+  pullShort: { joint: 'elbow', dx: 0, dy: 1, labelHe: 'מרפקים למטה' },
+  rowLean: { joint: 'torso', dx: -1, dy: 0, labelHe: 'גו יציב' },
+  cableRowShort: { joint: 'elbow', dx: 1, dy: 0, labelHe: 'מרפקים אחורה' },
+  pushElbow: { joint: 'elbow', dx: 1, dy: 0, labelHe: 'מרפקים צמודים' },
+  pushShort: { joint: 'wrist', dx: 0, dy: 1, labelHe: 'יישור למטה' },
+  faceLow: { joint: 'elbow', dx: 0, dy: -1, labelHe: 'מרפקים למעלה' },
+  faceShort: { joint: 'wrist', dx: 1, dy: 0, labelHe: 'ידיים לאוזניים' },
+  flyBend: { joint: 'elbow', dx: 1, dy: 0, bilateral: true, labelHe: 'ידיים פתוחות' },
+  flyShort: { joint: 'wrist', dx: -1, dy: 0, bilateral: true, labelHe: 'לקרב ידיים' },
+  legShallow: { joint: 'knee', dx: -1, dy: 0, labelHe: 'עוד עומק' },
+  legLock: { joint: 'knee', dx: 0, dy: 1, labelHe: 'ברך רכה' },
+  extShort: { joint: 'ankle', dx: 0, dy: -1, labelHe: 'ליישר למעלה' },
+  curlShort: { joint: 'ankle', dx: 1, dy: 0, labelHe: 'עקבים לישבן' },
+  curlHip: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן לכרית' },
+  crunchShort: { joint: 'shoulder', dx: 0, dy: -1, labelHe: 'שכמות למעלה' },
+  crunchFast: { joint: 'shoulder', dx: 0, dy: -1, labelHe: 'ירידה איטית' },
+  wallHigh: { joint: 'hip', dx: 0, dy: 1, labelHe: 'אגן למטה' },
+  hollowArch: { joint: 'hip', dx: 0, dy: 1, labelHe: 'גב למזרן' },
 };
 
 export interface PrimaryAngleJoints {
@@ -1020,4 +1493,15 @@ export const PRIMARY_ANGLE_JOINTS: Readonly<Record<MoveKind, PrimaryAngleJoints>
   fly: SHOULDER_ANGLE,
   kickback: ELBOW_ANGLE,
   skull: ELBOW_ANGLE,
+  pulldown: ELBOW_ANGLE,
+  cablerow: ELBOW_ANGLE,
+  pushdown: ELBOW_ANGLE,
+  facepull: ELBOW_ANGLE,
+  chestfly: SHOULDER_ANGLE,
+  legpress: KNEE_ANGLE,
+  legext: KNEE_ANGLE,
+  legcurl: KNEE_ANGLE,
+  crunch: HIP_ANGLE,
+  wallsit: KNEE_ANGLE,
+  hollowhold: HIP_ANGLE,
 };
